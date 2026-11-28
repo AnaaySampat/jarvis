@@ -14,12 +14,13 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**Repo checks, run 2026-11-28:** `npm test` 976 passed, 9 skipped (live-model tests); typecheck, lint and web build
+**Repo checks, run 2026-11-28:** `npm test` 978 passed, 9 skipped (live-model tests); typecheck, lint and web build
 clean; Kotlin unit tests 175 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. Not
 re-run: the Rust bridge (3 passed, 2026-11-08).
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
-links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly.
+links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
+press on a Netflix show page that doesn't autoplay.
 
 ## App, UI and setup
 
