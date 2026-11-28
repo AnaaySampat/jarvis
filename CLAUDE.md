@@ -7,9 +7,9 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 `aura-android` is the Android port of JARVIS (a voice assistant with app/PC control). It
 is a **separate fork** of the Windows desktop app (`aura`, the sibling folder) — same
 Tauri 2 + React shell, but the Python backend brain is **reimplemented in TypeScript and
-runs inside the app** (no on-device Python). `reference/python-backend-spec/` (local-only,
-gitignored, like `graphify-out/`) is a read-only copy of the original Python backend kept
-only as a porting blueprint — never edit or import it.
+runs inside the app** (no on-device Python). The original Python lives in the sibling
+`aura/jarvis-studio-backend/`; it is a porting blueprint only — never edit or import it
+from here.
 
 ## Read these before assuming anything
 
@@ -18,10 +18,11 @@ only as a porting blueprint — never edit or import it.
 - **[docs/STATUS.md](docs/STATUS.md)** — what is live-verified vs merely built vs open.
   **Check it before calling a feature unfinished or untested** — a lot of what looks
   half-done has been confirmed on a real device.
-- **[docs/SECURITY.md](docs/SECURITY.md)** — the white-hat audit. Read its *Current
-  status* section first; the findings below it are a 2026-07 snapshot and several are
-  closed.
-- `docs/archive/` is history. Not maintained, and it loses to the two docs above.
+- **[docs/SECURITY.md](docs/SECURITY.md)** — security status and open findings. Read its
+  *Current status* section first.
+- Feature docs: `docs/GESTURE-CONTROLS.md`, `docs/USER_SKILLS.md`, `docs/AGENT_WORKFLOWS.md`;
+  roadmap and its release gate: `docs/ECOSYSTEM-PLAN.md`, `docs/acceptance/FOUNDATION.md`.
+  No dated session logs or test-plan files in `docs/` — results go into STATUS, history is git.
 
 ## Commands
 
@@ -50,7 +51,9 @@ No phone? `.\scripts\emulator.ps1` (from the repo root) creates the `jarvis_test
 first run, boots it, installs the debug APK and launches it. `-Build` rebuilds the APK for
 arm64 + x86_64 first (one APK for phone and emulator); `-Mic` passes the laptop mic in.
 
-Releases: bump the version in `package.json` and `src-tauri/tauri.conf.json`, then push a
+Releases: bump the version (`package.json` + lockfile, `src-tauri/tauri.conf.json` including
+`bundle.android.versionCode`, Cargo manifest/lockfile), add
+`docs/releases/v<version>.json` + `.md` (README ▸ Releasing), then push a
 tag `vX.Y.Z`; `.github/workflows/release.yml` checks, builds a signed APK and publishes
 the GitHub release (README ▸ Releasing has the signing secrets it needs).
 
@@ -70,8 +73,8 @@ remote-PC pairing are only verified on a real device; `-Mic` is untested with th
 These are the ones that get broken by well-meaning changes. Details in ARCHITECTURE.md.
 
 1. **One dispatch chokepoint.** `tools/registry.ts` advertises; `tools/dispatch.ts`
-   executes. Native function calls and text `[ACTION]` tags both lower to one action-spec
-   and hit one dispatcher. **Never add a second execution path.** (§3)
+   executes. Native function calls lower to an action-spec and hit one
+   dispatcher (there is no text-tag parser). **Never add a second execution path.** (§3)
 
 2. **One native bridge.** Kotlin `PhonePlugin.kt` → Rust `#[command]` → `invoke(
    "plugin:phone|<name>")` in `platform/index.ts`. New capability = a new command here,
@@ -96,10 +99,9 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
    singleton (`syncWakeWord()`, keyed by a config-hash signature) on purpose — StrictMode's
    mount→unmount→remount was killing the engine mid-boot. (§8)
 
-7. **`quota.ts` currently LEADS the desktop's `llm/quota.py`.** They're meant to mirror
-   each other, but the per-minute vs per-day bench windows (2026-09-23) and the capped
-   transient ladder (20s → 2m → 10m, 2026-09-25) exist only on the phone so far. Port them
-   before assuming the two behave the same. (§2)
+7. **`quota.ts` mirrors the desktop's `llm/quota.py`, with one gap.** Per-minute vs per-day
+   bench windows exist on both; the capped transient ladder (20s → 2m → 10m for a route
+   that keeps timing out) is phone-only — the desktop still uses a flat 20s. (§2)
 
 8. **"Memory" is ambiguous here — check which store.** Keyword recall
    (`memory/store.ts`), semantic/embedding recall (`memory/vectorStore.ts`), and verified

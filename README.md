@@ -5,11 +5,11 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pick a specialist agent. Your call.
 
-There's a new [ecosystem foundation preview](docs/ECOSYSTEM-IMPLEMENTATION.md) that adds Health and private diagnostics. It's off until you flip it on in Settings → Ecosystem Health → Foundation preview. Nothing about your current release changes, and the later ecosystem milestones are still waiting on the recorded live acceptance gate.
+There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
 · [Get started](#get-started)
-· [What's new in v2.5.0](https://github.com/AnaaySampat/jarvis/releases/tag/v2.5.0)
+· [What's new in v2.5.6 RC3](https://github.com/AnaaySampat/jarvis/releases/tag/v2.5.6-RC3)
 · [Windows companion](https://github.com/AnaaySampat/jarvis-windows)
 
 <table align="center">
@@ -33,7 +33,7 @@ The everyday stuff (flashlight, volume, brightness, music) skips all that and go
 
 ### Watch it work in chat
 
-The 2.5.6-rc.3 build shows tool calls live inside each reply. Tap a row to peek at its safe inputs, outcome and timing. Longer phone/PC tasks stack their progress underneath, with links to Tasks and STOP. Activity sticks around with your saved chats, and if something gets interrupted, it comes back marked as unconfirmed so you can check on it. All of this is in the local signed APK, and the [validation status](docs/STATUS.md) has the details.
+Tool calls show up live inside each reply. Tap a row to peek at its safe inputs, outcome and timing. Longer phone/PC tasks stack their progress underneath, with links to Tasks and STOP. Activity sticks around with your saved chats, and if something gets interrupted, it comes back marked as unconfirmed so you can check on it.
 
 ### Specialist agents (research runs right on your phone)
 
@@ -106,7 +106,7 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 
 ## Get started
 
-**Android 7.0+ · 64-bit ARM · Current release: v2.5.0**
+**Android 7.0+ · 64-bit ARM · Current release: v2.5.6 RC3**
 
 1. **[Grab the latest APK](https://github.com/AnaaySampat/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.
@@ -126,9 +126,9 @@ Your keys are encrypted on the phone with Android Keystore and only go to their 
 - **Phone-side WhatsApp commands** are experimental and still need an end-to-end device test. Listed contacts can send "Jarvis, …" requests, answered through WhatsApp's notification reply action, even when the PC is offline. Set it up in **Settings → PC & WhatsApp**. "Message yourself" doesn't create the notifications this relies on, so if you want to use your own number, JARVIS needs a separate number. Android's background limits may mean you have to tap a notification to keep things going.
 - **Android permissions** can limit direct controls. Wi-Fi, Bluetooth, mobile data and airplane mode fall back to the step-by-step operator when direct switching is blocked. On Android 15+, JARVIS can only directly end the Do Not Disturb rule it started itself. For sideloaded notification access, you may need to go to **App info → ⋮ → Allow restricted settings** first.
 - **Research** reads public page text, so JavaScript-only, login-protected or challenged pages might need another source. Places lookup can fail when public map services time out.
-- **Recorded v2.5.0 validation:** 522 TypeScript tests passed (9 skipped) and 148 native tests passed, plus typecheck, lint and web/native APK builds. Device checks ran on an SM-E156B on Android 16 and a Sony BRAVIA TV. Per-feature coverage is in the status and device-test reports below.
+- **Test coverage** differs per feature. What's been checked on a real device and what's only unit-tested is in the status doc below.
 
-See [feature status and known gaps](docs/STATUS.md), [device fixes and checks](docs/FIXES-2026-10-24.md) and [TV and notification test results](docs/TV-TESTING-2026-10-24.md).
+See [feature status and known gaps](docs/STATUS.md).
 
 </details>
 
@@ -194,7 +194,7 @@ The release has to use the **same signing key as the installed app**, passed in 
 
 The first updater-enabled release has to be installed through the existing release link. After that, people can update in the app. Background timing depends on Android's scheduling, and if notification permission is denied, the popup will be waiting next time JARVIS opens.
 
-More in [the implementation plan and validation notes](docs/ANDROID-AUTO-UPDATE-PLAN.md).
+How the updater works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Keys and security
 
@@ -213,8 +213,13 @@ aura-android/
 ├── docs/
 │   ├── ARCHITECTURE.md          ← how the app is put together
 │   ├── STATUS.md                ← what works, what's open, how it was verified
-│   ├── SECURITY.md              ← the white-hat audit and its fix status
-│   └── archive/                 ← the original 2026-06 plan + build log (history)
+│   ├── SECURITY.md              ← security status and open findings
+│   ├── GESTURE-CONTROLS.md      ← gesture setup, defaults and limits
+│   ├── USER_SKILLS.md           ← importing your own task instructions
+│   ├── AGENT_WORKFLOWS.md       ← workflow checkpoint contracts
+│   ├── ECOSYSTEM-PLAN.md        ← the gated roadmap
+│   ├── acceptance/              ← release-gate procedure and evidence
+│   └── releases/                ← notes for the current version (the release workflow reads them)
 ├── jarvis-studio-gui/           ← the app
 │   ├── src/                     ← React HUD
 │   │   ├── brain/               ← the TypeScript brain (see src/brain/README.md)

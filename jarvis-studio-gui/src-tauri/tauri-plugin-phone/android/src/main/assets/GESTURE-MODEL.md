@@ -9,6 +9,6 @@ Bundled for offline recognition; the app does not fetch models at runtime.
 - Upstream model license: Apache License 2.0 (included in GESTURE-MODEL-LICENSE.txt).
 - Upstream project: https://github.com/google-ai-edge/mediapipe
 
-Uses Open_Palm, Victory, Thumb_Up and Closed_Fist, with a minimum score of 0.8
+Uses Open_Palm, Victory, Thumb_Up, Thumb_Down, Pointing_Up, ILoveYou and Closed_Fist, with a minimum score of 0.8
 and an additional 600 ms hold/release filter. A positive recognition is an input
 signal, not identity verification or approval of a consequential action.

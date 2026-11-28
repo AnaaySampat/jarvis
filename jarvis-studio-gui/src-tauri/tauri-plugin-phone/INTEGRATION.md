@@ -1,101 +1,107 @@
-# tauri-plugin-phone — plugin reference
+# tauri-plugin-phone
 
 The native half of the Android app: a Kotlin ↔ Rust ↔ JS bridge with its own Cargo crate
-and Gradle module, auto-wired into the Android build. Everything the app can do *to the
-phone* goes through here.
-
-This is working, shipped code. For where it sits in the system see
-[docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md) §5; for what's device-verified see
+and Gradle module. Everything the app does *to the phone* goes through here.
+System context: [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md). Device status:
 [docs/STATUS.md](../../../docs/STATUS.md).
 
-## The one rule: four spellings stay in sync
+## Adding a command
 
 ```
-JS   invoke("plugin:phone|set_text")            ← snake_case
-Rust commands.rs / mobile.rs run_mobile_plugin  ← snake_case cmd, camelCase target
-Rust build.rs COMMANDS[]                        ← snake_case (drives permission autogen)
-Kotlin @Command fun setText()                   ← camelCase
+JS      invoke("plugin:phone|set_text")           snake_case
+Rust    build.rs COMMANDS[]                       snake_case (drives permission autogen)
+        permissions/default.toml                  "allow-set-text"
+        src/lib.rs generate_handler!              commands::set_text
+        src/commands.rs, models.rs, desktop.rs    handler, payload types, desktop stub
+        src/mobile.rs mobile_command!(…, "setText")
+Kotlin  PhonePlugin.kt  @Command fun setText()    camelCase
 ```
 
-Miss one and the command fails at runtime, not at build time. Adding a capability means
-touching all four — and nothing else. **Don't build a second path.**
+A missed spelling can fail only at runtime. This is the only native bridge; don't add a
+second path.
 
-## What's in it
+## Kotlin (`android/src/main/java/`)
 
-**Kotlin** (`android/src/main/java/`):
-
-| File | Role |
+| Files | Role |
 |---|---|
-| `PhonePlugin.kt` | The `@TauriPlugin` command surface — every entry point |
-| `JarvisAccessibilityService.kt` | Node-tree dump; tap/type/scroll/gesture/back/home; screenshot fallback; the STOP overlay |
-| `WakeWordManager.kt`, `WakeWordService.kt` | On-device "Hey Jarvis" (openWakeWord ONNX) as a foreground service |
-| `SecureSecretStore.kt` | Provider credentials under a non-exportable Keystore key (AES-GCM); SharedPreferences holds ciphertext + IV only |
-| `DeviceIdentityManager.kt` | The phone's non-exportable EC identity key, used to authenticate to the paired PC |
-| `AutonomyTaskStore.kt` | Room database — the task journal (goals, receipts, results stay native, never in WebView storage) |
-| `AutonomySupervisorService.kt` | Foreground service owning task lifecycle: start / cancel / suspend / complete |
-| `AutonomyBootReceiver.kt`, `AutonomyRecoveryWorker.kt` | Reconcile task state after reboot or app upgrade |
-| `ActiveTaskRegistry.kt`, `NavigationWaitGate.kt` | Who may act now; and a pure gate so an *accepted* navigation is never mistaken for a *verified* transition (STOP wins ties) |
-| `ReminderReceiver.kt` | `BroadcastReceiver` for scheduled reminders |
+| `PhonePlugin` | The `@TauriPlugin` command surface |
+| `OperatorCore`, `NativeOperator`, `RoutePacer` | Operator loop (Android-free core, JVM-tested), its device and model I/O, per-minute pacing of model routes |
+| `JarvisAccessibilityService` | Screen snapshot, tap/type/scroll/gestures, screenshot |
+| `DirectActions`, `DirectMatch`, `TimerControl` | One-step actions (device settings, messages, calls, navigation, media, notifications, timer stop) |
+| `JarvisNotificationListener`, `WhatsAppInbox` | Notification access; WhatsApp replies through the notification's reply button |
+| `WakeWordManager`, `WakeWordService`, `WakePreRoll`, `WakeSensitivity` | On-device "Hey Jarvis" (openWakeWord ONNX) as a foreground service |
+| `GestureCameraService`, `GestureRecognition` | Opt-in hand-gesture camera sessions ([docs/GESTURE-CONTROLS.md](../../../docs/GESTURE-CONTROLS.md)) |
+| `SecureSecretStore`, `DeviceIdentityManager` | Keystore-encrypted provider credentials; non-exportable EC identity for PC pairing |
+| `AutonomyTaskStore`, `AutonomySupervisorService`, `ActiveTaskRegistry`, `NavigationWaitGate` | Room task journal, foreground task lifecycle, navigation verification gate |
+| `AutonomyBootReceiver`, `AutonomyRecoveryWorker` | Suspend uncertain tasks after reboot or upgrade; never replay them |
+| `RoutineAlarms`, `ArrivalWatcher`, `ShareInbox` | Timed routines while closed, "when I get home" routines, Share → JARVIS |
+| `TvAdb`, `TvFrame`, `WakeOnLan` | Network ADB to an Android TV, TV screenshots, magic packets |
+| `AppUpdates`, `UpdateManifest` | In-app updates from GitHub releases |
+| `EcosystemHealth` | Health status and sanitized diagnostics export |
 
-**Rust** (`src/`): `commands.rs`, `mobile.rs`, `desktop.rs` (stubs), `models.rs`,
-`error.rs`, `lib.rs`.
+## Commands
 
-**Commands** — the authoritative list is `build.rs`'s `COMMANDS` array. Grouped:
+`build.rs` `COMMANDS` is the authoritative list.
 
-- Operator: `observe`, `tap`, `tap_xy`, `double_tap`, `long_press`, `swipe`, `set_text`,
-  `type_text`, `scroll`, `back`, `home`, `is_enabled`
-- Apps & system: `open_app`, `close_app`, `open_url`, `set_volume`, `read_clipboard`,
-  `open_system_settings`, `open_accessibility_settings`
-- Speech: `speak`, `stop_speaking`, `poll_speaking`
-- Wake word: `start_wake_word`, `stop_wake_word`, `poll_wake_word`
+- Operator: `operator_start`, `operator_status`; primitives `is_enabled`, `observe`, `tap`,
+  `tap_xy`, `double_tap`, `long_press`, `swipe`, `set_text`, `type_text`, `scroll`, `back`, `home`
+- Task journal: `task_begin`, `task_checkpoint`, `task_status`, `task_finish`, `task_cancel`
+- One-step actions: `device_action`, `comm_action`, `notification_action`, `media_now`
+- Apps and system: `open_app`, `close_app`, `open_url`, `set_volume`, `read_clipboard`,
+  `open_system_settings`, `open_accessibility_settings`, `get_device_stats`,
+  `capture_screenshot`, `pick_folder`, `list_directory`, `read_file`, `calendar_action`,
+  `clock_action`
+- Speech and wake word: `speak`, `stop_speaking`, `poll_speaking`, `start_wake_word`,
+  `stop_wake_word`, `poll_wake_word`, `set_wake_sensitivity`
 - STOP overlay: `show_stop_overlay`, `hide_stop_overlay`, `poll_stop_overlay`,
   `request_overlay_permission`
-- Secrets: `config_secret_set`, `config_secret_get`, `config_secret_delete`
-- Device identity: `identity_info`, `identity_sign_auth`, `identity_sign_envelope`,
-  `identity_sign_pairing`, `identity_verify_host_challenge`, `identity_verify_host_envelope`
-- Task journal: `task_begin`, `task_checkpoint`, `task_status`, `task_finish`, `task_cancel`
-- Device & files: `get_device_stats`, `capture_screenshot`, `pick_folder`,
-  `list_directory`, `read_file`
-- Calendar & clock: `calendar_action`, `clock_action`
+- Gestures: `start_gesture_recognition`, `stop_gesture_recognition`,
+  `poll_gesture_recognition`, `take_gesture_photo`
+- Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,
+  `home_network`, `poll_share`
+- WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
+- TV and LAN: `tv_shell`, `tv_capture`, `wol_send`
+- Secrets and identity: `config_secret_set`, `config_secret_get`, `config_secret_delete`,
+  `identity_info`, `identity_sign_auth`, `identity_sign_envelope`, `identity_sign_pairing`,
+  `identity_verify_host_challenge`, `identity_verify_host_envelope`
+- App: `app_update`, `health_status`, `health_export`
 
-`observe` returns `{ app, nodes[], ready }` matching the TS `Observation`; action commands
-return `{ ok, summary }`.
+`observe` returns `{ app, nodes, ready, generation, windowId, observedAtMs }`. Action
+commands return `{ ok, summary }`, optionally with `code`, `generation` and `verification`.
 
-## Gotchas that are still live
+## Gotchas
 
-- **`npx tauri android init` regenerates `gen/android` and drops manual manifest edits.**
-  `gen/android/app/src/main/AndroidManifest.xml` is **not** tracked in git, so the app-level
-  permissions (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `SYSTEM_ALERT_WINDOW`,
-  `INTERNET`) and the `<queries>` block must be re-added after an init. The `<queries>`
-  block is what makes `open_app` able to see other apps at all — without it, app launching
-  silently fails.
-  The accessibility `<service>`, the wake-word and autonomy services, and their permissions
-  come from **this plugin's** manifest via the merger, so those survive an init.
-- **The event/Channel bridge silently drops callbacks** during WebView startup reloads on
-  this device. Native→JS async signals poll a monotonic `seq` over `invoke()` instead —
-  `poll_wake_word` and `poll_stop_overlay` are the two existing examples. Follow that
-  pattern; don't add a listener.
-- **Permission autogen:** the plugin build generates `permissions/autogenerated/…` from
-  `build.rs`'s `COMMANDS`, and `permissions/default.toml` references `allow-<command>`. If
-  the app capability fails to resolve `phone:default`, check those got generated.
-- **Package identifier:** the Kotlin package is `com.jarvis.phone` while the app is
-  `com.jarvis.app`. They coexist fine, but
-  `register_android_plugin("com.jarvis.phone", "PhonePlugin")` in `mobile.rs` must match
-  the Kotlin package exactly.
-- **minSdk 24** is required (`dispatchGesture`). Both the plugin and the app are at 24.
+- **`gen/android` is committed and hand-edited.** `npx tauri android init` overwrites it, so
+  diff before committing. The app manifest carries `INTERNET`, `RECORD_AUDIO`, the
+  `<queries>` block (without it `open_app` can't see other apps), `allowBackup="false"`,
+  `configChanges` and the Share intent filter; `MainActivity.kt` passes routine taps and
+  shares to the plugin; `app/build.gradle.kts` carries signing and the cleartext setting.
+  Services, receivers and their permissions come from this plugin's manifest by merge.
+- **No event/Channel bridge for native→JS signals.** It drops callbacks during WebView
+  startup reloads. Poll over `invoke()` instead (`poll_wake_word`, `poll_stop_overlay`,
+  `poll_share`, `operator_status`).
+- **Permissions.** `phone:default` is granted by
+  `src-tauri/capabilities/phone-main-only.json`. If it fails to resolve, check that
+  `permissions/autogenerated/` was generated from `COMMANDS`.
+- **Package id.** Kotlin is `com.jarvis.phone`, the app is `com.jarvis.app`.
+  `PLUGIN_IDENTIFIER` in `mobile.rs` must match the Kotlin package.
+- **minSdk 24** (`dispatchGesture`). Screenshots need Android 11+.
 
-## Enabling it on a device
+## Testing
 
-Settings ▸ Accessibility ▸ JARVIS ▸ On — or ask JARVIS "enable phone control" and it
-deep-links there. Gestures are far less flaky on a real phone than on the emulator.
+From `src-tauri/gen/android`:
 
-Smoke test: *"open WhatsApp and message Mom 'on my way'."* The operator caps itself on
-steps and wall-clock and reports honest failure if it can't finish — it will not fabricate
-a success.
+```
+./gradlew :tauri-plugin-phone:testDebugUnitTest            # JVM
+./gradlew :tauri-plugin-phone:connectedDebugAndroidTest    # device or emulator
+```
 
-## Deliberately out of scope
+Operator control needs Settings → Accessibility → JARVIS. A phone task started without it
+opens that screen. The operator budget is 20 steps and 3 minutes, extended while it is
+still progressing, up to 44 steps and 7 minutes.
 
-**MediaProjection screen capture.** The operator drives off the accessibility node tree;
-Android 11+ AccessibilityService screenshots are wired as a vision fallback. Full
-MediaProjection streaming would only buy canvas/game UIs the a11y tree can't see, and
-hasn't been worth the permission cost yet.
+## Out of scope
+
+**MediaProjection screen capture.** The operator reads the accessibility node tree, with
+AccessibilityService screenshots as the vision fallback. MediaProjection would only add
+canvas/game UIs and costs another permission.

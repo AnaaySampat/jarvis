@@ -1,5 +1,7 @@
 # Agent workflow contracts
 
+## Records and results
+
 The TypeScript assistant and native Kotlin phone operator keep their existing
 execution paths. Conversation-level checkpoints in `jarvis.android.workflows.v1`
 supplement the native Room task journal. They record the objective, tool plan,
@@ -14,34 +16,33 @@ arbitrary tool `data` is not forwarded. Native phone completion requires a valid
 verification receipt, and PC completion requires the signed host's passed evidence
 proof. A plain boolean success claim is insufficient for these delegated tasks.
 
-The assistant reviews every successful model-routed tool turn against the original
-objective, including a single tool: a successful open cannot prove a requested save.
-Failed/denied/unverified receipts cannot be promoted by the assistant's wording. Native operator verification
-and user approvals remain independent of this conversational policy. A plain local
-weather question goes through the same dispatcher and journal, then returns the
-weather tool's readable answer directly: no model wording or completion calls.
-Plain local notification reads use the same direct dispatcher/journal/history path,
-returning the native reader's formatted, verification-code-redacted text without
-sending the bodies to a model. Filtered, compound and remote/scoped requests retain
-the existing routing and permission limits.
+## Completion review
 
-Unambiguous whole local commands for absolute media volume and single-unit timers
-also bypass model calls, using the same schema, dispatcher and operation journal.
-They return the actual native result; an accepted Clock intent remains unverified.
-Compound/relative commands, photos, picked agents and incoming requests retain model
-routing. These deterministic commands work without an AI key.
+The assistant reviews every successful model-routed tool turn against the original
+objective and the executed evidence, including a single tool: a successful open cannot
+prove a requested save. Missing requirements or an unavailable completion checker leave
+the workflow suspended and produce a partial or unverified reply. A claim repeated without
+any tool execution is replaced with an honest unconfirmed result. Failed, denied and
+unverified receipts cannot be promoted by the assistant's wording. Native operator
+verification and user approvals are independent of this review.
+
+## Direct paths (no model call)
+
+A plain local weather question, a plain local notification read, and an image request that
+is not part of a complex task go straight to the dispatcher and journal and return the
+tool's own text. Verification codes in notifications are redacted. Whole commands for
+absolute media volume and single-unit timers also skip the model, with the same schema and
+operation journal; an accepted Clock intent stays unverified, and they work without an AI
+key. Compound or relative commands, photos, picked agents and incoming PC or WhatsApp
+requests use the normal model routing and permission limits.
+
+## Budgets, validation and duplicates
 
 Ordinary turns start with three rounds and can earn extensions to six for new
 successful steps without uncertain effects. Explicit scoped budgets remain exact;
 all turns have a 24-proposal ceiling. Up to three adjacent independent HTTP/time/file
 reads can run concurrently. Effects, native UI reads and scope changes remain ordered.
 STOP prevents queued effects and retains all started read receipts.
-
-For tool-backed work, the assistant reviews both the answer and executed tool evidence
-against the original task. Missing
-requirements or an unavailable completion checker leave the workflow suspended and
-produce a partial/unverified reply. A repeated claim made without any tool execution
-is replaced with an honest unconfirmed result.
 
 Before dispatch, the model's tool name and arguments must match the authorized full
 palette's schema and action requirements. Errors are returned as tool feedback for
@@ -53,6 +54,8 @@ remain repeatable, and absolute state may be restored after another mutation.
 After an uncertain side effect, further changes in the same request are refused,
 including retries through a different tool; read-only checks can still run.
 Interrupted operation records survive journal recovery without automatic replay.
+
+## Verification and unknown outcomes
 
 Native state-readback verification is retained across the Rust/TypeScript bridge.
 The actual media stream index must match the requested quantized volume. An accepted
@@ -79,6 +82,8 @@ receipt leaves it unknown; native phone-task Room verification can still be chec
 A lost start acknowledgement polls the original phone task instead of replaying it.
 Compound agenda/calendar changes retain uncertainty, and a late event ID is attached
 only to one unchanged agenda row without creating another event or row.
+
+## Consultations and continuation
 
 `consult_agent` asks Research, Files, Scheduling or Content for information or a
 draft. Helpers use an isolated task package and a restricted read-only palette.
@@ -107,7 +112,9 @@ tasks permit read-only continuation. Native Room/foreground-service recovery sti
 handles phone actions. Conversation orchestration remains subject to Android WebView lifecycle;
 the native operator continues independently while the WebView is backgrounded.
 
-New workflow metrics also record choosing, summed tool-execution and completion-review
+## Metrics
+
+Workflow metrics record choosing, summed tool-execution and completion-review
 time, actual TypeScript provider requests, fallback replies, hedges, invalid and duplicate
 attempts, parallel reads, extensions and recovery. Tasks summarizes measured tool work
 in its list, excluding legacy/text-only turns. Diagnostic exports allow numeric counters
