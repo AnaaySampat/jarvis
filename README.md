@@ -178,7 +178,7 @@ Stuff to know before you build:
 - **The emulator is for UI, onboarding and chat.** Audio, wake word, app control and PC pairing have only been checked on a real phone. `-Mic` pipes your laptop mic in, but nobody's tried voice through it yet.
 - **Don't run `adb shell am force-stop com.jarvis.app`.** Android responds by switching off JARVIS's accessibility service, and every phone task breaks until you turn it back on in Settings ▸ Accessibility. To restart, use `adb install -r` or `am start` instead.
 
-A signed release build reads `src-tauri/gen/android/keystore.properties` (copy `keystore.properties.example` to start). Without it, the release APK falls back to the debug key so you can still sideload it. `src-tauri/gen/android` is committed on purpose. It holds hand-made settings (`allowBackup="false"`, the release cleartext rule, signing) that a fresh `tauri android init` would wipe out.
+A release build is signed with the key named in `src-tauri/gen/android/keystore.properties` or, if that's absent, `~/.jarvis-signing/keystore.properties` (see `keystore.properties.example`). With neither, the release APK is unsigned and won't install. It never falls back to the debug key. A debug APK is signed with your machine's debug key, so it can't update the published app; don't uninstall to get around that, it wipes your data. `src-tauri/gen/android` is committed on purpose. It holds hand-made settings (`allowBackup="false"`, the release cleartext rule, signing) that a fresh `tauri android init` would wipe out.
 
 ## Releasing
 

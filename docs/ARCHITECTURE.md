@@ -757,6 +757,9 @@ live runs.
   `app/build.gradle.kts`), signing, and `MainActivity`'s full `configChanges` list (a
   config relaunch destroys the activity and ends the process). `tauri android init`
   overwrites them, so diff before committing. Local-path files and keystores stay ignored.
+  Release signing reads `keystore.properties` from `gen/android` (CI) or `~/.jarvis-signing`
+  (dev machine, outside any synced folder); with neither the APK is unsigned, never
+  debug-signed, because installed copies only accept the original key.
 - **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, debug
   APK, Kotlin tests and emulator instrumentation.
 - **Release** (`release.yml`, tag `vX.Y.Z[-pre]`): the tag must match `package.json` and

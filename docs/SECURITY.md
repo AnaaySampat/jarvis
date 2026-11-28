@@ -29,11 +29,12 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 
 Checked 2026-11-28 with `apksigner`: the published 2.5.6-rc.3 APK is signed with
 `CN=Android Debug` (SHA-256 `99b9ab96...31370`), the debug keystore of the build machine.
-Whoever holds that file and its well-known password can sign an update; losing it means no
-installed copy can ever be updated. The signing key is what Android and the in-app updater trust for updates, and a debug
+Whoever holds that key can sign an update; losing it means no installed copy can ever be
+updated. While it stays in `debug.keystore` the password is the well-known one; the plan is to
+keep the key and certificate but move it into a password-protected keystore. The signing key is what Android and the in-app updater trust for updates, and a debug
 key was never provisioned or protected as a production identity.
-`src-tauri/gen/android/app/build.gradle.kts` also falls back to the debug keystore when
-`keystore.properties` is absent. Moving to a production key needs a signing migration plan;
+The release build no longer falls back to the debug keystore (2026-11-28): without a
+`keystore.properties` the APK is unsigned. Changing the key would need a signing migration plan;
 do not simply replace the key, or installed copies stop accepting updates.
 
 ### M1 — Prompt injection into phone, chat and PC actions (Medium)

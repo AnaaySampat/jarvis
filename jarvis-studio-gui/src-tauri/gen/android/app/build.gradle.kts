@@ -1,4 +1,3 @@
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -25,10 +24,13 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
-    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    // The signing key stays out of the repo and out of synced folders: CI writes
+    // keystore.properties into gen/android, a dev machine keeps it in ~/.jarvis-signing.
+    val keystorePropertiesFile = rootProject.file("keystore.properties").takeIf { it.exists() }
+        ?: File(System.getProperty("user.home"), ".jarvis-signing/keystore.properties")
     val releaseKeystoreProperties = Properties()
     if (keystorePropertiesFile.exists()) {
-        releaseKeystoreProperties.load(FileInputStream(keystorePropertiesFile))
+        keystorePropertiesFile.inputStream().use { releaseKeystoreProperties.load(it) }
     }
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
@@ -66,16 +68,13 @@ android {
                     .plus(getDefaultProguardFile("proguard-android-optimize.txt"))
                     .toList().toTypedArray()
             )
-            // Unsigned release APKs cannot be sideloaded. Use keystore.properties for
-            // a production key, or fall back to the debug keystore for local installs.
+            // Never fall back to the debug keystore: Android makes a new one silently, and
+            // installed copies reject an update signed with it. No key -> an unsigned APK,
+            // which can't be installed at all.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
-            } else if (System.getenv("JARVIS_UNSIGNED_RELEASE") == "1") {
-                // Release candidates can be compiled without replacing the user's
-                // signing identity. The resulting APK requires local signing.
-                null
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
         }
     }

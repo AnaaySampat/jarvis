@@ -42,8 +42,9 @@ npm run build            # vite build (web bundle only)
 Device build + install (`ANDROID_HOME`/`NDK_HOME` must already be set):
 
 ```
-npx tauri android build --debug --apk --target aarch64     # real device
-npx tauri android build --debug --apk --target x86_64      # emulator
+npx tauri android build --apk --target aarch64             # real device (release, app's key)
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+npx tauri android build --debug --apk --target x86_64      # emulator (debug key)
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 adb shell am start -n com.jarvis.app/.MainActivity
 ```
@@ -132,7 +133,9 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
     Pooled providers stay out of the ranked ladder (tail fallbacks only). (§2)
 
 14. **`src-tauri/gen/android` is committed.** It carries `allowBackup="false"`, the
-    release cleartext rule (allowed, for `ws://` pairing over Tailscale) and signing. `tauri android init` overwrites it — diff
+    release cleartext rule (allowed, for `ws://` pairing over Tailscale) and signing (key from
+    `keystore.properties` there or in `~/.jarvis-signing/`; never the debug keystore, and a
+    debug APK can't update the published app — don't uninstall to force it). `tauri android init` overwrites it — diff
     before committing. Keep `npm run lint` at 0 problems; a new `eslint-disable` needs a
     reason next to it. (§9)
 

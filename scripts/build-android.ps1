@@ -1,6 +1,6 @@
 # Build a signed Android APK you can sideload onto a phone.
 # Usage:
-#   .\scripts\build-android.ps1              # release APK (signed with debug key if no keystore)
+#   .\scripts\build-android.ps1              # release APK (needs ~/.jarvis-signing, see keystore.properties.example)
 #   .\scripts\build-android.ps1 -Debug       # debug APK (fastest for testing)
 #   .\scripts\build-android.ps1 -Target arm64 # phone-only ABI (smaller APK)
 
