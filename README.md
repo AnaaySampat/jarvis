@@ -190,6 +190,8 @@ For each release:
 2. Add `docs/releases/v<version>.json` with `versionName`, `title`, `features` and `fixes`. Each highlight needs a stable `id`, a short `title` and an optional `description`. Add matching Markdown notes too.
 3. Tag and push the matching version. `.github/workflows/release.yml` runs the checks, builds the signed arm64 APK, inspects its package/version/ABI, verifies the signature and generates `android-update.json` with the real APK size and SHA-256. Before publishing, it checks that the Android build code beats every published legacy and manifest-based release, uploads all assets to a draft, then publishes the whole release. The existing foundation-promotion gates still apply.
 
+Don't create or edit a release by hand: the tag must be exactly `v<version>` (`v2.5.6-rc.4`, not `RC4`), and without `android-update.json` the app can only link to the page. Hyphenated versions publish as prereleases, which only the beta channel is offered; a plain version reaches everyone but has to pass the foundation gate first.
+
 The release has to use the **same signing key as the installed app**, passed in through the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. The updater rejects signing mismatches, and uninstalling is not an update strategy. "Run workflow" does a dry run and uploads artifacts without publishing anything.
 
 The first updater-enabled release has to be installed through the existing release link. After that, people can update in the app. Background timing depends on Android's scheduling, and if notification permission is denied, the popup will be waiting next time JARVIS opens.

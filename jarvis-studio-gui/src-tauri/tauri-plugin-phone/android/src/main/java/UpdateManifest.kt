@@ -30,7 +30,9 @@ internal object UpdateManifest {
         val an = a[0].split('.').map { it.toLong() }; val bn = b[0].split('.').map { it.toLong() }
         for (i in 0..2) if (an[i] != bn[i]) return an[i] > bn[i]
         if (a.size == 1 || b.size == 1) return a.size == 1 && b.size > 1
-        val ap = a[1].split('.'); val bp = b[1].split('.')
+        // A hand-typed "RC3" means "rc.3"; compared as-is it sorts below "rc.2" and isn't offered.
+        fun pre(s: String) = s.lowercase().replace(Regex("(?<=[a-z])(?=[0-9])"), ".").split('.')
+        val ap = pre(a[1]); val bp = pre(b[1])
         for (i in 0 until maxOf(ap.size, bp.size)) {
             if (i >= ap.size || i >= bp.size) return ap.size > bp.size
             if (ap[i] == bp[i]) continue

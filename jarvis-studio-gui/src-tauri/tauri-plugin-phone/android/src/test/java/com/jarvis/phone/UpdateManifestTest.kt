@@ -34,6 +34,12 @@ class UpdateManifestTest {
         assertTrue(UpdateManifest.newer("2.10.0", "2.9.0"))
         assertFalse(UpdateManifest.newer("not-a-version", "2.5.0"))
     }
+    @Test fun handTypedCandidateTagsSortLikeTheDottedForm() {
+        assertTrue(UpdateManifest.newer("v2.5.6-RC3", "2.5.6-rc.2"))
+        assertTrue(UpdateManifest.newer("v2.5.6-rc.4", "v2.5.6-RC3"))
+        assertFalse(UpdateManifest.newer("v2.5.6-RC3", "2.5.6-rc.3"))
+        assertFalse(UpdateManifest.newer("2.5.6-rc.3", "v2.5.6-RC3"))
+    }
     @Test fun metadataMustMatchTheExactReleaseAndPackage() {
         assertEquals(2005007, UpdateManifest.validate(manifest(), "v2.5.6-rc.2", true).getInt("versionCode"))
         for (change in listOf("packageId" to "com.other.app", "versionName" to "2.5.5", "channel" to "stable", "schemaVersion" to 99, "versionCode" to 0)) {

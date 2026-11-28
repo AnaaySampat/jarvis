@@ -14,9 +14,12 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**Repo checks, run 2026-11-28:** `npm test` 970 passed, 9 skipped (live-model tests); typecheck and lint clean; 10
-contract fixtures, 3 release-gate tests and 5 updater build tests passed. Not re-run: Kotlin (last recorded 174 passed)
-and the Rust bridge (3 passed), both 2026-11-08.
+**Repo checks, run 2026-11-28:** `npm test` 976 passed, 9 skipped (live-model tests); typecheck, lint and web build
+clean; Kotlin unit tests 175 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. Not
+re-run: the Rust bridge (3 passed, 2026-11-08).
+
+**Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
+links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly.
 
 ## App, UI and setup
 
@@ -186,10 +189,10 @@ Network ADB from the phone, nothing installed on the TV (ARCHITECTURE §6a).
 - Comma-separated fallback addresses. Casting what is playing on the phone (no player app on the test phone).
 - Wake-on-LAN from fully off: the MAC is learned, a wake has never succeeded. With Remote start on this TV stays
   reachable in standby, where a magic packet does nothing.
-- `toggle`, `next`, `previous`, the mute fallback and their gesture mappings (11-08).
+- `toggle`, `next`, `previous`, the mute fallback and their gesture mappings (11-08). Mute now fails if the TV's state
+  doesn't change, and is "unverified" if the TV doesn't report it (11-28).
 
-**Open** (the first two found by reading `remote/tv.ts`, 2026-11-28)
-- The mute fallback reports "Sent mute to the TV." without reading the state back.
+**Open** (the first found by reading `remote/tv.ts`, 2026-11-28)
 - If both `dispatch` commands fail, the play/pause, next and previous fallbacks send several different keys in one
   `input keyevent`.
 - A TV that changes IP is not rediscovered; pair it again.
@@ -225,8 +228,11 @@ current UI.
 reboot recovery, data retention, Android 7/8) is pending.
 
 **Open**
-- The v2.5.6-RC3 release has no `android-update.json`, and its tag spelling sorts "RC3" below "rc.2", so an RC2 install
-  is not offered it (read from `UpdateManifest.kt`).
+- The v2.5.6-RC3 release was made by hand (the workflow rejected the tag): it has no `android-update.json`, and
+  already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later `v2.5.6-rc.4` or higher sorts
+  correctly everywhere.
+- The release workflow can't currently reach default-channel users: hyphenated tags publish as prereleases (only the
+  beta channel sees them), and a stable tag fails the foundation gate until its live evidence is recorded.
 - Published APKs are signed with an Android debug certificate (SHA-256 `99b9ab96...31370`). Moving to a production key
   needs a migration plan; never drop the old key.
 - Play Protect: one report (2026-10-29) of a sideload blocked as "App blocked to protect your device", matching Google's

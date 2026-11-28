@@ -29,6 +29,9 @@ export interface ChatMessage {
   /** Local transcript binding only. Removed by MemoryStore.recentTurns before inference. */
   uiId?: string;
   uiPending?: boolean;
+  /** Someone else's words (a WhatsApp contact, a PC relay) or the reply to them: shown in
+   *  the chat, never given to a later turn's model or to the memory digest. */
+  external?: boolean;
 }
 
 /** A function/tool call emitted by the model. */

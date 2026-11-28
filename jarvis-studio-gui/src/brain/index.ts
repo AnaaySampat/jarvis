@@ -98,6 +98,8 @@ interface TurnScope {
   includeConversation?: boolean;
   maxToolRounds?: number;
   informationOnly?: boolean;
+  /** Not the user's own words: the turn is kept out of later history (ChatMessage.external). */
+  external?: boolean;
   /** Only these tools may run. */
   onlyTools?: ReadonlySet<string>;
   /** Tool groups loaded whatever the words say. */
@@ -504,15 +506,17 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     // follow-up works from JARVIS's own description of it. Keep the last one in memory if
     // follow-ups about details turn out to matter.
     if (scope?.consultation) return { reply, toolResults, status };
+    const external = scope?.external ? { external: true } : {};
     await rememberTurn(
       {
         role: "user",
         content: images?.length ? `${text} [photo attached]` : text,
         display,
+        ...external,
       },
       request,
     );
-    await rememberTurn({ role: "assistant", content: reply }, request);
+    await rememberTurn({ role: "assistant", content: reply, ...external }, request);
     return { reply, toolResults, status };
   }
 
@@ -582,6 +586,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         `💻 From your PC: ${text}`,
         undefined,
         {
+          external: true,
           onlyTools: FROM_PC_TOOLS,
           context: FROM_PC_CONTEXT,
         },
@@ -595,6 +600,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         `💬 WhatsApp from ${sender}: ${text}`,
         undefined,
         {
+          external: true,
           onlyTools: FROM_WHATSAPP_TOOLS,
           context: fromWhatsAppContext(sender),
         },

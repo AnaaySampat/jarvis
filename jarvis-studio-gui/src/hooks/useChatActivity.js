@@ -26,7 +26,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
     }
   }, [pushWarning]);
   const begin = useCallback(
-    async (text, display, photo) => {
+    async (text, display, photo, external) => {
       const userId = resultId(),
         replyId = resultId();
       let message = {
@@ -48,13 +48,15 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
       ]);
       try {
         const memory = memoryRef.current;
+        const mark = external ? { external: true } : {};
         const user = {
+          ...mark,
           role: "user",
           content: photo ? `${text} [photo attached]` : text,
           display,
           uiId: userId,
         };
-        const reply = { role: "assistant", content: "", uiId: replyId, uiPending: true };
+        const reply = { ...mark, role: "assistant", content: "", uiId: replyId, uiPending: true };
         if (memory.beginChatTurn) {
           if (!(await memory.beginChatTurn(user, reply))) warn();
         } else {

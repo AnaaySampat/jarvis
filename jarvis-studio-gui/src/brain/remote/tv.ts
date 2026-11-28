@@ -405,6 +405,13 @@ export function parseLink(raw: string): MediaLink | null {
   return null;
 }
 
+/** The link rebuilt from what parseLink accepted, so nothing else in a shared text survives. */
+export function linkUrl(link: MediaLink): string {
+  return link.service === "youtube"
+    ? `https://youtu.be/${link.id}${link.t ? `?t=${link.t}` : ""}`
+    : `https://www.netflix.com/${link.kind}/${link.id}`;
+}
+
 const PHONE_YOUTUBE = [
   "com.google.android.youtube",
   "com.google.android.apps.youtube.music",
@@ -1046,15 +1053,22 @@ export class Tv {
     const before = await this.muted();
     await this.keyevent(KEY_MUTE);
     await this.wait(800);
-    const after = await this.muted();
-    if (after === null)
-      return { ok: true, summary: "Sent mute to the TV (it doesn't report whether it's muted)." };
-    if (after === before) {
+    let after = await this.muted();
+    if (after !== null && after === before) {
       await this.sh(
         "cmd media_session dispatch mute || cmd audio set-volume-mute 3 toggle || input keyevent 91",
       );
-      return { ok: true, summary: "Sent mute to the TV." };
+      await this.wait(800);
+      after = await this.muted();
+      if (after !== null && after === before)
+        return { ok: false, summary: "I sent the TV the mute key, but its mute didn't change." };
     }
+    if (after === null)
+      return {
+        ok: true,
+        summary: "Sent mute to the TV (it doesn't report whether it's muted).",
+        verification: { status: "unverified", method: "mute_readback" },
+      };
     return { ok: true, summary: after ? "The TV is muted." : "The TV is unmuted." };
   }
 

@@ -71,7 +71,7 @@ function hash(text: string): string {
 /** The user's own words, without turns JARVIS made itself (a routine run). */
 export function userTexts(messages: ChatMessage[]): string[] {
   return messages
-    .filter((m) => m.role === "user")
+    .filter((m) => m.role === "user" && !m.external)
     .map((m) =>
       String(m.content ?? "")
         .replace(/\s+/g, " ")

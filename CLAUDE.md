@@ -54,7 +54,7 @@ arm64 + x86_64 first (one APK for phone and emulator); `-Mic` passes the laptop 
 Releases: bump the version (`package.json` + lockfile, `src-tauri/tauri.conf.json` including
 `bundle.android.versionCode`, Cargo manifest/lockfile), add
 `docs/releases/v<version>.json` + `.md` (README ▸ Releasing), then push a
-tag `vX.Y.Z`; `.github/workflows/release.yml` checks, builds a signed APK and publishes
+tag exactly `v<version>` (never make a release by hand); `.github/workflows/release.yml` checks, builds a signed APK and publishes
 the GitHub release (README ▸ Releasing has the signing secrets it needs).
 
 **`tauri android dev` hangs after building — do not use it.** Use `tauri android build`

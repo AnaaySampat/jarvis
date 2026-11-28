@@ -160,3 +160,13 @@ it("restores interrupted work as uncertain and clears deleted traces without rep
   expect(h.api.messages).toEqual([]);
   await act(async () => h.view.unmount());
 });
+
+it("shows an outside request in the chat but keeps it and its reply out of model history", async () => {
+  const harness = await setup();
+  await act(async () => {
+    const chat = await harness.api.begin("their words", "💬 WhatsApp from A: their words", undefined, true);
+    await chat.finish("reply to them");
+  });
+  expect((await harness.memory.recentChatTurns()).map((t) => t.content)).toEqual(["their words", "reply to them"]);
+  expect(await harness.memory.recentTurns()).toEqual([]);
+});

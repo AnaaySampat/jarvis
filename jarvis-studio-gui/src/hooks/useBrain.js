@@ -49,7 +49,7 @@ import {
 import { RemotePC, sanitizeWakeTargets } from "../brain/remote/pc";
 import { TaskPasskeyPrompt } from "../brain/remote/taskPasskeyPrompt";
 import { GestureRequests } from "../gestures/request";
-import { nativeTvShell, normMac, parseLink, tvAddresses } from "../brain/remote/tv";
+import { linkUrl, nativeTvShell, normMac, parseLink, tvAddresses } from "../brain/remote/tv";
 import { RemoteScreen } from "../brain/remote/webrtcScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
@@ -1542,22 +1542,24 @@ export function useBrain() {
 
   // `display` is what the user's bubble shows when it isn't what the brain gets — a
   // routine run sends its steps but reads "Run bedtime". It's saved with the turn.
-  // `photo` is a JPEG data URL the user attached (see sendUpload).
+  // `photo` is a JPEG data URL the user attached (see sendUpload). `action` is an already
+  // decided tool call (a shared link): it goes to dispatch with no model turn.
   const sendMessage = useCallback(
-    async (text, display, photo, targetPc = false) => {
+    async (text, display, photo, targetPc = false, action) => {
       const t = (text || "").trim();
       if (!t || busyRef.current || !brainRef.current) return;
       phoneTaskStopRef.current = false;
       userInteractedRef.current = true;
       busyRef.current = true;
       setStatus("thinking");
-      const onPc = targetPc || pcCommandModeRef.current;
+      const onPc = !action && (targetPc || pcCommandModeRef.current);
+      const spec = action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
       const chat = await beginChat(t, display || (onPc ? `💻 On your PC: ${t}` : undefined), photo);
       let spoken;
       try {
-        if (onPc) {
-          const result = await brainRef.current.executeAction({ type: "pc_task", goal: t, kind: "auto", picked: true }, chat.request);
-          spoken = result.summary || "The PC task returned no confirmation.";
+        if (spec) {
+          const result = await brainRef.current.executeAction(spec, chat.request);
+          spoken = result.summary || "No confirmation came back.";
         } else spoken = await brainRef.current.ask(t, display,
           photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
           storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto", chat.request);
@@ -1626,7 +1628,7 @@ export function useBrain() {
       }
       busyRef.current = true;
       setStatus("thinking");
-      const chat = await beginChat(text, `💻 From your PC: ${text}`);
+      const chat = await beginChat(text, `💻 From your PC: ${text}`, undefined, true);
       phoneTaskStopRef.current = false;
       let ok = false;
       let reply;
@@ -1692,7 +1694,7 @@ export function useBrain() {
       }
       busyRef.current = true;
       setStatus("thinking");
-      const chat = await beginChat(c.text, `💬 WhatsApp from ${c.sender}: ${c.text}`);
+      const chat = await beginChat(c.text, `💬 WhatsApp from ${c.sender}: ${c.text}`, undefined, true);
       phoneTaskStopRef.current = false;
       let reply;
       try {
@@ -1805,7 +1807,8 @@ export function useBrain() {
   }, [sendMessage, secretsReady]);
 
   // Share → JARVIS (ShareInbox.kt): a YouTube or Netflix link shared from another app
-  // plays on the TV, as an ordinary turn so the reply says what really happened.
+  // plays on the TV through dispatch, so the reply says what really happened. No model
+  // turn: the rest of a share is another app's or web page's words, not the user's.
   // Polled (§5) whenever JARVIS comes forward — which a share makes it do — and every
   // few seconds while it's in front.
   const tvSetUp = Boolean(tvConfig);
@@ -1824,10 +1827,12 @@ export function useBrain() {
       } else if (!tvSetUp) {
         pushWarning("Set up your TV under Remote PC & TV to play shared links on it.");
       } else {
-        void sendMessage(
-          `Play this on the TV (tv_control cast): ${share.text}`,
-          `📺 ${share.text}`,
-        );
+        const url = linkUrl(link);
+        void sendMessage(`Play this on the TV: ${url}`, `📺 ${url}`, undefined, false, {
+          type: "tv_control",
+          do: "cast",
+          target: url,
+        });
       }
     };
     void tick();

@@ -18,8 +18,8 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 - Provider secrets are encrypted under an Android Keystore key. Release builds are not
   debuggable and have backups off.
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
-  English words, untrusted text that can reach a turn with the full tool set, and releases
-  signed with the Android debug certificate.
+  English words, untrusted text that can still reach a turn with the full tool set (M1), and
+  releases signed with the Android debug certificate.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -27,9 +27,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 
 ### N1 — Releases are signed with the Android debug certificate (Medium)
 
-The v2.5.0 release was recorded (2026-10-29) as signed with `CN=Android Debug`, and the
-2.5.6 release candidates as keeping that certificate. The APK was not re-inspected in this
-review. The signing key is what Android and the in-app updater trust for updates, and a debug
+Checked 2026-11-28 with `apksigner`: the published 2.5.6-rc.3 APK is signed with
+`CN=Android Debug` (SHA-256 `99b9ab96...31370`), the debug keystore of the build machine.
+Whoever holds that file and its well-known password can sign an update; losing it means no
+installed copy can ever be updated. The signing key is what Android and the in-app updater trust for updates, and a debug
 key was never provisioned or protected as a production identity.
 `src-tauri/gen/android/app/build.gradle.kts` also falls back to the debug keystore when
 `keystore.properties` is absent. Moving to a production key needs a signing migration plan;
@@ -42,22 +43,6 @@ pages, search results, notifications, messages, files and the clipboard. The sys
 marks it as data, notification text is labelled and codes redacted, sends and calls need
 approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). None of that stops a
 model from being steered into a low-risk action. There is no allow-list of drivable apps.
-
-### N2 — WhatsApp commands stay in chat history as user messages (Medium)
-
-A WhatsApp turn runs with a limited tool set, but its text is saved to the ordinary chat
-history with the `user` role (`useChatActivity.js` `begin`). The sender label is
-display-only. A later normal turn sends the recent history to the model with the full tool
-set, so a listed contact's words can read as the owner's own. Fix direction: keep scoped
-turns out of history, or mark them as untrusted in what the model receives.
-
-### N3 — Any app can put shared text into a full turn (Medium)
-
-`MainActivity` accepts `text/plain` shares. When the text holds a YouTube or Netflix link
-and a TV is set up, the whole text (up to 2,000 characters, not just the link) is sent as a
-user request with no tool restriction (`ShareInbox.kt`, `useBrain.js`). The message is
-visible in chat, and sends and calls still need approval. Fix direction: pass only the parsed
-link, and run the turn limited to `tv_control`.
 
 ### N4 — Approval is enforced in JavaScript; the bridge trusts the WebView (Medium)
 
@@ -156,6 +141,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 | H2 | Secrets in WebView `localStorage` | Closed: `SecureSecretStore.kt` (Keystore AES-GCM); legacy plaintext is migrated and deleted |
 | M4 | No connection rate limit on the PC | Closed: per-peer and aggregate limits |
 | PC task consent | `pc_task` had no up-front gate | Closed: fresh passkey (checked by the PC) and a phone biometric prompt (screen lock as fallback); refused when biometrics are unavailable |
+| N2 | PC and WhatsApp request text entered later full-tool turns, and the memory digest, as the owner's own | Closed (2026-11-28): saved as `external`, shown in chat only. Not covered: a saved task of theirs that the owner explicitly continues from Tasks, and chats stored before the fix |
+| N3 | A shared YouTube/Netflix link sent the whole shared text as an unrestricted turn | Closed (2026-11-28): the parsed link goes straight to `tv_control cast`, with no model turn |
 | Task history | Goals and results in WebView storage | Closed: native Room database (`AutonomyTaskStore.kt`) |
 | Journal filter | Credential filter never matched | Closed (2026-09-25) |
 | URL schemes | `open_url` opened any scheme | Closed: `http`/`https` only |

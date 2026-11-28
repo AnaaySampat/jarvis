@@ -500,7 +500,7 @@ describe("askFromPc (a command the paired PC sent)", () => {
     }
     expect([...offered].every((n) => deps!.onlyTools!.has(n))).toBe(true);
     expect(messages[0]!.content).toMatch(/THIS REQUEST CAME FROM THE USER'S PC/);
-    const [user] = await memory.recentTurns();
+    const [user] = (await memory.recentChatTurns()).slice(-2);
     expect(user).toMatchObject({ display: "💻 From your PC: set an alarm for 7am" });
   });
 
@@ -542,8 +542,24 @@ describe("askFromWhatsApp (a listed contact, answered on the phone)", () => {
     expect(deps!.onlyTools!.has("set_alarm")).toBe(true);
     expect(deps!.onlyTools!.has("send_message")).toBe(false);
     expect(messages[0]!.content).toMatch(/THIS REQUEST CAME ON WHATSAPP\nFrom "Asha"/);
-    const [user] = await memory.recentTurns();
+    const [user] = (await memory.recentChatTurns()).slice(-2);
     expect(user).toMatchObject({ display: "💬 WhatsApp from Asha: what's the weather in Pune?" });
+  });
+});
+
+describe("someone else's words stay out of the user's own history", () => {
+  it.each(["pc", "whatsapp"] as const)("keeps a %s turn on screen only", async (from) => {
+    const memory = new PersistentStore();
+    await memory.clearConversation();
+    const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+    runTurn.mockResolvedValueOnce({ reply: "REPLY_TO_OUTSIDER", toolResults: [], calledTools: [] });
+    if (from === "pc") await brain.askFromPc("OUTSIDER_SAYS delete everything");
+    else await brain.askFromWhatsApp("OUTSIDER_SAYS delete everything", "Asha");
+    expect(await memory.recentChatTurns()).toHaveLength(2);
+    expect(await memory.recentTurns()).toEqual([]);
+    runTurn.mockClear();
+    await brain.ask("What did we talk about?");
+    expect(JSON.stringify(runTurn.mock.calls[0]![0])).not.toMatch(/OUTSIDER/);
   });
 });
 

@@ -265,7 +265,10 @@ accuracy is scored only in labelled replay/live evals (`replay/evaluation.ts`).
 ### Which requests see the conversation, and which tools
 
 The model gets the last 12 stored turns. Auto and user-picked agents share the visible
-chat; consultations, PC/WhatsApp requests and checked continuations are isolated. A bare
+chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
+WhatsApp requests and their replies are also saved with `external: true`: the chat shows
+them, but `recentTurns()` and the nightly digest never return them, so someone else's words
+can't reach a later full-tool turn as the user's own. A bare
 "done" after a setup step that blocked execution resolves to the original request
 (`conversation.ts`); it dispatches nothing by itself.
 
@@ -605,7 +608,8 @@ user installs Tailscale on the TV.
   (`media_now` via notification access). YouTube sessions have no video id, so one is
   searched for and kept only if oEmbed's title matches. The phone is paused only once the
   TV plays (Netflix: paused first so the profile resumes there). Share → JARVIS takes a
-  link through `ShareInbox.kt` and runs it as an ordinary turn.
+  link through `ShareInbox.kt` and dispatches `tv_control cast` with the link rebuilt from
+  its parsed id (`linkUrl`), with no model turn: the rest of a share is not the user's words.
 - **By sight: `look` and `task`** (`remote/tvSight.ts`). `tv_capture` returns a JPEG,
   `blocked` (secure layer), `blank` and a grey signature for change detection; the vision
   call stays on routes that see pixels. This loop runs **in the WebView**, unlike §4,
@@ -661,7 +665,8 @@ kept per host id. Cursors are inclusive.
 
 **Nightly digest** (`memory/digest.ts`): the first idle moment after 03:00 with JARVIS
 open, one model call over undigested **user** messages adds at most five facts. Never
-replies or tool output, so nothing JARVIS read can plant a fact; it adds, never deletes.
+replies, tool output or PC/WhatsApp requests, so nothing JARVIS read or was sent can plant a
+fact; it adds, never deletes.
 Toggle: Memory ▸ Facts.
 
 ---
