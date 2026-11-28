@@ -876,12 +876,25 @@ export class Tv {
         `-f 0x30000000 -e source 30 -n ${NETFLIX}/.MainActivity`,
     );
     let pressedOk = false;
+    let pressedPlay = false;
     let sawStop = false;
     for (let elapsed = 0; elapsed < 45_000; elapsed += 2500) {
       await this.wait(2500);
       const s = (await this.sessions()).get(NETFLIX);
       if (!s || s.state !== 3) {
         sawStop = true;
+        // Nothing playing or loading 10 s on: Netflix sits on the show's page, its Play
+        // button focused — it autoplays only a show the profile is partway through
+        // (2026-10-20, "play The Big Bang Theory"). One OK plays it.
+        if (
+          !pressedPlay &&
+          elapsed >= 7_500 &&
+          (!s || [0, 1, 2].includes(s.state)) &&
+          (await this.focusedPackage()) === NETFLIX
+        ) {
+          await this.keyevent(KEYS.ok);
+          pressedPlay = true;
+        }
         continue;
       }
       // ponytail: the profile gate is recognised by its signature (state 3 stuck at

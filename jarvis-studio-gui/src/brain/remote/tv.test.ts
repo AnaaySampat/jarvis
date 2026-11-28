@@ -101,6 +101,33 @@ describe("runTvControl", () => {
     expect(tv.sent.filter((c) => c === "input keyevent 23")).toHaveLength(1);
   });
 
+  it("presses Play once on a show page that doesn't autoplay", async () => {
+    // Live 2026-10-20: "play The Big Bang Theory" (never started on that profile) opened
+    // the show's page, Play focused, and waited: Netflix stayed stopped.
+    const tv = fakeTv([
+      [/^pidof/, "9812"],
+      [/mCurrentFocus/, focus("com.netflix.ninja")],
+      [
+        /media_session/,
+        [nf(1, 0), nf(1, 0), nf(1, 0), nf(1, 0), nf(1, 0), nf(3, 4000), nf(3, 4000), nf(3, 6500)],
+      ],
+    ]);
+    const r = await runTvControl(tv.shell, "play", "stranger things", "netflix", env);
+    expect(r).toMatchObject({ ok: true, summary: "Playing Stranger Things on Netflix." });
+    expect(tv.sent.filter((c) => c === "input keyevent 23")).toHaveLength(1);
+  });
+
+  it("presses nothing unless Netflix is in front", async () => {
+    const tv = fakeTv([
+      [/^pidof/, "9812"],
+      [/mCurrentFocus/, focus("com.google.android.tvlauncher")],
+      [/media_session/, nf(1, 0)],
+    ]);
+    const r = await runTvControl(tv.shell, "play", "stranger things", "netflix", env);
+    expect(r.ok).toBe(false);
+    expect(tv.sent).not.toContain("input keyevent 23");
+  });
+
   it("reports honestly when Netflix never starts playing", async () => {
     const tv = fakeTv([
       [/^pidof/, ""],
