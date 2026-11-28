@@ -18,24 +18,11 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 - Provider secrets are encrypted under an Android Keystore key. Release builds are not
   debuggable and have backups off.
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
-  English words, untrusted text that can still reach a turn with the full tool set (M1), and
-  releases signed with the Android debug certificate.
+  English words, and untrusted text that can still reach a turn with the full tool set (M1).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
 ## Open findings
-
-### N1 — Releases are signed with the Android debug certificate (Medium)
-
-Checked 2026-11-28 with `apksigner`: the published 2.5.6-rc.3 APK is signed with
-`CN=Android Debug` (SHA-256 `99b9ab96...31370`), the debug keystore of the build machine.
-Whoever holds that key can sign an update; losing it means no installed copy can ever be
-updated. While it stays in `debug.keystore` the password is the well-known one; the plan is to
-keep the key and certificate but move it into a password-protected keystore. The signing key is what Android and the in-app updater trust for updates, and a debug
-key was never provisioned or protected as a production identity.
-The release build no longer falls back to the debug keystore (2026-11-28): without a
-`keystore.properties` the APK is unsigned. Changing the key would need a signing migration plan;
-do not simply replace the key, or installed copies stop accepting updates.
 
 ### M1 — Prompt injection into phone, chat and PC actions (Medium)
 
@@ -142,6 +129,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 | H2 | Secrets in WebView `localStorage` | Closed: `SecureSecretStore.kt` (Keystore AES-GCM); legacy plaintext is migrated and deleted |
 | M4 | No connection rate limit on the PC | Closed: per-peer and aggregate limits |
 | PC task consent | `pc_task` had no up-front gate | Closed: fresh passkey (checked by the PC) and a phone biometric prompt (screen lock as fallback); refused when biometrics are unavailable |
+| N1 | The release key sat in the Android debug keystore under its well-known password, and release builds fell back to whatever debug key was present | Closed (2026-11-28): same key and certificate (`CN=Android Debug`, SHA-256 `99b9ab96...31370`) in a password-protected keystore outside the repo; no debug fallback. Residual: the password is in plain text in `~/.jarvis-signing/keystore.properties` on the build machine, older backups of the debug keystore still open with the old password, and losing the key still ends updates |
 | N2 | PC and WhatsApp request text entered later full-tool turns, and the memory digest, as the owner's own | Closed (2026-11-28): saved as `external`, shown in chat only. Not covered: a saved task of theirs that the owner explicitly continues from Tasks, and chats stored before the fix |
 | N3 | A shared YouTube/Netflix link sent the whole shared text as an unrestricted turn | Closed (2026-11-28): the parsed link goes straight to `tv_control cast`, with no model turn |
 | Task history | Goals and results in WebView storage | Closed: native Room database (`AutonomyTaskStore.kt`) |

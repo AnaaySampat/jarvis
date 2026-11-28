@@ -5,7 +5,8 @@ delete it from this list.
 
 ## Outside requests, shared links and TV mute (added 2026-11-28)
 
-Build: `JARVIS-v2.5.6-rc.3-fixes-5f415c0-arm64.apk` (commit `5f415c0`, not published). Install over
+Build: `JARVIS-v2.5.6-rc.3-fixes-93c2f08-arm64.apk` (commit `93c2f08`, not published; first build signed from the new
+keystore). Install over
 the existing app with `adb install -r`. Do not uninstall or force-stop it.
 
 - [ ] **Install.** The app opens; keys, memories, routines and chat history are still there;

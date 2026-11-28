@@ -233,8 +233,11 @@ reboot recovery, data retention, Android 7/8) is pending.
   correctly everywhere.
 - The release workflow can't currently reach default-channel users: hyphenated tags publish as prereleases (only the
   beta channel sees them), and a stable tag fails the foundation gate until its live evidence is recorded.
-- Published APKs are signed with an Android debug certificate (SHA-256 `99b9ab96...31370`). Moving to a production key
-  needs a migration plan; never drop the old key.
+- Published APKs carry an Android debug certificate (SHA-256 `99b9ab96...31370`). Since 2026-11-28 that same key lives
+  in a password-protected keystore outside the repo (local release build checked; the workflow has not run with the new
+  GitHub secrets). Never replace or lose it.
+- **Before January 2027:** register `com.jarvis.app` for Android developer verification with this key. Google's global
+  rollout starts then; unregistered apps will need an advanced install flow or ADB, including for updates.
 - Play Protect: one report (2026-10-29) of a sideload blocked as "App blocked to protect your device", matching Google's
   rule for Accessibility and notification access. An appeal was sent; no decision is recorded. Separate consent screens
   before those grants do not exist yet. Play Store distribution would also need review against its Accessibility policy.
