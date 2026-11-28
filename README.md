@@ -215,6 +215,7 @@ aura-android/
 ├── docs/
 │   ├── ARCHITECTURE.md          ← how the app is put together
 │   ├── STATUS.md                ← what works, what's open, how it was verified
+│   ├── TESTS-NEEDED.md          ← checks waiting for a real device
 │   ├── SECURITY.md              ← security status and open findings
 │   ├── GESTURE-CONTROLS.md      ← gesture setup, defaults and limits
 │   ├── USER_SKILLS.md           ← importing your own task instructions

@@ -22,7 +22,8 @@ from here.
   *Current status* section first.
 - Feature docs: `docs/GESTURE-CONTROLS.md`, `docs/USER_SKILLS.md`, `docs/AGENT_WORKFLOWS.md`;
   roadmap and its release gate: `docs/ECOSYSTEM-PLAN.md`, `docs/acceptance/FOUNDATION.md`.
-  No dated session logs or test-plan files in `docs/` — results go into STATUS, history is git.
+  No dated session logs or per-session test plans in `docs/`: pending device checks go in
+  `docs/TESTS-NEEDED.md`, results go into STATUS, history is git.
 
 ## Commands
 
