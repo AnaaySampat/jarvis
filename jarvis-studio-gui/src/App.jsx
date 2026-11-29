@@ -27,7 +27,7 @@ import CommandPalette from "./components/CommandPalette";
 import AssistSheet from "./components/AssistSheet";
 import { agentById, agentsFor } from "./brain/agents";
 import { listRoutines } from "./brain/schedule/routines";
-import { ACTIVE_TASK_STATES } from "./hooks/taskCenter";
+import { ACTIVE_TASK_STATES, activeTaskBanner } from "./hooks/taskCenter";
 import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
@@ -208,6 +208,7 @@ export default function App() {
   const unifiedTasks = taskCenterTasks || agentTasks || [];
   const anyTaskActive =
     taskCenterActive ?? unifiedTasks.some((task) => ACTIVE_TASK_STATES.has(task.status));
+  const taskBanner = activeTaskBanner(unifiedTasks);
 
   // App owns the overlay state so JARVIS can drive them via ui_action too.
   const [chatOpen, setChatOpen] = useState(false);
@@ -1103,18 +1104,12 @@ export default function App() {
           running flag — JARVIS keeps talking (reading out what it did) after the
           task itself finishes, and the STOP control disappearing mid-sentence
           left no way to cut that off. */}
-      {IS_MOBILE && (anyTaskActive || status === "speaking") && (
+      {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). */}
+      {IS_MOBILE && (anyTaskActive || status === "speaking") && !phoneApproval && (
         <div className="phone-control-banner">
           <span className="pcb-label">
-            <Icon
-              name={anyTaskActive ? (phoneTaskActive ? "robot" : "monitor") : "volume"}
-              size={15}
-            />
-            {anyTaskActive
-              ? phoneTaskActive
-                ? "Phone task active"
-                : "PC task active"
-              : "Speaking"}
+            <Icon name={anyTaskActive ? taskBanner[0] : "volume"} size={15} />
+            {anyTaskActive ? taskBanner[1] : "Speaking"}
           </span>
           <button
             className="pcb-stop"

@@ -100,8 +100,12 @@ press on a Netflix show page that doesn't autoplay.
 - Fixed: Back on the home finished the activity, and the Exit event's `_exit(0)` ended the whole process (wake word,
   accessibility service; next open a cold start). Back now moves JARVIS to the background; the process survives and
   Back still closes an open panel first. Fixed: `* ` bullets showed (and were spoken) as asterisks.
-- Seen once, not explained: the sheet stepped back while a long answer was still being spoken; after a restart a
-  "Recovered phone task" shell sat on "Working on it…" until STOP was pressed.
+- User-checked the same day: corner swipe / side key, "Hey Jarvis" over an app, cold start, the WhatsApp Send prompt.
+- Fixed and re-checked: STOP marked every recovered shell "cancelling" (active) and ids the native journal had no
+  row for were never answered, so "Working on it… Recovered phone task" stayed up for good; such ids are now
+  dropped. JARVIS in Recents flashed the full app before the sheet (screen recording now goes launcher → sheet).
+  The STOP pill said "PC task active" for JARVIS's own requests and covered the Send/Cancel prompt.
+- Seen once, not explained: the sheet stepped back while a long answer was still being spoken.
 
 **Built 2026-11-28, partly run (see above)**
 - JARVIS as the digital assistant app (Settings → Voice): the assistant gesture opens it already recording, as a sheet

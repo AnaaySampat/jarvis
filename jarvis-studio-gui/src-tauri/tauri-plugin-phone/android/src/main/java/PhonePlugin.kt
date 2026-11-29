@@ -1668,7 +1668,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         autonomyScope.launch {
             val row = autonomyDao.get(args.taskId)
             if (row == null) {
-                invoke.resolve(result(false, "Task not found."))
+                // JS forgets a remembered id on this code (a shell with nothing behind it).
+                invoke.resolve(result(false, "Task not found.").apply { put("error", "not_found") })
             } else {
                 invoke.resolve(JSObject().apply {
                     put("ok", true)

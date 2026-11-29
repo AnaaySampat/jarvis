@@ -10,7 +10,9 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.annotation.RequiresApi
 
 /**
@@ -120,6 +122,29 @@ object AssistInbox {
         if (!on) activity.setTranslucent(false)
         compact = on
         paint(activity)
+        if (on) hideUntilSheet(activity)
+    }
+
+    /**
+     * A JARVIS already in Recents comes back showing its last frame, the full app, until
+     * JS polls the press and hides it: the full HUD flashed before the sheet (2026-11-29).
+     * Hide the WebView, give the page the sheet class here, and show it again once that
+     * state is ready to draw (Android's documented INVISIBLE → onComplete → VISIBLE).
+     * The timeout is a floor: a WebView that never answers must not stay hidden.
+     */
+    private fun hideUntilSheet(activity: Activity) {
+        val web = activity.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? WebView ?: return
+        val show = Runnable { web.visibility = View.VISIBLE }
+        web.visibility = View.INVISIBLE
+        web.postDelayed(show, 600L)
+        web.evaluateJavascript("document.documentElement.classList.add('assist-compact')") {
+            web.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    web.removeCallbacks(show)
+                    show.run()
+                }
+            })
+        }
     }
 
     /**

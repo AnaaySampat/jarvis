@@ -79,6 +79,7 @@ import {
   TERMINAL_TASK_STATES,
   bindNativeTask,
   clearKnownRemoteTaskCursors,
+  forgetNativeTaskIds,
   loadKnownNativeTaskIds,
   loadKnownRemoteTaskCursors,
   loadRecoveredTaskShells,
@@ -677,12 +678,17 @@ export function useBrain() {
         }
       }),
     );
+    // A remembered id with no native row: nothing to recover, so it goes.
+    const gone = uniqueIds.filter((_, i) => statuses[i]?.error === "not_found");
+    forgetNativeTaskIds(gone);
     setAgentTasks((prev) =>
-      statuses.reduce(
-        (tasks, taskStatus) =>
-          taskStatus ? reduceNativeStatus(tasks, taskStatus, { recovered }) : tasks,
-        prev,
-      ),
+      statuses
+        .reduce(
+          (tasks, taskStatus) =>
+            taskStatus ? reduceNativeStatus(tasks, taskStatus, { recovered }) : tasks,
+          prev,
+        )
+        .filter((task) => !(task.recovered && gone.includes(task.nativeTaskId))),
     );
   }, []);
 
