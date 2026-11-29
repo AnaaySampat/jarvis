@@ -202,6 +202,17 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   key (N1).
 - Automatic checks are on by default (about every 6 hours); automatic download is off.
 
+### Assistant button
+
+- `MainActivity` accepts `ACTION_ASSIST` and starts recording. Any installed app can send
+  that intent, so it is ignored unless the user made JARVIS the digital assistant app
+  (`AssistInbox.kt`; Android 9 and older can't be asked and accept it).
+- With the role held, another app can still open JARVIS listening, on screen, with Android's
+  mic indicator. What it hears then runs like any spoken command: sends and calls still ask,
+  and M2 applies.
+- "Hey Jarvis" over another app brings JARVIS up through a process-local flag
+  (`AssistInbox.surfaceForWake`), not an intent extra, so no other app can open it this way.
+
 ### Gesture camera
 
 - Opt-in, not exported. It starts only while unlocked, shows a preview overlay with Stop and

@@ -3,6 +3,54 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)
+
+Build: a release APK of the commit that added `AssistInbox.kt`. Install with `adb install -r`.
+
+- [ ] **Set the role.** Settings ▸ Voice ▸ "Make JARVIS your phone's assistant" opens default apps;
+  JARVIS can be picked as Digital assistant app.
+- [ ] **Gestures.** From the home screen and from another app, try the corner swipe, long-press Home
+  and (Samsung: Advanced features ▸ Side button ▸ Press and hold) the side key. Note which ones open
+  JARVIS listening. Nobody has checked that Samsung's side key reaches a third-party assistant.
+- [ ] **Sheet over the app.** From Chrome or the home screen, use the gesture: a card rises at the
+  bottom with the app still visible behind it (Android 11+), already listening. If the screen goes
+  dark or shows the full JARVIS instead, note the Android version: `setTranslucent` was refused.
+- [ ] **It gets out of the way.** "What's the time?": the answer shows and is spoken, then the card
+  goes and you're back in the app about 5 s later. Touch the card while it answers: it stays.
+  Tap above the card, or press Back: back to the app at once. "Open YouTube": YouTube opens and
+  JARVIS isn't left covering it. "Open JARVIS" on the card gives the normal full app.
+- [ ] **Approval inside the sheet.** "Message &lt;a contact&gt; on WhatsApp saying test": the approval
+  shows over the card and Deny works.
+- [ ] **"Hey Jarvis" over another app.** With app control on, open Chrome, wait over a minute, say
+  "Hey Jarvis, what's the time?": the card comes up over Chrome, answers, and goes. Then: say only
+  "Hey Jarvis" (the card leaves after about 8 s); try it on the lock screen (expected: no card, the
+  old unseen behaviour); try it during a phone task (expected: no card). Note any false wakes that
+  pop the card up while watching a video.
+- [ ] **Comes back whole.** After any of the above, open JARVIS from the launcher and from Recents:
+  the normal full app, never a see-through screen.
+- [ ] **Cold start.** Swipe JARVIS from Recents, use the gesture: it opens listening and doesn't talk
+  its greeting over you. Note whether the full app flashes before the card.
+- [ ] **No late mic.** Open JARVIS from Recents or rotate the screen after using the gesture: it does
+  not start listening again.
+- [ ] **Auto-send.** Say a command and stop: it sends in about 1.5 s. Try a quiet room, a noisy one,
+  and a command with a pause in the middle. Press the gesture and say nothing: it gives up after 8 s
+  and sends nothing.
+- [ ] **Instant commands.** "Turn on the flashlight", "turn it off" (this one uses the model), "open
+  camera", "open YouTube" (opens YouTube, not YouTube Music), "turn on do not disturb", "put my phone
+  on vibrate", "lock my phone", "skip this song" (with music playing, no TV paired), "set an alarm
+  for 7:30 am" (check the Clock app), "what time is it", "call &lt;a contact&gt;" (shows Call / Cancel).
+- [ ] **Message prompt.** "Message &lt;contact&gt; on WhatsApp saying hello": the prompt reads "Send to
+  &lt;name&gt; on WhatsApp?" with the words, and Send / Cancel both do what they say.
+- [ ] **App control guide.** With Accessibility off, tap Needs you ▸ App control: the guide opens;
+  both buttons open the right screens; on a sideloaded install check whether the switch is greyed
+  out and whether "Allow restricted settings" fixes it. The guide closes once app control is on.
+- [ ] **Simpler home.** On the installed app (which has a saved layout) and after Customize ▸ Reset:
+  the Device, Battery, Network and Action log cards are off unless switched on; the Status card only
+  appears while something needs fixing (turn Accessibility off to see it).
+- [ ] **Shorter Settings.** Settings shows Voice, API Keys, Intelligence, Devices, Interface and a closed
+  Advanced row. Tap Advanced, open Location, press Back: Advanced is still open. The weather card's Set
+  location button and the command palette's "Routing" both land on their pages.
+
 ## Outside requests, shared links and TV mute (added 2026-11-28)
 
 Build: `JARVIS-v2.5.6-rc.3-fixes-e124a11-arm64.apk` (commit `e124a11`, not published; signed from the new keystore). Install over

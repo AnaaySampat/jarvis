@@ -14,9 +14,8 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**Repo checks, run 2026-11-28:** `npm test` 978 passed, 9 skipped (live-model tests); typecheck, lint and web build
-clean; Kotlin unit tests 175 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. Not
-re-run: the Rust bridge (3 passed, 2026-11-08).
+**JS checks, run 2026-11-29:** `npm test` 1040 passed, 9 skipped (live-model tests); typecheck, lint and web build
+clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -35,7 +34,13 @@ press on a Netflix show page that doesn't autoplay.
 - Two-step first-run setup with live key checks: logic and screens checked on the emulator and in a browser (10-17); on
   a phone only the two screens were seen. Finishing setup with real keys, the file picker, key links and Back are not
   recorded on a phone.
-- Editable top bar, first-launch tour, Activities and recovery screens (11-05/06, browser only).
+- Editable top bar, Activities and recovery screens (11-05/06, browser only). The intro tour no longer opens on first
+  launch (11-28): setup comes first, and the tour is replay-only (Customize).
+- Simpler phone home (11-28, browser only): the Status card shows only what needs the user ("Needs you"), and the
+  Device, Battery, Network and Action log cards start off (Customize or "show the network card" brings them back).
+- Shorter phone Settings (11-29, tests only): Voice, API Keys, Intelligence, Devices and Interface, then one Advanced row
+  (closed by default) holding Location, Calendar, Files, Skills, Routing & Quota, Activities & gestures and Ecosystem
+  Health. Search and deep links still reach every page; a deep link to an Advanced page opens with Advanced expanded.
 - Live tool-call rows in chat and saved tool history (11-08).
 - Agenda add/edit form, Customize move/reset, weather-card icon fix.
 
@@ -85,6 +90,24 @@ press on a Netflix show page that doesn't autoplay.
   End-of-speech detection.
 
 **Built**: wake sensitivity slider; Vertex Chirp as speech-to-text fallback.
+
+**Built 2026-11-28, never run on a phone**
+- JARVIS as the digital assistant app (Settings → Voice): the assistant gesture opens it already recording, as a sheet
+  over the app the user was in, and it steps back to that app after answering. Never run on a phone or emulator:
+  whether Android lists JARVIS for the role, which gestures reach it, and whether the window really turns see-through
+  (`setTranslucent` on an opaque-themed activity) are unchecked. The sheet itself was checked in a desktop browser.
+- "Hey Jarvis" said over another app brings up the same sheet (unlocked screen, no phone task running, app control
+  on). It closes by itself 8 s after a wake that asked nothing. Never run on a phone.
+- Tap-to-talk sends when the speaker stops. Checked in desktop Chromium with synthesised speech and noise, not
+  with a phone mic.
+- No model call for: flashlight, Do Not Disturb, silent/vibrate/normal ringer, auto-rotate, lock screen, music
+  pause/resume/next/previous and volume steps (only with no TV paired), alarms with am/pm, the time and date,
+  "call <name>" (still asks), "open <common app>". Home starter chips use these, so a first tap works with no key and no
+  app control.
+- Lighter approval for one message or call: "Send to Mum?" with the exact words, Send / Cancel. Phone tasks and R3
+  keep the full prompt. "App control" on the home card opens a guide that covers Android's "Allow restricted
+  settings" step for sideloaded installs. Capabilities is called Ideas on the phone; Settings ▸ Devices has
+  "Pair a PC or set up your TV".
 
 **Open**
 - No long wake-word soak test; noise, locked-screen wake and long conversation mode untested.

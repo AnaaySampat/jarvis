@@ -1,6 +1,6 @@
 # English task guidance and user skills
 
-Settings → Intelligence → Skills imports reusable English instructions from Markdown,
+Settings → Advanced → Skills imports reusable English instructions from Markdown,
 text or JSON. Imports are saved locally and start disabled. Review the instruction
 preview, then turn on **Use this skill**. Removing an entry deletes its local copy.
 

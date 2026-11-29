@@ -236,8 +236,12 @@ the real stream index; an accepted Clock intent is explicitly **unverified**.
 
 ### Direct paths
 
-`directCommands.ts` matches only complete, absolute media-volume and single-unit timer
-commands; they run through the same validation, dispatcher and journal without a model.
+`directCommands.ts` matches only complete commands: absolute media volume, single-unit
+timers, flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes,
+lock screen, alarms with an explicit am/pm, the time and date, "call <one to three words>",
+and "open X" for a fixed list of common apps. Music and volume-step words go direct only
+while no TV is paired (with one they may mean the TV). They run through the same
+validation, dispatcher and journal without a model; a call still asks first.
 Plain local weather and notification-read requests likewise go straight through dispatch,
 so no model can answer them without running the reader. Compound, relative, quoted, remote
 or scoped requests use the normal loop.
@@ -464,11 +468,12 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
+| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Gesture camera | `poll_gesture_recognition` |
 
-Routine taps and shares are taken in `MainActivity` (`onCreate` / `onNewIntent`), not the
-plugin: Tauri registers plugins only after the WebView starts, so a launch intent would be
+Routine taps, shares and assistant presses are taken in `MainActivity` (`onCreate` /
+`onNewIntent`), not the plugin: Tauri registers plugins only after the WebView starts, so a launch intent would be
 missed.
 
 Two exceptions use events. Android Back (`hooks/useAndroidBack.js`, Tauri's own
@@ -509,6 +514,7 @@ command. Sensitivity (Settings → Voice, 0–100, saved natively by
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
+| `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
@@ -544,6 +550,17 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 (`MediaRecorder` → Groq Whisper, falling back to Vertex Chirp) for listening. **Don't add a
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
+
+Tap-to-talk and the assistant button send by themselves when the speaker stops
+(`speechEnded` in `stt.ts`: 1.4 s of quiet, or 8 s with nothing said); a second tap still
+sends at once. Hold-to-talk callers (`pttStart`) send on release only.
+
+The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
+second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
+and the approval, question and passkey prompts, so a send or call still asks first. It
+steps back to the covered app (`moveTaskToBack`, never `finish()`, which ends tao's
+process) 5 s after an answer has been spoken, unless the user touched it or a prompt waits.
+Opening another app, Home, or the lock screen leaves the sheet the same way.
 
 ---
 
@@ -716,7 +733,7 @@ and background checks can't duplicate work. JS (`platform/appUpdate.ts`,
 ### Guidance, imported skills and appearance
 
 `taskGuidance.ts` adds a compact English task guide to the chat prompt. `skillStore.ts`
-holds reviewed user imports (Settings → Skills), disabled until enabled; at most three
+holds reviewed user imports (Settings → Advanced → Skills), disabled until enabled; at most three
 matching skills and 18,000 characters enter a local main-chat prompt as quoted, untrusted
 reference text that never executes. PC, WhatsApp and consultation turns get none. See
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
@@ -724,7 +741,7 @@ fixes over Customize's accent and corner variables.
 
 ### Ecosystem foundation preview
 
-Off by default (Settings → Ecosystem Health). It adds conversation task cards to Tasks,
+Off by default (Settings → Advanced → Ecosystem Health). It adds conversation task cards to Tasks,
 health checks and a diagnostic export. `WorkflowJournal` stays the checkpoint owner; cards
 never run tools. STOP is per workflow and checked after model calls and between tools;
 interrupted effects stay pending for manual reconciliation. `health_status` is read-only

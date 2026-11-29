@@ -1,7 +1,7 @@
 # JARVIS ecosystem maturity plan
 
 **Status:** this is a plan, not a description of the app. Milestone 1 code is in the app, with
-task cards, health and diagnostics behind Settings → Ecosystem Health → Foundation preview
+task cards, health and diagnostics behind Settings → Advanced → Ecosystem Health → Foundation preview
 (off by default). Its [acceptance gate](acceptance/FOUNDATION.md) is closed: no live runs are
 recorded. Milestones 2–4 are not built; only their shared contract schemas exist, in
 `contracts/ecosystem-v1/`.
