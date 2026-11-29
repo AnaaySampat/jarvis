@@ -861,7 +861,8 @@ internal fun launchApp(context: Context, name: String, fresh: Boolean = false): 
     val target = name.trim().lowercase()
     if (target.isEmpty()) return false
     fun find(apps: List<LauncherApps.App>) =
-        apps.firstOrNull { it.label.lowercase().contains(target) }
+        apps.firstOrNull { it.label.lowercase() == target }
+            ?: apps.firstOrNull { it.label.lowercase().contains(target) }
             ?: apps.firstOrNull { it.packageName.lowercase().contains(target) || it.className.lowercase().contains(target) }
     val cached = find(LauncherApps.all(context))
     fun start(app: LauncherApps.App): Boolean = try {

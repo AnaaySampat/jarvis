@@ -507,16 +507,20 @@ async function dispatchInner(spec: ActionSpec, deps: DispatchDeps): Promise<Tool
       return platform.direct.readNotifications(String(spec.app ?? ""), String(spec.from ?? ""));
 
     case "time":
-      return { ok: true, summary: new Date().toLocaleTimeString() };
+      // Spoken: "It's 10:41 PM", not "10:41:23 PM".
+      return {
+        ok: true,
+        summary: `It's ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`,
+      };
     case "day":
       return {
         ok: true,
-        summary: new Date().toLocaleDateString(undefined, {
+        summary: `Today is ${new Date().toLocaleDateString(undefined, {
           weekday: "long",
           year: "numeric",
           month: "long",
           day: "numeric",
-        }),
+        })}.`,
       };
 
     // ── On-phone control (Phase 2 — AccessibilityService operator) ──
@@ -675,6 +679,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     reason: calling
       ? `${video ? "video call" : "call"} ${who}${where}`
       : `send “${text.slice(0, 200)}” to ${who}${where}`,
+    ...(calling ? {} : { text }),
     untrustedScreenText: "",
   });
   if (decision === "deny") {

@@ -370,7 +370,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     const deps = makeDeps(config, scope, request);
     const includeConversation = !scope || scope.includeConversation === true;
 
-    const direct = !scope && !images?.length ? directCommand(text) : undefined;
+    const direct = !scope && !images?.length ? directCommand(text, { tv: deps.tv != null }) : undefined;
     if (direct) {
       const available = toolPalette(config, { availability: await platform.toolAvailability?.() });
       if (!validateToolCall(direct, available)) {
