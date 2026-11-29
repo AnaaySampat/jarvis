@@ -32,6 +32,8 @@ export interface BrainConfig {
     nvidia?: string[];
     /** Web-search backup when Gemini grounding can't answer. Not a chat model. */
     tavily?: string[];
+    /** Second web-search backup, after Tavily. Not a chat model. */
+    keenable?: string[];
   };
   pinnedLocation?: string;
   /** GCP project id for Vertex AI (mobile: paired with Gemini/Vertex API key). */

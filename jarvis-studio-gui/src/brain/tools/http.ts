@@ -351,17 +351,39 @@ export const GROUNDING_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 export async function webSearch(query: string, ctx: HttpToolCtx): Promise<ToolResult> {
   const q = (query ?? "").trim();
   if (!q) return { ok: false, summary: "What should I look up, sir?" };
-  // Gemini grounding first; Tavily only when it can't answer (no key, every key
-  // rate-limited — it shares the quota chat and phone tasks spend — or empty).
+  // Gemini grounding first; Tavily, then Keenable, only when it can't answer
+  // (no key, every key rate-limited — it shares the quota chat and phone tasks
+  // spend — or empty).
   const grounded = await geminiSearch(q, ctx);
+  if (grounded.ok) return grounded;
   const tavilyKeys = ctx.config.keys.tavily ?? [];
-  if (grounded.ok || !tavilyKeys.length) return grounded;
-  const backup = await tavilySearch(q, tavilyKeys);
-  if (backup.ok) return backup;
-  return {
-    ok: false,
-    summary: `${grounded.summary} The Tavily backup failed too (${backup.summary}).`,
-  };
+  if (tavilyKeys.length) {
+    const backup = await tavilySearch(q, tavilyKeys);
+    if (backup.ok) return backup;
+    const keenableKeys = ctx.config.keys.keenable ?? [];
+    if (keenableKeys.length) {
+      const next = await keenableSearch(q, keenableKeys);
+      if (next.ok) return next;
+      return {
+        ok: false,
+        summary: `${grounded.summary} The Tavily and Keenable backups failed too (${backup.summary}; ${next.summary}).`,
+      };
+    }
+    return {
+      ok: false,
+      summary: `${grounded.summary} The Tavily backup failed too (${backup.summary}).`,
+    };
+  }
+  const keenableKeys = ctx.config.keys.keenable ?? [];
+  if (keenableKeys.length) {
+    const backup = await keenableSearch(q, keenableKeys);
+    if (backup.ok) return backup;
+    return {
+      ok: false,
+      summary: `${grounded.summary} The Keenable backup failed too (${backup.summary}).`,
+    };
+  }
+  return grounded;
 }
 
 async function tavilySearch(q: string, keys: string[]): Promise<ToolResult> {
@@ -394,6 +416,43 @@ async function tavilySearch(q: string, keys: string[]): Promise<ToolResult> {
 interface TavilyResponse {
   answer?: string;
   results?: Array<{ title?: string; url?: string; content?: string }>;
+}
+
+interface KeenableResponse {
+  results?: Array<{ title?: string; url?: string; snippet?: string; description?: string }>;
+}
+
+async function keenableSearch(q: string, keys: string[]): Promise<ToolResult> {
+  let lastErr = "";
+  for (const key of keys) {
+    try {
+      const json = await postJson<KeenableResponse>(
+        "https://api.keenable.ai/v1/search",
+        JSON.stringify({ query: q, max_results: 5 }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": key,
+            "X-Keenable-Title": "JARVIS",
+          },
+          timeoutMs: 15000,
+        },
+      );
+      const results = (json.results ?? []).filter((r) => r.snippet || r.title);
+      const snippets = results
+        .slice(0, 3)
+        .map((r) => `- ${r.title ?? ""}: ${r.snippet || r.description || ""}`);
+      const summary = snippets.join("\n");
+      if (!summary) return { ok: false, summary: "no results" };
+      const sources = results
+        .filter((r) => r.url)
+        .map((r) => ({ title: r.title || r.url!, uri: r.url! }));
+      return { ok: true, summary, data: { sources } };
+    } catch (err) {
+      lastErr = String(err);
+    }
+  }
+  return { ok: false, summary: lastErr || "no key" };
 }
 
 async function geminiSearch(q: string, ctx: HttpToolCtx): Promise<ToolResult> {

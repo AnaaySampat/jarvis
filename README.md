@@ -200,7 +200,7 @@ How the updater works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Keys and security
 
-JARVIS needs at least one free key, either [Google AI Studio](https://aistudio.google.com/) (Gemini) or [Groq](https://console.groq.com/), entered in the app's Settings. OpenRouter, NVIDIA and Mistral keys are optional extra fallbacks, and a Vertex AI service-account JSON works too. You can also add a [Tavily](https://tavily.com/) key to back up web search when Gemini can't answer. Keys live on the phone, encrypted with an Android Keystore key, only go to the provider they belong to, and there are none in this repo.
+JARVIS needs at least one free key, either [Google AI Studio](https://aistudio.google.com/) (Gemini) or [Groq](https://console.groq.com/), entered in the app's Settings. OpenRouter, NVIDIA and Mistral keys are optional extra fallbacks, and a Vertex AI service-account JSON works too. You can also add a [Tavily](https://tavily.com/) or [Keenable](https://docs.keenable.ai) key to back up web search when Gemini can't answer. Keys live on the phone, encrypted with an Android Keystore key, only go to the provider they belong to, and there are none in this repo.
 
 Giving an assistant control of your phone is a real trust decision, and we don't take it lightly. [docs/SECURITY.md](docs/SECURITY.md) covers what the app does to limit the risk and what's still open. If you find a vulnerability, please report it privately through GitHub's *Report a vulnerability* (Security tab) instead of a public issue.
 

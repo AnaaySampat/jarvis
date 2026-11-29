@@ -93,6 +93,10 @@ describe("capabilitiesFor", () => {
     const palette = toolPalette({ tier: "groq", model: "m", keys: { groq: ["g"], tavily: ["t"] } });
     expect(palette.some((t) => t.name === "web_search")).toBe(true);
   });
+  it("advertises the Keenable search path even without a Gemini or Tavily key", () => {
+    const palette = toolPalette({ tier: "groq", model: "m", keys: { groq: ["g"], keenable: ["k"] } });
+    expect(palette.some((t) => t.name === "web_search")).toBe(true);
+  });
   it("advertises web_search for a groq tier holding a Gemini key", () => {
     const palette = toolPalette({
       tier: "groq",

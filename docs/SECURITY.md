@@ -234,7 +234,7 @@ M1.
 |---|---|
 | Chat messages and tool results; screen text and screenshots during phone tasks | The configured model providers (Gemini or Vertex, Groq, and optionally OpenRouter, Mistral, NVIDIA). Their terms apply |
 | Audio after a wake (up to 3 s before it plus the command), whether or not the wake proves false; push-to-talk audio | Groq Whisper, with Vertex Chirp as fallback |
-| Search queries | Gemini grounding; Tavily as fallback when a key is set |
+| Search queries | Gemini grounding; Tavily, then Keenable, as fallbacks when a key is set. Keenable logs search requests under its default data policy; only an Enterprise zero-data-retention agreement differs (https://docs.keenable.ai/data-privacy). |
 | Location and place queries | Weather, geocoding, routing and IP-location services listed in `capabilities/default.json` |
 | News and TV title lookups; pages being researched | Google News, Netflix, YouTube; the sites read |
 | QR text | `api.qrserver.com` |
