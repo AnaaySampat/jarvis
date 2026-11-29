@@ -1777,6 +1777,20 @@ html.app-mobile .state-msg-title {
   color: var(--text-sec);
   margin-top: 8px;
 }
+/* The exact words of a message waiting for "Send". */
+.perm-quote {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  color: var(--text-pri);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 30vh;
+  overflow-y: auto;
+}
 .perm-actions {
   display: flex;
   gap: 12px;

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-assist-close"
+description = "Enables the assist_close command without any pre-configured scope."
+commands.allow = ["assist_close"]
+
+[[permission]]
+identifier = "deny-assist-close"
+description = "Denies the assist_close command without any pre-configured scope."
+commands.deny = ["assist_close"]

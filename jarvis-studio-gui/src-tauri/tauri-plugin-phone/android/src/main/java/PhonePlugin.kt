@@ -253,6 +253,11 @@ internal class ArrivalSyncArgs {
 }
 
 @InvokeArg
+internal class AssistCloseArgs {
+    var full: Boolean = false
+}
+
+@InvokeArg
 internal class HomeNetworkArgs {
     var action: String = "status"
 }
@@ -1974,6 +1979,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             target == "app_permissions" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             target == "background" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
             target == "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            // Where "Digital assistant app" is chosen; Android has no direct role request for it.
+            target == "assistant" -> Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
             target.contains("wifi") -> Settings.ACTION_WIFI_SETTINGS
             target.contains("bluetooth") -> Settings.ACTION_BLUETOOTH_SETTINGS
             target.contains("battery") -> Settings.ACTION_BATTERY_SAVER_SETTINGS
@@ -2428,6 +2435,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             put("text", s.text)
             put("boot", ShareInbox.boot)
         })
+    }
+
+    /** Whether the assistant button was pressed since the last poll, and whether JARVIS
+     *  is showing as a sheet over another app (AssistInbox). */
+    @Command
+    fun pollAssist(invoke: Invoke) {
+        invoke.resolve(JSObject().apply {
+            put("pressed", AssistInbox.consume())
+            put("compact", AssistInbox.compact)
+        })
+    }
+
+    /** Leave the sheet: `full` turns it into the whole app, otherwise JARVIS steps back
+     *  to the app it was opened over (moveTaskToBack; onStop then makes it opaque). */
+    @Command
+    fun assistClose(invoke: Invoke) {
+        val args = invoke.parseArgs(AssistCloseArgs::class.java)
+        activity.runOnUiThread {
+            if (args.full) AssistInbox.setCompact(activity, false) else activity.moveTaskToBack(true)
+            invoke.resolve(JSObject().apply { put("compact", AssistInbox.compact) })
+        }
     }
 
     @Command

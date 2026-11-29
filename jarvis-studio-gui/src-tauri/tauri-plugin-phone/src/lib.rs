@@ -108,6 +108,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::arrival_sync,
             commands::home_network,
             commands::poll_share,
+            commands::poll_assist,
+            commands::assist_close,
             commands::whatsapp_config,
             commands::poll_whatsapp,
             commands::whatsapp_reply,

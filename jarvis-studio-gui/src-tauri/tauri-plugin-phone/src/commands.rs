@@ -151,6 +151,8 @@ phone_command!(media_now() -> serde_json::Value);
 phone_command!(arrival_sync(names_json: String) -> serde_json::Value, ArrivalSyncRequest);
 phone_command!(home_network(action: String) -> serde_json::Value, HomeNetworkRequest);
 phone_command!(poll_share() -> ShareResponse);
+phone_command!(poll_assist() -> serde_json::Value);
+phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest);
 phone_command!(whatsapp_config(enabled: bool, allowed: String) -> serde_json::Value, WhatsAppConfigRequest);
 phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollRequest);
 phone_command!(whatsapp_reply(seq: i32, text: String) -> serde_json::Value, WhatsAppReplyRequest);

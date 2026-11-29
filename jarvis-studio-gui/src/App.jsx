@@ -24,6 +24,7 @@ import BootOverlay from "./components/BootOverlay";
 import Customize from "./components/Customize";
 import AgentActivity from "./components/AgentActivity";
 import CommandPalette from "./components/CommandPalette";
+import AssistSheet from "./components/AssistSheet";
 import { agentById, agentsFor } from "./brain/agents";
 import { listRoutines } from "./brain/schedule/routines";
 import { ACTIVE_TASK_STATES } from "./hooks/taskCenter";
@@ -193,7 +194,16 @@ export default function App() {
     stopAllTasks,
     checkWorkflowTask,
     resumeWorkflowTask,
+    assistCompact,
+    leaveAssist,
   } = useAssistant();
+
+  // Opened by the assistant gesture: a sheet over the app the user was in (AssistSheet).
+  // Nothing works before setup, so then it shows the whole app instead.
+  useEffect(() => {
+    document.documentElement.classList.toggle("assist-compact", Boolean(assistCompact));
+    if (assistCompact && sysInfo.needs_setup) void leaveAssist(true);
+  }, [assistCompact, sysInfo.needs_setup, leaveAssist]);
 
   const unifiedTasks = taskCenterTasks || agentTasks || [];
   const anyTaskActive =
@@ -673,7 +683,7 @@ export default function App() {
         keywords: "qr clipboard tools",
       }),
       cmd("caps", "Menus", "What can JARVIS do?", "caps", () => setCapsOpen(true), {
-        keywords: "capabilities help features",
+        keywords: "capabilities ideas help features examples",
       }),
       cmd("activity", "Menus", "Tasks", "activity", () => setActivityOpen(true), {
         keywords: "agent activity autopilot steps running",
@@ -986,6 +996,7 @@ export default function App() {
 
   return (
     <>
+      <div className="app-full">
       <GestureWorkspace controls={gestures} open={handsFreeOpen} onClose={closeHandsFree} onOpen={openHandsFree}
         routines={IS_MOBILE ? listRoutines() : Array.isArray(memory?.routines) ? memory.routines : []} />
       <div className="app-shell">
@@ -1288,6 +1299,20 @@ export default function App() {
         <SetupProgress progress={setupProgress} onRepair={repairSetup} />
       )}
 
+      </div>
+
+      {assistCompact && (
+        <AssistSheet
+          status={status}
+          messages={messages}
+          warnings={warnings}
+          prompt={Boolean(phoneApproval || clarifyRequest || permissionRequest || pcPasskeyRequest)}
+          onListen={triggerListen}
+          onStop={() => (status === "thinking" || status === "working" ? stopAllTasks?.() : stopSpeech())}
+          onClose={leaveAssist}
+        />
+      )}
+
       {/* ── Approve/Deny gate for dangerous actions ── */}
       {IS_MOBILE && pcPasskeyRequest && (
         <TaskPasskeyPrompt request={pcPasskeyRequest} onRespond={respondPcPasskey} />
@@ -1336,7 +1361,37 @@ export default function App() {
           The operator refuses to send/share/pay/delete or to tap raw coordinates
           without an explicit decision. Until this existed it had nothing to ask,
           so every such action was auto-denied and the task stalled. */}
-      {phoneApproval && (
+      {/* A message or call the user just asked for: say who (and the exact words) and ask
+          once. Everything else keeps the full prompt below. */}
+      {phoneApproval && phoneApproval.risk === "R2" && ["message", "call"].includes(phoneApproval.action) ? (
+        <div className="perm-overlay">
+          <div
+            className="perm-dialog"
+            role="alertdialog"
+            aria-label={phoneApproval.action === "call" ? "Confirm call" : "Confirm message"}
+          >
+            <div className="perm-icon">
+              <Icon name={phoneApproval.action === "call" ? "phone" : "message"} size={26} />
+            </div>
+            <div className="perm-desc">
+              {phoneApproval.action === "message"
+                ? "Send to "
+                : phoneApproval.reason.startsWith("video") ? "Video call " : "Call "}
+              <strong>{phoneApproval.target}</strong>?
+            </div>
+            {phoneApproval.text && <div className="perm-quote">“{phoneApproval.text}”</div>}
+            <div className="perm-actions">
+              <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
+                Cancel
+              </button>
+              <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
+                {phoneApproval.action === "call" ? "Call" : "Send"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        phoneApproval && (
         <div className="perm-overlay">
           <div className="perm-dialog" role="alertdialog" aria-label="Action approval required">
             <div className="perm-icon">
@@ -1372,6 +1427,7 @@ export default function App() {
             )}
           </div>
         </div>
+        )
       )}
 
       {/* ── Mid-task clarify: the autopilot needs one answer to proceed ── */}

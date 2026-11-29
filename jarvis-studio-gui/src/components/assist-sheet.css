@@ -1,0 +1,167 @@
+/* AssistSheet: JARVIS over another app. The page and window are see-through here
+   (AssistInbox.kt), so everything but the sheet and the approval prompts is hidden. */
+.app-full {
+  display: contents;
+}
+html.assist-compact .app-full,
+/* Sheets and the update dialog are portalled to <body>, out of .app-full. The passkey
+   prompt a running task waits on stays. */
+html.assist-compact .settings-overlay:not(:has(.sp--assist-keep)),
+html.assist-compact .update-overlay {
+  display: none;
+}
+
+.as-root {
+  position: fixed;
+  inset: 0;
+  z-index: 250; /* under the approval prompts (300) */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+.as-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45), transparent 55%);
+  animation: as-fade 0.2s ease;
+}
+.as-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60dvh;
+  padding: 18px 18px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 26px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.55),
+    0 0 32px color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: as-rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.as-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+.as-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.as-bars i {
+  width: 4px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.as-card--listening .as-bars i {
+  animation: as-bar 0.9s ease-in-out infinite;
+}
+.as-card--listening .as-bars i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.as-card--listening .as-bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.as-card--listening .as-bars i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+.as-card--thinking .as-bars i,
+.as-card--working .as-bars i,
+.as-card--speaking .as-bars i {
+  animation: as-pulse 1.2s ease-in-out infinite;
+}
+.as-ask {
+  margin: 0;
+  color: var(--text-sec, #9aa4b2);
+  font-size: 14px;
+}
+.as-reply {
+  margin: 0;
+  overflow-y: auto;
+  color: var(--text-pri, #e8eef6);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.as-warn {
+  margin: 0;
+  color: #ffb648;
+  font-size: 14px;
+}
+.as-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+.as-open,
+.as-close {
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  color: var(--text-pri, #e8eef6);
+}
+.as-open {
+  padding: 0 16px;
+  font-size: 14px;
+}
+.as-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+}
+.as-mic {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #001318;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.as-mic.is-live {
+  animation: as-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes as-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes as-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes as-bar {
+  50% {
+    height: 18px;
+  }
+}
+@keyframes as-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-card,
+  .as-backdrop,
+  .as-bars i,
+  .as-mic.is-live {
+    animation: none !important;
+  }
+}

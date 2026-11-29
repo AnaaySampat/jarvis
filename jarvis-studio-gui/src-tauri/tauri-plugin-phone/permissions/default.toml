@@ -70,6 +70,8 @@ permissions = [
     "allow-arrival-sync",
     "allow-home-network",
     "allow-poll-share",
+    "allow-poll-assist",
+    "allow-assist-close",
     "allow-whatsapp-config",
     "allow-poll-whatsapp",
     "allow-whatsapp-reply",

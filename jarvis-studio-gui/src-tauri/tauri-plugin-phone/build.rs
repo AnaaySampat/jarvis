@@ -70,6 +70,8 @@ const COMMANDS: &[&str] = &[
     "arrival_sync",
     "home_network",
     "poll_share",
+    "poll_assist",
+    "assist_close",
     "whatsapp_config",
     "poll_whatsapp",
     "whatsapp_reply",

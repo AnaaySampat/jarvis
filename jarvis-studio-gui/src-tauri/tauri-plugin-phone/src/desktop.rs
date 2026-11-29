@@ -249,6 +249,12 @@ impl<R: Runtime> Phone<R> {
     pub fn poll_share(&self) -> crate::Result<ShareResponse> {
         Ok(ShareResponse { seq: 0, text: String::new(), boot: 0 })
     }
+    pub fn poll_assist(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "pressed": false, "compact": false }))
+    }
+    pub fn assist_close(&self, _p: AssistCloseRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "compact": false }))
+    }
     pub fn schedule_routines(&self, _p: ScheduleRoutinesRequest) -> crate::Result<ScheduleRoutinesResponse> {
         Ok(ScheduleRoutinesResponse {
             ok: false,

@@ -335,6 +335,19 @@ export function pollShare(): Promise<{ seq: number; text: string; boot: number }
   return phoneJson("poll_share", {});
 }
 
+/** `pressed`: once for each press of the phone's assistant button. `compact`: JARVIS is
+ *  showing as a see-through sheet over another app (AssistInbox.kt). */
+export async function pollAssist(): Promise<{ pressed: boolean; compact: boolean }> {
+  const s = await phoneJson<{ pressed?: boolean; compact?: boolean }>("poll_assist", {});
+  return { pressed: s?.pressed === true, compact: s?.compact === true };
+}
+
+/** Leave the assistant sheet: `full` shows the whole app; otherwise JARVIS steps back to
+ *  the app it was opened over. Resolves whether the sheet is still showing. */
+export async function closeAssist(full: boolean): Promise<boolean> {
+  return (await phoneJson<{ compact?: boolean }>("assist_close", { full }))?.compact === true;
+}
+
 // ── WhatsApp on the phone (WhatsAppInbox.kt) ──
 // Commands from the contacts the user listed, read off WhatsApp's notifications; the
 // answer goes back through the notification's reply button. Polled (§5), never pushed.

@@ -106,6 +106,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(arrival_sync(payload: ArrivalSyncRequest) -> serde_json::Value, "arrivalSync");
     mobile_command!(home_network(payload: HomeNetworkRequest) -> serde_json::Value, "homeNetwork");
     mobile_command!(poll_share() -> ShareResponse, "pollShare");
+    mobile_command!(poll_assist() -> serde_json::Value, "pollAssist");
+    mobile_command!(assist_close(payload: AssistCloseRequest) -> serde_json::Value, "assistClose");
     mobile_command!(whatsapp_config(payload: WhatsAppConfigRequest) -> serde_json::Value, "whatsappConfig");
     mobile_command!(poll_whatsapp(payload: WhatsAppPollRequest) -> serde_json::Value, "pollWhatsapp");
     mobile_command!(whatsapp_reply(payload: WhatsAppReplyRequest) -> serde_json::Value, "whatsappReply");

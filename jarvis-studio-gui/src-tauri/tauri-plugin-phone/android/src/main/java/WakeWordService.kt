@@ -181,6 +181,7 @@ class WakeWordService : Service() {
         onDetected = { _ ->
             wakeSeq.incrementAndGet()
             playWakeCue(applicationContext)
+            AssistInbox.surfaceForWake(applicationContext)
             onDetected?.invoke()
         },
         // Arrives once the command after its detection has ended (or the engine stops), for

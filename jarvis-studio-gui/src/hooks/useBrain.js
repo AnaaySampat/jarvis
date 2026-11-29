@@ -20,6 +20,8 @@ import {
   androidPlatform,
   homeNetwork,
   pollRoutineTap,
+  pollAssist,
+  closeAssist,
   pollShare,
   pollWhatsapp,
   whatsappConfig,
@@ -54,7 +56,7 @@ import { RemoteScreen } from "../brain/remote/webrtcScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { webSpeechTTS } from "../brain/platform/webspeech";
-import { MicRecorder, transcribe } from "../brain/platform/stt";
+import { MicRecorder, isNoiseTranscript, transcribe } from "../brain/platform/stt";
 import {
   normalizeWakeSensitivity,
   setWakeSensitivity,
@@ -528,6 +530,7 @@ export function useBrain() {
         action: request.action,
         target: request.target,
         reason: request.reason,
+        text: request.text,
       });
     });
   }, []);
@@ -2226,7 +2229,9 @@ export function useBrain() {
   }, [taskCenterActive, status, stopAllTasks, stopSpeech, pushWarning]);
 
   // ── Voice input (push-to-talk → mic → Groq Whisper → brain) ────────────────
-  const startListen = useCallback(async () => {
+  // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
+  // callers leave it off and call finishListen on release.
+  const startListen = useCallback(async ({ autoSend } = {}) => {
     if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
     if (!stored.groqKey && !stored.vertexSaJson) {
       pushWarning(
@@ -2246,6 +2251,7 @@ export function useBrain() {
       }
       listeningRef.current = true;
       setStatus("listening");
+      if (autoSend) micRef.current.onSpeechEnd(() => void finishListenRef.current?.({ auto: true }));
       // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
       // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
       // for the rest of the session. Send what we have instead of hanging.
@@ -2279,7 +2285,7 @@ export function useBrain() {
   }, []);
 
   // Stop recording, transcribe, and send the recognised text as a turn.
-  const finishListen = useCallback(async () => {
+  const finishListen = useCallback(async ({ auto } = {}) => {
     if (!listeningRef.current || !micRef.current) return;
     clearTimeout(listenTimerRef.current);
     listeningRef.current = false;
@@ -2299,7 +2305,8 @@ export function useBrain() {
         groqKey: stored.groqKey,
         vertexSaJson: stored.vertexSaJson,
       });
-      if (text) {
+      // An auto-send may have heard nothing: don't send what Whisper invents for silence.
+      if (text && !(auto && isNoiseTranscript(text))) {
         await sendMessage(text); // appends the user bubble + asks the brain
       } else {
         setStatus("idle");
@@ -2315,11 +2322,47 @@ export function useBrain() {
     finishListenRef.current = finishListen;
   }, [finishListen]);
 
-  // Tap-to-talk: first tap starts listening, second tap stops + sends.
+  // Tap-to-talk: tap to start; it sends when you stop talking, or on a second tap.
   const triggerListen = useCallback(() => {
     if (listeningRef.current) finishListen();
-    else startListen();
+    else startListen({ autoSend: true });
   }, [startListen, finishListen]);
+
+  // The phone's assistant button (AssistInbox.kt): JARVIS comes forward already listening,
+  // as a sheet over the app the user was in (`assistCompact`). The sheet is polled from
+  // the first frame; the press waits for the Keystore keys, or a cold start would say
+  // there's no voice key. Native drops a press after 20 s, and so does this.
+  const [assistCompact, setAssistCompact] = useState(false);
+  const assistPressRef = useRef(0);
+  useEffect(() => {
+    const tick = async () => {
+      // Native leaves the sheet whenever JARVIS leaves the screen (MainActivity.onStop).
+      if (document.visibilityState !== "visible") return setAssistCompact(false);
+      const { pressed, compact } = await pollAssist();
+      setAssistCompact(compact);
+      if (pressed) assistPressRef.current = Date.now();
+      if (!assistPressRef.current || !secretsReady || !brainRef.current) return;
+      const fresh = Date.now() - assistPressRef.current < 20_000;
+      assistPressRef.current = 0;
+      if (!fresh) return;
+      webSpeechTTS.stop(); // pressed over a spoken reply: stop talking and listen
+      if (busyRef.current) await new Promise((resolve) => setTimeout(resolve, 200));
+      if (busyRef.current) pushWarning("Still working on your last request — STOP cancels it.");
+      else void startListen({ autoSend: true });
+    };
+    void tick();
+    const id = setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [secretsReady, startListen, pushWarning]);
+
+  // Leave the sheet: `full` opens the whole app, otherwise back to the app it covered.
+  const leaveAssist = useCallback(async (full = false) => {
+    setAssistCompact(await closeAssist(full));
+  }, []);
 
   // ── "Hey Jarvis" wake word (on-device openWakeWord via tauri-plugin-phone) ──
   // Runs whenever the toggle is on and a transcription credential exists. The
@@ -2372,7 +2415,8 @@ export function useBrain() {
   // Speak a line via device TTS (unless muted). Used by the greeting + anywhere we
   // talk outside the sendMessage flow. Never gets the status stuck.
   const speak = useCallback(async (text) => {
-    if (mutedRef.current || !text) return;
+    // Not into an open mic: the assistant button can start recording before the greeting.
+    if (mutedRef.current || !text || listeningRef.current || listenStartingRef.current) return;
     try {
       setStatus("speaking");
       await webSpeechTTS.speak(text);
@@ -2752,6 +2796,8 @@ export function useBrain() {
     stopControl: stopRemoteControl,
     phoneTaskActive,
     stopPhoneTask,
+    assistCompact,
+    leaveAssist,
     stopTask,
     stopAllTasks,
     checkWorkflowTask,

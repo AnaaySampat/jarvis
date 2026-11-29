@@ -436,6 +436,12 @@ pub struct ArrivalSyncRequest {
     pub names_json: String,
 }
 
+/// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssistCloseRequest {
+    pub full: bool,
+}
+
 /// Home Wi-Fi: "mark" the current network as home, "forget", or "status".
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HomeNetworkRequest {

@@ -5,7 +5,7 @@ export default function TaskPasskeyPrompt({ request, onRespond }) {
   const [passkey, setPasskey] = useState("");
   const cancel = () => { setPasskey(""); onRespond(null); };
   return (
-    <Sheet open title="Enter laptop task passkey" onClose={cancel}>
+    <Sheet open className="sp--assist-keep" title="Enter laptop task passkey" onClose={cancel}>
       <form className="sp-sheet" onSubmit={(event) => {
         event.preventDefault();
         if (onRespond(passkey)) setPasskey("");
