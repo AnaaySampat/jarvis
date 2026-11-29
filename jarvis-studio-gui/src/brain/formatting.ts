@@ -112,7 +112,8 @@ export function stripMarkdownForSpeech(text: string): string {
     .replace(/\x60{1,3}([^\x60]+)\x60{1,3}/g, "$1")
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1")
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
-    .replace(/^(\s*)[-+]\s+/gm, "$1")
+    // "* item" is a bullet too (Gemini's usual one); "*word*" emphasis has no space after.
+    .replace(/^(\s*)[-+*]\s+/gm, "$1")
     .replace(/^(\s*)\d+[.)]\s+/gm, "$1");
 
   // Markdown bold/italic markers are formatting, not words. Run the longest

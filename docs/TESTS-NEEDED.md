@@ -7,7 +7,11 @@ delete it from this list.
 
 Build: a release APK of the commit that added `AssistInbox.kt`. Install with `adb install -r`.
 
-- [ ] **Set the role.** Settings ▸ Voice ▸ "Make JARVIS your phone's assistant" opens default apps;
+Done 2026-11-29 (results in STATUS.md): the role over adb, the sheet over Settings via the assist key,
+stepping back, coming back whole from the launcher, flashlight/DND/ringer instant commands, the simpler
+home cards. Still open below.
+
+- [ ] **Set the role from the app.** Settings ▸ Voice ▸ "Make JARVIS your phone's assistant" opens default apps;
   JARVIS can be picked as Digital assistant app.
 - [ ] **Gestures.** From the home screen and from another app, try the corner swipe, long-press Home
   and (Samsung: Advanced features ▸ Side button ▸ Press and hold) the side key. Note which ones open

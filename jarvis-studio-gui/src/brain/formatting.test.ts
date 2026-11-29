@@ -15,6 +15,13 @@ describe("reply formatting", () => {
     );
   });
 
+  it("drops star bullets but keeps star emphasis paired", () => {
+    expect(stripMarkdownForSpeech("Picks:\n* **Clarkson's Farm** – funny\n  * *Heartland*")).toBe(
+      "Picks:\nClarkson's Farm – funny\n  Heartland",
+    );
+    expect(stripMarkdownForSpeech("3 * 4 is 12")).toBe("3 * 4 is 12");
+  });
+
   it("splits Markdown pipe tables out of a reply", () => {
     const reply =
       "Here you go:\n\n| Phone | Price |\n|:---|---:|\n| **Pixel** | $499 |\n| Galaxy \\| S | $799 | extra |\n| Nokia |\n\nCheapest is the Pixel.";

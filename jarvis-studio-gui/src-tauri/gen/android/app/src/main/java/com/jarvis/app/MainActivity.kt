@@ -42,6 +42,17 @@ class MainActivity : TauriActivity() {
     webView.post { AssistInbox.paint(this) }
   }
 
+  // Back with nothing left to close (no open panel listening, no web history) goes to the
+  // background, as Android 12+ does for launcher apps. The default finished the activity,
+  // and the Exit event that follows ends the whole process (lib.rs `_exit`): the wake word
+  // and accessibility service restarted and the next open was a cold start (live
+  // 2026-11-29). Tauri's AppPlugin and WryActivity call this as their fallback once they
+  // have disabled their own callbacks, so it only runs when nobody else wants Back.
+  @Suppress("OVERRIDE_DEPRECATION") // the callers above still use onBackPressed()
+  override fun onBackPressed() {
+    if (onBackPressedDispatcher.hasEnabledCallbacks()) super.onBackPressed() else moveTaskToBack(true)
+  }
+
   // Left for another app, Home or the lock screen: come back as the full app. A return
   // from Recents carries no intent that could say otherwise.
   override fun onStart() {

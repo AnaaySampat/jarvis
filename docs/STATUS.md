@@ -91,11 +91,21 @@ press on a Netflix show page that doesn't autoplay.
 
 **Built**: wake sensitivity slider; Vertex Chirp as speech-to-text fallback.
 
-**Built 2026-11-28, never run on a phone**
+**Live 2026-11-29 (SM-E156B, Android 16)**
+- JARVIS holds the assistant role; the assist key over Settings opens the see-through sheet already listening
+  (`setTranslucent` works on Samsung), it answers and steps back to Settings by itself, and the launcher then opens the
+  normal opaque app. Physical gestures (corner swipe, side key) are still unchecked.
+- Instant commands checked against Android: flashlight on/off (camera service), DND on/off (`zen_mode`),
+  vibrate/normal (`mode_ringer`). Home shows no Device/Battery/Network/Action log cards by default.
+- Fixed: Back on the home finished the activity, and the Exit event's `_exit(0)` ended the whole process (wake word,
+  accessibility service; next open a cold start). Back now moves JARVIS to the background; the process survives and
+  Back still closes an open panel first. Fixed: `* ` bullets showed (and were spoken) as asterisks.
+- Seen once, not explained: the sheet stepped back while a long answer was still being spoken; after a restart a
+  "Recovered phone task" shell sat on "Working on it…" until STOP was pressed.
+
+**Built 2026-11-28, partly run (see above)**
 - JARVIS as the digital assistant app (Settings → Voice): the assistant gesture opens it already recording, as a sheet
-  over the app the user was in, and it steps back to that app after answering. Never run on a phone or emulator:
-  whether Android lists JARVIS for the role, which gestures reach it, and whether the window really turns see-through
-  (`setTranslucent` on an opaque-themed activity) are unchecked. The sheet itself was checked in a desktop browser.
+  over the app the user was in, and it steps back to that app after answering.
 - "Hey Jarvis" said over another app brings up the same sheet (unlocked screen, no phone task running, app control
   on). It closes by itself 8 s after a wake that asked nothing. Never run on a phone.
 - Tap-to-talk sends when the speaker stops. Checked in desktop Chromium with synthesised speech and noise, not
