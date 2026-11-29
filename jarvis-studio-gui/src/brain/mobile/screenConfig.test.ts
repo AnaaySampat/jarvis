@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { applyScreenAction, cleanLook, moveInColumn, patchScreenConfig, loadScreenConfig } from "./screenConfig";
+import { applyScreenAction, cleanLook, moveInColumn, patchScreenConfig, loadScreenConfig, panelShown } from "./screenConfig";
 import { cleanTopBar, DEFAULT_TOP_BAR, TOP_BAR_ACTIONS } from "./topBarConfig";
 import { toolPalette } from "../tools/registry";
 
@@ -205,6 +205,12 @@ describe("the look (desktop clean_look / set_screen)", () => {
   it("toggles a panel from its current state", () => {
     expect(patchScreenConfig({ panels: { weather: "toggle" } }).panels?.weather).toBe(false);
     expect(patchScreenConfig({ panels: { weather: "toggle" } }).panels?.weather).toBe(true);
+  });
+  it("starts the monitor-style cards off, and toggles them on", () => {
+    expect(panelShown({}, "network")).toBe(false);
+    expect(panelShown({}, "weather")).toBe(true);
+    expect(patchScreenConfig({ panels: { network: "toggle" } }).panels?.network).toBe(true);
+    expect(panelShown({ network: true }, "network")).toBe(true);
   });
 });
 

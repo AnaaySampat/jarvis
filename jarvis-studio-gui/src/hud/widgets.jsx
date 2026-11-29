@@ -588,7 +588,7 @@ export function WeatherWidget({ weather, open, onToggle, onOpenLocation }) {
       {!has ? (
         <div className="wd-empty">
           {IS_MOBILE
-            ? "Finding your location. If no forecast appears, set one in Settings → Location."
+            ? "Finding your location. If no forecast appears, set one in Settings → Advanced → Location."
             : "Finding your location…"}
           {onOpenLocation && <button type="button" className="sp-btn" onClick={onOpenLocation}>Set location</button>}
         </div>
@@ -857,19 +857,22 @@ export function ReadinessWidget({
       onClick: onOpenRemote,
     },
   ];
-  const toFix = rows.filter((r) => r.tone === "warn").length;
+  // Only what needs the user: a card of things that are fine is noise on the home screen.
+  // Everything here is also in Settings and the PC & TV screen.
+  const toFix = rows.filter((r) => r.tone === "warn");
+  if (!toFix.length) return null;
   return (
     <Widget
       id="readiness"
       icon="shield"
-      title="Status"
+      title="Needs you"
       open={open}
       onToggle={setOpen}
-      meta={toFix ? `${toFix} to check` : "Ready"}
-      summary={toFix ? `${toFix} to check` : "Ready"}
+      meta={`${toFix.length} to check`}
+      summary={`${toFix.length} to check`}
     >
       <div className="rdy2">
-        {rows.map((r) => (
+        {toFix.map((r) => (
           <button key={r.label} type="button" className="rdy2-row" onClick={r.onClick}>
             <Icon name={r.icon} size={16} className="rdy2-ico" />
             <span className="rdy2-l">{r.label}</span>
@@ -1164,8 +1167,8 @@ export function RoutinesWidget({ status, runAction, onSend }) {
           })}
           {editing === true && <RoutineForm onSaved={saved} onCancel={cancel} />}
           <p className="rt-note">
-            Run one by saying its name. At its time a timed one runs if JARVIS is open, and
-            otherwise posts a notification: tap it to run.
+            Say a routine's name to run it. A timed one runs on its own, or notifies you if
+            JARVIS is closed.
           </p>
         </div>
       )}

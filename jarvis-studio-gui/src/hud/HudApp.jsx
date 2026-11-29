@@ -38,6 +38,8 @@ import {
 } from "./HudPanels";
 import { agentById } from "../brain/agents";
 import { stripMarkdownForSpeech } from "../brain/formatting";
+import { panelShown } from "../brain/mobile/screenConfig";
+import AppControlGuide from "../components/AppControlGuide";
 
 const STATUS_TEXT = {
   idle: [
@@ -46,18 +48,16 @@ const STATUS_TEXT = {
   ],
   listening: [
     "Listening…",
-    IS_MOBILE ? "Go ahead. Tap the orb when you're done." : "Go ahead. Click the orb to cancel.",
+    IS_MOBILE ? "Go ahead. It sends when you stop talking." : "Go ahead. Click the orb to cancel.",
   ],
   thinking: ["Thinking…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
   speaking: ["Speaking", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
   working: ["Working on it…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
 };
 
-const STARTERS = [
-  "What's on my agenda today?",
-  "What's the weather this week?",
-  "Play lofi on YouTube",
-];
+// Ones that run at once with no AI model, no key and no app control (directCommands.ts),
+// so a first tap works on a fresh install.
+const STARTERS = ["Turn on the flashlight", "Set a timer for 5 minutes", "Open YouTube"];
 
 const plain = (text) => stripMarkdownForSpeech(text || "").replace(/\s+/g, " ");
 
@@ -144,7 +144,7 @@ const NAV = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "memory", label: "Memory", icon: "memory" },
   { id: "skills", label: "Skills", icon: "skills" },
-  { id: "caps", label: "Capabilities", icon: "caps" },
+  { id: "caps", label: IS_MOBILE ? "Ideas" : "Capabilities", icon: "caps" },
 ];
 
 export function JarvisHUD({
@@ -221,6 +221,7 @@ export function JarvisHUD({
   // A Capabilities example on its way into the chat box. `n` makes tapping the same
   // example twice count as a new prefill.
   const [prefill, setPrefill] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(false); // AppControlGuide
   const tryExample = useCallback(
     (text) => {
       setPrefill((prev) => ({ text, n: (prev?.n ?? 0) + 1 }));
@@ -264,7 +265,7 @@ export function JarvisHUD({
     // the store only keeps a base64 image data: URL, so it can't break out of url("")
     ...(background === "image" && sc.image ? { "--bg-img": `url("${sc.image}")` } : {}),
   };
-  const shown = (key) => vis[key] !== false;
+  const shown = (key) => (IS_MOBILE ? panelShown(vis, key) : vis[key] !== false);
 
   const CARDS = {
     system: (
@@ -412,7 +413,7 @@ export function JarvisHUD({
               tvConfig={tvConfig}
               onOpenSettings={onOpenSettings}
               onOpenRemote={onOpenRemote}
-              onOpenAppControl={() => runAction({ type: "open_a11y_settings" })}
+              onOpenAppControl={() => setGuideOpen(true)}
             />
           )}
           {IS_MOBILE && <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />}
@@ -536,7 +537,15 @@ export function JarvisHUD({
         runAction={runAction}
         d={d}
         appControlOn={appControlOn}
+        onOpenAppControl={() => setGuideOpen(true)}
       />
+      {IS_MOBILE && (
+        <AppControlGuide
+          open={guideOpen && !appControlOn}
+          onClose={() => setGuideOpen(false)}
+          runAction={runAction}
+        />
+      )}
       <MemoryOverlay
         open={memoryOpen}
         onClose={closeMemory}

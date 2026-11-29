@@ -47,6 +47,15 @@ export interface ScreenPatch extends Omit<ScreenConfig, "panels"> {
 
 const KEY = "jarvis.android.screen.v1";
 
+// Cards the home screen leaves off until they're switched on (Customize, or "show the
+// network card"): device, battery, network and the action log read like a system
+// monitor, and a new user should see an assistant.
+const PANELS_OFF = new Set(["system", "power", "network", "terminal"]);
+
+/** Whether a home card shows: as set, else on unless it's one of PANELS_OFF. */
+export const panelShown = (panels: Record<string, boolean> | undefined, key: string): boolean =>
+  panels?.[key] ?? !PANELS_OFF.has(key);
+
 // The home screen's look, as presets. A built-in one leaves the colours and the
 // background alone; a saved one carries every key in LOOK_KEYS. None of them touch
 // the layout (panels, order, density).
@@ -259,7 +268,7 @@ export function patchScreenConfig(patch: ScreenPatch): ScreenConfig {
   if (patch.panels) {
     const cur = { ...(prev.panels ?? {}) };
     for (const [name, v] of Object.entries(patch.panels)) {
-      cur[name] = v === "toggle" ? cur[name] === false : Boolean(v);
+      cur[name] = v === "toggle" ? !panelShown(cur, name) : Boolean(v);
     }
     next.panels = cur;
   }

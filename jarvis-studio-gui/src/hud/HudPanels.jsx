@@ -210,7 +210,7 @@ const MOBILE_CAPABILITIES = [
       },
       {
         t: "Short, chatty replies",
-        note: "Turn on conversation mode with the speech-bubble button at the top.",
+        note: "Turn on conversation mode with the speech-bubble button at the top of Chat.",
       },
     ],
   },
@@ -221,7 +221,7 @@ const MOBILE_CAPABILITIES = [
       {
         t: "Do tasks inside other apps",
         say: "Open Spotify and play lofi beats",
-        note: "Needs app control, in Device.",
+        note: "Needs app control: tap it on the home screen's Needs you card.",
       },
       { t: "Set media volume or mute", say: "Set the volume to 30%" },
       { t: "Read your clipboard", say: "What's on my clipboard?" },
@@ -250,7 +250,7 @@ const MOBILE_CAPABILITIES = [
       {
         t: "Run tasks on your paired Windows PC",
         say: "On my PC, open Notepad",
-        note: "Pair it with the monitor button at the top.",
+        note: "Pair it in Settings ▸ Devices.",
       },
     ],
   },
@@ -374,8 +374,8 @@ export function CapabilitiesOverlay({ open, onClose, onTry }) {
   return (
     <Sheet
       open={open}
-      title="Capabilities"
-      sub="Just ask in plain language — by voice or in chat"
+      title={IS_MOBILE ? "Ideas" : "Capabilities"}
+      sub="Things you can ask, in plain words, by voice or in chat"
       onClose={onClose}
     >
       <div className="sp-sheet">
@@ -810,7 +810,7 @@ function networkReadout(label) {
   return null;
 }
 
-export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn }) {
+export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn, onOpenAppControl }) {
   const [note, setNote] = useState(null); // result of an action that stays in the sheet
   // Rows that open an Android settings screen leave JARVIS — close first.
   const openSettings = (target) => {
@@ -916,7 +916,8 @@ export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn })
             leaves
             onClick={() => {
               onClose();
-              runAction({ type: "open_a11y_settings" });
+              if (onOpenAppControl) onOpenAppControl();
+              else runAction({ type: "open_a11y_settings" });
             }}
           />
           <ActionRow
@@ -1029,11 +1030,12 @@ function timeAgo(ts) {
   return `${Math.floor(d / 7)} wk ago`;
 }
 
-// Starters for an empty chat: one tap sends it.
+// Starters for an empty chat: one tap sends it. The first three run at once with no AI
+// model (directCommands.ts).
 const STARTERS = [
-  "What's on my agenda today?",
-  "What's the weather this week?",
-  "Play lofi on YouTube",
+  "Turn on the flashlight",
+  "Set a timer for 5 minutes",
+  "Open YouTube",
   "What can you do?",
 ];
 

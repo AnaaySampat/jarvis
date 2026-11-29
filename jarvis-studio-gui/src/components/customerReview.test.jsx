@@ -207,7 +207,7 @@ it("lets the user add all shortcuts and keeps every selected control reachable",
 it("introduces the controls before shortcut selection and commits only the chosen draft", async () => {
   const finish = vi.fn();
   const view = await render(<QuickStart preferences={{ buttons: ["settings"] }} onFinish={finish} />);
-  expect(text(view.root)).toContain("Capabilities");
+  expect(text(view.root)).toContain("Ideas");
   expect(view.root.findAllByProps({ "aria-label": "Add top bar button" })).toHaveLength(0);
   await act(async () => button(view.root, "Choose shortcuts").props.onClick());
   for (const id of ["tasks", "devices", "activities", "phone"]) {
@@ -341,7 +341,7 @@ it("offers provider setup inside a pending conversation and preserves its draft"
 it("offers the correct Location recovery path directly from Weather", async () => {
   const open = vi.fn();
   const view = await render(<WeatherWidget open onOpenLocation={open} />);
-  expect(text(view.root)).toContain("Settings → Location");
+  expect(text(view.root)).toContain("Settings → Advanced → Location");
   expect(text(view.root)).not.toContain("Files & Location");
   await act(async () => button(view.root, "Set location").props.onClick());
   expect(open).toHaveBeenCalledOnce();

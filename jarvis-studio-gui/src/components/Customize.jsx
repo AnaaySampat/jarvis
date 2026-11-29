@@ -11,7 +11,7 @@ import TopBarEditor from "./TopBarEditor";
 import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
 import { IS_MOBILE } from "../hooks/useAssistant";
-import { DEFAULT_LOOK, moveInColumn, THEMES } from "../brain/mobile/screenConfig";
+import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
 
 const SWATCHES = [
   "cyan",
@@ -482,7 +482,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
           </p>
           <div className="cz-railcol">
             {column.map((key, i) => {
-              const visible = panels[key] !== false;
+              const visible = panelShown(panels, key);
               const name = PANEL_LABELS[key] || key;
               const move = (delta) => onPatch({ order: moveInColumn(s.order, key, delta) });
               return (
