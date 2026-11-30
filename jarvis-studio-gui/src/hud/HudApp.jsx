@@ -517,8 +517,6 @@ export function JarvisHUD({
             routines: listRoutines(),
             runRoutine: (name) => runRoutine(runAction, onSend, name),
             onPhoto: onUpload,
-            shortReplies: conversationMode,
-            onShortReplies: onConversationMode,
             searchNext,
             onSearchNext,
             onOpenIdeas: () => setCapsOpen(true),

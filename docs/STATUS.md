@@ -44,7 +44,7 @@ press on a Netflix show page that doesn't autoplay.
   once typed, Stop while busy). The tab bar is gone: Chat, Memory, Skills and Ideas are behind the top bar's fixed ☰.
   The top bar shows no status or Stop; the floating Stop banner shows only over other screens. Routines (run, add,
   edit) moved into Ideas. A restored chat isn't shown on home. The bar's + holds a photo, a one-request web search
-  (asked in words, so web_search is offered), short replies and the routines.
+  (asked in words, so web_search is offered) and a Routines page.
 - Shorter phone Settings (11-29, tests only): Voice, API Keys, Intelligence, Devices and Interface, then one Advanced row
   (closed by default) holding Location, Calendar, Files, Skills, Routing & Quota, Activities & gestures and Ecosystem
   Health. Search and deep links still reach every page; a deep link to an Advanced page opens with Advanced expanded.

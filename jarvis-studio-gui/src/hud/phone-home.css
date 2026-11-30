@@ -339,11 +339,6 @@
 .ph-chip .icon:last-child {
   color: var(--h-t3);
 }
-.ph-more-routines {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--sp-line, var(--h-line));
-}
 .mobile-tools-item:disabled {
   opacity: 0.45;
 }

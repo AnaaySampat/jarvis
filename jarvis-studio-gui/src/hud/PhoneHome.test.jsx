@@ -104,13 +104,11 @@ it("opens on the greeting, then shows only what was asked here and its answer", 
   await act(async () => view.unmount());
 });
 
-it("the + holds a web search for the next request, short replies and routines", async () => {
+it("the + holds a photo, a web search for the next request, and the routines on their own page", async () => {
   const more = {
     routines: [{ name: "movie night" }],
     runRoutine: vi.fn(),
     onPhoto: vi.fn(),
-    shortReplies: false,
-    onShortReplies: vi.fn(),
     searchNext: false,
     onSearchNext: vi.fn(),
     onOpenIdeas: vi.fn(),
@@ -133,11 +131,14 @@ it("the + holds a web search for the next request, short replies and routines", 
   expect(view.root.findAll((n) => n.type === "section")).toHaveLength(0); // the menu closed
 
   await open();
-  await act(async () => button(/Short replies/).props.onClick());
-  expect(more.onShortReplies).toHaveBeenCalledWith(true);
+  expect(button(/Short replies/)).toBeUndefined();
+  expect(button(/Movie night/)).toBeUndefined(); // routines are a page of their own
+  await act(async () => button(/^Routines/).props.onClick());
   await act(async () => button(/Movie night/).props.onClick());
   expect(more.runRoutine).toHaveBeenCalledWith("movie night");
   await open();
+  expect(button(/Movie night/)).toBeUndefined(); // reopening starts on the menu again
+  await act(async () => button(/^Routines/).props.onClick());
   await act(async () => button(/Edit routines/).props.onClick());
   expect(more.onOpenIdeas).toHaveBeenCalledOnce();
 

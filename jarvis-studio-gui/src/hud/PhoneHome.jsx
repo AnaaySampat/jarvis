@@ -163,7 +163,7 @@ export default function PhoneHome({
 
 /* The one bar to type or talk. The orb is the talk button (tap again to send now); it
    becomes Send once something is typed, and Stop while JARVIS is busy. The + holds what
-   goes with a request: a photo, a web search, short replies, or a routine to run. */
+   goes with a request (a photo, a web search) and the routines, one tap to run. */
 export function Composer({
   Core,
   rgb,
@@ -178,6 +178,11 @@ export function Composer({
 }) {
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
+  const [page, setPage] = useState(null); // null: the menu itself; "routines"
+  const closeMenu = () => {
+    setMenu(false);
+    setPage(null);
+  };
   const fileRef = useRef(null);
   const typed = Boolean(text.trim());
   const submit = (e) => {
@@ -194,11 +199,11 @@ export function Composer({
   };
   // Every row closes the menu first, so what it starts is what you see.
   const then = (run) => () => {
-    setMenu(false);
+    closeMenu();
     run();
   };
   const choosePhoto = () => {
-    setMenu(false);
+    closeMenu();
     fileRef.current?.click();
   };
   // The bar names the state only where nothing else on screen does: the answer area says
@@ -219,7 +224,7 @@ export function Composer({
           <button
             type="button"
             className="ph-more"
-            aria-label="More: photo, web search, short replies, routines"
+            aria-label="More: photo, web search, routines"
             aria-haspopup="dialog"
             aria-expanded={menu}
             onClick={() => setMenu(true)}
@@ -271,77 +276,88 @@ export function Composer({
           <Sheet
             open={menu}
             title="More"
-            onClose={() => setMenu(false)}
+            onClose={closeMenu}
+            onBack={page ? () => setPage(null) : undefined}
+            backLabel="Routines"
             className="mobile-tools-sheet"
           >
-            <nav className="mobile-tools-list" aria-label="More for this request">
-              <button
-                type="button"
-                className="mobile-tools-item"
-                disabled={busy}
-                onClick={choosePhoto}
-              >
-                <Icon name="image" size={20} />
-                <span className="mobile-tools-item__text">
-                  <span>Ask about a photo</span>
-                  <small>{typed ? `With “${text.trim()}”` : "Pick one, then JARVIS looks"}</small>
-                </span>
-                <Icon name="chevronRight" size={15} />
-              </button>
-              <button
-                type="button"
-                className="mobile-tools-item"
-                role="switch"
-                aria-checked={Boolean(more.searchNext)}
-                onClick={then(() => more.onSearchNext(!more.searchNext))}
-              >
-                <Icon name="globe" size={20} />
-                <span className="mobile-tools-item__text">
-                  <span>Search the web</span>
-                  <small>For your next request, then it turns off</small>
-                </span>
-                <span className="mobile-tools-switch" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="mobile-tools-item"
-                role="switch"
-                aria-checked={Boolean(more.shortReplies)}
-                onClick={() => more.onShortReplies(!more.shortReplies)}
-              >
-                <Icon name="chat" size={20} />
-                <span className="mobile-tools-item__text">
-                  <span>Short replies</span>
-                  <small>One or two sentences, like a conversation</small>
-                </span>
-                <span className="mobile-tools-switch" aria-hidden="true" />
-              </button>
-            </nav>
-            <nav className="mobile-tools-list ph-more-routines" aria-label="Run a routine">
-              {more.routines.map((r) => (
+            {page === "routines" ? (
+              <nav className="mobile-tools-list" aria-label="Run a routine">
+                {more.routines.map((r) => (
+                  <button
+                    key={r.name}
+                    type="button"
+                    className="mobile-tools-item"
+                    disabled={busy}
+                    onClick={then(() => more.runRoutine(r.name))}
+                  >
+                    <Icon name="play" size={20} />
+                    <span className="mobile-tools-item__text">
+                      <span>{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</span>
+                      <small>Run it now</small>
+                    </span>
+                  </button>
+                ))}
                 <button
-                  key={r.name}
+                  type="button"
+                  className="mobile-tools-item"
+                  onClick={then(more.onOpenIdeas)}
+                >
+                  <Icon name={more.routines.length ? "edit" : "plus"} size={20} />
+                  <span className="mobile-tools-item__text">
+                    <span>{more.routines.length ? "Edit routines" : "Make a routine"}</span>
+                    <small>In Ideas</small>
+                  </span>
+                  <Icon name="chevronRight" size={15} />
+                </button>
+              </nav>
+            ) : (
+              <nav className="mobile-tools-list" aria-label="More for this request">
+                <button
                   type="button"
                   className="mobile-tools-item"
                   disabled={busy}
-                  onClick={then(() => more.runRoutine(r.name))}
+                  onClick={choosePhoto}
+                >
+                  <Icon name="image" size={20} />
+                  <span className="mobile-tools-item__text">
+                    <span>Ask about a photo</span>
+                    <small>{typed ? `With “${text.trim()}”` : "Pick one, then JARVIS looks"}</small>
+                  </span>
+                  <Icon name="chevronRight" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="mobile-tools-item"
+                  role="switch"
+                  aria-checked={Boolean(more.searchNext)}
+                  onClick={then(() => more.onSearchNext(!more.searchNext))}
+                >
+                  <Icon name="globe" size={20} />
+                  <span className="mobile-tools-item__text">
+                    <span>Search the web</span>
+                    <small>For your next request, then it turns off</small>
+                  </span>
+                  <span className="mobile-tools-switch" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="mobile-tools-item"
+                  onClick={() => setPage("routines")}
                 >
                   <Icon name="play" size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</span>
-                    <small>Run this routine</small>
+                    <span>Routines</span>
+                    <small>
+                      {more.routines.length
+                        ? `${more.routines.length} saved, one tap to run`
+                        : "None yet"}
+                    </small>
                   </span>
+                  <Icon name="chevronRight" size={15} />
                 </button>
-              ))}
-              <button type="button" className="mobile-tools-item" onClick={then(more.onOpenIdeas)}>
-                <Icon name="plus" size={20} />
-                <span className="mobile-tools-item__text">
-                  <span>{more.routines.length ? "Edit routines" : "Make a routine"}</span>
-                  <small>In Ideas</small>
-                </span>
-                <Icon name="chevronRight" size={15} />
-              </button>
-            </nav>
+              </nav>
+            )}
           </Sheet>
         </>
       )}
