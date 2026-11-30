@@ -76,7 +76,7 @@ export default function PhoneHome({
   if (exchange) {
     const answer = exchange.a;
     const said = answer ? plain(answer.text) : "";
-    const size = said.length <= 60 ? "xl" : said.length <= 200 ? "l" : "m";
+    const size = said.length <= 80 ? "short" : said.length <= 220 ? "medium" : "long";
     return (
       <section className="ph ph--answer" aria-label="JARVIS">
         <p className="ph-q">{plain(exchange.q.text)}</p>

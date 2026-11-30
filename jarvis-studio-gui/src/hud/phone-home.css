@@ -134,15 +134,16 @@
 }
 
 /* ── the answer, in place ── */
+/* The request and the answer are a pair: close in size, told apart by the bubble. */
 .ph-q {
   align-self: flex-end;
-  max-width: 82%;
-  margin: 0 0 22px;
-  padding: 10px 15px;
+  max-width: 85%;
+  margin: 0 0 20px;
+  padding: 11px 16px;
   border-radius: 20px 20px 6px 20px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--h-t2);
-  font: 400 15px/1.45 var(--body);
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--h-t1);
+  font: 400 17px/1.45 var(--body);
   overflow-wrap: anywhere;
 }
 .ph-a {
@@ -158,21 +159,58 @@
   letter-spacing: inherit;
   color: inherit;
 }
-.ph-a--xl {
-  font: 300 30px/1.22 var(--body);
-  letter-spacing: -0.022em;
-}
-.ph-a--l {
-  font: 300 22px/1.4 var(--body);
+.ph-a--short {
+  font: 400 22px/1.4 var(--body);
   letter-spacing: -0.012em;
 }
-.ph-a--m {
+.ph-a--medium {
+  font: 400 19px/1.5 var(--body);
+  letter-spacing: -0.006em;
+}
+.ph-a--long {
   font: 400 16px/1.6 var(--body);
+}
+/* What was done, as a quiet receipt: the chat's card without its accent stripe and emoji. */
+.ph-a .action-cards {
+  margin-top: 16px;
+  gap: 8px;
+}
+.ph-a .action-card {
+  padding: 13px 14px 13px 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--h-line);
+  border-radius: 16px;
+}
+.ph-a .action-ico {
+  display: none;
+}
+.ph-a .action-msg {
+  font: 400 15px/1.45 var(--body);
+  letter-spacing: 0;
+  color: var(--h-t2);
+}
+.ph-a .action-state {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(61, 220, 151, 0.14);
+  color: #3ddc97;
+  font: 600 12px/1 var(--body);
+}
+.ph-a .action-card--fail {
+  background: rgba(255, 84, 104, 0.05);
+  border-color: rgba(255, 84, 104, 0.22);
+}
+.ph-a .action-card--fail .action-state {
+  background: rgba(255, 84, 104, 0.14);
+  color: #ff5468;
 }
 .ph-wait {
   margin: 0;
-  font: 300 30px/1.22 var(--body);
-  letter-spacing: -0.022em;
+  font: 400 22px/1.4 var(--body);
+  letter-spacing: -0.012em;
   color: var(--h-t2);
   animation: ph-breathe 1.8s ease-in-out infinite;
 }

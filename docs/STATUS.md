@@ -39,8 +39,8 @@ press on a Netflix show page that doesn't autoplay.
 - Simpler phone home (11-28, browser only): the Status card shows only what needs the user ("Needs you"), and the
   Device, Battery, Network and Action log cards start off (Customize or "show the network card" brings them back).
 - Phone home redesigned (11-30, browser and tests only): words instead of widgets ("Good morning." and the weather
-  as a sentence), up to three things to try (routines first), the answer to what was just asked shown in place in
-  large type with its result cards (Clear goes back), and one bar at the bottom whose orb is the talk button (Send
+  as a sentence), up to three things to try (routines first), the answer to what was just asked shown in place, with
+  its result card as a quiet receipt (Clear goes back), and one bar at the bottom whose orb is the talk button (Send
   once typed, Stop while busy). The tab bar is gone: Chat, Memory, Skills and Ideas are behind the top bar's fixed ☰.
   The top bar shows no status or Stop; the floating Stop banner shows only over other screens. Routines (run, add,
   edit) moved into Ideas. A restored chat isn't shown on home.
