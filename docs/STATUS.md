@@ -107,6 +107,10 @@ press on a Netflix show page that doesn't autoplay.
 - A plain question once took 26 s and 6 model calls with forced function calls on (11-29). A likely cause is fixed
   in tests only (11-30): Groq returns a forced call answered in words as a 400, and the ladder asked other models
   instead of using those words. Not yet confirmed on a phone; the log of that request wasn't kept.
+- A photo question took 58–60 s (11-30, phone, two runs). The new per-request trail showed Gemini answering 503
+  (overloaded) on three models, a hung request waited out to its 30 s timeout, and two models asked twice. The
+  ladder now starts the next model as soon as one fails and records every failure; the same trace replays in
+  about 15 s in `ask.test.ts`. Not yet confirmed on the phone. Google's 503s themselves remain.
 
 ## Voice
 

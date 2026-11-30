@@ -139,7 +139,13 @@ skips a Groq route whose remaining tokens can't fit the next step). OpenRouter's
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over
 8s behind the rest (remembered 10 minutes). A chat call unanswered after 6s is hedged with
-a second model. The native ladder hedges too (§4).
+a second model, and whenever one of the (at most two) requests in flight fails, the next
+model starts at once instead of the turn waiting out the other's timeout. Every failure is
+recorded, the hedge's included; a 5xx or network failure keeps that model's other keys out
+of the rest of the pass, since "overloaded" is the model's, not the key's. (With Gemini
+overloaded a photo question took 58s and asked two models twice; the same trace now takes
+about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Tasks ▸ Tool
+performance (`AskOpts.onAttempt`). The native ladder hedges too (§4).
 
 ### Gemini request details
 

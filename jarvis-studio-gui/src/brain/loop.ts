@@ -562,6 +562,9 @@ async function runTurnSteps(
           run.metrics,
           event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges",
         ),
+      onAttempt: (line: string) => {
+        if (run.metrics) run.metrics.attempts = [...(run.metrics.attempts ?? []), line].slice(-12);
+      },
     };
     try {
       const forced = tools.length > 0;

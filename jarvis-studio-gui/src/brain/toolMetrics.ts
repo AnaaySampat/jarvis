@@ -27,6 +27,8 @@ export interface ToolMetrics {
   rechecks?: number;
   /** Forced calls that came back empty and were asked again unforced. */
   empty_retries?: number;
+  /** Each model request of the turn's choosing as it settled (AskOpts.onAttempt), capped. */
+  attempts?: string[];
 }
 export type Counter = Exclude<
   keyof ToolMetrics,
@@ -37,6 +39,7 @@ export type Counter = Exclude<
   | "tool_calls"
   | "unverified_results"
   | "provider_cost"
+  | "attempts"
 >;
 export function count(metrics: ToolMetrics | undefined, key: Counter, amount = 1): void {
   if (metrics?.instrumentation_version === 2) metrics[key] = (metrics[key] ?? 0) + amount;

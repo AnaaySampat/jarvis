@@ -3,6 +3,12 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The model ladder when Gemini is overloaded (added 2026-11-30)
+
+- [ ] **A photo question, then Tasks ▸ Tool performance.** Read the request's "tried:" list: after a failed
+  model the next one starts at once (no 30 s wait), and no model appears twice. A fast answer alone proves
+  nothing (Google may simply not be returning 503s right now).
+
 ## Artifacts: pages, documents and code (added 2026-11-30)
 
 Build: an APK of the commit that added `ArtifactViewer.kt`. Needs a Gemini or Groq key. The viewer's isolation,

@@ -43,5 +43,6 @@ export function timingLine(m: TurnMarks, metrics?: ToolMetrics): string {
     m.speakingAt ? `voice ${s(m.speakingAt - m.answeredAt)}` : "",
   ].filter(Boolean);
   const said = m.text.length > 32 ? `${m.text.slice(0, 31)}…` : m.text;
-  return `“${said}” ${s(total)} s — ${parts.join(" · ")}`;
+  const tried = metrics?.attempts?.length ? ` — tried: ${metrics.attempts.join("; ")}` : "";
+  return `“${said}” ${s(total)} s — ${parts.join(" · ")}${tried}`;
 }
