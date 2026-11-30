@@ -27,6 +27,7 @@ a real model writing them, or the phone.
   JARVIS.
 - [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
 - [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
+- [ ] **PDF paper size.** Save as PDF follows the phone's locale (A4), not Letter as on the emulator.
 - [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": does it
   update the same artifact or make a new one (known gap, STATUS)?
 
