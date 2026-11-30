@@ -4,13 +4,12 @@ import Sheet from "./Sheet";
 import { cleanTopBar, TOP_BAR_ACTIONS } from "../brain/mobile/topBarConfig";
 import "./mobile-app-bar.css";
 
-/** Quiet at rest; current work stays one tap away. The ☰ is always there, whatever the
- * saved shortcuts are: with no tab bar it is the only way to Chat, Memory, Skills, Ideas. */
+/** Navigation only: the ☰ (always there, whatever the saved shortcuts are, since it is the
+ * only way to Chat, Memory, Skills and Ideas) and the shortcuts. What JARVIS is doing, and
+ * Stop, are in the bar at the bottom of the home (PhoneHome Composer). */
 export default function MobileQuickControls({
   muted,
-  status = "idle",
   preferences,
-  onStop,
   onMute,
   onSettings,
   onGestures,
@@ -74,16 +73,6 @@ export default function MobileQuickControls({
     { label: "Settings", icon: "settings", run: onSettings },
   ];
   const config = cleanTopBar(preferences);
-  const shownStatus = status === "idle" && taskActive ? "working" : status;
-  const statusLabel =
-    {
-      idle: "Ready",
-      listening: "Listening",
-      thinking: "Thinking",
-      working: "Working",
-      speaking: "Speaking",
-    }[shownStatus] || "Ready";
-  const canStop = taskActive || ["working", "speaking"].includes(status);
   const handlers = {
     sound: onMute,
     settings: onSettings,
@@ -109,24 +98,6 @@ export default function MobileQuickControls({
           <Icon name="menu" size={22} strokeWidth={1.8} />
           {unread && <span className="mobile-app-bar__dot" aria-hidden="true" />}
         </button>
-        <div className="mobile-app-bar__status-group">
-          {config.showStatus && (
-            <span className="mobile-app-bar__status" role="status" aria-live="polite">
-              {statusLabel}
-            </span>
-          )}
-          {canStop && (
-            <button
-              type="button"
-              className="mobile-app-bar__stop"
-              onClick={onStop}
-              aria-label="Stop JARVIS"
-            >
-              <Icon name="stop" size={13} />
-              <span>Stop</span>
-            </button>
-          )}
-        </div>
         <div
           className={`mobile-app-bar__actions${config.showLabels ? " has-labels" : ""}`}
           role="group"

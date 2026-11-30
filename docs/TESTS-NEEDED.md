@@ -3,21 +3,28 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
-## One bottom bar and the ☰ menu on the phone home (added 2026-11-30)
+## The redesigned phone home (added 2026-11-30)
 
-Build: a release APK of the commit that added `home-composer`.
+Build: a release APK of the commit that added `PhoneHome.jsx`.
 
-- [ ] **The bar and the keyboard.** Tap "Ask JARVIS": the keyboard opens and the bar stays just above it, fully
-  visible; typing a request and pressing the button (now an arrow) sends it.
-- [ ] **One button, every state.** Tap it: listening. Tap again mid-sentence: it sends at once. While JARVIS
-  thinks, works or speaks it shows Stop, and Stop works. During a phone task it shows Stop too, and that Stop ends
-  the task (it used to only quiet speech).
-- [ ] **The answer in place.** "What's the weather?" and "message <contact> saying test" (Cancel): the reply and its
-  card show on the home screen under the orb, and "Open conversation" opens the chat.
+- [ ] **First look.** Open JARVIS: "Good morning/afternoon/evening." with the weather as a sentence, up to three
+  things to try, and the bar with the orb at the bottom. No old answer from a previous session is shown.
+- [ ] **The bar and the keyboard.** Tap "Ask, or say Hey Jarvis": the keyboard opens and the bar stays just above
+  it, fully visible; once something is typed the orb becomes an arrow that sends it.
+- [ ] **The orb is the button.** Tap it: listening (the screen dims, a glow rises from the bar). Tap again
+  mid-sentence: it sends at once. While JARVIS thinks, works or speaks it shows Stop with a turning arc, and Stop
+  works, during a phone task too (it ends the task). Try the Reactor centrepiece in Customize as well.
+- [ ] **The answer in place.** "What time is it", "what's the weather" and "message <contact> saying test" (Cancel):
+  your words show small on the right and the reply large below, with its card; Clear returns to the greeting and
+  Open chat opens the chat.
+- [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
+  the floating Speaking / STOP banner appears there instead.
 - [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
   after Customize ▸ Reset. A request asked from home puts no dot on it; one answered while JARVIS was in the
-  background ("Hey Jarvis" from the lock screen) does, until the chat is opened.
-- [ ] **Saved "Menu" shortcut.** If the installed app's top bar has the old ⋮ Menu button, it opens the same menu.
+  background ("Hey Jarvis" from the lock screen) does, until the chat is opened. If the saved top bar has the old ⋮
+  Menu button, it opens the same menu.
+- [ ] **Routines in Ideas.** ☰ ▸ Ideas: Run, Add a routine, edit and the two-tap Remove all work. A routine on the
+  home's list runs the same way.
 
 ## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
 

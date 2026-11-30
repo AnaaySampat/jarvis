@@ -12,6 +12,7 @@ import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../compone
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
+import { RoutinesWidget } from "./widgets";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -358,7 +359,8 @@ const CAPABILITIES = [
 const capText = (it) =>
   (typeof it === "string" ? it : [it.t, it.say, it.note].filter(Boolean).join(" ")).toLowerCase();
 
-export function CapabilitiesOverlay({ open, onClose, onTry }) {
+/** Ideas. On a phone your routines live here too: the home shows two of them to run. */
+export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, onSend }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const all = IS_MOBILE ? MOBILE_CAPABILITIES : CAPABILITIES;
@@ -389,6 +391,11 @@ export function CapabilitiesOverlay({ open, onClose, onTry }) {
             aria-label="Search capabilities"
           />
         </label>
+        {!q && IS_MOBILE && runAction && (
+          <div className="ph-routines">
+            <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
+          </div>
+        )}
         {!q && onTry && IS_MOBILE && (
           <p className="sp-lede">Tap an example to put it in the chat box.</p>
         )}

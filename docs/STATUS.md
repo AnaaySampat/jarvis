@@ -14,7 +14,7 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**JS checks, run 2026-11-30:** `npm test` 1081 passed, 11 skipped (live-model tests); typecheck, lint and web build
+**JS checks, run 2026-11-30:** `npm test` 1083 passed, 11 skipped (live-model tests); typecheck, lint and web build
 clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
@@ -38,10 +38,12 @@ press on a Netflix show page that doesn't autoplay.
   launch (11-28): setup comes first, and the tour is replay-only (Customize).
 - Simpler phone home (11-28, browser only): the Status card shows only what needs the user ("Needs you"), and the
   Device, Battery, Network and Action log cards start off (Customize or "show the network card" brings them back).
-- Phone home in one column (11-30, browser and tests only): a small orb that only shows status, the last answer in
-  place with its result cards, the cards, and one bar at the bottom to type or talk (Talk / Send / Send now / Stop).
-  The tab bar is gone: Chat, Memory, Skills and Ideas are behind the top bar's fixed ☰, which also carries the
-  unread dot. An empty Agenda card is hidden.
+- Phone home redesigned (11-30, browser and tests only): words instead of widgets ("Good morning." and the weather
+  as a sentence), up to three things to try (routines first), the answer to what was just asked shown in place in
+  large type with its result cards (Clear goes back), and one bar at the bottom whose orb is the talk button (Send
+  once typed, Stop while busy). The tab bar is gone: Chat, Memory, Skills and Ideas are behind the top bar's fixed ☰.
+  The top bar shows no status or Stop; the floating Stop banner shows only over other screens. Routines (run, add,
+  edit) moved into Ideas. A restored chat isn't shown on home.
 - Shorter phone Settings (11-29, tests only): Voice, API Keys, Intelligence, Devices and Interface, then one Advanced row
   (closed by default) holding Location, Calendar, Files, Skills, Routing & Quota, Activities & gestures and Ecosystem
   Health. Search and deep links still reach every page; a deep link to an Advanced page opens with Advanced expanded.

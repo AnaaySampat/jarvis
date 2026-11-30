@@ -884,20 +884,29 @@ export default function App() {
   const unread =
     missed && status !== "thinking" && messages[messages.length - 1]?.role === "jarvis";
 
+  // On the phone home the bar at the bottom has Stop; the banner is for every other screen.
+  const homeCovered =
+    chatOpen ||
+    showSettings ||
+    memoryOpen ||
+    skillsOpen ||
+    capsOpen ||
+    powerOpen ||
+    customizeOpen ||
+    activityOpen ||
+    remoteOpen ||
+    screenOpen ||
+    handsFreeOpen ||
+    paletteOpen;
+
   const toolbar = IS_MOBILE ? (
     <MobileQuickControls
-      status={status}
       preferences={screen?.topBar}
       onChat={() => setChatOpen(true)}
       onMemory={() => setMemoryOpen(true)}
       onSkills={() => setSkillsOpen(true)}
       onIdeas={() => setCapsOpen(true)}
       unread={unread}
-      onStop={() => {
-        if (stopAllTasks) stopAllTasks();
-        else stopPhoneTask();
-        stopSpeech();
-      }}
       muted={muted}
       onMute={() => setMute(!muted)}
       onSettings={() => openSettings()}
@@ -1159,7 +1168,7 @@ export default function App() {
           task itself finishes, and the STOP control disappearing mid-sentence
           left no way to cut that off. */}
         {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). */}
-        {IS_MOBILE && (anyTaskActive || status === "speaking") && !phoneApproval && (
+        {IS_MOBILE && (anyTaskActive || status === "speaking") && !phoneApproval && homeCovered && (
           <div className="phone-control-banner">
             <span className="pcb-label">
               <Icon name={anyTaskActive ? taskBanner[0] : "volume"} size={15} />

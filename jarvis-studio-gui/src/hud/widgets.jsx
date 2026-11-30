@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useId } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import Icon from "../components/Icon";
 import { listRoutines, parseDays, routineWhen, saveRoutine } from "../brain/schedule/routines";
+import { readinessRows, runRoutine } from "./homeData";
 import { localISODate } from "../brain/schedule/store";
 
 // Coerce a telemetry field to a finite number (→0): a partial frame missing a
@@ -590,7 +591,11 @@ export function WeatherWidget({ weather, open, onToggle, onOpenLocation }) {
           {IS_MOBILE
             ? "Finding your location. If no forecast appears, set one in Settings → Advanced → Location."
             : "Finding your location…"}
-          {onOpenLocation && <button type="button" className="sp-btn" onClick={onOpenLocation}>Set location</button>}
+          {onOpenLocation && (
+            <button type="button" className="sp-btn" onClick={onOpenLocation}>
+              Set location
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -802,64 +807,12 @@ export function LogWidget({ commands = [], onClear, open, onToggle }) {
    request fails on it, and tapping it goes to where it's fixed. */
 // A PC that's switched off isn't something to fix from the phone, so only a
 // rejected pairing reads as a warning.
-const PC_READOUT = {
-  idle: ["Not paired", "off"],
-  connecting: ["Connecting…", "off"],
-  online: ["Online", "on"],
-  offline: ["Offline", "off"],
-  unauthorized: ["Pairing rejected", "warn"],
-};
-
-export function ReadinessWidget({
-  sysInfo = {},
-  appControlOn,
-  pcConfig,
-  pcState,
-  tvConfig,
-  onOpenSettings,
-  onOpenRemote,
-  onOpenAppControl,
-}) {
+export function ReadinessWidget(props) {
   // Not in App's panel map, so it keeps its own open state.
   const [open, setOpen] = useState(true);
-  const wake = sysInfo.wake_word !== false;
-  const ranked = sysInfo.routing?.models?.length ?? 0;
-  const pinned = sysInfo.model_override !== "auto" && sysInfo.model_override;
-  const [pcText, pcTone] = pcConfig ? PC_READOUT[pcState] || PC_READOUT.offline : PC_READOUT.idle;
-  const rows = [
-    {
-      icon: "mic",
-      label: "Voice",
-      value: wake ? "Wake word on" : "Mic button only",
-      tone: wake ? "on" : "off",
-      onClick: () => onOpenSettings("voice"),
-    },
-    {
-      icon: "hand",
-      label: "App control",
-      value: appControlOn == null ? "Checking…" : appControlOn ? "On" : "Off, tap to allow",
-      tone: appControlOn ? "on" : appControlOn === false ? "warn" : "off",
-      onClick: onOpenAppControl,
-    },
-    {
-      icon: "spark",
-      label: "Model",
-      value: pinned || (ranked ? `Auto · ${ranked} models` : "Auto"),
-      tone: "on",
-      onClick: () => onOpenSettings("models"),
-    },
-    { icon: "monitor", label: "PC", value: pcText, tone: pcTone, onClick: onOpenRemote },
-    {
-      icon: "tv",
-      label: "TV",
-      value: tvConfig ? tvConfig.model || "Set up" : "Not set up",
-      tone: tvConfig ? "on" : "off",
-      onClick: onOpenRemote,
-    },
-  ];
   // Only what needs the user: a card of things that are fine is noise on the home screen.
   // Everything here is also in Settings and the PC & TV screen.
-  const toFix = rows.filter((r) => r.tone === "warn");
+  const toFix = readinessRows(props).filter((r) => r.tone === "warn");
   if (!toFix.length) return null;
   return (
     <Widget
@@ -1062,8 +1015,7 @@ export function RoutinesWidget({ status, runAction, onSend }) {
   const busy = status === "thinking" || status === "working" || status === "speaking";
 
   const run = async (r) => {
-    const res = await runAction({ type: "routine", do: "run", name: r.name });
-    if (res?.ok) onSend(res.summary, `Run ${r.name}`);
+    await runRoutine(runAction, onSend, r.name);
     refresh((n) => n + 1);
   };
   const remove = async (r) => {
@@ -1167,8 +1119,8 @@ export function RoutinesWidget({ status, runAction, onSend }) {
           })}
           {editing === true && <RoutineForm onSaved={saved} onCancel={cancel} />}
           <p className="rt-note">
-            Say a routine's name to run it. A timed one runs on its own, or notifies you if
-            JARVIS is closed.
+            Say a routine's name to run it. A timed one runs on its own, or notifies you if JARVIS
+            is closed.
           </p>
         </div>
       )}

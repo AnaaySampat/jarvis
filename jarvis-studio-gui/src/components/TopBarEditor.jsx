@@ -24,7 +24,9 @@ export default function TopBarEditor({ value, onChange, onReplayIntro, showHeadi
         Add as many shortcuts as you like, in any order. Swipe the bar when they don&apos;t all fit.
       </p>
       <div className="top-bar-preview" role="img" aria-label="Top bar preview">
-        <span>{config.showStatus ? "Ready" : ""}</span>
+        <span>
+          <Icon name="menu" size={19} />
+        </span>
         <div>
           {buttons.map((id) => (
             <span key={id} className="top-bar-preview__button">
@@ -34,14 +36,6 @@ export default function TopBarEditor({ value, onChange, onReplayIntro, showHeadi
           ))}
         </div>
       </div>
-      <label className="top-bar-editor__option">
-        <span>Show assistant status</span>
-        <Switch
-          label="Show assistant status"
-          checked={config.showStatus}
-          onChange={(showStatus) => patch({ showStatus })}
-        />
-      </label>
       <label className="top-bar-editor__option">
         <span>Show button labels</span>
         <Switch
@@ -101,13 +95,16 @@ export default function TopBarEditor({ value, onChange, onReplayIntro, showHeadi
               aria-label={item.label}
             >
               <Icon name="plus" size={14} />
-              <span>{item.label}<small>{item.description}</small></span>
+              <span>
+                {item.label}
+                <small>{item.description}</small>
+              </span>
             </button>
           ))}
       </div>
       <p className="cz-note">
-        Keep Settings or Menu so you can edit the bar later. Stop stays available while JARVIS is
-        working or speaking.
+        Keep Settings or Menu so you can edit the bar later. Stop is in the bar at the bottom while
+        JARVIS works or speaks.
       </p>
       <button
         type="button"

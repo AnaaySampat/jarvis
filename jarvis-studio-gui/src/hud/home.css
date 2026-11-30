@@ -488,10 +488,9 @@
 }
 
 /* ═════════ Phone ═════════
-   One scrolling column (the ≤640px rules above): a small orb that only shows status,
-   the last answer in place, the cards, then one bar at the bottom to type or talk.
-   The menus are behind the top bar's ☰. No hover: anything that waited for a pointer
-   shows at all times. */
+   The home itself and its bar are phone-home.css (PhoneHome.jsx). Here: the grid's
+   rows (top bar, the scrolling column, the bar) and no hover: anything that waited
+   for a pointer shows at all times. */
 /* minmax(0, …): one long unbreakable line (the Iron Man tagline) can't widen the screen */
 .home--phone { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 .home--phone .im-tag { white-space: normal; letter-spacing: 0.3em; line-height: 1.8; }
@@ -509,52 +508,6 @@
 .home--phone .hero-starter { height: 34px; }
 .home--phone .ask input { font-size: 16px; } /* under 16px Android zooms the page on focus */
 
-/* the orb is a status light here (no onClick): smaller, and smaller again once there's an answer */
-.home--phone .orb { --orb: 116px; }
-.home--phone .reactor { --reactor: 150px; }
-.home--phone.home--answered .orb { --orb: 72px; }
-.home--phone.home--answered .reactor { --reactor: 96px; }
-.orb[aria-hidden="true"], .reactor[aria-hidden="true"] { cursor: default; }
-.home--phone .home-hero { padding-top: 22px; }
-.home--phone .home-hero > :first-child { margin-top: 0; }
-.home--phone .hero-title--idle { font-size: 28px; letter-spacing: -0.01em; }
-.home--phone .hero-title--idle .hero-dot { display: none; }
-
-/* the answer where it was asked: the request, then the reply and its result cards */
-.hero-answer { width: 100%; display: flex; flex-direction: column; gap: 10px; }
-.hero-answer-q {
-  align-self: flex-end; max-width: 85%; margin: 0; padding: 9px 14px;
-  border-radius: 18px 18px 4px 18px; background: var(--h-card); border: 1px solid var(--h-line);
-  font-size: 14.5px; line-height: 1.45; color: var(--h-t1);
-}
-.hero-answer-a { max-height: 46vh; overflow-y: auto; font-size: 15px; line-height: 1.5; color: var(--h-t1); }
-.hero-answer .hero-reply-more { align-self: flex-start; padding: 6px 0; border: none; background: none; cursor: pointer; }
-
-/* the one bar to type or talk, in the grid row the tab bar had */
-.home-composer {
-  position: relative; z-index: 3; display: flex; flex-direction: column; gap: 10px;
-  padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(transparent, var(--h-bg) 35%);
-}
-.home-composer .hero-starters { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; max-width: none; }
-.home-composer .hero-starter { flex-shrink: 0; height: 36px; }
-.ask--merged { max-width: none; height: 60px; padding: 0 6px 0 20px; border-radius: 30px; }
-.ask-go {
-  display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; padding: 0;
-  border: none; border-radius: 50%; cursor: pointer;
-  background: var(--ac); color: #031016;
-  box-shadow: 0 6px 22px -6px color-mix(in oklab, var(--ac) min(100%, calc(var(--glow) * 140%)), transparent);
-  transition: background 0.15s, color 0.15s, transform 0.1s;
-  -webkit-tap-highlight-color: transparent;
-}
-.ask-go:active { transform: scale(0.95); }
-.ask-go:focus-visible { outline: 2px solid var(--h-t1); outline-offset: 3px; }
-.ask-go--listening { animation: ask-go 1.3s ease-in-out infinite; }
-.ask-go--busy { background: var(--h-card); color: var(--ac); box-shadow: inset 0 0 0 1.5px var(--ac); }
-@keyframes ask-go {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ac) 0%, transparent); }
-  50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--ac) 28%, transparent); }
-}
 
 /* No hover on a touch screen: the agenda's edit and remove buttons always show. */
 @media (hover: none) {

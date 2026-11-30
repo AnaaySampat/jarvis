@@ -164,10 +164,7 @@ export default function Reactor({ status = "idle", label, onClick, rgb = [0, 229
       className={`reactor reactor--${status}`}
       onClick={onClick}
       aria-label={label}
-      title={onClick ? label : undefined}
-      // no onClick (the phone home): a status light only, not something to tap or focus
-      tabIndex={onClick ? undefined : -1}
-      aria-hidden={onClick ? undefined : true}
+      title={label}
     >
       <span className="reactor-glow" aria-hidden />
       <Rings status={status} rgb={rgb} layer="back" />

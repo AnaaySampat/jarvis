@@ -1,0 +1,105 @@
+/* What the home screen says and runs, apart from how it looks: the readiness rows (what a
+   request depends on), running a routine, and the greeting and weather in words. */
+
+const PC_READOUT = {
+  idle: ["Not paired", "off"],
+  connecting: ["Connecting…", "off"],
+  online: ["Online", "on"],
+  offline: ["Offline", "off"],
+  unauthorized: ["Pairing rejected", "warn"],
+};
+
+/** What a request depends on, one row each; `need`/`go` word the ones that can need the user
+ *  (the phone home shows those as a line: "App control is off" … "Allow"). */
+export function readinessRows({
+  sysInfo = {},
+  appControlOn,
+  pcConfig,
+  pcState,
+  tvConfig,
+  onOpenSettings,
+  onOpenRemote,
+  onOpenAppControl,
+}) {
+  const wake = sysInfo.wake_word !== false;
+  const ranked = sysInfo.routing?.models?.length ?? 0;
+  const pinned = sysInfo.model_override !== "auto" && sysInfo.model_override;
+  const [pcText, pcTone] = pcConfig ? PC_READOUT[pcState] || PC_READOUT.offline : PC_READOUT.idle;
+  const rows = [
+    {
+      icon: "mic",
+      label: "Voice",
+      value: wake ? "Wake word on" : "Mic button only",
+      tone: wake ? "on" : "off",
+      onClick: () => onOpenSettings("voice"),
+    },
+    {
+      icon: "hand",
+      label: "App control",
+      value: appControlOn == null ? "Checking…" : appControlOn ? "On" : "Off, tap to allow",
+      tone: appControlOn ? "on" : appControlOn === false ? "warn" : "off",
+      onClick: onOpenAppControl,
+      need: "App control is off",
+      go: "Allow",
+    },
+    {
+      icon: "spark",
+      label: "Model",
+      value: pinned || (ranked ? `Auto · ${ranked} models` : "Auto"),
+      tone: "on",
+      onClick: () => onOpenSettings("models"),
+    },
+    {
+      icon: "monitor",
+      label: "PC",
+      value: pcText,
+      tone: pcTone,
+      onClick: onOpenRemote,
+      need: "Your PC rejected the pairing",
+      go: "Pair again",
+    },
+    {
+      icon: "tv",
+      label: "TV",
+      value: tvConfig ? tvConfig.model || "Set up" : "Not set up",
+      tone: tvConfig ? "on" : "off",
+      onClick: onOpenRemote,
+    },
+  ];
+  return rows;
+}
+
+/** Run a saved routine the way a timed one runs: its steps become an ordinary turn
+ *  (routines.ts), so each step still reports its own real result. */
+export async function runRoutine(runAction, onSend, name) {
+  const res = await runAction({ type: "routine", do: "run", name });
+  if (res?.ok) onSend(res.summary, `Run ${name}`);
+  return res;
+}
+
+export function greeting(h) {
+  return h < 5
+    ? "Good evening"
+    : h < 12
+      ? "Good morning"
+      : h < 17
+        ? "Good afternoon"
+        : "Good evening";
+}
+
+// The weather's conditions (wmoCodes.ts) are either a description or a thing that's falling.
+const DESCRIBES = /^(clear|mainly clear|partly cloudy|overcast)$/;
+
+/** The weather as one sentence: "It's 25° and overcast in Mumbai." */
+export function weatherLine(w) {
+  if (w?.temp == null || !Number.isFinite(Number(w.temp))) return "";
+  const t = `${Math.round(Number(w.temp))}°`;
+  const city = w.location && w.location !== "—" ? w.location.split(",")[0].trim() : "";
+  const where = city ? ` in ${city}` : "";
+  const c = String(w.condition || "")
+    .trim()
+    .toLowerCase();
+  if (!c || c === "—") return `It's ${t}${where}.`;
+  if (DESCRIBES.test(c)) return `It's ${t} and ${c}${where}.`;
+  return `It's ${t}${where}, with ${c === "thunderstorm" ? "thunderstorms" : c}.`;
+}
