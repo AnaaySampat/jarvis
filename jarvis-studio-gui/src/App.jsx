@@ -868,12 +868,19 @@ export default function App() {
       (!exploring && (!isConnected || sysInfo.needs_setup)),
     ),
   });
-  // Unread (the ☰ dot) = a turn ran while the chat was closed (usually a spoken one) and
-  // its reply is in. Keyed on the turn, not the message count: the restored conversation
-  // and the launch greeting both arrive after mount and aren't news.
+  // Unread (the ☰ dot) = a turn ran while JARVIS wasn't on screen (a wake word with the app
+  // in the background) and its reply is in. One asked from home is answered in place there,
+  // so it isn't news. Keyed on the turn, not the message count: the restored conversation
+  // and the launch greeting both arrive after mount.
   const [missed, setMissed] = useState(false);
   if (chatOpen && missed) setMissed(false);
-  if (!chatOpen && !missed && (status === "thinking" || status === "working")) setMissed(true);
+  if (
+    !chatOpen &&
+    !missed &&
+    document.visibilityState === "hidden" &&
+    (status === "thinking" || status === "working")
+  )
+    setMissed(true);
   const unread =
     missed && status !== "thinking" && messages[messages.length - 1]?.role === "jarvis";
 
@@ -1077,7 +1084,9 @@ export default function App() {
             onForget={forgetMemory}
             onSend={sendMessage}
             onStop={() => {
-              if (IS_MOBILE && (status === "thinking" || status === "working")) stopAllTasks?.();
+              // A phone task can run with the chat idle: the home's Stop shows for it too.
+              if (IS_MOBILE && (status === "thinking" || status === "working" || anyTaskActive))
+                stopAllTasks?.();
               else stopSpeech();
             }}
             onOpenTasks={() => setActivityOpen(true)}

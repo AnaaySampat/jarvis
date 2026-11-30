@@ -10,11 +10,13 @@ Build: a release APK of the commit that added `home-composer`.
 - [ ] **The bar and the keyboard.** Tap "Ask JARVIS": the keyboard opens and the bar stays just above it, fully
   visible; typing a request and pressing the button (now an arrow) sends it.
 - [ ] **One button, every state.** Tap it: listening. Tap again mid-sentence: it sends at once. While JARVIS
-  thinks, works or speaks it shows Stop, and Stop works. A running phone task can still be stopped from the top bar.
+  thinks, works or speaks it shows Stop, and Stop works. During a phone task it shows Stop too, and that Stop ends
+  the task (it used to only quiet speech).
 - [ ] **The answer in place.** "What's the weather?" and "message <contact> saying test" (Cancel): the reply and its
   card show on the home screen under the orb, and "Open conversation" opens the chat.
 - [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
-  after Customize ▸ Reset. A reply that arrives with the chat closed puts a dot on it.
+  after Customize ▸ Reset. A request asked from home puts no dot on it; one answered while JARVIS was in the
+  background ("Hey Jarvis" from the lock screen) does, until the chat is opened.
 - [ ] **Saved "Menu" shortcut.** If the installed app's top bar has the old ⋮ Menu button, it opens the same menu.
 
 ## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
@@ -29,6 +31,10 @@ Build: a release APK of the commit that added `oneStep.ts`. Check each action ag
 - [ ] **Groq answering in words.** With Groq as the chat route, ask the same plain questions: each shows 1 model call
   and no fallback in Tool performance. (Groq's `tool_use_failed` words come from community reports, not its API
   reference; if it still falls back, the error body looks different on the phone.)
+- [ ] **Groq and real actions.** Same route: "turn the torch on", "I need the torch off now", "turn on do not
+  disturb", "turn it off". Check each against Android (the torch, `settings get global zen_mode`). Since 11-30 a
+  Groq reply in words is taken as the answer instead of handing the request to another model, so a fake "done"
+  here would mean that change made actions less safe on Groq.
 - [ ] **One step, one model call.** "Set a timer for 5 minutes", "message <contact> saying I'm not coming": the
   reply is the receipt (or the Send/Cancel prompt), and Tool performance shows 1 model call.
 - [ ] **A mismatch still gets reviewed.** Ask for Do Not Disturb off: if the model touches anything else, the reply
