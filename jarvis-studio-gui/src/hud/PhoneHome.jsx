@@ -224,7 +224,7 @@ export function Composer({
           <button
             type="button"
             className="ph-more"
-            aria-label="More: photo, web search, routines"
+            aria-label="More: photo or file, web search, routines"
             aria-haspopup="dialog"
             aria-expanded={menu}
             onClick={() => setMenu(true)}
@@ -272,7 +272,8 @@ export function Composer({
       </form>
       {more && (
         <>
-          <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} hidden />
+          {/* Any file: sendUpload sorts it (Android reports .md as octet-stream). */}
+          <input ref={fileRef} type="file" onChange={pickPhoto} hidden />
           <Sheet
             open={menu}
             title="More"
@@ -321,8 +322,10 @@ export function Composer({
                 >
                   <Icon name="image" size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>Ask about a photo</span>
-                    <small>{typed ? `With “${text.trim()}”` : "Pick one, then JARVIS looks"}</small>
+                    <span>Ask about a photo or file</span>
+                    <small>
+                      {typed ? `With “${text.trim()}”` : "A photo, a PDF, or a text file"}
+                    </small>
                   </span>
                   <Icon name="chevronRight" size={15} />
                 </button>

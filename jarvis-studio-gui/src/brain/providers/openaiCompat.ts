@@ -118,8 +118,10 @@ export class OpenAICompatProvider implements LLMProvider {
     tools: ToolDeclaration[],
     opts?: ChatOpts,
   ): Promise<LLMReply> {
-    if (messages.some((message) => message.images?.length))
-      throw new Error("This provider client cannot send images. Choose an image-capable route.");
+    if (messages.some((message) => message.images?.length || message.docs?.length))
+      throw new Error(
+        "This provider client cannot send images or PDFs. Choose a Gemini or Vertex AI route.",
+      );
     const keyIndex = opts?.keyIndex ?? 0;
     const key = this.key(keyIndex);
     const model = this.model(opts?.model ?? this.cfg.model);

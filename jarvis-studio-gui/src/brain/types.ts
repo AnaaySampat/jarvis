@@ -23,6 +23,9 @@ export interface ChatMessage {
   toolCalls?: ToolCall[];
   /** For multimodal input — array of base64 JPEG images. */
   images?: string[];
+  /** For role:"user" — a document the user attached (a PDF, base64), for providers that
+   *  read documents (Gemini). Others refuse the request rather than drop it. */
+  docs?: Array<{ mime: string; data: string }>;
   /** For role:"user" — what the chat shows when it isn't what the model got (a routine
    *  run sends its steps but reads "Run bedtime"). Providers never send it. */
   display?: string;

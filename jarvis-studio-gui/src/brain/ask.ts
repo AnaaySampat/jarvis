@@ -163,13 +163,13 @@ export async function chatOverLadder(
   const requestedClass = opts?.disableThinking ? "dumb" : taskModelClass(userText);
   // Both user attachments and tool screenshots must reach a client that sends pixels.
   // Keep the restriction for every round, fallback and hedge carrying those images.
-  const hasPhoto = convo.some((m) => Boolean(m.images?.length));
+  const hasPhoto = convo.some((m) => Boolean(m.images?.length || m.docs?.length));
   const allRoutes = fastFirst(routesFor(cfg, requestedClass, tools.length > 0)).filter(
     (r) => !hasPhoto || !isCompatProvider(r.provider),
   );
   if (hasPhoto && !allRoutes.length) {
     throw new Error(
-      "Looking at photos or tool screenshots needs an image-capable Gemini or Vertex AI route. Check your provider selection and keys in Settings.",
+      "Looking at photos, PDFs or tool screenshots needs a Gemini or Vertex AI route. Check your provider selection and keys in Settings.",
     );
   }
   let lastError: unknown = null;

@@ -1319,19 +1319,20 @@ export function ChatOverlay({
           <div className="cv-compose">
             {onUpload && (
               <>
-                {/* The phone's brain only reads photos; the desktop backend takes documents too. */}
+                {/* The phone takes any file and sorts it after (useBrain sendUpload): Android
+                    reports .md and .csv as octet-stream, so a type filter would grey them out. */}
                 <input
                   ref={fileRef}
                   type="file"
-                  accept={IS_MOBILE ? "image/*" : "image/*,.pdf,.txt,.md,.csv,.json,.log"}
+                  accept={IS_MOBILE ? undefined : "image/*,.pdf,.txt,.md,.csv,.json,.log"}
                   onChange={pickFile}
                   hidden
                 />
                 <button
                   type="button"
                   className="cv-attach"
-                  aria-label={IS_MOBILE ? "Attach a photo" : "Attach an image or document"}
-                  title={IS_MOBILE ? "Attach a photo" : "Attach an image or document"}
+                  aria-label={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
+                  title={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
                   disabled={busy}
                   onClick={() => fileRef.current?.click()}
                 >

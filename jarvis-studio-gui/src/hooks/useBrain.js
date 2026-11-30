@@ -58,6 +58,7 @@ import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { webSpeechTTS } from "../brain/platform/webspeech";
 import { END_SILENCE_MS, MicRecorder, isNoiseTranscript, transcribe } from "../brain/platform/stt";
 import { timingLine } from "../brain/turnTiming";
+import { fileKind, PDF_CAP, textFile } from "../brain/attachments";
 import {
   normalizeWakeSensitivity,
   setWakeSensitivity,
@@ -1600,7 +1601,7 @@ export function useBrain() {
     setSearchNextState(Boolean(on));
   }, []);
   const sendMessage = useCallback(
-    async (text, display, photo, targetPc = false, action) => {
+    async (text, display, photo, targetPc = false, action, file) => {
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
@@ -1619,7 +1620,12 @@ export function useBrain() {
       const onPc = !action && (targetPc || pcCommandModeRef.current);
       const spec =
         action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
-      const chat = await beginChat(t, display || (onPc ? `💻 On your PC: ${t}` : undefined), photo);
+      // History keeps that a file was attached, never what it said (attachments.ts).
+      const chat = await beginChat(
+        file ? `${t} [file attached: ${file.name}]` : t,
+        display || (onPc ? `💻 On your PC: ${t}` : undefined),
+        photo,
+      );
       let spoken;
       try {
         if (spec) {
@@ -1631,7 +1637,7 @@ export function useBrain() {
             display,
             photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
             storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
-            voice ? { ...chat.request, spoken: true } : chat.request,
+            { ...chat.request, ...(voice ? { spoken: true } : {}), ...(file ? { file } : {}) },
           );
         await chat.finish(spoken);
       } catch (err) {
@@ -1851,11 +1857,42 @@ export function useBrain() {
   }, [waMode, runWhatsApp]);
 
   // A photo for JARVIS to look at, from the chat's attach button.
+  // A photo, a PDF (read by Gemini) or a text file (read here). One place for the chat's
+  // paperclip and the home bar's +.
   const sendUpload = useCallback(
     async (file, prompt) => {
-      if (busyRef.current) return;
-      if (!file?.type?.startsWith("image/")) {
-        pushWarning("I can look at photos, but not other kinds of files yet.");
+      if (busyRef.current || !file) return;
+      const kind = fileKind(file.name || "", file.type || "");
+      if (kind === "pdf" || kind === "text") {
+        if (kind === "pdf" && file.size > PDF_CAP) {
+          pushWarning(`${file.name} is too big to read (the limit is 10 MB).`);
+          return;
+        }
+        let attached;
+        try {
+          attached =
+            kind === "pdf"
+              ? { name: file.name, kind, data: await fileBase64(file) }
+              : textFile(file.name, await file.text());
+        } catch {
+          pushWarning(`Couldn't open ${file.name || "that file"}.`);
+          return;
+        }
+        const ask = prompt || "Summarise this file.";
+        await sendMessage(
+          ask,
+          `📄 ${file.name}${prompt ? ` — ${prompt}` : ""}`,
+          undefined,
+          false,
+          undefined,
+          attached,
+        );
+        return;
+      }
+      if (kind !== "image") {
+        pushWarning(
+          "I can read photos, PDFs and text files (txt, md, csv, json), but not that kind of file.",
+        );
         return;
       }
       let photo;
@@ -2978,4 +3015,15 @@ export function useBrain() {
     setConversationModeOn,
     wsSend: () => false,
   };
+}
+
+/** A file's bytes as base64, without the data-URL prefix. */
+function fileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(String(reader.result).slice(String(reader.result).indexOf(",") + 1));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }

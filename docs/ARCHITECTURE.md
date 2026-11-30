@@ -226,6 +226,14 @@ Tool images obey the same routing rule as user photos: every fallback and hedge 
 an image stays on a client that sends pixels, and no eligible route is an explicit
 capability error, not an answer about an unseen picture.
 
+A file the user attaches (chat paperclip or the home bar's +, `useBrain.sendUpload`) is
+sorted by `attachments.ts`: a PDF goes to Gemini as the document itself (`ChatMessage.docs`,
+under the same routing rule: a text-only route refuses it), a text file is read on the
+phone (txt, md, csv, json…, first 20,000 characters). Either way its contents arrive in
+their own system note labelled untrusted data, before the request, so the last user
+message (the objective, the palette, every claim check) stays the user's words, and the
+saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file again.
+
 ### What a turn checks
 
 - Names and arguments are validated against the authorized palette before execution;

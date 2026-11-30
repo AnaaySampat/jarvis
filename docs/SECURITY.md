@@ -29,8 +29,11 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 The operator and the chat model read content others control: screen text, screenshots, web
 pages, search results, notifications, messages, files and the clipboard. The system prompt
 marks it as data, notification text is labelled and codes redacted, sends and calls need
-approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). None of that stops a
-model from being steered into a low-risk action. There is no allow-list of drivable apps.
+approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). A file the user
+attaches (PDF or text) arrives in its own note labelled untrusted data, never as the request,
+and isn't kept in history (`attachments.ts`); the turn still has the full tool set. None of
+that stops a model from being steered into a low-risk action. There is no allow-list of
+drivable apps.
 
 ### N4 — Approval is enforced in JavaScript; the bridge trusts the WebView (Medium)
 

@@ -51,6 +51,7 @@ import { taskGuidanceFor } from "./taskGuidance";
 import { skillPromptFor } from "./skillStore";
 import { activityToolName, toolActivity, reconcileToolActivity } from "./toolActivity";
 import { conversationObjective, traceOf, withToolTrace } from "./conversation";
+import { fileNote, type AttachedFile } from "./attachments";
 
 /** Past turns sent with each chat request (storage keeps more). */
 const SENT_HISTORY_TURNS = 12;
@@ -90,6 +91,8 @@ export interface ChatRequestContext {
   onDispatched?: DispatchDeps["onDispatched"];
   /** Said aloud (mic, wake word, assistant sheet): the reply is heard, so it stays short. */
   spoken?: boolean;
+  /** A file the user attached (attachments.ts): read beside the request, never as it. */
+  file?: AttachedFile;
 }
 
 /** Shapes one turn: limits it (askFromPc) or focuses it (a picked agent, agents.ts). */
@@ -372,8 +375,10 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     const deps = makeDeps(config, scope, request);
     const includeConversation = !scope || scope.includeConversation === true;
 
-    const direct =
-      !scope && !images?.length ? directCommand(text, { tv: deps.tv != null }) : undefined;
+    const file = request?.file;
+    // With a photo or a file attached the request is about that, never an instant command.
+    const attached = Boolean(images?.length || file);
+    const direct = !scope && !attached ? directCommand(text, { tv: deps.tv != null }) : undefined;
     if (direct) {
       const available = toolPalette(config, { availability: await platform.toolAvailability?.() });
       if (!validateToolCall(direct, available)) {
@@ -404,7 +409,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     // A plain notification read uses the existing permission-checked reader and
     // its code-redacted display text. A fallback model had twice answered without
     // calling it, ending in a false action-claim warning despite valid access.
-    if (!scope && !images?.length && isDirectNotificationRequest(text)) {
+    if (!scope && !attached && isDirectNotificationRequest(text)) {
       const notices = await standalone({ type: "notifications" }, deps, text);
       await rememberTurn({ role: "user", content: text, display }, request);
       notices.call = { name: "read_notifications", args: {} };
@@ -418,7 +423,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     // Local weather is already phrased by the verified HTTP tool. Asking a model
     // to restate it and another to review that wording delayed chat by 30s after
     // the action log had the answer. Keep the same dispatcher/journal/memory path.
-    if (!scope && !images?.length && isDirectWeatherRequest(text)) {
+    if (!scope && !attached && isDirectWeatherRequest(text)) {
       const weather = await standalone({ type: "weather" }, deps, text);
       await rememberTurn({ role: "user", content: text, display }, request);
       weather.call = { name: "get_weather", args: {} };
@@ -432,7 +437,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     // Image creation never needs a text model to deliberate about a tool call.
     // Route it directly to the image-only path, which also ensures an image
     // request cannot accidentally consume a dumb/smart/very-smart chat route.
-    if (!scope && !images?.length && isImageGenerationRequest(text) && !isComplexTask(text)) {
+    if (!scope && !attached && isImageGenerationRequest(text) && !isComplexTask(text)) {
       const image = await standalone({ type: "generate_image", prompt: text }, deps);
       await rememberTurn({ role: "user", content: text, display }, request);
       await rememberTurn({ role: "assistant", content: image.summary }, request);
@@ -513,7 +518,17 @@ export function createBrain(opts: BrainOptions = {}): Brain {
             },
           ]
         : []),
-      { role: "user", content: text, ...(images?.length ? { images } : {}) },
+      // The file's own note, before the request: the last user message stays the user's
+      // words, which is what the objective, the palette and every claim check read.
+      ...(file ? [{ role: "system" as const, content: fileNote(file) }] : []),
+      {
+        role: "user",
+        content: text,
+        ...(images?.length ? { images } : {}),
+        ...(file?.kind === "pdf" && file.data
+          ? { docs: [{ mime: "application/pdf", data: file.data }] }
+          : {}),
+      },
     ];
 
     const { reply, calledTools, toolResults, status } = await runTurn(
@@ -534,7 +549,13 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     await rememberTurn(
       {
         role: "user",
-        content: images?.length ? `${text} [photo attached]` : text,
+        // Only a marker: the file's text isn't the user's words (the nightly digest learns
+        // from those) and would be resent with every later request.
+        content: file
+          ? `${text} [file attached: ${file.name}]`
+          : images?.length
+            ? `${text} [photo attached]`
+            : text,
         display,
         ...external,
       },

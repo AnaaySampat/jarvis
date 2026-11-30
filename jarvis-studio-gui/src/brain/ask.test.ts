@@ -162,7 +162,13 @@ describe("chatOverLadder with a photo attached", () => {
   });
 
   it("says a Google key is needed instead of answering unseen", async () => {
-    await expect(chatOverLadder(photo, [], cfg)).rejects.toThrow(/image-capable Gemini or Vertex AI route/);
+    await expect(chatOverLadder(photo, [], cfg)).rejects.toThrow(/needs a Gemini or Vertex AI route/);
+    expect(chat).not.toHaveBeenCalled();
+  });
+  it("refuses a PDF on text-only routes rather than answering it unread", async () => {
+    const doc = { mime: "application/pdf", data: "JVBERi0x" };
+    const pdf = [{ role: "user" as const, content: "Summarise this", docs: [doc] }];
+    await expect(chatOverLadder(pdf, [], cfg)).rejects.toThrow(/PDFs/);
     expect(chat).not.toHaveBeenCalled();
   });
   it("keeps a tool screenshot on image-capable clients throughout provider fallback", async () => {
@@ -177,7 +183,7 @@ describe("chatOverLadder with a photo attached", () => {
   });
   it("refuses an unseen tool screenshot on a pinned text-only provider", async () => {
     await expect(chatOverLadder([{ role: "tool", content: "Screen", images: ["PIXELS"] }], [], cfg))
-      .rejects.toThrow(/image-capable/);
+      .rejects.toThrow(/Gemini or Vertex AI route/);
     expect(chat).not.toHaveBeenCalled();
   });
 });

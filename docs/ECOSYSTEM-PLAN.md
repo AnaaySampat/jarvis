@@ -85,6 +85,30 @@ Use WorkManager for durable scheduled execution and checkpointed steps; provide 
 - Phone fallback requires authorization on the phone; missing access appears as a specific setup requirement.
 - Draft replies remain local until the user explicitly chooses an external action.
 
+*Phone plan, drafted 2026-11-30 (not built):*
+
+- **Calendar first, through the phone's own calendar.** Google Calendar events synced to the
+  phone are in Android's Calendar Provider, which the calendar tool already reads and writes
+  with no Google sign-in. What's missing is a device run with the permission granted (an open
+  item in STATUS). A Calendar API connector is only worth adding if that falls short.
+- **Gmail through the Gmail API, read-only first** (`gmail.readonly`, a restricted scope).
+  Bring-your-own OAuth client, like the API keys: each user makes their own Google Cloud
+  client and stays its test user, which Google exempts from restricted-scope verification
+  and the yearly security assessment (CASA) that one shared published client would need.
+  Testing-mode sign-ins are widely reported to expire after 7 days (weekly re-sign-in);
+  confirm against Google's current OAuth docs before building.
+- **Sign-in in the system browser** (Custom Tabs) with PKCE and a redirect back into the app,
+  in Kotlin behind new bridge commands (sign in, sign out, get a token). Tokens go in the
+  Android Keystore like provider secrets and are never synced to the PC. `connect-src` gains
+  `gmail.googleapis.com` and `www.googleapis.com`.
+- **Tools:** search mail, list recent, read one. Email bodies are written by strangers: they
+  arrive labelled as untrusted data (as attached files do) and get a SECURITY.md entry.
+  Sending stays behind the existing approval; drafts stay local.
+- **Where it shows:** a Connections page (from the home bar's + or ☰) listing PC, TV,
+  WhatsApp, Calendar and Gmail with their state and setup. No per-chat on/off switches.
+- **Order:** this is Milestone 2, after Milestone 1's gate, which is still closed. The
+  calendar device run can happen any time.
+
 **Exit gate:** identical portable workflows succeed with the PC connected and with it unavailable; task interruption cannot cause duplicate external actions.
 
 ### Milestone 3 — Capture, meeting preparation, and follow-up

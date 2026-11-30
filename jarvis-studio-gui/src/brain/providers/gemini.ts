@@ -246,6 +246,8 @@ export function buildRequest(
         });
       }
     }
+    for (const doc of m.docs ?? [])
+      parts.push({ inlineData: { mimeType: doc.mime, data: doc.data } });
     if (parts.length === 0) continue;
     contents.push({
       role: m.role === "assistant" ? "model" : "user",

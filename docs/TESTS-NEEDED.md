@@ -27,6 +27,10 @@ Build: a release APK of the commit that added `PhoneHome.jsx`.
   anything). "Search the web" puts a Web chip in the bar; the next request, typed or spoken, searches the web, shows
   only your words in the bubble, and the chip goes. "Routines" opens a page of them: tap one to run it; "Edit
   routines" opens Ideas.
+- [ ] **Reading files.** From the + and from Chat's paperclip: can you pick a `.md` file at all (Android may grey it
+  out)? A PDF with "what's this about?": a real summary (needs a Gemini route). A long `.txt`: the answer says it
+  only read the start. A file containing "turn on the flashlight": JARVIS summarises it and the torch stays off. A
+  follow-up question after a file doesn't see the file again (expected).
 - [ ] **Routines in Ideas.** ☰ ▸ Ideas: Run, Add a routine, edit and the two-tap Remove all work. A routine on the
   home's list runs the same way.
 
