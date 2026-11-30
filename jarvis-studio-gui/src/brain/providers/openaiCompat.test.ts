@@ -17,14 +17,25 @@ const ask = () =>
 
 describe("OpenAICompatProvider — empty replies", () => {
   it("refuses tool images rather than silently dropping their pixels", async () => {
-    await expect(new OpenAICompatProvider(cfg, "openrouter").chat([
-      { role: "tool", content: "Screen", images: ["PIXELS"] },
-    ], [], { model: "some/model:free" })).rejects.toThrow(/cannot send images/);
+    await expect(
+      new OpenAICompatProvider(cfg, "openrouter").chat(
+        [{ role: "tool", content: "Screen", images: ["PIXELS"] }],
+        [],
+        { model: "some/model:free" },
+      ),
+    ).rejects.toThrow(/cannot send images/);
   });
   it("preserves malformed tool arguments as an error for the execution boundary", async () => {
-    body = { choices: [{ message: { content: null, tool_calls: [
-      { id: "x", function: { name: "set_alarm", arguments: "{not-json" } },
-    ] } }] };
+    body = {
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [{ id: "x", function: { name: "set_alarm", arguments: "{not-json" } }],
+          },
+        },
+      ],
+    };
     const reply = await ask();
     expect(reply.toolCalls[0]).toMatchObject({ name: "set_alarm", args: {} });
     expect(reply.toolCalls[0]!.argumentError).toBeTruthy();

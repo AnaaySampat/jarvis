@@ -36,7 +36,10 @@ import { groupsFor, LOAD_TOOLS, toolPalette, turnPalette } from "../tools/regist
 import { scoreSelection, selectionReport, type SelectionScore } from "./evaluation";
 const selectionScores: SelectionScore[] = [];
 afterAll(() => {
-  console.info("Recorded first-reply selection evaluation (scripted replay, not live model accuracy):", selectionReport(selectionScores));
+  console.info(
+    "Recorded first-reply selection evaluation (scripted replay, not live model accuracy):",
+    selectionReport(selectionScores),
+  );
 });
 
 export interface Fixture {
@@ -73,9 +76,21 @@ describe("replayed model turns", () => {
   for (const f of fixtures as Fixture[]) {
     it(f.name, async () => {
       const full = toolPalette(cfg, f.context);
-      if (f.live) selectionScores.push(scoreSelection({ text: f.model[0]?.text ?? "", toolCalls:
-        (f.model[0]?.toolCalls ?? []).map((c, i) => ({ id: String(i), name: c.name, args: c.args ?? {} })) },
-        f.live, turnPalette(full, groupsFor(f.user))));
+      if (f.live)
+        selectionScores.push(
+          scoreSelection(
+            {
+              text: f.model[0]?.text ?? "",
+              toolCalls: (f.model[0]?.toolCalls ?? []).map((c, i) => ({
+                id: String(i),
+                name: c.name,
+                args: c.args ?? {},
+              })),
+            },
+            f.live,
+            turnPalette(full, groupsFor(f.user)),
+          ),
+        );
       const names = new Set([...full.map((t) => t.name), LOAD_TOOLS]);
       for (const step of f.model) {
         for (const c of step.toolCalls ?? [])
@@ -95,9 +110,14 @@ describe("replayed model turns", () => {
       const out = await runTurn(
         [...(f.history ?? []), { role: "user", content: f.user }],
         turnPalette(full, groupsFor(f.user)),
-        { config: cfg, verifyCompletion: async () => ({
-          status: "succeeded", completed: ["Scripted fixture objective"], remaining: [],
-        }) } as unknown as DispatchDeps,
+        {
+          config: cfg,
+          verifyCompletion: async () => ({
+            status: "succeeded",
+            completed: ["Scripted fixture objective"],
+            remaining: [],
+          }),
+        } as unknown as DispatchDeps,
         undefined,
         full,
       );

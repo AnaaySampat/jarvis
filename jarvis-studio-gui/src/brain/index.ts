@@ -370,7 +370,8 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     const deps = makeDeps(config, scope, request);
     const includeConversation = !scope || scope.includeConversation === true;
 
-    const direct = !scope && !images?.length ? directCommand(text, { tv: deps.tv != null }) : undefined;
+    const direct =
+      !scope && !images?.length ? directCommand(text, { tv: deps.tv != null }) : undefined;
     if (direct) {
       const available = toolPalette(config, { availability: await platform.toolAvailability?.() });
       if (!validateToolCall(direct, available)) {
@@ -460,7 +461,9 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         content:
           buildSystemPrompt(config, facts, deps.remote != null, deps.tv != null, !!scope) +
           (history.length ? CONVERSATION_CONTEXT : "") +
-          (objective !== text ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.` : "") +
+          (objective !== text
+            ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`
+            : "") +
           taskGuidanceFor(objective) +
           (scope ? "" : skillPromptFor(text)) +
           (scope
@@ -577,8 +580,15 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         await rememberTurn({ role: "assistant", content: reply }, trace);
         return reply;
       }
-      return (await turn(request, shown, images,
-        route ? { ...route, includeConversation: true } : undefined, trace)).reply;
+      return (
+        await turn(
+          request,
+          shown,
+          images,
+          route ? { ...route, includeConversation: true } : undefined,
+          trace,
+        )
+      ).reply;
     },
     askFromPc: async (text, request) => {
       const { reply, toolResults, status } = await turn(

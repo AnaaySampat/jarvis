@@ -166,7 +166,9 @@ export async function chatOverLadder(
     (r) => !hasPhoto || !isCompatProvider(r.provider),
   );
   if (hasPhoto && !allRoutes.length) {
-    throw new Error("Looking at photos or tool screenshots needs an image-capable Gemini or Vertex AI route. Check your provider selection and keys in Settings.");
+    throw new Error(
+      "Looking at photos or tool screenshots needs an image-capable Gemini or Vertex AI route. Check your provider selection and keys in Settings.",
+    );
   }
   let lastError: unknown = null;
   const skipModels = new Set<string>();
@@ -320,7 +322,8 @@ export async function chatOverLadder(
     if (winner.s.ok) {
       loserCtl.abort();
       // The loser gets no latency sample of its own; the slow first route earns "slow".
-      if (winner.route === hedge) noteLatency(first, Math.max(Date.now() - started, SLOW_ROUTE_MS + 1));
+      if (winner.route === hedge)
+        noteLatency(first, Math.max(Date.now() - started, SLOW_ROUTE_MS + 1));
       noteLatency(winner.route, Date.now() - (winner.route === first ? started : hedgeStart));
       return { reply: winner.s.reply, route: winner.route, ms: Date.now() - started };
     }
@@ -354,7 +357,9 @@ export function rejectsTools(err: unknown): boolean {
   if (!(err instanceof ProviderError) || err.status !== 400) return false;
   const d = (err.detail || err.message || "").toLowerCase();
   const aboutTools = /tool|function.?call/.test(d);
-  return aboutTools && /not (?:supported|enabled|available)|does ?n[o']t support|unsupported/.test(d);
+  return (
+    aboutTools && /not (?:supported|enabled|available)|does ?n[o']t support|unsupported/.test(d)
+  );
 }
 
 /** Longest a turn will wait for a briefly-benched route before calling it spent. */

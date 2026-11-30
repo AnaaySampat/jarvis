@@ -39,8 +39,12 @@ const str = (description: string, en?: string[]) => ({
   description,
   ...(en ? { enum: en } : {}),
 });
-const int = (description: string, minimum = -2_147_483_648, maximum = 2_147_483_647) =>
-  ({ type: "integer" as const, description, minimum, maximum });
+const int = (description: string, minimum = -2_147_483_648, maximum = 2_147_483_647) => ({
+  type: "integer" as const,
+  description,
+  minimum,
+  maximum,
+});
 
 /**
  * What this install can actually DO — derived from the credentials present, not
@@ -176,10 +180,27 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
       { result_id: str("Result ID from an earlier tool result") },
       ["result_id"],
     ),
-    fn("check_action_outcome", "Check an uncertain action's actual native reply without running it again. Use the result_id from that action. An unknown result never authorizes a retry.",
-      { result_id: str("Result ID of the uncertain action in this workflow") }, ["result_id"]),
-    fn("request_tool_access", "Open the permission or folder setup needed by a phone tool. The user grants access in Android; opening setup does not grant it. Then try the original tool only after access is granted.",
-      { tool: str("Tool needing access", ["phone_task", "take_screenshot", "read_notifications", "read_file", "list_directory", "manage_schedule"]) }, ["tool"]),
+    fn(
+      "check_action_outcome",
+      "Check an uncertain action's actual native reply without running it again. Use the result_id from that action. An unknown result never authorizes a retry.",
+      { result_id: str("Result ID of the uncertain action in this workflow") },
+      ["result_id"],
+    ),
+    fn(
+      "request_tool_access",
+      "Open the permission or folder setup needed by a phone tool. The user grants access in Android; opening setup does not grant it. Then try the original tool only after access is granted.",
+      {
+        tool: str("Tool needing access", [
+          "phone_task",
+          "take_screenshot",
+          "read_notifications",
+          "read_file",
+          "list_directory",
+          "manage_schedule",
+        ]),
+      },
+      ["tool"],
+    ),
     fn(
       "consult_agent",
       "Ask a specialist for information or a draft. Helpers cannot send, save, publish or change anything; no recursive consultations.",
@@ -204,9 +225,12 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
       "name",
     ]),
     fn("open_website", "Open a URL.", { url: str("The full URL or domain.") }, ["url"]),
-    fn("set_volume", "Set the media volume (0–100).", { level: int("Volume from 0 to 100.", 0, 100) }, [
-      "level",
-    ]),
+    fn(
+      "set_volume",
+      "Set the media volume (0–100).",
+      { level: int("Volume from 0 to 100.", 0, 100) },
+      ["level"],
+    ),
     // ── One-step phone actions (DirectActions.kt). Each reports the state Android
     // reads back afterwards, so prefer these to phone_task whenever one fits. ──
     fn(
@@ -221,7 +245,9 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
         action: str("What to do.", DEVICE_ACTIONS),
         value: int(
           "brightness: 0-100, or -1 for auto-brightness. volume_up/volume_down: how many " +
-          "steps (default 1). Otherwise omit.", -1, 100,
+            "steps (default 1). Otherwise omit.",
+          -1,
+          100,
         ),
       },
       ["action"],
@@ -600,26 +626,34 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
               season: int(
                 "For play on Netflix: the season number — only when the user names a season or " +
                   "episode ('season 1 episode 1', 'from the beginning' = 1). Omit to resume where " +
-                  "they left off.", 1,
+                  "they left off.",
+                1,
               ),
               episode: int(
-                "For play on Netflix: the episode number — only when the user names one.", 1,
+                "For play on Netflix: the episode number — only when the user names one.",
+                1,
               ),
             },
             ["action"],
           ),
         ]
       : []),
-  ].filter((tool) =>
-    opts.availability?.[tool.name]?.state !== "unavailable" &&
-    (tool.name !== "take_screenshot" || opts.imagesAvailable !== false) &&
-    (tool.name !== "generate_image" || Boolean(cfg.keys.gemini?.length)),
-  ).map((tool) => {
-    const access = opts.availability?.[tool.name];
-    return access?.state === "permission_required"
-      ? { ...tool, description: `${tool.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."}` }
-      : tool;
-  });
+  ]
+    .filter(
+      (tool) =>
+        opts.availability?.[tool.name]?.state !== "unavailable" &&
+        (tool.name !== "take_screenshot" || opts.imagesAvailable !== false) &&
+        (tool.name !== "generate_image" || Boolean(cfg.keys.gemini?.length)),
+    )
+    .map((tool) => {
+      const access = opts.availability?.[tool.name];
+      return access?.state === "permission_required"
+        ? {
+            ...tool,
+            description: `${tool.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."}`,
+          }
+        : tool;
+    });
 }
 
 // function name → ActionSpec builder. Port of `live_tools.py:_SPEC`.

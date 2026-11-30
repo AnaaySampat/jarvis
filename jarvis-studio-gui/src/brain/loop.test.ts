@@ -74,12 +74,24 @@ beforeEach(() => {
 
 it("shows rejected model calls as not run, tolerates malformed arguments and hides their payloads", async () => {
   const onToolActivity = vi.fn();
-  replies.push({ text: "", toolCalls: [{ id: "bad", name: "set_volume", args: { level: 101, secret: "SECRET" } },
-    { id: "null", name: "get_time", args: null as unknown as Record<string, unknown> }] },
-    { text: "The calls could not run.", toolCalls: [] });
+  replies.push(
+    {
+      text: "",
+      toolCalls: [
+        { id: "bad", name: "set_volume", args: { level: 101, secret: "SECRET" } },
+        { id: "null", name: "get_time", args: null as unknown as Record<string, unknown> },
+      ],
+    },
+    { text: "The calls could not run.", toolCalls: [] },
+  );
   await runTurn([{ role: "user", content: "Set volume" }], full, { ...deps, onToolActivity });
   expect(dispatched).toHaveLength(0);
-  expect(onToolActivity.mock.calls.map(([event]) => event.state)).toEqual(["queued", "not_run", "queued", "not_run"]);
+  expect(onToolActivity.mock.calls.map(([event]) => event.state)).toEqual([
+    "queued",
+    "not_run",
+    "queued",
+    "not_run",
+  ]);
   expect(JSON.stringify(onToolActivity.mock.calls)).not.toContain("SECRET");
 });
 
@@ -87,14 +99,20 @@ describe("bounded orchestration", () => {
   const call = (name: string, args: Record<string, unknown>, id = name) => ({ id, name, args });
   it("extends for new progress, then stops at the adaptive hard limit", async () => {
     const journal = new WorkflowJournal();
-    for (let i = 0; i < 8; i++) replies.push({ text: "", toolCalls: [call("web_search", { query: `source ${i}` })] });
+    for (let i = 0; i < 8; i++)
+      replies.push({ text: "", toolCalls: [call("web_search", { query: `source ${i}` })] });
     await runTurn([{ role: "user", content: "Research sources" }], full, { ...deps, journal });
     expect(dispatched).toHaveLength(6);
     expect(journal.list()[0].metrics).toMatchObject({ budget_extensions: 3, proposed_calls: 6 });
   });
   it("bounds a large single reply before running excess actions", async () => {
     const journal = new WorkflowJournal();
-    replies.push({ text: "", toolCalls: Array.from({ length: 30 }, (_, i) => call("web_search", { query: `q${i}` }, `${i}`)) });
+    replies.push({
+      text: "",
+      toolCalls: Array.from({ length: 30 }, (_, i) =>
+        call("web_search", { query: `q${i}` }, `${i}`),
+      ),
+    });
     await runTurn([{ role: "user", content: "Research" }], full, { ...deps, journal });
     expect(dispatched).toHaveLength(24);
     expect(journal.list()[0].state).toBe("suspended");
@@ -105,7 +123,9 @@ describe("bounded orchestration", () => {
     let active = 0;
     let maxActive = 0;
     let finishFirst!: () => void;
-    const first = new Promise<void>((resolve) => { finishFirst = resolve; });
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
     const order: string[] = [];
     dispatchHook = async (spec) => {
       active++;
@@ -117,23 +137,44 @@ describe("bounded orchestration", () => {
       active--;
       return { ok: true, summary: `${spec.type} returned` };
     };
-    replies.push({ text: "", toolCalls: [call("get_time", {}), call("get_day", {}), call("set_volume", { level: 40 })] },
-      { text: "Done", toolCalls: [] });
-    const output = await runTurn([{ role: "user", content: "Check time, date and set volume" }], full, { ...deps, journal });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [call("get_time", {}), call("get_day", {}), call("set_volume", { level: 40 })],
+      },
+      { text: "Done", toolCalls: [] },
+    );
+    const output = await runTurn(
+      [{ role: "user", content: "Check time, date and set volume" }],
+      full,
+      { ...deps, journal },
+    );
     expect(maxActive).toBe(2);
     expect(order).toEqual(["time", "day", "set_volume"]);
     expect(output.toolResults).toHaveLength(3);
     const saved = journal.list()[0];
-    expect(saved.results.map((r) => r.result_id)).toEqual(output.toolResults.map((r) => r.result!.result_id));
+    expect(saved.results.map((r) => r.result_id)).toEqual(
+      output.toolResults.map((r) => r.result!.result_id),
+    );
     expect(saved.metrics).toMatchObject({ parallel_reads: 2, tool_calls: 3 });
     expect(saved.operations).toHaveLength(1);
   });
   it("preserves all started read receipts after STOP and never starts the queued write", async () => {
     const journal = new WorkflowJournal();
     let stop = false;
-    dispatchHook = async () => { stop = true; return { ok: true, summary: "read completed" }; };
-    replies.push({ text: "", toolCalls: [call("get_time", {}), call("get_day", {}), call("set_volume", { level: 40 })] });
-    await runTurn([{ role: "user", content: "Read then set volume" }], full, { ...deps, journal, shouldStopPhoneTask: () => stop });
+    dispatchHook = async () => {
+      stop = true;
+      return { ok: true, summary: "read completed" };
+    };
+    replies.push({
+      text: "",
+      toolCalls: [call("get_time", {}), call("get_day", {}), call("set_volume", { level: 40 })],
+    });
+    await runTurn([{ role: "user", content: "Read then set volume" }], full, {
+      ...deps,
+      journal,
+      shouldStopPhoneTask: () => stop,
+    });
     expect(dispatched).toEqual(["time", "day"]);
     expect(journal.list()[0].results).toHaveLength(2);
     expect(journal.list()[0].outcome).toBe("cancelled");
@@ -142,10 +183,17 @@ describe("bounded orchestration", () => {
     const journal = new WorkflowJournal();
     const run = journal.begin("Set volume to 40");
     run.scope = { onlyTools: ["get_time", "set_volume"], informationOnly: false };
-    replies.push({ text: "", toolCalls: [call("set_volume", { level: 40 })] },
+    replies.push(
+      { text: "", toolCalls: [call("set_volume", { level: 40 })] },
       { text: "", toolCalls: [call("get_time", {})] },
-      { text: "", toolCalls: [call("set_volume", { level: 40 })] }, { text: "Done", toolCalls: [] });
-    await runTurn([{ role: "user", content: run.objective }], full, { ...deps, journal, resumeRun: run });
+      { text: "", toolCalls: [call("set_volume", { level: 40 })] },
+      { text: "Done", toolCalls: [] },
+    );
+    await runTurn([{ role: "user", content: run.objective }], full, {
+      ...deps,
+      journal,
+      resumeRun: run,
+    });
     expect(dispatched).toEqual(["time", "set_volume"]);
     expect(journal.list()).toHaveLength(1);
   });
@@ -502,27 +550,42 @@ describe("runTurn — a phone task that acted and failed is not re-run", () => {
 
 describe("runTurn — a successful whole phone task is not handed off again", () => {
   const task = (id: string, goal: string) => ({
-    text: "", toolCalls: [{ id, name: "phone_task", args: { goal } }],
+    text: "",
+    toolCalls: [{ id, name: "phone_task", args: { goal } }],
   });
 
   it("retains the first receipt and refuses a reworded lookup in a later round", async () => {
-    results.push({ ok: true, summary: "IMEI 1: 111111111111111; IMEI 2: 222222222222222.",
-      data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } });
-    replies.push(task("first", "Find the IMEI in Settings"),
+    results.push({
+      ok: true,
+      summary: "IMEI 1: 111111111111111; IMEI 2: 222222222222222.",
+      data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` },
+    });
+    replies.push(
+      task("first", "Find the IMEI in Settings"),
       task("second", "Open About phone and read the IMEI number"),
-      { text: "The saved result contains the answer.", toolCalls: [] });
+      { text: "The saved result contains the answer.", toolCalls: [] },
+    );
     const out = await ask("Check my phone's IMEI number");
     expect(dispatched).toEqual(["phone_task"]);
     expect(out.toolResults).toHaveLength(1);
     expect(seen[2]!.at(-1)).toContain("Not run. The whole phone task already completed");
-    expect(seen[2]!.at(-1)).toContain("Existing result: IMEI 1: 111111111111111; IMEI 2: 222222222222222.");
+    expect(seen[2]!.at(-1)).toContain(
+      "Existing result: IMEI 1: 111111111111111; IMEI 2: 222222222222222.",
+    );
   });
 
   it("also refuses a second handoff in the same batch, but allows a fresh request", async () => {
     const first = task("first", "Find the IMEI");
-    replies.push({ text: "", toolCalls: [...first.toolCalls,
-      ...task("second", "Read the IMEI in About phone").toolCalls] },
-      { text: "Here is the answer.", toolCalls: [] });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          ...first.toolCalls,
+          ...task("second", "Read the IMEI in About phone").toolCalls,
+        ],
+      },
+      { text: "Here is the answer.", toolCalls: [] },
+    );
     await ask("Check my IMEI");
     expect(dispatched).toEqual(["phone_task"]);
     replies.push(task("fresh", "Read my Android version"), { text: "Android 16.", toolCalls: [] });
@@ -649,7 +712,12 @@ describe("workflow handover and completion", () => {
       full,
       { ...deps, verifyCompletion },
     );
-    expect(verifyCompletion).toHaveBeenCalledWith(expect.any(String), expect.any(Array), answer, expect.any(Function));
+    expect(verifyCompletion).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Array),
+      answer,
+      expect.any(Function),
+    );
     expect(out.reply).toContain(answer);
     expect(out.reply).not.toContain("Raw page text");
     expect(out.status).toBe("unverified");
@@ -718,15 +786,29 @@ describe("runTurn — said it did it but didn't", () => {
     const objective = "Open Settings and freshly read both IMEI numbers from the phone screen";
     const journal = new WorkflowJournal();
     replies.push(
-      { text: "Access is confirmed. Here are both IMEI numbers read live from the screen.", toolCalls: [] },
-      { text: "", toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective } }] },
+      {
+        text: "Access is confirmed. Here are both IMEI numbers read live from the screen.",
+        toolCalls: [],
+      },
+      {
+        text: "",
+        toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective } }],
+      },
       { text: "Here is the verified phone result.", toolCalls: [] },
     );
-    const out = await runTurn([
-      { role: "user", content: objective },
-      { role: "assistant", content: "Not run. Call request_tool_access, then enable JARVIS in Accessibility settings." },
-      { role: "user", content: "Done" },
-    ], full, { ...deps, journal });
+    const out = await runTurn(
+      [
+        { role: "user", content: objective },
+        {
+          role: "assistant",
+          content:
+            "Not run. Call request_tool_access, then enable JARVIS in Accessibility settings.",
+        },
+        { role: "user", content: "Done" },
+      ],
+      full,
+      { ...deps, journal },
+    );
     expect(dispatched).toEqual(["phone_task"]);
     expect(seen[1].at(-1)).toContain("called no tool");
     expect(out.reply).not.toContain("Access is confirmed");
@@ -736,11 +818,15 @@ describe("runTurn — said it did it but didn't", () => {
 
   it("keeps an acknowledgment of completed work from forcing another phone read", async () => {
     replies.push({ text: "You're welcome.", toolCalls: [] });
-    const out = await runTurn([
-      { role: "user", content: "Read my IMEI" },
-      { role: "assistant", content: "Both IMEI numbers were read and reported." },
-      { role: "user", content: "Done" },
-    ], full, deps);
+    const out = await runTurn(
+      [
+        { role: "user", content: "Read my IMEI" },
+        { role: "assistant", content: "Both IMEI numbers were read and reported." },
+        { role: "user", content: "Done" },
+      ],
+      full,
+      deps,
+    );
     expect(dispatched).toEqual([]);
     expect(out.reply).toBe("You're welcome.");
   });
@@ -851,14 +937,22 @@ describe("runTurn — out of tool rounds", () => {
       text: "It starts at 17:00 UTC.",
       toolCalls: [],
     });
-    const out = await runTurn([{ role: "user", content: "read my screen and search up what time it starts" }], full, { ...deps, maxToolRounds: 3 });
+    const out = await runTurn(
+      [{ role: "user", content: "read my screen and search up what time it starts" }],
+      full,
+      { ...deps, maxToolRounds: 3 },
+    );
     expect(out.reply).toBe("It starts at 17:00 UTC.");
     expect(seen.at(-1)!.at(-1)).toMatch(/used every tool call/);
   });
 
   it("falls back to the tools' own words when the model still wants to act", async () => {
     replies.push(call("a"), call("b"), call("c"), call("d"));
-    const out = await runTurn([{ role: "user", content: "read my screen and search up what time it starts" }], full, { ...deps, maxToolRounds: 3 });
+    const out = await runTurn(
+      [{ role: "user", content: "read my screen and search up what time it starts" }],
+      full,
+      { ...deps, maxToolRounds: 3 },
+    );
     expect(out.reply).toMatch(
       /^I couldn't finish all of that, sir\. Here's what I did get: Found it: 55\.2 GB used\./,
     );

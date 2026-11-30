@@ -378,7 +378,9 @@ export class PersistentStore implements MemoryStore {
   async recentTurns(limit = MAX_TURNS, excludeUiIds: string[] = []): Promise<ChatMessage[]> {
     const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
     return turns
-      .filter((turn) => !turn.external && !turn.uiPending && !excludeUiIds.includes(turn.uiId ?? ""))
+      .filter(
+        (turn) => !turn.external && !turn.uiPending && !excludeUiIds.includes(turn.uiId ?? ""),
+      )
       .slice(-limit)
       .map(({ uiId: _id, uiPending: _pending, ...turn }) => turn);
   }

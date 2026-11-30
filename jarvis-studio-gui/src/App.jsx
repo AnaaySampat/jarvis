@@ -309,13 +309,16 @@ export default function App() {
   });
 
   const changeActivity = gestures.openActivity;
-  const openHandsFree = useCallback((mode) => {
-    if (typeof mode === "string") changeActivity(mode);
-    setChatOpen(false);
-    setSkillsOpen(false);
-    setShowSettings(false);
-    setHandsFreeOpen(true);
-  }, [changeActivity]);
+  const openHandsFree = useCallback(
+    (mode) => {
+      if (typeof mode === "string") changeActivity(mode);
+      setChatOpen(false);
+      setSkillsOpen(false);
+      setShowSettings(false);
+      setHandsFreeOpen(true);
+    },
+    [changeActivity],
+  );
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toast, setToast] = useState(null); // {text, id}: a brief confirmation pill
@@ -717,7 +720,9 @@ export default function App() {
             "theme preset colour color accent font glow corners background picture image layout cards iron man",
         },
       ),
-      cmd("hands-free", "Panels", "Activities", "skills", () => openHandsFree(), { keywords: "read reader reading steps recipe instructions music gestures practice" }),
+      cmd("hands-free", "Panels", "Activities", "skills", () => openHandsFree(), {
+        keywords: "read reader reading steps recipe instructions music gestures practice",
+      }),
       cmd("settings", "Menus", "Settings", "settings", () => openSettings()),
       cmd(
         "agent-mode",
@@ -844,7 +849,23 @@ export default function App() {
   const appUpdater = useAppUpdate({
     enabled: IS_MOBILE && inTauri(),
     channel: sysInfo.update_channel === "beta" ? "beta" : "stable",
-    blocked: Boolean(status !== "idle" || anyTaskActive || phoneTaskActive || permissionRequest || phoneApproval || clarifyRequest || pcPasskeyRequest || showQuickStart || showSettings || paletteOpen || customizeOpen || remoteOpen || screenOpen || handsFreeOpen || (!exploring && (!isConnected || sysInfo.needs_setup))),
+    blocked: Boolean(
+      status !== "idle" ||
+      anyTaskActive ||
+      phoneTaskActive ||
+      permissionRequest ||
+      phoneApproval ||
+      clarifyRequest ||
+      pcPasskeyRequest ||
+      showQuickStart ||
+      showSettings ||
+      paletteOpen ||
+      customizeOpen ||
+      remoteOpen ||
+      screenOpen ||
+      handsFreeOpen ||
+      (!exploring && (!isConnected || sysInfo.needs_setup)),
+    ),
   });
   const toolbar = IS_MOBILE ? (
     <MobileQuickControls
@@ -998,302 +1019,325 @@ export default function App() {
   return (
     <>
       <div className="app-full">
-      <GestureWorkspace controls={gestures} open={handsFreeOpen} onClose={closeHandsFree} onOpen={openHandsFree}
-        routines={IS_MOBILE ? listRoutines() : Array.isArray(memory?.routines) ? memory.routines : []} />
-      <div className="app-shell">
-        <JarvisHUD
-          config={hudConfig}
-          toolbar={toolbar}
-          onOpenHandsFree={openHandsFree}
-          screen={screen}
-          status={status}
-          activeTask={unifiedTasks.find((t) => ACTIVE_TASK_STATES.has(t.status))}
-          telemetry={telemetry}
-          weather={weather}
-          netInfo={netInfo}
-          schedule={schedule}
-          messages={messages}
-          commands={commands}
-          onClearCommands={clearCommands}
-          recordings={recordings}
-          allowedDirs={sysInfo.allowed_dirs || []}
-          panels={panels}
-          onTogglePanel={togglePanel}
-          chatOpen={chatOpen && !showSettings}
-          setChatOpen={setChatOpen}
-          skillsOpen={skillsOpen}
-          setSkillsOpen={setSkillsOpen}
-          capsOpen={capsOpen}
-          setCapsOpen={setCapsOpen}
-          powerOpen={powerOpen}
-          setPowerOpen={setPowerOpen}
-          memoryOpen={memoryOpen}
-          setMemoryOpen={setMemoryOpen}
-          memory={memory}
-          onRemember={rememberFact}
-          onForget={forgetMemory}
-          onSend={sendMessage}
-          onStop={() => {
-            if (IS_MOBILE && (status === "thinking" || status === "working")) stopAllTasks?.();
-            else stopSpeech();
-          }}
-          onOpenTasks={() => setActivityOpen(true)}
-          onStopTask={stopTask}
-          onReset={resetConversation}
-          onUpload={sendUpload}
-          onNotify={notify}
-          runAction={runAction}
-          onSaveDirs={saveDirs}
-          conversations={conversations}
-          onNewChat={newConversation}
-          onOpenConversation={openConversation}
-          onDeleteConversation={deleteConversation}
-          onRefreshConversations={listConversations}
-          onClearConversations={clearConversations}
-          sysInfo={sysInfo}
-          appControlOn={appControlOn}
-          pcConfig={pcConfig}
-          pcState={pcState}
-          tvConfig={tvConfig}
-          onOpenSettings={openSettings}
-          onOpenRemote={openRemote}
-          onListen={triggerListen}
-          conversationMode={conversationMode}
-          onConversationMode={setConversationModeOn}
-          activeAgent={activeAgent}
-          onPickAgent={pickAgent}
-          onToggleAgents={toggleAgents}
+        <GestureWorkspace
+          controls={gestures}
+          open={handsFreeOpen}
+          onClose={closeHandsFree}
+          onOpen={openHandsFree}
+          routines={
+            IS_MOBILE ? listRoutines() : Array.isArray(memory?.routines) ? memory.routines : []
+          }
         />
-      </div>
-
-      {(browserState.open || controlState.armed || (!isConnected && !exploring)) && !IS_MOBILE && (
-        <div className="hud-top-stack" role="status">
-          {controlState.armed && (
-            <div className="hud-armed-banner hud-armed-banner--control">
-              <span className="hud-armed-dot" />
-              <span>⌨ JARVIS IS CONTROLLING YOUR MOUSE &amp; KEYBOARD</span>
-              <button className="hud-armed-disarm hud-armed-disarm--stop" onClick={stopControl}>
-                STOP
-              </button>
-            </div>
-          )}
-          {browserState.open && (
-            <div className="hud-armed-banner">
-              <span className="hud-armed-dot" />
-              <span>
-                BROWSER · {browserState.title || browserState.url || "ready"} · panel on the right
-              </span>
-              <button className="hud-armed-disarm" onClick={() => setBrowserOpen(false)}>
-                CLOSE
-              </button>
-            </div>
-          )}
-          {!isConnected && !exploring && (
-            <div className="hud-offline">
-              ⚠ CORE OFFLINE — start <code>python main.py</code> in{" "}
-              <code>jarvis-studio-backend/</code>
-            </div>
-          )}
+        <div className="app-shell">
+          <JarvisHUD
+            config={hudConfig}
+            toolbar={toolbar}
+            onOpenHandsFree={openHandsFree}
+            screen={screen}
+            status={status}
+            activeTask={unifiedTasks.find((t) => ACTIVE_TASK_STATES.has(t.status))}
+            telemetry={telemetry}
+            weather={weather}
+            netInfo={netInfo}
+            schedule={schedule}
+            messages={messages}
+            commands={commands}
+            onClearCommands={clearCommands}
+            recordings={recordings}
+            allowedDirs={sysInfo.allowed_dirs || []}
+            panels={panels}
+            onTogglePanel={togglePanel}
+            chatOpen={chatOpen && !showSettings}
+            setChatOpen={setChatOpen}
+            skillsOpen={skillsOpen}
+            setSkillsOpen={setSkillsOpen}
+            capsOpen={capsOpen}
+            setCapsOpen={setCapsOpen}
+            powerOpen={powerOpen}
+            setPowerOpen={setPowerOpen}
+            memoryOpen={memoryOpen}
+            setMemoryOpen={setMemoryOpen}
+            memory={memory}
+            onRemember={rememberFact}
+            onForget={forgetMemory}
+            onSend={sendMessage}
+            onStop={() => {
+              if (IS_MOBILE && (status === "thinking" || status === "working")) stopAllTasks?.();
+              else stopSpeech();
+            }}
+            onOpenTasks={() => setActivityOpen(true)}
+            onStopTask={stopTask}
+            onReset={resetConversation}
+            onUpload={sendUpload}
+            onNotify={notify}
+            runAction={runAction}
+            onSaveDirs={saveDirs}
+            conversations={conversations}
+            onNewChat={newConversation}
+            onOpenConversation={openConversation}
+            onDeleteConversation={deleteConversation}
+            onRefreshConversations={listConversations}
+            onClearConversations={clearConversations}
+            sysInfo={sysInfo}
+            appControlOn={appControlOn}
+            pcConfig={pcConfig}
+            pcState={pcState}
+            tvConfig={tvConfig}
+            onOpenSettings={openSettings}
+            onOpenRemote={openRemote}
+            onListen={triggerListen}
+            conversationMode={conversationMode}
+            onConversationMode={setConversationModeOn}
+            activeAgent={activeAgent}
+            onPickAgent={pickAgent}
+            onToggleAgents={toggleAgents}
+          />
         </div>
-      )}
 
-      {/* JARVIS is actively driving the phone's own screen (phone_task) — the
+        {(browserState.open || controlState.armed || (!isConnected && !exploring)) &&
+          !IS_MOBILE && (
+            <div className="hud-top-stack" role="status">
+              {controlState.armed && (
+                <div className="hud-armed-banner hud-armed-banner--control">
+                  <span className="hud-armed-dot" />
+                  <span>⌨ JARVIS IS CONTROLLING YOUR MOUSE &amp; KEYBOARD</span>
+                  <button className="hud-armed-disarm hud-armed-disarm--stop" onClick={stopControl}>
+                    STOP
+                  </button>
+                </div>
+              )}
+              {browserState.open && (
+                <div className="hud-armed-banner">
+                  <span className="hud-armed-dot" />
+                  <span>
+                    BROWSER · {browserState.title || browserState.url || "ready"} · panel on the
+                    right
+                  </span>
+                  <button className="hud-armed-disarm" onClick={() => setBrowserOpen(false)}>
+                    CLOSE
+                  </button>
+                </div>
+              )}
+              {!isConnected && !exploring && (
+                <div className="hud-offline">
+                  ⚠ CORE OFFLINE — start <code>python main.py</code> in{" "}
+                  <code>jarvis-studio-backend/</code>
+                </div>
+              )}
+            </div>
+          )}
+
+        {/* JARVIS is actively driving the phone's own screen (phone_task) — the
           desktop has an always-visible "controlling" overlay + STOP for this;
           the phone had neither, so a runaway/undesired task had no interrupt.
           Stays up through `status === "speaking"` too, not just the task's own
           running flag — JARVIS keeps talking (reading out what it did) after the
           task itself finishes, and the STOP control disappearing mid-sentence
           left no way to cut that off. */}
-      {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). */}
-      {IS_MOBILE && (anyTaskActive || status === "speaking") && !phoneApproval && (
-        <div className="phone-control-banner">
-          <span className="pcb-label">
-            <Icon name={anyTaskActive ? taskBanner[0] : "volume"} size={15} />
-            {anyTaskActive ? taskBanner[1] : "Speaking"}
-          </span>
-          <button
-            className="pcb-stop"
-            onClick={() => {
-              if (stopAllTasks) stopAllTasks();
-              else stopPhoneTask();
-              stopSpeech();
-            }}
-            aria-label="Stop"
-          >
-            STOP
-          </button>
-        </div>
-      )}
+        {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). */}
+        {IS_MOBILE && (anyTaskActive || status === "speaking") && !phoneApproval && (
+          <div className="phone-control-banner">
+            <span className="pcb-label">
+              <Icon name={anyTaskActive ? taskBanner[0] : "volume"} size={15} />
+              {anyTaskActive ? taskBanner[1] : "Speaking"}
+            </span>
+            <button
+              className="pcb-stop"
+              onClick={() => {
+                if (stopAllTasks) stopAllTasks();
+                else stopPhoneTask();
+                stopSpeech();
+              }}
+              aria-label="Stop"
+            >
+              STOP
+            </button>
+          </div>
+        )}
 
-      {/* Dependency / runtime warnings from the backend */}
-      {warnings.length > 0 && (
-        <div className="hud-warns">
-          {warnings.map((w) => (
-            <div key={w.id} className="hud-warn">
-              <span>
-                <Icon name="alert" size={15} /> {w.text}
-              </span>
-              {w.action && (
-                <button className="hud-warn-act" onClick={w.action.run}>
-                  {w.action.label}
+        {/* Dependency / runtime warnings from the backend */}
+        {warnings.length > 0 && (
+          <div className="hud-warns">
+            {warnings.map((w) => (
+              <div key={w.id} className="hud-warn">
+                <span>
+                  <Icon name="alert" size={15} /> {w.text}
+                </span>
+                {w.action && (
+                  <button className="hud-warn-act" onClick={w.action.run}>
+                    {w.action.label}
+                  </button>
+                )}
+                <button aria-label="Dismiss" onClick={() => dismissWarning(w.id)}>
+                  <Icon name="close" size={14} />
                 </button>
-              )}
-              <button aria-label="Dismiss" onClick={() => dismissWarning(w.id)}>
-                <Icon name="close" size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+              </div>
+            ))}
+          </div>
+        )}
 
-      {showSettings && (
-        <Settings
-          updater={appUpdater}
-          initialPage={settingsPage}
-          gestureControls={gestures} onOpenHandsFree={openHandsFree}
-          sysInfo={sysInfo}
-          pcState={pcState}
-          pcVersion={sysInfo.pc_version}
-          tasks={unifiedTasks}
-          onPair={() => {
-            setShowSettings(false);
-            setRemoteOpen(true);
-          }}
-          onClose={() => setShowSettings(false)}
-          onSave={(cfg) => sendConfig(cfg)}
-          onSetLocation={sendManualLocation}
-          onRefreshModels={refreshModels}
-          onRerankModels={rerankModels}
-          onRepairSetup={repairSetup}
-          onOpenCustomize={() => {
-            setShowSettings(false);
-            setCustomizeOpen(true);
-          }}
-        />
-      )}
+        {showSettings && (
+          <Settings
+            updater={appUpdater}
+            initialPage={settingsPage}
+            gestureControls={gestures}
+            onOpenHandsFree={openHandsFree}
+            sysInfo={sysInfo}
+            pcState={pcState}
+            pcVersion={sysInfo.pc_version}
+            tasks={unifiedTasks}
+            onPair={() => {
+              setShowSettings(false);
+              setRemoteOpen(true);
+            }}
+            onClose={() => setShowSettings(false)}
+            onSave={(cfg) => sendConfig(cfg)}
+            onSetLocation={sendManualLocation}
+            onRefreshModels={refreshModels}
+            onRerankModels={rerankModels}
+            onRepairSetup={repairSetup}
+            onOpenCustomize={() => {
+              setShowSettings(false);
+              setCustomizeOpen(true);
+            }}
+          />
+        )}
 
-      {paletteOpen && (
-        <CommandPalette
-          commands={paletteCommands}
-          onClose={() => setPaletteOpen(false)}
-          onAsk={askInChat}
-        />
-      )}
+        {paletteOpen && (
+          <CommandPalette
+            commands={paletteCommands}
+            onClose={() => setPaletteOpen(false)}
+            onAsk={askInChat}
+          />
+        )}
 
-      {appUpdater.show && <UpdateDialog key={appUpdater.state.release?.id || "check"} updater={appUpdater} />}
+        {appUpdater.show && (
+          <UpdateDialog key={appUpdater.state.release?.id || "check"} updater={appUpdater} />
+        )}
 
-      {toast && (
-        <div key={toast.id} className="hud-toast" role="status">
-          {toast.text}
-        </div>
-      )}
+        {toast && (
+          <div key={toast.id} className="hud-toast" role="status">
+            {toast.text}
+          </div>
+        )}
 
-      {customizeOpen && (
-        <Customize
-          screen={screen}
-          onClose={() => setCustomizeOpen(false)}
-          onPatch={(patch) => sendScreen(patch)}
-          onReplayIntro={() => {
-            setCustomizeOpen(false);
-            quickStart.replay();
-          }}
-        />
-      )}
+        {customizeOpen && (
+          <Customize
+            screen={screen}
+            onClose={() => setCustomizeOpen(false)}
+            onPatch={(patch) => sendScreen(patch)}
+            onReplayIntro={() => {
+              setCustomizeOpen(false);
+              quickStart.replay();
+            }}
+          />
+        )}
 
-      {activityOpen && (
-        <AgentActivity
-          tasks={unifiedTasks}
-          onClose={() => setActivityOpen(false)}
-          onClear={clearAgentTasks}
-          onStopTask={stopTask}
-          onStopAll={stopAllTasks}
-          onCheckWorkflow={checkWorkflowTask}
-          onResumeWorkflow={resumeWorkflowTask}
-          onReview={() => {
-            setActivityOpen(false);
-            setChatOpen(true);
-          }}
-        />
-      )}
+        {activityOpen && (
+          <AgentActivity
+            tasks={unifiedTasks}
+            onClose={() => setActivityOpen(false)}
+            onClear={clearAgentTasks}
+            onStopTask={stopTask}
+            onStopAll={stopAllTasks}
+            onCheckWorkflow={checkWorkflowTask}
+            onResumeWorkflow={resumeWorkflowTask}
+            onReview={() => {
+              setActivityOpen(false);
+              setChatOpen(true);
+            }}
+          />
+        )}
 
-      {remoteOpen && IS_MOBILE && (
-        <MobileRemotePC
-          pcConfig={pcConfig}
-          pcState={pcState}
-          onPair={pairPC}
-          onUnpair={unpairPC}
-          taskBusy={["thinking", "working", "listening", "speaking"].includes(status)}
-          onSendTask={(task) => {
-            setRemoteOpen(false);
-            setChatOpen(true);
-            void sendMessage(task, undefined, undefined, true);
-          }}
-          onViewScreen={() => {
-            setRemoteOpen(false);
-            setScreenOpen(true);
-            void startScreen();
-          }}
-          onClose={() => setRemoteOpen(false)}
-          tvConfig={tvConfig}
-          onTvPair={pairTV}
-          onTvUnpair={unpairTV}
-        />
-      )}
+        {remoteOpen && IS_MOBILE && (
+          <MobileRemotePC
+            pcConfig={pcConfig}
+            pcState={pcState}
+            onPair={pairPC}
+            onUnpair={unpairPC}
+            taskBusy={["thinking", "working", "listening", "speaking"].includes(status)}
+            onSendTask={(task) => {
+              setRemoteOpen(false);
+              setChatOpen(true);
+              void sendMessage(task, undefined, undefined, true);
+            }}
+            onViewScreen={() => {
+              setRemoteOpen(false);
+              setScreenOpen(true);
+              void startScreen();
+            }}
+            onClose={() => setRemoteOpen(false)}
+            tvConfig={tvConfig}
+            onTvPair={pairTV}
+            onTvUnpair={unpairTV}
+          />
+        )}
 
-      {screenOpen && IS_MOBILE && (
-        <RemoteDesktop
-          hostLabel={pcConfig ? `${pcConfig.host}:${pcConfig.port || 8765}` : ""}
-          screenState={screenState}
-          screenDetail={screenDetail}
-          screenStream={screenStream}
-          controlArmed={controlArmed}
-          controlSecondsLeft={controlSecondsLeft}
-          onArm={armControl}
-          onDisarm={disarmControl}
-          onInput={sendRemoteInput}
-          onStop={stopControl}
-          onClose={() => {
-            void stopScreen();
-            setScreenOpen(false);
-          }}
-          hudStatus={status}
-          onSendMessage={sendMessage}
-          onTriggerListen={triggerListen}
-          onCommandMode={setPcCommandMode}
-        />
-      )}
+        {screenOpen && IS_MOBILE && (
+          <RemoteDesktop
+            hostLabel={pcConfig ? `${pcConfig.host}:${pcConfig.port || 8765}` : ""}
+            screenState={screenState}
+            screenDetail={screenDetail}
+            screenStream={screenStream}
+            controlArmed={controlArmed}
+            controlSecondsLeft={controlSecondsLeft}
+            onArm={armControl}
+            onDisarm={disarmControl}
+            onInput={sendRemoteInput}
+            onStop={stopControl}
+            onClose={() => {
+              void stopScreen();
+              setScreenOpen(false);
+            }}
+            hudStatus={status}
+            onSendMessage={sendMessage}
+            onTriggerListen={triggerListen}
+            onCommandMode={setPcCommandMode}
+          />
+        )}
 
-      {/* Booting: shown until the backend WebSocket connects (frozen backend start
+        {/* Booting: shown until the backend WebSocket connects (frozen backend start
           + first-run download). Client-side only, so it shows even if the backend
           is slow or failed to start. */}
-      {!showQuickStart && <BootOverlay localAssistant={IS_MOBILE} connected={(isConnected && typeof sysInfo.needs_setup === "boolean") || exploring} onContinue={exploreLocal} />}
+        {!showQuickStart && (
+          <BootOverlay
+            localAssistant={IS_MOBILE}
+            connected={(isConnected && typeof sysInfo.needs_setup === "boolean") || exploring}
+            onContinue={exploreLocal}
+          />
+        )}
 
-      {showQuickStart && (
-        <QuickStart
-          preferences={screen?.topBar}
-          onFinish={(topBar) => {
-            sendScreen({ topBar });
-            quickStart.finish();
-          }}
-        />
-      )}
+        {showQuickStart && (
+          <QuickStart
+            preferences={screen?.topBar}
+            onFinish={(topBar) => {
+              sendScreen({ topBar });
+              quickStart.finish();
+            }}
+          />
+        )}
 
-      {/* First-run setup: API keys. On a phone there's no Windows storage folder to
+        {/* First-run setup: API keys. On a phone there's no Windows storage folder to
           pick, so use the slim mobile key-entry; on desktop, the full Onboarding. */}
-      {!showQuickStart && isConnected &&
-        sysInfo.needs_setup && !exploring &&
-        (IS_MOBILE ? (
-          <MobileOnboarding onExplore={exploreLocal} onSave={sendConfig} />
-        ) : (
-          <Onboarding onExplore={exploreLocal} sysInfo={sysInfo} onSave={(cfg) => sendConfig(cfg)} />
-        ))}
+        {!showQuickStart &&
+          isConnected &&
+          sysInfo.needs_setup &&
+          !exploring &&
+          (IS_MOBILE ? (
+            <MobileOnboarding onExplore={exploreLocal} onSave={sendConfig} />
+          ) : (
+            <Onboarding
+              onExplore={exploreLocal}
+              sysInfo={sysInfo}
+              onSave={(cfg) => sendConfig(cfg)}
+            />
+          ))}
 
-      {/* First-run asset download (Chromium / Whisper / Piper) — desktop only;
+        {/* First-run asset download (Chromium / Whisper / Piper) — desktop only;
           a phone bundles no such runtime assets. */}
-      {!IS_MOBILE && isConnected && !sysInfo.needs_setup && (
-        <SetupProgress progress={setupProgress} onRepair={repairSetup} />
-      )}
-
+        {!IS_MOBILE && isConnected && !sysInfo.needs_setup && (
+          <SetupProgress progress={setupProgress} onRepair={repairSetup} />
+        )}
       </div>
 
       {assistCompact && (
@@ -1303,7 +1347,9 @@ export default function App() {
           warnings={warnings}
           prompt={Boolean(phoneApproval || clarifyRequest || permissionRequest || pcPasskeyRequest)}
           onListen={triggerListen}
-          onStop={() => (status === "thinking" || status === "working" ? stopAllTasks?.() : stopSpeech())}
+          onStop={() =>
+            status === "thinking" || status === "working" ? stopAllTasks?.() : stopSpeech()
+          }
           onClose={leaveAssist}
         />
       )}
@@ -1358,7 +1404,9 @@ export default function App() {
           so every such action was auto-denied and the task stalled. */}
       {/* A message or call the user just asked for: say who (and the exact words) and ask
           once. Everything else keeps the full prompt below. */}
-      {phoneApproval && phoneApproval.risk === "R2" && ["message", "call"].includes(phoneApproval.action) ? (
+      {phoneApproval &&
+      phoneApproval.risk === "R2" &&
+      ["message", "call"].includes(phoneApproval.action) ? (
         <div className="perm-overlay">
           <div
             className="perm-dialog"
@@ -1371,7 +1419,9 @@ export default function App() {
             <div className="perm-desc">
               {phoneApproval.action === "message"
                 ? "Send to "
-                : phoneApproval.reason.startsWith("video") ? "Video call " : "Call "}
+                : phoneApproval.reason.startsWith("video")
+                  ? "Video call "
+                  : "Call "}
               <strong>{phoneApproval.target}</strong>?
             </div>
             {phoneApproval.text && <div className="perm-quote">“{phoneApproval.text}”</div>}
@@ -1387,41 +1437,44 @@ export default function App() {
         </div>
       ) : (
         phoneApproval && (
-        <div className="perm-overlay">
-          <div className="perm-dialog" role="alertdialog" aria-label="Action approval required">
-            <div className="perm-icon">
-              <Icon name={phoneApproval.risk === "R3" ? "shield" : "alert"} size={26} />
-            </div>
-            <div className="perm-kicker">
-              {phoneApproval.risk === "R3" ? "Critical action" : "Confirm this action"}
-            </div>
-            <div className="perm-desc">
-              JARVIS wants to <strong>{phoneApproval.reason}</strong>.
-            </div>
-            <div className="perm-sub">
-              {phoneApproval.risk === "R3"
-                ? "This can move money, change credentials, or delete things. Approve only if you asked for it."
-                : "This has an effect outside the phone (sending, sharing, posting or calling)."}
-            </div>
-            <div className="perm-actions">
-              <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
-                Deny
-              </button>
-              <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
-                Allow once
-              </button>
-            </div>
-            {/* Never offered for R3 — a payment/credential/deletion step re-asks
-                every time, however many the task needs. */}
-            {phoneApproval.risk === "R2" && (
+          <div className="perm-overlay">
+            <div className="perm-dialog" role="alertdialog" aria-label="Action approval required">
+              <div className="perm-icon">
+                <Icon name={phoneApproval.risk === "R3" ? "shield" : "alert"} size={26} />
+              </div>
+              <div className="perm-kicker">
+                {phoneApproval.risk === "R3" ? "Critical action" : "Confirm this action"}
+              </div>
+              <div className="perm-desc">
+                JARVIS wants to <strong>{phoneApproval.reason}</strong>.
+              </div>
+              <div className="perm-sub">
+                {phoneApproval.risk === "R3"
+                  ? "This can move money, change credentials, or delete things. Approve only if you asked for it."
+                  : "This has an effect outside the phone (sending, sharing, posting or calling)."}
+              </div>
               <div className="perm-actions">
-                <button className="perm-approve" onClick={() => resolvePhoneApproval("allow_task")}>
-                  Allow for this task
+                <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
+                  Deny
+                </button>
+                <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
+                  Allow once
                 </button>
               </div>
-            )}
+              {/* Never offered for R3 — a payment/credential/deletion step re-asks
+                every time, however many the task needs. */}
+              {phoneApproval.risk === "R2" && (
+                <div className="perm-actions">
+                  <button
+                    className="perm-approve"
+                    onClick={() => resolvePhoneApproval("allow_task")}
+                  >
+                    Allow for this task
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
         )
       )}
 

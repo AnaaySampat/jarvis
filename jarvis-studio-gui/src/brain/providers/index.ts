@@ -24,11 +24,7 @@ export interface LLMProvider {
    * via registry.ts). The provider must surface tool calls in `LLMReply.toolCalls`.
    * TODO(phase-1): add a streaming variant for low-latency speech.
    */
-  chat(
-    messages: ChatMessage[],
-    tools: ToolDeclaration[],
-    opts?: ChatOpts,
-  ): Promise<LLMReply>;
+  chat(messages: ChatMessage[], tools: ToolDeclaration[], opts?: ChatOpts): Promise<LLMReply>;
   /** Where and how to POST one plain (no-tools) call for a route — for the native
    *  phone operator, which runs outside this WebView and only shapes the body. */
   wire(route: { model: string; keyIndex: number }): Promise<ProviderWire>;

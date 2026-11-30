@@ -336,24 +336,32 @@ export function useBrain() {
       try {
         setWorkflowTasks(new WorkflowJournal().list().map(workflowTask));
       } catch {
-        setWorkflowTasks([{
-          id: "workflow-storage-error", source: "workflow", kind: "workflow",
-          goal: "Saved workflow recovery", status: "suspended",
-          summary: "Saved work could not be read. Repair storage before running more actions.",
-        }]);
+        setWorkflowTasks([
+          {
+            id: "workflow-storage-error",
+            source: "workflow",
+            kind: "workflow",
+            goal: "Saved workflow recovery",
+            status: "suspended",
+            summary: "Saved work could not be read. Repair storage before running more actions.",
+          },
+        ]);
       }
     };
     const unsubscribe = subscribeWorkflows(refresh);
     refresh();
     return unsubscribe;
   }, []);
-  const visibleWorkflowTasks = workflowTasks.filter((task) =>
-    (task.hasWork || task.id === "workflow-storage-error") && !dismissedWorkflows.has(task.id));
+  const visibleWorkflowTasks = workflowTasks.filter(
+    (task) =>
+      (task.hasWork || task.id === "workflow-storage-error") && !dismissedWorkflows.has(task.id),
+  );
   const [permissionRequest, setPermissionRequest] = useState(null);
   const [clarifyRequest, setClarifyRequest] = useState(null);
   const [pcPasskeyRequest, setPcPasskeyRequest] = useState(null);
   const pcPasskeyGateRef = useRef(null);
-  if (pcPasskeyGateRef.current === null) pcPasskeyGateRef.current = new TaskPasskeyPrompt(setPcPasskeyRequest);
+  if (pcPasskeyGateRef.current === null)
+    pcPasskeyGateRef.current = new TaskPasskeyPrompt(setPcPasskeyRequest);
   const respondPcPasskey = useCallback((value) => pcPasskeyGateRef.current.respond(value), []);
   useEffect(() => () => pcPasskeyGateRef.current.dispose(), []);
   // JARVIS driving its own HUD (control_interface tool). App.jsx watches uiCommand.nonce.
@@ -433,7 +441,6 @@ export function useBrain() {
       if (result?.ok && ["remember", "forget", "routine"].includes(spec?.type)) {
         setTimeout(() => void syncMemoryRef.current?.(), 1500); // one memory with the PC
       }
-
     },
     [logCommand],
   );
@@ -442,7 +449,11 @@ export function useBrain() {
   const pushWarning = useCallback((text, action) => {
     setWarnings((prev) => [...prev, { text, action, id: uid() }]);
   }, []);
-  const { begin: beginChat, restore: restoreChat, remove: removeChatActivity } = useChatActivity(memoryRef, setMessages, pushWarning);
+  const {
+    begin: beginChat,
+    restore: restoreChat,
+    remove: removeChatActivity,
+  } = useChatActivity(memoryRef, setMessages, pushWarning);
 
   // Credentials are hydrated only into React memory. A first launch after upgrade
   // migrates the already-purged legacy values into Android Keystore; React Strict
@@ -556,7 +567,9 @@ export function useBrain() {
   useEffect(() => {
     if (!phoneTaskActive && phoneApprovalResolveRef.current) resolvePhoneApproval("deny");
   }, [phoneTaskActive, resolvePhoneApproval]);
-  const taskCenterActive = [...agentTasks, ...visibleWorkflowTasks].some((task) => ACTIVE_TASK_STATES.has(task.status));
+  const taskCenterActive = [...agentTasks, ...visibleWorkflowTasks].some((task) =>
+    ACTIVE_TASK_STATES.has(task.status),
+  );
 
   // Intercept the native journal boundary inside the hook so the control panel
   // learns the opaque Room id even though the operator's legacy activity id is
@@ -886,7 +899,10 @@ export function useBrain() {
       },
       onEvent: (ev) => {
         const e = ev.event;
-        if (e === "gesture_result") { gestureRequestsRef.current.receive(ev.data); return; }
+        if (e === "gesture_result") {
+          gestureRequestsRef.current.receive(ev.data);
+          return;
+        }
         if (e === "memory.synced") void memorySyncedRef.current?.(ev.data);
         if (e === "phone.command") void pcCommandRef.current?.(ev.data);
         if (
@@ -1115,7 +1131,12 @@ export function useBrain() {
       if (!pc) return { ok: false, summary: "No PC is paired yet, sir." };
       activity?.onApproval(true);
       const entry = { passkey: await pcPasskeyGateRef.current.request(goal) };
-      if (entry.passkey === null) return { ok: false, error: "cancelled", summary: "The PC task was cancelled. Nothing was sent." };
+      if (entry.passkey === null)
+        return {
+          ok: false,
+          error: "cancelled",
+          summary: "The PC task was cancelled. Nothing was sent.",
+        };
       try {
         if (!(await requireBiometric("Confirm it's you to run a task on your PC"))) {
           // Keep the location explicit: approval happens on this phone.
@@ -1127,7 +1148,11 @@ export function useBrain() {
           };
         }
         if (pcRef.current !== pc || phoneTaskStopRef.current) {
-          return { ok: false, error: "cancelled", summary: "The PC task was cancelled. Nothing was sent." };
+          return {
+            ok: false,
+            error: "cancelled",
+            summary: "The PC task was cancelled. Nothing was sent.",
+          };
         }
         activity?.onApproval(false);
         const result = pc.runTask(goal, kind, entry.passkey, activity?.onProgress);
@@ -1258,14 +1283,21 @@ export function useBrain() {
     clearControlLease();
   }, [clearControlLease, nextControlLeaseEnvelope]);
 
-  const gesturePcAction = useCallback((action) => {
-    const lease = nextControlLeaseEnvelope();
-    if (!lease || !pcRef.current?.isOnline) return Promise.resolve({
-      ok:false,summary:"Open the PC live view and arm control before using PC gestures.",
-    });
-    return gestureRequestsRef.current.request((data) =>
-      pcRef.current?.signal("gesture_action", { ...data, ...lease }) || false, action);
-  }, [nextControlLeaseEnvelope]);
+  const gesturePcAction = useCallback(
+    (action) => {
+      const lease = nextControlLeaseEnvelope();
+      if (!lease || !pcRef.current?.isOnline)
+        return Promise.resolve({
+          ok: false,
+          summary: "Open the PC live view and arm control before using PC gestures.",
+        });
+      return gestureRequestsRef.current.request(
+        (data) => pcRef.current?.signal("gesture_action", { ...data, ...lease }) || false,
+        action,
+      );
+    },
+    [nextControlLeaseEnvelope],
+  );
 
   // Emergency stop for the remote-desktop view: halts the PC's hands NOW — disarms
   // direct touch control AND breaks any running pc_task/autopilot loop at its next
@@ -1318,7 +1350,9 @@ export function useBrain() {
           pendingTool = journal.list().find((run) => run.id === workflowId)?.pending?.tool;
           if (!journal.requestStop(workflowId)) return;
         } catch {
-          pushWarning("Workflow storage could not record STOP. Stopping active executors directly.");
+          pushWarning(
+            "Workflow storage could not record STOP. Stopping active executors directly.",
+          );
         }
         requestPhoneStop();
         if (pendingTool === "phone_task" || pendingTool === "tv_control") stopPhoneTask();
@@ -1353,7 +1387,14 @@ export function useBrain() {
       pcRef.current?.signal("stop_control", lease || {});
       clearControlLease();
     },
-    [journaledPhone, requestPhoneStop, stopPhoneTask, clearControlLease, nextControlLeaseEnvelope, pushWarning],
+    [
+      journaledPhone,
+      requestPhoneStop,
+      stopPhoneTask,
+      clearControlLease,
+      nextControlLeaseEnvelope,
+      pushWarning,
+    ],
   );
 
   const stopAllTasks = useCallback(() => {
@@ -1465,15 +1506,7 @@ export function useBrain() {
       authorizePhoneAction,
       onDispatched,
     });
-  }, [
-    remote,
-    tv,
-    onAgentEvent,
-    emitUiCommand,
-    taskPlatform,
-    authorizePhoneAction,
-    onDispatched,
-  ]);
+  }, [remote, tv, onAgentEvent, emitUiCommand, taskPlatform, authorizePhoneAction, onDispatched]);
 
   const sysInfo = useMemo(() => {
     const cfg = toBrainConfig(stored);
@@ -1562,47 +1595,73 @@ export function useBrain() {
       busyRef.current = true;
       setStatus("thinking");
       const onPc = !action && (targetPc || pcCommandModeRef.current);
-      const spec = action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
+      const spec =
+        action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
       const chat = await beginChat(t, display || (onPc ? `💻 On your PC: ${t}` : undefined), photo);
       let spoken;
       try {
         if (spec) {
           const result = await brainRef.current.executeAction(spec, chat.request);
           spoken = result.summary || "No confirmation came back.";
-        } else spoken = await brainRef.current.ask(t, display,
-          photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
-          storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto", chat.request);
+        } else
+          spoken = await brainRef.current.ask(
+            t,
+            display,
+            photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
+            storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
+            chat.request,
+          );
         await chat.finish(spoken);
       } catch (err) {
         spoken = publicChatError(err);
         await chat.finish(spoken);
       }
       try {
-        if (!mutedRef.current && spoken) { setStatus("speaking"); await webSpeechTTS.speak(spoken); }
-      } finally { busyRef.current = false; setStatus("idle"); }
-    }, [beginChat],
+        if (!mutedRef.current && spoken) {
+          setStatus("speaking");
+          await webSpeechTTS.speak(spoken);
+        }
+      } finally {
+        busyRef.current = false;
+        setStatus("idle");
+      }
+    },
+    [beginChat],
   );
 
   const checkWorkflowTask = useCallback(async (task) => {
-    if (busyRef.current || !brainRef.current) throw new Error("Wait for the current task to finish.");
+    if (busyRef.current || !brainRef.current)
+      throw new Error("Wait for the current task to finish.");
     busyRef.current = true;
-    try { return await brainRef.current.checkWorkflow(task.workflowId); }
-    finally { busyRef.current = false; }
+    try {
+      return await brainRef.current.checkWorkflow(task.workflowId);
+    } finally {
+      busyRef.current = false;
+    }
   }, []);
 
-  const resumeWorkflowTask = useCallback(async (task, token) => {
-    if (busyRef.current || !brainRef.current) throw new Error("Wait for the current task to finish.");
-    busyRef.current = true;
-    phoneTaskStopRef.current = false;
-    setStatus("thinking");
-    const chat = await beginChat(`Continue saved task: ${task.goal}`);
-    try {
-      const reply = await brainRef.current.resumeWorkflow(task.workflowId, token, chat.request);
-      await chat.finish(reply);
-      return reply;
-    } catch (error) { await chat.finish(publicChatError(error)); throw new Error(publicChatError(error), { cause: error }); }
-    finally { busyRef.current = false; setStatus("idle"); }
-  }, [beginChat]);
+  const resumeWorkflowTask = useCallback(
+    async (task, token) => {
+      if (busyRef.current || !brainRef.current)
+        throw new Error("Wait for the current task to finish.");
+      busyRef.current = true;
+      phoneTaskStopRef.current = false;
+      setStatus("thinking");
+      const chat = await beginChat(`Continue saved task: ${task.goal}`);
+      try {
+        const reply = await brainRef.current.resumeWorkflow(task.workflowId, token, chat.request);
+        await chat.finish(reply);
+        return reply;
+      } catch (error) {
+        await chat.finish(publicChatError(error));
+        throw new Error(publicChatError(error), { cause: error });
+      } finally {
+        busyRef.current = false;
+        setStatus("idle");
+      }
+    },
+    [beginChat],
+  );
 
   // ── Commands from the paired PC (desktop phone_link.py) ────────────────────────
   // "Set an alarm on my phone", said at the PC or sent to it on WhatsApp — maybe from
@@ -1703,7 +1762,12 @@ export function useBrain() {
       }
       busyRef.current = true;
       setStatus("thinking");
-      const chat = await beginChat(c.text, `💬 WhatsApp from ${c.sender}: ${c.text}`, undefined, true);
+      const chat = await beginChat(
+        c.text,
+        `💬 WhatsApp from ${c.sender}: ${c.text}`,
+        undefined,
+        true,
+      );
       phoneTaskStopRef.current = false;
       let reply;
       try {
@@ -1935,7 +1999,8 @@ export function useBrain() {
         if (typeof cfg.pc_commands === "boolean") next.pcCommands = cfg.pc_commands;
         if (typeof cfg.agent_mode === "boolean") next.agentMode = cfg.agent_mode;
         if (typeof cfg.ecosystem_beta === "boolean") next.ecosystemBeta = cfg.ecosystem_beta;
-        if (cfg.update_channel === "stable" || cfg.update_channel === "beta") next.updateChannel = cfg.update_channel;
+        if (cfg.update_channel === "stable" || cfg.update_channel === "beta")
+          next.updateChannel = cfg.update_channel;
         if (WA_MODES.has(cfg.wa_mode)) next.waMode = cfg.wa_mode;
         if (typeof cfg.wa_allowed === "string") next.waAllowed = cfg.wa_allowed.slice(0, 1_000);
         if (typeof cfg.wake_word === "boolean") next.wakeWord = cfg.wake_word;
@@ -2001,19 +2066,25 @@ export function useBrain() {
     void listConversationsInner();
   }, []);
 
-  const openConversation = useCallback(async (id) => {
-    const ok = await memoryRef.current.restoreRecent(id);
-    if (!ok) return;
-    const turns = memoryRef.current.readChatTurns();
-    setMessages(restoreChat(turns));
-  }, [restoreChat]);
+  const openConversation = useCallback(
+    async (id) => {
+      const ok = await memoryRef.current.restoreRecent(id);
+      if (!ok) return;
+      const turns = memoryRef.current.readChatTurns();
+      setMessages(restoreChat(turns));
+    },
+    [restoreChat],
+  );
 
-  const deleteConversation = useCallback(async (id) => {
-    const turns = await memoryRef.current.loadRecent(id);
-    await memoryRef.current.deleteRecent(id);
-    await removeChatActivity(turns || []);
-    void listConversationsInner();
-  }, [removeChatActivity]);
+  const deleteConversation = useCallback(
+    async (id) => {
+      const turns = await memoryRef.current.loadRecent(id);
+      await memoryRef.current.deleteRecent(id);
+      await removeChatActivity(turns || []);
+      void listConversationsInner();
+    },
+    [removeChatActivity],
+  );
 
   const clearConversations = useCallback(async () => {
     const archives = await memoryRef.current.listRecents();
@@ -2064,9 +2135,15 @@ export function useBrain() {
     if (!request) return;
     try {
       const changes = await localChanges(memoryRef.current, same ? cur.sent || 0 : 0);
-      if (pcRef.current !== pc || !await pc.signalConfirmed("memory.sync", {
-        request_id: request.id, since: same ? cur.pc || 0 : 0, ...changes,
-      })) exchange.discard(request);
+      if (
+        pcRef.current !== pc ||
+        !(await pc.signalConfirmed("memory.sync", {
+          request_id: request.id,
+          since: same ? cur.pc || 0 : 0,
+          ...changes,
+        }))
+      )
+        exchange.discard(request);
     } catch {
       exchange.discard(request); // retry next tick without advancing either cursor
     }
@@ -2189,12 +2266,15 @@ export function useBrain() {
     void (async () => {
       try {
         const turns = await memoryRef.current.recentChatTurns();
-        if (active && turns.length) setMessages((prev) => prev.length ? prev : restoreChat(turns));
+        if (active && turns.length)
+          setMessages((prev) => (prev.length ? prev : restoreChat(turns)));
       } finally {
         if (active) setConversationHydrated(true);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [restoreChat]);
   const dismissWarning = useCallback(
     (id) => setWarnings((prev) => prev.filter((w) => w.id !== id)),
@@ -2237,47 +2317,51 @@ export function useBrain() {
   // ── Voice input (push-to-talk → mic → Groq Whisper → brain) ────────────────
   // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
   // callers leave it off and call finishListen on release.
-  const startListen = useCallback(async ({ autoSend } = {}) => {
-    if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
-    if (!stored.groqKey && !stored.vertexSaJson) {
-      pushWarning(
-        "Voice input needs either a Vertex AI Service Account or Groq API key. Add one in Settings.",
-      );
-      return false;
-    }
-    const generation = ++listenGenerationRef.current;
-    listenStartingRef.current = true;
-    try {
-      webSpeechTTS.stop(); // don't record JARVIS talking over you
-      if (!micRef.current) micRef.current = new MicRecorder();
-      await micRef.current.start();
-      if (generation !== listenGenerationRef.current) {
-        await micRef.current.stop();
+  const startListen = useCallback(
+    async ({ autoSend } = {}) => {
+      if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
+      if (!stored.groqKey && !stored.vertexSaJson) {
+        pushWarning(
+          "Voice input needs either a Vertex AI Service Account or Groq API key. Add one in Settings.",
+        );
         return false;
       }
-      listeningRef.current = true;
-      setStatus("listening");
-      if (autoSend) micRef.current.onSpeechEnd(() => void finishListenRef.current?.({ auto: true }));
-      // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
-      // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
-      // for the rest of the session. Send what we have instead of hanging.
-      clearTimeout(listenTimerRef.current);
-      listenTimerRef.current = setTimeout(() => {
-        void finishListenRef.current?.();
-      }, MAX_LISTEN_MS);
-      return true;
-    } catch (e) {
-      pushWarning("Couldn't access the microphone: " + (e?.message || e));
-      listeningRef.current = false;
-      setStatus("idle");
-      return false;
-    } finally {
-      listenStartingRef.current = false;
-    }
-    // vertexSaJson is read above but was missing here, so a Vertex-only user (who
-    // never gets a Groq key) kept the pre-hydration closure all session and the mic
-    // refused to start.
-  }, [stored.groqKey, stored.vertexSaJson, pushWarning]);
+      const generation = ++listenGenerationRef.current;
+      listenStartingRef.current = true;
+      try {
+        webSpeechTTS.stop(); // don't record JARVIS talking over you
+        if (!micRef.current) micRef.current = new MicRecorder();
+        await micRef.current.start();
+        if (generation !== listenGenerationRef.current) {
+          await micRef.current.stop();
+          return false;
+        }
+        listeningRef.current = true;
+        setStatus("listening");
+        if (autoSend)
+          micRef.current.onSpeechEnd(() => void finishListenRef.current?.({ auto: true }));
+        // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
+        // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
+        // for the rest of the session. Send what we have instead of hanging.
+        clearTimeout(listenTimerRef.current);
+        listenTimerRef.current = setTimeout(() => {
+          void finishListenRef.current?.();
+        }, MAX_LISTEN_MS);
+        return true;
+      } catch (e) {
+        pushWarning("Couldn't access the microphone: " + (e?.message || e));
+        listeningRef.current = false;
+        setStatus("idle");
+        return false;
+      } finally {
+        listenStartingRef.current = false;
+      }
+      // vertexSaJson is read above but was missing here, so a Vertex-only user (who
+      // never gets a Groq key) kept the pre-hydration closure all session and the mic
+      // refused to start.
+    },
+    [stored.groqKey, stored.vertexSaJson, pushWarning],
+  );
 
   const cancelListen = useCallback(async () => {
     listenGenerationRef.current++;
@@ -2285,43 +2369,50 @@ export function useBrain() {
     const wasListening = listeningRef.current;
     listeningRef.current = false;
     if (wasListening && micRef.current) {
-      try { await micRef.current.stop(); } catch { /* Discard, never transcribe. */ }
+      try {
+        await micRef.current.stop();
+      } catch {
+        /* Discard, never transcribe. */
+      }
     }
     if (wasListening && !busyRef.current) setStatus("idle");
   }, []);
 
   // Stop recording, transcribe, and send the recognised text as a turn.
-  const finishListen = useCallback(async ({ auto } = {}) => {
-    if (!listeningRef.current || !micRef.current) return;
-    clearTimeout(listenTimerRef.current);
-    listeningRef.current = false;
-    setStatus("thinking");
-    let blob = null;
-    try {
-      blob = await micRef.current.stop();
-    } catch {
-      /* ignore */
-    }
-    if (!blob || (!stored.groqKey && !stored.vertexSaJson)) {
-      setStatus("idle");
-      return;
-    }
-    try {
-      const text = await transcribe(blob, {
-        groqKey: stored.groqKey,
-        vertexSaJson: stored.vertexSaJson,
-      });
-      // An auto-send may have heard nothing: don't send what Whisper invents for silence.
-      if (text && !(auto && isNoiseTranscript(text))) {
-        await sendMessage(text); // appends the user bubble + asks the brain
-      } else {
+  const finishListen = useCallback(
+    async ({ auto } = {}) => {
+      if (!listeningRef.current || !micRef.current) return;
+      clearTimeout(listenTimerRef.current);
+      listeningRef.current = false;
+      setStatus("thinking");
+      let blob = null;
+      try {
+        blob = await micRef.current.stop();
+      } catch {
+        /* ignore */
+      }
+      if (!blob || (!stored.groqKey && !stored.vertexSaJson)) {
+        setStatus("idle");
+        return;
+      }
+      try {
+        const text = await transcribe(blob, {
+          groqKey: stored.groqKey,
+          vertexSaJson: stored.vertexSaJson,
+        });
+        // An auto-send may have heard nothing: don't send what Whisper invents for silence.
+        if (text && !(auto && isNoiseTranscript(text))) {
+          await sendMessage(text); // appends the user bubble + asks the brain
+        } else {
+          setStatus("idle");
+        }
+      } catch (e) {
+        pushWarning("Transcription failed: " + (e?.message || e));
         setStatus("idle");
       }
-    } catch (e) {
-      pushWarning("Transcription failed: " + (e?.message || e));
-      setStatus("idle");
-    }
-  }, [stored.groqKey, stored.vertexSaJson, sendMessage, pushWarning]);
+    },
+    [stored.groqKey, stored.vertexSaJson, sendMessage, pushWarning],
+  );
 
   // startListen's auto-send timer needs finishListen, which is defined after it.
   useEffect(() => {
@@ -2623,21 +2714,24 @@ export function useBrain() {
     setScreen(patchScreenConfig(patch || {}));
   }, []);
 
-  const runAction = useCallback(async (spec) => {
-    if (!spec?.type || !brainRef.current) return;
-    const chat = await beginChat(`Run ${spec.type}`, "Run a quick tool");
-    try {
-      const result = await brainRef.current.executeAction(spec, chat.request);
-      await chat.finish(result.summary);
-      if (!result.ok && result.summary) pushWarning(result.summary);
-      return result;
-    } catch (error) {
-      const summary = publicChatError(error);
-      await chat.finish(summary);
-      pushWarning(summary);
-      return { ok: false, summary };
-    }
-  }, [beginChat, pushWarning]);
+  const runAction = useCallback(
+    async (spec) => {
+      if (!spec?.type || !brainRef.current) return;
+      const chat = await beginChat(`Run ${spec.type}`, "Run a quick tool");
+      try {
+        const result = await brainRef.current.executeAction(spec, chat.request);
+        await chat.finish(result.summary);
+        if (!result.ok && result.summary) pushWarning(result.summary);
+        return result;
+      } catch (error) {
+        const summary = publicChatError(error);
+        await chat.finish(summary);
+        pushWarning(summary);
+        return { ok: false, summary };
+      }
+    },
+    [beginChat, pushWarning],
+  );
 
   const setConversationModeOn = useCallback((on) => {
     const v = Boolean(on);
@@ -2648,15 +2742,18 @@ export function useBrain() {
       return next;
     });
   }, []);
-  const clearAgentTasks = useCallback(
-    () => {
-      setAgentTasks((prev) => prev.filter((task) => !TERMINAL_TASK_STATES.has(task.status)));
-      setDismissedWorkflows((prev) => new Set([
-        ...prev, ...workflowTasks.filter((task) => TERMINAL_TASK_STATES.has(task.status)).map((task) => task.id),
-      ]));
-    },
-    [workflowTasks],
-  );
+  const clearAgentTasks = useCallback(() => {
+    setAgentTasks((prev) => prev.filter((task) => !TERMINAL_TASK_STATES.has(task.status)));
+    setDismissedWorkflows(
+      (prev) =>
+        new Set([
+          ...prev,
+          ...workflowTasks
+            .filter((task) => TERMINAL_TASK_STATES.has(task.status))
+            .map((task) => task.id),
+        ]),
+    );
+  }, [workflowTasks]);
 
   // ── Pairing controls (Phase 3) ──────────────────────────────────────────────
   // Pair (or re-pair) only from a complete expiring QR identity claim.

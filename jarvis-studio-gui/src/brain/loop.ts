@@ -26,7 +26,13 @@ import { count } from "./toolMetrics";
 import { parallelRead, TOOL_CALL_LIMIT, ADAPTIVE_ROUND_LIMIT, progressing } from "./orchestration";
 import { registerRecovery, continuationTools } from "./recovery";
 import { conversationObjective } from "./conversation";
-import { toolActivity, emitToolActivity, finishToolActivity, reconcileToolActivity, type ToolActivityContext } from "./toolActivity";
+import {
+  toolActivity,
+  emitToolActivity,
+  finishToolActivity,
+  reconcileToolActivity,
+  type ToolActivityContext,
+} from "./toolActivity";
 
 const MAX_TOOL_ROUNDS = 3; // backstop against runaway tool loops (cf. cycle guard)
 
@@ -221,20 +227,36 @@ export async function runTurn(
     throw new Error("Continuation must claim a checked workflow first.");
   // The caller has already included the previous verdict in continuation context.
   if (deps.resumeRun) run.completion = undefined;
-  run.scope ??= { onlyTools: deps.onlyTools ? [...deps.onlyTools] : null, informationOnly: !!deps.informationOnly };
+  run.scope ??= {
+    onlyTools: deps.onlyTools ? [...deps.onlyTools] : null,
+    informationOnly: !!deps.informationOnly,
+  };
   journal.save(run);
-  const executionResults: ToolResult[] = run.results.map((result) => ({ ok: result.ok, summary: result.summary, result }));
+  const executionResults: ToolResult[] = run.results.map((result) => ({
+    ok: result.ok,
+    summary: result.summary,
+    result,
+  }));
   const resultActivities = new Map<string, { context: ToolActivityContext; started: number }>();
   const scopedDeps = {
     ...deps,
-    ...(deps.resumeRun ? { onlyTools: new Set(continuationTools(run,
-      [...(fullTools ?? tools)].map((tool) => tool.name)).filter((name) => !deps.onlyTools || deps.onlyTools.has(name))) } : {}),
+    ...(deps.resumeRun
+      ? {
+          onlyTools: new Set(
+            continuationTools(
+              run,
+              [...(fullTools ?? tools)].map((tool) => tool.name),
+            ).filter((name) => !deps.onlyTools || deps.onlyTools.has(name)),
+          ),
+        }
+      : {}),
     informationOnly: !!deps.informationOnly || !!run.scope.informationOnly,
     shouldStopPhoneTask: () => journal.shouldStop(run.id) || Boolean(deps.shouldStopPhoneTask?.()),
     readAgentResult: (id: string) => journal.readResult(run.id, id),
     reconcileActionOutcome: async (id: string): Promise<ToolResult> => {
       if (run.state !== "running") {
-        if (journal.isLive(run.id)) return { ok: false, summary: "A continuation is running; check its current receipts." };
+        if (journal.isLive(run.id))
+          return { ok: false, summary: "A continuation is running; check its current receipts." };
         const saved = journal.list().find((item) => item.id === run.id);
         if (saved) Object.assign(run, saved);
       }
@@ -279,8 +301,8 @@ export async function runTurn(
       if (run.state === "suspended")
         run.reason =
           verified.status === "unverified"
-          ? "The phone still hasn't confirmed this action. Check it before retrying."
-          : "The phone replied after the chat ended. Its action result is updated; the full task still needs review.";
+            ? "The phone still hasn't confirmed this action. Check it before retrying."
+            : "The phone replied after the chat ended. Its action result is updated; the full task still needs review.";
       try {
         journal.save(run);
       } catch (error) {
@@ -298,7 +320,8 @@ export async function runTurn(
           verified.status === "unverified" ? operation.nativeOutcomeId : undefined;
       }
       const activity = resultActivities.get(id);
-      if (activity) reconcileToolActivity(deps.onToolActivity, activity.context, verified, activity.started);
+      if (activity)
+        reconcileToolActivity(deps.onToolActivity, activity.context, verified, activity.started);
       return {
         ok: true,
         summary: `Original action outcome: ${verified.status}. ${verified.summary}`,
@@ -345,8 +368,16 @@ export async function runTurn(
             remaining: ["An earlier action could not be verified"],
           }
         : deps.verifyCompletion
-          ? await deps.verifyCompletion(objective, run.results, output.reply,
-              (event) => count(run.metrics, event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges"))
+          ? await deps.verifyCompletion(objective, run.results, output.reply, (event) =>
+              count(
+                run.metrics,
+                event === "request"
+                  ? "model_requests"
+                  : event === "fallback"
+                    ? "fallbacks"
+                    : "hedges",
+              ),
+            )
           : {
               status: "unverified" as const,
               completed: [],
@@ -447,7 +478,13 @@ async function runTurnSteps(
   let claimChecked = false;
   let phoneActedAndFailed = false;
   let completedPhoneTask: ToolResult | undefined;
-  let uncertainEffect = Boolean(run.operations?.some((op) => !op.resultId || run.results.find((r) => r.result_id === op.resultId)?.status === "unverified"));
+  let uncertainEffect = Boolean(
+    run.operations?.some(
+      (op) =>
+        !op.resultId ||
+        run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
+    ),
+  );
   let observedForContinuation = !deps.resumeRun;
   // tv_control is only on offer with a TV set up; without one there's nothing to look at.
   const tvOffered = [...tools, ...(fullTools ?? [])].some((t) => t.name === "tv_control");
@@ -464,9 +501,15 @@ async function runTurnSteps(
     const started = Date.now();
     try {
       return await chatOverLadder(convo, tools, deps.config, onFallback, {
-        onRouteEvent: (event) => count(run.metrics, event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges"),
+        onRouteEvent: (event) =>
+          count(
+            run.metrics,
+            event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges",
+          ),
       });
-    } finally { count(run.metrics, "choosing_ms", Date.now() - started); }
+    } finally {
+      count(run.metrics, "choosing_ms", Date.now() - started);
+    }
   };
 
   for (let round = 0; round < maxRounds; round++) {
@@ -544,7 +587,10 @@ async function runTurnSteps(
       }
       return entry;
     };
-    const authorized = [...(fullTools ?? tools), ...tools.filter((tool) => tool.name === LOAD_TOOLS)];
+    const authorized = [
+      ...(fullTools ?? tools),
+      ...tools.filter((tool) => tool.name === LOAD_TOOLS),
+    ];
     for (let callIndex = 0; callIndex < reply.toolCalls.length; callIndex++) {
       const call = reply.toolCalls[callIndex];
       // STOP may arrive during a model call or the preceding tool in this batch.
@@ -592,7 +638,8 @@ async function runTurnSteps(
         result = {
           ok: false,
           error: "phone_task_already_completed",
-          summary: "Not run. The whole phone task already completed in this request. " +
+          summary:
+            "Not run. The whole phone task already completed in this request. " +
             "Use its saved answer and findings; do not reopen apps or repeat it with another goal. " +
             `Existing result: ${completedPhoneTask.summary}`,
         };
@@ -601,8 +648,12 @@ async function runTurnSteps(
         result = PHONE_RETRY_REFUSED; // nothing ran, so it isn't one of toolResults
         lastRefusal = result;
       } else if (!observedForContinuation && hasSideEffect(toSpec(call.name, call.args))) {
-        result = { ok: false, error: "observe_before_continue",
-          summary: "Not run. Inspect current state with a read-only tool before continuing saved work." };
+        result = {
+          ok: false,
+          error: "observe_before_continue",
+          summary:
+            "Not run. Inspect current state with a read-only tool before continuing saved work.",
+        };
         lastRefusal = result;
       } else if (
         uncertainEffect &&
@@ -659,11 +710,25 @@ async function runTurnSteps(
           if (!startedReads.has(callIndex) && parallelRead(call.name)) {
             const batch: number[] = [];
             const seen = new Set<string>();
-            for (let i = callIndex; i < Math.min(reply.toolCalls.length, callIndex + 3, callIndex + TOOL_CALL_LIMIT - attempted + 1); i++) {
+            for (
+              let i = callIndex;
+              i <
+              Math.min(
+                reply.toolCalls.length,
+                callIndex + 3,
+                callIndex + TOOL_CALL_LIMIT - attempted + 1,
+              );
+              i++
+            ) {
               const next = reply.toolCalls[i];
               const signature = callSig(next.name, next.args);
-              if (!parallelRead(next.name) || validateToolCall(next, authorized) ||
-                  (deps.onlyTools && !deps.onlyTools.has(next.name)) || seen.has(signature)) break;
+              if (
+                !parallelRead(next.name) ||
+                validateToolCall(next, authorized) ||
+                (deps.onlyTools && !deps.onlyTools.has(next.name)) ||
+                seen.has(signature)
+              )
+                break;
               seen.add(signature);
               batch.push(i);
             }
@@ -674,8 +739,14 @@ async function runTurnSteps(
               const next = reply.toolCalls[i];
               const nextActivity = announce(i);
               const started = Date.now();
-              const receipt: ToolResult = await dispatch(toSpec(next.name, next.args), { ...deps, toolActivity: nextActivity.context })
-                .catch(() => ({ ok: false, error: "read_failed", summary: "The read failed. No change was requested." }));
+              const receipt: ToolResult = await dispatch(toSpec(next.name, next.args), {
+                ...deps,
+                toolActivity: nextActivity.context,
+              }).catch(() => ({
+                ok: false,
+                error: "read_failed",
+                summary: "The read failed. No change was requested.",
+              }));
               count(run.metrics, "executing_ms", Date.now() - started);
               return receipt;
             });
@@ -694,15 +765,30 @@ async function runTurnSteps(
             journal.save(run);
           }
           if (!startedReads.has(callIndex)) {
-            run.pending = { id: operation?.id ?? call.id, tool: call.name, state: "intent_recorded", effect: !!operation };
+            run.pending = {
+              id: operation?.id ?? call.id,
+              tool: call.name,
+              state: "intent_recorded",
+              effect: !!operation,
+            };
             run.plan.push(call.name);
             journal.save(run); // commit before the first possible side effect
           }
           const started = Date.now();
           didDispatch = true;
-          try { result = await (startedReads.get(callIndex) ?? dispatch(spec, { ...deps, operationId: operation?.id, toolActivity: activity.context })); }
-          finally { if (!startedReads.has(callIndex)) count(run.metrics, "executing_ms", Date.now() - started); }
-          if (!startedReads.has(callIndex)) result.result = agentResult(result, JSON.stringify(call.args), call.name);
+          try {
+            result = await (startedReads.get(callIndex) ??
+              dispatch(spec, {
+                ...deps,
+                operationId: operation?.id,
+                toolActivity: activity.context,
+              }));
+          } finally {
+            if (!startedReads.has(callIndex))
+              count(run.metrics, "executing_ms", Date.now() - started);
+          }
+          if (!startedReads.has(callIndex))
+            result.result = agentResult(result, JSON.stringify(call.args), call.name);
           if (!result.result!.ok && result.ok) {
             result = {
               ...result,
@@ -752,8 +838,14 @@ async function runTurnSteps(
             return { reply: result.summary, toolResults, calledTools };
         }
       }
-      if (!didDispatch) finishToolActivity(deps.onToolActivity, activity.context, result, activity.started,
-        call.name === LOAD_TOOLS && !!fullTools && result.ok);
+      if (!didDispatch)
+        finishToolActivity(
+          deps.onToolActivity,
+          activity.context,
+          result,
+          activity.started,
+          call.name === LOAD_TOOLS && !!fullTools && result.ok,
+        );
       convo.push({
         role: "tool",
         toolCallId: call.id,
@@ -776,8 +868,13 @@ async function runTurnSteps(
       }
       callHistory.push({ sig, resultSig });
     }
-    if (!Number.isFinite(deps.maxToolRounds) && round === maxRounds - 1 && maxRounds < ADAPTIVE_ROUND_LIMIT &&
-        !uncertainEffect && progressing(progressSignatures, successful)) {
+    if (
+      !Number.isFinite(deps.maxToolRounds) &&
+      round === maxRounds - 1 &&
+      maxRounds < ADAPTIVE_ROUND_LIMIT &&
+      !uncertainEffect &&
+      progressing(progressSignatures, successful)
+    ) {
       maxRounds++;
       count(run.metrics, "budget_extensions");
     }

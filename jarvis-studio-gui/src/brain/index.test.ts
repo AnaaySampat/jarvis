@@ -569,15 +569,20 @@ describe("ask with a picked agent (agents.ts)", () => {
     async (agent) => {
       const memory = new PersistentStore();
       await memory.appendTurn({ role: "user", content: "Tell me my phone's IMEI number" });
-      await memory.appendTurn({ role: "assistant", content: "Enable Accessibility, then ask me again." });
+      await memory.appendTurn({
+        role: "assistant",
+        content: "Enable Accessibility, then ask me again.",
+      });
       await memory.beginChatTurn(
         { role: "user", content: "Done", uiId: "followup-user" },
         { role: "assistant", content: "", uiId: "followup-reply", uiPending: true },
       );
       runTurn.mockClear();
       const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
-      await brain.ask("Done", undefined, undefined, agent,
-        { userId: "followup-user", replyId: "followup-reply" });
+      await brain.ask("Done", undefined, undefined, agent, {
+        userId: "followup-user",
+        replyId: "followup-reply",
+      });
       const [messages, , deps] = runTurn.mock.calls[0]!;
       expect(messages.filter((message) => message.role !== "system")).toEqual([
         { role: "user", content: "Tell me my phone's IMEI number" },
@@ -596,11 +601,23 @@ describe("ask with a picked agent (agents.ts)", () => {
   it("keeps earlier replies when continuing with a different local agent after recreation", async () => {
     const memory = new PersistentStore();
     runTurn.mockClear();
-    runTurn.mockResolvedValueOnce({ reply: "Draft: Welcome to our launch event.", calledTools: [], toolResults: [] });
-    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform })
-      .ask("Draft a launch invitation", undefined, undefined, "content");
-    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform })
-      .ask("Make that shorter", undefined, undefined, "phone");
+    runTurn.mockResolvedValueOnce({
+      reply: "Draft: Welcome to our launch event.",
+      calledTools: [],
+      toolResults: [],
+    });
+    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform }).ask(
+      "Draft a launch invitation",
+      undefined,
+      undefined,
+      "content",
+    );
+    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform }).ask(
+      "Make that shorter",
+      undefined,
+      undefined,
+      "phone",
+    );
     const history = runTurn.mock.calls[1][0].filter((message) => message.role !== "system");
     expect(history).toEqual([
       { role: "user", content: "Draft a launch invitation" },
@@ -612,16 +629,24 @@ describe("ask with a picked agent (agents.ts)", () => {
   it("keeps Auto follow-ups in context without silently dispatching the earlier action", async () => {
     const memory = new PersistentStore();
     await memory.appendTurn({ role: "user", content: "Tell me my phone's IMEI number" });
-    await memory.appendTurn({ role: "assistant", content: "Turn JARVIS off and on again in Accessibility, then ask me again." });
+    await memory.appendTurn({
+      role: "assistant",
+      content: "Turn JARVIS off and on again in Accessibility, then ask me again.",
+    });
     const isEnabled = vi.fn();
     runTurn.mockClear();
-    await createBrain({ getConfig: () => cfg, memory,
-      platform: { ...nativePlatform, phone: { ...nativePlatform.phone, isEnabled } } }).ask("Done");
+    await createBrain({
+      getConfig: () => cfg,
+      memory,
+      platform: { ...nativePlatform, phone: { ...nativePlatform.phone, isEnabled } },
+    }).ask("Done");
     const messages = runTurn.mock.calls[0][0];
     expect(messages[1].content).toBe("Tell me my phone's IMEI number");
     expect(messages.at(-1)).toEqual({ role: "user", content: "Done" });
     expect(messages[0].content).toContain("continue the remaining work instead of greeting");
-    expect(messages[0].content).toContain("An acknowledgment after completed work does not request a repeat");
+    expect(messages[0].content).toContain(
+      "An acknowledgment after completed work does not request a repeat",
+    );
     expect(isEnabled).not.toHaveBeenCalled(); // Context goes to the normal tool/approval loop.
   });
 
@@ -643,23 +668,36 @@ describe("ask with a picked agent (agents.ts)", () => {
     const memory = new PersistentStore();
     await memory.appendTurn({ role: "user", content: "PRIVATE_PARENT_CHAT" });
     runTurn.mockClear();
-    runTurn.mockImplementationOnce(async (messages, _tools, deps) => {
-      expect(JSON.stringify(messages)).toContain("PRIVATE_PARENT_CHAT");
-      await deps!.consultAgent!("research", "Read public sources only");
-      return { reply: "Parent answer", calledTools: [], toolResults: [] };
-    }).mockImplementationOnce(async (messages, _tools, deps) => {
-      expect(JSON.stringify(messages)).not.toContain("PRIVATE_PARENT_CHAT");
-      expect(messages.at(-1)).toEqual({ role: "user", content: "Read public sources only" });
-      expect(deps!.informationOnly).toBe(true);
-      expect(deps!.consultAgent).toBeUndefined();
-      return { reply: "Public findings", status: "succeeded", calledTools: ["web_search"],
-        toolResults: [{ ok: true, summary: "Source read" }] };
-    });
-    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform })
-      .ask("Help with this", undefined, undefined, "content");
+    runTurn
+      .mockImplementationOnce(async (messages, _tools, deps) => {
+        expect(JSON.stringify(messages)).toContain("PRIVATE_PARENT_CHAT");
+        await deps!.consultAgent!("research", "Read public sources only");
+        return { reply: "Parent answer", calledTools: [], toolResults: [] };
+      })
+      .mockImplementationOnce(async (messages, _tools, deps) => {
+        expect(JSON.stringify(messages)).not.toContain("PRIVATE_PARENT_CHAT");
+        expect(messages.at(-1)).toEqual({ role: "user", content: "Read public sources only" });
+        expect(deps!.informationOnly).toBe(true);
+        expect(deps!.consultAgent).toBeUndefined();
+        return {
+          reply: "Public findings",
+          status: "succeeded",
+          calledTools: ["web_search"],
+          toolResults: [{ ok: true, summary: "Source read" }],
+        };
+      });
+    await createBrain({ getConfig: () => cfg, memory, platform: nativePlatform }).ask(
+      "Help with this",
+      undefined,
+      undefined,
+      "content",
+    );
     expect(runTurn).toHaveBeenCalledTimes(2);
-    expect((await memory.recentTurns()).map((message) => message.content))
-      .toEqual(["PRIVATE_PARENT_CHAT", "Help with this", "Parent answer"]);
+    expect((await memory.recentTurns()).map((message) => message.content)).toEqual([
+      "PRIVATE_PARENT_CHAT",
+      "Help with this",
+      "Parent answer",
+    ]);
   });
 
   it("sends a PC agent's request straight to the PC, without the @mention", async () => {
