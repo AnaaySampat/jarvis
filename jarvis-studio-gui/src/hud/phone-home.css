@@ -296,6 +296,58 @@
 .ph-bar--listening .ph-field {
   border-color: color-mix(in oklab, var(--ac) 45%, transparent);
 }
+/* The + (and the Web chip while a search is on) at the bar's left. */
+.ph-field:has(.ph-more) {
+  padding-left: 8px;
+}
+.ph-more {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--h-t2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ph-more:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+.ph-more:focus-visible,
+.ph-chip:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.ph-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--h-line-2);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--h-t1);
+  font: 500 13px/1 var(--body);
+  cursor: pointer;
+}
+.ph-chip .icon:last-child {
+  color: var(--h-t3);
+}
+.ph-more-routines {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sp-line, var(--h-line));
+}
+.mobile-tools-item:disabled {
+  opacity: 0.45;
+}
+
 .ph-field input {
   flex: 1;
   min-width: 0;

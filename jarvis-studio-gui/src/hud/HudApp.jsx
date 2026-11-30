@@ -27,7 +27,7 @@ import {
   NetworkWidget,
   LogWidget,
 } from "./widgets";
-import { greeting, readinessRows } from "./homeData";
+import { greeting, readinessRows, runRoutine } from "./homeData";
 import PhoneHome, { Composer } from "./PhoneHome";
 import { listRoutines } from "../brain/schedule/routines";
 import {
@@ -196,6 +196,8 @@ export function JarvisHUD({
   onListen,
   conversationMode,
   onConversationMode,
+  searchNext,
+  onSearchNext,
   activeAgent,
   onPickAgent,
   onToggleAgents,
@@ -511,6 +513,16 @@ export function JarvisHUD({
           onSend={ask}
           onListen={onListen}
           onStop={onStop}
+          more={{
+            routines: listRoutines(),
+            runRoutine: (name) => runRoutine(runAction, onSend, name),
+            onPhoto: onUpload,
+            shortReplies: conversationMode,
+            onShortReplies: onConversationMode,
+            searchNext,
+            onSearchNext,
+            onOpenIdeas: () => setCapsOpen(true),
+          }}
         />
       )}
 

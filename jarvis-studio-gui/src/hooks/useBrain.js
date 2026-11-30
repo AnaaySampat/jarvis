@@ -1590,12 +1590,27 @@ export function useBrain() {
   // The last few requests' timings (brain/turnTiming.ts), shown in the Tasks sheet.
   const [turnTimings, setTurnTimings] = useState([]);
   const voiceMarksRef = useRef(null);
+  // The home bar's "Search the web": it applies to the next request, typed or spoken, and
+  // then switches itself off. The brain is asked in so many words (which also offers it
+  // web_search); the user's bubble shows only what they said.
+  const [searchNext, setSearchNextState] = useState(false);
+  const searchNextRef = useRef(false);
+  const setSearchNext = useCallback((on) => {
+    searchNextRef.current = Boolean(on);
+    setSearchNextState(Boolean(on));
+  }, []);
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, action) => {
-      const t = (text || "").trim();
+      let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
       if (!t || busyRef.current || !brainRef.current) return;
+      // Only a plain request: a routine run, a photo or a shared link has its own display.
+      if (searchNextRef.current && !display && !action) {
+        display = t;
+        t = `Search the web for this: ${t}`;
+        setSearchNext(false);
+      }
       const sentAt = Date.now();
       phoneTaskStopRef.current = false;
       userInteractedRef.current = true;
@@ -1649,7 +1664,7 @@ export function useBrain() {
         setStatus("idle");
       }
     },
-    [beginChat],
+    [beginChat, setSearchNext],
   );
 
   const checkWorkflowTask = useCallback(async (task) => {
@@ -2956,6 +2971,8 @@ export function useBrain() {
     runAction,
     setBrowserOpen: () => {},
     sendUpload,
+    searchNext,
+    setSearchNext,
     sendScreen,
     setAlwaysOnMode,
     setConversationModeOn,

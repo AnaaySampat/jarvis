@@ -23,6 +23,10 @@ Build: a release APK of the commit that added `PhoneHome.jsx`.
   after Customize ▸ Reset. A request asked from home puts no dot on it; one answered while JARVIS was in the
   background ("Hey Jarvis" from the lock screen) does, until the chat is opened. If the saved top bar has the old ⋮
   Menu button, it opens the same menu.
+- [ ] **The + in the bar.** "Ask about a photo" opens the picker and asks about the photo (with what's typed, if
+  anything). "Search the web" puts a Web chip in the bar; the next request, typed or spoken, searches the web, shows
+  only your words in the bubble, and the chip goes. "Short replies" is the same switch as Chat's conversation
+  mode. A routine row runs it; "Edit routines" opens Ideas.
 - [ ] **Routines in Ideas.** ☰ ▸ Ideas: Run, Add a routine, edit and the two-tap Remove all work. A routine on the
   home's list runs the same way.
 

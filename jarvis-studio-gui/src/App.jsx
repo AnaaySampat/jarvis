@@ -170,6 +170,8 @@ export default function App() {
     sendUpload,
     sendScreen,
     setConversationModeOn,
+    searchNext,
+    setSearchNext,
     wsSend,
     pcConfig,
     pcState,
@@ -1121,6 +1123,8 @@ export default function App() {
             onListen={triggerListen}
             conversationMode={conversationMode}
             onConversationMode={setConversationModeOn}
+            searchNext={searchNext}
+            onSearchNext={setSearchNext}
             activeAgent={activeAgent}
             onPickAgent={pickAgent}
             onToggleAgents={toggleAgents}

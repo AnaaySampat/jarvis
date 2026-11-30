@@ -183,10 +183,10 @@
   background: var(--text-sec);
   transition: transform 0.15s;
 }
-.mobile-tools-sound[aria-checked="true"] .mobile-tools-switch {
+[role="switch"][aria-checked="true"] .mobile-tools-switch {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.mobile-tools-sound[aria-checked="true"] .mobile-tools-switch::before {
+[role="switch"][aria-checked="true"] .mobile-tools-switch::before {
   background: var(--accent);
   transform: translateX(14px);
 }

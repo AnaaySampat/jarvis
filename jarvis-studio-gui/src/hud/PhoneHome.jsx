@@ -3,11 +3,13 @@
    just asked right here, in large type. The orb is the talk button, in the bar at the
    bottom (Composer), under your thumb. Cyan only ever means JARVIS: the orb, and the glow
    that rises from the bar while it listens. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Icon from "../components/Icon";
+import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
+import "../components/mobile-app-bar.css";
 import "./phone-home.css";
 
 const plain = (text) =>
@@ -160,7 +162,8 @@ export default function PhoneHome({
 }
 
 /* The one bar to type or talk. The orb is the talk button (tap again to send now); it
-   becomes Send once something is typed, and Stop while JARVIS is busy. */
+   becomes Send once something is typed, and Stop while JARVIS is busy. The + holds what
+   goes with a request: a photo, a web search, short replies, or a routine to run. */
 export function Composer({
   Core,
   rgb,
@@ -171,14 +174,32 @@ export function Composer({
   onSend,
   onListen,
   onStop,
+  more,
 }) {
   const [text, setText] = useState("");
+  const [menu, setMenu] = useState(false);
+  const fileRef = useRef(null);
   const typed = Boolean(text.trim());
   const submit = (e) => {
     e.preventDefault();
     if (!typed) return;
     onSend(text.trim());
     setText("");
+  };
+  const pickPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (file) more.onPhoto(file, text.trim());
+    setText("");
+    e.target.value = ""; // the same photo can be picked again
+  };
+  // Every row closes the menu first, so what it starts is what you see.
+  const then = (run) => () => {
+    setMenu(false);
+    run();
+  };
+  const choosePhoto = () => {
+    setMenu(false);
+    fileRef.current?.click();
   };
   // The bar names the state only where nothing else on screen does: the answer area says
   // Thinking… for a request asked here; a phone task started elsewhere has no such line.
@@ -187,11 +208,37 @@ export function Composer({
       ? BUSY_LINE.listening
       : busy && status === "idle"
         ? BUSY_LINE.working
-        : placeholder || (wakeOn ? "Ask, or say “Hey Jarvis”" : "Ask JARVIS");
+        : more?.searchNext
+          ? "Search the web for…"
+          : placeholder || (wakeOn ? "Ask, or say “Hey Jarvis”" : "Ask JARVIS");
   return (
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
       <span className="ph-glow" aria-hidden="true" />
       <form className="ph-field" onSubmit={submit}>
+        {more && (
+          <button
+            type="button"
+            className="ph-more"
+            aria-label="More: photo, web search, short replies, routines"
+            aria-haspopup="dialog"
+            aria-expanded={menu}
+            onClick={() => setMenu(true)}
+          >
+            <Icon name="plus" size={22} strokeWidth={1.8} />
+          </button>
+        )}
+        {more?.searchNext && (
+          <button
+            type="button"
+            className="ph-chip"
+            aria-label="Web search on for the next request. Turn it off"
+            onClick={() => more.onSearchNext(false)}
+          >
+            <Icon name="globe" size={15} />
+            Web
+            <Icon name="close" size={13} />
+          </button>
+        )}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -218,6 +265,86 @@ export function Composer({
           </span>
         )}
       </form>
+      {more && (
+        <>
+          <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} hidden />
+          <Sheet
+            open={menu}
+            title="More"
+            onClose={() => setMenu(false)}
+            className="mobile-tools-sheet"
+          >
+            <nav className="mobile-tools-list" aria-label="More for this request">
+              <button
+                type="button"
+                className="mobile-tools-item"
+                disabled={busy}
+                onClick={choosePhoto}
+              >
+                <Icon name="image" size={20} />
+                <span className="mobile-tools-item__text">
+                  <span>Ask about a photo</span>
+                  <small>{typed ? `With “${text.trim()}”` : "Pick one, then JARVIS looks"}</small>
+                </span>
+                <Icon name="chevronRight" size={15} />
+              </button>
+              <button
+                type="button"
+                className="mobile-tools-item"
+                role="switch"
+                aria-checked={Boolean(more.searchNext)}
+                onClick={then(() => more.onSearchNext(!more.searchNext))}
+              >
+                <Icon name="globe" size={20} />
+                <span className="mobile-tools-item__text">
+                  <span>Search the web</span>
+                  <small>For your next request, then it turns off</small>
+                </span>
+                <span className="mobile-tools-switch" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="mobile-tools-item"
+                role="switch"
+                aria-checked={Boolean(more.shortReplies)}
+                onClick={() => more.onShortReplies(!more.shortReplies)}
+              >
+                <Icon name="chat" size={20} />
+                <span className="mobile-tools-item__text">
+                  <span>Short replies</span>
+                  <small>One or two sentences, like a conversation</small>
+                </span>
+                <span className="mobile-tools-switch" aria-hidden="true" />
+              </button>
+            </nav>
+            <nav className="mobile-tools-list ph-more-routines" aria-label="Run a routine">
+              {more.routines.map((r) => (
+                <button
+                  key={r.name}
+                  type="button"
+                  className="mobile-tools-item"
+                  disabled={busy}
+                  onClick={then(() => more.runRoutine(r.name))}
+                >
+                  <Icon name="play" size={20} />
+                  <span className="mobile-tools-item__text">
+                    <span>{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</span>
+                    <small>Run this routine</small>
+                  </span>
+                </button>
+              ))}
+              <button type="button" className="mobile-tools-item" onClick={then(more.onOpenIdeas)}>
+                <Icon name="plus" size={20} />
+                <span className="mobile-tools-item__text">
+                  <span>{more.routines.length ? "Edit routines" : "Make a routine"}</span>
+                  <small>In Ideas</small>
+                </span>
+                <Icon name="chevronRight" size={15} />
+              </button>
+            </nav>
+          </Sheet>
+        </>
+      )}
     </div>
   );
 }

@@ -2,6 +2,9 @@ import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 vi.mock("../hooks/useAssistant", () => ({ IS_MOBILE: true }));
 vi.mock("../components/ResponseRenderer", () => ({ default: ({ text }) => <span>{text}</span> }));
+vi.mock("../components/Sheet", () => ({
+  default: ({ open, children }) => (open ? <section>{children}</section> : null),
+}));
 import PhoneHome, { Composer } from "./PhoneHome";
 import { weatherLine } from "./homeData";
 
@@ -98,5 +101,52 @@ it("opens on the greeting, then shows only what was asked here and its answer", 
     ),
   );
   expect(text(view)).toContain("Hi.");
+  await act(async () => view.unmount());
+});
+
+it("the + holds a web search for the next request, short replies and routines", async () => {
+  const more = {
+    routines: [{ name: "movie night" }],
+    runRoutine: vi.fn(),
+    onPhoto: vi.fn(),
+    shortReplies: false,
+    onShortReplies: vi.fn(),
+    searchNext: false,
+    onSearchNext: vi.fn(),
+    onOpenIdeas: vi.fn(),
+  };
+  const bar = (m = more) => (
+    <Composer Core={FakeOrb} status="idle" onSend={vi.fn()} onListen={vi.fn()} more={m} />
+  );
+  let view;
+  await act(async () => {
+    view = create(bar());
+  });
+  const words = (n) => (typeof n === "string" ? n : n.children.map(words).join(""));
+  const label = (n) => n.props["aria-label"] || words(n);
+  const button = (re) => view.root.findAll((n) => n.type === "button" && re.test(label(n)))[0];
+  const open = () => act(async () => button(/^More/).props.onClick());
+
+  await open();
+  await act(async () => button(/Search the web/).props.onClick());
+  expect(more.onSearchNext).toHaveBeenCalledWith(true);
+  expect(view.root.findAll((n) => n.type === "section")).toHaveLength(0); // the menu closed
+
+  await open();
+  await act(async () => button(/Short replies/).props.onClick());
+  expect(more.onShortReplies).toHaveBeenCalledWith(true);
+  await act(async () => button(/Movie night/).props.onClick());
+  expect(more.runRoutine).toHaveBeenCalledWith("movie night");
+  await open();
+  await act(async () => button(/Edit routines/).props.onClick());
+  expect(more.onOpenIdeas).toHaveBeenCalledOnce();
+
+  // while it's on, a chip in the bar says so and turns it off
+  await act(async () => view.update(bar({ ...more, searchNext: true })));
+  expect(view.root.findByProps({ "aria-label": "Ask JARVIS" }).props.placeholder).toBe(
+    "Search the web for…",
+  );
+  await act(async () => button(/Turn it off/).props.onClick());
+  expect(more.onSearchNext).toHaveBeenLastCalledWith(false);
   await act(async () => view.unmount());
 });
