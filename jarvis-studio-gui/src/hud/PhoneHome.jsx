@@ -3,7 +3,7 @@
    just asked right here, in large type. The orb is the talk button, in the bar at the
    bottom (Composer), under your thumb. Cyan only ever means JARVIS: the orb, and the glow
    that rises from the bar while it listens. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
@@ -32,30 +32,30 @@ const BUSY_LINE = {
   speaking: "Speaking…",
 };
 
-/** The request asked since this screen opened, and its answer once there is one. A chat
- *  restored at launch, a new chat or a reset replaces the whole list (its first message
- *  changes); a request only appends to it (its message and the reply, two at most). So
- *  home opens on the greeting, not on yesterday's answer. Status can't mark the start: an
- *  instant command answers without it ever leaving idle. */
-function useExchange(messages) {
+/** What was asked here since this screen opened (or since Clear), each request with its
+ *  answer once there is one. Only the latest used to show, so a follow-up made the photo
+ *  it was about vanish (2026-11-30). A chat restored at launch, a new chat or a reset
+ *  replaces the whole list (its first message changes); a request only appends to it (its
+ *  message and the reply, two at most). So home opens on the greeting, not on yesterday's
+ *  answer. Status can't mark the start: an instant command answers without it ever
+ *  leaving idle. */
+function useThread(messages) {
   const [seen, setSeen] = useState({ first: messages[0], since: messages.length });
   let { since } = seen;
   if (messages[0] !== seen.first) {
-    const appended = seen.first === undefined && messages.length <= 2;
+    // A first request into an empty chat, not a saved one-exchange chat restored at launch:
+    // restored messages arrive finalized (useChatActivity.restore), a new request doesn't.
+    const appended = seen.first === undefined && messages.length <= 2 && !messages[0]?.finalized;
     since = appended ? 0 : messages.length;
     setSeen({ first: messages[0], since });
   }
   const clear = () => setSeen({ first: messages[0], since: messages.length });
-  let q = -1;
-  for (let i = messages.length - 1; i >= since; i--) {
-    if (messages[i].role === "user") {
-      q = i;
-      break;
-    }
+  const thread = [];
+  for (const m of messages.slice(since)) {
+    if (m.role === "user") thread.push({ q: m, a: null });
+    else if (m.role === "jarvis" && thread.length) thread[thread.length - 1].a = m;
   }
-  if (q < 0) return { exchange: null, clear };
-  const a = messages.slice(q + 1).findLast((m) => m.role === "jarvis") ?? null;
-  return { exchange: { q: messages[q], a }, clear };
+  return { thread, clear };
 }
 
 export default function PhoneHome({
@@ -72,16 +72,32 @@ export default function PhoneHome({
   agentRow,
   activeGoal,
 }) {
-  const { exchange, clear } = useExchange(messages);
+  const { thread, clear } = useThread(messages);
   const listening = status === "listening";
+  const end = useRef(null);
+  const latest = thread[thread.length - 1];
+  // The newest request (and then its answer) scrolls into view as it arrives.
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  }, [thread.length, latest?.a]);
 
-  if (exchange) {
-    const answer = exchange.a;
+  if (latest) {
+    const answer = latest.a;
     const said = answer ? plain(answer.text) : "";
     const size = said.length <= 80 ? "short" : said.length <= 220 ? "medium" : "long";
     return (
       <section className="ph ph--answer" aria-label="JARVIS">
-        <p className="ph-q">{plain(exchange.q.text)}</p>
+        {thread.slice(0, -1).map(({ q, a }, i) => (
+          <div key={q.id ?? i} className="ph-earlier">
+            <p className="ph-q">{plain(q.text)}</p>
+            {a && (
+              <div className="ph-a ph-a--earlier">
+                <ResponseRenderer text={a.text} actions={a.actions} runAction={runAction} />
+              </div>
+            )}
+          </div>
+        ))}
+        <p className="ph-q">{plain(latest.q.text)}</p>
         {answer && (said || answer.actions?.length) ? (
           <div className={`ph-a ph-a--${size}`} aria-live="polite">
             <ResponseRenderer text={answer.text} actions={answer.actions} runAction={runAction} />
@@ -101,6 +117,7 @@ export default function PhoneHome({
             </button>
           </div>
         )}
+        <span ref={end} aria-hidden="true" />
       </section>
     );
   }

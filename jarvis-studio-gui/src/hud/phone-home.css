@@ -170,6 +170,22 @@
 .ph-a--long {
   font: 400 16px/1.6 var(--body);
 }
+/* Earlier requests of this conversation, above the latest: smaller and quieter, and part
+   of the page's own scroll rather than a box of their own. */
+.ph-earlier {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 28px;
+}
+.ph-earlier .ph-q {
+  font-size: 15px;
+}
+.ph-a--earlier {
+  max-height: none;
+  overflow: visible;
+  color: var(--h-t2);
+  font: 400 16px/1.55 var(--body);
+}
 /* What was done, as a quiet receipt: the chat's card without its accent stripe and emoji. */
 .ph-a .action-cards {
   margin-top: 16px;

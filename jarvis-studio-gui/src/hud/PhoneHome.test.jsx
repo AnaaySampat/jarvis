@@ -56,7 +56,7 @@ it("talks with the orb, sends what's typed, and stops while busy", async () => {
   await act(async () => view.unmount());
 });
 
-it("opens on the greeting, then shows only what was asked here and its answer", async () => {
+it("opens on the greeting, then shows what was asked here and the answers", async () => {
   const restored = [
     { role: "user", text: "yesterday's question" },
     { role: "jarvis", text: "Yesterday's answer." },
@@ -84,9 +84,21 @@ it("opens on the greeting, then shows only what was asked here and its answer", 
   await act(async () => view.update(home({ messages: answered })));
   expect(text(view)).toContain("It's 8:20 AM.");
 
+  // a follow-up keeps what it follows on screen (it used to vanish)
+  const followed = [
+    ...answered,
+    { role: "user", text: "and the date?" },
+    { role: "jarvis", text: "Sunday the 30th." },
+  ];
+  await act(async () => view.update(home({ messages: followed })));
+  expect(text(view)).toContain("It's 8:20 AM.");
+  expect(text(view)).toContain("Sunday the 30th.");
+  expect(text(view)).not.toContain("old answer");
+
   const clear = view.root.findAll((n) => n.type === "button" && n.children.includes("Clear"))[0];
   await act(async () => clear.props.onClick());
   expect(text(view)).not.toContain("It's 8:20 AM.");
+  expect(text(view)).not.toContain("Sunday the 30th.");
   expect(text(view)).toContain("Good");
 
   // a new chat replaces the list: back to the greeting, then the next request shows
@@ -101,6 +113,29 @@ it("opens on the greeting, then shows only what was asked here and its answer", 
     ),
   );
   expect(text(view)).toContain("Hi.");
+  await act(async () => view.unmount());
+});
+
+it("a saved chat of one exchange, restored at launch, stays off the home", async () => {
+  const home = (props) => (
+    <PhoneHome status="idle" messages={[]} onAsk={vi.fn()} runAction={vi.fn()} {...props} />
+  );
+  const saved = [
+    { role: "user", text: "yesterday's question", finalized: true },
+    { role: "jarvis", text: "Yesterday's answer.", finalized: true },
+  ];
+  let view;
+  await act(async () => {
+    view = create(home());
+  });
+  await act(async () => view.update(home({ messages: saved })));
+  expect(text(view)).toContain("Good");
+  const asked = [...saved, { role: "user", text: "what time is it" }];
+  await act(async () =>
+    view.update(home({ messages: [...asked, { role: "jarvis", text: "It's 8:20 AM." }] })),
+  );
+  expect(text(view)).toContain("It's 8:20 AM.");
+  expect(text(view)).not.toContain("Yesterday's answer.");
   await act(async () => view.unmount());
 });
 

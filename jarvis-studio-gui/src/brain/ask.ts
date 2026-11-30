@@ -296,6 +296,9 @@ export async function chatOverLadder(
       if (settled.ok) {
         const { route, started } = settled.flight;
         for (const loser of flying.keys()) {
+          // Said now: the turn's timing line is written before a cancelled request settles.
+          const waited = ((Date.now() - loser.started) / 1000).toFixed(1);
+          opts?.onAttempt?.(`${loser.route.model} no answer, cancelled at ${waited}s`);
           loser.ctl.abort();
           // Asked first and still waiting: it earns "slow" (it gets no sample of its own).
           if (!opts?.longWrite && loser.started < started)
@@ -410,7 +413,8 @@ export async function chatOverLadder(
           return { ok: true as const, reply };
         },
         (err: unknown) => {
-          said(signal.aborted ? "cancelled" : attemptError(err));
+          // A cancelled request was reported when it was cancelled (or the user hung up).
+          if (!signal.aborted) said(attemptError(err));
           return { ok: false as const, err };
         },
       );

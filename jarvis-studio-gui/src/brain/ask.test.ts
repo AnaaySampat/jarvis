@@ -247,7 +247,7 @@ describe("chatOverLadder hedging a slow route", () => {
     await vi.advanceTimersByTimeAsync(8_100);
     await expect(hedged).resolves.toEqual({ text: "fast", toolCalls: [] });
     // The hedge won, so the slow one was cancelled before its own failure counted.
-    expect(attempts).toEqual(["fast/model ok 1.5s", "slow/model cancelled 8.0s"]);
+    expect(attempts).toEqual(["fast/model ok 1.5s", "slow/model no answer, cancelled at 7.5s"]);
 
     // Unhedged, the failure is reported with the provider's reason.
     resetLatency();
@@ -285,7 +285,10 @@ describe("chatOverLadder hedging a slow route", () => {
     // a 0–7.9s (hedged by b at 6s); c starts the moment a fails; d the moment c does.
     await vi.advanceTimersByTimeAsync(14_800);
     await expect(reply).resolves.toEqual({ text: "a whiteboard", toolCalls: [] });
-    expect(attempts).toEqual(["a/model HTTP 503 7.9s", "c/model HTTP 503 2.1s", "d/model ok 4.7s"]);
+    expect(attempts).toEqual([
+      "a/model HTTP 503 7.9s", "c/model HTTP 503 2.1s", "d/model ok 4.7s",
+      "b/model no answer, cancelled at 8.7s",
+    ]);
     expect(chat.mock.calls.map((c) => c[2].model)).toEqual(["a/model", "b/model", "c/model", "d/model"]);
   });
 

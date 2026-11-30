@@ -50,7 +50,8 @@ Build: a release APK of the commit that added `PhoneHome.jsx`.
   works, during a phone task too (it ends the task). Try the Reactor centrepiece in Customize as well.
 - [ ] **The answer in place.** "What time is it", "what's the weather" and "message <contact> saying test" (Cancel):
   your words show small on the right and the reply large below, with its card; Clear returns to the greeting and
-  Open chat opens the chat.
+  Open chat opens the chat. A follow-up keeps the earlier exchanges above it, smaller, and scrolls to the newest
+  (11-30: a follow-up used to make the photo it was about vanish); reopening JARVIS still starts on the greeting.
 - [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
   the floating Speaking / STOP banner appears there instead.
 - [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
