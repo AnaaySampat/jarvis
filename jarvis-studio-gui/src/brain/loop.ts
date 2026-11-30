@@ -261,7 +261,7 @@ const PHONE_CHECK_NOTE =
  * Run one user turn to completion. `tools` is the tier-tailored palette; `deps`
  * carries platform+memory+remote (and the config the route ladder is built from).
  *
- * TODO(phase-1): streaming partial speech; the summary-incompleteness guard.
+ * TODO: the summary-incompleteness guard. (No streaming: see providers/index.ts `chat`.)
  */
 export async function runTurn(
   messages: ChatMessage[],

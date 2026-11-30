@@ -666,6 +666,13 @@ describe("forced function calls (act or reply)", () => {
     expect(out.reply).toBe("Tokyo.");
   });
 
+  it("takes words back from a forced call (Groq's tool_use_failed text) in that one call", async () => {
+    replies.push({ text: "Tokyo is the capital of Japan.", toolCalls: [] });
+    const out = await ask("what is the capital of Japan");
+    expect(seenForce).toEqual([true]);
+    expect(out.reply).toBe("Tokyo is the capital of Japan.");
+  });
+
   it("never shows a reply written alongside an action; the receipt answers", async () => {
     results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
     replies.push({

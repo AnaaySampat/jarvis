@@ -26,6 +26,9 @@ Build: a release APK of the commit that added `oneStep.ts`. Check each action ag
   Not Disturb. Each one changes the phone; none is answered from an earlier reply without a tool call.
 - [ ] **Plain questions stay quick.** "What's the capital of France?", "tell me a joke": answered with no web search
   or phone tool. Note the time and the call count from Tasks ▸ Tool performance (one took 26 s and 6 calls on 11-29).
+- [ ] **Groq answering in words.** With Groq as the chat route, ask the same plain questions: each shows 1 model call
+  and no fallback in Tool performance. (Groq's `tool_use_failed` words come from community reports, not its API
+  reference; if it still falls back, the error body looks different on the phone.)
 - [ ] **One step, one model call.** "Set a timer for 5 minutes", "message <contact> saying I'm not coming": the
   reply is the receipt (or the Send/Cancel prompt), and Tool performance shows 1 model call.
 - [ ] **A mismatch still gets reviewed.** Ask for Do Not Disturb off: if the model touches anything else, the reply

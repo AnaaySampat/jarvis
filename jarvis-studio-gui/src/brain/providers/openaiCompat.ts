@@ -159,6 +159,11 @@ export class OpenAICompatProvider implements LLMProvider {
 
     if (!res.ok) {
       const detail = await res.text();
+      const said = opts?.forceTool && res.status === 400 ? wordsInsteadOfCall(detail) : "";
+      if (said) {
+        quota.onSuccess(route);
+        return { text: said, toolCalls: [] };
+      }
       throw new ProviderError(`${this.preset.label} ${res.status}`, {
         status: res.status,
         retryAfterMs: retryAfterMsFrom(res.headers, detail),
@@ -192,6 +197,28 @@ export class OpenAICompatProvider implements LLMProvider {
     }
     quota.onSuccess(route);
     return { text, toolCalls };
+  }
+}
+
+/**
+ * A forced call (tool_choice "required") that the model answered in words: Groq returns
+ * 400 `tool_use_failed` with those words in `failed_generation` (Groq community reports,
+ * 2025; not in its API reference). That text is the answer, so it is returned as a
+ * free-text reply, which the loop checks like any unforced one. The ladder used to throw
+ * it away and ask the next model, then the next: a plain question cost several calls.
+ * A malformed call (`<function=…>`, raw JSON) stays an error.
+ */
+export function wordsInsteadOfCall(detail: string): string {
+  try {
+    const e = (JSON.parse(detail) as { error?: { code?: unknown; failed_generation?: unknown } })
+      .error;
+    const said =
+      e?.code === "tool_use_failed" && typeof e.failed_generation === "string"
+        ? e.failed_generation.trim()
+        : "";
+    return /<function|^[[{]/.test(said) ? "" : said;
+  } catch {
+    return "";
   }
 }
 

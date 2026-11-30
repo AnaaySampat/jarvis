@@ -1,15 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 
 let body: unknown = null;
+let status = 200;
 let sent: Record<string, unknown> = {};
 vi.mock("../tools/httpClient", () => ({
   platformFetch: () => async (_url: string, init: { body: string }) => {
     sent = JSON.parse(init.body) as Record<string, unknown>;
-    return new Response(JSON.stringify(body), { status: 200 });
+    return new Response(JSON.stringify(body), { status });
   },
 }));
 
-import { OpenAICompatProvider } from "./openaiCompat";
+import { OpenAICompatProvider, wordsInsteadOfCall } from "./openaiCompat";
 import { isRetryable, ProviderError } from "../errorClass";
 import type { BrainConfig } from "../config";
 
@@ -74,5 +75,46 @@ describe("OpenAICompatProvider — empty replies", () => {
   it("still returns a real answer", async () => {
     body = { choices: [{ message: { role: "assistant", content: " Hello. " } }] };
     await expect(ask()).resolves.toEqual({ text: "Hello.", toolCalls: [] });
+  });
+});
+
+describe("a forced call answered in words (Groq 400 tool_use_failed)", () => {
+  const failed = (failed_generation: string) => ({
+    error: {
+      message: "Tool choice is required, but model did not call a tool",
+      type: "invalid_request_error",
+      code: "tool_use_failed",
+      failed_generation,
+    },
+  });
+  const forced = (forceTool: boolean) =>
+    new OpenAICompatProvider({ keys: { groq: ["k"] } } as unknown as BrainConfig, "groq").chat(
+      [{ role: "user", content: "capital of France?" }],
+      [{ name: "reply", description: "answer" }],
+      { model: "m", forceTool },
+    );
+
+  it("takes the words as the answer instead of failing over to another model", async () => {
+    body = failed("The capital of France is Paris.");
+    status = 400;
+    try {
+      expect(await forced(true)).toEqual({
+        text: "The capital of France is Paris.",
+        toolCalls: [],
+      });
+      // unforced, a 400 is still the error it always was
+      expect(await forced(false).catch((e) => e)).toBeInstanceOf(ProviderError);
+    } finally {
+      status = 200;
+    }
+  });
+
+  it("keeps a malformed call, or any other 400, an error", () => {
+    expect(
+      wordsInsteadOfCall(JSON.stringify(failed('<function=device_control{"action":"x"}>'))),
+    ).toBe("");
+    expect(wordsInsteadOfCall(JSON.stringify(failed('{"name":"reply"}')))).toBe("");
+    expect(wordsInsteadOfCall(JSON.stringify({ error: { code: "model_not_found" } }))).toBe("");
+    expect(wordsInsteadOfCall("not json")).toBe("");
   });
 });

@@ -25,7 +25,9 @@ export interface LLMProvider {
   /**
    * One model turn. `tools` is the palette (already in this provider's wire shape
    * via registry.ts). The provider must surface tool calls in `LLMReply.toolCalls`.
-   * TODO(phase-1): add a streaming variant for low-latency speech.
+   * No streaming variant, on purpose (2026-11-30): answers come back as a forced `reply`
+   * call, and neither Gemini generateContent nor Groq streams call arguments. See
+   * docs/ARCHITECTURE.md, "Every round that offers tools…".
    */
   chat(messages: ChatMessage[], tools: ToolDeclaration[], opts?: ChatOpts): Promise<LLMReply>;
   /** Where and how to POST one plain (no-tools) call for a route — for the native

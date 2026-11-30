@@ -86,7 +86,9 @@ press on a Netflix show page that doesn't autoplay.
 - Semantic memory needs a Vertex credential.
 - Recording is not implemented; opening a saved local file is refused (HTTP/HTTPS only).
 - Weak fallback models can still invent phone facts; guards narrow this, they do not remove it.
-- A plain question once took 26 s and 6 model calls with forced function calls on (11-29); cause not found yet.
+- A plain question once took 26 s and 6 model calls with forced function calls on (11-29). A likely cause is fixed
+  in tests only (11-30): Groq returns a forced call answered in words as a 400, and the ladder asked other models
+  instead of using those words. Not yet confirmed on a phone; the log of that request wasn't kept.
 
 ## Voice
 

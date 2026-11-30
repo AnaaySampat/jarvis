@@ -203,6 +203,19 @@ must choose to act or to answer: free text let it copy an earlier answer without
 actions is answered as "not shown" and never reaches the user. An empty forced response is
 asked once more unforced.
 
+A forced call answered in words is that answer, not a failure: Groq returns it as a 400
+`tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),
+and the loop checks it like any free-text reply. Failing over to the next model instead
+made one plain question cost several calls.
+
+Replies don't stream (decided 2026-11-30). Streaming needs the answer as text, but it comes
+back as a forced `reply` call: Gemini's generateContent doesn't stream call arguments (only
+its separate Interactions API does), and Groq sends tool calls whole. Unforced text rounds
+would bring back the copied-answer failure forcing fixed, and its only checks for free text
+are word lists. Spoken answers are already one or two sentences, so the saving would be
+small. Revisit only if Tasks ▸ Tool performance shows plain answers spending over ~2 s in
+the model.
+
 `platform.toolAvailability()` feeds both palette and dispatcher with runtime capability and
 permission state: browser previews omit native tools, unimplemented recording is marked
 unavailable, screenshots need Android 11, and a missing Accessibility, notification or
