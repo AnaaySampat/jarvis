@@ -8,6 +8,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-is-enabled`
 - `allow-health-status`
 - `allow-health-export`
+- `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
 - `allow-tap-xy`
@@ -139,6 +140,32 @@ Enables the arrival_sync command without any pre-configured scope.
 <td>
 
 Denies the arrival_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-artifact-action`
+
+</td>
+<td>
+
+Enables the artifact_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-artifact-action`
+
+</td>
+<td>
+
+Denies the artifact_action command without any pre-configured scope.
 
 </td>
 </tr>

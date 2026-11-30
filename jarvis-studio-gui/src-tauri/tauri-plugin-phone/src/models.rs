@@ -20,6 +20,9 @@ pub struct HealthStatusResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthExportRequest { pub diagnostics_json: String }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
+
 /// On-screen bounds in device pixels.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bounds {

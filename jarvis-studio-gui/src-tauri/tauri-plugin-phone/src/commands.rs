@@ -98,6 +98,7 @@ fn default_task_retry_budget() -> i32 {
 phone_command!(is_enabled() -> IsEnabledResponse);
 phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
+phone_command!(artifact_action(action: String, name: String, content: String) -> ActionResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
 phone_command!(tap_xy(x: i32, y: i32, observation_generation: i64, expected_app: String) -> ActionResponse, TapXyRequest);

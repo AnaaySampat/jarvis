@@ -82,6 +82,14 @@ press on a Netflix show page that doesn't autoplay.
   (`trace`); a one-step action the user named ends on its receipt with no second model call; per-request timings
   under Tasks ▸ Tool performance (11-29). An early phone run of repeated torch/DND requests checked against Android
   got 8/8 right (1/8 before); no full device pass yet.
+- Artifacts (11-30): `make_artifact` makes a web page that runs, a document or code; a card in the chat,
+  ☰ ▸ Artifacts, Share, edit in place. Pages run in `ArtifactViewer.kt`'s separate WebView. Unit-tested
+  with a stubbed writer; no real model has written one yet. Emulator (API 36.1, debug APK, seeded artifacts):
+  a page runs in the viewer with no `ipc`/Tauri objects, its own origin and none of JARVIS's storage; a `tel:`
+  link is dropped; `alert()` and the error bar work; Back closes the viewer, then returns to the list, never
+  out of the app; Share opens Android's sheet with the `.md` file; documents and code render. Known gap: after JARVIS restarts, "make its button
+  blue" may make a new artifact instead of editing, because the `create` tools load from the last two turns'
+  calls (kept in memory only) or from the request's words. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - The multi-day bench ladder has not been watched through a real quota exhaustion. The search-grounded Re-rank estimate
   has never succeeded on a phone.
 

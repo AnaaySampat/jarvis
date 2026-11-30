@@ -114,6 +114,10 @@ export interface AskOpts {
   onRouteEvent?: (event: RouteEvent) => void;
   /** Passed to every route as ChatOpts.forceTool. */
   forceTool?: boolean;
+  /** A long write (make_artifact: a whole page can take a minute) is slow by nature: no
+   *  hedge after 6s, which would only spend a second model's quota on the same write, and
+   *  no latency sample, which would push a good model behind the rest for chat. */
+  longWrite?: boolean;
 }
 
 /**
@@ -202,9 +206,11 @@ export async function chatOverLadder(
     for (const [i, first] of routes.entries()) {
       if (skipModels.has(first.model)) continue;
       // A different model to hedge with if `first` is slow (see chatHedged).
-      const backup = routes
-        .slice(i + 1)
-        .find((r) => r.model !== first.model && !skipModels.has(r.model) && quota.usable(r));
+      const backup = opts?.longWrite
+        ? undefined
+        : routes
+            .slice(i + 1)
+            .find((r) => r.model !== first.model && !skipModels.has(r.model) && quota.usable(r));
       let route = first;
       try {
         const answered = await chatHedged(first, backup);
@@ -305,7 +311,7 @@ export async function chatOverLadder(
       : await a;
     if (early) {
       if (!early.ok) throw early.err;
-      noteLatency(first, Date.now() - started);
+      if (!opts?.longWrite) noteLatency(first, Date.now() - started);
       return { reply: early.reply, route: first, ms: Date.now() - started };
     }
     const hedge = backup!;

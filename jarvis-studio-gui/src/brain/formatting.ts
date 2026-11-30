@@ -95,6 +95,64 @@ export function splitMarkdownTables(text: string): TextBlock[] {
   return out.length ? out : [{ kind: "text", content: text ?? "" }];
 }
 
+export type DocBlock =
+  | TextBlock
+  | { kind: "heading"; level: number; content: string }
+  | { kind: "list"; ordered: boolean; items: string[] }
+  | { kind: "quote"; content: string }
+  | { kind: "code"; content: string }
+  | { kind: "rule" };
+
+/**
+ * A document artifact's Markdown as blocks: the subset artifacts.ts asks the writer for
+ * (headings, paragraphs, lists, quotes, code blocks, rules, tables, **bold**). Nested
+ * lists come out flat. Rendered by React, so nothing in it can become HTML.
+ */
+export function documentBlocks(text: string): DocBlock[] {
+  const lines = (text ?? "").replace(/\r\n/g, "\n").split("\n");
+  const out: DocBlock[] = [];
+  let para: string[] = [];
+  const flush = () => {
+    if (para.join("").trim()) out.push(...splitMarkdownTables(para.join("\n")));
+    para = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^\s*```/.test(line)) {
+      flush();
+      const code: string[] = [];
+      for (i++; i < lines.length && !/^\s*```/.test(lines[i]!); i++) code.push(lines[i]!);
+      out.push({ kind: "code", content: code.join("\n") });
+      continue;
+    }
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)[\s#]*$/);
+    const item = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (!line.trim()) flush();
+    else if (heading) {
+      flush();
+      out.push({ kind: "heading", level: heading[1]!.length, content: heading[2]! });
+    } else if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      flush();
+      out.push({ kind: "rule" });
+    } else if (item) {
+      flush();
+      const last = out[out.length - 1];
+      const ordered = /\d/.test(item[1]!);
+      if (last?.kind === "list" && last.ordered === ordered) last.items.push(item[2]!);
+      else out.push({ kind: "list", ordered, items: [item[2]!] });
+    } else if (quote) {
+      flush();
+      const last = out[out.length - 1];
+      if (last?.kind === "quote" && /^\s*>/.test(lines[i - 1] ?? ""))
+        last.content += `\n${quote[1]}`;
+      else out.push({ kind: "quote", content: quote[1]! });
+    } else para.push(line);
+  }
+  flush();
+  return out;
+}
+
 /** Remove common Markdown decoration before sending a reply to TTS. */
 export function stripMarkdownForSpeech(text: string): string {
   // A table is read row by row, its cells separated by pauses rather than "vertical bar".

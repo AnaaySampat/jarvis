@@ -17,6 +17,7 @@ import Onboarding from "./components/Onboarding";
 import MobileOnboarding from "./components/MobileOnboarding";
 import MobileRemotePC from "./components/MobileRemotePC";
 import MobileQuickControls from "./components/MobileQuickControls";
+import { ArtifactsPage } from "./components/Artifacts";
 import TaskPasskeyPrompt from "./components/TaskPasskeyPrompt";
 import RemoteDesktop from "./components/RemoteDesktop";
 import SetupProgress from "./components/SetupProgress";
@@ -219,6 +220,7 @@ export default function App() {
   const [handsFreeOpen, setHandsFreeOpen] = useState(false);
   const closeHandsFree = useCallback(() => setHandsFreeOpen(false), []);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [settingsPage, setSettingsPage] = useState(null); // a page to open Settings on
   const openSettings = useCallback((page = null) => {
     if (page === "gestures") {
@@ -891,6 +893,7 @@ export default function App() {
     chatOpen ||
     showSettings ||
     memoryOpen ||
+    artifactsOpen ||
     skillsOpen ||
     capsOpen ||
     powerOpen ||
@@ -908,6 +911,7 @@ export default function App() {
       onMemory={() => setMemoryOpen(true)}
       onSkills={() => setSkillsOpen(true)}
       onIdeas={() => setCapsOpen(true)}
+      onArtifacts={() => setArtifactsOpen(true)}
       unread={unread}
       muted={muted}
       onMute={() => setMute(!muted)}
@@ -1212,6 +1216,8 @@ export default function App() {
             ))}
           </div>
         )}
+
+        <ArtifactsPage open={artifactsOpen} onClose={() => setArtifactsOpen(false)} />
 
         {showSettings && (
           <Settings

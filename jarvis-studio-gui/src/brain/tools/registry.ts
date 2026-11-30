@@ -389,6 +389,31 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
       ["text"],
     ),
     fn("clear_conversation", "Clear the chat log and start fresh."),
+    fn(
+      "make_artifact",
+      "Make something the user can open, keep and share, shown as a card in the chat: a web " +
+        "page that runs (an app, game, calculator, quiz, chart, landing page: HTML/CSS/JS), a " +
+        "document (notes, an essay, a report, a letter, a study sheet) or code in any language " +
+        "(shown, not run). Use it when the user asks for one of these to be made or written, or " +
+        "to change one made earlier (pass its edit_id). Short answers (a poem, a paragraph, a " +
+        "one-line command) go in reply instead. A separate writer makes it from your request " +
+        "alone, so put everything it needs there. Don't repeat the content in reply afterwards: " +
+        "the card shows it.",
+      {
+        kind: str("What to make.", ["page", "doc", "code"]),
+        title: str("A short name, e.g. 'Tip calculator'."),
+        request: str(
+          "Everything the writer needs: what it is, what it must do or say, and any facts, " +
+            "text, numbers or style from the conversation. For a change: what to change.",
+        ),
+        language: str("For code: the programming language, e.g. 'python'."),
+        edit_id: str(
+          "To change an artifact made earlier: the id from its result, e.g. 'lq3x9a2b'. Omit to " +
+            "make a new one.",
+        ),
+      },
+      ["kind", "title", "request"],
+    ),
     fn("get_time", "Tell the user the current time."),
     fn("get_day", "Tell the user today's date / day of week."),
     fn(
@@ -695,6 +720,14 @@ const SPEC: Record<string, (a: Record<string, unknown>) => ActionSpec> = {
   record: (a) => ({ type: "record", media: a.media ?? "screen", do: a.action ?? "start" }),
   control_interface: (a) => ({ type: "ui", do: a.action ?? "" }),
   clear_conversation: () => ({ type: "ui", do: "clear_chat" }),
+  make_artifact: (a) => ({
+    type: "artifact",
+    kind: a.kind ?? "",
+    title: a.title ?? "",
+    request: a.request ?? "",
+    language: a.language ?? "",
+    edit_id: a.edit_id ?? "",
+  }),
   read_file: (a) => ({ type: "read_file", path: a.path ?? "" }),
   list_directory: (a) => ({ type: "list_dir", path: a.path ?? "" }),
   remember_fact: (a) => ({ type: "remember", text: a.text ?? "" }),
@@ -922,6 +955,12 @@ export const TOOL_GROUPS: Record<string, { blurb: string; tools: string[]; cue: 
     blurb: "JARVIS's own screen: theme, background, panels, opening its views, clearing the chat",
     tools: ["customize_screen", "control_interface", "clear_conversation"],
     cue: /\b(theme|colou?r|background|panels?|hud|layout|density|compact|interface|clear|reset|minimi[sz]e|expand|collapse|settings|memory|customi[sz]e|conversation mode|mute|unmute|new chat)\b/i,
+  },
+  create: {
+    blurb:
+      "making a web page that runs (an app, game, calculator), a document or code, to open and share",
+    tools: ["make_artifact"],
+    cue: /\b(apps?|web ?pages?|websites?|html|css|javascript|code|scripts?|programs?|games?|calculators?|quiz(?:zes)?|documents?|docs?|essays?|reports?|letters?|notes|study (?:sheet|guide)|cheat ?sheet|artifacts?|python|java|c\+\+)\b/i,
   },
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",

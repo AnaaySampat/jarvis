@@ -231,6 +231,18 @@ describe("chatOverLadder hedging a slow route", () => {
     expect(chat).toHaveBeenCalledTimes(1);
     expect(onRouteEvent.mock.calls.flat()).toEqual(["request"]);
   });
+
+  it("lets a long write take its time: no second model, and the route isn't marked slow", async () => {
+    setCatalog({ nvidia: ["writer/model", "other/model"] });
+    const nv: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { nvidia: ["n1"] } };
+    chat.mockImplementation(() => new Promise((r) => setTimeout(() => r({ text: "<html>", toolCalls: [] }), 40_000)));
+    const reply = chatOverLadder([{ role: "user", content: "Build a page" }], [], nv, undefined, { longWrite: true });
+    await vi.advanceTimersByTimeAsync(40_100);
+    await expect(reply).resolves.toEqual({ text: "<html>", toolCalls: [] });
+    expect(chat).toHaveBeenCalledTimes(1);
+    expect(fastFirst([{ provider: "nvidia", model: "writer/model", keyIndex: 0 },
+      { provider: "nvidia", model: "other/model", keyIndex: 0 }])[0]!.model).toBe("writer/model");
+  });
 });
 
 describe("rejectsTools", () => {

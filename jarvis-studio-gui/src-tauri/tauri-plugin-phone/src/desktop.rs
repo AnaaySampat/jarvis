@@ -61,6 +61,7 @@ impl<R: Runtime> Phone<R> {
         Ok(HealthStatusResponse::default())
     }
     unavailable_command!(health_export(HealthExportRequest));
+    unavailable_command!(artifact_action(ArtifactRequest));
     pub fn is_enabled(&self) -> crate::Result<IsEnabledResponse> {
         Ok(IsEnabledResponse { enabled: false })
     }

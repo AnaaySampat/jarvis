@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { inlineMarkdownSegments, splitMarkdownTables, stripMarkdownForSpeech } from "./formatting";
+import {
+  documentBlocks,
+  inlineMarkdownSegments,
+  splitMarkdownTables,
+  stripMarkdownForSpeech,
+} from "./formatting";
 
 describe("reply formatting", () => {
   it("turns paired Markdown emphasis into plain speech", () => {
@@ -56,6 +61,42 @@ describe("reply formatting", () => {
       { kind: "text", content: "Use " },
       { kind: "bold", content: "this" },
       { kind: "text", content: " setting." },
+    ]);
+  });
+});
+
+describe("documentBlocks", () => {
+  it("reads a document artifact's Markdown as blocks, in order", () => {
+    const doc = [
+      "# Photosynthesis",
+      "Plants make **food**",
+      "from light.",
+      "",
+      "- light",
+      "- water",
+      "Then:",
+      "1. absorb",
+      "2) convert",
+      "> Quote one",
+      "> and two",
+      "---",
+      "```",
+      "# not a heading",
+      "```",
+      "| a | b |",
+      "|---|---|",
+      "| 1 | 2 |",
+    ].join("\n");
+    expect(documentBlocks(doc)).toEqual([
+      { kind: "heading", level: 1, content: "Photosynthesis" },
+      { kind: "text", content: "Plants make **food**\nfrom light." },
+      { kind: "list", ordered: false, items: ["light", "water"] },
+      { kind: "text", content: "Then:" },
+      { kind: "list", ordered: true, items: ["absorb", "convert"] },
+      { kind: "quote", content: "Quote one\nand two" },
+      { kind: "rule" },
+      { kind: "code", content: "# not a heading" },
+      { kind: "table", header: ["a", "b"], rows: [["1", "2"]] },
     ]);
   });
 });

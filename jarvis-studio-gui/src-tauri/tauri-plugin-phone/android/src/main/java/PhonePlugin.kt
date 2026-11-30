@@ -143,6 +143,14 @@ internal class HealthExportArgs {
 }
 
 @InvokeArg
+internal class ArtifactArgs {
+    var action: String = ""
+    /** open: the title over the page. share: the file name. */
+    var name: String = ""
+    var content: String = ""
+}
+
+@InvokeArg
 internal class AppUpdateArgs {
     var action: String = "status"
     var options: String = "{}"
@@ -1419,6 +1427,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(true, "Choose where to save or share the diagnostics."))
         } catch (_: Exception) {
             invoke.resolve(result(false, "Diagnostics could not be exported."))
+        }
+    }
+
+    /** A page JARVIS made runs in ArtifactViewer's sealed WebView; any artifact shares as a file. */
+    @Command
+    fun artifactAction(invoke: Invoke) {
+        val args = invoke.parseArgs(ArtifactArgs::class.java)
+        try {
+            when (args.action) {
+                "open" -> {
+                    ArtifactViewer.open(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Opened ${args.name}."))
+                }
+                "share" -> {
+                    ArtifactViewer.share(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Choose where to send ${args.name}."))
+                }
+                else -> invoke.resolve(result(false, "Unknown artifact action: ${args.action}."))
+            }
+        } catch (_: Exception) {
+            invoke.resolve(result(false, if (args.action == "share") "It couldn't be shared." else "It couldn't be opened."))
         }
     }
 

@@ -1,12 +1,13 @@
 import { lazy, Suspense, useMemo } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
-import { inlineMarkdownSegments, splitMarkdownTables } from "../brain/formatting";
+import { splitMarkdownTables } from "../brain/formatting";
+import { InlineMarkdown, MarkdownTable } from "./Markdown";
+import { ArtifactCard } from "./Artifacts";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
 // reply actually contains a [CHART] block, which most never do. Loading it on
 // demand keeps it out of the startup parse on a phone.
 const ChartBlock = lazy(() => import("./ChartBlock"));
-
 
 // Save a generated image (a data: URL) to the user's disk. We decode it to a
 // Blob first — a plain `<a download href="data:…">` can fail in the WebView2
@@ -38,7 +39,6 @@ function downloadDataUrl(dataUrl, caption) {
     console.error("[image download] failed", e);
   }
 }
-
 
 /* ── Charts ───────────────────────────────────────────────────────────────── */
 
@@ -235,7 +235,11 @@ function ActionCard({ results, runAction }) {
                 </div>
               </div>
             ) : (
-              <img className={r.type === "screenshot" ? "action-image" : "action-qr"} src={r.image} alt={r.type === "screenshot" ? "Task screenshot" : "QR code"} />
+              <img
+                className={r.type === "screenshot" ? "action-image" : "action-qr"}
+                src={r.image}
+                alt={r.type === "screenshot" ? "Task screenshot" : "QR code"}
+              />
             ))}
           {Array.isArray(r.sources) && r.sources.length > 0 && (
             <div className="action-sources">
@@ -289,54 +293,6 @@ function parseSegments(text) {
   return segments;
 }
 
-/** Render the safe Markdown subset shared with TTS. React escapes every text
- * node, so model output can never inject HTML into the chat. */
-function InlineMarkdown({ text }) {
-  return inlineMarkdownSegments(text).map((part, i) => {
-    if (part.kind === "bold") return <strong key={i}>{part.content}</strong>;
-    if (part.kind === "boldItalic") {
-      return (
-        <strong key={i}>
-          <em>{part.content}</em>
-        </strong>
-      );
-    }
-    return part.content;
-  });
-}
-
-/** A Markdown pipe table from the reply text, drawn like a [TABLE] block. */
-function MarkdownTable({ header, rows }) {
-  return (
-    <div className="card table-block">
-      <div className="table-scroll">
-        <table className="jarvis-table">
-          <thead>
-            <tr>
-              {header.map((c, i) => (
-                <th key={i}>
-                  <InlineMarkdown text={c} />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={r}>
-                {row.map((cell, c) => (
-                  <td key={c}>
-                    <InlineMarkdown text={cell} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 // Block kind → renderer. Non-chart blocks ignore the extra tagHead prop.
 const BLOCKS = {
   CHART: ChartBlock,
@@ -356,7 +312,10 @@ export default function ResponseRenderer({ text, actions, runAction }) {
         const Block = BLOCKS[seg.kind];
         if (Block === ChartBlock) {
           return (
-            <Suspense key={i} fallback={<div className="card chart-block" style={{ height: 240 }} />}>
+            <Suspense
+              key={i}
+              fallback={<div className="card chart-block" style={{ height: 240 }} />}
+            >
               <ChartBlock tagHead={seg.tagHead} body={seg.content} />
             </Suspense>
           );
@@ -372,7 +331,14 @@ export default function ResponseRenderer({ text, actions, runAction }) {
           ),
         );
       })}
-      {actions?.length > 0 && <ActionCard results={actions} runAction={runAction} />}
+      {actions
+        ?.filter((a) => a.type === "artifact")
+        .map((a) => (
+          <ArtifactCard key={a.id} id={a.id} title={a.title} kind={a.kind} />
+        ))}
+      {actions?.some((a) => a.type !== "artifact") && (
+        <ActionCard results={actions.filter((a) => a.type !== "artifact")} runAction={runAction} />
+      )}
     </div>
   );
 }

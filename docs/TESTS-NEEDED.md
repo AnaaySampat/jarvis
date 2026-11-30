@@ -3,6 +3,30 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Artifacts: pages, documents and code (added 2026-11-30)
+
+Build: an APK of the commit that added `ArtifactViewer.kt`. Needs a Gemini or Groq key. The viewer's isolation,
+Back, Share and the rendering already passed on the emulator with hand-made artifacts (STATUS); what's left needs
+a real model writing them, or the phone.
+
+- [ ] **A page.** "Make me a tip calculator": a card in the chat (Web page). Tap ▸ Run: it opens full screen
+  with a title bar and ✕, works, and Back or ✕ returns to the artifact, not out of the chat.
+- [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact.
+  On Groq too: check the writer's reply wasn't cut off (no ⚠ bar at the bottom, the page ends properly).
+- [ ] **A document and code.** "Write my notes on photosynthesis as a document" (headings, lists, bold read
+  well) and "write a Python script that renames files by date" (shown as code, Copy works).
+- [ ] **Share.** Share on each kind opens Android's share sheet; the file opens from Files/Drive
+  (`.html`, `.md`, `.py`).
+- [ ] **☰ ▸ Artifacts** lists all three, newest first; open one, Back returns to the list; Delete asks twice.
+  After closing and reopening JARVIS the chat's cards are still there and open.
+- [ ] **Sealed off.** Ask for a page with a link to `https://example.com` and one to `tel:123`: the first opens
+  the browser, the second does nothing. A page that calls `window.ipc.postMessage("x")` changes nothing in
+  JARVIS.
+- [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
+- [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
+- [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": does it
+  update the same artifact or make a new one (known gap, STATUS)?
+
 ## The redesigned phone home (added 2026-11-30)
 
 Build: a release APK of the commit that added `PhoneHome.jsx`.

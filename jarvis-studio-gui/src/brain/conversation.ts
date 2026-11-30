@@ -25,6 +25,16 @@ export function conversationObjective(messages: ChatMessage[]): string {
   return conversationObjective(earlier.slice(0, replyIndex)) || current;
 }
 
+/** A long argument (make_artifact's brief can carry pages of the conversation) is resent with
+ *  every later request: keep its start. */
+const clipArgs = (args: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(args).map(([k, v]) => [
+      k,
+      typeof v === "string" && v.length > 400 ? `${v.slice(0, 399)}…` : v,
+    ]),
+  );
+
 /** The calls behind an answer, to save with it: the last three, each result clipped. */
 export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
   const trace = results
@@ -32,7 +42,7 @@ export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
     .slice(-3)
     .map((r) => ({
       name: r.call!.name,
-      args: r.call!.args,
+      args: clipArgs(r.call!.args),
       ok: r.ok,
       summary: r.summary.length > 200 ? `${r.summary.slice(0, 199)}…` : r.summary,
     }));

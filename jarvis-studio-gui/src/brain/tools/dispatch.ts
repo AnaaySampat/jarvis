@@ -42,6 +42,7 @@ import type { HttpToolCtx } from "./http";
 import { runTvControl, tvEnv, type TvShell } from "../remote/tv";
 import { lookAtTv, runTvTask, type Sight } from "../remote/tvSight";
 import { chatOverLadder } from "../ask";
+import { makeArtifact } from "../artifacts";
 import { agentMessage, PC_AGENT, type AgentMessage } from "../agents";
 import type { AgentResult } from "../results";
 import { agentResult } from "../results";
@@ -237,6 +238,23 @@ async function dispatchInner(spec: ActionSpec, deps: DispatchDeps): Promise<Tool
       return http.makeQrCode(String(spec.text ?? ""));
     case "generate_image":
       return http.generateImage(String(spec.prompt ?? ""), httpCtx);
+    case "artifact":
+      return makeArtifact(
+        {
+          kind: String(spec.kind ?? ""),
+          title: String(spec.title ?? ""),
+          request: String(spec.request ?? ""),
+          language: String(spec.language ?? ""),
+          editId: String(spec.edit_id ?? ""),
+        },
+        async (messages) =>
+          (
+            await chatOverLadder(messages, [], deps.config, deps.onFallback, {
+              longWrite: true,
+              timeoutMs: 150_000,
+            })
+          ).text ?? "",
+      );
 
     // ── Location pin (drives weather / places / "near me" search) ──
     case "set_location":

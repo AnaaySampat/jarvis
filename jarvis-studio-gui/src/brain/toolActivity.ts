@@ -64,6 +64,7 @@ const TITLES: Record<string, string> = {
   forget_fact: "Forget information",
   generate_image: "Generate an image",
   make_qr_code: "Create a QR code",
+  make_artifact: "Make a page, document or code",
   take_screenshot: "Take a screenshot",
   customize_screen: "Customize JARVIS",
   control_interface: "Control JARVIS",
@@ -108,6 +109,7 @@ const NAMES: Record<string, string> = {
   forget: "forget_fact",
   screenshot: "take_screenshot",
   qr_code: "make_qr_code",
+  artifact: "make_artifact",
   screen: "customize_screen",
   ui: "control_interface",
 };

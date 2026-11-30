@@ -53,6 +53,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(is_enabled() -> IsEnabledResponse, "isEnabled");
     mobile_command!(health_status() -> HealthStatusResponse, "healthStatus");
     mobile_command!(health_export(payload: HealthExportRequest) -> ActionResponse, "healthExport");
+    mobile_command!(artifact_action(payload: ArtifactRequest) -> ActionResponse, "artifactAction");
     mobile_command!(observe() -> ObserveResponse, "observe");
     mobile_command!(tap(payload: TapRequest) -> ActionResponse, "tap");
     mobile_command!(tap_xy(payload: TapXyRequest) -> ActionResponse, "tapXy");

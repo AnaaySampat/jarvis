@@ -30,6 +30,10 @@ export interface NativeHealth {
 }
 export const readEcosystemHealth = () => phoneJson<NativeHealth>("health_status", {});
 export const exportDiagnostics = (diagnosticsJson: string) => phoneInvoke("health_export", { diagnosticsJson });
+/** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
+ *  any artifact shares as a file. `name`: the title over the page, or the file's name. */
+export const artifactAction = (action: "open" | "share", name: string, content: string) =>
+  phoneInvoke("artifact_action", { action, name, content });
 
 export interface TextToSpeech {
   speak(text: string): Promise<void>;

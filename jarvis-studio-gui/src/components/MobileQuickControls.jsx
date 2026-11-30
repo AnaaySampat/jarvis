@@ -21,6 +21,7 @@ export default function MobileQuickControls({
   onMemory,
   onSkills,
   onIdeas,
+  onArtifacts,
   unread,
   taskActive,
   cameraActive,
@@ -59,6 +60,7 @@ export default function MobileQuickControls({
     { label: "Memory", icon: "memory", run: onMemory },
     { label: "Skills", icon: "skills", run: onSkills },
     { label: "Ideas", detail: "Things you can ask", icon: "caps", run: onIdeas },
+    { label: "Artifacts", detail: "Pages, documents, code", icon: "note", run: onArtifacts },
     {
       label: "Activities",
       detail: "Read, steps & gestures",

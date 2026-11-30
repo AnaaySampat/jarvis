@@ -19,6 +19,8 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   debuggable and have backups off.
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
   English words, and untrusted text that can still reach a turn with the full tool set (M1).
+- Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app
+  (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -233,6 +235,30 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 re-checks each of up to five redirects, sends no cookies, and passes at most 6,000 characters
 to the model, labelled as the page's words. Its limits are in L1; page content is covered by
 M1.
+
+### Artifacts: model-written pages that run
+
+`make_artifact` pages are HTML and JavaScript written by a model, and the request behind
+them can carry injected text (M1), so they are treated as hostile code.
+
+- **Never in JARVIS's WebView, not even in a sandboxed iframe.** On Android, wry registers
+  every Tauri init script, the IPC invoke key included, with
+  `addDocumentStartJavaScript(…, "*")` and drops `for_main_frame_only`. `Ipc.postMessage`
+  also tags each call with the main frame's URL. So, reading the source (wry 0.54.4, Tauri
+  2.10.3), a frame of the app's WebView may be able to reach every phone command. Whether
+  `"*"` matches a sandboxed iframe's opaque origin wasn't tested. The app's CSP would block
+  the page's inline scripts anyway.
+- **`ArtifactViewer.kt` instead:** a separate plain `WebView` with no
+  `addJavascriptInterface`, no file or content access, and no permission grants. Its origin
+  is `https://artifact.jarvis.invalid`, so it can't read `tauri.localhost` storage. A
+  main-frame web link opens in the browser; any other scheme (`intent:`, `tel:`, an app's
+  own) is dropped. On the emulator (11-30) a probe page saw `window.ipc` and
+  `__TAURI_INTERNALS__` undefined, its own origin and only its own `localStorage` key, and a
+  `tel:` link did nothing.
+- **What stays open:** a page can use the network (the user chose this, for CDN libraries)
+  and can show anything, including a fake login form. It can't reach JARVIS, the phone's
+  data or other apps. Its `localStorage` is shared by every artifact page, since they all
+  have the one origin.
 
 ### Accessibility and diagnostics
 

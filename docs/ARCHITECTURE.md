@@ -309,6 +309,24 @@ history, bounded to 640 traces / 1.5M characters, 128 rows and 32 steps per row.
 a chat never runs anything. `toolMetrics.ts` summarizes instrumented turns; selection
 accuracy is scored only in labelled replay/live evals (`replay/evaluation.ts`).
 
+### Artifacts: pages, documents and code JARVIS makes
+
+`make_artifact` (group `create`) takes a brief: kind (`page`, `doc` or `code`), title,
+request, and `edit_id` to change an earlier one. `brain/artifacts.ts` then makes a second
+model call (`chatOverLadder` with `longWrite`: no 6s hedge, no slow-route mark, 150s
+timeout) that writes the whole thing. The content never rides in a tool call's JSON or in
+the replayed history; the receipt carries only the id (`(artifact <id>)`), which the model
+passes back as `edit_id` and a restored chat uses to rebuild its cards
+(`useChatActivity.artifactCards`). An edit hands the writer the current version and
+overwrites it in place: there is no version history.
+
+Artifacts live in IndexedDB (`jarvis-artifacts`), not localStorage, whose ~5 MB the chats
+already use. `components/Artifacts.jsx` draws the chat card, the full-screen view (a
+document is rendered by `formatting.documentBlocks` through React; code and a page's source
+are shown as text) and ☰ ▸ Artifacts. **A page never runs in JARVIS's WebView:** Run sends
+it to `artifact_action` → `ArtifactViewer.kt` (§5, docs/SECURITY.md). Share writes the file
+to the cache and opens Android's share sheet.
+
 ### Which requests see the conversation, and which tools
 
 The model gets the last 12 stored turns. An answer saved from a turn that ran tools keeps
@@ -526,7 +544,9 @@ missed.
 
 Two exceptions use events. Android Back (`hooks/useAndroidBack.js`, Tauri's own
 `onBackButtonPress`) has no invoke alternative and is registered only while Settings or a
-sheet is open. The updater's `app-update` listener is only a hint; the 3s poll in
+sheet is open. One listener serves every open panel and calls only the most recently
+opened one: Tauri calls every registered listener, so a listener per panel made Back on a
+sheet over the chat close the chat too. The updater's `app-update` listener is only a hint; the 3s poll in
 `useAppUpdate.js` is what is relied on.
 
 ### The wake word
@@ -566,6 +586,7 @@ command. Sensitivity (Settings → Voice, 0–100, saved natively by
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
+| `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), and shares any artifact as a file |
 
 `build.rs` `COMMANDS` is the full command list. Besides what the table covers it includes
 the single operator actions (`observe`, `tap`, `swipe`, `set_text`, …), which the brain no
