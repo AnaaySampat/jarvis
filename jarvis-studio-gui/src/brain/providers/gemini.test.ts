@@ -2,6 +2,18 @@ import { describe, it, expect } from "vitest";
 import { buildRequest } from "./gemini";
 import type { ChatMessage } from "../types";
 
+describe("gemini buildRequest — forced function calls", () => {
+  it("sets mode ANY only when asked and tools are offered", () => {
+    const tools = [{ name: "reply", description: "answer" }];
+    const user: ChatMessage[] = [{ role: "user", content: "hi" }];
+    expect(buildRequest(user, tools, undefined, true)).toMatchObject({
+      toolConfig: { functionCallingConfig: { mode: "ANY" } },
+    });
+    expect(buildRequest(user, tools)).not.toHaveProperty("toolConfig");
+    expect(buildRequest(user, [], undefined, true)).not.toHaveProperty("toolConfig");
+  });
+});
+
 describe("gemini buildRequest — multi-tool-call turns", () => {
   it("merges consecutive tool-result messages into ONE turn with matching functionResponse parts", () => {
     // Reproduces the live Vertex 400 ("number of function response parts is

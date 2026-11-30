@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./types";
+import type { ChatMessage, ToolDeclaration, ToolResult, ToolTrace } from "./types";
 
 const SETUP_ACK =
   /^(?:done|enabled|fixed|it(?:['’]s| is) (?:on|enabled|done)|(?:the )?(?:accessibility|permission|access)(?: is)? (?:done|enabled|on)|i (?:have )?enabled (?:accessibility|permission|access))[.!\s]*$/i;
@@ -23,4 +23,46 @@ export function conversationObjective(messages: ChatMessage[]): string {
   const reply = earlier[replyIndex].content;
   if (!SETUP.test(reply) || !NOT_STARTED.test(reply) || UNCERTAIN.test(reply)) return current;
   return conversationObjective(earlier.slice(0, replyIndex)) || current;
+}
+
+/** The calls behind an answer, to save with it: the last three, each result clipped. */
+export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
+  const trace = results
+    .filter((r) => r.call)
+    .slice(-3)
+    .map((r) => ({
+      name: r.call!.name,
+      args: r.call!.args,
+      ok: r.ok,
+      summary: r.summary.length > 200 ? `${r.summary.slice(0, 199)}…` : r.summary,
+    }));
+  return trace.length ? trace : undefined;
+}
+
+/**
+ * History as the model must see it: an answer that came from a tool follows that call
+ * and its result. Saved as text alone, "torch off" → "Flashlight off." read as a plain
+ * answer, and the model copied it with no call (live 2026-11-29, torch left on). Only
+ * calls to tools offered this turn are replayed; earlier turns' calls carry no thought
+ * signature, which Gemini checks only within the current turn.
+ */
+export function withToolTrace(history: ChatMessage[], offered: ToolDeclaration[]): ChatMessage[] {
+  const names = new Set(offered.map((t) => t.name));
+  return history.flatMap((message, i): ChatMessage[] => {
+    const { trace, ...plain } = message;
+    const replayed =
+      message.role === "assistant" ? (trace ?? []).filter((t) => names.has(t.name)) : [];
+    if (!replayed.length) return [plain];
+    const calls = replayed.map((t, j) => ({ id: `h${i}_${j}`, name: t.name, args: t.args }));
+    return [
+      { role: "assistant", content: "", toolCalls: calls },
+      ...replayed.map((t, j) => ({
+        role: "tool" as const,
+        toolCallId: calls[j]!.id,
+        toolName: t.name,
+        content: JSON.stringify({ ok: t.ok, summary: t.summary }),
+      })),
+      plain,
+    ];
+  });
 }

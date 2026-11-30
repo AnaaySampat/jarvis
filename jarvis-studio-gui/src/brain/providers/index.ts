@@ -15,6 +15,9 @@ export interface LLMReply {
   text: string;
   /** Tool calls the model requested this turn (empty when it just answered). */
   toolCalls: ToolCall[];
+  /** Answered through `reply` (loop.ts): the model's own label for whether its text says
+   *  something was done. Absent on a free-text answer. */
+  saysDone?: boolean;
 }
 
 export interface LLMProvider {
@@ -56,6 +59,9 @@ export interface ChatOpts {
   keyIndex?: number;
   /** Abort the HTTP call after this long (default: resilientFetch's 30s). */
   timeoutMs?: number;
+  /** Require a function call (Gemini mode ANY, OpenAI-style tool_choice "required") where
+   *  the provider documents it; elsewhere the call stays on auto. */
+  forceTool?: boolean;
 }
 
 import { GeminiProvider } from "./gemini";

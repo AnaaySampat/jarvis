@@ -427,6 +427,7 @@ export class PersistentStore implements MemoryStore {
       ...turn,
       content: clip(message.content),
       ...(message.display ? { display: message.display } : {}),
+      ...(message.trace ? { trace: message.trace } : {}),
       uiPending: false,
     });
     const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);

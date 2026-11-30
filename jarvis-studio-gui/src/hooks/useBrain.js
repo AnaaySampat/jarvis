@@ -56,7 +56,8 @@ import { RemoteScreen } from "../brain/remote/webrtcScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { authenticate, checkStatus } from "@tauri-apps/plugin-biometric";
 import { webSpeechTTS } from "../brain/platform/webspeech";
-import { MicRecorder, isNoiseTranscript, transcribe } from "../brain/platform/stt";
+import { END_SILENCE_MS, MicRecorder, isNoiseTranscript, transcribe } from "../brain/platform/stt";
+import { timingLine } from "../brain/turnTiming";
 import {
   normalizeWakeSensitivity,
   setWakeSensitivity,
@@ -1586,10 +1587,16 @@ export function useBrain() {
   // routine run sends its steps but reads "Run bedtime". It's saved with the turn.
   // `photo` is a JPEG data URL the user attached (see sendUpload). `action` is an already
   // decided tool call (a shared link): it goes to dispatch with no model turn.
+  // The last few requests' timings (brain/turnTiming.ts), shown in the Tasks sheet.
+  const [turnTimings, setTurnTimings] = useState([]);
+  const voiceMarksRef = useRef(null);
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, action) => {
       const t = (text || "").trim();
+      const voice = voiceMarksRef.current;
+      voiceMarksRef.current = null;
       if (!t || busyRef.current || !brainRef.current) return;
+      const sentAt = Date.now();
       phoneTaskStopRef.current = false;
       userInteractedRef.current = true;
       busyRef.current = true;
@@ -1609,15 +1616,31 @@ export function useBrain() {
             display,
             photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
             storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
-            chat.request,
+            voice ? { ...chat.request, spoken: true } : chat.request,
           );
         await chat.finish(spoken);
       } catch (err) {
         spoken = publicChatError(err);
         await chat.finish(spoken);
       }
+      const answeredAt = Date.now();
+      const speaks = !mutedRef.current && Boolean(spoken);
       try {
-        if (!mutedRef.current && spoken) {
+        // The request's own journal run carries its model/tool/review split.
+        const run = new WorkflowJournal()
+          .list()
+          .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
+          .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
+        const line = timingLine(
+          { ...voice, text: t, sentAt, answeredAt, speakingAt: speaks ? Date.now() : undefined },
+          run?.metrics,
+        );
+        setTurnTimings((prev) => [...prev, line].slice(-8));
+      } catch {
+        /* Timing is diagnostics only. */
+      }
+      try {
+        if (speaks) {
           setStatus("speaking");
           await webSpeechTTS.speak(spoken);
         }
@@ -2382,6 +2405,7 @@ export function useBrain() {
   const finishListen = useCallback(
     async ({ auto } = {}) => {
       if (!listeningRef.current || !micRef.current) return;
+      const heardAt = Date.now();
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
       setStatus("thinking");
@@ -2402,6 +2426,11 @@ export function useBrain() {
         });
         // An auto-send may have heard nothing: don't send what Whisper invents for silence.
         if (text && !(auto && isNoiseTranscript(text))) {
+          voiceMarksRef.current = {
+            heardAt,
+            transcribedAt: Date.now(),
+            silenceMs: auto ? END_SILENCE_MS : 0,
+          };
           await sendMessage(text); // appends the user bubble + asks the brain
         } else {
           setStatus("idle");
@@ -2847,6 +2876,7 @@ export function useBrain() {
     overlay: { enabled: false, mode: "except", apps: [] },
     agentTasks,
     taskCenterTasks: [...agentTasks, ...visibleWorkflowTasks],
+    turnTimings,
     taskCenterActive,
 
     // A consequential (R2/R3) phone action waiting on the user's decision, and the

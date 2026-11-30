@@ -10,7 +10,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LLMReply } from "../providers";
-import type { ToolDeclaration, ToolResult } from "../types";
+import type { ChatMessage, ToolDeclaration, ToolResult } from "../types";
 import fixtures from "./fixtures.json";
 
 const replies: LLMReply[] = [];
@@ -32,7 +32,7 @@ vi.mock("../tools/dispatch", () => ({
 
 import { runTurn } from "../loop";
 import type { DispatchDeps } from "../tools/dispatch";
-import { groupsFor, LOAD_TOOLS, toolPalette, turnPalette } from "../tools/registry";
+import { groupsFor, LOAD_TOOLS, REPLY, toolPalette, turnPalette } from "../tools/registry";
 import { scoreSelection, selectionReport, type SelectionScore } from "./evaluation";
 const selectionScores: SelectionScore[] = [];
 afterAll(() => {
@@ -47,7 +47,7 @@ export interface Fixture {
   source: string;
   context: { pcPaired?: boolean; tvPaired?: boolean };
   /** Earlier turns of the conversation, when the request leans on them ("resume"). */
-  history?: Array<{ role: "user" | "assistant"; content: string }>;
+  history?: ChatMessage[];
   user: string;
   model: Array<{
     text?: string;
@@ -91,7 +91,7 @@ describe("replayed model turns", () => {
             turnPalette(full, groupsFor(f.user)),
           ),
         );
-      const names = new Set([...full.map((t) => t.name), LOAD_TOOLS]);
+      const names = new Set([...full.map((t) => t.name), LOAD_TOOLS, REPLY]);
       for (const step of f.model) {
         for (const c of step.toolCalls ?? [])
           expect(names, `${c.name} no longer exists`).toContain(c.name);

@@ -14,8 +14,8 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**JS checks, run 2026-11-29:** `npm test` 1040 passed, 9 skipped (live-model tests); typecheck, lint and web build
-clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**JS checks, run 2026-11-30:** `npm test` 1075 passed, 11 skipped (live-model tests); typecheck and lint clean
+(web build last run 2026-11-29). **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -68,6 +68,10 @@ press on a Netflix show page that doesn't autoplay.
   continuation from Tasks, uncertain-outcome handling (11-07/08).
 - Follow-ups to picked agents see the visible conversation, and "Done" after a setup step resumes the original request
   (11-08). On device, `@phone` recall passed; the first "Done" test failed, and the fix for it was not re-tested.
+- Every round forces a function call, with a `reply` tool for answers; saved answers replay their tool calls
+  (`trace`); a one-step action the user named ends on its receipt with no second model call; per-request timings
+  under Tasks ▸ Tool performance (11-29). An early phone run of repeated torch/DND requests checked against Android
+  got 8/8 right (1/8 before); no full device pass yet.
 - The multi-day bench ladder has not been watched through a real quota exhaustion. The search-grounded Re-rank estimate
   has never succeeded on a phone.
 
@@ -78,6 +82,7 @@ press on a Netflix show page that doesn't autoplay.
 - Semantic memory needs a Vertex credential.
 - Recording is not implemented; opening a saved local file is refused (HTTP/HTTPS only).
 - Weak fallback models can still invent phone facts; guards narrow this, they do not remove it.
+- A plain question once took 26 s and 6 model calls with forced function calls on (11-29); cause not found yet.
 
 ## Voice
 

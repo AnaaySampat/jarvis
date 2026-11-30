@@ -36,6 +36,8 @@ function pickRecordMime(): string {
 const TICK_MS = 100;
 const SILENT_TICKS = 14; // 1.4 s of quiet after speech
 const NO_SPEECH_TICKS = 80; // 8 s with nothing that stands out
+/** How long auto-send waits after the speaker stops (for the per-request timings). */
+export const END_SILENCE_MS = SILENT_TICKS * TICK_MS;
 
 /**
  * Has the speaker finished? `levels` is the RMS of each tick since the mic opened. The

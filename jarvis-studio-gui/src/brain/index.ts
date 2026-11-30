@@ -50,7 +50,7 @@ import { reviewCompletion } from "./completion";
 import { taskGuidanceFor } from "./taskGuidance";
 import { skillPromptFor } from "./skillStore";
 import { activityToolName, toolActivity, reconcileToolActivity } from "./toolActivity";
-import { conversationObjective } from "./conversation";
+import { conversationObjective, traceOf, withToolTrace } from "./conversation";
 
 /** Past turns sent with each chat request (storage keeps more). */
 const SENT_HISTORY_TURNS = 12;
@@ -88,6 +88,8 @@ export interface ChatRequestContext {
   parentId?: string;
   onToolActivity?: DispatchDeps["onToolActivity"];
   onDispatched?: DispatchDeps["onDispatched"];
+  /** Said aloud (mic, wake word, assistant sheet): the reply is heard, so it stays short. */
+  spoken?: boolean;
 }
 
 /** Shapes one turn: limits it (askFromPc) or focuses it (a picked agent, agents.ts). */
@@ -377,7 +379,11 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       if (!validateToolCall(direct, available)) {
         const result = await standalone(toSpec(direct.name, direct.args), deps, text, direct.name);
         await rememberTurn({ role: "user", content: text, display }, request);
-        await rememberTurn({ role: "assistant", content: result.summary }, request);
+        result.call = { name: direct.name, args: direct.args ?? {} };
+        await rememberTurn(
+          { role: "assistant", content: result.summary, trace: traceOf([result]) },
+          request,
+        );
         return { reply: result.summary, toolResults: [result], status: result.result?.status };
       }
     }
@@ -401,7 +407,11 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     if (!scope && !images?.length && isDirectNotificationRequest(text)) {
       const notices = await standalone({ type: "notifications" }, deps, text);
       await rememberTurn({ role: "user", content: text, display }, request);
-      await rememberTurn({ role: "assistant", content: notices.summary }, request);
+      notices.call = { name: "read_notifications", args: {} };
+      await rememberTurn(
+        { role: "assistant", content: notices.summary, trace: traceOf([notices]) },
+        request,
+      );
       return { reply: notices.summary, toolResults: [notices], status: notices.result?.status };
     }
 
@@ -411,7 +421,11 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     if (!scope && !images?.length && isDirectWeatherRequest(text)) {
       const weather = await standalone({ type: "weather" }, deps, text);
       await rememberTurn({ role: "user", content: text, display }, request);
-      await rememberTurn({ role: "assistant", content: weather.summary }, request);
+      weather.call = { name: "get_weather", args: {} };
+      await rememberTurn(
+        { role: "assistant", content: weather.summary, trace: traceOf([weather]) },
+        request,
+      );
       return { reply: weather.summary, toolResults: [weather], status: weather.result?.status };
     }
 
@@ -425,6 +439,12 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       return { reply: image.summary, toolResults: [image], status: image.result?.status };
     }
 
+    // With a Vertex key, recall is an embedding round trip: start it now, alongside the
+    // tool-availability and history reads, not after them.
+    const factsP = scope
+      ? Promise.resolve([] as string[])
+      : memory.facts(text, config.vertexServiceAccountJson);
+    factsP.catch(() => {}); // awaited below; this only stops an early throw leaving it unhandled
     const fullTools = toolPalette(config, {
       pcPaired: deps.remote != null,
       tvPaired: deps.tv != null,
@@ -454,13 +474,14 @@ export function createBrain(opts: BrainOptions = {}): Brain {
         ...(scope?.groups ?? []),
       ]),
     );
-    const facts = scope ? [] : await memory.facts(text, config.vertexServiceAccountJson);
+    const facts = await factsP;
     const messages: ChatMessage[] = [
       {
         role: "system",
         content:
           buildSystemPrompt(config, facts, deps.remote != null, deps.tv != null, !!scope) +
           (history.length ? CONVERSATION_CONTEXT : "") +
+          (request?.spoken && !config.conversationMode ? SPOKEN_REQUEST : "") +
           (objective !== text
             ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`
             : "") +
@@ -475,7 +496,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
               })}`
             : ""),
       },
-      ...history,
+      ...withToolTrace(history, tools),
       ...(scope?.resumeRun
         ? [
             {
@@ -519,7 +540,10 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       },
       request,
     );
-    await rememberTurn({ role: "assistant", content: reply, ...external }, request);
+    await rememberTurn(
+      { role: "assistant", content: reply, trace: traceOf(toolResults), ...external },
+      request,
+    );
     return { reply, toolResults, status };
   }
 
@@ -623,6 +647,11 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     },
   };
 }
+
+// A spoken question got a minute-long spoken essay with bullet lists (live 2026-11-29).
+const SPOKEN_REQUEST =
+  "\n\nSPOKEN REQUEST\nThe user said this aloud and will hear your reply. Keep it to one or two natural " +
+  "sentences unless they ask for detail; no lists, tables or headings.";
 
 const CONVERSATION_CONTEXT =
   "\n\nCONVERSATION CONTEXT\nThis is the same ongoing chat, including when the user picks another local agent. " +

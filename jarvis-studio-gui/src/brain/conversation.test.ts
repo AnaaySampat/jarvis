@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "./types";
-import { conversationObjective } from "./conversation";
+import { conversationObjective, traceOf, withToolTrace } from "./conversation";
 
 const objective = "Open Settings and freshly read both IMEI numbers from the phone screen";
 const blocked =
@@ -52,5 +52,62 @@ describe("conversation objective", () => {
         { role: "user", content: "Done" },
       ]),
     ).toBe(objective);
+  });
+});
+
+describe("withToolTrace", () => {
+  const offered = [{ name: "device_control", description: "" }];
+  const history: ChatMessage[] = [
+    { role: "user", content: "I need the torch on" },
+    {
+      role: "assistant",
+      content: "Flashlight on.",
+      trace: [
+        {
+          name: "device_control",
+          args: { action: "flashlight_on" },
+          ok: true,
+          summary: "Flashlight on.",
+        },
+      ],
+    },
+  ];
+
+  it("replays a tool-backed answer as the call, its result, then the answer", () => {
+    expect(withToolTrace(history, offered)).toEqual([
+      { role: "user", content: "I need the torch on" },
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: "h1_0", name: "device_control", args: { action: "flashlight_on" } }],
+      },
+      {
+        role: "tool",
+        toolCallId: "h1_0",
+        toolName: "device_control",
+        content: JSON.stringify({ ok: true, summary: "Flashlight on." }),
+      },
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
+  it("leaves out calls to tools this turn doesn't offer, and the trace field itself", () => {
+    expect(withToolTrace(history, [])).toEqual([
+      { role: "user", content: "I need the torch on" },
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
+  it("keeps the last three calls with short results", () => {
+    const long = "x".repeat(500);
+    const results = [1, 2, 3, 4].map((n) => ({
+      ok: true,
+      summary: n === 4 ? long : `r${n}`,
+      call: { name: "get_time", args: { n } },
+    }));
+    const trace = traceOf([...results, { ok: true, summary: "no call" }])!;
+    expect(trace.map((t) => t.args.n)).toEqual([2, 3, 4]);
+    expect(trace[2]!.summary.length).toBe(200);
+    expect(traceOf([{ ok: true, summary: "no call" }])).toBeUndefined();
   });
 });

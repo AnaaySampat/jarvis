@@ -100,8 +100,11 @@ export function directCommand(
     .replace(/’/g, "'")
     .replace(/^(?:hey )?jarvis[,.:!]? +/i, "")
     .replace(/^please,? /i, "")
+    // "Can you …?" is the same request asked politely; a bare "…?" stays a question.
+    .replace(/^(?:can|could|would|will) you (?:please )?(.+?)\??$/i, "$1")
     .replace(/[.!]$/, "")
-    .replace(/,? please$/i, "");
+    .replace(/,? please$/i, "")
+    .replace(/ for me$/i, "");
   const input = said.toLowerCase();
   const volume = input.match(
     /^(?:set|change) (?:the |my )?(?:media )?volume to (\d{1,3})(?:%| percent)?$/,

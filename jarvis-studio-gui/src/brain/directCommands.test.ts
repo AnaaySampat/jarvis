@@ -31,6 +31,9 @@ describe("unambiguous direct commands", () => {
     ["what’s today’s date", "get_day", {}],
     ["Call Mum.", "call_contact", { to: "Mum", app: "phone" }],
     ["call my mom on WhatsApp", "call_contact", { to: "mom", app: "whatsapp" }],
+    ["please switch on the torch for me", "device_control", { action: "flashlight_on" }],
+    ["Can you turn off the torch for me please?", "device_control", { action: "flashlight_off" }],
+    ["could you call Mum?", "call_contact", { to: "Mum", app: "phone" }],
   ])("parses %s", (input, name, args) =>
     expect(directCommand(input as string)).toMatchObject({ name, args }),
   );
@@ -77,6 +80,9 @@ describe("unambiguous direct commands", () => {
     "phone settings",
     "call of duty",
     "ring the bell",
+    "can you call me later?",
+    "could you tell me what time it is in Tokyo?",
+    "can you turn on the flashlight in 5 minutes?",
   ])("leaves ambiguous or compound input to the model: %s", (input) =>
     expect(directCommand(input)).toBeUndefined(),
   );

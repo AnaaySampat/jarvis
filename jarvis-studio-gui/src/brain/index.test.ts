@@ -598,6 +598,57 @@ describe("ask with a picked agent (agents.ts)", () => {
     },
   );
 
+  it("saves the calls behind an answer and shows them to the model on the next turn", async () => {
+    const memory = new PersistentStore();
+    const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+    runTurn.mockClear();
+    runTurn.mockResolvedValueOnce({
+      status: "succeeded",
+      reply: "Flashlight on.",
+      toolResults: [
+        {
+          ok: true,
+          summary: "Flashlight on.",
+          call: { name: "device_control", args: { action: "flashlight_on" } },
+        },
+      ],
+      calledTools: ["device_control"],
+    });
+    // The chat UI saves both rows first (useChatActivity), then the brain fills the reply in.
+    const ask = async (text: string, n: number) => {
+      await memory.beginChatTurn(
+        { role: "user", content: text, uiId: `u${n}` },
+        { role: "assistant", content: "", uiId: `r${n}`, uiPending: true },
+      );
+      await brain.ask(text, undefined, undefined, "auto", { userId: `u${n}`, replyId: `r${n}` });
+    };
+    await ask("I need the torch on", 1);
+    await ask("I need the torch off now", 2);
+    const sent = runTurn.mock.calls[1]![0];
+    const call = sent.findIndex((m) => m.toolCalls?.[0]?.name === "device_control");
+    expect(call).toBeGreaterThan(0);
+    expect(sent[call + 1]).toMatchObject({ role: "tool", toolName: "device_control" });
+    expect(sent[call + 2]).toEqual({ role: "assistant", content: "Flashlight on." });
+    expect(JSON.stringify(sent)).not.toContain('"trace"');
+  });
+
+  it("asks for a short reply only when the request was said aloud", async () => {
+    const memory = new PersistentStore();
+    const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+    runTurn.mockClear();
+    await brain.ask("Why is the sky blue?", undefined, undefined, "auto", {
+      userId: "u1",
+      replyId: "r1",
+      spoken: true,
+    });
+    await brain.ask("Why is the sky blue?", undefined, undefined, "auto", {
+      userId: "u2",
+      replyId: "r2",
+    });
+    expect(runTurn.mock.calls[0]![0][0].content).toContain("SPOKEN REQUEST");
+    expect(runTurn.mock.calls[1]![0][0].content).not.toContain("SPOKEN REQUEST");
+  });
+
   it("keeps earlier replies when continuing with a different local agent after recreation", async () => {
     const memory = new PersistentStore();
     runTurn.mockClear();

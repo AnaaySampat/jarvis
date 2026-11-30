@@ -70,7 +70,9 @@ export class GeminiProvider implements LLMProvider {
   ): Promise<LLMReply> {
     const keyIndex = opts?.keyIndex ?? 0;
     const t = await this.target(opts?.model ?? this.cfg.model, keyIndex);
-    const body = JSON.stringify(buildRequest(messages, tools, genConfig(t.model, opts)));
+    const body = JSON.stringify(
+      buildRequest(messages, tools, genConfig(t.model, opts), opts?.forceTool),
+    );
     const res = await platformFetch(opts?.timeoutMs)(t.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...t.headers },
@@ -181,6 +183,7 @@ export function buildRequest(
   messages: ChatMessage[],
   tools: ToolDeclaration[],
   generationConfig?: Record<string, unknown>,
+  forceTool?: boolean,
 ) {
   const systemParts: string[] = [];
   const contents: Array<{ role: string; parts: unknown[] }> = [];
@@ -256,6 +259,10 @@ export function buildRequest(
       ? { systemInstruction: { parts: [{ text: systemParts.join("\n\n") }] } }
       : {}),
     ...(tools.length ? { tools: [{ functionDeclarations: toGeminiTools(tools) }] } : {}),
+    // "Model is constrained to always predicting a function call" (ToolConfig, mode ANY).
+    ...(forceTool && tools.length
+      ? { toolConfig: { functionCallingConfig: { mode: "ANY" } } }
+      : {}),
     ...(generationConfig ? { generationConfig } : {}),
   };
 }

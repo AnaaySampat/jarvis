@@ -23,6 +23,10 @@ export interface ToolMetrics {
   direct_turns?: number;
   recovery_checks?: number;
   resumes?: number;
+  /** Silent recheck rounds (a claim, a repeated earlier result, an unread phone fact). */
+  rechecks?: number;
+  /** Forced calls that came back empty and were asked again unforced. */
+  empty_retries?: number;
 }
 export type Counter = Exclude<
   keyof ToolMetrics,
@@ -61,6 +65,8 @@ export function newMetrics(): ToolMetrics {
     direct_turns: 0,
     recovery_checks: 0,
     resumes: 0,
+    rechecks: 0,
+    empty_retries: 0,
   };
 }
 
@@ -81,6 +87,8 @@ export const DIAGNOSTIC_METRICS = [
   "direct_turns",
   "recovery_checks",
   "resumes",
+  "rechecks",
+  "empty_retries",
 ] as const;
 
 export function toolPerformance(

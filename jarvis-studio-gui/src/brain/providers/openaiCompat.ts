@@ -27,6 +27,10 @@ export interface CompatPreset {
   maxTokensField: "max_completion_tokens" | "max_tokens";
   /** Groq accepts `reasoning_effort` on gpt-oss/qwen; elsewhere it is left out. */
   reasoningEffort?: boolean;
+  /** The documented tool_choice that requires a call (ChatOpts.forceTool). Checked
+   *  2026-11-29: Groq and OpenRouter "required", Mistral "any"; NVIDIA NIM documents
+   *  none, so it stays on auto. */
+  forceChoice?: "required" | "any";
 }
 
 export const OPENAI_COMPAT = {
@@ -36,18 +40,21 @@ export const OPENAI_COMPAT = {
     modelsUrl: "https://api.groq.com/openai/v1/models",
     maxTokensField: "max_completion_tokens",
     reasoningEffort: true,
+    forceChoice: "required",
   },
   openrouter: {
     label: "OpenRouter",
     chatUrl: "https://openrouter.ai/api/v1/chat/completions",
     modelsUrl: "https://openrouter.ai/api/v1/models",
     maxTokensField: "max_tokens",
+    forceChoice: "required",
   },
   mistral: {
     label: "Mistral",
     chatUrl: "https://api.mistral.ai/v1/chat/completions",
     modelsUrl: "https://api.mistral.ai/v1/models",
     maxTokensField: "max_tokens",
+    forceChoice: "any",
   },
   nvidia: {
     label: "NVIDIA NIM",
@@ -120,7 +127,12 @@ export class OpenAICompatProvider implements LLMProvider {
     const body = {
       model,
       messages: toOpenAIMessages(messages),
-      ...(tools.length ? { tools: toOpenAITools(tools), tool_choice: "auto" as const } : {}),
+      ...(tools.length
+        ? {
+            tools: toOpenAITools(tools),
+            tool_choice: (opts?.forceTool && this.preset.forceChoice) || "auto",
+          }
+        : {}),
       // Cap generation for mechanical callers. Turn reasoning down too, but ONLY
       // where the field is accepted — a plain llama 400s on an unknown param.
       ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),

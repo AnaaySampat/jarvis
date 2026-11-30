@@ -112,6 +112,8 @@ export interface AskOpts {
   signal?: AbortSignal;
   timeoutMs?: number;
   onRouteEvent?: (event: RouteEvent) => void;
+  /** Passed to every route as ChatOpts.forceTool. */
+  forceTool?: boolean;
 }
 
 /**

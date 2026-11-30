@@ -1,8 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 
 let body: unknown = null;
+let sent: Record<string, unknown> = {};
 vi.mock("../tools/httpClient", () => ({
-  platformFetch: () => async () => new Response(JSON.stringify(body), { status: 200 }),
+  platformFetch: () => async (_url: string, init: { body: string }) => {
+    sent = JSON.parse(init.body) as Record<string, unknown>;
+    return new Response(JSON.stringify(body), { status: 200 });
+  },
 }));
 
 import { OpenAICompatProvider } from "./openaiCompat";
@@ -46,6 +50,25 @@ describe("OpenAICompatProvider — empty replies", () => {
     const err = await ask().catch((e) => e);
     expect(err).toBeInstanceOf(ProviderError);
     expect(isRetryable(err)).toBe(true);
+  });
+
+  it("requires a tool call only where the provider documents how (tool_choice)", async () => {
+    body = { choices: [{ message: { role: "assistant", content: "ok" } }] };
+    const tools = [{ name: "reply", description: "answer" }];
+    const keys = { groq: ["k"], mistral: ["k"], nvidia: ["k"], openrouter: ["k"] };
+    const choice = async (id: "groq" | "mistral" | "nvidia" | "openrouter", forceTool: boolean) => {
+      await new OpenAICompatProvider({ keys } as unknown as BrainConfig, id).chat(
+        [{ role: "user", content: "hi" }],
+        tools,
+        { model: "m", forceTool },
+      );
+      return sent.tool_choice;
+    };
+    expect(await choice("groq", true)).toBe("required");
+    expect(await choice("openrouter", true)).toBe("required");
+    expect(await choice("mistral", true)).toBe("any");
+    expect(await choice("nvidia", true)).toBe("auto");
+    expect(await choice("groq", false)).toBe("auto");
   });
 
   it("still returns a real answer", async () => {

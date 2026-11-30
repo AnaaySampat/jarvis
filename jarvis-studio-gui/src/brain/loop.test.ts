@@ -4,11 +4,19 @@ import type { LLMReply } from "./providers";
 const replies: LLMReply[] = [];
 const seen: string[][] = [];
 const seenTools: string[][] = [];
+const seenForce: Array<boolean | undefined> = [];
 let onReply: (() => void) | undefined;
 vi.mock("./ask", () => ({
-  chatOverLadder: async (convo: Array<{ content: string }>, tools?: Array<{ name: string }>) => {
+  chatOverLadder: async (
+    convo: Array<{ content: string }>,
+    tools?: Array<{ name: string }>,
+    _cfg?: unknown,
+    _onFallback?: unknown,
+    opts?: { forceTool?: boolean },
+  ) => {
     seen.push(convo.map((m) => m.content));
     seenTools.push((tools ?? []).map((t) => t.name));
+    seenForce.push(opts?.forceTool);
     onReply?.();
     return replies.shift() ?? { text: "(script exhausted)", toolCalls: [] };
   },
@@ -40,11 +48,13 @@ import {
   answeredPhoneWithoutLooking,
   answeredTvWithoutLooking,
   claimedWithoutActing,
+  pastResults,
+  restatesPastResult,
   runTurn,
 } from "./loop";
 import type { DispatchDeps } from "./tools/dispatch";
 import { toolPalette, turnPalette } from "./tools/registry";
-import type { ToolResult } from "./types";
+import type { ChatMessage, ToolResult } from "./types";
 import { WorkflowJournal } from "./workflow";
 
 const full = toolPalette(
@@ -65,6 +75,7 @@ beforeEach(() => {
   replies.length = 0;
   seen.length = 0;
   seenTools.length = 0;
+  seenForce.length = 0;
   dispatched.length = 0;
   operationIds.length = 0;
   results.length = 0;
@@ -389,7 +400,8 @@ describe("validated and deduplicated execution", () => {
       },
       answer,
     );
-    await ask("Set an alarm at seven");
+    // Compound, so the first verified alarm doesn't end the turn on its receipt.
+    await ask("Set an alarm at seven and then check the time");
     expect(dispatched).toEqual(["clock", "time"]);
   });
 
@@ -644,29 +656,166 @@ describe("runTurn — STOP", () => {
   });
 });
 
+describe("forced function calls (act or reply)", () => {
+  it("forces a call every round and reads a lone reply as the answer", async () => {
+    replies.push({ text: "", toolCalls: [{ id: "r", name: "reply", args: { text: "Tokyo." } }] });
+    const out = await ask("what is the capital of Japan");
+    expect(seenForce).toEqual([true]);
+    expect(seenTools[0]).toContain("reply");
+    expect(dispatched).toEqual([]);
+    expect(out.reply).toBe("Tokyo.");
+  });
+
+  it("never shows a reply written alongside an action; the receipt answers", async () => {
+    results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
+    replies.push({
+      text: "",
+      toolCalls: [
+        { id: "r", name: "reply", args: { text: "Done, the torch is off." } },
+        { id: "d", name: "device_control", args: { action: "flashlight_off" } },
+      ],
+    });
+    const out = await ask("turn the torch off please, it's too bright");
+    expect(dispatched).toEqual(["device"]);
+    expect(out.reply).toBe("Flashlight off.");
+  });
+
+  it("answers the early reply too, so every call has its response", async () => {
+    results.push({ ok: true, summary: "Timer started." });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          { id: "t", name: "set_timer", args: { seconds: 300 } },
+          { id: "r", name: "reply", args: { text: "Started!" } },
+        ],
+      },
+      { text: "", toolCalls: [{ id: "r2", name: "reply", args: { text: "Timer's running." } }] },
+    );
+    const out = await ask("Set a timer for five minutes and then turn on do not disturb");
+    expect(seen[1]!.slice(-2)).toEqual([
+      expect.stringContaining("Timer started."),
+      expect.stringContaining("Not shown to the user"),
+    ]);
+    expect(out.reply).not.toContain("Started!");
+  });
+
+  it("asks once more unforced when a forced call comes back empty", async () => {
+    replies.push({ text: "", toolCalls: [] }, { text: "Hello.", toolCalls: [] });
+    const out = await ask("hi there");
+    expect(seenForce).toEqual([true, undefined]);
+    expect(out.reply).toBe("Hello.");
+  });
+});
+
 describe("workflow handover and completion", () => {
   it.each([
     { ok: true, summary: "Timer started.", status: "succeeded" },
     { ok: false, summary: "Permission denied.", error: "approval_denied", status: "blocked" },
     { ok: false, summary: "Timer could not be started.", status: "failed" },
-  ])("reviews a single successful tool against the objective ($status)", async (receipt) => {
-    results.push(receipt);
+  ])(
+    "ends a single one-step action on its own receipt, with no review ($status)",
+    async (receipt) => {
+      results.push(receipt);
+      replies.push(
+        { text: "", toolCalls: [{ id: "t", name: "set_timer", args: { seconds: 300 } }] },
+        { text: "Timer started.", toolCalls: [] },
+      );
+      const verifyCompletion = vi.fn(async () => ({
+        status: "succeeded" as const,
+        completed: ["Timer requested"],
+        remaining: [],
+      }));
+      const out = await runTurn([{ role: "user", content: "Set a timer for five minutes" }], full, {
+        ...deps,
+        verifyCompletion,
+      });
+      // Verified success: the receipt is the answer (one model call). Failures were never reviewed.
+      expect(verifyCompletion).not.toHaveBeenCalled();
+      expect(seen).toHaveLength(receipt.ok ? 1 : 2);
+      expect(out.status).toBe(receipt.status);
+      expect(out.reply).toBe(receipt.summary);
+    },
+  );
+
+  it("reviews a single action the request didn't name (live: asked DND, torch went off)", async () => {
+    results.push({ ok: true, summary: "Flashlight off." });
     replies.push(
-      { text: "", toolCalls: [{ id: "t", name: "set_timer", args: { seconds: 300 } }] },
-      { text: "Timer started.", toolCalls: [] },
+      {
+        text: "",
+        toolCalls: [{ id: "d", name: "device_control", args: { action: "flashlight_off" } }],
+      },
+      { text: "Done.", toolCalls: [] },
     );
     const verifyCompletion = vi.fn(async () => ({
-      status: "succeeded" as const,
-      completed: ["Timer requested"],
-      remaining: [],
+      status: "partial" as const,
+      completed: ["Flashlight off."],
+      remaining: ["turn do not disturb off"],
     }));
-    const out = await runTurn([{ role: "user", content: "Set a timer for five minutes" }], full, {
-      ...deps,
-      verifyCompletion,
-    });
-    expect(verifyCompletion).toHaveBeenCalledTimes(receipt.ok ? 1 : 0);
-    expect(out.status).toBe(receipt.status);
-    expect(out.reply).toBe(receipt.summary);
+    const out = await runTurn(
+      [{ role: "user", content: "please turn do not disturb off again" }],
+      full,
+      {
+        ...deps,
+        verifyCompletion,
+      },
+    );
+    expect(verifyCompletion).toHaveBeenCalledOnce();
+    expect(out.status).toBe("partial");
+    expect(out.reply).toContain("Still unconfirmed: turn do not disturb off");
+  });
+
+  it("never ends on an earlier round's receipt when this round's call was rejected", async () => {
+    results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
+    replies.push(
+      {
+        text: "",
+        toolCalls: [{ id: "a", name: "device_control", args: { action: "flashlight_off" } }],
+      },
+      // Rejected (unknown action), so nothing reaches toolResults this round.
+      {
+        text: "",
+        toolCalls: [{ id: "b", name: "device_control", args: { action: "dnd_off", bogus: 1 } }],
+      },
+      { text: "Done.", toolCalls: [] },
+    );
+    const verifyCompletion = vi.fn(async () => ({
+      status: "partial" as const,
+      completed: ["Flashlight off."],
+      remaining: ["turn do not disturb off"],
+    }));
+    const out = await runTurn(
+      [{ role: "user", content: "please turn do not disturb off again" }],
+      full,
+      {
+        ...deps,
+        verifyCompletion,
+      },
+    );
+    expect(dispatched).toEqual(["device"]);
+    expect(verifyCompletion).toHaveBeenCalledOnce();
+    expect(out.reply).not.toBe("Flashlight off.");
+  });
+
+  it("still reviews a compound request that one action only partly covered", async () => {
+    results.push({ ok: true, summary: "Timer started." });
+    replies.push(
+      { text: "", toolCalls: [{ id: "t", name: "set_timer", args: { seconds: 300 } }] },
+      { text: "Timer started and Do Not Disturb is on.", toolCalls: [] },
+    );
+    const verifyCompletion = vi.fn(async () => ({
+      status: "partial" as const,
+      completed: ["Timer started"],
+      remaining: ["Turn on Do Not Disturb"],
+    }));
+    const out = await runTurn(
+      [{ role: "user", content: "Set a timer for five minutes and then turn on do not disturb" }],
+      full,
+      { ...deps, verifyCompletion },
+    );
+    expect(verifyCompletion).toHaveBeenCalledOnce();
+    expect(out.status).toBe("partial");
+    expect(out.reply).toContain("Still unconfirmed");
   });
 
   it("reviews a multi-tool turn even when the wording looked simple", async () => {
@@ -855,6 +1004,47 @@ describe("runTurn — said it did it but didn't", () => {
     expect(seen[1]!.at(-1)).toMatch(/called no tool/);
   });
 
+  it("rechecks a reply that copies an earlier failure instead of trying", async () => {
+    // Live 2026-11-29: the torch had just come on; "switch off" got the old failure text.
+    results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
+    replies.push(
+      {
+        text: "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Still unconfirmed: switch off the torch",
+        toolCalls: [],
+      },
+      {
+        text: "",
+        toolCalls: [{ id: "f", name: "device_control", args: { action: "flashlight_off" } }],
+      },
+    );
+    // History as conversation.ts replays it: the earlier "Flashlight on." came from a call.
+    const history: ChatMessage[] = [
+      { role: "user", content: "please switch on the torch for me" },
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: "h0", name: "device_control", args: { action: "flashlight_on" } }],
+      },
+      {
+        role: "tool",
+        toolCallId: "h0",
+        toolName: "device_control",
+        content: JSON.stringify({ ok: true, summary: "Flashlight on." }),
+      },
+      { role: "assistant", content: "Flashlight on." },
+    ];
+    const out = await runTurn(
+      [...history, { role: "user", content: "please switch off the torch for me" }],
+      full,
+      deps,
+    );
+    expect(dispatched).toEqual(["device"]);
+    expect(seen[1]!.at(-1)).toMatch(/nothing was tried/);
+    // The recheck round made no call, so the one action still ends the turn on its receipt.
+    expect(seen).toHaveLength(2);
+    expect(out.reply).toBe("Flashlight off.");
+  });
+
   it("checks only once", async () => {
     replies.push(
       { text: "I've opened it.", toolCalls: [] },
@@ -863,6 +1053,71 @@ describe("runTurn — said it did it but didn't", () => {
     const out = await ask("open settings");
     expect(seen).toHaveLength(2);
     expect(out.reply).toMatch(/couldn't confirm/);
+  });
+
+  it("takes the model's own done label for a reply, whatever its wording (live 2026-11-29)", async () => {
+    // "I need the torch off now" → "Torch is off." with nothing run; no action verb in the
+    // request, so the word check never saw it. The label doesn't depend on wording.
+    results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
+    replies.push(
+      {
+        text: "",
+        toolCalls: [{ id: "r", name: "reply", args: { text: "Torch is off.", done: true } }],
+      },
+      {
+        text: "",
+        toolCalls: [{ id: "d", name: "device_control", args: { action: "flashlight_off" } }],
+      },
+    );
+    const out = await ask("I need the torch off now");
+    expect(seen[1]!.at(-1)).toMatch(/called no tool/);
+    expect(dispatched).toEqual(["device"]);
+    expect(out.reply).toBe("Flashlight off.");
+  });
+
+  it("lets a labelled plain answer through untouched", async () => {
+    replies.push({
+      text: "",
+      toolCalls: [
+        { id: "r", name: "reply", args: { text: "Swipe down and tap Flashlight.", done: false } },
+      ],
+    });
+    const out = await ask("how do I turn on the torch myself?");
+    expect(seen).toHaveLength(1);
+    expect(out.reply).toBe("Swipe down and tap Flashlight.");
+  });
+
+  it("finds an earlier tool result repeated in a reply, from the results themselves", () => {
+    const history: ChatMessage[] = [
+      { role: "user", content: "please switch on the torch for me" },
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: "h0", name: "device_control", args: { action: "flashlight_on" } }],
+      },
+      {
+        role: "tool",
+        toolCallId: "h0",
+        toolName: "device_control",
+        content: JSON.stringify({ ok: true, summary: "Flashlight on." }),
+      },
+      { role: "assistant", content: "Flashlight on." },
+    ];
+    const past = pastResults([...history, { role: "user", content: "torch off" }]);
+    expect(past).toEqual(["Flashlight on."]);
+    expect(restatesPastResult("Flashlight on.", past, false)).toBe(true);
+    expect(
+      restatesPastResult("I couldn't finish. Here's what I did get: Flashlight on.", past, false),
+    ).toBe(true);
+    expect(restatesPastResult("Flashlight on.", past, true)).toBe(false);
+    expect(restatesPastResult("I can't read the torch's state.", past, false)).toBe(false);
+    // This turn's own results come after the request and don't count as earlier ones.
+    expect(
+      pastResults([
+        { role: "user", content: "x" },
+        { role: "tool", content: '{"summary":"Flashlight on."}' },
+      ]),
+    ).toEqual([]);
   });
 
   it("leaves questions and genuine tool-backed replies alone", () => {
@@ -1045,7 +1300,7 @@ describe("runTurn — load_tools", () => {
       undefined,
       full,
     );
-    expect(seenTools[0]).toEqual(["open_application", "load_tools"]);
+    expect(seenTools[0]).toEqual(["reply", "open_application", "load_tools"]);
     expect(seenTools[1]).toContain("manage_schedule");
     expect(dispatched).toHaveLength(2); // load_tools itself runs nothing
     expect(out.toolResults).toHaveLength(2);

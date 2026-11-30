@@ -837,6 +837,33 @@ function upperTypes(schema: unknown): unknown {
 export const LOAD_TOOLS = "load_tools";
 
 /**
+ * The answer channel when a turn forces a function call (loop.ts): the model must call
+ * an action or this, so "act or just answer" is an explicit choice instead of free text
+ * that can copy an earlier turn ("Flashlight off." with nothing run, live 2026-11-29).
+ * Like load_tools it is not an action: nothing is dispatched.
+ */
+export const REPLY = "reply";
+export const REPLY_TOOL = fn(
+  REPLY,
+  "The usual choice. Answer the user directly: anything you already know (settled facts, " +
+    "explanations, maths, chat), a question back, or the final answer once tool results are " +
+    "in. Prefer it to web_search for facts that don't change. It changes nothing: to do " +
+    "anything on the phone, PC or TV (switch, send, set, open, play…), call that tool " +
+    "instead, and never say something was done unless a tool result in this turn shows it. " +
+    "Call it alone, not alongside other tools.",
+  {
+    text: str("What to tell the user."),
+    done: {
+      type: "boolean",
+      description:
+        "True if the text says something was done or changed (sent, set, switched, opened, " +
+        "turned on or off…); false for answers, questions and refusals.",
+    },
+  },
+  ["text", "done"],
+);
+
+/**
  * What a command from the paired PC may use (useBrain `phone.command`, desktop
  * phone_link.py): "set an alarm on my phone", said at the PC or sent to it on WhatsApp —
  * possibly from someone else's phone the user allowed. Clock, reminders and the one-step

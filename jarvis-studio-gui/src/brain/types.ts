@@ -26,6 +26,9 @@ export interface ChatMessage {
   /** For role:"user" — what the chat shows when it isn't what the model got (a routine
    *  run sends its steps but reads "Run bedtime"). Providers never send it. */
   display?: string;
+  /** For role:"assistant" in saved history — the calls behind this answer. index.ts
+   *  replays them as calls and results; providers never read this field. */
+  trace?: ToolTrace[];
   /** Local transcript binding only. Removed by MemoryStore.recentTurns before inference. */
   uiId?: string;
   uiPending?: boolean;
@@ -92,7 +95,17 @@ export interface ActionSpec {
 }
 
 /** What a dispatched action returns. The spoken reply is built from `summary`. */
+/** One call a past turn made, kept with its answer (ChatMessage.trace). */
+export interface ToolTrace {
+  name: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+}
+
 export interface ToolResult {
+  /** The call that produced this result (loop.ts), for the saved conversation trace. */
+  call?: { name: string; args: Record<string, unknown> };
   /** Validated, provider-neutral handover; never inferred from assistant prose. */
   result?: import("./results").AgentResult;
   ok: boolean;

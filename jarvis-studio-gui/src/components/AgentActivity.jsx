@@ -65,6 +65,7 @@ function updatedTime(value) {
 
 export default function AgentActivity({
   tasks,
+  timings = [],
   onClose,
   onClear,
   onStopTask,
@@ -121,11 +122,15 @@ export default function AgentActivity({
       }
     >
       <>
-        {performance.tasks > 0 && (
+        {(performance.tasks > 0 || timings.length > 0) && (
           <details className="activity-notice">
             <summary>
               Tool performance · {performance.verified}/{performance.tasks} tasks verified
             </summary>
+            {timings.length > 0 && <p>Recent requests, newest first:</p>}
+            {[...timings].reverse().map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
             <p>
               Choosing: {performance.choosing_ms} ms · Executing: {performance.executing_ms} ms ·
               Verifying: {performance.verifying_ms} ms

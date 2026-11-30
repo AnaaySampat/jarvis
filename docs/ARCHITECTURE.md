@@ -195,6 +195,14 @@ whose cue words match the request or that recent turns used; `load_tools` brings
 other group (handled in the loop, dispatches nothing). This decides what is advertised,
 never how a call runs.
 
+Every round that offers tools also offers `reply` and forces a function call (Gemini
+`toolConfig.functionCallingConfig.mode: "ANY"`; `tool_choice` "required" on Groq and
+OpenRouter, "any" on Mistral; NVIDIA NIM documents neither and stays on auto). The model
+must choose to act or to answer: free text let it copy an earlier answer without acting.
+`reply` is handled in the loop like `load_tools` and dispatches nothing; one sent alongside
+actions is answered as "not shown" and never reaches the user. An empty forced response is
+asked once more unforced.
+
 `platform.toolAvailability()` feeds both palette and dispatcher with runtime capability and
 permission state: browser previews omit native tools, unimplemented recording is marked
 unavailable, screenshots need Android 11, and a missing Accessibility, notification or
@@ -220,8 +228,21 @@ capability error, not an answer about an unseen picture.
 - Model-routed tool turns get an objective completion review (`completion.ts`) on top of
   tool receipts: opening Clock is not evidence an alarm was saved. Result and review
   contracts: [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
-- A reply that claims an action, or states a phone or TV fact, without calling a tool gets
-  one silent recheck round. A turn that runs out of rounds answers from the results it has.
+- One exception, for speed: when a turn's only tool call is one one-step action
+  (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
+  navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
+  words name that action the same way round (`oneStep.ts`), the turn ends on the receipt:
+  no second model round, no review. Anything vaguer ("turn it off") or mismatched (asked
+  Do Not Disturb, the model switched the flashlight — live 2026-11-29) keeps the review.
+- A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
+  chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
+  under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView
+  console out of logcat.
+- With no tool run this turn, these get one silent recheck round: a `reply` whose own
+  `done` label says something was done; a reply containing an earlier turn's tool result
+  (compared with the replayed results, not a word list); a stated phone or TV fact. Only a
+  free-text answer (a provider that can't be forced) falls back to the action-verb and
+  claim-word lists. A turn that runs out of rounds answers from the results it has.
 - A `phone_task` that acted and then failed, or one that already succeeded, refuses another
   phone handoff in the same request, so a reworded goal can't repeat the side effect.
 
@@ -239,7 +260,8 @@ the real stream index; an accepted Clock intent is explicitly **unverified**.
 `directCommands.ts` matches only complete commands: absolute media volume, single-unit
 timers, flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes,
 lock screen, alarms with an explicit am/pm, the time and date, "call <one to three words>",
-and "open X" for a fixed list of common apps. Music and volume-step words go direct only
+and "open X" for a fixed list of common apps. Polite wrapping ("please", "can you …?",
+"… for me") is stripped first. Music and volume-step words go direct only
 while no TV is paired (with one they may mean the TV). They run through the same
 validation, dispatcher and journal without a model; a call still asks first.
 Plain local weather and notification-read requests likewise go straight through dispatch,
@@ -268,7 +290,12 @@ accuracy is scored only in labelled replay/live evals (`replay/evaluation.ts`).
 
 ### Which requests see the conversation, and which tools
 
-The model gets the last 12 stored turns. Auto and user-picked agents share the visible
+The model gets the last 12 stored turns. An answer saved from a turn that ran tools keeps
+its last three calls (`trace`: name, arguments, ok, a 200-character result), and
+`withToolTrace()` replays them as real calls and results before that answer, for the tools
+offered this turn. Saved as text alone, "torch off" → "Flashlight off." looked like a plain
+answer and the model copied it without acting (live 2026-11-29). Replayed calls carry no
+thought signature; Gemini validates those only within the current turn. Auto and user-picked agents share the visible
 chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
 WhatsApp requests and their replies are also saved with `external: true`: the chat shows
 them, but `recentTurns()` and the nightly digest never return them, so someone else's words

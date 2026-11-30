@@ -15,11 +15,22 @@
 
 import type { ChatMessage, ToolResult } from "./types";
 import type { ToolDeclaration } from "./types";
-import { groupOf, LOAD_TOOLS, requestedGroups, toSpec, turnPalette } from "./tools/registry";
+import {
+  groupOf,
+  LOAD_TOOLS,
+  REPLY,
+  REPLY_TOOL,
+  requestedGroups,
+  toSpec,
+  turnPalette,
+} from "./tools/registry";
 import { validateToolCall } from "./tools/validation";
 import { hasSideEffect, operationKey, setsAbsoluteState, canonical } from "./tools/operations";
 import { dispatch, type DispatchDeps } from "./tools/dispatch";
-import { chatOverLadder } from "./ask";
+import { chatOverLadder, type RouteEvent } from "./ask";
+import type { LLMReply } from "./providers";
+import { isComplexTask } from "./modelPolicy";
+import { namesAction } from "./oneStep";
 import { agentResult, modelToolResult, type ResultStatus } from "./results";
 import { WorkflowJournal, type Workflow } from "./workflow";
 import { count } from "./toolMetrics";
@@ -42,6 +53,8 @@ export interface TurnResult {
   toolResults: ToolResult[];
   /** Every tool the model called this turn (load_tools included). */
   calledTools: string[];
+  /** Ended on one verified action's own receipt (oneStep.ts): no completion review. */
+  settled?: boolean;
 }
 
 interface CallRecord {
@@ -158,6 +171,45 @@ const CLAIM_CHECK_NOTE =
   "(Automatic check, not from the user.) Your reply said something was done, but you " +
   "called no tool in this turn, so nothing has happened. If the request needs an " +
   "action, call the right tool now. Otherwise answer without saying you did anything.";
+
+const words = (s: string) =>
+  ` ${s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+
+/** What tools returned on earlier turns: the results history replays (conversation.ts
+ *  withToolTrace) before the current request. */
+export function pastResults(messages: ChatMessage[]): string[] {
+  const request = messages.map((m) => m.role).lastIndexOf("user");
+  return messages
+    .slice(0, request)
+    .filter((m) => m.role === "tool")
+    .map((m) => {
+      try {
+        return String((JSON.parse(m.content) as { summary?: unknown }).summary ?? "");
+      } catch {
+        return "";
+      }
+    })
+    .filter((s) => words(s).trim().length >= 6);
+}
+
+/**
+ * "Repeated an earlier result instead of acting": no tool ran this turn, yet the reply
+ * contains what a tool returned on an earlier one. Checked against the real results, not a
+ * word list. Live 2026-11-29: "I need the torch off now" got "Flashlight off." and "switch
+ * off the torch" got an old failure quoting "Flashlight on.", both with nothing run.
+ */
+export function restatesPastResult(reply: string, past: string[], ranTools: boolean): boolean {
+  const said = words(reply);
+  return !ranTools && past.some((result) => said.includes(words(result)));
+}
+
+const NO_ATTEMPT_NOTE =
+  "(Automatic check, not from the user.) You called no tool in this turn, so nothing was " +
+  "tried: that wording describes an earlier request, not this one. If this request needs an " +
+  "action, call the right tool now. Otherwise answer it plainly.";
 
 /** A request about the user's own phone — its settings, its state, an app on it. It used
  *  to need "on my phone"/"my phone's", so "what model is my phone?" or "what's my battery
@@ -349,6 +401,7 @@ export async function runTurn(
       resultActivities,
     );
     if (
+      !output.settled &&
       !scopedDeps.shouldStopPhoneTask() &&
       run.state !== "suspended" &&
       run.results.length &&
@@ -475,6 +528,7 @@ async function runTurnSteps(
   const callHistory: CallRecord[] = [];
   let lastRefusal: ToolResult | undefined;
   const userText = run.objective;
+  const past = pastResults(messages);
   let claimChecked = false;
   let phoneActedAndFailed = false;
   let completedPhoneTask: ToolResult | undefined;
@@ -497,16 +551,32 @@ async function runTurnSteps(
     : MAX_TOOL_ROUNDS;
   const progressSignatures: string[] = [];
   let attempted = 0;
+  // Every round with tools forces a function call, plus `reply` for a plain answer: the
+  // model must choose to act or to answer. Free text let it copy an earlier turn's words
+  // instead of acting (live 2026-11-29, "Flashlight off." with nothing run).
   const ask = async () => {
     const started = Date.now();
+    const opts = {
+      onRouteEvent: (event: RouteEvent) =>
+        count(
+          run.metrics,
+          event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges",
+        ),
+    };
     try {
-      return await chatOverLadder(convo, tools, deps.config, onFallback, {
-        onRouteEvent: (event) =>
-          count(
-            run.metrics,
-            event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges",
-          ),
+      const forced = tools.length > 0;
+      // First in the list: models lean on whatever they read first when forced to call.
+      const offered = forced ? [REPLY_TOOL, ...tools] : tools;
+      let out = await chatOverLadder(convo, offered, deps.config, onFallback, {
+        ...opts,
+        forceTool: forced,
       });
+      // Nothing back at all (a malformed forced call): ask once more, unforced.
+      if (forced && !out.text.trim() && !out.toolCalls.length) {
+        count(run.metrics, "empty_retries");
+        out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
+      }
+      return asAnswer(out);
     } finally {
       count(run.metrics, "choosing_ms", Date.now() - started);
     }
@@ -520,6 +590,7 @@ async function runTurnSteps(
     }
     if (run.metrics) run.metrics.model_decisions++;
     const reply = await ask();
+    const resultsBefore = toolResults.length;
     if (deps.shouldStopPhoneTask?.()) {
       run.state = "suspended";
       return { reply: "Stopped.", toolResults, calledTools };
@@ -529,17 +600,27 @@ async function runTurnSteps(
       // One silent recovery round, as main.py did: the claim is never spoken, and the
       // model gets to either make the call it skipped or answer honestly.
       const ranTools = toolResults.length > 0;
+      // An answer through `reply` carries the model's own "done" label: a claim with no
+      // receipt this turn. Word matching is only the fallback for free text (a provider
+      // that can't be forced).
+      const claimed =
+        reply.saysDone === undefined
+          ? claimedWithoutActing(userText, reply.text, ranTools)
+          : reply.saysDone && !ranTools;
       const note = claimChecked
         ? null
-        : claimedWithoutActing(userText, reply.text, ranTools)
+        : claimed
           ? CLAIM_CHECK_NOTE
-          : answeredPhoneWithoutLooking(userText, ranTools)
-            ? PHONE_CHECK_NOTE
-            : tvOffered && answeredTvWithoutLooking(userText, ranTools)
-              ? TV_CHECK_NOTE
-              : null;
+          : restatesPastResult(reply.text, past, ranTools)
+            ? NO_ATTEMPT_NOTE
+            : answeredPhoneWithoutLooking(userText, ranTools)
+              ? PHONE_CHECK_NOTE
+              : tvOffered && answeredTvWithoutLooking(userText, ranTools)
+                ? TV_CHECK_NOTE
+                : null;
       if (note) {
         claimChecked = true;
+        count(run.metrics, "rechecks");
         console.warn("[turn] reply made no tool call where one was due — rechecking");
         convo.push({ role: "assistant", content: reply.text });
         convo.push({ role: "user", content: note });
@@ -547,7 +628,7 @@ async function runTurnSteps(
       }
       if (
         claimChecked &&
-        (claimedWithoutActing(userText, reply.text, ranTools) ||
+        (claimed ||
           answeredPhoneWithoutLooking(userText, ranTools) ||
           (tvOffered && answeredTvWithoutLooking(userText, ranTools)))
       ) {
@@ -569,7 +650,7 @@ async function runTurnSteps(
     // The model wants to act. Run each call through the single dispatcher, then
     // feed the REAL results back so the model speaks from truth, not assumption.
     convo.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
-    if (freeLoadRound && reply.toolCalls.every((c) => c.name === LOAD_TOOLS)) {
+    if (freeLoadRound && reply.toolCalls.every((c) => c.name === LOAD_TOOLS || c.name === REPLY)) {
       freeLoadRound = false;
       round--;
     }
@@ -593,6 +674,17 @@ async function runTurnSteps(
     ];
     for (let callIndex = 0; callIndex < reply.toolCalls.length; callIndex++) {
       const call = reply.toolCalls[callIndex];
+      if (call.name === REPLY) {
+        // Written alongside actions, before their results: never the answer. It still
+        // gets its response, so the provider sees one per call.
+        convo.push({
+          role: "tool",
+          toolCallId: call.id,
+          toolName: call.name,
+          content: JSON.stringify({ ok: false, summary: EARLY_REPLY }),
+        });
+        continue;
+      }
       // STOP may arrive during a model call or the preceding tool in this batch.
       if (deps.shouldStopPhoneTask?.()) {
         run.state = "suspended";
@@ -759,6 +851,7 @@ async function runTurnSteps(
               receipt.ok = receipt.result.ok;
               receipt.summary = receipt.result.summary;
               run.results.push(receipt.result);
+              receipt.call = { name: next.name, args: next.args ?? {} };
               toolResults.push(receipt);
               startedReads.set(i, Promise.resolve(receipt));
             });
@@ -804,7 +897,10 @@ async function runTurnSteps(
           }
           run.pending = null;
           journal.save(run); // commit before another agent/model consumes it
-          if (!startedReads.has(callIndex)) toolResults.push(result);
+          if (!startedReads.has(callIndex)) {
+            result.call = { name: call.name, args: call.args ?? {} };
+            toolResults.push(result);
+          }
           if (result.ok) successful.push(callSig(call.name, call.args));
           if (result.ok && !hasSideEffect(spec)) observedForContinuation = true;
           if (result.nativeOutcomeId) {
@@ -868,6 +964,26 @@ async function runTurnSteps(
       }
       callHistory.push({ sig, resultSig });
     }
+    // The receipt proves the action (rule 3), and when the request names exactly that
+    // action it is the answer. Another model round only reworded it and the completion
+    // review re-checked it: two more round trips on every "message Mum" or "turn on the
+    // torch" (2026-11-29). A compound or vague request, a second call, or anything not
+    // verified goes the long way, review included. The receipt must be this round's own:
+    // a rejected call adds nothing to `toolResults`, so an earlier round's success (the
+    // flashlight, when DND was asked) must never stand in for it. A no-tool recheck round
+    // before it is fine.
+    const only = resultsBefore === 0 && toolResults.length === 1 ? toolResults[0] : undefined;
+    const acts = reply.toolCalls.filter((c) => c.name !== REPLY);
+    const first = acts[0];
+    if (
+      !deps.resumeRun &&
+      acts.length === 1 &&
+      only?.ok &&
+      only.result?.status === "succeeded" &&
+      !isComplexTask(userText) &&
+      namesAction(userText, first.name, first.args ?? {})
+    )
+      return { reply: only.summary, toolResults, calledTools, settled: true };
     if (
       !Number.isFinite(deps.maxToolRounds) &&
       round === maxRounds - 1 &&
@@ -905,7 +1021,27 @@ function activeGroups(tools: ToolDeclaration[]): string[] {
 const FINAL_ANSWER_NOTE =
   "(Automatic note, not from the user.) You have used every tool call this request allows. " +
   "Answer the user now, in plain words, from the tool results above: give whatever they found, " +
-  "and say plainly what you couldn't do. Do not call any tool.";
+  "and say plainly what you couldn't do. Call no tool other than reply.";
+
+const EARLY_REPLY =
+  "Not shown to the user: it was written before the other calls' results. Answer with " +
+  "reply on its own once they are in.";
+
+/** A forced round answers through `reply`; read that call as the plain answer it is.
+ *  Mixed with actions it stays a call (runTurnSteps answers it with EARLY_REPLY). */
+function asAnswer(out: LLMReply): LLMReply {
+  if (!out.toolCalls.length || out.toolCalls.some((c) => c.name !== REPLY)) return out;
+  const text = out.toolCalls
+    .map((c) => String(c.args?.text ?? "").trim())
+    .filter(Boolean)
+    .join("\n");
+  const labels = out.toolCalls.map((c) => c.args?.done);
+  return {
+    text: text || out.text,
+    toolCalls: [],
+    ...(labels.every((l) => typeof l === "boolean") ? { saysDone: labels.includes(true) } : {}),
+  };
+}
 
 /** What the tools returned, when the model can't be asked to put it in words. */
 export function partialReply(results: ToolResult[]): string {

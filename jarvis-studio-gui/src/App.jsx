@@ -128,6 +128,7 @@ export default function App() {
     overlay,
     agentTasks,
     taskCenterTasks,
+    turnTimings,
     taskCenterActive,
     conversations,
     memory,
@@ -1236,6 +1237,7 @@ export default function App() {
         {activityOpen && (
           <AgentActivity
             tasks={unifiedTasks}
+            timings={turnTimings}
             onClose={() => setActivityOpen(false)}
             onClear={clearAgentTasks}
             onStopTask={stopTask}

@@ -3,6 +3,20 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
+
+Build: a release APK of the commit that added `oneStep.ts`. Check each action against Android, not JARVIS's reply
+(`adb shell settings get global zen_mode`, the torch itself).
+
+- [ ] **Repeated switches.** "Turn the torch on", "I need the torch off now", "torch on again", then the same for Do
+  Not Disturb. Each one changes the phone; none is answered from an earlier reply without a tool call.
+- [ ] **Plain questions stay quick.** "What's the capital of France?", "tell me a joke": answered with no web search
+  or phone tool. Note the time and the call count from Tasks ▸ Tool performance (one took 26 s and 6 calls on 11-29).
+- [ ] **One step, one model call.** "Set a timer for 5 minutes", "message <contact> saying I'm not coming": the
+  reply is the receipt (or the Send/Cancel prompt), and Tool performance shows 1 model call.
+- [ ] **A mismatch still gets reviewed.** Ask for Do Not Disturb off: if the model touches anything else, the reply
+  says Do Not Disturb is still unconfirmed.
+
 ## Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)
 
 Build: a release APK of the commit that added `AssistInbox.kt`. Install with `adb install -r`.
