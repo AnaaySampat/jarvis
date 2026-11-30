@@ -3,6 +3,20 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## One bottom bar and the ☰ menu on the phone home (added 2026-11-30)
+
+Build: a release APK of the commit that added `home-composer`.
+
+- [ ] **The bar and the keyboard.** Tap "Ask JARVIS": the keyboard opens and the bar stays just above it, fully
+  visible; typing a request and pressing the button (now an arrow) sends it.
+- [ ] **One button, every state.** Tap it: listening. Tap again mid-sentence: it sends at once. While JARVIS
+  thinks, works or speaks it shows Stop, and Stop works. A running phone task can still be stopped from the top bar.
+- [ ] **The answer in place.** "What's the weather?" and "message <contact> saying test" (Cancel): the reply and its
+  card show on the home screen under the orb, and "Open conversation" opens the chat.
+- [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
+  after Customize ▸ Reset. A reply that arrives with the chat closed puts a dot on it.
+- [ ] **Saved "Menu" shortcut.** If the installed app's top bar has the old ⋮ Menu button, it opens the same menu.
+
 ## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
 
 Build: a release APK of the commit that added `oneStep.ts`. Check each action against Android, not JARVIS's reply

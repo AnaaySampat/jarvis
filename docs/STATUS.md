@@ -38,6 +38,10 @@ press on a Netflix show page that doesn't autoplay.
   launch (11-28): setup comes first, and the tour is replay-only (Customize).
 - Simpler phone home (11-28, browser only): the Status card shows only what needs the user ("Needs you"), and the
   Device, Battery, Network and Action log cards start off (Customize or "show the network card" brings them back).
+- Phone home in one column (11-30, browser and tests only): a small orb that only shows status, the last answer in
+  place with its result cards, the cards, and one bar at the bottom to type or talk (Talk / Send / Send now / Stop).
+  The tab bar is gone: Chat, Memory, Skills and Ideas are behind the top bar's fixed ☰, which also carries the
+  unread dot. An empty Agenda card is hidden.
 - Shorter phone Settings (11-29, tests only): Voice, API Keys, Intelligence, Devices and Interface, then one Advanced row
   (closed by default) holding Location, Calendar, Files, Skills, Routing & Quota, Activities & gestures and Ecosystem
   Health. Search and deep links still reach every page; a deep link to an Advanced page opens with Advanced expanded.

@@ -10,7 +10,10 @@ export default function Orb({ status = "idle", label, onClick }) {
       className={`orb orb--${status}`}
       onClick={onClick}
       aria-label={label}
-      title={label}
+      title={onClick ? label : undefined}
+      // no onClick (the phone home): a status light only, not something to tap or focus
+      tabIndex={onClick ? undefined : -1}
+      aria-hidden={onClick ? undefined : true}
     >
       <span className="orb-halo" aria-hidden />
       <span className="orb-ripple" aria-hidden />

@@ -868,10 +868,24 @@ export default function App() {
       (!exploring && (!isConnected || sysInfo.needs_setup)),
     ),
   });
+  // Unread (the ☰ dot) = a turn ran while the chat was closed (usually a spoken one) and
+  // its reply is in. Keyed on the turn, not the message count: the restored conversation
+  // and the launch greeting both arrive after mount and aren't news.
+  const [missed, setMissed] = useState(false);
+  if (chatOpen && missed) setMissed(false);
+  if (!chatOpen && !missed && (status === "thinking" || status === "working")) setMissed(true);
+  const unread =
+    missed && status !== "thinking" && messages[messages.length - 1]?.role === "jarvis";
+
   const toolbar = IS_MOBILE ? (
     <MobileQuickControls
       status={status}
       preferences={screen?.topBar}
+      onChat={() => setChatOpen(true)}
+      onMemory={() => setMemoryOpen(true)}
+      onSkills={() => setSkillsOpen(true)}
+      onIdeas={() => setCapsOpen(true)}
+      unread={unread}
       onStop={() => {
         if (stopAllTasks) stopAllTasks();
         else stopPhoneTask();

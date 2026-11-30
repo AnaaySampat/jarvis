@@ -69,7 +69,8 @@ it("defaults to live status, Sound and Settings without Search or branding", asy
   const mute = vi.fn(),
     settings = vi.fn();
   const view = await render(<MobileQuickControls onMute={mute} onSettings={settings} />);
-  expect(view.root.findAllByType("button")).toHaveLength(2);
+  // the fixed ☰, Sound, Settings
+  expect(view.root.findAllByType("button")).toHaveLength(3);
   expect(view.root.findByProps({ role: "status" }).children).toEqual(["Ready"]);
   expect(button(view.root, "Command palette")).toBeUndefined();
   expect(text(view.root)).not.toContain("JARVIS");
@@ -142,6 +143,27 @@ it("keeps every tool reachable through an optional Menu button", async () => {
     expect(callbacks[key]).toHaveBeenCalledOnce();
     expect(button(view.root, "Open menu").props["aria-expanded"]).toBe(false);
   }
+  await act(async () => view.unmount());
+});
+
+it("always has the ☰, whatever the saved shortcuts, and it leads to Chat, Memory, Skills and Ideas", async () => {
+  const nav = { onChat: vi.fn(), onMemory: vi.fn(), onSkills: vi.fn(), onIdeas: vi.fn() };
+  const view = await render(
+    <MobileQuickControls {...nav} preferences={{ buttons: ["sound"], showStatus: false }} />,
+  );
+  for (const [label, key] of [
+    ["Chat", "onChat"],
+    ["Memory", "onMemory"],
+    ["Skills", "onSkills"],
+    ["Ideas", "onIdeas"],
+  ]) {
+    await act(async () => button(view.root, "Open menu").props.onClick());
+    await act(async () => button(view.root, label).props.onClick());
+    expect(nav[key]).toHaveBeenCalledOnce();
+  }
+  // a reply that came in with the chat closed shows on the ☰ (the tab bar used to carry it)
+  await act(async () => view.update(<MobileQuickControls {...nav} unread />));
+  expect(button(view.root, "Open menu, new reply")).toBeDefined();
   await act(async () => view.unmount());
 });
 

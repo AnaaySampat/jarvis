@@ -4,7 +4,8 @@ import Sheet from "./Sheet";
 import { cleanTopBar, TOP_BAR_ACTIONS } from "../brain/mobile/topBarConfig";
 import "./mobile-app-bar.css";
 
-/** Quiet at rest; current work stays one tap away. */
+/** Quiet at rest; current work stays one tap away. The ☰ is always there, whatever the
+ * saved shortcuts are: with no tab bar it is the only way to Chat, Memory, Skills, Ideas. */
 export default function MobileQuickControls({
   muted,
   status = "idle",
@@ -17,6 +18,11 @@ export default function MobileQuickControls({
   onTasks,
   onCustomize,
   onPhone,
+  onChat,
+  onMemory,
+  onSkills,
+  onIdeas,
+  unread,
   taskActive,
   cameraActive,
 }) {
@@ -50,6 +56,10 @@ export default function MobileQuickControls({
   }, [open]);
 
   const items = [
+    { label: "Chat", icon: "chat", run: onChat, state: unread ? "New reply" : undefined },
+    { label: "Memory", icon: "memory", run: onMemory },
+    { label: "Skills", icon: "skills", run: onSkills },
+    { label: "Ideas", detail: "Things you can ask", icon: "caps", run: onIdeas },
     {
       label: "Activities",
       detail: "Read, steps & gestures",
@@ -87,6 +97,18 @@ export default function MobileQuickControls({
   return (
     <>
       <div className="mobile-app-bar">
+        <button
+          type="button"
+          className="mobile-app-bar__nav"
+          ref={trigger}
+          aria-label={unread ? "Open menu, new reply" : "Open menu"}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="menu" size={22} strokeWidth={1.8} />
+          {unread && <span className="mobile-app-bar__dot" aria-hidden="true" />}
+        </button>
         <div className="mobile-app-bar__status-group">
           {config.showStatus && (
             <span className="mobile-app-bar__status" role="status" aria-live="polite">
@@ -115,7 +137,6 @@ export default function MobileQuickControls({
               key={id}
               type="button"
               className={`mobile-app-bar__button mobile-app-bar__${id}`}
-              ref={id === "menu" ? trigger : undefined}
               aria-label={
                 id === "sound"
                   ? muted
@@ -158,18 +179,6 @@ export default function MobileQuickControls({
         className="mobile-tools-sheet"
         bodyRef={menuBody}
       >
-        <button
-          type="button"
-          className="mobile-tools-item"
-          onClick={() => {
-            setOpen(false);
-            onCustomize?.();
-          }}
-        >
-          <Icon name="edit" size={20} />
-          <span className="mobile-tools-item__text">Edit top bar</span>
-          <Icon name="chevronRight" size={15} />
-        </button>
         <nav className="mobile-tools-list" aria-label="Tools and preferences">
           {items.map(({ label, detail, icon, run, state }) => (
             <button
@@ -193,6 +202,18 @@ export default function MobileQuickControls({
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className="mobile-tools-item"
+          onClick={() => {
+            setOpen(false);
+            onCustomize?.();
+          }}
+        >
+          <Icon name="edit" size={20} />
+          <span className="mobile-tools-item__text">Edit top bar</span>
+          <Icon name="chevronRight" size={15} />
+        </button>
         <button
           type="button"
           className="mobile-tools-item mobile-tools-sound"
