@@ -318,14 +318,20 @@ timeout) that writes the whole thing. The content never rides in a tool call's J
 the replayed history; the receipt carries only the id (`(artifact <id>)`), which the model
 passes back as `edit_id` and a restored chat uses to rebuild its cards
 (`useChatActivity.artifactCards`). An edit hands the writer the current version and
-overwrites it in place: there is no version history.
+replaces it in place; what it replaced goes to the artifact's `versions` (the last 20). The
+view steps through them, and Restore makes one current again, putting the version it
+replaces into the history too, so nothing is lost. The model only ever edits the current
+version: "undo that" by voice isn't wired up.
 
 Artifacts live in IndexedDB (`jarvis-artifacts`), not localStorage, whose ~5 MB the chats
 already use. `components/Artifacts.jsx` draws the chat card, the full-screen view (a
 document is rendered by `formatting.documentBlocks` through React; code and a page's source
 are shown as text) and ☰ ▸ Artifacts. **A page never runs in JARVIS's WebView:** Run sends
 it to `artifact_action` → `ArtifactViewer.kt` (§5, docs/SECURITY.md). Share writes the file
-to the cache and opens Android's share sheet.
+to the cache and opens Android's share sheet. Save as PDF (documents) turns the Markdown into
+escaped HTML (`artifacts.documentHtml`) and `artifact_action` `print` hands it, in a WebView
+with JavaScript off, to Android's print screen, whose Save as PDF writes the file. Android has
+no public API for an app to write a WebView to a PDF file itself.
 
 ### Which requests see the conversation, and which tools
 
@@ -586,7 +592,7 @@ command. Sensitivity (Settings → Voice, 0–100, saved natively by
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
-| `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), and shares any artifact as a file |
+| `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
 `build.rs` `COMMANDS` is the full command list. Besides what the table covers it includes
 the single operator actions (`observe`, `tap`, `swipe`, `set_text`, …), which the brain no

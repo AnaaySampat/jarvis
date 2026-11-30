@@ -2,8 +2,11 @@ package com.jarvis.phone
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -102,6 +105,37 @@ internal object ArtifactViewer {
             web.loadDataWithBaseURL(ORIGIN, html, "text/html", "utf-8", null)
             dialog.show()
             dialog.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+        }
+    }
+
+    /** Held until the print job has the page: a WebView collected mid-print prints blank. */
+    private var printing: WebView? = null
+
+    /**
+     * A document (already HTML, every bit of text escaped by artifacts.ts documentHtml) to
+     * Android's print screen, whose Save as PDF writes the file. Android has no public way for
+     * an app to render a WebView to a PDF file itself. JavaScript stays off here.
+     */
+    fun print(activity: Activity, title: String, html: String) {
+        activity.runOnUiThread {
+            val web = WebView(activity)
+            web.settings.apply {
+                javaScriptEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+            }
+            web.webViewClient = object : WebViewClient() {
+                private var sent = false
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+                override fun onPageFinished(view: WebView, url: String) {
+                    if (sent) return
+                    sent = true
+                    val manager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                    manager.print(title, view.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+                }
+            }
+            printing = web
+            web.loadDataWithBaseURL(ORIGIN, html, "text/html", "utf-8", null)
         }
     }
 

@@ -64,6 +64,50 @@
     sans-serif;
   cursor: pointer;
 }
+.artifact-second {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--accent);
+  font:
+    600 14.5px/1 "Inter",
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.artifact-versions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--sp-line, var(--border));
+  border-radius: 12px;
+  color: var(--text-sec);
+  font-size: 13.5px;
+}
+.artifact-versions button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-pri);
+  cursor: pointer;
+}
+.artifact-versions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .artifact-note {
   margin: 0 0 12px;
   color: var(--text-sec);

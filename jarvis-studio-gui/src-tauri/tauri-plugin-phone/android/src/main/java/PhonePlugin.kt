@@ -1430,7 +1430,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** A page JARVIS made runs in ArtifactViewer's sealed WebView; any artifact shares as a file. */
+    /** A page JARVIS made runs in ArtifactViewer's sealed WebView; any artifact shares as a file;
+     *  a document prints (Save as PDF). */
     @Command
     fun artifactAction(invoke: Invoke) {
         val args = invoke.parseArgs(ArtifactArgs::class.java)
@@ -1444,10 +1445,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                     ArtifactViewer.share(activity, args.name, args.content)
                     invoke.resolve(result(true, "Choose where to send ${args.name}."))
                 }
+                "print" -> {
+                    ArtifactViewer.print(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Choose Save as PDF to keep ${args.name}."))
+                }
                 else -> invoke.resolve(result(false, "Unknown artifact action: ${args.action}."))
             }
         } catch (_: Exception) {
-            invoke.resolve(result(false, if (args.action == "share") "It couldn't be shared." else "It couldn't be opened."))
+            val verb = when (args.action) { "share" -> "shared"; "print" -> "printed"; else -> "opened" }
+            invoke.resolve(result(false, "It couldn't be $verb."))
         }
     }
 

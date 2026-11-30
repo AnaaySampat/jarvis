@@ -7,7 +7,10 @@ import {
   getArtifact,
   listArtifacts,
   makeArtifact,
+  MAX_VERSIONS,
   receiptOf,
+  restoreVersion,
+  documentHtml,
   runnablePage,
 } from "./artifacts";
 import type { ChatMessage } from "./types";
@@ -88,6 +91,49 @@ describe("make_artifact", () => {
     expect((await listArtifacts()).slice(0, 2).map((x) => x.id)).toEqual([b, a]);
     await deleteArtifact(b);
     expect(await getArtifact(b)).toBeUndefined();
+  });
+});
+
+describe("versions", () => {
+  it("keeps what an edit replaced, and restoring one keeps the version it replaces", async () => {
+    const id = artifactIdIn((await makeArtifact(ask(), async () => PAGE, 1000)).summary)!;
+    const blue = PAGE.replace("hi", "blue");
+    await makeArtifact(ask({ editId: id, request: "blue" }), async () => blue, 2000);
+    expect((await getArtifact(id))?.versions).toEqual([
+      { title: "Tip calculator", kind: "page", content: PAGE, updated: 1000 },
+    ]);
+
+    const restored = await restoreVersion(id, 0, 3000);
+    expect(restored).toMatchObject({ id, content: PAGE, created: 1000, updated: 3000 });
+    expect(restored?.versions?.map((v) => v.content)).toEqual([PAGE, blue]);
+    expect(await getArtifact(id)).toEqual(restored);
+    expect(await restoreVersion(id, 5)).toBeUndefined();
+  });
+
+  it("keeps the last MAX_VERSIONS", async () => {
+    const id = artifactIdIn((await makeArtifact(ask({ kind: "doc" }), async () => "v0")).summary)!;
+    for (let i = 1; i <= MAX_VERSIONS + 2; i++)
+      await makeArtifact(ask({ kind: "doc", editId: id, request: "next" }), async () => `v${i}`);
+    const a = (await getArtifact(id))!;
+    expect(a.content).toBe(`v${MAX_VERSIONS + 2}`);
+    expect(a.versions).toHaveLength(MAX_VERSIONS);
+    expect(a.versions![0]!.content).toBe("v2");
+  });
+});
+
+describe("documentHtml", () => {
+  it("prints the document's blocks with every bit of text escaped", () => {
+    const html = documentHtml(
+      'Notes <b>"x"</b>',
+      "# Title & more\n\n**Bold** <script>alert(1)</script>\n\n- a\n\n| k | v |\n|---|---|\n| <i> | 1 |\n\n```\nif (a < b) {}\n```",
+    );
+    expect(html).toContain("<title>Notes &lt;b&gt;&quot;x&quot;&lt;/b&gt;</title>");
+    expect(html).toContain("<h1>Title &amp; more</h1>");
+    expect(html).toContain("<p><strong>Bold</strong> &lt;script&gt;alert(1)&lt;/script&gt;</p>");
+    expect(html).toContain("<ul><li>a</li></ul>");
+    expect(html).toContain("<td>&lt;i&gt;</td>");
+    expect(html).toContain("<pre>if (a &lt; b) {}</pre>");
+    expect(html).not.toMatch(/<script>|<i>|<b>/);
   });
 });
 

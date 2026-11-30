@@ -255,6 +255,8 @@ them can carry injected text (M1), so they are treated as hostile code.
   own) is dropped. On the emulator (11-30) a probe page saw `window.ipc` and
   `__TAURI_INTERNALS__` undefined, its own origin and only its own `localStorage` key, and a
   `tel:` link did nothing.
+- **Save as PDF** prints a document from HTML that `documentHtml` builds with every bit of
+  text escaped, in a WebView with JavaScript off.
 - **What stays open:** a page can use the network (the user chose this, for CDN libraries)
   and can show anything, including a fake login form. It can't reach JARVIS, the phone's
   data or other apps. Its `localStorage` is shared by every artifact page, since they all

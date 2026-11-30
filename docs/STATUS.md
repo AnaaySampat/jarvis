@@ -87,7 +87,11 @@ press on a Netflix show page that doesn't autoplay.
   with a stubbed writer; no real model has written one yet. Emulator (API 36.1, debug APK, seeded artifacts):
   a page runs in the viewer with no `ipc`/Tauri objects, its own origin and none of JARVIS's storage; a `tel:`
   link is dropped; `alert()` and the error bar work; Back closes the viewer, then returns to the list, never
-  out of the app; Share opens Android's sheet with the `.md` file; documents and code render. Known gap: after JARVIS restarts, "make its button
+  out of the app; Share opens Android's sheet with the `.md` file; documents and code render. Version history
+  and Save as PDF (11-30, emulator): stepping through versions, Restore (the replaced version kept), history
+  surviving an app restart, and a saved PDF with headings, lists, quote, table and code all checked. On that run
+  the laptop had 1.4 GB free and JARVIS ANRed at launch even left idle on home (RenderThread-bound), which the
+  first run that day didn't; watch for it on the phone. Known gap: after JARVIS restarts, "make its button
   blue" may make a new artifact instead of editing, because the `create` tools load from the last two turns'
   calls (kept in memory only) or from the request's words. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - The multi-day bench ladder has not been watched through a real quota exhaustion. The search-grounded Re-rank estimate

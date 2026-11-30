@@ -8,9 +8,11 @@ import Icon from "./Icon";
 import { DocumentView } from "./Markdown";
 import {
   deleteArtifact,
+  documentHtml,
   fileName,
   getArtifact,
   listArtifacts,
+  restoreVersion,
   runnablePage,
 } from "../brain/artifacts";
 import { artifactAction } from "../brain/platform";
@@ -26,12 +28,15 @@ function describe(a) {
   const kind =
     a.kind === "code" && a.language ? `Code · ${a.language}` : (KIND[a.kind] ?? KIND.doc).label;
   const day = new Date(a.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  return `${kind} · ${day}`;
+  const versions = a.versions?.length ? ` · ${a.versions.length + 1} versions` : "";
+  return `${kind} · ${day}${versions}`;
 }
 
-/** One artifact, full screen: run, read or copy it, share it, delete it. */
+/** One artifact, full screen: run, read or copy it, step back through its versions and
+ *  restore one, share it, save a document as PDF, delete it. */
 function ArtifactSheet({ id, onClose, onBack }) {
   const [artifact, setArtifact] = useState(undefined); // undefined: loading, null: gone
+  const [at, setAt] = useState(null); // the earlier version on screen; null: the current one
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
@@ -45,18 +50,44 @@ function ArtifactSheet({ id, onClose, onBack }) {
     };
   }, [id]);
 
+  // Everything below acts on the version on screen.
+  const shown = artifact && at !== null ? artifact.versions[at] : artifact;
+  const count = (artifact?.versions?.length ?? 0) + 1;
+  const position = at === null ? count : at + 1;
+  const step = (by) => {
+    const next = position - 1 + by;
+    setAt(next >= count - 1 ? null : Math.max(0, next));
+    setNote("");
+  };
+  const restore = async () => {
+    try {
+      const restored = await restoreVersion(id, at);
+      if (!restored) return setNote("That version is gone.");
+      setArtifact(restored);
+      setAt(null);
+      setNote("Restored. The version it replaced is kept as well.");
+    } catch {
+      setNote("Couldn't restore it.");
+    }
+  };
   const act = async (action) => {
     setNote("");
+    const content =
+      action === "open"
+        ? runnablePage(shown.content)
+        : action === "print"
+          ? documentHtml(shown.title, shown.content)
+          : shown.content;
     const r = await artifactAction(
       action,
-      action === "share" ? fileName(artifact) : artifact.title,
-      action === "open" ? runnablePage(artifact.content) : artifact.content,
+      action === "share" ? fileName(shown) : shown.title,
+      content,
     );
     if (!r.ok) setNote(r.summary || "That didn't work.");
   };
   const copy = () =>
     navigator.clipboard
-      ?.writeText(artifact.content)
+      ?.writeText(shown.content)
       .then(() => setNote("Copied."))
       .catch(() => setNote("Couldn't copy it."));
   const remove = async () => {
@@ -89,10 +120,46 @@ function ArtifactSheet({ id, onClose, onBack }) {
     >
       <div className="sp-page">
         {artifact === null && <p className="artifact-note">This artifact was deleted.</p>}
-        {artifact?.kind === "page" && (
+        {count > 1 && (
+          <div className="artifact-versions">
+            <button
+              type="button"
+              aria-label="Older version"
+              disabled={position === 1}
+              onClick={() => step(-1)}
+            >
+              <Icon name="chevronLeft" size={18} />
+            </button>
+            <span>
+              Version {position} of {count}
+              {at === null ? " · current" : ""}
+            </span>
+            <button
+              type="button"
+              aria-label="Newer version"
+              disabled={at === null}
+              onClick={() => step(1)}
+            >
+              <Icon name="chevronRight" size={18} />
+            </button>
+          </div>
+        )}
+        {at !== null && (
+          <button type="button" className="artifact-second" onClick={restore}>
+            <Icon name="undo" size={17} />
+            Restore this version
+          </button>
+        )}
+        {shown?.kind === "page" && (
           <button type="button" className="artifact-run" onClick={() => act("open")}>
             <Icon name="play" size={18} />
             Run
+          </button>
+        )}
+        {shown?.kind === "doc" && (
+          <button type="button" className="artifact-second" onClick={() => act("print")}>
+            <Icon name="download" size={17} />
+            Save as PDF
           </button>
         )}
         {note && (
@@ -100,15 +167,15 @@ function ArtifactSheet({ id, onClose, onBack }) {
             {note}
           </p>
         )}
-        {artifact?.kind === "doc" && <DocumentView text={artifact.content} />}
-        {artifact && artifact.kind !== "doc" && (
+        {shown?.kind === "doc" && <DocumentView text={shown.content} />}
+        {shown && shown.kind !== "doc" && (
           <div className="artifact-code">
             <button type="button" className="artifact-copy" onClick={copy}>
               <Icon name="copy" size={15} />
               Copy
             </button>
             <pre>
-              <code>{artifact.content}</code>
+              <code>{shown.content}</code>
             </pre>
           </div>
         )}

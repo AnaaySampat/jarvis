@@ -6,6 +6,7 @@
  * app's own WebView (docs/SECURITY.md). */
 
 import type { ChatMessage, ToolResult } from "./types";
+import { documentBlocks, inlineMarkdownSegments } from "./formatting";
 
 export type ArtifactKind = "page" | "doc" | "code";
 const KINDS: ArtifactKind[] = ["page", "doc", "code"];
@@ -19,10 +20,29 @@ export interface Artifact {
   content: string;
   created: number;
   updated: number;
+  /** What edits and restores replaced, oldest first. The current version isn't in it. */
+  versions?: ArtifactVersion[];
 }
+
+export type ArtifactVersion = Pick<Artifact, "title" | "kind" | "language" | "content" | "updated">;
 
 /** Far more than one model reply holds; stops a runaway reply from filling storage. */
 export const MAX_CONTENT = 400_000;
+/** ponytail: the last 20 versions are kept and older ones drop off. Even at the content cap
+ *  that's ~8 MB for one artifact, which IndexedDB holds; keep more if anyone misses one. */
+export const MAX_VERSIONS = 20;
+
+/** The history once `a` is replaced: its versions plus `a` as it is now. */
+function withPast(a: Artifact): ArtifactVersion[] {
+  const now: ArtifactVersion = {
+    title: a.title,
+    kind: a.kind,
+    ...(a.language ? { language: a.language } : {}),
+    content: a.content,
+    updated: a.updated,
+  };
+  return [...(a.versions ?? []), now].slice(-MAX_VERSIONS);
+}
 
 // ── Storage: IndexedDB, not localStorage, whose ~5 MB the chats already live in ──
 
@@ -233,6 +253,7 @@ export async function makeArtifact(
     content,
     created: old?.created ?? now,
     updated: now,
+    ...(old ? { versions: withPast(old) } : {}),
   };
   try {
     await saveArtifact(artifact);
@@ -250,7 +271,79 @@ export async function makeArtifact(
   };
 }
 
-// ── Opening and sharing one ──
+/** Make an earlier version current again. The one it replaces joins the history, so
+ *  restoring loses nothing and can itself be undone. */
+export async function restoreVersion(
+  id: string,
+  index: number,
+  now = Date.now(),
+): Promise<Artifact | undefined> {
+  const a = await getArtifact(id);
+  const v = a?.versions?.[index];
+  if (!a || !v) return undefined;
+  const restored: Artifact = {
+    id: a.id,
+    created: a.created,
+    ...v,
+    updated: now,
+    versions: withPast(a),
+  };
+  await saveArtifact(restored);
+  return restored;
+}
+
+// ── Opening, sharing and printing one ──
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const inlineHtml = (s: string) =>
+  inlineMarkdownSegments(s)
+    .map((p) =>
+      p.kind === "bold"
+        ? `<strong>${escapeHtml(p.content)}</strong>`
+        : p.kind === "boldItalic"
+          ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
+          : escapeHtml(p.content),
+    )
+    .join("");
+
+const PRINT_CSS =
+  "@page{margin:18mm 16mm}body{font:11pt/1.55 Georgia,'Noto Serif',serif;color:#111}" +
+  "h1,h2,h3,h4,h5,h6{font-family:Helvetica,Arial,sans-serif;break-after:avoid}" +
+  "h1{font-size:20pt;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}" +
+  "h3,h4,h5,h6{font-size:12pt;margin:12pt 0 4pt}p,li,blockquote{white-space:pre-line}" +
+  "blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3px solid #999;color:#444}" +
+  "pre{font:9.5pt/1.45 'Courier New',monospace;background:#f4f4f4;padding:8pt;" +
+  "white-space:pre-wrap;break-inside:avoid}table{border-collapse:collapse;margin:0 0 10pt}" +
+  "th,td{border:1px solid #bbb;padding:4pt 8pt;text-align:left}th{background:#eee}" +
+  "hr{border:0;border-top:1px solid #bbb}";
+
+/** A document as a printable page, for Save as PDF: the blocks the app shows, every bit
+ *  of text escaped. */
+export function documentHtml(title: string, markdown: string): string {
+  const body = documentBlocks(markdown)
+    .map((b) => {
+      if (b.kind === "heading") return `<h${b.level}>${inlineHtml(b.content)}</h${b.level}>`;
+      if (b.kind === "list") {
+        const tag = b.ordered ? "ol" : "ul";
+        return `<${tag}>${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join("")}</${tag}>`;
+      }
+      if (b.kind === "quote") return `<blockquote>${inlineHtml(b.content)}</blockquote>`;
+      if (b.kind === "code") return `<pre>${escapeHtml(b.content)}</pre>`;
+      if (b.kind === "rule") return "<hr>";
+      if (b.kind === "table") {
+        const cells = (row: string[], tag: string) =>
+          `<tr>${row.map((c) => `<${tag}>${inlineHtml(c)}</${tag}>`).join("")}</tr>`;
+        return `<table><thead>${cells(b.header, "th")}</thead><tbody>${b.rows.map((r) => cells(r, "td")).join("")}</tbody></table>`;
+      }
+      return `<p>${inlineHtml(b.content)}</p>`;
+    })
+    .join("\n");
+  return (
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
+    `<style>${PRINT_CSS}</style></head><body>${body}</body></html>`
+  );
+}
 
 const EXT: Record<string, string> = {
   python: "py",

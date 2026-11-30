@@ -11,12 +11,15 @@ a real model writing them, or the phone.
 
 - [ ] **A page.** "Make me a tip calculator": a card in the chat (Web page). Tap ▸ Run: it opens full screen
   with a title bar and ✕, works, and Back or ✕ returns to the artifact, not out of the chat.
-- [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact.
+- [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact,
+  and it now reads "Version 2 of 2 · current"; ‹ shows the first version, Restore brings it back (3 versions).
   On Groq too: check the writer's reply wasn't cut off (no ⚠ bar at the bottom, the page ends properly).
 - [ ] **A document and code.** "Write my notes on photosynthesis as a document" (headings, lists, bold read
   well) and "write a Python script that renames files by date" (shown as code, Copy works).
 - [ ] **Share.** Share on each kind opens Android's share sheet; the file opens from Files/Drive
   (`.html`, `.md`, `.py`).
+- [ ] **Save as PDF** on a document: the print screen opens with Save as PDF; the saved PDF opens and reads well
+  (headings, lists, tables, code). Does the phone (Samsung) offer Save as PDF by default?
 - [ ] **☰ ▸ Artifacts** lists all three, newest first; open one, Back returns to the list; Delete asks twice.
   After closing and reopening JARVIS the chat's cards are still there and open.
 - [ ] **Sealed off.** Ask for a page with a link to `https://example.com` and one to `tel:123`: the first opens
