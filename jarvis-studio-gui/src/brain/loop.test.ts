@@ -738,6 +738,29 @@ describe("workflow handover and completion", () => {
     },
   );
 
+  it("sends a message the model understood, in one model call, words untouched", async () => {
+    // No grammar for "message X saying Y": the model reads the request, the tool sends.
+    const sent: unknown[] = [];
+    dispatchHook = async (spec) => {
+      sent.push(spec);
+      return { ok: true, summary: "Message sent to Mom on WhatsApp." };
+    };
+    const text = "I'm not coming home tonight, don't wait up";
+    replies.push({
+      text: "",
+      toolCalls: [{ id: "m", name: "send_message", args: { to: "Mom", text } }],
+    });
+    const verifyCompletion = vi.fn();
+    const out = await runTurn([{ role: "user", content: `Text mom saying ${text}` }], full, {
+      ...deps,
+      verifyCompletion,
+    });
+    expect(sent).toEqual([{ type: "message", to: "Mom", text, app: "whatsapp" }]);
+    expect(seen).toHaveLength(1);
+    expect(verifyCompletion).not.toHaveBeenCalled();
+    expect(out.reply).toBe("Message sent to Mom on WhatsApp.");
+  });
+
   it("reviews a single action the request didn't name (live: asked DND, torch went off)", async () => {
     results.push({ ok: true, summary: "Flashlight off." });
     replies.push(
