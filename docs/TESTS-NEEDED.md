@@ -15,6 +15,16 @@ phone yet; the Vitest suites ran against it.
 - [ ] **Routing.** With a spent or wrong key first in the ladder, a question still gets answered by the next model,
   and Tasks ▸ Tool performance lists the failed request.
 - [ ] **Memory.** "Remember that my car is blue", then "what colour is my car?".
+- [ ] **Quota survives a relaunch.** After a 429 benches a route (Settings ▸ diagnostics shows it), relaunch the app
+  (`adb install -r` or `am start`, not force-stop): the bench is still there (`jarvis.quota.v1` is read back).
+- [ ] **Reminders.** "Remind me at 7:30 tomorrow to call mum" and "remind me in 20 minutes": both land at the right
+  local time (Rust parses the words, TS does the `Date`).
+- [ ] **TV.** Pair the TV and "pause the TV" / share a YouTube link: commands still reach it (`shellQuote` and the
+  address parsing are Rust now).
+- [ ] **Settings ▸ Models.** The Gemini and Groq model lists and the Re-rank result look as before.
+- [ ] **The split `useBrain`.** Wake word, the STOP overlay during a phone task, PC pairing and a PC task, memory
+  sync with the PC, a timed routine: each behaves as before (the hook was split into `hooks/brain/*`; only the
+  browser preview has run it).
 
 ## Fixes from the 2026-12-01 bug hunt
 

@@ -210,13 +210,37 @@ for exactly those two reasons; the crate is also an `rlib` the Tauri shell can l
 ### Where it stands
 
 On `ccr-50ce4025-t94dfs` (merged, tested, pushed): the core scaffold; Rust ports of
-`policy`, `tools`, `memory`, `schedule` and `info`; `remote/pc.ts` split into `remote/pc/`;
+`policy`, `tools`, `memory`, `schedule`, `info`, `routing`, `language`, `content` (in part)
+and `providers` (decisions only); `remote/pc.ts` split into `remote/pc/`;
 `tools/dispatch.ts` into `tools/handlers/` and `tools/registry.ts` into
 `tools/declarations/` (the advertised palette was dumped for 12 configurations and is
-byte-identical); the `read_webpage` private-host fix (docs/SECURITY.md); docs. Last full
-run: 1,134 Vitest tests, 147 Rust tests, both clippy passes, typecheck, lint and the web
-build all green. The web bundle was booted in Chromium (dev server and production build:
-the `.wasm` loads, the app renders, no errors).
+byte-identical); `hooks/useBrain.js` split into `hooks/brain/*` (a ~400-line composition;
+checked render-by-render against the original over 66 API calls); the `read_webpage`
+private-host fix (docs/SECURITY.md); docs. Last full run (2026-12-01): 1,142 Vitest tests,
+246 Rust tests, both clippy passes, typecheck, lint, the web build and the contract
+fixtures all green. The web bundle was booted in Chromium (dev server and production
+build: the `.wasm` loads, the app renders, no errors), and a chat message typed into the
+production build gets the no-key reply.
+
+Each port was parity-checked against the original TypeScript with throwaway differential
+tests (random inputs, and for the quota book the stored bytes) before the scaffolding was
+removed. Where a port would have made the app slower it was kept in TypeScript instead:
+
+- **providers:** the request bodies and reply parsing (`gemini.ts` `buildRequest`/
+  `parseResponse`, the OpenAI-compatible body and reply) stay TS. A body is the whole
+  palette plus history; building it in Rust shipped 15–30 KB across the bridge on every
+  model call and measured ~10× slower (0.77 ms vs 0.06 ms). Rust has the listing pickers,
+  the Settings model filters, `generationConfig`, `reasoning_effort` and
+  `wordsInsteadOfCall`.
+- **language:** `conversation.ts` `withToolTrace` stays TS (it reshapes the whole stored
+  history every turn, and the Rust message type dropped fields it doesn't declare).
+- **content:** `formatting.ts`, `documentHtml`, `wmoCodes.ts`, `textFile`, the share-link
+  helpers and the Netflix page readers stay TS (per-paragraph calls on every render, ~1 MB
+  pages, `Intl`, `URL`); brain README has the reasons.
+- **routing:** `quota.routeKey` stays a TS template string (with the book view cached,
+  `usable()` is back to TS speed), `liveModelId` skips the core when nothing is remapped,
+  and the ranker asks the catalog once for all listed models (`catalog_describe`) instead
+  of four calls per model.
 
 **Never run on a phone, and no APK was built**: the session's container could not reach
 the Android SDK host. CI's `android-foundation` job is the first APK build; the device
@@ -224,37 +248,40 @@ checks are at the top of `docs/TESTS-NEEDED.md`.
 
 ### Unfinished work, saved on GitHub
 
-Each branch is one commit, `wip: …`, on top of an earlier point of `ccr-50ce4025-t94dfs`, made from a
-worker stopped mid-task. **Unverified**: run the full checks before trusting any of it.
+None: all five `wip/*` branches are merged into `ccr-50ce4025-t94dfs` (each branch's tip is
+the finished version). Open points they left:
 
-| Branch | Goal | Where it stopped |
-|---|---|---|
-| `wip/rust-routing` | `errorClass.ts`, `quota.ts` (state as a serde `QuotaBook` passed in and returned; `jarvis.quota.v1` must stay byte-compatible), `modelRemap.ts`, `modelCatalog.ts` → domain `routing` | Writing the facade's `usable()` |
-| `wip/rust-language` | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (Rust does words and wall-clock fields, TS does `Date`), `taskGuidance.ts`, `agents.ts` `mention` (`routeFor` stays TS: a lookup in the `AGENTS` table returning its `Set`), and `loop.ts`'s reply checks moved to a new `replyChecks.ts` facade → `language` | **Merged** |
-| `wip/rust-content` | `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts` pure helpers (`documentHtml` is security-relevant), `remote/tv.ts` parsing and `shellQuote` (security-critical) → `content` | **Finished, checks green.** Ported: artifacts' prompt/clean-up/receipts/file names/error bar, `fileKind`/`fileNote`, `shellQuote` and the TV's address/MAC/package helpers. Kept TS on purpose (brain README): `formatting.ts`, `documentHtml`, `wmoCodes.ts`, `textFile`, share links, Netflix page readers |
-| `wip/rust-providers` | `providers/gemini.ts` `buildRequest`/`parseResponse` and `openaiCompat.ts` request/response shaping → `providers`; large image/PDF data must not cross the bridge | Rerouting model-listing calls around an `httpClient` test mock |
-| `wip/usebrain-split` | `hooks/useBrain.js` (3,000 lines, one hook) into `hooks/brain/*` domain hooks; returned API and `useCallback` identity semantics unchanged | Finished, not yet merged: `useBrain.js` is now a ~400-line composition of 16 hooks/modules in `hooks/brain/` (layout in its header comment); checked render-by-render against the original |
-
-To resume one: `git fetch origin <branch> && git checkout -b <name> FETCH_HEAD`, then
-`git merge ccr-50ce4025-t94dfs` (it predates the last fixes on the main line, e.g. the
-`vi.resetModules()` fix and the private-host change), finish, run every check below, merge.
+- `js::re` with the `i` flag uses Unicode case folding, so `ſ` matches `s` and the Kelvin
+  sign matches `k`, which JavaScript's non-`u` regexes don't ("jarviſ, call mum" is a
+  direct command). Harmless in practice; fix in `js.rs` (item 4 below).
+- `language` no longer keeps one TS bug: `mention("@constructor hi")` returned the JS
+  `Object` function as an agent; Rust returns none.
+- `content`: a title cut mid-surrogate-pair ends in U+FFFD instead of half a character, and
+  a lone surrogate in any string becomes U+FFFD crossing the bridge (also `shellQuote`'s
+  input; the output is still one safely quoted word).
+- `modelRanker.compute` still costs ~4 ms on 300 listed models (vs ~1 ms in TS): the
+  `regex` crate is built without its perf engines to keep the `.wasm` small (enabling them
+  bought ~25% for +300 KB). It runs only when a provider's listing changes, not per turn.
+- The `.wasm` is ~1.45 MB (ARCHITECTURE §10 said ~0.6 MB before the later domains).
 
 ### Still to do, in order
 
-1. Finish the five branches above (routing first: later ports lean on it).
-2. Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
+1. Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
    `ask.ts`'s `fastFirst` ordering.
-3. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
+2. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
    into turn phases, and `remote/tv.ts`'s `Tv` class (~520 lines).
-4. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+3. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
    rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, JS `String(x)`) into
    `core/src/js.rs` and dedupe (`core/src/tools/jsval.rs`, `core/src/info/fmt.rs`,
-   `core/src/schedule.rs`, `core/src/memory/procedural.rs`).
-5. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
+   `core/src/schedule.rs`, `core/src/memory/procedural.rs`, `core/src/language/jsval.rs`,
+   `core/src/providers/json.rs`), and make `js::re`'s `i` flag fold case as JavaScript
+   does (ASCII-only matches for non-ASCII letters like `ſ`).
+4. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
 
 Deliberately staying TypeScript: `memory/vectorStore.ts` (embeddings would cross the bridge
 as megabytes of JSON), `tools/operations.ts` `canonical`/`operationKey` (hashes stored on
-phones depend on JS number printing and ICU key order), `parseToolArguments`, the chat's
+phones depend on JS number printing and ICU key order), `parseToolArguments`, provider
+request bodies and reply parsing, `withToolTrace`, the chat's
 Markdown parser `formatting.ts` (called per paragraph and table cell on every render) with
 `documentHtml`, and everything async. The Kotlin operator loop stays Kotlin (CLAUDE.md rule 11).
 

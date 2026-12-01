@@ -899,7 +899,7 @@ together. ("Functional core, imperative shell.")
  …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
 ```
 
-**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~0.6 MB) and
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~1.5 MB) and
 `src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
 the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
 are then synchronous, so ported functions kept their signatures, and the browser preview,
@@ -941,8 +941,10 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   Batch per-item work into one call.
 
 **What moved.** `policy`, `tools`, `memory`, `schedule`, `info`, `routing` and `language`
-are ported, and `content` in part (what stays TypeScript there, and why, is in the brain
-README); `providers` exists but is still empty. The facade-by-facade map
+are ported; `content` and `providers` in part. Provider request bodies and reply parsing
+stay TypeScript: a body is the whole palette plus history, and shipping it across the
+bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
+in the brain README. The facade-by-facade map
 and the order of the remaining ports are in `src/brain/README.md` ("What runs in Rust").
 
 **What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
