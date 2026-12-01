@@ -137,14 +137,22 @@ See [feature status and known gaps](docs/STATUS.md).
 
 ## Build and run
 
-The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
+The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain whose decisions run in a Rust core (compiled to WebAssembly), and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
 
 Run everything from `jarvis-studio-gui/`.
+
+You need Node and Rust (Tauri needs Rust anyway). The first `npm test`, `npm run dev` or `npm run build` compiles the Rust core in `core/` to WebAssembly and adds the `wasm32-unknown-unknown` target if it's missing (`rustup target add wasm32-unknown-unknown` does the same by hand).
 
 Quick checks (no Android toolchain needed):
 
 ```bash
 npm run typecheck && npm run lint && npm test
+```
+
+The Rust core has its own checks (from `jarvis-studio-gui/core/`):
+
+```bash
+cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 Want to see the HUD in a browser? Native plugins don't exist there, so phone control, wake word and TTS won't work. You just get layout and chat:
@@ -228,6 +236,7 @@ aura-android/
 │   ├── src/                     ← React HUD
 │   │   ├── brain/               ← the TypeScript brain (see src/brain/README.md)
 │   │   ├── components/, hud/, hooks/
+│   ├── core/                    ← Rust core: the brain's pure decisions, built to WebAssembly
 │   └── src-tauri/               ← Rust shell
 │       └── tauri-plugin-phone/  ← the Kotlin↔Rust↔JS Android plugin
 ```

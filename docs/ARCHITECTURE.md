@@ -12,7 +12,8 @@ Section numbers are cited by `CLAUDE.md` and code comments, so keep them stable.
 ```
   React HUD (src/)                        ← what you see
         │  useAssistant → useBrain
-  TypeScript brain (src/brain/)           ← routing, tools, memory
+  TypeScript brain (src/brain/)           ← the effects: network, storage, timers, turn loop
+        │  coreCall("<domain>.<fn>") ──────→ Rust core (core/, WebAssembly) ← the decisions (§10)
         │  invoke("plugin:phone|…")
   Rust shell (src-tauri/)                 ← the app process, desktop bits compiled out
         │  run_mobile_plugin("…")
@@ -22,6 +23,8 @@ Section numbers are cited by `CLAUDE.md` and code comments, so keep them stable.
 ```
 
 Four layers, one path between each. Adding a *second* path is the thing that breaks this app.
+The Rust core is not a fifth layer with its own effects: it is the brain's pure half, reached
+only through `src/brain/core.ts` (§10).
 
 ---
 
@@ -859,8 +862,9 @@ live runs.
   Release signing reads `keystore.properties` from `gen/android` (CI) or `~/.jarvis-signing`
   (dev machine, outside any synced folder); with neither the APK is unsigned, never
   debug-signed, because installed copies only accept the original key.
-- **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, debug
-  APK, Kotlin tests and emulator instrumentation.
+- **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, the
+  Rust core (fmt, clippy for native and wasm32, `cargo test`), debug APK, Kotlin tests and
+  emulator instrumentation.
 - **Release** (`release.yml`, tag `vX.Y.Z[-pre]`): the tag must match `package.json` and
   `tauri.conf.json`; set a higher `bundle.android.versionCode` and write
   `docs/releases/v<version>.md` and `.json`. `scripts/build-android-update.mjs` checks the
@@ -868,3 +872,77 @@ live runs.
   publish as prereleases; stable tags also need `check:foundation-gate` to pass.
 - **Check [STATUS.md](STATUS.md) before assuming a feature is missing or untested.**
 - **After changing code**, run `graphify update .`.
+
+---
+
+## 10. The Rust core: decisions in Rust, effects in TypeScript
+
+`core/` (the `jarvis-core` crate) holds the brain's **pure decisions**: functions from
+facts to an answer. Which model class a request needs, whether a provider error means
+"spent" or "busy" and how long to bench it, whether a sentence is a complete one-step
+command, whether a tool call matches its declaration, how a reply is formatted. The
+TypeScript in `src/brain/` keeps the **effects**: network, storage, timers, `Date.now()`,
+`crypto.subtle`, the native bridge, React, and the async turn loop that strings them
+together. ("Functional core, imperative shell.")
+
+```
+ src/brain/modelPolicy.ts ─┐                          core/src/policy.rs
+ src/brain/quota.ts ───────┤  coreCall("routing.…")   core/src/routing*.rs
+ src/brain/directCommands ─┼──→ src/brain/core.ts ──→ core/src/bridge.rs ──→ core/src/language*.rs
+ …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
+```
+
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~0.6 MB) and
+`src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
+the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
+are then synchronous, so ported functions kept their signatures, and the browser preview,
+Vitest and the phone all run the same Rust. Vite and Vitest build the crate first
+(`core/build.mjs`; it adds the `wasm32-unknown-unknown` target on first use), so there is
+no separate step and no stale build. It is also an `rlib`, so the Tauri shell can link the
+same code natively when a decision must run without the WebView.
+
+**Why WebAssembly, not Tauri commands.** Moving these functions behind `invoke()` would
+have made every one of them async (rippling through the whole brain), dropped them from
+the browser preview, and left the 1,100 Vitest cases unable to check the port. In the
+WebView the Rust answers synchronously and the existing TypeScript tests are the parity
+oracle: each ported module's colocated tests run against the Rust unchanged.
+
+**Rules**
+
+- **One door.** TypeScript reaches Rust only through `coreCall("<domain>.<name>",
+  ...args)` in `core.ts`; Rust routes it by domain prefix in `bridge.rs`, then by name in
+  that domain's `dispatch`. Arguments are a JSON array decoded into a typed tuple; the
+  answer is JSON. Don't add a second way in.
+- **Pure means pure.** No I/O, no clock (`std::time` panics on wasm32; pass `now` in), no
+  randomness, and no state kept between calls: state a decision needs (the quota book) is
+  passed in and the new state returned. A Rust panic traps the instance; `core.ts`
+  replaces it, which loses nothing *because* nothing lives there. Production code may not
+  `unwrap`, `expect`, `panic!` or index unchecked (clippy denies them).
+- **Facades keep their exports.** A ported module keeps every export, type and doc
+  comment, so callers and `vi.mock` targets don't change; its body calls the core.
+- **JavaScript parity.** Ported functions must answer exactly as the TypeScript did.
+  `core/src/js.rs` keeps the differences out: UTF-16 `length`/`slice`, JS `trim`, and
+  `js::re()`, which takes the JS regex source verbatim and translates `\b \w \d \s .` to
+  their JS meaning (lookaround and backreferences are refused; rewrite those by hand).
+  Persisted formats (quota benches, journal hashes) stay byte-compatible with what phones
+  already store.
+- **Nothing calls the core at import time.** Modules are evaluated before `initCore()`
+  runs; `src/main.test.js` fails if any brain or hook module calls in while loading.
+- **Don't port what the bridge makes slower.** Every call serialises its arguments as JSON.
+  Small inputs (a sentence, a route, a tool call) cost microseconds; shipping big arrays per
+  call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
+  Batch per-item work into one call.
+
+**What moved.** The domain map is in `core/src/lib.rs`; each Rust module's header names
+the TypeScript facade it backs.
+
+**What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
+TypeScript: both are mostly I/O and timing, and the operator needs the AccessibilityService.
+Speed was never the reason to port: model calls take seconds and the brain's own work takes
+microseconds in either language. The reasons are a typed, unit-tested, panic-free core that
+can't touch the network or storage by construction, and one implementation the Tauri shell
+can link natively later.
+
+Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy
+--all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown -- -D
+warnings`. `node core/build.mjs` builds the `.wasm` by hand.

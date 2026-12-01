@@ -3,6 +3,19 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The Rust core (added 2026-12-01)
+
+The brain's decisions now run in Rust compiled to WebAssembly (ARCHITECTURE §10). Nothing about it has run on a
+phone yet; the Vitest suites ran against it.
+
+- [ ] **Start.** A release APK opens to the home as before (no white screen, no "[jarvis-core] failed to load" in
+  `adb logcat | grep -i jarvis-core`). Cold-start time feels unchanged.
+- [ ] **A plain chat turn and a direct command.** "Hello", then "turn on the flashlight" (no model call: answers in
+  about a second) and "set a timer for 2 minutes".
+- [ ] **Routing.** With a spent or wrong key first in the ladder, a question still gets answered by the next model,
+  and Tasks ▸ Tool performance lists the failed request.
+- [ ] **Memory.** "Remember that my car is blue", then "what colour is my car?".
+
 ## Fixes from the 2026-12-01 bug hunt
 
 - [ ] **WhatsApp send.** "Message <a contact> on WhatsApp: test": the reply says Sent, not "couldn't confirm". (A send

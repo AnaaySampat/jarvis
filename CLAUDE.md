@@ -7,7 +7,8 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 `aura-android` is the Android port of JARVIS (a voice assistant with app/PC control). It
 is a **separate fork** of the Windows desktop app (`aura`, the sibling folder) — same
 Tauri 2 + React shell, but the Python backend brain is **reimplemented in TypeScript and
-runs inside the app** (no on-device Python). The original Python lives in the sibling
+runs inside the app** (no on-device Python). The brain's pure decisions are in a **Rust
+core** (`jarvis-studio-gui/core/`) compiled to WebAssembly; the TypeScript keeps the effects. The original Python lives in the sibling
 `aura/jarvis-studio-backend/`; it is a porting blueprint only — never edit or import it
 from here.
 
@@ -37,6 +38,16 @@ npm run format           # prettier --write .
 npm test                 # vitest run (all *.test.ts)
 npx vitest run path/to/file.test.ts   # single test file
 npm run build            # vite build (web bundle only)
+```
+
+Vite and Vitest build the Rust core first (`core/build.mjs`, which adds the
+`wasm32-unknown-unknown` target on first use). Rust core checks, from `jarvis-studio-gui/core/`:
+
+```
+cargo test
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+cargo clippy --target wasm32-unknown-unknown -- -D warnings
 ```
 
 Device build + install (`ANDROID_HOME`/`NDK_HOME` must already be set):
@@ -139,11 +150,19 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
     before committing. Keep `npm run lint` at 0 problems; a new `eslint-disable` needs a
     reason next to it. (§9)
 
+15. **Decisions in Rust, effects in TypeScript.** Pure brain logic (classifying, matching,
+    validating, formatting, bench arithmetic) lives in `core/` and is reached only through
+    `coreCall("<domain>.<fn>")` in `src/brain/core.ts`; the TS module that held it stays as a
+    typed facade with the same exports. The core does no I/O, reads no clock (pass `now`),
+    keeps no state between calls, and must answer exactly as the TS did (use `core/src/js.rs`:
+    `js::re` for regexes, UTF-16 lengths). Nothing calls it at import time
+    (`src/main.test.js`). New pure logic goes in Rust; anything async or stateful stays TS. (§10)
+
 ## Keeping the docs true
 
 When a change makes one of the docs wrong, fix the doc in the same pass:
 
-- New subsystem, new bridge command, or a changed rule → `docs/ARCHITECTURE.md`
+- New subsystem, new bridge command, new core domain, or a changed rule → `docs/ARCHITECTURE.md`
 - A feature verified on a device, or a new known gap → `docs/STATUS.md`
 - A security finding closed or introduced → `docs/SECURITY.md` *Current status*
 - Anything a newcomer needs in the first five minutes → `README.md`

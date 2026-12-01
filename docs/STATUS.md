@@ -29,6 +29,12 @@ on Android 7 stopping a timer; "microphone_mute" in any case can't unmute; the c
 says Android refused instead of "empty". Home weather follows a pinned place (it used IP geolocation only); the
 forecast's third day is named right west of UTC; news follows the phone's region; °F where the locale reads it.
 
+**Built 2026-12-01, never run on a device (tests, a web build and the Rust checks only):** the brain's pure
+decisions moved to a Rust core (`jarvis-studio-gui/core`, ARCHITECTURE §10) that the WebView loads as WebAssembly
+before rendering; the TypeScript modules that held them call it with the same exports, and their existing tests run
+against the Rust. Check on a phone: the app starts (the `.wasm` loads from the APK's assets), a chat turn, a direct
+command ("turn on the flashlight"), and a quota fallback.
+
 ## App, UI and setup
 
 **Live**
