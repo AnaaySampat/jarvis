@@ -17,6 +17,7 @@
  * to ~2800 chars so a long answer can't blow up the persisted history.
  */
 
+import { coreCall } from "../core";
 import type { ChatMessage, ToolResult } from "../types";
 
 export interface MemoryStore {
@@ -58,12 +59,12 @@ const FACT_TIMES_KEY = "jarvis.android.facts.at.v1";
 /** fact key → when it was forgotten (ms). Tombstones, so a fact forgotten here doesn't
  *  come back from the PC (memory/sync.ts). */
 const FACT_GONE_KEY = "jarvis.android.facts.gone.v1";
-const GONE_KEEP_MS = 90 * 86_400_000;
+// Tombstones live 90 days and a turn is clipped at 2800 chars: both limits are in
+// core/src/memory/keyword.rs (GONE_KEEP_MS, CLIP_CHARS).
 const TURNS_KEY = "jarvis.android.turns.v1";
 const RECENTS_KEY = "jarvis.android.recents.v1";
 
 const MAX_TURNS = 40; // store ~40 turns (project context-tuning note)
-const CLIP_CHARS = 2800; // clip a single turn's content before persisting
 const MAX_RECENTS = 30; // cap the archived "Recents" list
 
 /** Minimal string KV — localStorage when available, else an in-process Map. */
@@ -136,95 +137,23 @@ async function withVectorStore<T>(
   }
 }
 
+/** Clip a turn's content (CLIP_CHARS) before persisting. Logic: core/src/memory/keyword.rs. */
 function clip(text: string): string {
-  return text.length > CLIP_CHARS ? text.slice(0, CLIP_CHARS) + "…" : text;
-}
-
-// Filtered out of both sides before scoring so common words (the, a, is, what)
-// don't drown out genuine keyword overlap.
-const STOPWORDS = new Set([
-  "a",
-  "an",
-  "the",
-  "is",
-  "are",
-  "was",
-  "were",
-  "be",
-  "been",
-  "being",
-  "i",
-  "me",
-  "my",
-  "you",
-  "your",
-  "he",
-  "she",
-  "it",
-  "we",
-  "they",
-  "them",
-  "and",
-  "or",
-  "but",
-  "if",
-  "of",
-  "at",
-  "by",
-  "for",
-  "with",
-  "about",
-  "to",
-  "from",
-  "in",
-  "on",
-  "up",
-  "down",
-  "out",
-  "so",
-  "than",
-  "that",
-  "this",
-  "these",
-  "those",
-  "what",
-  "when",
-  "where",
-  "who",
-  "how",
-  "do",
-  "does",
-  "did",
-  "can",
-  "could",
-  "will",
-  "would",
-  "should",
-  "just",
-]);
-
-function tokenize(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9']+/g) ?? []).filter(
-    (w) => w.length > 1 && !STOPWORDS.has(w),
-  );
+  return coreCall("memory.clip", text);
 }
 
 /**
  * Embeddings-free fact ranker for tiers without Vertex (no semantic search
- * available). Scores each fact by how many distinct query keywords it shares and
- * returns the top K. Falls back to `facts` unranked when nothing overlaps at all —
- * better to hand over everything than to arbitrarily drop facts the ranker has no
- * real signal about.
+ * available): the top `k` facts by shared keywords, or all of them when nothing
+ * overlaps. One call over every fact. Logic: core/src/memory/keyword.rs.
  */
 export function keywordRank(query: string, facts: string[], k = 3): string[] {
-  const qWords = new Set(tokenize(query));
-  if (qWords.size === 0) return facts;
-  const scored = facts.map((f) => ({ f, score: tokenize(f).filter((w) => qWords.has(w)).length }));
-  if (!scored.some((s) => s.score > 0)) return facts;
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k)
-    .map((s) => s.f);
+  return coreCall("memory.keyword_rank", query, facts, k);
+}
+
+/** `factKey` over many texts in one call. */
+function factKeys(texts: string[]): string[] {
+  return coreCall("memory.fact_keys", texts);
 }
 
 export interface ArchivedThread {
@@ -237,12 +166,7 @@ export interface ArchivedThread {
 /** A fact's identity across devices: its text, lower-cased, spacing collapsed, no
  *  trailing full stop. Mirrors the desktop's memory_sync.fact_key. */
 export function factKey(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .replace(/[ .!]+$/, "")
-    .slice(0, 300);
+  return coreCall("memory.fact_key", text);
 }
 
 const goneKv = makeKV();
@@ -252,20 +176,22 @@ export function factTombstones(): Record<string, number> {
   return readJson<Record<string, number>>(goneKv, FACT_GONE_KEY, {});
 }
 
-/** Record (or with `at` 0, clear) a forgotten fact. Old tombstones age out. */
+/** Record (or with `at` 0, clear) a forgotten fact. Old tombstones age out
+ *  (GONE_KEEP_MS) and only the newest 2000 are kept — the merge is in
+ *  core/src/memory/keyword.rs, which takes and returns `[key, ms]` pairs so the
+ *  stored order survives. */
 export function markFactGone(keys: string[], at: number = Date.now()): void {
-  const gone = factTombstones();
-  for (const k of keys) {
-    if (!k) continue;
-    if (at) gone[k] = Math.max(gone[k] ?? 0, at);
-    else delete gone[k];
-  }
-  const cutoff = Date.now() - GONE_KEEP_MS;
-  const kept = Object.entries(gone)
-    .filter(([, t]) => t >= cutoff)
-    .sort((a, b) => a[1] - b[1])
-    .slice(-2000);
-  writeJson(goneKv, FACT_GONE_KEY, Object.fromEntries(kept));
+  const stored = Object.entries(factTombstones()).filter((entry): entry is [string, number] =>
+    Number.isFinite(entry[1]),
+  );
+  const merged = coreCall<Array<[string, number]>>(
+    "memory.merge_tombstones",
+    stored,
+    keys,
+    at,
+    Date.now(),
+  );
+  writeJson(goneKv, FACT_GONE_KEY, Object.fromEntries(merged));
 }
 
 /** Persistent store backed by localStorage (with an in-memory fallback). */
@@ -313,18 +239,21 @@ export class PersistentStore implements MemoryStore {
   async forget(text: string): Promise<ToolResult> {
     const t = text.trim().toLowerCase();
     if (t === "everything") {
-      markFactGone(readJson<string[]>(this.kv, FACTS_KEY, []).map(factKey));
+      markFactGone(factKeys(readJson<string[]>(this.kv, FACTS_KEY, [])));
       writeJson(this.kv, FACTS_KEY, []);
       await withVectorStore((m) => m.clearVectors());
       return { ok: true, summary: "Forgotten everything I knew about you." };
     }
     const facts = readJson<string[]>(this.kv, FACTS_KEY, []);
-    const kept = facts.filter((f) => !f.toLowerCase().includes(t));
+    const { kept, removed } = coreCall<{ kept: string[]; removed: string[] }>(
+      "memory.split_forgotten",
+      facts,
+      text,
+    );
     writeJson(this.kv, FACTS_KEY, kept);
-    markFactGone(facts.filter((f) => !kept.includes(f)).map(factKey));
+    markFactGone(factKeys(removed));
 
     await withVectorStore((m) => {
-      const removed = facts.filter((f) => f.toLowerCase().includes(t));
       for (const factText of removed) m.deleteVectorRecordByText(factText);
     });
 
