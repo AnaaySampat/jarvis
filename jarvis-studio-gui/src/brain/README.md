@@ -41,16 +41,25 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
+| `artifacts.ts` (writer prompt, reply clean-up, receipts, file names, the viewer's error bar), `attachments.ts` (`fileKind`, `fileNote`), `remote/tv.ts` (`shellQuote`, saved addresses, MACs, picking an installed package) | `content/` |
 
-Still TypeScript and the next candidates, in order: `errorClass.ts` + `quota.ts` +
-`modelRemap.ts` + `modelCatalog.ts` (domain `routing`); `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts`'s pure
-helpers and `remote/tv.ts`'s parsing and `shellQuote` (`content`); `providers/gemini.ts` and
+Still TypeScript and the next candidates, in order: `providers/gemini.ts` and
 `providers/openaiCompat.ts` request/response shaping (`providers`); then `routes.ts` and
 `modelRanker.ts`'s ranking. Each domain file exists in `core/src/` (empty until ported).
 Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
 megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
 ICU ordering), `agents.ts` `routeFor` (a lookup in the `AGENTS` table the UI reads while
-modules load, returning its `ReadonlySet`), and everything async: the turn loop, providers' fetches, storage.
+modules load, returning its `ReadonlySet`), `conversation.ts` `withToolTrace` (it
+reshapes the whole stored history every turn), and everything async: the turn loop,
+providers' fetches, storage. From the
+`content` port: `formatting.ts` (the chat renderer calls `inlineMarkdownSegments` per
+paragraph and per table cell and `splitMarkdownTables` per segment on every render, and
+the visible and spoken parses must stay one parser) with `artifacts.ts`'s `documentHtml`
+(it prints the same blocks the app shows); `wmoCodes.ts` (a table lookup called per
+forecast hour, plus `Intl.Locale`); `attachments.ts`'s `textFile` (the whole file as read,
+before the cap); and `remote/tv.ts`'s `parseLink` with `linkSeconds`/`linkUrl`/`clock`
+(the WHATWG URL parser; their numbers can be `Infinity`, which JSON can't carry) and the
+Netflix page readers `titleNameIn`/`netflixTitleIn`/`findEpisode` (a ~1 MB page each).
 
 Structure still to split: `hooks/useBrain.js` (3,000 lines, one hook), `loop.ts`
 `runTurnSteps`, `index.ts` `createBrain`, `remote/tv.ts`'s `Tv` class.
