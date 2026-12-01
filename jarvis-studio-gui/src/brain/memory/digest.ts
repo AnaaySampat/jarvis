@@ -7,15 +7,12 @@
  * (memory/sync.ts). Each message is read once (a hash of it is remembered).
  */
 
+import { coreCall } from "../core";
 import type { ChatMessage } from "../types";
-import { factKey, factTombstones, makeKV, readJson, writeJson, type MemoryStore } from "./store";
+import { factTombstones, makeKV, readJson, writeJson, type MemoryStore } from "./store";
 
 const STATE_KEY = "jarvis.android.digest.v1";
 const ENABLED_KEY = "jarvis.android.digest.on.v1";
-const RUN_AFTER_HOUR = 3;
-const MAX_FACTS = 5;
-const MAX_MESSAGES = 120;
-const MAX_SEEN = 3000;
 const kv = makeKV();
 
 export const DIGEST_SYSTEM =
@@ -53,51 +50,40 @@ function localDate(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** Due once a night, from 03:00 local time, when switched on. The decision is in
+ *  core/src/memory/digest.rs; the LOCAL date and hour come from here (no time zones
+ *  in the core). */
 export function digestDue(now: Date = new Date()): boolean {
   const st = readJson<DigestState>(kv, STATE_KEY, {});
-  return digestEnabled() && now.getHours() >= RUN_AFTER_HOUR && st.last !== localDate(now);
-}
-
-/** FNV-1a: a short stable hash of a message (collisions only cost a skipped line). */
-function hash(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
+  return coreCall(
+    "memory.digest_due",
+    digestEnabled(),
+    now.getHours(),
+    typeof st.last === "string" ? st.last : null,
+    localDate(now),
+  );
 }
 
 /** The user's own words, without turns JARVIS made itself (a routine run). */
 export function userTexts(messages: ChatMessage[]): string[] {
-  return messages
-    .filter((m) => m.role === "user" && !m.external)
-    .map((m) =>
-      String(m.content ?? "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 500),
-    )
-    .filter((t) => t && !t.startsWith("Run my routine") && !t.startsWith("["));
+  return coreCall(
+    "memory.user_texts",
+    messages.map((m) => ({
+      role: m.role,
+      external: !!m.external,
+      content: String(m.content ?? ""),
+    })),
+  );
 }
 
-/** A fact's key without its voice, so "My X" matches a remembered "The user's X".
- *  ponytail: only that rewording; the prompt's FORGOTTEN list covers the rest. */
-function core(text: string): string {
-  return factKey(text).replace(/^(?:my|the user['’]?s|user['’]?s) /, "");
+/** Each fact's key without its voice, so "My X" matches a remembered "The user's X". */
+function cores(texts: string[]): string[] {
+  return coreCall("memory.fact_cores", texts);
 }
 
+/** The (at most five) facts in a model reply's `{"facts": [...]}`. */
 function parseFacts(reply: string): string[] {
-  const m = /\{[\s\S]*\}/.exec(reply ?? "");
-  try {
-    const data = m ? (JSON.parse(m[0]) as { facts?: unknown }) : {};
-    return (Array.isArray(data.facts) ? data.facts : [])
-      .filter((f): f is string => typeof f === "string" && !!f.trim())
-      .map((f) => f.replace(/\s+/g, " ").trim().slice(0, 200))
-      .slice(0, MAX_FACTS);
-  } catch {
-    return [];
-  }
+  return coreCall("memory.parse_facts", reply ?? "");
 }
 
 export interface DigestResult {
@@ -115,12 +101,14 @@ export async function runDigest(
   saJson?: string,
 ): Promise<DigestResult> {
   const st = readJson<DigestState>(kv, STATE_KEY, {});
-  const seen = new Set(st.seen ?? []);
+  const seen = (st.seen ?? []).filter((h): h is string => typeof h === "string");
   const archived = await memory.listRecents();
   const texts: string[] = [];
   for (const t of [...archived].reverse()) texts.push(...userTexts(t.turns));
   texts.push(...userTexts(await memory.recentTurns()));
-  const fresh = [...new Set(texts)].filter((t) => !seen.has(hash(t))).slice(-MAX_MESSAGES);
+  // Distinct messages whose hash isn't remembered yet (the newest 120), with their
+  // hashes: core/src/memory/digest.rs.
+  const fresh = coreCall<Array<{ text: string; hash: string }>>("memory.fresh_texts", texts, seen);
   const added: string[] = [];
   if (fresh.length) {
     const known = await memory.listFacts();
@@ -137,14 +125,15 @@ export async function runDigest(
         (gone.length
           ? `FORGOTTEN (the user deleted these; never add them back):\n${gone.join("\n")}\n\n`
           : "") +
-        `THE USER'S MESSAGES:\n${fresh.map((t) => `- ${t}`).join("\n")}`,
+        `THE USER'S MESSAGES:\n${fresh.map((t) => `- ${t.text}`).join("\n")}`,
     );
     if (!reply) return { read: fresh.length, added, error: "no model answered" };
-    const blocked = new Set([...known.map((f) => core(f.text)), ...forgotten.map(core)]);
+    const blocked = new Set(cores([...known.map((f) => f.text), ...forgotten]));
     for (const fact of parseFacts(reply)) {
-      if (blocked.has(core(fact))) continue;
+      const [key] = cores([fact]);
+      if (blocked.has(key)) continue;
       if ((await memory.remember(fact, saJson)).ok) {
-        blocked.add(core(fact));
+        blocked.add(key);
         added.push(fact);
       }
     }
@@ -152,7 +141,11 @@ export async function runDigest(
   const date = localDate(now);
   writeJson(kv, STATE_KEY, {
     last: date,
-    seen: [...seen, ...fresh.map(hash)].slice(-MAX_SEEN),
+    seen: coreCall<string[]>(
+      "memory.next_seen",
+      seen,
+      fresh.map((f) => f.hash),
+    ),
     learned: [...(st.learned ?? []), ...added.map((text) => ({ date, text }))].slice(-50),
   } satisfies DigestState);
   return { read: fresh.length, added };

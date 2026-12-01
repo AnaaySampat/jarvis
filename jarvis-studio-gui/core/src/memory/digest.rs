@@ -1,0 +1,226 @@
+//! The pure parts of the nightly memory digest (`src/brain/memory/digest.ts`): which
+//! messages are the user's own, which are new, how a model reply becomes facts, and
+//! whether tonight's digest is due. The model call and storage stay in TypeScript.
+
+use super::keyword::fact_key;
+use crate::js;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::HashSet;
+
+/// The first hour of the (local) day the digest may run.
+const RUN_AFTER_HOUR: u32 = 3;
+/// At most this many facts are kept from one model reply.
+const MAX_FACTS: usize = 5;
+/// At most this many unread messages go into one digest (the newest).
+const MAX_MESSAGES: usize = 120;
+/// How many message hashes are remembered.
+const MAX_SEEN: usize = 3000;
+
+/// The part of a chat turn the digest reads; the TypeScript side projects to it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Turn {
+    pub role: String,
+    /// Truthy for turns JARVIS made itself (a routine run).
+    #[serde(default)]
+    pub external: bool,
+    /// The turn's text, already `String`-coerced.
+    #[serde(default)]
+    pub content: String,
+}
+
+/// The user's own words, without turns JARVIS made itself (a routine run).
+pub fn user_texts(messages: &[Turn]) -> Vec<String> {
+    messages
+        .iter()
+        .filter(|m| m.role == "user" && !m.external)
+        .map(|m| {
+            let squashed = js::re(r"\s+", "g").replace_all(&m.content, " ");
+            js::utf16_slice(js::trim(&squashed), 0, 500)
+        })
+        .filter(|t| !t.is_empty() && !t.starts_with("Run my routine") && !t.starts_with('['))
+        .collect()
+}
+
+/// FNV-1a over the UTF-16 code units: a short stable hash of a message (collisions
+/// only cost a skipped line). Hashes are stored on devices, so this must not change.
+pub fn hash(text: &str) -> String {
+    let mut h: u32 = 0x811c_9dc5;
+    for unit in text.encode_utf16() {
+        h ^= u32::from(unit);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    format!("{h:x}")
+}
+
+/// A fact's key without its voice, so "My X" matches a remembered "The user's X".
+/// Only that rewording; the digest prompt's FORGOTTEN list covers the rest.
+pub fn fact_core(text: &str) -> String {
+    let key = fact_key(text);
+    js::re(r"^(?:my|the user['’]?s|user['’]?s) ", "")
+        .replace(&key, "")
+        .into_owned()
+}
+
+/// Pull the (at most five) facts out of a model reply: JSON `{"facts": [...]}`
+/// anywhere in the text, each one squashed to a single line of at most 200 units.
+pub fn parse_facts(reply: &str) -> Vec<String> {
+    let Some(found) = js::re(r"\{[\s\S]*\}", "").find(reply) else {
+        return Vec::new();
+    };
+    let Ok(Value::Object(data)) = serde_json::from_str::<Value>(found.as_str()) else {
+        return Vec::new();
+    };
+    let Some(Value::Array(facts)) = data.get("facts") else {
+        return Vec::new();
+    };
+    facts
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|f| !js::trim(f).is_empty())
+        .map(|f| {
+            let squashed = js::re(r"\s+", "g").replace_all(f, " ");
+            js::utf16_slice(js::trim(&squashed), 0, 200)
+        })
+        .take(MAX_FACTS)
+        .collect()
+}
+
+/// A message not yet digested, with its hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Fresh {
+    pub text: String,
+    pub hash: String,
+}
+
+/// The unread messages: distinct texts (first occurrence wins) whose hash isn't in
+/// `seen`, newest 120.
+pub fn fresh_texts(texts: &[String], seen: &[String]) -> Vec<Fresh> {
+    let seen: HashSet<&str> = seen.iter().map(String::as_str).collect();
+    let mut once = HashSet::new();
+    let fresh: Vec<Fresh> = texts
+        .iter()
+        .filter(|t| once.insert(t.as_str()))
+        .map(|t| Fresh {
+            text: t.clone(),
+            hash: hash(t),
+        })
+        .filter(|f| !seen.contains(f.hash.as_str()))
+        .collect();
+    let drop = fresh.len().saturating_sub(MAX_MESSAGES);
+    fresh.into_iter().skip(drop).collect()
+}
+
+/// The remembered hashes after this digest: the old ones (distinct) then the new,
+/// capped to the newest 3000.
+pub fn next_seen(seen: &[String], fresh_hashes: &[String]) -> Vec<String> {
+    let mut once = HashSet::new();
+    let mut all: Vec<String> = seen
+        .iter()
+        .filter(|h| once.insert(h.as_str()))
+        .cloned()
+        .collect();
+    all.extend(fresh_hashes.iter().cloned());
+    let drop = all.len().saturating_sub(MAX_SEEN);
+    all.split_off(drop)
+}
+
+/// Is tonight's digest due? It runs once a night: from 03:00 local time, if it is
+/// switched on and hasn't run today. `today` is the LOCAL date (`YYYY-MM-DD`) and
+/// `hour` the local hour, both from the caller — no time zones in here.
+pub fn digest_due(enabled: bool, hour: u32, last: Option<&str>, today: &str) -> bool {
+    enabled && hour >= RUN_AFTER_HOUR && last != Some(today)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn turn(role: &str, content: &str, external: bool) -> Turn {
+        Turn {
+            role: role.into(),
+            external,
+            content: content.into(),
+        }
+    }
+
+    #[test]
+    fn user_texts_keeps_only_the_users_own_words() {
+        let turns = [
+            turn("user", "  hello \n  there ", false),
+            turn("assistant", "hi", false),
+            turn("user", "Run my routine morning", false),
+            turn("user", "[system note]", false),
+            turn("user", "from a routine", true),
+            turn("user", "   ", false),
+            turn("user", &"x".repeat(600), false),
+        ];
+        let out = user_texts(&turns);
+        assert_eq!(out.first().map(String::as_str), Some("hello there"));
+        assert_eq!(out.len(), 2);
+        assert_eq!(out.get(1).map(|t| t.len()), Some(500));
+    }
+
+    #[test]
+    fn hash_is_fnv1a_over_utf16_units() {
+        assert_eq!(hash(""), "811c9dc5");
+        assert_eq!(hash("a"), "e40c292c");
+        assert_eq!(hash("foobar"), "bf9cf968");
+        // 😀 is two UTF-16 units, hashed one after the other, as charCodeAt does.
+        assert_eq!(hash("😀"), "cb31c4b8");
+    }
+
+    #[test]
+    fn fact_core_drops_the_voice() {
+        assert_eq!(
+            fact_core("My favourite colour is teal."),
+            "favourite colour is teal"
+        );
+        assert_eq!(fact_core("The user's sister is Priya"), "sister is priya");
+        assert_eq!(fact_core("Users’ dog"), "users’ dog");
+        assert_eq!(fact_core("user's cat is Tom"), "cat is tom");
+    }
+
+    #[test]
+    fn parse_facts_is_forgiving_and_bounded() {
+        let reply = "Sure!\n```json\n{\"facts\": [\"  My dog\\nis Rex \", 3, \"\", \"b\"]}\n```";
+        assert_eq!(parse_facts(reply), vec!["My dog is Rex", "b"]);
+        assert!(parse_facts("no json").is_empty());
+        assert!(parse_facts("{broken").is_empty());
+        assert!(parse_facts("{\"facts\": \"nope\"}").is_empty());
+        let many = r#"{"facts": ["1","2","3","4","5","6","7"]}"#;
+        assert_eq!(parse_facts(many).len(), 5);
+    }
+
+    #[test]
+    fn fresh_texts_skips_seen_and_duplicates() {
+        let texts = ["a", "b", "a", "c"].map(String::from);
+        let seen = vec![hash("b")];
+        let fresh = fresh_texts(&texts, &seen);
+        let names: Vec<&str> = fresh.iter().map(|f| f.text.as_str()).collect();
+        assert_eq!(names, ["a", "c"]);
+        let many: Vec<String> = (0..200).map(|i| format!("m{i}")).collect();
+        let newest = fresh_texts(&many, &[]);
+        assert_eq!(newest.len(), 120);
+        assert_eq!(newest.first().map(|f| f.text.as_str()), Some("m80"));
+    }
+
+    #[test]
+    fn next_seen_dedupes_old_and_caps() {
+        let seen = ["x", "y", "x"].map(String::from);
+        assert_eq!(next_seen(&seen, &["z".into()]), ["x", "y", "z"]);
+        let big: Vec<String> = (0..3100).map(|i| i.to_string()).collect();
+        let out = next_seen(&big, &[]);
+        assert_eq!(out.len(), 3000);
+        assert_eq!(out.first().map(String::as_str), Some("100"));
+    }
+
+    #[test]
+    fn digest_is_due_once_a_night_after_three() {
+        assert!(digest_due(true, 3, None, "2026-12-01"));
+        assert!(!digest_due(true, 2, None, "2026-12-01"));
+        assert!(!digest_due(false, 9, None, "2026-12-01"));
+        assert!(!digest_due(true, 9, Some("2026-12-01"), "2026-12-01"));
+        assert!(digest_due(true, 9, Some("2026-11-30"), "2026-12-01"));
+    }
+}
