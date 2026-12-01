@@ -301,7 +301,7 @@ export class RemotePC {
     this.connect();
   }
 
-  /** Close for good — stop reconnecting and drop any in-flight task. */
+  /** The PC accepted this phone: the link is online and a pending task can resume. */
   private finishAuthenticated(ws: WebSocketLike): void {
     if (this.ws !== ws || !this.session.authenticated) return;
     if (this.authTimer) {
@@ -375,6 +375,7 @@ export class RemotePC {
     }
   }
 
+  /** Close for good — stop reconnecting and drop any in-flight task. */
   close(): void {
     this.tasks.bumpGeneration();
     this.manualClose = true;

@@ -179,7 +179,11 @@ content. Both ladders turn a reply with no text and no tool calls into a retryab
 - `tools/registry.ts` decides **which tools the model is told about**
   (`capabilitiesFor()` depends on provider and keys).
 - `tools/dispatch.ts` is **the only place a tool runs**. Every call lowers to one
-  action-spec (`toSpec`) and hits this dispatcher.
+  action-spec (`toSpec`) and hits this dispatcher, which routes the spec type through its
+  `ROUTES` table to a handler in `tools/handlers/` (one file per domain: device, comms,
+  phone task, PC, TV, info, schedule, memory, files, agents, interface). Handlers are
+  imported only by `dispatch.ts` and never exported as another way to run a tool. The
+  advertised declarations live in `tools/declarations/`, assembled in order by `registry.ts`.
 
 **Never add a second execution path.** Native function calling is the only way in: this
 fork has no text `[ACTION]` parser, and comments that mention one are stale.
@@ -652,7 +656,10 @@ Opening another app, Home, or the lock screen leaves the sheet the same way.
 ## 6. Remote-controlling the PC
 
 `remote/pc.ts` is a WebSocket client that pairs to the desktop backend and forwards whole
-tasks to it.
+tasks to it. Its parts are in `remote/pc/`: `client.ts` (socket lifecycle, reconnect,
+LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `outbox.ts`
+(signed writes), `tasks.ts` (task protocol v2), `approvals.ts`, `routes.ts` (addresses),
+`identity.ts`, `envelope.ts`, `taskResult.ts`; `pc.ts` re-exports the public surface.
 
 - **Auth is device-key based.** The phone signs with its Keystore EC key and pins the
   host's identity from an expiring, single-use pairing QR (the only way to pair). No
