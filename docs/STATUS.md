@@ -21,6 +21,14 @@ clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bri
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
 press on a Netflix show page that doesn't autoplay.
 
+**Built 2026-12-01, never run on a device (unit tests and a compile only):** a background native command that
+throws is logged instead of killing the app; a phone task whose journal write fails still ends (it used to block
+every later task); two `operator_start` calls can't both start; a WhatsApp send counts only when the message box is
+seen emptied; the wake word re-opens the mic after a negative `AudioRecord` read (it could spin a core, deaf); no crash
+on Android 7 stopping a timer; "microphone_mute" in any case can't unmute; the clipboard read from the background
+says Android refused instead of "empty". Home weather follows a pinned place (it used IP geolocation only); the
+forecast's third day is named right west of UTC; news follows the phone's region; °F where the locale reads it.
+
 ## App, UI and setup
 
 **Live**
@@ -68,6 +76,12 @@ press on a Netflix show page that doesn't autoplay.
 - A config change used to kill the app. Fixed by the manifest's `configChanges` list, checked on the emulator only (try
   a font-size change on a phone). A WebView update still kills the app.
 - HEIC photos are refused. The phone imports theme files but cannot export them.
+- Main-thread work that can freeze the app (from the code, 12-01): listing or reading a granted folder (two
+  content-provider queries per file), `open_app` for a name that misses (rebuilds the launcher list, ~3 s), the
+  wake-word models loading on every 8-minute recycle, and the update check holding its lock through network I/O while
+  app start and the update notification wait on it.
+- Device GPS never works: no location permission is declared, so weather and places use a pinned place or IP
+  geolocation, and the GPS code in `App.jsx` and `tools/location.ts` is dead on a phone.
 
 ## Chat, models and tools
 
@@ -101,9 +115,11 @@ press on a Netflix show page that doesn't autoplay.
   and Save as PDF (11-30, emulator): stepping through versions, Restore (the replaced version kept), history
   surviving an app restart, and a saved PDF with headings, lists, quote, table and code all checked. An ANR at
   launch on that run (RenderThread-bound, build running beside the emulator, laptop 1.4 GB free) didn't come
-  back on a clean cold boot: 0 in 60 s idle, real taps answered. Known gap: after JARVIS restarts, "make its button
-  blue" may make a new artifact instead of editing, because the `create` tools load from the last two turns'
-  calls (kept in memory only) or from the request's words. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+  back on a clean cold boot: 0 in 60 s idle, real taps answered. A follow-up keeps the tools the last two answers
+  used, read from their saved calls (12-01, unit tests; it was kept in memory only, so after a restart "make its
+  button blue" could make a new artifact instead of editing). A writer reply that stopped at the model's output limit
+  (Gemini `MAX_TOKENS`, OpenAI-style `length`) is refused, not saved as made (12-01, unit tests). Device checks in
+  [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - The multi-day bench ladder has not been watched through a real quota exhaustion. The search-grounded Re-rank estimate
   has never succeeded on a phone.
 
@@ -193,6 +209,9 @@ press on a Netflix show page that doesn't autoplay.
 **Open**
 - No mid-task approval or "ask the user": steps needing approval suspend the task.
 - On a phone that lacks a requested setting, the task fails honestly but slowly (about 90 s).
+- The journal deadline JS sets (450 s, `dispatch.ts`) and the operator's 420 s budget don't leave room for its
+  verification, which has no cap: a task verified done after 450 s is reported as rejected by the journal (12-01,
+  from the code).
 
 ## One-step phone actions
 
@@ -209,6 +228,10 @@ the operator when direct search stays paused (10-24).
 - Calendar provider write/read/delete has never run with permission granted. Without it a draft opens and the reply says
   to tap save (live 10-24).
 - `show_alarms` did not switch an already open Clock app to the Alarm tab (10-23).
+- Found by reading the code (12-01), not fixed: with no SIM a WhatsApp number's country comes from the phone's
+  language, so a number saved without a country code can reach a stranger (SECURITY N8). A phone call says "Calling"
+  once the intent is accepted, unmute doesn't read the mute state back, track skip with notification access off isn't
+  checked, and `speak` reports ok even when the TTS engine never started (JARVIS then stays mute until restarted).
 
 ## Routines and memory
 
@@ -224,11 +247,13 @@ the operator when direct search stays paused (10-24).
   no overnight run or switch-off test since.
 - Memory view (facts, timeline, saved chats). Learned-playbook promotion not verified live.
 - "bedtime" starter never run.
+- Fixed 12-01 (unit tests only): a home routine that already ran today isn't announced again on a second arrival (the
+  watcher now gets each routine's last-run day). Built 12-01, no test: a timed routine (or a tapped one) waits for a
+  network instead of failing offline and counting as that day's run.
 
 **Open**
-- A second home arrival in one day posts a notification that does nothing when tapped.
 - Arrival with JARVIS swiped away, and timing under Doze, are unknown.
-- A routine run that fails (for example offline after reboot) still counts as that day's run.
+- A routine run that fails for another reason (every model down, quota spent) still counts as that day's run.
 
 ## Remote PC, WhatsApp and agents
 
@@ -273,9 +298,10 @@ Network ADB from the phone, nothing installed on the TV (ARCHITECTURE §6a).
 - `toggle`, `next`, `previous`, the mute fallback and their gesture mappings (11-08). Mute now fails if the TV's state
   doesn't change, and is "unverified" if the TV doesn't report it (11-28).
 
-**Open** (the first found by reading `remote/tv.ts`, 2026-11-28)
-- If both `dispatch` commands fail, the play/pause, next and previous fallbacks send several different keys in one
-  `input keyevent`.
+- When both `dispatch` commands fail, play/pause, next and previous fall back to one key press (12-01, tests only;
+  it used to send several keys in one `input keyevent`).
+
+**Open**
 - A TV that changes IP is not rediscovered; pair it again.
 
 **Measured behaviour** (keep in mind when changing `tv.ts`)

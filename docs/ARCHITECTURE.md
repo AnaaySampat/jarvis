@@ -197,7 +197,8 @@ palette (`brain/mobile/screenConfig.test.ts`, `registry.test.ts` against Kotlin'
 
 The whole palette costs thousands of input tokens on every call, against per-minute caps.
 `turnPalette()` sends the core tools (everything no group lists) plus the `TOOL_GROUPS`
-whose cue words match the request or that recent turns used; `load_tools` brings in any
+whose cue words match the request or that the last two answers used (read from their saved calls, so it
+survives a restart); `load_tools` brings in any
 other group (handled in the loop, dispatches nothing). This decides what is advertised,
 never how a call runs.
 
@@ -592,7 +593,7 @@ command. Sensitivity (Settings → Voice, 0–100, saved natively by
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app |
-| `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification |
+| `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |

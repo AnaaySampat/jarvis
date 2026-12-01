@@ -56,6 +56,49 @@ it("uses request-owned observers and keeps UI bindings and pending turns out of 
   expect((await memory.recentChatTurns())[1].content).toBe("Continue saved task: New question");
 });
 
+it("a follow-up after a restart keeps the tools the last answer used, from its saved calls", async () => {
+  const memory = new PersistentStore();
+  const offered = () => runTurn.mock.calls.at(-1)![1]!.map((t) => t.name);
+  const say = async (brain: ReturnType<typeof createBrain>, text: string, id: string) => {
+    // As the chat does: both turns saved before the brain runs, the reply finished after.
+    await memory.beginChatTurn(
+      { role: "user", content: text, uiId: `u-${id}` },
+      { role: "assistant", content: "", uiId: `r-${id}`, uiPending: true },
+    );
+    const reply = await brain.ask(text, undefined, undefined, undefined, {
+      userId: `u-${id}`,
+      replyId: `r-${id}`,
+    });
+    await memory.updateChatTurn({ role: "assistant", content: reply, uiId: `r-${id}` });
+  };
+  runTurn.mockResolvedValueOnce({
+    status: "succeeded",
+    reply: 'Made the web page "Tip calculator" (artifact abc1).',
+    toolResults: [
+      {
+        ok: true,
+        summary: 'Made the web page "Tip calculator" (artifact abc1).',
+        call: { name: "make_artifact", args: { kind: "page", title: "Tip calculator" } },
+      },
+    ],
+    calledTools: ["make_artifact"],
+  });
+  await say(
+    createBrain({ getConfig: () => cfg, memory, platform: nativePlatform }),
+    "make me a tip calculator",
+    "1",
+  );
+  expect(offered()).toContain("make_artifact");
+
+  // A new brain, as after JARVIS restarts: nothing in memory but the saved chat.
+  await say(
+    createBrain({ getConfig: () => cfg, memory, platform: nativePlatform }),
+    "make its button blue",
+    "2",
+  );
+  expect(offered()).toContain("make_artifact");
+});
+
 it("reads an attached file beside the request, never as it", async () => {
   const memory = new PersistentStore();
   runTurn.mockClear();

@@ -156,7 +156,7 @@ internal object DirectActions {
                 }
                 "microphone_mute", "microphone_unmute" -> {
                     val manager = act.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                    val mute = a.action == "microphone_mute"
+                    val mute = action == "microphone_mute"
                     manager.isMicrophoneMute = mute
                     if (manager.isMicrophoneMute == mute) res(true, "Android reports microphone ${if (mute) "muted" else "unmuted"}.")
                     else res(false, "Android did not change the microphone mute state.")
@@ -664,8 +664,9 @@ internal object DirectActions {
         }
         val tapped = svc.clickInApp(pkg, "send", "Send", 6_000)
         val sent = tapped && waitFor(2_000) {
+            // No box read (another window in front) proves nothing: only an emptied box is sent.
             val box = svc.textInApp(pkg, "entry")
-            box == null || !box.contains(text.take(24))
+            box != null && !box.contains(text.take(24))
         }
         runBlocking { NativeOperator.bringToFront(act) }
         return when {

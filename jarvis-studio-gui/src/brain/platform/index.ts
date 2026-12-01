@@ -320,9 +320,11 @@ export interface HomeNetwork {
   here: boolean;
 }
 
-/** The "when I get home" routines (names) for the native arrival watcher. */
-export function syncArrivals(names: string[]): Promise<HomeNetwork | null> {
-  return phoneJson<HomeNetwork>("arrival_sync", { namesJson: JSON.stringify(names) });
+/** The "when I get home" routines (name, day last run) for the native arrival watcher. */
+export function syncArrivals(
+  routines: { name: string; lastRun: string }[],
+): Promise<HomeNetwork | null> {
+  return phoneJson<HomeNetwork>("arrival_sync", { namesJson: JSON.stringify(routines) });
 }
 
 /** "mark" the Wi-Fi the phone is on as home, "forget" them all, or "status". */

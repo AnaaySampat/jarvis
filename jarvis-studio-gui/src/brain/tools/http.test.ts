@@ -12,7 +12,7 @@ vi.mock("./httpClient", () => ({
   isOffline: () => false,
 }));
 
-import { findPlaces, generateImage, webSearch } from "./http";
+import { findPlaces, generateImage, getWeather, newsFeedUrl, webSearch } from "./http";
 import type { HttpToolCtx } from "./http";
 import * as quota from "../quota";
 
@@ -338,5 +338,40 @@ describe("reading a web page (research without a PC)", () => {
     expect(isPrivateHost("172.32.0.1")).toBe(false);
     await expect(readWebPage("http://192.168.0.1/admin")).resolves.toMatchObject({ ok: false });
     await expect(readWebPage("file:///sdcard/a.txt")).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("news edition", () => {
+  it("follows the phone's region, and the US edition where Google News has no English one", () => {
+    expect(newsFeedUrl("", "en-IN")).toBe("https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en");
+    expect(newsFeedUrl("tech", "en-GB")).toContain("/TECHNOLOGY?hl=en-GB&gl=GB&ceid=GB:en");
+    expect(newsFeedUrl("cricket", "hi-IN")).toContain("q=cricket&hl=en-IN&gl=IN&ceid=IN:en");
+    expect(newsFeedUrl("", "de-DE")).toContain("gl=US");
+    expect(newsFeedUrl("", "")).toContain("gl=US");
+  });
+});
+
+describe("weather day labels", () => {
+  it("names the third day from its own date, west of UTC too", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    try {
+      getJson.mockResolvedValueOnce({
+        current: { temperature_2m: 5, weather_code: 0, time: "2026-12-01T09:00" },
+        daily: {
+          time: ["2026-12-01", "2026-12-02", "2026-12-03"],
+          weather_code: [0, 0, 0],
+          temperature_2m_min: [1, 2, 3],
+          temperature_2m_max: [6, 7, 8],
+        },
+      });
+      const config = ctx();
+      config.location.coords = async () => ({ lat: 40.7, lon: -74, place: "New York" });
+      const r = await getWeather(config);
+      expect(r.summary).toMatch(/Today: 1–6°[CF]/);
+      expect(r.summary).toMatch(/Tomorrow: 2–7°[CF]/);
+      expect(r.summary).toMatch(/Thursday: 3–8°[CF]/); // 2026-12-03, not Wednesday
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

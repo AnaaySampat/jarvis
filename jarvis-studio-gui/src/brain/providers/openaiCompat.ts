@@ -175,6 +175,7 @@ export class OpenAICompatProvider implements LLMProvider {
     }
     const json = (await res.json()) as {
       choices?: Array<{
+        finish_reason?: string;
         message?: {
           content?: string | null;
           tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
@@ -198,7 +199,8 @@ export class OpenAICompatProvider implements LLMProvider {
       });
     }
     quota.onSuccess(route);
-    return { text, toolCalls };
+    const cutOff = json?.choices?.[0]?.finish_reason === "length";
+    return { text, toolCalls, ...(cutOff ? { cutOff } : {}) };
   }
 }
 

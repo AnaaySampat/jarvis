@@ -66,14 +66,27 @@ object ArrivalWatcher {
     fun sighting(fp: String, homes: Set<String>, last: String): Pair<String, Boolean> =
         (if (fp.isNotEmpty() && fp in homes) "home" else "away") to isArrival(fp, homes, last)
 
+    /** JS's home routines: {name, lastRun} pairs, or bare names (saved before lastRun
+     *  was synced). */
+    fun parseRoutines(json: String?): List<Pair<String, String>> {
+        val arr = try { JSONArray(json ?: "[]") } catch (_: Exception) { JSONArray() }
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i)
+            val name = o?.optString("name") ?: arr.optString(i)
+            if (name.isBlank()) null else name to (o?.optString("lastRun") ?: "")
+        }
+    }
+
+    /** The routines to post on arriving on [today]: one that already ran today would
+     *  post a notification that does nothing when tapped (JS runs a routine once a day). */
+    fun toAnnounce(routines: List<Pair<String, String>>, today: String): List<String> =
+        routines.filter { it.second != today }.map { it.first }
+
     // ── Android ──
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun homes(ctx: Context): Set<String> = prefs(ctx).getStringSet("homes", emptySet()) ?: emptySet()
-    private fun routines(ctx: Context): List<String> {
-        val arr = try { JSONArray(prefs(ctx).getString("routines", "[]")) } catch (_: Exception) { JSONArray() }
-        return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
-    }
+    private fun routines(ctx: Context) = parseRoutines(prefs(ctx).getString("routines", "[]"))
 
     private fun cm(ctx: Context) = ctx.getSystemService(ConnectivityManager::class.java)
 
@@ -120,7 +133,7 @@ object ArrivalWatcher {
     fun homeCount(ctx: Context) = homes(ctx).size
     fun atHome(ctx: Context) = currentWifi(ctx) in homes(ctx)
 
-    /** JS's "when I get home" routines (names): watch while there are any. */
+    /** JS's "when I get home" routines: watch while there are any. */
     fun sync(ctx: Context, namesJson: String) {
         prefs(ctx).edit().putString("routines", namesJson).apply()
         rearm(ctx)
@@ -189,7 +202,7 @@ object ArrivalWatcher {
         prefs(ctx).edit().putString("last", now).apply()
         if (arriving) {
             val today = RoutineAlarms.isoDate(System.currentTimeMillis(), TimeZone.getDefault())
-            for (name in routines(ctx)) RoutineAlarms.post(ctx, name, today, "You're home: $name")
+            for (name in toAnnounce(routines(ctx), today)) RoutineAlarms.post(ctx, name, today, "You're home: $name")
         }
         return now
     }

@@ -309,6 +309,12 @@ describe("runTvControl", () => {
     const prevRes = await runTvControl(tv.shell, "previous", "", "", env);
     expect(prevRes.ok).toBe(true);
     expect(tv.sent.some((c) => c.includes("cmd media_session dispatch previous"))).toBe(true);
+    // The last-resort key is one press: several keys in one `input keyevent` would toggle,
+    // skip or change channel more than once.
+    const lastResort = tv.sent
+      .filter((c) => c.includes("media_session dispatch"))
+      .map((c) => c.split("|| input keyevent ")[1]);
+    expect(lastResort).toEqual(["87", "88"]);
   });
 
   it("handles key commands for play_pause, next, previous and mute", async () => {

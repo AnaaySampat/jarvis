@@ -76,6 +76,13 @@ describe("OpenAICompatProvider — empty replies", () => {
     body = { choices: [{ message: { role: "assistant", content: " Hello. " } }] };
     await expect(ask()).resolves.toEqual({ text: "Hello.", toolCalls: [] });
   });
+
+  it("marks a reply that stopped at the output limit as cut off", async () => {
+    body = {
+      choices: [{ message: { content: "<!DOCTYPE html><html><bo" }, finish_reason: "length" }],
+    };
+    await expect(ask()).resolves.toMatchObject({ text: "<!DOCTYPE html><html><bo", cutOff: true });
+  });
 });
 
 describe("a forced call answered in words (Groq 400 tool_use_failed)", () => {

@@ -14,8 +14,8 @@ import { type BrainConfig, configReady, DEFAULT_CONFIG } from "./config";
 import {
   FROM_PC_TOOLS,
   FROM_WHATSAPP_TOOLS,
-  groupOf,
   groupsFor,
+  recentToolGroups,
   toolPalette,
   turnPalette,
   toSpec,
@@ -145,8 +145,6 @@ export function createBrain(opts: BrainOptions = {}): Brain {
   const getConfig = opts.getConfig ?? (() => DEFAULT_CONFIG);
   const memory = opts.memory ?? createStore();
   const platform = opts.platform ?? androidPlatform;
-  // Tool groups the last two turns called, so a follow-up keeps the tools it just had.
-  const recentGroups: Set<string>[] = [];
   const journal = new WorkflowJournal();
   const recovery = new WorkflowRecovery(journal, platform);
   try {
@@ -473,11 +471,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     const objective = conversationObjective([...history, { role: "user", content: text }]);
     const tools = turnPalette(
       fullTools,
-      new Set([
-        ...groupsFor(objective),
-        ...(includeConversation ? recentGroups.flatMap((g) => [...g]) : []),
-        ...(scope?.groups ?? []),
-      ]),
+      new Set([...groupsFor(objective), ...recentToolGroups(history), ...(scope?.groups ?? [])]),
     );
     const facts = await factsP;
     const messages: ChatMessage[] = [
@@ -531,15 +525,13 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       },
     ];
 
-    const { reply, calledTools, toolResults, status } = await runTurn(
+    const { reply, toolResults, status } = await runTurn(
       messages,
       tools,
       deps,
       opts.onFallback,
       fullTools,
     );
-    recentGroups.push(new Set(calledTools.map(groupOf).filter((g): g is string => Boolean(g))));
-    recentGroups.splice(0, recentGroups.length - 2);
 
     // ponytail: the photo itself isn't kept (localStorage would fill in a few photos), so a
     // follow-up works from JARVIS's own description of it. Keep the last one in memory if

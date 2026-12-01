@@ -3,6 +3,17 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Fixes from the 2026-12-01 bug hunt
+
+- [ ] **WhatsApp send.** "Message <a contact> on WhatsApp: test": the reply says Sent, not "couldn't confirm". (A send
+  now counts only when the message box is read back empty; if that read fails on this WhatsApp, every send will say
+  "couldn't confirm".)
+- [ ] **Home weather and a pin.** Pin a city far away ("set my location to London"): the home's weather sentence
+  switches to it within a moment; clear the pin and it goes back.
+- [ ] **Clipboard from the background.** Copy something, then ask for the clipboard from a routine or the PC while
+  JARVIS isn't on screen: the reply says Android refused, not "empty".
+- [ ] **A phone task, twice quickly.** Start one and immediately another: the second is refused, only one runs.
+
 ## The 3D background and the WebGL orb (added 2026-11-30)
 
 3D is the default background (`hud/Depth.jsx`); the orb is a shader (`hud/Orb.jsx`).
@@ -36,7 +47,8 @@ a real model writing them, or the phone.
   with a title bar and ✕, works, and Back or ✕ returns to the artifact, not out of the chat.
 - [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact,
   and it now reads "Version 2 of 2 · current"; ‹ shows the first version, Restore brings it back (3 versions).
-  On Groq too: check the writer's reply wasn't cut off (no ⚠ bar at the bottom, the page ends properly).
+  On Groq too: the page ends properly, or JARVIS says the model ran out of room (a cut-off reply is refused,
+  never saved).
 - [ ] **A document and code.** "Write my notes on photosynthesis as a document" (headings, lists, bold read
   well) and "write a Python script that renames files by date" (shown as code, Copy works).
 - [ ] **Share.** Share on each kind opens Android's share sheet; the file opens from Files/Drive
@@ -51,8 +63,8 @@ a real model writing them, or the phone.
 - [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
 - [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
 - [ ] **PDF paper size.** Save as PDF follows the phone's locale (A4), not Letter as on the emulator.
-- [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": does it
-  update the same artifact or make a new one (known gap, STATUS)?
+- [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": the same
+  card updates (Version 2), not a new artifact (fixed 12-01 in tests: the tools now follow the saved history).
 
 ## The redesigned phone home (added 2026-11-30)
 

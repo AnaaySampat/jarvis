@@ -21,6 +21,8 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   English words, and untrusted text that can still reach a turn with the full tool set (M1).
 - Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app
   (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone.
+- On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
+  go to a number in the wrong country (N8).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -54,7 +56,20 @@ R2 and fewer exposed commands.
 
 `classifyAction` / `classifyGoalRisk` (`OperatorCore.kt`) match English words in the
 goal, labels and resource ids. An icon-only or non-English "Send" or "Pay" control can be
-rated R1.
+rated R1. The goal list also lacks "text", "reply", "dm" and "forward", so "reply to Mom: on my
+way" starts as R1 and is caught only at the Send button, where the task suspends (no mid-task
+approval).
+
+### N8 — A WhatsApp number's country can come from the phone's language (Medium)
+
+`internationalDigits` (plugin `DirectActions.kt`) picks the country from the network, then the
+SIM, then the phone's locale. With no SIM (the test phone) and a locale whose region isn't
+the user's country (English (United States) is common in India), a contact saved without a
+country code becomes a valid number in the wrong country: the click-to-chat link opens that
+stranger's chat, Send is pressed, and the reply says it was sent. The approval shows the
+saved number, not the one dialled. Refusing locale-only numbers would break every send on a
+phone without a SIM; showing the E.164 number in the approval is the better fix (found
+2026-12-01, not fixed).
 
 ### M2 — Anyone in earshot can command JARVIS (Medium)
 

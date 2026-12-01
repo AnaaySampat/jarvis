@@ -813,7 +813,7 @@ export class Tv {
       return this.playback(what);
     }
     await this.sh(
-      "cmd media_session dispatch play-pause || media dispatch play-pause || input keyevent 85 126 127 23",
+      "cmd media_session dispatch play-pause || media dispatch play-pause || input keyevent 85",
     );
     return {
       ok: true,
@@ -822,9 +822,7 @@ export class Tv {
   }
 
   async next(): Promise<ToolResult> {
-    await this.sh(
-      "cmd media_session dispatch next || media dispatch next || input keyevent 87 166 90 274",
-    );
+    await this.sh("cmd media_session dispatch next || media dispatch next || input keyevent 87");
     const pkg = await this.focusedPackage();
     const label = APP_NAMES[pkg] ?? "the TV";
     return { ok: true, summary: `Sent next to ${label}.` };
@@ -832,7 +830,7 @@ export class Tv {
 
   async previous(): Promise<ToolResult> {
     await this.sh(
-      "cmd media_session dispatch previous || media dispatch previous || input keyevent 88 167 89 275",
+      "cmd media_session dispatch previous || media dispatch previous || input keyevent 88",
     );
     const pkg = await this.focusedPackage();
     const label = APP_NAMES[pkg] ?? "the TV";

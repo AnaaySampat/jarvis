@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildRequest } from "./gemini";
+import { buildRequest, parseResponse } from "./gemini";
 import type { ChatMessage } from "../types";
 
 describe("gemini buildRequest — forced function calls", () => {
@@ -78,5 +78,16 @@ describe("gemini buildRequest — multi-tool-call turns", () => {
     expect(toolTurns).toHaveLength(2);
     expect(toolTurns[0].parts).toHaveLength(1);
     expect(toolTurns[1].parts).toHaveLength(1);
+  });
+});
+
+describe("gemini parseResponse — the output limit", () => {
+  it("marks a reply that stopped at MAX_TOKENS as cut off, and only that one", () => {
+    const reply = (finishReason: string) =>
+      parseResponse({
+        candidates: [{ content: { parts: [{ text: "# Notes\n- one" }] }, finishReason }],
+      });
+    expect(reply("MAX_TOKENS")).toMatchObject({ text: "# Notes\n- one", cutOff: true });
+    expect(reply("STOP").cutOff).toBeUndefined();
   });
 });

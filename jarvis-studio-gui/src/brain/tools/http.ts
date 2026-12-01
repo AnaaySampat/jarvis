@@ -20,7 +20,7 @@ import type { ToolResult } from "../types";
 import type { BrainConfig } from "../config";
 import { getJson, getText, postJson, resilientFetch, isOffline } from "./httpClient";
 import { geocode, haversineM, prettyDist, type LocationService } from "./location";
-import { windUnit, wmo } from "../wmoCodes";
+import { tempUnit, windUnit, wmo } from "../wmoCodes";
 import { liveModelId } from "../modelRemap";
 import * as quota from "../quota";
 
@@ -71,6 +71,7 @@ export async function getWeather(ctx: HttpToolCtx): Promise<ToolResult> {
   }
   const days = 3;
   const unit = windUnit();
+  const deg = tempUnit();
   const url =
     "https://api.open-meteo.com/v1/forecast?" +
     new URLSearchParams({
@@ -82,6 +83,7 @@ export async function getWeather(ctx: HttpToolCtx): Promise<ToolResult> {
       forecast_days: String(days),
       timezone: "auto",
       wind_speed_unit: unit.param,
+      temperature_unit: deg.param,
     }).toString();
 
   let data: OpenMeteo;
@@ -98,32 +100,34 @@ export async function getWeather(ctx: HttpToolCtx): Promise<ToolResult> {
   if (typeof cur.temperature_2m === "number") {
     const feels =
       typeof cur.apparent_temperature === "number"
-        ? ` (feels like ${Math.round(cur.apparent_temperature)}°C)`
+        ? ` (feels like ${Math.round(cur.apparent_temperature)}${deg.label})`
         : "";
     const hum = cur.relative_humidity_2m ?? "—";
     const wind = Math.round(cur.wind_speed_10m ?? 0);
     parts.push(
-      `Right now${where} it's ${Math.round(cur.temperature_2m)}°C${feels} and ${cond}, ` +
+      `Right now${where} it's ${Math.round(cur.temperature_2m)}${deg.label}${feels} and ${cond}, ` +
         `humidity ${hum}%, wind ${wind} ${unit.label}.`,
     );
   }
-  // Day labels anchored to the location's local date (timezone=auto), as in Python.
+  // Day labels from the forecast's own dates (the location's, timezone=auto). Read at
+  // local noon: a bare "2026-12-03" parses as UTC midnight, which west of UTC is the
+  // day before, so the third day was named a day early.
   const daily = data.daily ?? {};
   const dTime = daily.time ?? [];
-  const base = new Date((cur.time ?? "").slice(0, 10) || Date.now());
-  const labels = ["Today", "Tomorrow"];
-  for (let i = 2; i < days; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    labels.push(d.toLocaleDateString(undefined, { weekday: "long" }));
-  }
+  const labels = dTime.map((day, i) =>
+    i === 0
+      ? "Today"
+      : i === 1
+        ? "Tomorrow"
+        : new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: "long" }),
+  );
   for (let i = 0; i < Math.min(days, dTime.length); i++) {
     const cc = condText(daily.weather_code?.[i]);
     const lo = Math.round(daily.temperature_2m_min?.[i] ?? 0);
     const hi = Math.round(daily.temperature_2m_max?.[i] ?? 0);
     const pop = daily.precipitation_probability_max?.[i];
     const rain = typeof pop === "number" ? `, ${pop}% chance of rain` : "";
-    parts.push(`${labels[i]}: ${lo}–${hi}°C, ${cc}${rain}.`);
+    parts.push(`${labels[i]}: ${lo}–${hi}${deg.label}, ${cc}${rain}.`);
   }
   if (!parts.length) {
     return { ok: false, summary: "I couldn't read the forecast just now, sir." };
@@ -150,14 +154,31 @@ const NEWS_SECTIONS: Record<string, string> = {
   entertainment: "ENTERTAINMENT",
 };
 
-function newsFeedUrl(topic: string): string {
+/** Google News English editions: the phone's region when it has one, else the US. */
+const NEWS_REGIONS = new Set("US GB IN AU CA IE NZ SG ZA PH PK NG KE MY".split(" "));
+
+function newsEdition(locale: string): string {
+  let region: string | undefined;
+  try {
+    region = new Intl.Locale(locale).region;
+  } catch {
+    // empty or malformed locale → the US edition
+  }
+  const r = region && NEWS_REGIONS.has(region) ? region : "US";
+  return `hl=en-${r}&gl=${r}&ceid=${r}:en`;
+}
+
+export function newsFeedUrl(
+  topic: string,
+  locale: string = globalThis.navigator?.language ?? "",
+): string {
   const t = (topic ?? "").toLowerCase().trim();
   const base = "https://news.google.com/rss";
-  const params = "?hl=en&gl=US&ceid=US:en";
+  const params = `?${newsEdition(locale)}`;
   if (!t || ["news", "top", "headlines", "latest"].includes(t)) return base + params;
   const section = NEWS_SECTIONS[t];
   if (section) return `${base}/headlines/section/topic/${section}${params}`;
-  return `${base}/search?q=${encodeURIComponent(t)}&hl=en&gl=US&ceid=US:en`;
+  return `${base}/search?q=${encodeURIComponent(t)}&${newsEdition(locale)}`;
 }
 
 export async function getNews(topic: string): Promise<ToolResult> {

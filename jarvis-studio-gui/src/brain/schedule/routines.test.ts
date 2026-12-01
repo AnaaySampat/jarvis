@@ -245,7 +245,9 @@ describe("when I get home", () => {
     expect(res.routine!.time).toBeUndefined();
     expect(res.summary).toContain("when you get home");
     expect(routineWhen(res.routine!)).toBe("When you get home");
-    expect(arrivals).toHaveBeenLastCalledWith(["Welcome"]);
+    expect(arrivals).toHaveBeenLastCalledWith([{ name: "Welcome", lastRun: "" }]);
+    markRoutineRan("Welcome", at(18, 0));
+    expect(arrivals).toHaveBeenLastCalledWith([{ name: "Welcome", lastRun: "2026-09-30" }]);
     expect(routineAlarms(listRoutines())).toEqual([]); // never on the clock
     expect(dueRoutines(at(23, 0))).toEqual([]);
   });
@@ -257,6 +259,6 @@ describe("when I get home", () => {
         { name: "b", prompt: "x", days: "daily", trigger: "home", origin: "pc" },
         { name: "c", prompt: "x", days: "daily", time: "08:00" },
       ]),
-    ).toEqual(["a"]);
+    ).toEqual([{ name: "a", lastRun: "" }]);
   });
 });

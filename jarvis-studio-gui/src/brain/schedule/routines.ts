@@ -109,9 +109,13 @@ function schedule(list: Routine[]): void {
   void syncArrivals(homeRoutines(list));
 }
 
-/** The "when I get home" routines this phone watches for (not the PC's). */
-export function homeRoutines(list: Routine[]): string[] {
-  return list.filter((r) => r.trigger === "home" && r.origin !== "pc").map((r) => r.name);
+/** The "when I get home" routines this phone watches for (not the PC's), with the day
+ *  each last ran, so a second arrival that day doesn't post a notification that does
+ *  nothing when tapped (tappedRoutine refuses it). */
+export function homeRoutines(list: Routine[]): { name: string; lastRun: string }[] {
+  return list
+    .filter((r) => r.trigger === "home" && r.origin !== "pc")
+    .map((r) => ({ name: r.name, lastRun: r.lastRun ?? "" }));
 }
 
 /** On launch: the native alarms may predate this store (an upgrade, a reinstall). */

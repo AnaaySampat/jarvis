@@ -15,7 +15,7 @@
  *   - on-phone control (tap/type/scroll/read_screen) is added in Phase 2.
  */
 
-import type { ActionSpec, Capabilities, ToolDeclaration, ToolParam } from "../types";
+import type { ActionSpec, Capabilities, ChatMessage, ToolDeclaration, ToolParam } from "../types";
 import type { BrainConfig as Cfg } from "../config";
 import type { AvailabilityMap } from "./availability";
 
@@ -986,6 +986,16 @@ export function groupOf(tool: string): string | undefined {
 /** The groups a request's own words point at. */
 export function groupsFor(text: string): Set<string> {
   return new Set(Object.keys(TOOL_GROUPS).filter((g) => TOOL_GROUPS[g]!.cue.test(text ?? "")));
+}
+
+/** The groups the last two answers called tools from, read from their saved traces, so a
+ *  follow-up ("make its button blue") keeps the tools it just had, after a restart too. */
+export function recentToolGroups(history: ChatMessage[]): string[] {
+  return history
+    .filter((m) => m.role === "assistant")
+    .slice(-2)
+    .flatMap((m) => (m.trace ?? []).map((t) => groupOf(t.name)))
+    .filter((g): g is string => Boolean(g));
 }
 
 /** Group names out of a load_tools call: a list, or one name / a comma list. */

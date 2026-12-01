@@ -247,13 +247,15 @@ async function dispatchInner(spec: ActionSpec, deps: DispatchDeps): Promise<Tool
           language: String(spec.language ?? ""),
           editId: String(spec.edit_id ?? ""),
         },
-        async (messages) =>
-          (
-            await chatOverLadder(messages, [], deps.config, deps.onFallback, {
-              longWrite: true,
-              timeoutMs: 150_000,
-            })
-          ).text ?? "",
+        async (messages) => {
+          const r = await chatOverLadder(messages, [], deps.config, deps.onFallback, {
+            longWrite: true,
+            timeoutMs: 150_000,
+          });
+          // A half page saved as "Made" would be a claim the result doesn't back (rule 3).
+          if (r.cutOff) throw new Error("the model ran out of room before the end");
+          return r.text ?? "";
+        },
       );
 
     // ── Location pin (drives weather / places / "near me" search) ──

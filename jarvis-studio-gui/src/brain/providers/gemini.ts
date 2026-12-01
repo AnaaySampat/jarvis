@@ -284,8 +284,10 @@ interface GeminiPart {
   thoughtSignature?: unknown;
 }
 
-function parseResponse(
-  json: { candidates?: Array<{ content?: { parts?: GeminiPart[] } }> } | null,
+export function parseResponse(
+  json: {
+    candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>;
+  } | null,
 ): LLMReply {
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
   let text = "";
@@ -302,5 +304,6 @@ function parseResponse(
       });
     }
   }
-  return { text: text.trim(), toolCalls };
+  const cutOff = json?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+  return { text: text.trim(), toolCalls, ...(cutOff ? { cutOff } : {}) };
 }

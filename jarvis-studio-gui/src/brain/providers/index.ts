@@ -18,6 +18,9 @@ export interface LLMReply {
   /** Answered through `reply` (loop.ts): the model's own label for whether its text says
    *  something was done. Absent on a free-text answer. */
   saysDone?: boolean;
+  /** The model stopped at its output limit (Gemini MAX_TOKENS, OpenAI-style "length"):
+   *  the text ends mid-way. */
+  cutOff?: boolean;
 }
 
 export interface LLMProvider {

@@ -41,6 +41,25 @@ export function wmo(code: unknown): [string, string] {
  *  Everywhere else reads wind in km/h. */
 const MPH_REGIONS = new Set("US GB LR MM PR GU VI AS MP IM JE GG".split(" "));
 
+/** Regions that read temperatures in Fahrenheit. */
+const FAHRENHEIT_REGIONS = new Set("US PR GU VI AS MP LR BS BZ KY PW FM MH".split(" "));
+
+/** Open-Meteo's `temperature_unit` and the label to print, from the phone's locale. */
+export function tempUnit(locale: string = globalThis.navigator?.language ?? ""): {
+  param: "fahrenheit" | "celsius";
+  label: "°F" | "°C";
+} {
+  let region: string | undefined;
+  try {
+    region = new Intl.Locale(locale).region;
+  } catch {
+    // empty or malformed locale → the default
+  }
+  return region && FAHRENHEIT_REGIONS.has(region)
+    ? { param: "fahrenheit", label: "°F" }
+    : { param: "celsius", label: "°C" };
+}
+
 /** Open-Meteo's `wind_speed_unit` and the label to print, from the phone's locale. A
  *  locale without a region ("en") gets km/h: most of the world, and the phone's own
  *  locale (en-IN) always carries one. */

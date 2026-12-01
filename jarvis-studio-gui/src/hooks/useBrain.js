@@ -59,6 +59,7 @@ import { webSpeechTTS } from "../brain/platform/webspeech";
 import { END_SILENCE_MS, MicRecorder, isNoiseTranscript, transcribe } from "../brain/platform/stt";
 import { timingLine } from "../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../brain/attachments";
+import { isOffline } from "../brain/tools/httpClient";
 import {
   normalizeWakeSensitivity,
   setWakeSensitivity,
@@ -1920,14 +1921,15 @@ export function useBrain() {
   // While JARVIS is closed a native alarm posts a notification instead, and a tap on it
   // lands here too (each tap's seq handled once). Skips while a turn or recording is in
   // flight and retries on the next tick, so a due routine never talks over the user.
-  // Waits for the Keystore keys: a cold start from the notification ticks at once, and a
-  // keyless turn would fail the routine and still count it as run.
+  // Waits for the Keystore keys and for a network: a cold start from the notification ticks
+  // at once, and a keyless or offline turn would fail the routine and still count it as run.
   useEffect(() => syncRoutineAlarms(), []);
   const routineTapSeqRef = useRef(0);
   useEffect(() => {
     if (!secretsReady) return undefined;
     const idle = () =>
       document.visibilityState === "visible" &&
+      !isOffline() &&
       !busyRef.current &&
       !listeningRef.current &&
       brainRef.current;
@@ -1948,9 +1950,11 @@ export function useBrain() {
     void tick();
     const id = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", tick);
+    window.addEventListener("online", tick);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("online", tick);
     };
   }, [sendMessage, secretsReady]);
 
@@ -2636,12 +2640,22 @@ export function useBrain() {
     document.addEventListener("visibilitychange", read);
     return () => document.removeEventListener("visibilitychange", read);
   }, []);
+  // The home's weather comes from the same place as "what's the weather": a pinned place
+  // first, then IP. The public IP alone placed it in whatever city the carrier's IP
+  // geolocates to, ignoring the pin.
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
-      const loc = await resolveAmbientLocation();
-      if (cancelled || !loc) return;
-      setNetInfo(netInfoFrom(loc));
+      const [ip, here] = await Promise.all([
+        resolveAmbientLocation(),
+        locationRef.current.coords().catch(() => null),
+      ]);
+      if (cancelled) return;
+      if (ip) setNetInfo(netInfoFrom(ip));
+      // The service caches its first fix until a pin changes: without a pin, a fresh IP
+      // lookup each refresh follows the phone when it travels.
+      const loc = locationRef.current.pinnedPlace ? (here ?? ip) : (ip ?? here);
+      if (!loc) return;
       const w = await fetchPanelWeather(loc).catch(() => null);
       if (!cancelled && w) setWeather(w);
     };
@@ -2651,7 +2665,7 @@ export function useBrain() {
       cancelled = true;
       clearInterval(iv);
     };
-  }, []);
+  }, [stored.pinnedLocation]);
 
   // ── Model discovery (per-key) ────────────────────────────────────────────────
   // Ask each configured provider which models its key can serve → Settings dropdown.

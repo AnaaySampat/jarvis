@@ -14,6 +14,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,7 +87,11 @@ object NativeOperator {
     private const val LAUNCH_QUIET_MAX_MS = 1_200L
     private val ACTIVE_STATES = setOf("planning", "policy_check", "executing", "verifying")
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            Log.e(TAG, "operator coroutine failed", e)
+        },
+    )
     private val runs = ConcurrentHashMap<String, Run>()
 
     fun isRunning(): Boolean = runs.values.any { it.outcome == null }
@@ -145,9 +150,13 @@ object NativeOperator {
         routes: List<RouteSpec>,
         stayInApp: Boolean = false,
     ): String? {
-        if (isRunning()) return "Another phone task is already running."
-        val run = Run(taskId)
-        runs[taskId] = run
+        // Checked and claimed under one lock: two operator_start calls close together
+        // (IO threads) would otherwise both pass and run two loops on one screen.
+        synchronized(this) {
+            if (isRunning()) return "Another phone task is already running."
+            runs[taskId] = Run(taskId)
+        }
+        val run = runs.getValue(taskId)
         // Keep the registry small: finished runs only matter until the WebView reads them.
         runs.keys.filter { it != taskId && runs[it]?.outcome != null }.drop(4).forEach(runs::remove)
         val app = context.applicationContext
@@ -190,7 +199,13 @@ object NativeOperator {
             } catch (e: Exception) {
                 OperatorOutcome(false, "The phone task stopped unexpectedly: ${e.message}", "phone_task_crashed")
             }
-            val final = commitTerminal(app, dao, taskId, outcome)
+            // A journal write that throws must still end the run: with no outcome,
+            // isRunning() stays true and every later phone task is refused.
+            val final = try {
+                commitTerminal(app, dao, taskId, outcome)
+            } catch (e: Exception) {
+                OperatorOutcome(false, "The phone task ended, but its result couldn't be saved: ${e.message}", "journal_failed")
+            }
             Log.i(TAG, "task $taskId finished ok=${final.ok} error=${final.error}: ${final.summary}")
             // The WebView that would normally hide the STOP overlay may be paused
             // right now; don't leave it floating over the app the task just drove.

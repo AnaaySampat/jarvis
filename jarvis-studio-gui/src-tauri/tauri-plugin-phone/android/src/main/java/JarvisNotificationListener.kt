@@ -56,7 +56,7 @@ class JarvisNotificationListener : NotificationListenerService() {
     private fun stopSingleTimerChecked(clockPackage: String): Boolean {
         val active = activeNotifications ?: return false
         val selected = timerCancelAction(active.map { sbn ->
-            TimerNotice(sbn.key, sbn.packageName, sbn.notification.channelId.orEmpty(),
+            TimerNotice(sbn.key, sbn.packageName, NotificationCompat.getChannelId(sbn.notification).orEmpty(), // channelId is API 26; minSdk 24
                 sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
                 sbn.notification.actions?.map { it.title.toString() } ?: emptyList())
         }, clockPackage) ?: return false
