@@ -2,8 +2,13 @@
  * On-device agenda / schedule — port of `actions/skills.py` schedule helpers.
  * Persisted in localStorage so the Agenda panel and `manage_schedule` tool work
  * without the Python backend.
+ *
+ * The decisions are Rust (`core/src/schedule/agenda.rs`); this module is its typed face
+ * plus the effects: storage, change listeners and everything that needs local time
+ * (`Date` getters/setters), so daylight-saving behaviour is `Date`'s own.
  */
 
+import { coreCall } from "../core";
 import { makeKV, readJson, writeJson } from "../memory/store";
 
 export interface ScheduleItem {
@@ -34,9 +39,7 @@ const kv = makeKV();
 /** Local calendar date as YYYY-MM-DD (NOT toISOString, which is UTC and would roll
  *  over at the wrong moment for anyone not on UTC). */
 export function localISODate(d: Date = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
+  return coreCall("schedule.local_iso_date", d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function readRaw(): Record<string, ScheduleItem[]> {
@@ -45,12 +48,7 @@ function readRaw(): Record<string, ScheduleItem[]> {
   // getTodaySchedule, the get/list count, and findItem — instead of each having to
   // remember. In-memory only: the next ordinary write persists it, and doing it
   // without a write avoids re-entering writeRaw from a read.
-  const today = localISODate();
-  for (const day of Object.keys(data)) {
-    const kept = (data[day] ?? []).filter((it) => !it.date || it.date >= today);
-    if (kept.length !== (data[day] ?? []).length) data[day] = kept;
-  }
-  return data;
+  return coreCall("schedule.prune_past", data, localISODate());
 }
 
 // ── Change notification ──────────────────────────────────────────────────────
@@ -82,53 +80,19 @@ function writeRaw(data: Record<string, ScheduleItem[]>): void {
   }
 }
 
-const DAY_NAMES = [
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-] as const;
-
-function isoWeekday(date: Date): string {
-  return DAY_NAMES[date.getDay() === 0 ? 6 : date.getDay() - 1];
+/** `getDay()` of today and of tomorrow: what the Rust side needs to resolve
+ *  "today"/"tomorrow" into weekday names. */
+function dayFacts(): [number, number] {
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return [now.getDay(), tomorrow.getDay()];
 }
 
+/** The key a spoken or typed day files under; blank and "today" are today's weekday
+ *  (the "said it added it but the agenda is empty" fix is documented in Rust). */
 function normaliseDay(day?: string): string {
-  // Blank counts as "today", not as a day named "".
-  //
-  // This is the "JARVIS said it added it but the agenda is empty" bug. `manage_schedule`
-  // lowers to a spec with `day: a.day ?? ""`, so a model that omits the optional `day`
-  // (the common case — "add gym to my agenda") arrives here with an EMPTY STRING, which
-  // `?? "today"` does not catch. The item was then filed under the key "" while
-  // getTodaySchedule() reads the key "sunday" — written, never shown, and reported as a
-  // success because the write genuinely succeeded. It also zeroed agendaStartMillis(),
-  // so the calendar mirror silently no-opped too.
-  //
-  // Guarding here rather than at the call site fixes add/edit/remove/clear/get at once,
-  // since every action routes through this one function.
-  const raw = (day ?? "").trim().toLowerCase();
-  const d = raw || "today";
-  if (d === "today") {
-    return isoWeekday(new Date());
-  }
-  if (d === "tomorrow") {
-    const n = new Date();
-    n.setDate(n.getDate() + 1);
-    return isoWeekday(n);
-  }
-  return d;
-}
-
-function findItem(items: ScheduleItem[], payload: Record<string, unknown>): number | null {
-  const match = String(payload.match ?? payload.task ?? "")
-    .trim()
-    .toLowerCase();
-  if (!match) return null;
-  const idx = items.findIndex((it) => it.task.toLowerCase().includes(match));
-  return idx >= 0 ? idx : null;
+  return coreCall("schedule.normalise_day", day ?? null, ...dayFacts());
 }
 
 /**
@@ -139,21 +103,20 @@ function findItem(items: ScheduleItem[], payload: Record<string, unknown>): numb
  * matches and the time hasn't passed), which is what "put gym on Friday" means.
  */
 export function agendaStartMillis(day: string, time: string, now: Date = new Date()): number {
-  const hhmm = /^(\d{1,2}):(\d{2})$/.exec((time || "").trim());
-  if (!hhmm) return 0;
-  const h = Number(hhmm[1]);
-  const mi = Number(hhmm[2]);
-  if (h > 23 || mi > 59) return 0;
-
+  const parts = coreCall<[number, number] | null>("schedule.agenda_time_parts", time || "");
+  if (!parts) return 0;
   const target = new Date(now);
-  target.setHours(h, mi, 0, 0);
+  target.setHours(parts[0], parts[1], 0, 0);
 
-  const wanted = DAY_NAMES.indexOf(normaliseDay(day) as (typeof DAY_NAMES)[number]);
-  if (wanted < 0) return 0;
-  const todayIdx = DAY_NAMES.indexOf(isoWeekday(now) as (typeof DAY_NAMES)[number]);
-  let delta = (wanted - todayIdx + 7) % 7;
-  // Same weekday but the time has already gone → a week out, not in the past.
-  if (delta === 0 && target.getTime() <= now.getTime()) delta = 7;
+  const delta = coreCall<number | null>(
+    "schedule.agenda_day_delta",
+    day,
+    ...dayFacts(),
+    now.getDay(),
+    // Same weekday but the time has already gone → a week out, not in the past.
+    target.getTime() <= now.getTime(),
+  );
+  if (delta == null) return 0;
   target.setDate(target.getDate() + delta);
   return target.getTime();
 }
@@ -170,41 +133,15 @@ export function agendaStartMillis(day: string, time: string, now: Date = new Dat
  * lunch" stays as the user wrote it).
  */
 export function normaliseTime(raw: string): string {
-  const s = (raw || "").trim();
-  if (!s) return "";
-  const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(s);
-  if (!m) return s;
-  let h = Number(m[1]);
-  const mi = Number(m[2] ?? 0);
-  const ampm = m[3]?.toLowerCase();
-  if (ampm === "pm" && h < 12) h += 12;
-  if (ampm === "am" && h === 12) h = 0;
-  if (h > 23 || mi > 59) return s;
-  return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+  return coreCall("schedule.normalise_time", raw || "");
 }
 
 /** Structured view for the HUD Agenda panel (today only). */
 export function getTodaySchedule(): HudScheduleItem[] {
   const day = normaliseDay("today");
-  const items = [...(readRaw()[day] ?? [])];
-  const out: HudScheduleItem[] = items.map((it) => ({
-    // Normalise on READ too, so rows written before this existed still sort right.
-    time: normaliseTime(it.time ?? ""),
-    task: (it.task ?? "").trim(),
-    duration: it.duration ?? null,
-  }));
+  const out = coreCall<HudScheduleItem[]>("schedule.today_items", readRaw()[day] ?? []);
   out.sort((a, b) => (a.time || "~").localeCompare(b.time || "~"));
-  const nowHhmm = new Date().toTimeString().slice(0, 5);
-  let markedNow = false;
-  for (const entry of out) {
-    const t = entry.time;
-    if (t && t < nowHhmm) entry.done = true;
-    else if (!markedNow && t) {
-      entry.now = true;
-      markedNow = true;
-    }
-  }
-  return out;
+  return coreCall("schedule.mark_today", out, new Date().toTimeString().slice(0, 5));
 }
 
 export interface ScheduleResult {
@@ -216,98 +153,58 @@ export interface ScheduleResult {
 }
 
 /** Link a late calendar receipt to exactly one unchanged agenda row, without adding it again. */
-export function attachCalendarReceipt(day: string, expected: ScheduleItem, eventId: number): boolean {
-  if (!Number.isSafeInteger(eventId) || eventId <= 0) return false;
-  const key = normaliseDay(day);
-  const data = readRaw();
-  const matches = (data[key] ?? []).filter((item) => item.time === expected.time &&
-    item.task === expected.task && item.date === expected.date);
-  if (matches.length !== 1) return false;
-  if (matches[0]!.calendarEventId === eventId) return true;
-  if (matches[0]!.calendarEventId) return false;
-  matches[0]!.calendarEventId = eventId;
-  writeRaw(data);
-  return (readRaw()[key] ?? []).some((item) => item.time === expected.time &&
-    item.task === expected.task && item.date === expected.date && item.calendarEventId === eventId);
+export function attachCalendarReceipt(
+  day: string,
+  expected: ScheduleItem,
+  eventId: number,
+): boolean {
+  const want = { time: expected.time, task: expected.task, date: expected.date };
+  const id = Number.isSafeInteger(eventId) ? eventId : null;
+  const res = coreCall<{ status: string; key: string; data: Record<string, ScheduleItem[]> }>(
+    "schedule.attach_receipt",
+    readRaw(),
+    day,
+    want,
+    id,
+    ...dayFacts(),
+  );
+  if (res.status === "already") return true;
+  if (res.status !== "attached") return false;
+  writeRaw(res.data);
+  return coreCall<boolean>("schedule.has_receipt", readRaw()[res.key] ?? [], want, eventId);
 }
+
+/** The payload fields `manage_schedule` reads, each as `String(..)` or absent, so the
+ *  Rust side sees what `String(payload.x ?? ..)` saw. */
+const PAYLOAD_TEXT = ["do", "action", "day", "task", "match", "time", "new_task", "new_time"];
 
 /** Run a schedule action from the HUD or the `manage_schedule` tool. */
 export function runSchedule(payload: Record<string, unknown>): ScheduleResult {
-  const action = String(payload.do ?? payload.action ?? "get").toLowerCase();
-  const day = normaliseDay(String(payload.day ?? "today"));
-  const data = readRaw();
-
-  if (action === "get" || action === "list") {
-    const n = (data[day] ?? []).length;
-    return {
-      ok: true,
-      summary: n ? `You have ${n} item(s) on ${day}.` : `Nothing on ${day}'s schedule.`,
-    };
+  const args: Record<string, unknown> = {};
+  for (const k of PAYLOAD_TEXT) if (payload[k] != null) args[k] = String(payload[k]);
+  args.calendarEventId = Number(payload.calendarEventId ?? 0);
+  // Which calendar day an added item is FOR is `Date` arithmetic, so it's resolved
+  // here (agendaStartMillis already finds "the next <weekday>"; today when there's no
+  // usable clock time to resolve against).
+  const when = normaliseTime(String(payload.time ?? ""));
+  const startMs = agendaStartMillis(String(payload.day ?? "today"), when);
+  const [todayGetDay, tomorrowGetDay] = dayFacts();
+  const ctx = {
+    todayGetDay,
+    tomorrowGetDay,
+    addDate: localISODate(startMs ? new Date(startMs) : new Date()),
+  };
+  const out = coreCall<{
+    data: Record<string, ScheduleItem[]>;
+    result: ScheduleResult;
+    write: boolean;
+    sortDay?: string;
+  }>("schedule.run_schedule", readRaw(), args, ctx);
+  if (out.sortDay !== undefined) {
+    // localeCompare orders by ICU rules a byte comparison would not reproduce, so the
+    // sort stays here. (Stable, like the original in-place sort.)
+    out.data[out.sortDay]?.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
   }
-
-  if (action === "add" || action === "set" || action === "create") {
-    const task = String(payload.task ?? "").trim();
-    const when = normaliseTime(String(payload.time ?? ""));
-    if (!task) return { ok: false, summary: "What should I add to your schedule?" };
-    const eventId = Number(payload.calendarEventId ?? 0);
-    // Stamp WHICH day this is for, so it retires instead of recurring weekly.
-    // agendaStartMillis already resolves "the next <weekday>" for us; fall back to
-    // today when there's no usable clock time to resolve against.
-    const startMs = agendaStartMillis(String(payload.day ?? "today"), when);
-    const item: ScheduleItem = {
-      time: when,
-      task,
-      date: localISODate(startMs ? new Date(startMs) : new Date()),
-    };
-    if (Number.isFinite(eventId) && eventId > 0) item.calendarEventId = eventId;
-    const list = data[day] ?? [];
-    list.push(item);
-    list.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-    data[day] = list;
-    writeRaw(data);
-    return {
-      ok: true,
-      summary: `Added '${task}'${when ? ` at ${when}` : ""} to your ${day} schedule.`,
-      item,
-    };
-  }
-
-  if (action === "edit" || action === "update" || action === "change" || action === "reschedule") {
-    const items = data[day] ?? [];
-    const idx = findItem(items, payload);
-    if (idx == null)
-      return { ok: false, summary: "I couldn't find that item on your schedule to edit." };
-    const old = { ...items[idx] };
-    const newTask = String(payload.new_task ?? payload.task ?? "").trim();
-    const newTime = normaliseTime(String(payload.new_time ?? payload.time ?? ""));
-    if (newTask) items[idx].task = newTask;
-    if (newTime) items[idx].time = newTime;
-    if (!newTask && !newTime)
-      return { ok: false, summary: "Tell me the new time or task for that item." };
-    items.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-    data[day] = items;
-    writeRaw(data);
-    return {
-      ok: true,
-      summary: `Updated '${old.task}'${newTime ? ` to ${newTime}` : ""}.`,
-    };
-  }
-
-  if (action === "remove" || action === "delete") {
-    const items = data[day] ?? [];
-    const idx = findItem(items, payload);
-    if (idx == null) return { ok: false, summary: "I couldn't find that item to remove." };
-    const removed = items.splice(idx, 1)[0]!;
-    data[day] = items;
-    writeRaw(data);
-    return { ok: true, summary: `Removed '${removed.task}' from ${day}.`, item: removed };
-  }
-
-  if (action === "clear") {
-    data[day] = [];
-    writeRaw(data);
-    return { ok: true, summary: `Cleared ${day}'s schedule.` };
-  }
-
-  return { ok: false, summary: `Unknown schedule action '${action}'.` };
+  if (out.write) writeRaw(out.data);
+  return out.result;
 }
