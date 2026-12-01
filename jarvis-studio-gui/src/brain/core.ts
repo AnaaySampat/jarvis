@@ -22,9 +22,20 @@ interface CoreExports {
   jc_output(): number;
 }
 
-let compiled: WebAssembly.Module | null = null;
-let exports: CoreExports | null = null;
-let restarting: Promise<void> | null = null;
+/** The loaded core. Kept on `globalThis` rather than in module variables so a test that
+ * resets the module registry (`vi.resetModules()`) and re-imports the brain still finds
+ * the core its worker loaded; in the app there is one copy of this module anyway. */
+interface Loaded {
+  compiled: WebAssembly.Module | null;
+  exports: CoreExports | null;
+  restarting: Promise<void> | null;
+}
+const SHARED = Symbol.for("jarvis-core.loaded");
+const loaded: Loaded = ((globalThis as Record<symbol, Loaded | undefined>)[SHARED] ??= {
+  compiled: null,
+  exports: null,
+  restarting: null,
+});
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -33,27 +44,37 @@ const decoder = new TextDecoder();
 const WASM_URL = new URL("../../core/pkg/jarvis_core.wasm", import.meta.url);
 
 function adopt(instance: WebAssembly.Instance): void {
-  exports = instance.exports as unknown as CoreExports;
+  loaded.exports = instance.exports as unknown as CoreExports;
 }
 
 /** Load the core. Idempotent; call once before anything uses the brain. */
 export async function initCore(bytes?: BufferSource): Promise<void> {
-  if (exports) return;
+  if (loaded.exports) return;
   const source = bytes ?? (await (await fetch(WASM_URL)).arrayBuffer());
-  compiled = await WebAssembly.compile(source);
-  adopt(await WebAssembly.instantiate(compiled));
+  loaded.compiled = await WebAssembly.compile(source);
+  adopt(await WebAssembly.instantiate(loaded.compiled));
 }
 
 /** Synchronous load for environments that allow it (Node/Vitest). */
 export function initCoreSync(bytes: BufferSource): void {
-  if (exports) return;
-  compiled = new WebAssembly.Module(bytes);
-  adopt(new WebAssembly.Instance(compiled));
+  if (loaded.exports) return;
+  loaded.compiled = new WebAssembly.Module(bytes);
+  adopt(new WebAssembly.Instance(loaded.compiled));
 }
 
 /** True once the core is loaded. */
 export function coreReady(): boolean {
-  return exports !== null;
+  return loaded.exports !== null;
+}
+
+/** Test seam: unload the core (returning a function that puts it back), to prove no
+ * module calls into it while being imported (src/main.test.js). */
+export function unloadCoreForTest(): () => void {
+  const saved = loaded.exports;
+  loaded.exports = null;
+  return () => {
+    loaded.exports = saved;
+  };
 }
 
 /** A failure reported by the core itself (bad arguments, unknown operation). */
@@ -83,13 +104,13 @@ function encodeRequest(op: string, args: unknown[]): Uint8Array {
  * stateless between calls, so a fresh instance loses nothing; until it's ready,
  * calls fail loudly rather than run on a damaged one. */
 function restart(): void {
-  const module = compiled;
-  exports = null;
-  if (!module || restarting) return;
-  restarting = WebAssembly.instantiate(module)
+  const module = loaded.compiled;
+  loaded.exports = null;
+  if (!module || loaded.restarting) return;
+  loaded.restarting = WebAssembly.instantiate(module)
     .then(adopt)
     .finally(() => {
-      restarting = null;
+      loaded.restarting = null;
     });
 }
 
@@ -98,9 +119,9 @@ function restart(): void {
  * fields vanish, Maps and Sets must be converted, numbers must be finite.
  */
 export function coreCall<T>(op: string, ...args: unknown[]): T {
-  const core = exports;
+  const core = loaded.exports;
   if (!core) {
-    throw new CoreError(op, restarting ? "restarting after a failure" : "not loaded");
+    throw new CoreError(op, loaded.restarting ? "restarting after a failure" : "not loaded");
   }
   const request = encodeRequest(op, args);
   let reply: string;

@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 // before the app could render, on every launch.
 describe("startup order", () => {
   it("no brain or hook module calls into the Rust core while being imported", async () => {
-    // A reset registry means a fresh, unloaded copy of the core bridge, as at launch.
+    // A reset registry re-evaluates every module, as at launch, with the core unloaded.
     vi.resetModules();
+    const core = await import("./brain/core");
+    const reload = core.unloadCoreForTest();
     try {
-      expect((await import("./brain/core")).coreReady()).toBe(false);
+      expect(core.coreReady()).toBe(false);
       await import("./brain/index");
       await import("./hooks/useBrain.js");
       await import("./hooks/useChatActivity.js");
@@ -19,6 +21,7 @@ describe("startup order", () => {
       await import("./brain/schedule/routines");
       await import("./gestures/engine");
     } finally {
+      reload();
       vi.resetModules();
     }
   });
