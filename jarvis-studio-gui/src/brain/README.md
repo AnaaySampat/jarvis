@@ -40,17 +40,18 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
 | `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
+| `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
 | `artifacts.ts` (writer prompt, reply clean-up, receipts, file names, the viewer's error bar), `attachments.ts` (`fileKind`, `fileNote`), `remote/tv.ts` (`shellQuote`, saved addresses, MACs, picking an installed package) | `content/` |
 
-Still TypeScript and the next candidates, in order: `errorClass.ts` + `quota.ts` +
-`modelRemap.ts` + `modelCatalog.ts` (domain `routing`); `directCommands.ts`, `oneStep.ts`,
-`conversation.ts`, `schedule/reminderTime.ts`, `taskGuidance.ts` and `loop.ts`'s reply
-checks (`language`); `providers/gemini.ts` and
+Still TypeScript and the next candidates, in order: `providers/gemini.ts` and
 `providers/openaiCompat.ts` request/response shaping (`providers`); then `routes.ts` and
 `modelRanker.ts`'s ranking. Each domain file exists in `core/src/` (empty until ported).
 Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
 megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
-ICU ordering), and everything async: the turn loop, providers' fetches, storage. From the
+ICU ordering), `agents.ts` `routeFor` (a lookup in the `AGENTS` table the UI reads while
+modules load, returning its `ReadonlySet`), `conversation.ts` `withToolTrace` (it
+reshapes the whole stored history every turn), and everything async: the turn loop,
+providers' fetches, storage. From the
 `content` port: `formatting.ts` (the chat renderer calls `inlineMarkdownSegments` per
 paragraph and per table cell and `splitMarkdownTables` per segment on every render, and
 the visible and spoken parses must stay one parser) with `artifacts.ts`'s `documentHtml`
