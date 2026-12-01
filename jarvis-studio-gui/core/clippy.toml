@@ -1,0 +1,6 @@
+# Production code may not unwrap, expect, panic or index blindly (Cargo.toml [lints]):
+# a trap in the WebAssembly core fails the brain call that hit it. Tests may.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

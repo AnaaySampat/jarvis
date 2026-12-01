@@ -22,6 +22,7 @@ import BrowserPanel from "./components/BrowserPanel";
 import ControlOverlay from "./components/ControlOverlay";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
+import { initCore } from "./brain/core";
 import "./index.css";
 import "./ui.css";
 
@@ -59,8 +60,15 @@ const root =
     <App />
   );
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <ErrorBoundary>{root}</ErrorBoundary>
-  </React.StrictMode>,
-);
+// The brain's decisions run in the Rust core (WebAssembly, src/brain/core.ts), which
+// has to be loaded before anything renders and calls into it. Should it ever fail, the
+// app still renders and each brain call reports the failure.
+initCore()
+  .catch((err) => console.error("[jarvis-core] failed to load", err))
+  .finally(() => {
+    ReactDOM.createRoot(document.getElementById("root")).render(
+      <React.StrictMode>
+        <ErrorBoundary>{root}</ErrorBoundary>
+      </React.StrictMode>,
+    );
+  });

@@ -15,7 +15,7 @@ jobs:
           java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, wasm32-unknown-unknown
       - name: Install packages
         working-directory: jarvis-studio-gui
         run: npm ci
