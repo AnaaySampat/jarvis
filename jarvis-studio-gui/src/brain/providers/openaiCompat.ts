@@ -7,17 +7,20 @@
  * behind the same quota.ts pacing — is the only zero-cost way to more headroom.
  * Their model ids are DISCOVERED (providers/catalog.ts), never pinned: OpenRouter's
  * free catalog in particular turns over within weeks.
+ *
+ * The wire shaping — the request body and parsing the reply — is Rust:
+ * `core/src/providers/openai.rs`. Presets, keys, fetch and quota stay here.
  */
 
 import type { BrainConfig } from "../config";
-import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
-import { parseToolArguments } from "../tools/validation";
-import { toOpenAITools } from "../tools/registry";
+import type { ChatMessage, ToolDeclaration } from "../types";
+import { coreCall } from "../core";
 import { platformFetch } from "../tools/httpClient";
 import { GROQ_DEFAULT } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
+import { withoutAttachmentBytes } from "./gemini";
 
 export interface CompatPreset {
   label: string;
@@ -101,15 +104,14 @@ export class OpenAICompatProvider implements LLMProvider {
   /** Where and how the native phone operator should POST for this route. */
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const model = this.model(route.model);
+    const effort = coreCall<string | null>("providers.openai_reasoning_effort", this.preset, model);
     return {
       url: this.preset.chatUrl,
       headers: { Authorization: `Bearer ${this.key(route.keyIndex)}` },
       model,
       format: "openai",
       maxTokensField: this.preset.maxTokensField,
-      ...(this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
-        ? { reasoningEffort: "low" }
-        : {}),
+      ...(effort ? { reasoningEffort: effort } : {}),
     };
   }
 
@@ -118,6 +120,7 @@ export class OpenAICompatProvider implements LLMProvider {
     tools: ToolDeclaration[],
     opts?: ChatOpts,
   ): Promise<LLMReply> {
+    // Checked here, before the bytes would cross into the core.
     if (messages.some((message) => message.images?.length || message.docs?.length))
       throw new Error(
         "This provider client cannot send images or PDFs. Choose a Gemini or Vertex AI route.",
@@ -126,22 +129,20 @@ export class OpenAICompatProvider implements LLMProvider {
     const key = this.key(keyIndex);
     const model = this.model(opts?.model ?? this.cfg.model);
 
-    const body = {
+    // tool_choice per preset; caps and reasoning_effort only where the field is accepted
+    // (a plain llama 400s on an unknown param). Rust: openai::build_request.
+    const body = coreCall<Record<string, unknown>>(
+      "providers.openai_request",
       model,
-      messages: toOpenAIMessages(messages),
-      ...(tools.length
-        ? {
-            tools: toOpenAITools(tools),
-            tool_choice: (opts?.forceTool && this.preset.forceChoice) || "auto",
-          }
-        : {}),
-      // Cap generation for mechanical callers. Turn reasoning down too, but ONLY
-      // where the field is accepted — a plain llama 400s on an unknown param.
-      ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
-      ...(opts?.disableThinking && this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
-        ? { reasoning_effort: "low" as const }
-        : {}),
-    };
+      messages.map(withoutAttachmentBytes),
+      tools,
+      this.preset,
+      {
+        maxOutputTokens: opts?.maxOutputTokens,
+        disableThinking: opts?.disableThinking,
+        forceTool: opts?.forceTool,
+      },
+    );
 
     const res = await platformFetch(opts?.timeoutMs)(this.preset.chatUrl, {
       method: "POST",
@@ -173,34 +174,19 @@ export class OpenAICompatProvider implements LLMProvider {
         detail: detail.slice(0, 2_000),
       });
     }
-    const json = (await res.json()) as {
-      choices?: Array<{
-        finish_reason?: string;
-        message?: {
-          content?: string | null;
-          tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
-        };
-      }>;
-    } | null;
-    const msg = json?.choices?.[0]?.message ?? {};
-    const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc, i) => ({
-      id: tc.id ?? `${this.name}-${i}`,
-      name: tc.function?.name ?? "",
-      ...parseToolArguments(tc.function?.arguments),
-    }));
-    const text = (msg.content ?? "").trim();
+    const json: unknown = await res.json();
     // A 200 with nothing in it is a failed call, not an answer: OpenRouter's free
     // nemotron did this 3× in a row on 2026-09-23 and the reply would have been
     // blank. As a 5xx the ladder benches the route briefly and tries the next one.
-    if (!text && !toolCalls.length) {
+    const reply = coreCall<LLMReply | null>("providers.openai_response", json, this.name);
+    if (!reply) {
       throw new ProviderError(`${this.preset.label} returned an empty reply`, {
         status: 502,
         detail: JSON.stringify(json ?? null).slice(0, 2_000),
       });
     }
     quota.onSuccess(route);
-    const cutOff = json?.choices?.[0]?.finish_reason === "length";
-    return { text, toolCalls, ...(cutOff ? { cutOff } : {}) };
+    return reply;
   }
 }
 
@@ -210,53 +196,8 @@ export class OpenAICompatProvider implements LLMProvider {
  * 2025; not in its API reference). That text is the answer, so it is returned as a
  * free-text reply, which the loop checks like any unforced one. The ladder used to throw
  * it away and ask the next model, then the next: a plain question cost several calls.
- * A malformed call (`<function=…>`, raw JSON) stays an error.
+ * A malformed call (`<function=…>`, raw JSON) stays an error. Rust: `words_instead_of_call`.
  */
 export function wordsInsteadOfCall(detail: string): string {
-  try {
-    const e = (JSON.parse(detail) as { error?: { code?: unknown; failed_generation?: unknown } })
-      .error;
-    const said =
-      e?.code === "tool_use_failed" && typeof e.failed_generation === "string"
-        ? e.failed_generation.trim()
-        : "";
-    return /<function|^[[{]/.test(said) ? "" : said;
-  } catch {
-    return "";
-  }
-}
-
-function toOpenAIMessages(messages: ChatMessage[]) {
-  const out: Array<Record<string, unknown>> = [];
-  for (const m of messages) {
-    if (m.role === "system") {
-      out.push({ role: "system", content: m.content });
-      continue;
-    }
-    if (m.role === "tool") {
-      out.push({
-        role: "tool",
-        tool_call_id: m.toolCallId ?? "call_0",
-        content: m.content,
-      });
-      continue;
-    }
-    if (m.role === "assistant" && m.toolCalls?.length) {
-      out.push({
-        role: "assistant",
-        content: m.content || null,
-        tool_calls: m.toolCalls.map((tc, i) => ({
-          id: tc.id ?? `call_${i}`,
-          type: "function",
-          function: { name: tc.name, arguments: JSON.stringify(tc.args ?? {}) },
-        })),
-      });
-      continue;
-    }
-    out.push({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content,
-    });
-  }
-  return out;
+  return coreCall("providers.words_instead_of_call", detail);
 }

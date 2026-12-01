@@ -13,7 +13,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: JavaScript objects keep their keys in insertion order, and values cross
+# the bridge as `Value`s, so without it every object a domain passes through (a model's
+# tool arguments, a tool result, a request body) would come back with its keys sorted.
+serde_json = { version = "1", features = ["preserve_order"] }
 # Patterns are written in JavaScript syntax and translated (src/js.rs), which turns
 # \w \d \s \b into ASCII/explicit forms, so the Unicode Perl-class tables (and the
 # perf engines, which buy nothing on one-sentence inputs) stay out of the .wasm.
