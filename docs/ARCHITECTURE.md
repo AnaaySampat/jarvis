@@ -706,7 +706,7 @@ user installs Tailscale on the TV.
 - **Transport and commands.** `tv_shell(host, command)` is the only shell command;
   `TvAdb.kt` is transport (cached connection, one retry). `remote/tv.ts` builds every
   command from typed `tv_control` actions; model text enters only through `shellQuote()`
-  or as a validated package name or title id. **The model never writes shell.**
+  (Rust: `core/src/content/tv.rs`) or as a validated package name or title id. **The model never writes shell.**
 - **Wake-on-LAN.** The TV's MAC is read over ADB the first time it answers. `power_on`,
   `play` and `open_app` probe with `echo ok`; only an *unreachable* TV gets a magic packet,
   and the action runs once ADB answers, within 30s. For the PC (`wake_pc`) the host-signed
@@ -940,8 +940,9 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
   Batch per-item work into one call.
 
-**What moved.** `policy`, `tools`, `memory`, `schedule` and `info` are ported; `routing`,
-`language`, `content` and `providers` exist but are still empty. The facade-by-facade map
+**What moved.** `policy`, `tools`, `memory`, `schedule`, `info` and `routing` are ported,
+and `content` in part (what stays TypeScript there, and why, is in the brain README);
+`language` and `providers` exist but are still empty. The facade-by-facade map
 and the order of the remaining ports are in `src/brain/README.md` ("What runs in Rust").
 
 **What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
