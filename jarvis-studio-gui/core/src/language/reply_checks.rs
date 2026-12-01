@@ -122,7 +122,7 @@ fn result_summary(content: &str) -> String {
 }
 
 /// What tools returned on earlier turns: the results history replays
-/// (conversation.rs `with_tool_trace`) before the current request. Short ones (under
+/// (conversation.ts `withToolTrace`) before the current request. Short ones (under
 /// six letters and digits of words) can't be told from ordinary speech and are left
 /// out.
 pub fn past_results(messages: &[ChatMessage]) -> Vec<String> {

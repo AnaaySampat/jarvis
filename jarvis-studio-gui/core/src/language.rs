@@ -41,12 +41,6 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "trace_of" => run(args, |(results,): (Vec<TracedResult>,)| {
             conversation::trace_of(&results)
         }),
-        "with_tool_trace" => run(
-            args,
-            |(history, offered): (Vec<ChatMessage>, Vec<String>)| {
-                conversation::with_tool_trace(history, &offered)
-            },
-        ),
         "reminder_when" => run(args, |(when,): (String,)| {
             reminder_time::reminder_when(&when)
         }),

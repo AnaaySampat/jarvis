@@ -1,11 +1,10 @@
 //! The conversation as the turn loop and the model must see it.
 //! Port of `src/brain/conversation.ts` (its tests run against this module).
 
-use super::types::{Args, ChatMessage, ToolCall, ToolTrace};
+use super::types::{Args, ChatMessage, ToolTrace};
 use crate::js;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashSet;
 
 /// "Done", "it's enabled", "I enabled accessibility": the user saying setup is finished.
 const SETUP_ACK: &str = r"^(?:done|enabled|fixed|it(?:['’]s| is) (?:on|enabled|done)|(?:the )?(?:accessibility|permission|access)(?: is)? (?:done|enabled|on)|i (?:have )?enabled (?:accessibility|permission|access))[.!\s]*$";
@@ -120,73 +119,6 @@ pub fn trace_of(results: &[TracedResult]) -> Option<Vec<ToolTrace>> {
     (!trace.is_empty()).then_some(trace)
 }
 
-/// The content of a replayed call's result message: `{"ok":…,"summary":…}`.
-#[derive(Serialize)]
-struct ReplayedResult<'a> {
-    ok: bool,
-    summary: &'a str,
-}
-
-/// History as the model must see it: an answer that came from a tool follows that
-/// call and its result. Saved as text alone, "torch off" → "Flashlight off." read as
-/// a plain answer, and the model copied it with no call (live 2026-11-29, torch left
-/// on). Only calls to tools `offered` this turn are replayed; earlier turns' calls
-/// carry no thought signature, which Gemini checks only within the current turn. The
-/// `trace` field itself never reaches the model.
-pub fn with_tool_trace(history: Vec<ChatMessage>, offered: &[String]) -> Vec<ChatMessage> {
-    let names: HashSet<&str> = offered.iter().map(String::as_str).collect();
-    let mut out = Vec::with_capacity(history.len());
-    for (i, mut message) in history.into_iter().enumerate() {
-        let trace = message.trace.take().unwrap_or_default();
-        let replayed: Vec<ToolTrace> = if message.role == "assistant" {
-            trace
-                .into_iter()
-                .filter(|t| names.contains(t.name.as_str()))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        if replayed.is_empty() {
-            out.push(message);
-            continue;
-        }
-        let calls: Vec<ToolCall> = replayed
-            .iter()
-            .enumerate()
-            .map(|(j, t)| ToolCall {
-                id: format!("h{i}_{j}"),
-                name: t.name.clone(),
-                args: t.args.clone(),
-                argument_error: None,
-                thought_signature: None,
-            })
-            .collect();
-        let results: Vec<ChatMessage> = calls
-            .iter()
-            .zip(&replayed)
-            .map(|(call, t)| ChatMessage {
-                tool_call_id: Some(call.id.clone()),
-                tool_name: Some(t.name.clone()),
-                ..ChatMessage::new(
-                    "tool",
-                    &serde_json::to_string(&ReplayedResult {
-                        ok: t.ok,
-                        summary: &t.summary,
-                    })
-                    .unwrap_or_default(),
-                )
-            })
-            .collect();
-        out.push(ChatMessage {
-            tool_calls: Some(calls),
-            ..ChatMessage::new("assistant", "")
-        });
-        out.extend(results);
-        out.push(message);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,53 +165,6 @@ mod tests {
             "Done"
         );
         assert_eq!(conversation_objective(&[]), "");
-    }
-
-    fn trace(name: &str, args: serde_json::Value, summary: &str) -> ToolTrace {
-        let serde_json::Value::Object(args) = args else {
-            panic!("args must be an object")
-        };
-        ToolTrace {
-            name: name.into(),
-            args,
-            ok: true,
-            summary: summary.into(),
-        }
-    }
-
-    #[test]
-    fn replays_a_tool_backed_answer_as_call_result_answer() {
-        let history = vec![
-            ChatMessage::new("user", "I need the torch on"),
-            ChatMessage {
-                trace: Some(vec![trace(
-                    "device_control",
-                    json!({"action": "flashlight_on"}),
-                    "Flashlight on.",
-                )]),
-                ..ChatMessage::new("assistant", "Flashlight on.")
-            },
-        ];
-        let replayed = with_tool_trace(history.clone(), &["device_control".into()]);
-        assert_eq!(
-            serde_json::to_value(&replayed).unwrap(),
-            json!([
-                {"role": "user", "content": "I need the torch on"},
-                {"role": "assistant", "content": "", "toolCalls": [
-                    {"id": "h1_0", "name": "device_control", "args": {"action": "flashlight_on"}}
-                ]},
-                {"role": "tool", "toolCallId": "h1_0", "toolName": "device_control",
-                 "content": r#"{"ok":true,"summary":"Flashlight on."}"#},
-                {"role": "assistant", "content": "Flashlight on."},
-            ])
-        );
-        assert_eq!(
-            serde_json::to_value(with_tool_trace(history, &[])).unwrap(),
-            json!([
-                {"role": "user", "content": "I need the torch on"},
-                {"role": "assistant", "content": "Flashlight on."},
-            ])
-        );
     }
 
     #[test]
