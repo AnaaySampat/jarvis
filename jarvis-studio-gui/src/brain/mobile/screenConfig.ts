@@ -68,7 +68,7 @@ export const DEFAULT_LOOK: ScreenLook & { density: string } = {
   accent: "#00e5ff",
   accent2: "#6fe9ff",
   rgb: [0, 229, 255],
-  background: "grid",
+  background: "3d",
   density: "normal",
   ...SCREEN_PRESETS.modern,
 };
@@ -103,7 +103,7 @@ export const THEMES: Record<string, [string, string]> = {
 };
 
 const CHOICES: Record<string, readonly string[]> = {
-  background: ["grid", "solid", "aurora", "minimal", "image"],
+  background: ["grid", "solid", "aurora", "minimal", "3d", "image"],
   font: ["clean", "hud"],
   cards: ["clean", "hud"],
   core: ["orb", "reactor"],
@@ -354,6 +354,7 @@ export function applyScreenAction(
   }
 
   const patch: ScreenPatch = {};
+  const bg = String(value ?? "").toLowerCase(); // "3D" as said
   if (a === "show_all" || a === "hide_all") {
     const cfg = loadScreenConfig();
     const names = [
@@ -386,8 +387,8 @@ export function applyScreenAction(
     }
     if (style) patch.style = style;
     else patch.preset = value;
-  } else if (a === "background" && CHOICES.background.includes(value) && value !== "image") {
-    patch.background = value;
+  } else if (a === "background" && CHOICES.background.includes(bg) && bg !== "image") {
+    patch.background = bg;
   } else if (a === "density" && (value === "normal" || value === "compact")) patch.density = value;
   else if (a === "hide" && panel) patch.panels = { [panel]: false };
   else if (a === "show" && panel) patch.panels = { [panel]: true };

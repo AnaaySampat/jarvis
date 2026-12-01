@@ -184,6 +184,7 @@ export default function PhoneHome({
 export function Composer({
   Core,
   rgb,
+  paused,
   status,
   busy,
   wakeOn,
@@ -281,6 +282,7 @@ export function Composer({
             <Core
               status={status}
               rgb={rgb}
+              paused={paused}
               onClick={onListen}
               label={status === "listening" ? "Send now" : "Talk"}
             />

@@ -51,6 +51,16 @@ press on a Netflix show page that doesn't autoplay.
 - Shorter phone Settings (11-29, tests only): Voice, API Keys, Intelligence, Devices and Interface, then one Advanced row
   (closed by default) holding Location, Calendar, Files, Skills, Routing & Quota, Activities & gestures and Ecosystem
   Health. Search and deep links still reach every page; a deep link to an Advanced page opens with Advanced expanded.
+- 3D home background, the default look (11-30, emulator): Customize ▸ Background ▸ 3D, or "make the background
+  3D". A WebGL point-cloud sphere with HUD rings and dust streaming towards you (`hud/Depth.jsx`, no library),
+  reacting to status, phone tilt and scrolling; 30 fps on a phone, still under reduced motion, CSS background if
+  WebGL is missing. On the emulator: renders in the WebView, animates, tilt events arrive and move it, still alive
+  after 75 s in the background, both loops stop while Settings/setup/a sheet covers the home. Unchecked: the status
+  reactions (no key on the emulator), tilt feel, a real context loss, battery.
+- The orb is a WebGL shader (11-30, emulator: setup screen and bar render; status reactions unchecked): a lit glass sphere with energy veins moving inside, faster and brighter while
+  listening or thinking, pulsing while speaking; the CSS ball is its fallback. Both WebGL views make a fresh canvas
+  per mount and free it on unmount (`hud/gl.js`), so the orb remounting on the bar can't push the background's
+  context out (Chrome keeps ~16).
 - Live tool-call rows in chat and saved tool history (11-08).
 - Agenda add/edit form, Customize move/reset, weather-card icon fix.
 

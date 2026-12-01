@@ -511,7 +511,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
           "reset",
         ]),
         value: str(
-          "New value: a colour, background (grid/solid/aurora/minimal), density, or " +
+          "New value: a colour, background (grid/solid/aurora/minimal/3d), density, or " +
             "style (modern / Iron Man / a saved theme's name).",
         ),
         panel: str("Panel name for show/hide/toggle/move."),

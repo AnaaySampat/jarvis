@@ -3,6 +3,23 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The 3D background and the WebGL orb (added 2026-11-30)
+
+3D is the default background (`hud/Depth.jsx`); the orb is a shader (`hud/Orb.jsx`).
+
+- [ ] **The orb.** On setup's first screen and on the bar: a glass sphere with veins moving inside, not the old
+  flat ball. Talk: the veins speed up and brighten; while it speaks the sphere pulses. Type a few words and clear
+  them ten times (the orb remounts each time): the background keeps moving.
+
+- [ ] **Tilt.** Hold the phone still, then tilt it left/right and forward/back: the sphere and dust swing with it
+  and settle back within a couple of seconds of holding a new angle.
+- [ ] **Status.** Tap the orb: the sphere comes closer and ripples while listening; dust speeds up while thinking.
+- [ ] **Scroll.** With a few answers on home, scroll: the dust rushes towards you, then calms down.
+- [ ] **Background and back.** Leave JARVIS for a minute (a phone task, or Home), come back: the scene is still
+  moving, not black or frozen (WebGL context restore).
+- [ ] **Battery and heat.** 10 minutes on home with 3D vs Grid: note the battery drop and whether the phone warms.
+  If it's noticeable, lower the point count or the frame cap in `Depth.jsx`.
+
 ## The model ladder when Gemini is overloaded (added 2026-11-30)
 
 - [ ] **A photo question, then Tasks ▸ Tool performance.** Read the request's "tried:" list: after a failed

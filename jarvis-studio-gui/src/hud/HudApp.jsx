@@ -17,6 +17,7 @@ import "./ironman.css";
 import "./responsive.css";
 import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
+import Depth from "./Depth";
 import Icon from "../components/Icon";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
 import {
@@ -40,7 +41,7 @@ import {
 } from "./HudPanels";
 import { agentById } from "../brain/agents";
 import { stripMarkdownForSpeech } from "../brain/formatting";
-import { panelShown } from "../brain/mobile/screenConfig";
+import { DEFAULT_LOOK, panelShown } from "../brain/mobile/screenConfig";
 import AppControlGuide from "../components/AppControlGuide";
 
 const STATUS_TEXT = {
@@ -201,6 +202,8 @@ export function JarvisHUD({
   activeAgent,
   onPickAgent,
   onToggleAgents,
+  // a sheet, Settings or setup is over the home: the WebGL views stop drawing
+  covered = false,
 }) {
   const c = config;
   const d = telemetry || DEFAULT_TELEMETRY;
@@ -229,7 +232,7 @@ export function JarvisHUD({
     left: ["system", "power", "agenda"],
     right: ["weather", "network", "terminal"],
   };
-  const background = sc.background || "grid";
+  const background = sc.background || DEFAULT_LOOK.background;
   const density = sc.density || "normal";
   const hudCards = sc.cards === "hud";
   const reactor = sc.core === "reactor";
@@ -348,7 +351,11 @@ export function JarvisHUD({
       className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? " home--phone" : ""}`}
       style={lookStyle}
     >
-      <div className="home-bg" aria-hidden="true" />
+      <div className="home-bg" aria-hidden="true">
+        {background === "3d" && (
+          <Depth status={shownStatus} rgb={c.rgb} lift={IS_MOBILE ? 0.42 : 0} paused={covered} />
+        )}
+      </div>
       {hudCards && <div className="im-frame" aria-hidden="true" />}
 
       <header className="home-top">
@@ -439,6 +446,7 @@ export function JarvisHUD({
               <Core
                 status={shownStatus}
                 rgb={c.rgb}
+                paused={covered}
                 onClick={busy ? onStop : onListen}
                 label={busy ? "Stop" : "Talk to JARVIS"}
               />
@@ -506,6 +514,7 @@ export function JarvisHUD({
         <Composer
           Core={Core}
           rgb={c.rgb}
+          paused={covered}
           status={shownStatus}
           busy={busy}
           wakeOn={sysInfo?.wake_word !== false}

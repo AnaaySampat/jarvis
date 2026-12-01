@@ -1,7 +1,7 @@
 /* home.css — the home screen (HudApp.jsx, widgets.jsx, Orb.jsx). A calm, neutral dark
    surface; the user's accent (--ac / --ac2) is kept for JARVIS itself, live values and
    active states. From Customize: --h-r (corners), --glow (0–1), the background (grid /
-   solid / aurora / minimal / image) and density (normal / compact); the HUD card style
+   solid / aurora / minimal / 3d / image) and density (normal / compact); the HUD card style
    and font are ironman.css. The panels that open on top are hud.css. */
 
 .app-shell {
@@ -60,6 +60,9 @@
   background: radial-gradient(38% 44% at 50% 42%, color-mix(in oklab, var(--ac) calc(var(--glow) * 25%), transparent), transparent 72%);
 }
 .home--bg-grid .home-bg::before { opacity: 1; }
+/* 3D: a WebGL canvas (Depth.jsx) under the glow */
+.home-bg-3d { position: absolute; inset: 0; }
+.home-bg-3d-gl { display: block; width: 100%; height: 100%; }
 .home--bg-minimal .home-bg::after { display: none; }
 .home--bg-aurora .home-bg::after {
   inset: -10%;
@@ -257,6 +260,9 @@
   transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .orb:hover .orb-ball { transform: scale(1.035); }
+/* WebGL draws the ball (Orb.jsx); the CSS blobs are its fallback */
+.orb-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.orb-ball--gl .orb-swirl, .orb-ball--gl .orb-shine { display: none; }
 .orb:focus-visible .orb-ball { box-shadow: 0 0 0 3px var(--h-bg), 0 0 0 5px var(--ac); }
 .orb-swirl { position: absolute; inset: 0; animation: orb-spin var(--spin) linear infinite; }
 .orb-blob { position: absolute; border-radius: 50%; mix-blend-mode: screen; filter: blur(calc(var(--orb) * 0.13)); }

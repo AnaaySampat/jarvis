@@ -96,6 +96,11 @@ describe("customize_screen", () => {
     expect(applyScreenAction("set_style", "sparkly", "", "").ok).toBe(false);
   });
 
+  it("the 3D background can be said in either case; a picture can't be set by voice", () => {
+    expect(applyScreenAction("set_background", "3D", "", "").config?.background).toBe("3d");
+    expect(applyScreenAction("set_background", "IMAGE", "", "").ok).toBe(false);
+  });
+
   it("toggle_panel flips a visible panel off, then back on", () => {
     expect(applyScreenAction("toggle_panel", "", "weather", "").config?.panels?.weather).toBe(
       false,
@@ -187,7 +192,7 @@ describe("the look (desktop clean_look / set_screen)", () => {
     expect(patchScreenConfig({ save_preset: "Plain" }).presets?.[0]).toMatchObject({
       name: "Plain",
       accent: "#00e5ff",
-      background: "grid",
+      background: "3d",
       core: "orb",
     });
   });

@@ -92,6 +92,7 @@ const BACKGROUNDS = [
   { id: "solid", label: "Glow" },
   { id: "aurora", label: "Aurora" },
   { id: "minimal", label: "Minimal" },
+  { id: "3d", label: "3D" },
 ];
 const DENSITIES = [
   ["normal", "Comfortable"],
@@ -193,7 +194,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
   const themeFile = useRef(null);
   const panels = s.panels || {};
   const accent = (s.accent || "#00e5ff").toLowerCase();
-  const background = s.background || "grid";
+  const background = s.background || DEFAULT_LOOK.background;
   const saved = s.presets || [];
   const column = [
     ...(s.order?.left ?? ["system", "power", "agenda"]),

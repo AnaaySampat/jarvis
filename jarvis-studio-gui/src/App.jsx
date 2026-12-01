@@ -903,6 +903,7 @@ export default function App() {
     screenOpen ||
     handsFreeOpen ||
     paletteOpen;
+  const setupShowing = !showQuickStart && isConnected && sysInfo.needs_setup && !exploring;
 
   const toolbar = IS_MOBILE ? (
     <MobileQuickControls
@@ -1132,6 +1133,7 @@ export default function App() {
             activeAgent={activeAgent}
             onPickAgent={pickAgent}
             onToggleAgents={toggleAgents}
+            covered={homeCovered || setupShowing}
           />
         </div>
 
@@ -1363,10 +1365,7 @@ export default function App() {
 
         {/* First-run setup: API keys. On a phone there's no Windows storage folder to
           pick, so use the slim mobile key-entry; on desktop, the full Onboarding. */}
-        {!showQuickStart &&
-          isConnected &&
-          sysInfo.needs_setup &&
-          !exploring &&
+        {setupShowing &&
           (IS_MOBILE ? (
             <MobileOnboarding onExplore={exploreLocal} onSave={sendConfig} />
           ) : (
