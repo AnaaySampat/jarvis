@@ -3,10 +3,14 @@
  * writes the content. So a page's code never rides in a tool call's JSON (where escaping a
  * long HTML file is where providers fail) or in the history that is resent every turn.
  * A page runs only in ArtifactViewer.kt, a WebView with no bridge to JARVIS, never in the
- * app's own WebView (docs/SECURITY.md). */
+ * app's own WebView (docs/SECURITY.md).
+ *
+ * The pure parts (the writer's prompt, cleaning its reply, receipts, the printable HTML,
+ * file names, the viewer's error bar) are Rust: `core/src/content/artifacts.rs`. Storage
+ * and the model call stay here. */
 
 import type { ChatMessage, ToolResult } from "./types";
-import { documentBlocks, inlineMarkdownSegments } from "./formatting";
+import { coreCall } from "./core";
 
 export type ArtifactKind = "page" | "doc" | "code";
 const KINDS: ArtifactKind[] = ["page", "doc", "code"];
@@ -104,25 +108,9 @@ export async function deleteArtifact(id: string): Promise<void> {
 
 // ── Writing one ──
 
-const ASK: Record<ArtifactKind, string> = {
-  page:
-    "Write ONE complete, self-contained HTML file: inline <style> and <script>, libraries only " +
-    "from https CDNs (cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com). It opens full-screen " +
-    "on a phone: include the viewport meta tag, design for a portrait screen about 400px wide " +
-    "with controls big enough to tap, and make it look polished. It can't reach JARVIS, the " +
-    "phone or any files: keep its data in the page or in localStorage. Reply with only the " +
-    "file, from <!DOCTYPE html> to </html>.",
-  doc:
-    "Write the document in Markdown, using only # headings, paragraphs, - or 1. lists, " +
-    "**bold**, > quotes, ``` code blocks and | tables: no other Markdown and no HTML. Reply " +
-    "with only the document.",
-  code:
-    "Write the code. Reply with only the code (comments are fine): no Markdown fences and " +
-    "nothing before or after it.",
-};
-
 const NOUN: Record<ArtifactKind, string> = { page: "web page", doc: "document", code: "code" };
 
+/** The two messages for the model call that writes (or rewrites) an artifact. */
 export function writerMessages(
   kind: ArtifactKind,
   title: string,
@@ -130,47 +118,18 @@ export function writerMessages(
   language: string,
   current?: string,
 ): ChatMessage[] {
-  const what = kind === "code" ? `${language || "source"} code` : `a ${NOUN[kind]}`;
-  return [
-    {
-      role: "system",
-      content:
-        `You write ${what} for JARVIS's user. ${ASK[kind]}` +
-        (current
-          ? " You are changing an existing version: reply with the WHOLE new version with the " +
-            "change made, never a diff or only the part that changed."
-          : ""),
-    },
-    {
-      role: "user",
-      // "Build" keeps the write on the stronger models (modelPolicy.taskModelClass).
-      content:
-        `Build ${what}: "${title}".\n\n${request}` +
-        (current ? `\n\nTHE CURRENT VERSION:\n<<<CURRENT\n${current}\nCURRENT>>>` : ""),
-    },
-  ];
+  return coreCall("content.writer_messages", kind, title, request, language, current ?? null);
 }
 
 /** The content out of a model's reply: without a Markdown fence around it or chatter about it. */
 export function cleanOutput(kind: ArtifactKind, text: string): string {
-  const t = (text ?? "").trim();
-  // A document can hold code blocks of its own: only a fence around the whole of it goes.
-  if (kind === "doc")
-    return t.replace(/^```(?:markdown|md)?[ \t]*\n([\s\S]*?)\n?```$/i, "$1").trim();
-  const fenced = t.match(/```[^\n]*\n([\s\S]*?)\n?```/);
-  const body = (fenced ? fenced[1]! : t).trim();
-  if (kind !== "page") return body;
-  const start = body.search(/<!doctype html|<html/i);
-  return start > 0 ? body.slice(start) : body;
+  return coreCall("content.clean_output", kind, text ?? "");
 }
 
 /** The receipt keeps the id in a fixed place: the model passes it back as edit_id, and a
  *  restored chat finds its cards by it (useChatActivity). */
 function receipt(a: Artifact, changed: boolean): string {
-  return (
-    `${changed ? "Updated" : "Made"} the ${a.kind === "code" ? `${a.language || ""} code`.trim() : NOUN[a.kind]} ` +
-    `"${a.title}" (artifact ${a.id}). It's in the chat as a card: tap it to open it.`
-  );
+  return coreCall("content.artifact_receipt", a.kind, a.language ?? "", a.title, a.id, changed);
 }
 
 export function artifactIdIn(summary: string): string | undefined {
@@ -180,8 +139,7 @@ export function artifactIdIn(summary: string): string | undefined {
 /** The artifact a receipt names: its title from the receipt too, since an edit's call may
  *  leave the title out. */
 export function receiptOf(summary: string): { id: string; title: string } | undefined {
-  const m = summary.match(/"(.*)" \(artifact ([a-z0-9]+)\)/);
-  return m ? { id: m[2]!, title: m[1]! } : undefined;
+  return coreCall<{ id: string; title: string } | null>("content.receipt_of", summary) ?? undefined;
 }
 
 export interface ArtifactRequest {
@@ -294,113 +252,23 @@ export async function restoreVersion(
 
 // ── Opening, sharing and printing one ──
 
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const inlineHtml = (s: string) =>
-  inlineMarkdownSegments(s)
-    .map((p) =>
-      p.kind === "bold"
-        ? `<strong>${escapeHtml(p.content)}</strong>`
-        : p.kind === "boldItalic"
-          ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
-          : escapeHtml(p.content),
-    )
-    .join("");
-
-const PRINT_CSS =
-  "@page{margin:18mm 16mm}body{font:11pt/1.55 Georgia,'Noto Serif',serif;color:#111}" +
-  "h1,h2,h3,h4,h5,h6{font-family:Helvetica,Arial,sans-serif;break-after:avoid}" +
-  "h1{font-size:20pt;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}" +
-  "h3,h4,h5,h6{font-size:12pt;margin:12pt 0 4pt}p,li,blockquote{white-space:pre-line}" +
-  "blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3px solid #999;color:#444}" +
-  "pre{font:9.5pt/1.45 'Courier New',monospace;background:#f4f4f4;padding:8pt;" +
-  "white-space:pre-wrap;break-inside:avoid}table{border-collapse:collapse;margin:0 0 10pt}" +
-  "th,td{border:1px solid #bbb;padding:4pt 8pt;text-align:left}th{background:#eee}" +
-  "hr{border:0;border-top:1px solid #bbb}";
-
 /** A document as a printable page, for Save as PDF: the blocks the app shows, every bit
  *  of text escaped. */
 export function documentHtml(title: string, markdown: string): string {
-  const body = documentBlocks(markdown)
-    .map((b) => {
-      if (b.kind === "heading") return `<h${b.level}>${inlineHtml(b.content)}</h${b.level}>`;
-      if (b.kind === "list") {
-        const tag = b.ordered ? "ol" : "ul";
-        return `<${tag}>${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join("")}</${tag}>`;
-      }
-      if (b.kind === "quote") return `<blockquote>${inlineHtml(b.content)}</blockquote>`;
-      if (b.kind === "code") return `<pre>${escapeHtml(b.content)}</pre>`;
-      if (b.kind === "rule") return "<hr>";
-      if (b.kind === "table") {
-        const cells = (row: string[], tag: string) =>
-          `<tr>${row.map((c) => `<${tag}>${inlineHtml(c)}</${tag}>`).join("")}</tr>`;
-        return `<table><thead>${cells(b.header, "th")}</thead><tbody>${b.rows.map((r) => cells(r, "td")).join("")}</tbody></table>`;
-      }
-      return `<p>${inlineHtml(b.content)}</p>`;
-    })
-    .join("\n");
-  return (
-    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
-    `<style>${PRINT_CSS}</style></head><body>${body}</body></html>`
-  );
+  return coreCall("content.document_html", title, markdown ?? "");
 }
-
-const EXT: Record<string, string> = {
-  python: "py",
-  javascript: "js",
-  typescript: "ts",
-  java: "java",
-  kotlin: "kt",
-  c: "c",
-  "c++": "cpp",
-  cpp: "cpp",
-  "c#": "cs",
-  csharp: "cs",
-  go: "go",
-  rust: "rs",
-  swift: "swift",
-  php: "php",
-  ruby: "rb",
-  sql: "sql",
-  bash: "sh",
-  shell: "sh",
-  html: "html",
-  css: "css",
-  json: "json",
-  dart: "dart",
-  r: "r",
-  lua: "lua",
-};
 
 export function fileName(a: Pick<Artifact, "title" | "kind" | "language">): string {
-  const base =
-    a.title
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "jarvis";
-  const ext =
-    a.kind === "page"
-      ? "html"
-      : a.kind === "doc"
-        ? "md"
-        : (EXT[(a.language ?? "").toLowerCase()] ?? "txt");
-  return `${base}.${ext}`;
+  return coreCall("content.artifact_file_name", {
+    title: a.title,
+    kind: a.kind,
+    language: a.language,
+  });
 }
 
-/** Shows a page's errors on the page: a blank screen otherwise tells the user nothing to ask
- *  JARVIS to fix. Capture phase, so a library that failed to load (offline) shows too. */
-const ERROR_BAR =
-  '<script>addEventListener("error",function(e){var d=document.createElement("div");' +
-  'd.textContent="\\u26a0 "+(e.message||("Couldn\'t load "+((e.target&&(e.target.src||e.target.href))||"part of the page")));' +
-  'd.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#b00020;' +
-  'color:#fff;font:13px/1.4 sans-serif;padding:8px 12px";(document.body||document.documentElement)' +
-  ".appendChild(d)},true)</script>";
-
-/** The page as the viewer runs it. After <head> or the doctype: a script ahead of the
- *  doctype would drop the page into quirks mode. */
+/** The page as the viewer runs it, with an error bar that shows the page's errors on it
+ *  (a blank screen tells the user nothing to ask JARVIS to fix). After <head> or the
+ *  doctype: a script ahead of the doctype would drop the page into quirks mode. */
 export function runnablePage(html: string): string {
-  const at = html.match(/<head[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
-  if (!at || at.index === undefined) return ERROR_BAR + html;
-  const end = at.index + at[0].length;
-  return html.slice(0, end) + ERROR_BAR + html.slice(end);
+  return coreCall("content.runnable_page", html);
 }

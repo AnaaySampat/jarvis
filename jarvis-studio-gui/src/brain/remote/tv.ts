@@ -8,9 +8,14 @@
  * media session for playback. A remote-button press has no readback and is reported as
  * sent, never as done. What was measured on the user's Sony KD-55X8500D (Android TV 8)
  * is in docs/STATUS.md "TV control"; the traps are repeated below where they bite.
+ *
+ * The pure text helpers (shell quoting, addresses, MACs, share-link times, Netflix page
+ * data) are Rust: `core/src/content/tv.rs`. This file keeps the `Tv` class, the network
+ * and ADB calls, and `runTvControl`.
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { coreCall } from "../core";
 import type { ToolResult } from "../types";
 import { inTauri, resilientFetch } from "../tools/httpClient";
 import { webSearch, type HttpToolCtx } from "../tools/http";
@@ -151,11 +156,7 @@ async function invokeTvShell(host: string, command: string): Promise<ShellReply>
 
 /** The TV's addresses in a saved host ("192.168.1.20, 100.101.1.2"), in order. */
 export function tvAddresses(host: string): string[] {
-  const out: string[] = [];
-  for (const part of (host ?? "").split(/[,;\s]+/)) {
-    if (/^[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/.test(part) && !out.includes(part)) out.push(part);
-  }
-  return out;
+  return coreCall("content.tv_addresses", host ?? "");
 }
 
 /** A failure that means "not reachable this way" (another address might work), as
@@ -265,33 +266,13 @@ const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 /** "AA-BB-CC-DD-EE-FF" / "aabbccddeeff" → "aa:bb:cc:dd:ee:ff"; "" if it isn't one. */
 export function normMac(raw: unknown): string {
-  const hex = String(raw ?? "")
-    .trim()
-    .toLowerCase();
-  const m =
-    /^([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})$/.exec(
-      hex,
-    );
-  const mac = m ? m.slice(1).join(":") : "";
-  return mac === "00:00:00:00:00:00" || mac === "ff:ff:ff:ff:ff:ff" ? "" : mac;
+  return coreCall("content.norm_mac", String(raw ?? ""));
 }
 
 /** The MAC of the TV's connected interface, from its `ip -o link`: Ethernet if it's
  *  plugged in, else Wi-Fi. "" if none is up. */
 export function macFromIpLink(text: string): string {
-  const up = new Map<string, string>();
-  for (const line of (text ?? "").split("\n")) {
-    const m = /^\d+:\s*([\w.@-]+):\s*<([^>]*)>.*?link\/ether\s+([0-9a-f:]{17})/.exec(line.trim());
-    if (!m) continue;
-    const flags = m[2]!.split(",");
-    const mac = normMac(m[3]);
-    if (flags.includes("UP") && flags.includes("LOWER_UP") && mac)
-      up.set(m[1]!.split("@")[0]!, mac);
-  }
-  for (const prefix of ["eth", "wlan"]) {
-    for (const [name, mac] of up) if (name.startsWith(prefix)) return mac;
-  }
-  return up.values().next().value ?? "";
+  return coreCall("content.mac_from_ip_link", text ?? "");
 }
 
 const WAKE_WAIT_MS = 30_000;
@@ -354,11 +335,7 @@ export type MediaLink =
 
 /** "90", "90s", "1m30s", "1h2m3s" → seconds (YouTube's t= / start=). */
 function linkSeconds(raw: string): number {
-  const t = (raw ?? "").trim().toLowerCase();
-  if (/^\d+$/.test(t)) return parseInt(t, 10);
-  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
-  if (!m || !(m[1] || m[2] || m[3])) return 0;
-  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+  return coreCall("content.link_seconds", raw ?? "");
 }
 
 /** A YouTube or Netflix link → which video/title, or null. Mirrors the desktop's
@@ -407,9 +384,7 @@ export function parseLink(raw: string): MediaLink | null {
 
 /** The link rebuilt from what parseLink accepted, so nothing else in a shared text survives. */
 export function linkUrl(link: MediaLink): string {
-  return link.service === "youtube"
-    ? `https://youtu.be/${link.id}${link.t ? `?t=${link.t}` : ""}`
-    : `https://www.netflix.com/${link.kind}/${link.id}`;
+  return coreCall("content.link_url", link);
 }
 
 const PHONE_YOUTUBE = [
@@ -420,11 +395,7 @@ const PHONE_YOUTUBE = [
 const PHONE_NETFLIX = "com.netflix.mediaclient";
 
 function clock(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const mm = h ? String(m).padStart(2, "0") : String(m);
-  return `${h ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
+  return coreCall("content.clock", seconds);
 }
 
 /**
@@ -582,12 +553,11 @@ const KEY_SLEEP = 223;
 const KEY_WAKEUP = 224;
 const KEY_MUTE = 164;
 
-const PACKAGE = /^[A-Za-z0-9_.]+$/;
 const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** POSIX single-quoting: the only safe way to put any text into a TV shell command. */
 export function shellQuote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`;
+  return coreCall("content.shell_quote", s);
 }
 
 export async function runTvControl(
@@ -707,12 +677,7 @@ export class Tv {
     if (!key) return null;
     if (APPS[key]) return APPS[key];
     const out = await this.sh("pm list packages");
-    const matches = out
-      .split("\n")
-      .map((l) => l.replace(/^package:/, "").trim())
-      .filter((p) => PACKAGE.test(p) && alnum(p).includes(key))
-      .sort((a, b) => a.length - b.length);
-    return matches[0] ?? null;
+    return coreCall<string | null>("content.resolve_package", out, key);
   }
 
   async openApp(name: string): Promise<ToolResult> {
@@ -1221,16 +1186,6 @@ export async function lookupNetflixTitle(
   };
 }
 
-/** A JSON string literal's body: no unescaped quote. */
-const JS_STR = String.raw`"((?:[^"\\]|\\.)*)"`;
-
-/** The page's data is a JS literal: \x20-style escapes, then \" and friends. */
-function jsUnescape(s: string): string {
-  return s
-    .replace(/\\x([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
-    .replace(/\\(.)/g, "$1");
-}
-
 /** Netflix's name for a title, from its public page (~1 MB, read whole: see titleNameIn). */
 export async function netflixTitleName(id: string): Promise<string | null> {
   return (await netflixTitleDetails(id))?.name ?? null;
@@ -1248,15 +1203,7 @@ async function netflixTitleDetails(id: string): Promise<{ id: string; name: stri
 /** Search may return a season ID. Netflix's page identifies its parent series;
  * require one unambiguous parent and its own Show/Movie title evidence. */
 export function netflixTitleIn(html: string, id: string): { id: string; name: string } | null {
-  const exact = titleNameIn(html, id);
-  if (exact) return { id, name: exact };
-  const parents = [
-    ...new Set([...html.matchAll(/"topLevelVideoId":(\d{5,10})\b/g)].map((m) => m[1])),
-  ];
-  if (parents.length !== 1) return null;
-  const parentId = parents[0]!;
-  const name = titleNameIn(html, parentId);
-  return name ? { id: parentId, name } : null;
+  return coreCall("content.netflix_title_in", html, id);
 }
 
 /**
@@ -1266,19 +1213,7 @@ export function netflixTitleIn(html: string, id: string): { id: string; name: st
  * "Watch X | Netflix" in <title> — is kept as the fallback.
  */
 export function titleNameIn(html: string, id: string): string | null {
-  const m = new RegExp(
-    String.raw`"__typename":"(?:Show|Movie)","title":${JS_STR},"videoId":${id}\b`,
-  ).exec(html);
-  if (m) return jsUnescape(m[1]).trim() || null;
-  const raw = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ?? "";
-  const name = raw
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/^Watch\s+/i, "")
-    .replace(/\s*\|\s*Netflix.*$/i, "")
-    .trim();
-  return name && name.toLowerCase() !== "netflix" ? name : null;
+  return coreCall("content.title_name_in", html, id);
 }
 
 /** A show's season/episode → the episode's Netflix id, from the show's public page. */
@@ -1301,60 +1236,18 @@ export async function netflixEpisode(
 }
 
 /**
- * Page shape measured 2026-10-11: "__typename":"SeasonsConnection" → each
- * {"node":{"__typename":"Season","episodes":{…[{"node":{"__typename":"Episode",
- * "videoId":N,"number":1,…,"title":…}}…]}}} in page order, with no season number label.
- * A recommendations tail follows the last season, so a list ends where `number` breaks
- * the 1, 2, 3… run.
+ * A show's season/episode → the episode's Netflix id and title, from the page data. The
+ * current page shape first (a nested, unlabelled list of seasons), then the Sept 2026
+ * one, where each Season is labelled "Season N" and lists its episodes' ids in order.
  */
-function findEpisodeNested(
-  html: string,
-  season: number,
-  episode: number,
-): { id: string; title: string } | null {
-  const start = html.indexOf('"__typename":"SeasonsConnection"');
-  if (start < 0) return null;
-  const parts = html.slice(start).split('"__typename":"Season","episodes"').slice(1);
-  const part = parts[season - 1];
-  if (season < 1 || !part) return null;
-  let expected = 1;
-  for (const m of part.matchAll(/"__typename":"Episode","videoId":(\d+),"number":(\d+)/g)) {
-    if (Number(m[2]) !== expected) break;
-    if (expected === episode) {
-      const end = m.index! + m[0].length;
-      const t = new RegExp(`"title":${JS_STR}`).exec(part.slice(end, end + 6000));
-      return { id: m[1], title: t ? jsUnescape(t[1]) : "" };
-    }
-    expected++;
-  }
-  return null;
-}
-
-/** The current page shape first (findEpisodeNested); then the Sept 2026 one, where each
- *  Season is labelled "Season N" and lists its episodes' ids in order. */
 export function findEpisode(
   html: string,
   season: number,
   episode: number,
 ): { id: string; title: string } | null {
-  const nested = findEpisodeNested(html, season, episode);
-  if (nested) return nested;
-  const seasons = [
-    ...html.matchAll(/"__typename":"Season","videoId":\d+([\s\S]*?)"edges":\[([^\]]*)\]/g),
-  ].map((m) => ({
-    label: Number(/"Season (\d+)"/.exec(m[1])?.[1] ?? NaN),
-    episodes: [...m[2].matchAll(/Episode:\{\\*"videoId\\*":(\d+)\}/g)].map((e) => e[1]),
-  }));
-  // Shows labelled "Part"/"Volume" instead of "Season" fall back to page order.
-  const s =
-    seasons.find((x) => x.label === season) ??
-    (seasons.some((x) => x.label) ? undefined : seasons[season - 1]);
-  const id = s?.episodes[episode - 1];
-  if (!id) return null;
-  const title = new RegExp(
-    `"__typename":"Episode","videoId":${id},"title":"((?:[^"\\\\]|\\\\.)*)"`,
-  ).exec(html)?.[1];
-  return { id, title: (title ?? "").replace(/\\(.)/g, "$1") };
+  // A NaN season or episode can't travel as JSON; null reads as "not a number" there.
+  const n = (x: number) => (Number.isFinite(x) ? x : null);
+  return coreCall("content.find_episode", html, n(season), n(episode));
 }
 
 /** Loose title match: one contains the other once case, accents and punctuation go. */
