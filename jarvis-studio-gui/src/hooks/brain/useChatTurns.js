@@ -1,0 +1,352 @@
+/* Turns: everything that puts a request in front of the in-app brain and shows its
+ * reply in the chat — typed or spoken (`sendMessage`), attachments (`sendUpload`),
+ * quick actions, saved-workflow checks/resumes, and commands the paired PC sends
+ * (`phone.command`). One turn at a time, gated by the shared `busyRef`. Also the
+ * modes that shape the next turn: PC command mode, the picked agent, "search the web". */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { WorkflowJournal } from "../../brain/workflow";
+import { webSpeechTTS } from "../../brain/platform/webspeech";
+import { timingLine } from "../../brain/turnTiming";
+import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
+import { publicChatError } from "../useChatActivity";
+import { fileBase64, shrinkToJpeg } from "./media";
+import { PC_COMMAND_WAIT_MS } from "./shared";
+
+export function useChatTurns({
+  brainRef,
+  busyRef,
+  userInteractedRef,
+  mutedRef,
+  voiceMarksRef,
+  phoneTaskStopRef,
+  storedRef,
+  pcRef,
+  pcCommandRef,
+  setStatus,
+  beginChat,
+  pushWarning,
+  sendConfig,
+}) {
+  // While the Remote Desktop live view is open, every command (typed OR spoken)
+  // is meant for the PC on screen — so it goes STRAIGHT to the desktop's own
+  // JARVIS as a task, bypassing the phone brain's routing entirely. The phone
+  // LLM deciding whether to forward was exactly how "open Windows Explorer"
+  // got a "web-based tasks only" refusal: the desktop can do it, the phone
+  // model just never handed it over. A mode flag, not a prop, so the mic
+  // transcription path routes identically to the text bar.
+  const pcCommandModeRef = useRef(false);
+  const setPcCommandMode = useCallback((on) => {
+    pcCommandModeRef.current = Boolean(on);
+  }, []);
+
+  // The agent row (brain/agents.ts): the picked agent gets what the user types or says
+  // while agent mode is on. Not saved — a restart is back on Auto. Composed turns (a
+  // routine run, a photo, a shared link: the ones with a `display`) stay with Auto.
+  const [activeAgent, setActiveAgent] = useState("auto");
+  const activeAgentRef = useRef("auto");
+
+  // `display` is what the user's bubble shows when it isn't what the brain gets — a
+  // routine run sends its steps but reads "Run bedtime". It's saved with the turn.
+  // `photo` is a JPEG data URL the user attached (see sendUpload). `action` is an already
+  // decided tool call (a shared link): it goes to dispatch with no model turn.
+  // The last few requests' timings (brain/turnTiming.ts), shown in the Tasks sheet.
+  const [turnTimings, setTurnTimings] = useState([]);
+  // The home bar's "Search the web": it applies to the next request, typed or spoken, and
+  // then switches itself off. The brain is asked in so many words (which also offers it
+  // web_search); the user's bubble shows only what they said.
+  const [searchNext, setSearchNextState] = useState(false);
+  const searchNextRef = useRef(false);
+  const setSearchNext = useCallback((on) => {
+    searchNextRef.current = Boolean(on);
+    setSearchNextState(Boolean(on));
+  }, []);
+  const sendMessage = useCallback(
+    async (text, display, photo, targetPc = false, action, file) => {
+      let t = (text || "").trim();
+      const voice = voiceMarksRef.current;
+      voiceMarksRef.current = null;
+      if (!t || busyRef.current || !brainRef.current) return;
+      // Only a plain request: a routine run, a photo or a shared link has its own display.
+      if (searchNextRef.current && !display && !action) {
+        display = t;
+        t = `Search the web for this: ${t}`;
+        setSearchNext(false);
+      }
+      const sentAt = Date.now();
+      phoneTaskStopRef.current = false;
+      userInteractedRef.current = true;
+      busyRef.current = true;
+      setStatus("thinking");
+      const onPc = !action && (targetPc || pcCommandModeRef.current);
+      const spec =
+        action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
+      // History keeps that a file was attached, never what it said (attachments.ts).
+      const chat = await beginChat(
+        file ? `${t} [file attached: ${file.name}]` : t,
+        display || (onPc ? `💻 On your PC: ${t}` : undefined),
+        photo,
+      );
+      let spoken;
+      try {
+        if (spec) {
+          const result = await brainRef.current.executeAction(spec, chat.request);
+          spoken = result.summary || "No confirmation came back.";
+        } else
+          spoken = await brainRef.current.ask(
+            t,
+            display,
+            photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
+            storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
+            { ...chat.request, ...(voice ? { spoken: true } : {}), ...(file ? { file } : {}) },
+          );
+        await chat.finish(spoken);
+      } catch (err) {
+        spoken = publicChatError(err);
+        await chat.finish(spoken);
+      }
+      const answeredAt = Date.now();
+      const speaks = !mutedRef.current && Boolean(spoken);
+      try {
+        // The request's own journal run carries its model/tool/review split.
+        const run = new WorkflowJournal()
+          .list()
+          .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
+          .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
+        const line = timingLine(
+          { ...voice, text: t, sentAt, answeredAt, speakingAt: speaks ? Date.now() : undefined },
+          run?.metrics,
+        );
+        setTurnTimings((prev) => [...prev, line].slice(-8));
+      } catch {
+        /* Timing is diagnostics only. */
+      }
+      try {
+        if (speaks) {
+          setStatus("speaking");
+          await webSpeechTTS.speak(spoken);
+        }
+      } finally {
+        busyRef.current = false;
+        setStatus("idle");
+      }
+    },
+    [
+      beginChat,
+      setSearchNext,
+      voiceMarksRef,
+      busyRef,
+      brainRef,
+      phoneTaskStopRef,
+      userInteractedRef,
+      setStatus,
+      storedRef,
+      mutedRef,
+    ],
+  );
+
+  const checkWorkflowTask = useCallback(
+    async (task) => {
+      if (busyRef.current || !brainRef.current)
+        throw new Error("Wait for the current task to finish.");
+      busyRef.current = true;
+      try {
+        return await brainRef.current.checkWorkflow(task.workflowId);
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [busyRef, brainRef],
+  );
+
+  const resumeWorkflowTask = useCallback(
+    async (task, token) => {
+      if (busyRef.current || !brainRef.current)
+        throw new Error("Wait for the current task to finish.");
+      busyRef.current = true;
+      phoneTaskStopRef.current = false;
+      setStatus("thinking");
+      const chat = await beginChat(`Continue saved task: ${task.goal}`);
+      try {
+        const reply = await brainRef.current.resumeWorkflow(task.workflowId, token, chat.request);
+        await chat.finish(reply);
+        return reply;
+      } catch (error) {
+        await chat.finish(publicChatError(error));
+        throw new Error(publicChatError(error), { cause: error });
+      } finally {
+        busyRef.current = false;
+        setStatus("idle");
+      }
+    },
+    [beginChat, busyRef, brainRef, phoneTaskStopRef, setStatus],
+  );
+
+  // ── Commands from the paired PC (desktop phone_link.py) ────────────────────────
+  // "Set an alarm on my phone", said at the PC or sent to it on WhatsApp — maybe from
+  // someone else's phone the user allowed. The link already proved it's the paired PC
+  // (pc.ts verifies every host message). It runs as a turn limited to FROM_PC_TOOLS and
+  // is shown in the chat; the answer goes back on the same link, `ok` from the tools'
+  // own results. Not spoken: nobody may be holding the phone.
+  const pcCommandsSeenRef = useRef(new Set());
+  const runPcCommand = useCallback(
+    async (data) => {
+      const pc = pcRef.current;
+      const id = typeof data?.id === "string" ? data.id.slice(0, 64) : "";
+      const text = typeof data?.text === "string" ? data.text.trim().slice(0, 500) : "";
+      if (!pc || !id || !text || pcCommandsSeenRef.current.has(id)) return;
+      pcCommandsSeenRef.current.add(id);
+      const answer = (ok, reply) => void pc.signalConfirmed("phone.result", { id, ok, reply });
+      if (storedRef.current?.pcCommands === false) {
+        answer(
+          false,
+          "This phone is set not to take requests from the PC (Settings ▸ PC & WhatsApp).",
+        );
+        return;
+      }
+      // One turn at a time: give one in progress a little while to finish.
+      const until = Date.now() + PC_COMMAND_WAIT_MS;
+      while (busyRef.current && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (busyRef.current || !brainRef.current) {
+        answer(false, "The phone is busy with another request — try again in a moment.");
+        return;
+      }
+      busyRef.current = true;
+      setStatus("thinking");
+      const chat = await beginChat(text, `💻 From your PC: ${text}`, undefined, true);
+      phoneTaskStopRef.current = false;
+      let ok = false;
+      let reply;
+      try {
+        const res = await brainRef.current.askFromPc(text, chat.request);
+        ok = res.ok;
+        reply = res.reply;
+      } catch (err) {
+        reply = publicChatError(err);
+      } finally {
+        busyRef.current = false;
+        setStatus("idle");
+      }
+      await chat.finish(reply);
+      answer(ok, reply);
+    },
+    [beginChat, pcRef, storedRef, busyRef, brainRef, setStatus, phoneTaskStopRef],
+  );
+  useEffect(() => {
+    pcCommandRef.current = runPcCommand;
+  }, [runPcCommand, pcCommandRef]);
+
+  // A photo for JARVIS to look at, from the chat's attach button.
+  // A photo, a PDF (read by Gemini) or a text file (read here). One place for the chat's
+  // paperclip and the home bar's +.
+  const sendUpload = useCallback(
+    async (file, prompt) => {
+      if (busyRef.current || !file) return;
+      const kind = fileKind(file.name || "", file.type || "");
+      if (kind === "pdf" || kind === "text") {
+        if (kind === "pdf" && file.size > PDF_CAP) {
+          pushWarning(`${file.name} is too big to read (the limit is 10 MB).`);
+          return;
+        }
+        let attached;
+        try {
+          attached =
+            kind === "pdf"
+              ? { name: file.name, kind, data: await fileBase64(file) }
+              : textFile(file.name, await file.text());
+        } catch {
+          pushWarning(`Couldn't open ${file.name || "that file"}.`);
+          return;
+        }
+        const ask = prompt || "Summarise this file.";
+        await sendMessage(
+          ask,
+          `📄 ${file.name}${prompt ? ` — ${prompt}` : ""}`,
+          undefined,
+          false,
+          undefined,
+          attached,
+        );
+        return;
+      }
+      if (kind !== "image") {
+        pushWarning(
+          "I can read photos, PDFs and text files (txt, md, csv, json), but not that kind of file.",
+        );
+        return;
+      }
+      let photo;
+      try {
+        photo = await shrinkToJpeg(file);
+      } catch {
+        pushWarning(
+          /hei[cf]/i.test(file.type)
+            ? "I can't open HEIC photos — pick a JPEG or PNG, or a screenshot of it."
+            : `Couldn't open ${file.name || "that photo"}.`,
+        );
+        return;
+      }
+      await sendMessage(
+        prompt || "What's in this photo?",
+        prompt ? `📷 ${prompt}` : "📷 Photo",
+        photo,
+      );
+    },
+    [sendMessage, pushWarning, busyRef],
+  );
+
+  // Quick-action buttons fire a command without echoing a user bubble. On mobile we
+  // just treat it as a normal turn (the brain decides whether to act/answer).
+  const sendCommand = useCallback(
+    (text) => {
+      void sendMessage(text);
+    },
+    [sendMessage],
+  );
+
+  // Picking an agent turns agent mode on (the row only shows while it's on).
+  const pickAgent = useCallback(
+    (id) => {
+      activeAgentRef.current = id;
+      setActiveAgent(id);
+      if (storedRef.current.agentMode !== true) void sendConfig({ agent_mode: true });
+    },
+    [sendConfig, storedRef],
+  );
+
+  const runAction = useCallback(
+    async (spec) => {
+      if (!spec?.type || !brainRef.current) return;
+      const chat = await beginChat(`Run ${spec.type}`, "Run a quick tool");
+      try {
+        const result = await brainRef.current.executeAction(spec, chat.request);
+        await chat.finish(result.summary);
+        if (!result.ok && result.summary) pushWarning(result.summary);
+        return result;
+      } catch (error) {
+        const summary = publicChatError(error);
+        await chat.finish(summary);
+        pushWarning(summary);
+        return { ok: false, summary };
+      }
+    },
+    [beginChat, pushWarning, brainRef],
+  );
+
+  return {
+    sendMessage,
+    sendUpload,
+    sendCommand,
+    runAction,
+    checkWorkflowTask,
+    resumeWorkflowTask,
+    setPcCommandMode,
+    activeAgent,
+    pickAgent,
+    turnTimings,
+    searchNext,
+    setSearchNext,
+  };
+}

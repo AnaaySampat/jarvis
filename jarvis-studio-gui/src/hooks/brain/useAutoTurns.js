@@ -1,0 +1,105 @@
+/* Turns that start without anyone typing: timed routines (and taps on their
+ * notifications), and links shared to JARVIS from other apps. Both poll (§5) and
+ * both wait for the Keystore keys and an idle brain before they start a turn. */
+
+import { useEffect, useRef } from "react";
+import { pollRoutineTap, pollShare } from "../../brain/platform";
+import { isOffline } from "../../brain/tools/httpClient";
+import {
+  dueRoutines,
+  markRoutineRan,
+  routineTurn,
+  syncRoutineAlarms,
+  tappedRoutine,
+} from "../../brain/schedule/routines";
+import { linkUrl, parseLink } from "../../brain/remote/tv";
+import { SHARE_KEY, kv } from "./storage";
+
+export function useAutoTurns({
+  secretsReady,
+  busyRef,
+  listeningRef,
+  brainRef,
+  sendMessage,
+  pushWarning,
+  tvSetUp,
+}) {
+  // Timed routines. Fires from here because this is the only place a brain turn can
+  // run; the trade-off is it only happens while the WebView is awake (see routines.ts).
+  // While JARVIS is closed a native alarm posts a notification instead, and a tap on it
+  // lands here too (each tap's seq handled once). Skips while a turn or recording is in
+  // flight and retries on the next tick, so a due routine never talks over the user.
+  // Waits for the Keystore keys and for a network: a cold start from the notification ticks
+  // at once, and a keyless or offline turn would fail the routine and still count it as run.
+  useEffect(() => syncRoutineAlarms(), []);
+  const routineTapSeqRef = useRef(0);
+  useEffect(() => {
+    if (!secretsReady) return undefined;
+    const idle = () =>
+      document.visibilityState === "visible" &&
+      !isOffline() &&
+      !busyRef.current &&
+      !listeningRef.current &&
+      brainRef.current;
+    const tick = async () => {
+      if (!idle()) return;
+      const tap = await pollRoutineTap();
+      if (!idle()) return;
+      let due;
+      if (tap && tap.seq !== routineTapSeqRef.current) {
+        routineTapSeqRef.current = tap.seq;
+        due = tappedRoutine(tap.name, tap.date);
+      }
+      due ??= dueRoutines()[0];
+      if (!due) return;
+      markRoutineRan(due.name);
+      void sendMessage(routineTurn(due), `Run ${due.name}`);
+    };
+    void tick();
+    const id = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("online", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("online", tick);
+    };
+  }, [sendMessage, secretsReady, busyRef, listeningRef, brainRef]);
+
+  // Share → JARVIS (ShareInbox.kt): a YouTube or Netflix link shared from another app
+  // plays on the TV through dispatch, so the reply says what really happened. No model
+  // turn: the rest of a share is another app's or web page's words, not the user's.
+  // Polled (§5) whenever JARVIS comes forward — which a share makes it do — and every
+  // few seconds while it's in front.
+  useEffect(() => {
+    if (!secretsReady) return undefined;
+    const tick = async () => {
+      if (document.visibilityState !== "visible" || busyRef.current || !brainRef.current) return;
+      const share = await pollShare();
+      if (!share?.seq) return;
+      const key = `${share.boot}:${share.seq}`;
+      if (kv.get(SHARE_KEY) === key) return;
+      kv.set(SHARE_KEY, key);
+      const link = parseLink(share.text);
+      if (!link) {
+        pushWarning("Shared with JARVIS: only a YouTube or Netflix link can be played on the TV.");
+      } else if (!tvSetUp) {
+        pushWarning("Set up your TV under Remote PC & TV to play shared links on it.");
+      } else {
+        const url = linkUrl(link);
+        void sendMessage(`Play this on the TV: ${url}`, `📺 ${url}`, undefined, false, {
+          type: "tv_control",
+          do: "cast",
+          target: url,
+        });
+      }
+    };
+    void tick();
+    const id = setInterval(tick, 5_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [sendMessage, secretsReady, pushWarning, tvSetUp, busyRef, brainRef]);
+}
