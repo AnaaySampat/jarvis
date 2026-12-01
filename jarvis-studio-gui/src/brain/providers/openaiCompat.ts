@@ -17,6 +17,7 @@ import { platformFetch } from "../tools/httpClient";
 import { GROQ_DEFAULT } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { coreCall } from "../core";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 export interface CompatPreset {
@@ -107,9 +108,7 @@ export class OpenAICompatProvider implements LLMProvider {
       model,
       format: "openai",
       maxTokensField: this.preset.maxTokensField,
-      ...(this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
-        ? { reasoningEffort: "low" }
-        : {}),
+      ...(reasoningEffort(this.preset, model) ? { reasoningEffort: "low" } : {}),
     };
   }
 
@@ -138,7 +137,7 @@ export class OpenAICompatProvider implements LLMProvider {
       // Cap generation for mechanical callers. Turn reasoning down too, but ONLY
       // where the field is accepted — a plain llama 400s on an unknown param.
       ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
-      ...(opts?.disableThinking && this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
+      ...(opts?.disableThinking && reasoningEffort(this.preset, model)
         ? { reasoning_effort: "low" as const }
         : {}),
     };
@@ -213,17 +212,13 @@ export class OpenAICompatProvider implements LLMProvider {
  * A malformed call (`<function=…>`, raw JSON) stays an error.
  */
 export function wordsInsteadOfCall(detail: string): string {
-  try {
-    const e = (JSON.parse(detail) as { error?: { code?: unknown; failed_generation?: unknown } })
-      .error;
-    const said =
-      e?.code === "tool_use_failed" && typeof e.failed_generation === "string"
-        ? e.failed_generation.trim()
-        : "";
-    return /<function|^[[{]/.test(said) ? "" : said;
-  } catch {
-    return "";
-  }
+  return coreCall("providers.words_instead_of_call", detail);
+}
+
+/** Whether this provider takes `reasoning_effort` for this model (Groq: gpt-oss and
+ *  qwen; a plain llama 400s on an unknown param). Rust: `openai::reasoning_effort`. */
+function reasoningEffort(preset: CompatPreset, model: string): boolean {
+  return coreCall<string | null>("providers.openai_reasoning_effort", preset, model) !== null;
 }
 
 function toOpenAIMessages(messages: ChatMessage[]) {
