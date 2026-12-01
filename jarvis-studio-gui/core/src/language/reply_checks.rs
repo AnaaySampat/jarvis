@@ -1,0 +1,372 @@
+//! Checks on a model's reply before the user hears it: did it claim, repeat or
+//! report something no tool produced this turn? Port of the reply heuristics in
+//! `src/brain/loop.ts` (now `src/brain/replyChecks.ts`); `loop.test.ts` runs
+//! against this module.
+//!
+//! Each check is "no tool ran, and the words say otherwise". A hit sends the model
+//! back with a note; it never makes anything happen by itself (rule 3: never claim
+//! a tool succeeded unless its actual return value says so).
+
+use super::jsval::{js_string_or_empty, json_parse};
+use super::types::ChatMessage;
+use crate::js;
+use serde::Deserialize;
+use serde_json::Value;
+
+/// An action-shaped request. Port of groq_bridge.py `_ACTIONY_RE`.
+const ACTIONY: &str = concat!(
+    r"\b(open|close|launch|start|stop|play|pause|search|google|set|turn|mute|",
+    r"unmute|volume|screenshot|capture|record|remind|reminder|timer|schedule|",
+    r"shut\s*down|shutdown|restart|reboot|sleep|lock|delete|remember|forget|click|",
+    r"type|scroll|browse|browser|navigate|go\s+to|show|hide|expand|collapse|",
+    r"clear|wipe|empty|reset|watch|find|look\s+up|check|visit|buy|order|book|",
+    r"generate|create|make|draw|read|list|directions|news|weather|nearby|",
+    r"change|switch|adjust|recolou?r|colou?r|rename|move|swap|increase|decrease|",
+    r"raise|lower|enable|disable|toggle|customi[sz]e|dim|brighten|resize|",
+    r"rearrange|update|edit|apply|",
+    // Media follow-ups. Live 2026-09-30: "Resume" got "Resumed — back to Arcane on
+    // Netflix" with no tool call (and the wrong show), and neither word was listed.
+    r"resume|unpause|skip|rewind|fast\s*forward|louder|quieter|",
+    // Messaging and calls. Live 2026-10-18: "can you reply to <contact>'s notification
+    // by saying …" got "I've sent the reply" with no tool call — none were listed.
+    r"send|message|text|reply|respond|answer|call|dial|ring|whatsapp|sms|email|forward|share|post)\b",
+);
+
+/// A reply asserting the deed is done. Port of main.py `_COMPLETION_CLAIM_RE`: kept
+/// to completion-claim verbs so Q&A that merely mentions a command word passes. Its
+/// last alternative, an opening acknowledgement, is [`ACKNOWLEDGEMENT`].
+const COMPLETION_CLAIM: &str = concat!(
+    r"\bi['’]?ve\b|\bi have\b|\bdone\b|\ball set\b|\bconsider it done\b|",
+    r"\bright away\b|\bas you wish\b|\bhere you go\b|\bthere you go\b|\bon it\b|",
+    r"\b(?:is|are|it['’]?s)\s+now\b|",
+    r"\b(?:set|changed|changing|switched|switching|turned|turning|toggled|toggling|",
+    r"opened|opening|closed|closing|started|starting|stopped|stopping|",
+    r"launched|launching|played|playing|paused|pausing|muted|muting|unmuted|",
+    r"unmuting|created|creating|made|making|generated|generating|enabled|enabling|",
+    r"disabled|disabling|adjusted|adjusting|updated|updating|applied|applying|",
+    r"recolou?red|recolou?ring|moved|moving|hidden|hiding|shown|showing|",
+    r"resumed|resuming|unpaused|skipped|skipping|rewound|rewinding|",
+    r"sent|sending|messaged|messaging|texted|texting|replied|replying|calling|called|",
+    r"dial(?:l)?ing|dial(?:l)?ed|forwarded|forwarding|shared|sharing|posted|posting|",
+    r"routing|routed|navigating|navigated|heading)\b",
+);
+
+/// A reply that opens with an acknowledgement and asks nothing is a claim too. Live
+/// 2026-10-18: "increase the volume" → "OK." and "set a route to …" → "Got it —
+/// routing you to …", both with no tool call. "OK — for what time?" is a question.
+/// (JavaScript ends this with the lookahead `(?![^?]*\?)`; [`acknowledges`] checks
+/// the rest of the reply for a "?" instead.)
+const ACKNOWLEDGEMENT: &str =
+    r"^\s*(?:ok(?:ay)?|sure(?: thing)?|got it|will do|alright|certainly|of course|understood)\b";
+
+/// Opens with an acknowledgement and asks no question after it. Equivalent to the
+/// JavaScript lookahead: a shorter acknowledgement ("ok" for "okay") leaves a longer
+/// rest, so it can't escape a "?" the longer one saw.
+fn acknowledges(reply: &str) -> bool {
+    js::re(ACKNOWLEDGEMENT, "i")
+        .find(reply)
+        .is_some_and(|m| !reply.get(m.end()..).unwrap_or_default().contains('?'))
+}
+
+fn claims_completion(reply: &str) -> bool {
+    js::test(COMPLETION_CLAIM, "i", reply) || acknowledges(reply)
+}
+
+/// Rendering requested text or visuals IS the work ("draw up a table"), unless the
+/// request also asks for a real-world action ("draft a table and email it").
+fn inline_content_only(user_text: &str) -> bool {
+    js::test(
+        r"\b(chart|table|flowchart|diagram|draft|poem|story|essay|outline|schedule)\b",
+        "i",
+        user_text,
+    ) && !js::test(
+        r"\b(send|save|publish|post|call|dial|open|close|launch|delete|remember|forget|remind|alarm|timer|calendar|install|download|upload)\b|\bschedule\s+(a|an|my|this|the)\b|(?:^|\b(?:and|then|also|please)\s+)(?:email|forward|share|text|message)\b",
+        "i",
+        user_text,
+    )
+}
+
+/// "Said it did it but didn't": an action-shaped request, no tool ran this turn, and
+/// a reply that claims the deed is done. Live 2026-09-23: Groq gpt-oss-120b answered
+/// a phone task with "I've opened Android's Accessibility settings…" and no tool
+/// call — a copy of an earlier (true) assistant turn in the history it was sent.
+pub fn claimed_without_acting(user_text: &str, reply: &str, ran_tools: bool) -> bool {
+    // Real-world action claims stay guarded even in a mixed request.
+    if inline_content_only(user_text)
+        && !js::test(
+            r"\b(sent|saved|published|posted|called|dialled|deleted|installed|uploaded)\b",
+            "i",
+            reply,
+        )
+    {
+        return false;
+    }
+    !ran_tools && js::test(ACTIONY, "i", user_text) && claims_completion(reply)
+}
+
+/// `s` lowercased, every run of non-letters/digits one space, padded with a space
+/// each side: whole-phrase containment by plain `contains`.
+fn words(s: &str) -> String {
+    let lower = s.to_lowercase();
+    let flat = js::re(r"[^\p{L}\p{N}]+", "gu").replace_all(&lower, " ");
+    format!(" {} ", js::trim(&flat))
+}
+
+/// The summary in a replayed tool result's content (`{"ok":…,"summary":…}`), or ""
+/// when the content isn't one.
+fn result_summary(content: &str) -> String {
+    match json_parse(content) {
+        Some(Value::Object(result)) => js_string_or_empty(result.get("summary")),
+        _ => String::new(),
+    }
+}
+
+/// What tools returned on earlier turns: the results history replays
+/// (conversation.rs `with_tool_trace`) before the current request. Short ones (under
+/// six letters and digits of words) can't be told from ordinary speech and are left
+/// out.
+pub fn past_results(messages: &[ChatMessage]) -> Vec<String> {
+    // JavaScript's `slice(0, lastIndexOf("user"))`: with no user message that is
+    // `slice(0, -1)`, everything but the last.
+    let request = messages
+        .iter()
+        .rposition(|m| m.role == "user")
+        .unwrap_or(messages.len().saturating_sub(1));
+    messages
+        .iter()
+        .take(request)
+        .filter(|m| m.role == "tool")
+        .map(|m| result_summary(&m.content))
+        .filter(|s| js::utf16_len(js::trim(&words(s))) >= 6)
+        .collect()
+}
+
+/// "Repeated an earlier result instead of acting": no tool ran this turn, yet the
+/// reply contains what a tool returned on an earlier one. Checked against the real
+/// results, not a word list. Live 2026-11-29: "I need the torch off now" got
+/// "Flashlight off." and "switch off the torch" got an old failure quoting
+/// "Flashlight on.", both with nothing run.
+pub fn restates_past_result(reply: &str, past: &[String], ran_tools: bool) -> bool {
+    let said = words(reply);
+    !ran_tools && past.iter().any(|result| said.contains(&words(result)))
+}
+
+/// A request about the user's own phone — its settings, its state, an app on it. It
+/// used to need "on my phone"/"my phone's", so "what model is my phone?" or "what's
+/// my battery at?" got no recheck — the phrasings a fallback model is likeliest to
+/// answer from memory.
+const PHONE_REF: &str = concat!(
+    r"\b(?:my|this) (?:phone|device)\b|\b(?:on|in|from) the phone\b|\b(?:in|from) (?:the )?settings\b|",
+    r"\bin the [\w ]{1,20}? app\b|\bandroid version\b|",
+    r"\bmy (?:battery|storage|wi-?fi|bluetooth|ringtone|wallpaper|screen timeout|uptime|data usage)\b|",
+    // What's showing changes minute to minute. Live 2026-10-18: "can you check my
+    // notifications?" got "there are none" from the previous turn, with no tool call.
+    r"\b(?:my|any|new|unread) (?:notifications?|messages|texts|missed calls)\b",
+);
+
+/// "Answered about the phone without looking": the user asked about their phone and
+/// the reply came with no tool call. Live 2026-09-26, on a fallback chat model:
+/// "Android 14" for a phone on 16, and an uptime of "3 hours 29 minutes" for one up
+/// almost four days.
+pub fn answered_phone_without_looking(user_text: &str, ran_tools: bool) -> bool {
+    !ran_tools && js::test(PHONE_REF, "i", user_text)
+}
+
+/// A question or request about the TV. Live 2026-10-19 on a fallback model (Groq
+/// qwen3.8-27b): "what's on my TV right now?" got "there's nothing playing on the
+/// TV" with no tool call, while the TV wasn't even reachable.
+const TV_REF: &str = r"\b(?:my|the) (?:tv|television)\b";
+
+/// "Answered about the TV without looking" — the TV twin of the phone check.
+pub fn answered_tv_without_looking(user_text: &str, ran_tools: bool) -> bool {
+    !ran_tools && js::test(TV_REF, "i", user_text)
+}
+
+/// What [`partial_reply`] reads from a `ToolResult`. Both may be missing or `null`
+/// (JavaScript reads those as not ok, and as nothing said).
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+pub struct Outcome {
+    #[serde(default)]
+    pub ok: Option<bool>,
+    #[serde(default)]
+    pub summary: Option<String>,
+}
+
+impl Outcome {
+    fn said(&self) -> &str {
+        js::trim(self.summary.as_deref().unwrap_or_default())
+    }
+}
+
+/// Longest part of one result quoted, in UTF-16 units.
+const MAX_QUOTED: usize = 800;
+
+/// What the tools returned (the last three that said anything), when the model can't
+/// be asked to put it in words.
+pub fn partial_reply(results: &[Outcome]) -> String {
+    let said: Vec<&Outcome> = results.iter().filter(|r| !r.said().is_empty()).collect();
+    let quoted: Vec<String> = said
+        .iter()
+        .skip(said.len().saturating_sub(3))
+        .map(|r| {
+            let summary = r.said();
+            format!(
+                "{}{}{}",
+                if r.ok == Some(true) { "" } else { "(failed) " },
+                js::utf16_slice(summary, 0, MAX_QUOTED),
+                if js::utf16_len(summary) > MAX_QUOTED {
+                    "…"
+                } else {
+                    ""
+                }
+            )
+        })
+        .collect();
+    if quoted.is_empty() {
+        "I worked on that but couldn't fully finish it.".to_owned()
+    } else {
+        format!(
+            "I couldn't finish all of that, sir. Here's what I did get: {}",
+            quoted.join(" — ")
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claims_without_acting() {
+        assert!(claimed_without_acting(
+            "set a timer for 5 minutes",
+            "I've set it.",
+            false
+        ));
+        assert!(!claimed_without_acting(
+            "set a timer for 5 minutes",
+            "I've set it.",
+            true
+        ));
+        assert!(!claimed_without_acting(
+            "what's the capital of France?",
+            "It's Paris.",
+            false
+        ));
+        assert!(claimed_without_acting(
+            "Resume",
+            "Resumed — back to *Arcane* on Netflix.",
+            false
+        ));
+        assert!(claimed_without_acting("increase the volume", "OK.", false));
+        assert!(claimed_without_acting(
+            "turn on the flashlight",
+            "Sure thing, sir!",
+            false
+        ));
+        assert!(!claimed_without_acting(
+            "set an alarm",
+            "OK — for what time?",
+            false
+        ));
+        assert!(!claimed_without_acting(
+            "set an alarm",
+            "Okay? Which time?",
+            false
+        ));
+        assert!(!claimed_without_acting(
+            "navigate to the airport",
+            "Sure, which terminal?",
+            false
+        ));
+        assert!(!claimed_without_acting(
+            "Draw up a table of planets",
+            "Here you go: …",
+            false
+        ));
+        assert!(claimed_without_acting(
+            "Make a chart and email it",
+            "Sent it.",
+            false
+        ));
+    }
+
+    fn tool(summary: &str) -> ChatMessage {
+        ChatMessage::new("tool", &format!(r#"{{"ok":true,"summary":"{summary}"}}"#))
+    }
+
+    #[test]
+    fn finds_and_spots_restated_past_results() {
+        let history = vec![
+            ChatMessage::new("user", "torch on"),
+            tool("Flashlight on."),
+            tool("OK"),
+            ChatMessage::new("tool", "not json"),
+            ChatMessage::new("assistant", "Flashlight on."),
+            ChatMessage::new("user", "torch off"),
+            tool("Flashlight off."),
+        ];
+        let past = past_results(&history);
+        assert_eq!(past, ["Flashlight on."]);
+        assert!(restates_past_result("Flashlight on.", &past, false));
+        assert!(restates_past_result(
+            "I couldn't finish. Here's what I did get: Flashlight on.",
+            &past,
+            false
+        ));
+        assert!(!restates_past_result("Flashlight on.", &past, true));
+        assert!(!restates_past_result(
+            "I can't read the torch's state.",
+            &past,
+            false
+        ));
+        // No user message: everything but the last.
+        assert_eq!(
+            past_results(&[tool("Flashlight on."), tool("Flashlight off.")]),
+            ["Flashlight on."]
+        );
+    }
+
+    #[test]
+    fn spots_phone_and_tv_questions() {
+        assert!(answered_phone_without_looking(
+            "what's my phone's device name?",
+            false
+        ));
+        assert!(answered_phone_without_looking(
+            "what's new in the Play Store app",
+            false
+        ));
+        assert!(!answered_phone_without_looking(
+            "what's the tallest mountain?",
+            false
+        ));
+        assert!(!answered_phone_without_looking("check my battery", true));
+        assert!(answered_tv_without_looking("what's on my TV?", false));
+        assert!(!answered_tv_without_looking("what's on tv tonight", false));
+    }
+
+    #[test]
+    fn partial_reply_quotes_the_last_three_results() {
+        let outcome = |ok, summary: &str| Outcome {
+            ok: Some(ok),
+            summary: Some(summary.into()),
+        };
+        assert_eq!(
+            partial_reply(&[]),
+            "I worked on that but couldn't fully finish it."
+        );
+        assert_eq!(
+            partial_reply(&[
+                outcome(true, "a"),
+                outcome(true, "  "),
+                outcome(false, " b "),
+                outcome(true, "c"),
+                outcome(true, "d"),
+            ]),
+            "I couldn't finish all of that, sir. Here's what I did get: (failed) b — c — d"
+        );
+        let long = partial_reply(&[outcome(true, &"x".repeat(900))]);
+        assert!(long.ends_with(&format!("{}…", "x".repeat(800))));
+    }
+}
