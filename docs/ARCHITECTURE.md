@@ -36,7 +36,7 @@ picks `useBrain` on native Android and in the browser preview, or `useWebSocket`
 backend) in a native desktop build, once at module load, and returns one stable hook.
 `utils/assistantRuntime.js` decides from runtime identity, never window width or touch
 hardware (`isMobileViewport.js` is only a layout helper). `useBrain.js` mirrors
-`useWebSocket`'s shape, so `App.jsx` and the HUD don't know which is behind them.
+`useWebSocket`'s shape (it composes per-domain hooks in `hooks/brain/`), so `App.jsx` and the HUD don't know which is behind them.
 
 `reference/python-backend-spec/` (local-only, gitignored) is a read-only copy of the
 Python backend: the porting blueprint, never edited, imported or shipped.
@@ -664,7 +664,7 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
 - **Auth is device-key based.** The phone signs with its Keystore EC key and pins the
   host's identity from an expiring, single-use pairing QR (the only way to pair). No
   bearer token is accepted anywhere.
-- **Every PC task is gated on the phone.** `runPcTask` in `useBrain.js` is the single path:
+- **Every PC task is gated on the phone.** `runPcTask` in `hooks/brain/usePcLink.js` is the single path:
   a fresh PC passkey (not stored; the PC enforces it), then a fingerprint or device-lock
   check. Either cancelled, or no lock available, means nothing is sent.
 - **Network.** The cross-network address (typically Tailscale) is tried first, then a

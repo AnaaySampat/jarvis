@@ -233,7 +233,7 @@ worker stopped mid-task. **Unverified**: run the full checks before trusting any
 | `wip/rust-language` | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (Rust does words and wall-clock fields, TS does `Date`), `taskGuidance.ts`, `agents.ts` `mention`/`routeFor`, and `loop.ts`'s reply checks moved to a new `replyChecks.ts` facade → `language` | Running a TS-vs-Rust parity check |
 | `wip/rust-content` | `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts` pure helpers (`documentHtml` is security-relevant), `remote/tv.ts` parsing and `shellQuote` (security-critical) → `content` | About to merge the main branch into itself |
 | `wip/rust-providers` | `providers/gemini.ts` `buildRequest`/`parseResponse` and `openaiCompat.ts` request/response shaping → `providers`; large image/PDF data must not cross the bridge | Rerouting model-listing calls around an `httpClient` test mock |
-| `wip/usebrain-split` | `hooks/useBrain.js` (3,000 lines, one hook) into `hooks/brain/*` domain hooks; returned API and `useCallback` identity semantics unchanged | Moving telemetry state out of a `useHud` hook |
+| `wip/usebrain-split` | `hooks/useBrain.js` (3,000 lines, one hook) into `hooks/brain/*` domain hooks; returned API and `useCallback` identity semantics unchanged | Finished, not yet merged: `useBrain.js` is now a ~400-line composition of 16 hooks/modules in `hooks/brain/` (layout in its header comment); checked render-by-render against the original |
 
 To resume one: `git fetch origin <branch> && git checkout -b <name> FETCH_HEAD`, then
 `git merge ccr-50ce4025-t94dfs` (it predates the last fixes on the main line, e.g. the
