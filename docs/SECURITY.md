@@ -86,8 +86,9 @@ was said, not who said it. Actions that need an on-screen approval still need it
   `ws:`/`wss:` to any host. Arbitrary-host PC pairing relies on the latter.
 - `capabilities/phone-research.json` lets the native HTTP plugin fetch any `http` or
   `https` URL on Android.
-- `readWebPage` rejects private hosts by the host text only: it does not check what a name
-  resolves to, and does not treat `100.64.0.0/10` (Tailscale) as private.
+- `readWebPage` rejects private hosts by the URL's host only (`core/src/info/host.rs`): it
+  does not check what a *name* resolves to (`127.0.0.1.nip.io`, DNS rebinding). Literal
+  addresses are judged by range since 2026-12-01 (closed-findings table).
 - Capability files include a `"*"` window entry.
 
 No `dangerouslySetInnerHTML` chain was identified in the 2026-07 audit; that was not
@@ -165,6 +166,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 | Approval slot | One slot for all PC approvals | Closed: keyed by task |
 | Own overlay | The operator could press JARVIS's own STOP | Closed: own windows are filtered from snapshots |
 | Boot receiver | Exported `AutonomyBootReceiver` | Closed: acts only on boot and package-replaced actions |
+| Private hosts | `read_webpage`'s prefix patterns let through IPv4-mapped IPv6 (`[::ffff:7f00:1]` = 127.0.0.1, `[::ffff:a9fe:a9fe]` = 169.254.169.254), `[::]`, most of `fe80::/10`, `fec0::/10`, trailing-dot names (`localhost.`), `100.64.0.0/10` (Tailscale), `198.18.0.0/15`, `192.0.0.0/24`, multicast and broadcast | Closed (2026-12-01, unit tests only): found while porting the check to the Rust core, which now parses literal addresses with `std::net` and judges them by range, including IPv4 embedded in IPv6 (mapped, compatible, NAT64, 6to4). Names that resolve to private addresses remain under L1 |
+| Entity text | A page containing `&constructor;` or `&toString;` got a native function's source in its read-out text (an object-prototype lookup) | Closed (2026-12-01): unknown entities are left as written |
 
 [STATUS.md](STATUS.md) records an approved biometric prompt followed by PC input and a PC task
 (2026-10-23); it does not record that a fingerprint specifically was used.

@@ -940,8 +940,9 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
   Batch per-item work into one call.
 
-**What moved.** The domain map is in `core/src/lib.rs`; each Rust module's header names
-the TypeScript facade it backs.
+**What moved.** `policy`, `tools`, `memory`, `schedule` and `info` are ported; `routing`,
+`language`, `content` and `providers` exist but are still empty. The facade-by-facade map
+and the order of the remaining ports are in `src/brain/README.md` ("What runs in Rust").
 
 **What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
 TypeScript: both are mostly I/O and timing, and the operator needs the AccessibilityService.
