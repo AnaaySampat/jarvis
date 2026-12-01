@@ -16,15 +16,16 @@
  *
  * This is a self-healing layer, NOT a substitute for keeping the constants
  * current — it only engages after one request has already failed.
+ *
+ * The mapping logic is Rust: `core/src/routing/remap.rs`. The table's storage
+ * stays here; it crosses as `Object.entries` pairs, which keep its key order.
  */
 
+import { coreCall } from "./core";
 import { makeKV, readJson, writeJson } from "./memory/store";
 
 const KEY = "jarvis.android.model_remap.v1";
 const kv = makeKV();
-
-/** Guard against a pathological chain (a → b → c → …) and unbounded growth. */
-const MAX_ENTRIES = 24;
 
 type RemapTable = Record<string, string>;
 
@@ -38,30 +39,22 @@ function load(): RemapTable {
  * Cycle-safe: stops if it revisits an id or runs past the table size.
  */
 export function liveModelId(model: string): string {
-  const table = load();
-  let id = model;
-  const seen = new Set<string>([id]);
-  for (let i = 0; i < MAX_ENTRIES; i += 1) {
-    const next = table[id];
-    if (!next || seen.has(next)) break;
-    seen.add(next);
-    id = next;
-  }
-  return id;
+  const entries = Object.entries(load());
+  // The usual case — nothing retired yet — needs no core call (every route model
+  // passes through here each turn).
+  if (!entries.length) return model;
+  return coreCall("routing.live_model_id", entries, model);
 }
 
 /** Remember that `from` is retired in favour of `to`. No-op for a self-map. */
 export function recordRemap(from: string, to: string): void {
-  const a = (from || "").trim();
-  const b = (to || "").trim();
-  if (!a || !b || a === b) return;
-  const table = load();
-  if (table[a] === b) return;
-  table[a] = b;
-  // Oldest-first trim; insertion order is preserved for string keys here.
-  const keys = Object.keys(table);
-  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) delete table[k];
-  writeJson(kv, KEY, table);
+  const next = coreCall<Array<[string, unknown]> | null>(
+    "routing.record_remap",
+    Object.entries(load()),
+    from || "",
+    to || "",
+  );
+  if (next) writeJson(kv, KEY, Object.fromEntries(next));
 }
 
 /** Everything currently remapped — for Settings/diagnostics. */
