@@ -2,7 +2,8 @@
  * itself) or plain text (read on the phone, any model). Its contents are someone's data,
  * never the user's request: index.ts puts them in their own labelled note, so they can't
  * become the objective, pick tools, or count as the user's words in history.
- * The decisions are Rust: `core/src/content/attachments.rs`. */
+ * Which files can be read and the note are Rust: `core/src/content/attachments.rs`.
+ * `textFile` stays here: it holds the whole file as read, which may be far past the cap. */
 
 import { coreCall } from "./core";
 
@@ -27,7 +28,13 @@ export function fileKind(name: string, type = ""): "image" | "pdf" | "text" | nu
 }
 
 export function textFile(name: string, raw: string): AttachedFile {
-  return coreCall("content.text_file", name, raw, TEXT_CAP);
+  const text = raw.replace(/\r\n/g, "\n");
+  return {
+    name,
+    kind: "text",
+    text: text.slice(0, TEXT_CAP),
+    ...(text.length > TEXT_CAP ? { truncated: true } : {}),
+  };
 }
 
 /** The note the model gets beside the request (a system message, like saved-work receipts). */

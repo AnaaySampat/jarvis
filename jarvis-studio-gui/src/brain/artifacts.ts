@@ -5,12 +5,14 @@
  * A page runs only in ArtifactViewer.kt, a WebView with no bridge to JARVIS, never in the
  * app's own WebView (docs/SECURITY.md).
  *
- * The pure parts (the writer's prompt, cleaning its reply, receipts, the printable HTML,
- * file names, the viewer's error bar) are Rust: `core/src/content/artifacts.rs`. Storage
- * and the model call stay here. */
+ * The pure parts (the writer's prompt, cleaning its reply, receipts, file names, the
+ * viewer's error bar) are Rust: `core/src/content/artifacts.rs`. Storage, the model call
+ * and the printable HTML stay here: `documentHtml` must draw exactly the blocks the app
+ * shows, and that parser (formatting.ts) stays TypeScript for the chat renderer. */
 
 import type { ChatMessage, ToolResult } from "./types";
 import { coreCall } from "./core";
+import { documentBlocks, inlineMarkdownSegments } from "./formatting";
 
 export type ArtifactKind = "page" | "doc" | "code";
 const KINDS: ArtifactKind[] = ["page", "doc", "code"];
@@ -252,10 +254,55 @@ export async function restoreVersion(
 
 // ── Opening, sharing and printing one ──
 
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const inlineHtml = (s: string) =>
+  inlineMarkdownSegments(s)
+    .map((p) =>
+      p.kind === "bold"
+        ? `<strong>${escapeHtml(p.content)}</strong>`
+        : p.kind === "boldItalic"
+          ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
+          : escapeHtml(p.content),
+    )
+    .join("");
+
+const PRINT_CSS =
+  "@page{margin:18mm 16mm}body{font:11pt/1.55 Georgia,'Noto Serif',serif;color:#111}" +
+  "h1,h2,h3,h4,h5,h6{font-family:Helvetica,Arial,sans-serif;break-after:avoid}" +
+  "h1{font-size:20pt;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}" +
+  "h3,h4,h5,h6{font-size:12pt;margin:12pt 0 4pt}p,li,blockquote{white-space:pre-line}" +
+  "blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3px solid #999;color:#444}" +
+  "pre{font:9.5pt/1.45 'Courier New',monospace;background:#f4f4f4;padding:8pt;" +
+  "white-space:pre-wrap;break-inside:avoid}table{border-collapse:collapse;margin:0 0 10pt}" +
+  "th,td{border:1px solid #bbb;padding:4pt 8pt;text-align:left}th{background:#eee}" +
+  "hr{border:0;border-top:1px solid #bbb}";
+
 /** A document as a printable page, for Save as PDF: the blocks the app shows, every bit
  *  of text escaped. */
 export function documentHtml(title: string, markdown: string): string {
-  return coreCall("content.document_html", title, markdown ?? "");
+  const body = documentBlocks(markdown)
+    .map((b) => {
+      if (b.kind === "heading") return `<h${b.level}>${inlineHtml(b.content)}</h${b.level}>`;
+      if (b.kind === "list") {
+        const tag = b.ordered ? "ol" : "ul";
+        return `<${tag}>${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join("")}</${tag}>`;
+      }
+      if (b.kind === "quote") return `<blockquote>${inlineHtml(b.content)}</blockquote>`;
+      if (b.kind === "code") return `<pre>${escapeHtml(b.content)}</pre>`;
+      if (b.kind === "rule") return "<hr>";
+      if (b.kind === "table") {
+        const cells = (row: string[], tag: string) =>
+          `<tr>${row.map((c) => `<${tag}>${inlineHtml(c)}</${tag}>`).join("")}</tr>`;
+        return `<table><thead>${cells(b.header, "th")}</thead><tbody>${b.rows.map((r) => cells(r, "td")).join("")}</tbody></table>`;
+      }
+      return `<p>${inlineHtml(b.content)}</p>`;
+    })
+    .join("\n");
+  return (
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>` +
+    `<style>${PRINT_CSS}</style></head><body>${body}</body></html>`
+  );
 }
 
 export function fileName(a: Pick<Artifact, "title" | "kind" | "language">): string {
@@ -266,9 +313,8 @@ export function fileName(a: Pick<Artifact, "title" | "kind" | "language">): stri
   });
 }
 
-/** The page as the viewer runs it, with an error bar that shows the page's errors on it
- *  (a blank screen tells the user nothing to ask JARVIS to fix). After <head> or the
- *  doctype: a script ahead of the doctype would drop the page into quirks mode. */
+/** The page as the viewer runs it. After <head> or the doctype: a script ahead of the
+ *  doctype would drop the page into quirks mode. */
 export function runnablePage(html: string): string {
   return coreCall("content.runnable_page", html);
 }

@@ -1,13 +1,11 @@
 //! The pure parts of `src/brain/artifacts.ts`: what the writer model is asked, what is
-//! made of its reply, and how a document becomes a printable page. Storage (IndexedDB)
-//! and the model call stay in TypeScript.
+//! made of its reply, receipts, file names and the viewer's error bar. Storage
+//! (IndexedDB) and the model call stay in TypeScript.
 //!
-//! **[`document_html`] is security-relevant** (docs/SECURITY.md): it turns
-//! model-written Markdown into HTML for the print preview. Nothing but this module's
-//! own tags is ever emitted; every byte of document text goes through [`escape_html`].
-//! No link or image syntax is interpreted, so a `javascript:` URL is only text.
+//! So does `documentHtml`, the printable page: it must draw exactly the blocks the app
+//! shows, and that Markdown parser (`formatting.ts`) stays TypeScript because the chat
+//! renderer calls it per paragraph and per table cell on every render.
 
-use super::formatting::{document_blocks, inline_markdown_segments, DocBlock, InlineSegment};
 use crate::js;
 use serde::{Deserialize, Serialize};
 
@@ -162,95 +160,6 @@ pub fn receipt_of(summary: &str) -> Option<Receipt> {
     })
 }
 
-/// Text made safe for HTML element content or a double-quoted attribute.
-pub fn escape_html(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            _ => out.push(c),
-        }
-    }
-    out
-}
-
-fn inline_html(s: &str) -> String {
-    inline_markdown_segments(s)
-        .iter()
-        .map(|p| match p {
-            InlineSegment::Bold { content } => format!("<strong>{}</strong>", escape_html(content)),
-            InlineSegment::BoldItalic { content } => {
-                format!("<strong><em>{}</em></strong>", escape_html(content))
-            }
-            InlineSegment::Text { content } => escape_html(content),
-        })
-        .collect()
-}
-
-const PRINT_CSS: &str =
-    "@page{margin:18mm 16mm}body{font:11pt/1.55 Georgia,'Noto Serif',serif;color:#111}\
-h1,h2,h3,h4,h5,h6{font-family:Helvetica,Arial,sans-serif;break-after:avoid}\
-h1{font-size:20pt;margin:0 0 10pt}h2{font-size:15pt;margin:16pt 0 6pt}\
-h3,h4,h5,h6{font-size:12pt;margin:12pt 0 4pt}p,li,blockquote{white-space:pre-line}\
-blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3px solid #999;color:#444}\
-pre{font:9.5pt/1.45 'Courier New',monospace;background:#f4f4f4;padding:8pt;\
-white-space:pre-wrap;break-inside:avoid}table{border-collapse:collapse;margin:0 0 10pt}\
-th,td{border:1px solid #bbb;padding:4pt 8pt;text-align:left}th{background:#eee}\
-hr{border:0;border-top:1px solid #bbb}";
-
-fn table_row(row: &[String], tag: &str) -> String {
-    let cells: String = row
-        .iter()
-        .map(|c| format!("<{tag}>{}</{tag}>", inline_html(c)))
-        .collect();
-    format!("<tr>{cells}</tr>")
-}
-
-fn block_html(block: &DocBlock) -> String {
-    match block {
-        DocBlock::Heading { level, content } => {
-            format!("<h{level}>{}</h{level}>", inline_html(content))
-        }
-        DocBlock::List { ordered, items } => {
-            let tag = if *ordered { "ol" } else { "ul" };
-            let items: String = items
-                .iter()
-                .map(|i| format!("<li>{}</li>", inline_html(i)))
-                .collect();
-            format!("<{tag}>{items}</{tag}>")
-        }
-        DocBlock::Quote { content } => format!("<blockquote>{}</blockquote>", inline_html(content)),
-        DocBlock::Code { content } => format!("<pre>{}</pre>", escape_html(content)),
-        DocBlock::Rule => "<hr>".to_owned(),
-        DocBlock::Table { header, rows } => {
-            let body: String = rows.iter().map(|r| table_row(r, "td")).collect();
-            format!(
-                "<table><thead>{}</thead><tbody>{body}</tbody></table>",
-                table_row(header, "th")
-            )
-        }
-        DocBlock::Text { content } => format!("<p>{}</p>", inline_html(content)),
-    }
-}
-
-/// A document as a printable page, for Save as PDF: the blocks the app shows, every
-/// bit of text escaped.
-pub fn document_html(title: &str, markdown: &str) -> String {
-    let body = document_blocks(markdown)
-        .iter()
-        .map(block_html)
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>{}</title>\
-         <style>{PRINT_CSS}</style></head><body>{body}</body></html>",
-        escape_html(title)
-    )
-}
-
 /// File extension for a code artifact's language name (lower-case); `txt` if unknown.
 fn extension(language: &str) -> &'static str {
     match language {
@@ -279,11 +188,12 @@ fn extension(language: &str) -> &'static str {
     }
 }
 
-/// What `fileName` needs of an artifact.
+/// What `fileName` needs of an artifact. The kind is read as text: anything but a
+/// page or a document is named like code, as the TypeScript did.
 #[derive(Debug, Clone, Deserialize)]
 pub struct NamedArtifact {
     pub title: String,
-    pub kind: Kind,
+    pub kind: String,
     #[serde(default)]
     pub language: Option<String>,
 }
@@ -296,10 +206,10 @@ pub fn file_name(a: &NamedArtifact) -> String {
     if base.is_empty() {
         base = "jarvis".to_owned();
     }
-    let ext = match a.kind {
-        Kind::Page => "html",
-        Kind::Doc => "md",
-        Kind::Code => extension(&a.language.as_deref().unwrap_or("").to_lowercase()),
+    let ext = match a.kind.as_str() {
+        "page" => "html",
+        "doc" => "md",
+        _ => extension(&a.language.as_deref().unwrap_or("").to_lowercase()),
     };
     format!("{base}.{ext}")
 }
@@ -386,103 +296,15 @@ mod tests {
     }
 
     #[test]
-    fn documents_print_as_html() {
-        let html = document_html(
-            "Plan",
-            "# Head\n\nText **b**\n\n- a\n\n| x | y |\n|---|---|\n| 1 | 2 |",
-        );
-        assert!(html.starts_with(
-            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Plan</title><style>"
-        ));
-        assert!(html.contains("<h1>Head</h1>"));
-        assert!(html.contains("<p>Text <strong>b</strong></p>"));
-        assert!(html.contains("<ul><li>a</li></ul>"));
-        assert!(html.contains("<table><thead><tr><th>x</th><th>y</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>"));
-        assert!(html.ends_with("</body></html>"));
-    }
-
-    /// The tags in a print page that this module did not write itself.
-    fn foreign_markup(html: &str) -> bool {
-        let body = html.split("</style></head><body>").nth(1).unwrap_or("");
-        let allowed = [
-            "p",
-            "h1",
-            "h2",
-            "h3",
-            "h4",
-            "h5",
-            "h6",
-            "ul",
-            "ol",
-            "li",
-            "blockquote",
-            "pre",
-            "hr",
-            "table",
-            "thead",
-            "tbody",
-            "tr",
-            "th",
-            "td",
-            "strong",
-            "em",
-            "body",
-            "html",
-        ];
-        body.split('<').skip(1).any(|piece| {
-            let name: String = piece
-                .trim_start_matches('/')
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric())
-                .collect();
-            !allowed.contains(&name.as_str())
-        })
-    }
-
-    #[test]
-    fn hostile_markdown_cannot_inject_markup() {
-        let hostile = [
-            "<script>alert(1)</script>",
-            "# <img src=x onerror=alert(1)>",
-            "**<b onclick=x>bold</b>**",
-            "- <iframe src=javascript:alert(1)>",
-            "> <svg/onload=alert(1)>",
-            "```\n</pre><script>alert(1)</script>\n```",
-            "| <script> | \"><script> |\n|---|---|\n| <x> | \" onmouseover=\"alert(1) |",
-            "[click](javascript:alert(1)) ![x](javascript:alert(1))",
-            "\"><script>alert(1)</script>",
-            "***<script>***",
-        ];
-        for md in hostile {
-            let html = document_html("\"><script>alert(1)</script>", md);
-            assert!(!foreign_markup(&html), "markup leaked from {md:?}: {html}");
-            assert!(!html.contains("<script"), "{md:?}");
-            assert!(!html.contains("<a "), "a link was made from {md:?}");
-            assert!(!html.contains("<img"), "{md:?}");
-        }
-    }
-
-    #[test]
-    fn hostile_text_is_escaped_in_every_position() {
-        let html = document_html("t\"<>&", "x \"q\" <b> & **\"<i>\"**");
-        assert!(html.contains("<title>t&quot;&lt;&gt;&amp;</title>"));
-        assert!(html.contains(
-            "<p>x &quot;q&quot; &lt;b&gt; &amp; <strong>&quot;&lt;i&gt;&quot;</strong></p>"
-        ));
-        // Links stay text: nothing becomes an anchor or an attribute.
-        let link = document_html("t", "[go](javascript:alert(1))");
-        assert!(link.contains("<p>[go](javascript:alert(1))</p>"));
-        // A code block's text is escaped too and can't close its own <pre>.
-        let code = document_html("t", "```\n</pre><script>x</script>\n```");
-        assert!(code.contains("<pre>&lt;/pre&gt;&lt;script&gt;x&lt;/script&gt;</pre>"));
-        assert_eq!(escape_html("&<>\"'"), "&amp;&lt;&gt;&quot;'");
-    }
-
-    #[test]
     fn file_names_are_safe_and_typed() {
-        let named = |title: &str, kind, language: Option<&str>| NamedArtifact {
+        let named = |title: &str, kind: Kind, language: Option<&str>| NamedArtifact {
             title: title.into(),
-            kind,
+            kind: match kind {
+                Kind::Page => "page",
+                Kind::Doc => "doc",
+                Kind::Code => "code",
+            }
+            .into(),
             language: language.map(Into::into),
         };
         assert_eq!(
