@@ -180,7 +180,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   shell on it; the on-TV "Allow USB debugging?" prompt is the gate for new keys.
 - The phone's key pair is in `noBackupFilesDir` (`TvAdb.kt`), not Keystore-wrapped.
 - Brain commands are built from typed `tv_control` actions, and free text is quoted
-  (`shellQuote`, `brain/remote/tv.ts`). The `tv_shell` command itself is not restricted
+  (`shellQuote`, `brain/remote/tv.ts`, computed in `core/src/content/tv.rs`; a test runs
+  hostile text through a real `sh`). The `tv_shell` command itself is not restricted
   (N4).
 - Reach is the home LAN, or the user's tailnet if they put Tailscale on the TV.
 - To undo: turn off USB debugging on the TV and revoke its debugging authorisations.

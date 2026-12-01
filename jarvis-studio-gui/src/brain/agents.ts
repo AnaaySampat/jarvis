@@ -16,6 +16,8 @@
  * phone, Auto's tool loop already chains tools across what a phone can do.
  */
 
+import { coreCall } from "./core";
+
 export type AgentId =
   "auto" | "phone" | "research" | "files" | "scheduling" | "content" | "desktop" | "browser";
 
@@ -116,29 +118,6 @@ export const AGENTS: readonly AgentDef[] = [
 
 const BY_ID = new Map(AGENTS.map((a) => [a.id, a]));
 
-const ALIASES: Record<string, AgentId> = {
-  auto: "auto",
-  phone: "phone",
-  mobile: "phone",
-  research: "research",
-  researcher: "research",
-  files: "files",
-  file: "files",
-  scheduler: "scheduling",
-  scheduling: "scheduling",
-  schedule: "scheduling",
-  calendar: "scheduling",
-  content: "content",
-  writer: "content",
-  writing: "content",
-  desktop: "desktop",
-  computer: "desktop",
-  pc: "desktop",
-  browser: "browser",
-  web: "browser",
-  chrome: "browser",
-};
-
 export function agentById(id: string | undefined): AgentDef {
   return BY_ID.get((id ?? "auto") as AgentId) ?? AGENTS[0]!;
 }
@@ -148,27 +127,11 @@ export function agentsFor(pcPaired: boolean): AgentDef[] {
   return AGENTS.filter((a) => pcPaired || a.pc === undefined || a.id === "research");
 }
 
-const AT = /(?:^|\s)@([a-z]+)\b[,:]?/i; // whitespace first: not inside an address
-const SPOKEN =
-  /^\s*(?:(?:ask|tell|use|get) (?:the |my |your )?)?([a-z]+) agent\b(?:\s*[,:]|\s+to\b)?\s*/i;
-
-/** The agent a request names, and the request without the name; "" when none. */
+/** The agent a request names ("@files …", "tell the research agent to …"), and the
+ *  request without the name; "" when none. The logic, and the names each agent answers
+ *  to, are Rust: `core/src/language/agents.rs`. */
 export function mention(text: string): { agent: AgentId | ""; rest: string } {
-  const t = text ?? "";
-  const at = AT.exec(t);
-  const byAt = at ? ALIASES[at[1]!.toLowerCase()] : undefined;
-  if (at && byAt) {
-    const rest = (t.slice(0, at.index) + " " + t.slice(at.index + at[0].length))
-      .split(/\s+/)
-      .filter(Boolean)
-      .join(" ");
-    return rest ? { agent: byAt, rest } : { agent: "", rest: t };
-  }
-  const spoken = SPOKEN.exec(t);
-  const bySpoken = spoken ? ALIASES[spoken[1]!.toLowerCase()] : undefined;
-  const after = spoken ? t.slice(spoken[0].length).trim() : "";
-  if (bySpoken && after) return { agent: bySpoken, rest: after };
-  return { agent: "", rest: t };
+  return coreCall("language.mention", text ?? "");
 }
 
 /** The phone's agent for a pc_task kind. */

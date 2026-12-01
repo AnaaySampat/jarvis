@@ -230,8 +230,8 @@ worker stopped mid-task. **Unverified**: run the full checks before trusting any
 | Branch | Goal | Where it stopped |
 |---|---|---|
 | `wip/rust-routing` | `errorClass.ts`, `quota.ts` (state as a serde `QuotaBook` passed in and returned; `jarvis.quota.v1` must stay byte-compatible), `modelRemap.ts`, `modelCatalog.ts` → domain `routing` | Writing the facade's `usable()` |
-| `wip/rust-language` | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (Rust does words and wall-clock fields, TS does `Date`), `taskGuidance.ts`, `agents.ts` `mention`/`routeFor`, and `loop.ts`'s reply checks moved to a new `replyChecks.ts` facade → `language` | Running a TS-vs-Rust parity check |
-| `wip/rust-content` | `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts` pure helpers (`documentHtml` is security-relevant), `remote/tv.ts` parsing and `shellQuote` (security-critical) → `content` | About to merge the main branch into itself |
+| `wip/rust-language` | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (Rust does words and wall-clock fields, TS does `Date`), `taskGuidance.ts`, `agents.ts` `mention` (`routeFor` stays TS: a lookup in the `AGENTS` table returning its `Set`), and `loop.ts`'s reply checks moved to a new `replyChecks.ts` facade → `language` | **Merged** |
+| `wip/rust-content` | `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts` pure helpers (`documentHtml` is security-relevant), `remote/tv.ts` parsing and `shellQuote` (security-critical) → `content` | **Finished, checks green.** Ported: artifacts' prompt/clean-up/receipts/file names/error bar, `fileKind`/`fileNote`, `shellQuote` and the TV's address/MAC/package helpers. Kept TS on purpose (brain README): `formatting.ts`, `documentHtml`, `wmoCodes.ts`, `textFile`, share links, Netflix page readers |
 | `wip/rust-providers` | `providers/gemini.ts` `buildRequest`/`parseResponse` and `openaiCompat.ts` request/response shaping → `providers`; large image/PDF data must not cross the bridge | Rerouting model-listing calls around an `httpClient` test mock |
 | `wip/usebrain-split` | `hooks/useBrain.js` (3,000 lines, one hook) into `hooks/brain/*` domain hooks; returned API and `useCallback` identity semantics unchanged | Moving telemetry state out of a `useHud` hook |
 
@@ -254,8 +254,9 @@ To resume one: `git fetch origin <branch> && git checkout -b <name> FETCH_HEAD`,
 
 Deliberately staying TypeScript: `memory/vectorStore.ts` (embeddings would cross the bridge
 as megabytes of JSON), `tools/operations.ts` `canonical`/`operationKey` (hashes stored on
-phones depend on JS number printing and ICU key order), `parseToolArguments`, and
-everything async. The Kotlin operator loop stays Kotlin (CLAUDE.md rule 11).
+phones depend on JS number printing and ICU key order), `parseToolArguments`, the chat's
+Markdown parser `formatting.ts` (called per paragraph and table cell on every render) with
+`documentHtml`, and everything async. The Kotlin operator loop stays Kotlin (CLAUDE.md rule 11).
 
 ### Porting rules (how the merged ports were done)
 
@@ -298,6 +299,11 @@ after and compare byte for byte. For anything touching startup, boot `npm run de
   them first under ICU; `applyRoutineChanges` keeps a string `ts` as `updatedAt`.
 - `remote/pc/`: the task-id extraction is duplicated in `session.ts`, `outbox.ts`, `tasks.ts`.
 - Names that resolve to private addresses still pass `read_webpage` (SECURITY.md L1).
+- `attachments.ts` `fileNote`: a file whose text contains `FILE>>>` closes the data block
+  early (the note still says the whole file is untrusted); `artifacts.ts` `runnablePage`:
+  `<head[^>]*>` also matches `<header>`, so the error bar can land inside a page's header.
+- `artifacts.ts` `fileName`: a title cut at 60 UTF-16 units through a surrogate pair now ends
+  in U+FFFD where the TypeScript left half a character (the only parity difference found).
 
 ### Working notes for a coordinator using parallel workers
 

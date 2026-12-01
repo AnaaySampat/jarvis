@@ -3,9 +3,15 @@
  * writes the content. So a page's code never rides in a tool call's JSON (where escaping a
  * long HTML file is where providers fail) or in the history that is resent every turn.
  * A page runs only in ArtifactViewer.kt, a WebView with no bridge to JARVIS, never in the
- * app's own WebView (docs/SECURITY.md). */
+ * app's own WebView (docs/SECURITY.md).
+ *
+ * The pure parts (the writer's prompt, cleaning its reply, receipts, file names, the
+ * viewer's error bar) are Rust: `core/src/content/artifacts.rs`. Storage, the model call
+ * and the printable HTML stay here: `documentHtml` must draw exactly the blocks the app
+ * shows, and that parser (formatting.ts) stays TypeScript for the chat renderer. */
 
 import type { ChatMessage, ToolResult } from "./types";
+import { coreCall } from "./core";
 import { documentBlocks, inlineMarkdownSegments } from "./formatting";
 
 export type ArtifactKind = "page" | "doc" | "code";
@@ -104,25 +110,9 @@ export async function deleteArtifact(id: string): Promise<void> {
 
 // ── Writing one ──
 
-const ASK: Record<ArtifactKind, string> = {
-  page:
-    "Write ONE complete, self-contained HTML file: inline <style> and <script>, libraries only " +
-    "from https CDNs (cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com). It opens full-screen " +
-    "on a phone: include the viewport meta tag, design for a portrait screen about 400px wide " +
-    "with controls big enough to tap, and make it look polished. It can't reach JARVIS, the " +
-    "phone or any files: keep its data in the page or in localStorage. Reply with only the " +
-    "file, from <!DOCTYPE html> to </html>.",
-  doc:
-    "Write the document in Markdown, using only # headings, paragraphs, - or 1. lists, " +
-    "**bold**, > quotes, ``` code blocks and | tables: no other Markdown and no HTML. Reply " +
-    "with only the document.",
-  code:
-    "Write the code. Reply with only the code (comments are fine): no Markdown fences and " +
-    "nothing before or after it.",
-};
-
 const NOUN: Record<ArtifactKind, string> = { page: "web page", doc: "document", code: "code" };
 
+/** The two messages for the model call that writes (or rewrites) an artifact. */
 export function writerMessages(
   kind: ArtifactKind,
   title: string,
@@ -130,47 +120,18 @@ export function writerMessages(
   language: string,
   current?: string,
 ): ChatMessage[] {
-  const what = kind === "code" ? `${language || "source"} code` : `a ${NOUN[kind]}`;
-  return [
-    {
-      role: "system",
-      content:
-        `You write ${what} for JARVIS's user. ${ASK[kind]}` +
-        (current
-          ? " You are changing an existing version: reply with the WHOLE new version with the " +
-            "change made, never a diff or only the part that changed."
-          : ""),
-    },
-    {
-      role: "user",
-      // "Build" keeps the write on the stronger models (modelPolicy.taskModelClass).
-      content:
-        `Build ${what}: "${title}".\n\n${request}` +
-        (current ? `\n\nTHE CURRENT VERSION:\n<<<CURRENT\n${current}\nCURRENT>>>` : ""),
-    },
-  ];
+  return coreCall("content.writer_messages", kind, title, request, language, current ?? null);
 }
 
 /** The content out of a model's reply: without a Markdown fence around it or chatter about it. */
 export function cleanOutput(kind: ArtifactKind, text: string): string {
-  const t = (text ?? "").trim();
-  // A document can hold code blocks of its own: only a fence around the whole of it goes.
-  if (kind === "doc")
-    return t.replace(/^```(?:markdown|md)?[ \t]*\n([\s\S]*?)\n?```$/i, "$1").trim();
-  const fenced = t.match(/```[^\n]*\n([\s\S]*?)\n?```/);
-  const body = (fenced ? fenced[1]! : t).trim();
-  if (kind !== "page") return body;
-  const start = body.search(/<!doctype html|<html/i);
-  return start > 0 ? body.slice(start) : body;
+  return coreCall("content.clean_output", kind, text ?? "");
 }
 
 /** The receipt keeps the id in a fixed place: the model passes it back as edit_id, and a
  *  restored chat finds its cards by it (useChatActivity). */
 function receipt(a: Artifact, changed: boolean): string {
-  return (
-    `${changed ? "Updated" : "Made"} the ${a.kind === "code" ? `${a.language || ""} code`.trim() : NOUN[a.kind]} ` +
-    `"${a.title}" (artifact ${a.id}). It's in the chat as a card: tap it to open it.`
-  );
+  return coreCall("content.artifact_receipt", a.kind, a.language ?? "", a.title, a.id, changed);
 }
 
 export function artifactIdIn(summary: string): string | undefined {
@@ -180,8 +141,7 @@ export function artifactIdIn(summary: string): string | undefined {
 /** The artifact a receipt names: its title from the receipt too, since an edit's call may
  *  leave the title out. */
 export function receiptOf(summary: string): { id: string; title: string } | undefined {
-  const m = summary.match(/"(.*)" \(artifact ([a-z0-9]+)\)/);
-  return m ? { id: m[2]!, title: m[1]! } : undefined;
+  return coreCall<{ id: string; title: string } | null>("content.receipt_of", summary) ?? undefined;
 }
 
 export interface ArtifactRequest {
@@ -345,62 +305,16 @@ export function documentHtml(title: string, markdown: string): string {
   );
 }
 
-const EXT: Record<string, string> = {
-  python: "py",
-  javascript: "js",
-  typescript: "ts",
-  java: "java",
-  kotlin: "kt",
-  c: "c",
-  "c++": "cpp",
-  cpp: "cpp",
-  "c#": "cs",
-  csharp: "cs",
-  go: "go",
-  rust: "rs",
-  swift: "swift",
-  php: "php",
-  ruby: "rb",
-  sql: "sql",
-  bash: "sh",
-  shell: "sh",
-  html: "html",
-  css: "css",
-  json: "json",
-  dart: "dart",
-  r: "r",
-  lua: "lua",
-};
-
 export function fileName(a: Pick<Artifact, "title" | "kind" | "language">): string {
-  const base =
-    a.title
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "jarvis";
-  const ext =
-    a.kind === "page"
-      ? "html"
-      : a.kind === "doc"
-        ? "md"
-        : (EXT[(a.language ?? "").toLowerCase()] ?? "txt");
-  return `${base}.${ext}`;
+  return coreCall("content.artifact_file_name", {
+    title: a.title,
+    kind: a.kind,
+    language: a.language,
+  });
 }
-
-/** Shows a page's errors on the page: a blank screen otherwise tells the user nothing to ask
- *  JARVIS to fix. Capture phase, so a library that failed to load (offline) shows too. */
-const ERROR_BAR =
-  '<script>addEventListener("error",function(e){var d=document.createElement("div");' +
-  'd.textContent="\\u26a0 "+(e.message||("Couldn\'t load "+((e.target&&(e.target.src||e.target.href))||"part of the page")));' +
-  'd.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#b00020;' +
-  'color:#fff;font:13px/1.4 sans-serif;padding:8px 12px";(document.body||document.documentElement)' +
-  ".appendChild(d)},true)</script>";
 
 /** The page as the viewer runs it. After <head> or the doctype: a script ahead of the
  *  doctype would drop the page into quirks mode. */
 export function runnablePage(html: string): string {
-  const at = html.match(/<head[^>]*>/i) ?? html.match(/<!doctype[^>]*>/i);
-  if (!at || at.index === undefined) return ERROR_BAR + html;
-  const end = at.index + at[0].length;
-  return html.slice(0, end) + ERROR_BAR + html.slice(end);
+  return coreCall("content.runnable_page", html);
 }
