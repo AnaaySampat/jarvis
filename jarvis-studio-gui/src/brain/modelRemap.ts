@@ -39,7 +39,11 @@ function load(): RemapTable {
  * Cycle-safe: stops if it revisits an id or runs past the table size.
  */
 export function liveModelId(model: string): string {
-  return coreCall("routing.live_model_id", Object.entries(load()), model);
+  const entries = Object.entries(load());
+  // The usual case — nothing retired yet — needs no core call (every route model
+  // passes through here each turn).
+  if (!entries.length) return model;
+  return coreCall("routing.live_model_id", entries, model);
 }
 
 /** Remember that `from` is retired in favour of `to`. No-op for a self-map. */

@@ -84,7 +84,9 @@ const wireRoute = (r: Route) => ({
 /** The composite storage key, fields separated by U+001F (model ids contain '/',
  *  ':' and '.'). */
 export function routeKey(r: Route): string {
-  return coreCall("routing.route_key", wireRoute(r));
+  // Kept in TypeScript (the Rust `route_key` builds the same string): `usable()`
+  // needs it per route per turn, and a template string beats a bridge crossing.
+  return `${r.provider}\u001f${r.model}\u001f${r.keyIndex}`;
 }
 
 // ── Persistence ──────────────────────────────────────────────────────────────
@@ -257,8 +259,7 @@ export function onSuccess(route: Route): void {
 }
 
 /** `usable()` for every route the book mentions, at one instant (Rust decides it). */
-let view: { book: QuotaBook; now: number; blocked: Set<string>; tidy: Set<string> } | null =
-  null;
+let view: { book: QuotaBook; now: number; blocked: Set<string>; tidy: Set<string> } | null = null;
 
 /** False when we already know this route will fail.
  *
