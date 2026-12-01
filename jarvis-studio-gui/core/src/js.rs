@@ -188,7 +188,39 @@ pub fn translate(src: &str, flags: &str) -> Result<String, String> {
 }
 
 thread_local! {
-    static CACHE: RefCell<HashMap<(String, String), Regex>> = RefCell::new(HashMap::new());
+    /// Compiled patterns by flags, then source (two levels so a lookup borrows the
+    /// caller's `&str`s instead of allocating a key).
+    static CACHE: RefCell<HashMap<String, HashMap<String, Regex>>> = RefCell::new(HashMap::new());
+}
+
+fn compile(src: &str, flags: &str) -> Regex {
+    translate(src, flags)
+        .and_then(|rust| Regex::new(&rust).map_err(|e| e.to_string()))
+        .unwrap_or_else(|err| {
+            debug_assert!(false, "unusable regex /{src}/{flags}: {err}");
+            never()
+        })
+}
+
+/// Run `f` on the cached regex for `new RegExp(src, flags)`, compiling it on first
+/// use. Prefer this (or [`test`]) over [`re`] on a hot path: cloning a `Regex`
+/// gives the clone a fresh match cache, which its first search must rebuild.
+pub fn with_re<T>(src: &str, flags: &str, f: impl FnOnce(&Regex) -> T) -> T {
+    CACHE.with(|c| {
+        {
+            let cache = c.borrow();
+            if let Some(hit) = cache.get(flags).and_then(|by_src| by_src.get(src)) {
+                return f(hit);
+            }
+        }
+        let compiled = compile(src, flags);
+        let out = f(&compiled);
+        c.borrow_mut()
+            .entry(flags.to_owned())
+            .or_default()
+            .insert(src.to_owned(), compiled);
+        out
+    })
 }
 
 /// A regex with the meaning `new RegExp(src, flags)` has in JavaScript, compiled once
@@ -196,18 +228,7 @@ thread_local! {
 /// can't be translated or compiled is a bug, so it fails a debug assertion (every
 /// test run) and matches nothing in a release build rather than taking the app down.
 pub fn re(src: &str, flags: &str) -> Regex {
-    let key = (src.to_owned(), flags.to_owned());
-    if let Some(hit) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
-        return hit;
-    }
-    let compiled = translate(src, flags)
-        .and_then(|rust| Regex::new(&rust).map_err(|e| e.to_string()))
-        .unwrap_or_else(|err| {
-            debug_assert!(false, "unusable regex /{src}/{flags}: {err}");
-            never()
-        });
-    CACHE.with(|c| c.borrow_mut().insert(key, compiled.clone()));
-    compiled
+    with_re(src, flags, Regex::clone)
 }
 
 /// Like [`re`] for a pattern built at run time from data (escape the data with
@@ -225,7 +246,7 @@ fn never() -> Regex {
 
 /// `re.test(s)`.
 pub fn test(src: &str, flags: &str, s: &str) -> bool {
-    re(src, flags).is_match(s)
+    with_re(src, flags, |re| re.is_match(s))
 }
 
 #[cfg(test)]

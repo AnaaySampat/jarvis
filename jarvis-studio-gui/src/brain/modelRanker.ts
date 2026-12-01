@@ -126,53 +126,62 @@ export function compute(
   estimates: Record<string, Estimate> = {},
   noTools: string[] = [],
 ): RankedModel[] {
+  // The catalog's facts for every listed model come from one core call, and the
+  // unscored models' tiers from one more, rather than several calls per model.
+  const listed = [...new Set(Object.values(available).flat())];
+  const facts = new Map(catalog.describeAll(listed).map((f, i) => [listed[i]!, f]));
   const rows: RankedModel[] = [];
+  const untiered: Array<{ row: RankedModel; score: number }> = [];
   const seen = new Set<string>();
   for (const [provider, ids] of Object.entries(available)) {
     for (const model of ids) {
       const k = pairKey(provider, model);
-      if (seen.has(k) || catalog.excluded(model)) continue;
+      const fact = facts.get(model)!;
+      if (seen.has(k) || fact.excluded) continue;
       seen.add(k);
-      const known = catalog.lookup(model);
-      let score: number, tier: RankTier, basis: string, source: RankedModel["source"];
+      const known = fact.hit;
+      let score: number, tier: RankTier | null, basis: string, source: RankedModel["source"];
       if (known) {
         if ("chat" in known) continue;
         ({ score, tier, basis } = known);
         source = "benchmark";
       } else {
-        const est = estimates[catalog.normalize(model)];
+        const est = estimates[fact.normalized];
         if (est && "chat" in est) continue;
         if (est) {
           ({ score, basis } = est);
           source = "llm";
         } else {
-          score = catalog.guessScore(model);
+          score = fact.guess;
           basis = "no benchmark data yet";
           source = "guess";
         }
-        tier = catalog.tierFor(model, score);
+        tier = null; // catalog.tierFor(model, score), batched below
       }
-      rows.push({
+      const row: RankedModel = {
         provider,
         model,
         score: Math.round(score * 10) / 10,
-        tier,
+        tier: tier ?? "mid",
         tools: !noTools.includes(k),
         source,
         basis: basis.slice(0, 80),
-      });
+      };
+      if (tier === null) untiered.push({ row, score });
+      rows.push(row);
     }
   }
+  const tiers = catalog.tiersFor(untiered.map(({ row, score }) => [row.model, score]));
+  untiered.forEach(({ row }, i) => (row.tier = tiers[i]!));
   return rows.sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));
 }
 
 /** Chat models the benchmark catalog doesn't cover (normalized, de-duplicated). */
 export function unknownModels(available: Record<string, string[]>): string[] {
   const out = new Set<string>();
-  for (const ids of Object.values(available)) {
-    for (const m of ids) {
-      if (!catalog.excluded(m) && !catalog.lookup(m)) out.add(catalog.normalize(m));
-    }
+  const listed = Object.values(available).flat();
+  for (const f of catalog.describeAll(listed)) {
+    if (!f.excluded && !f.hit) out.add(f.normalized);
   }
   return [...out];
 }

@@ -2,6 +2,9 @@
  * Lightweight in-memory Vector Database backed by localStorage.
  * Uses Google Vertex AI `text-embedding-004` to generate vectors and
  * cosine similarity to retrieve the most relevant facts.
+ *
+ * Deliberately NOT in the Rust core: cosine similarity over stored 768-float vectors
+ * would ship megabytes of JSON across the wasm bridge per search, slower than the JIT.
  */
 
 import { getAccessToken, extractProjectId } from "../providers/vertexAuth";

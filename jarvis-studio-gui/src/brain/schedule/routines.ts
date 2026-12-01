@@ -11,8 +11,13 @@
  * every save also hands the timed ones to a native alarm (RoutineAlarms.kt) that posts
  * "Time for <name>" at the time. Tapping it opens JARVIS, and useBrain runs the routine
  * the same way as any other: nothing runs, and nothing counts as run, until then.
+ *
+ * The decisions (day specs, what is due, validation, name matching, the merge with the
+ * PC) are Rust: `core/src/schedule/routines.rs`. This module keeps the effects: storage,
+ * the native alarm and arrival calls, and the clock.
  */
 
+import { coreCall } from "../core";
 import { makeKV, readJson, writeJson } from "../memory/store";
 import {
   type RoutineAlarm,
@@ -20,7 +25,7 @@ import {
   scheduleRoutineAlarms,
   syncArrivals,
 } from "../platform";
-import { localISODate, normaliseTime } from "./store";
+import { localISODate } from "./store";
 
 export interface Routine {
   name: string;
@@ -57,8 +62,6 @@ const kv = makeKV();
  *  morning. */
 export const CATCH_UP_MIN = 120;
 
-const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-
 /** Seeded once so a new user has something to say on day one; after that they're
  *  ordinary routines — edit or remove them like any other. Steps name a device only
  *  "if" it's set up: tv_control / pc_task aren't advertised without one, and the
@@ -88,9 +91,9 @@ function load(): Routine[] {
   );
   if (!readJson(kv, STARTERS_KEY, false)) {
     writeJson(kv, STARTERS_KEY, true);
-    const have = new Set(list.map((r) => r.name.toLowerCase()));
-    list.push(...STARTER_ROUTINES.filter((r) => !have.has(r.name)).map((r) => ({ ...r })));
-    save(list);
+    const seeded = coreCall<Routine[]>("schedule.with_starters", list, STARTER_ROUTINES);
+    save(seeded);
+    return seeded;
   }
   return list;
 }
@@ -113,9 +116,7 @@ function schedule(list: Routine[]): void {
  *  each last ran, so a second arrival that day doesn't post a notification that does
  *  nothing when tapped (tappedRoutine refuses it). */
 export function homeRoutines(list: Routine[]): { name: string; lastRun: string }[] {
-  return list
-    .filter((r) => r.trigger === "home" && r.origin !== "pc")
-    .map((r) => ({ name: r.name, lastRun: r.lastRun ?? "" }));
+  return coreCall("schedule.home_routines", list);
 }
 
 /** On launch: the native alarms may predate this store (an upgrade, a reinstall). */
@@ -126,47 +127,20 @@ export function syncRoutineAlarms(): void {
 /** getDay() indexes a spec covers, or null when the spec isn't understood. The form
  *  reads a saved spec back into its day picker with it. */
 export function parseDays(spec: string): Set<number> | null {
-  const s = spec.trim().toLowerCase();
-  if (!s || s === "daily" || s === "everyday" || s === "every day")
-    return new Set([0, 1, 2, 3, 4, 5, 6]);
-  if (s === "weekdays") return new Set([1, 2, 3, 4, 5]);
-  if (s === "weekends") return new Set([0, 6]);
-  const out = new Set<number>();
-  for (const part of s.split(/[\s,]+/).filter(Boolean)) {
-    const i = DAYS.findIndex((d) => part.length >= 3 && d.startsWith(part));
-    if (i < 0) return null;
-    out.add(i);
-  }
-  return out.size ? out : null;
+  const days = coreCall<number[] | null>("schedule.parse_days", spec);
+  return days ? new Set(days) : null;
 }
 
 /** The timed routines in the shape RoutineAlarms.kt takes. */
 export function routineAlarms(list: Routine[]): RoutineAlarm[] {
-  return list.flatMap((r) => {
-    if (r.origin === "pc") return []; // the PC's clock fires it
-    const days = r.time ? parseDays(r.days) : null;
-    if (!r.time || !days) return [];
-    return [
-      {
-        name: r.name,
-        hour: Number(r.time.slice(0, 2)),
-        minute: Number(r.time.slice(3)),
-        days: [...days].sort((a, b) => a - b),
-        lastRun: r.lastRun ?? "",
-      },
-    ];
-  });
+  return coreCall("schedule.routine_alarms", list);
 }
 
 /** What a just-saved timed routine will really do, from the native scheduler's reply to
  *  that save, so it never promises a notification the phone can't post. */
 export async function timedRoutineNote(r: Routine): Promise<string> {
   const s = await scheduled;
-  if (s?.ok && s.notifications) {
-    return `At ${r.time} I'll post a notification${s.exact ? "" : " (Android may hold it a few minutes)"}; tap it and I'll run the routine.`;
-  }
-  const why = s?.ok ? "notifications are off for JARVIS" : "I can't schedule it on this device";
-  return `It runs while JARVIS is open, or when you open me within ${CATCH_UP_MIN / 60} hours after — ${why}.`;
+  return coreCall("schedule.timed_note", r.time ?? null, s, CATCH_UP_MIN);
 }
 
 /** The routine a tapped notification is for, unless it's gone or already ran on or after
@@ -179,36 +153,17 @@ export function tappedRoutine(name: string, date: string): Routine | undefined {
 /** When a routine runs, in words for the screen: "When you ask", "Every day at 08:00",
  *  "Mon, Wed, Fri at 18:30". Reads days with the same parser that schedules them. */
 export function routineWhen(r: Pick<Routine, "time" | "days" | "origin" | "trigger">): string {
-  if (r.trigger === "home") return "When you get home";
-  if (!r.time) return "When you ask";
-  const s = (r.days || "daily").trim().toLowerCase();
-  const set = parseDays(s);
-  let days: string;
-  if (!set || set.size === 7) days = "Every day";
-  else if (s === "weekdays") days = "Weekdays";
-  else if (s === "weekends") days = "Weekends";
-  else {
-    days = [1, 2, 3, 4, 5, 6, 0]
-      .filter((i) => set.has(i))
-      .map((i) => DAYS[i].charAt(0).toUpperCase() + DAYS[i].slice(1, 3))
-      .join(", ");
-  }
-  return `${days} at ${r.time}${r.origin === "pc" ? " (on your PC)" : ""}`;
+  return coreCall("schedule.routine_when", r);
 }
 
 /** Exact name wins; otherwise a substring is only accepted when it names one routine. */
 function resolve(list: Routine[], query: string): { hit?: Routine; error?: string } {
-  const q = query.trim().toLowerCase();
-  if (!q) return { error: "Which routine, sir?" };
-  const exact = list.filter((r) => r.name.toLowerCase() === q);
-  const hits = exact.length ? exact : list.filter((r) => r.name.toLowerCase().includes(q));
-  if (!hits.length) return { error: `I don't have a routine matching “${query}”.` };
-  if (hits.length > 1) {
-    return {
-      error: `“${query}” matches ${hits.length} routines (${hits.map((r) => `“${r.name}”`).join(", ")}). Tell me the exact name.`,
-    };
-  }
-  return { hit: hits[0] };
+  const res = coreCall<{ hit?: number; error?: string }>(
+    "schedule.resolve_routine",
+    list.map((r) => r.name),
+    query,
+  );
+  return res.hit === undefined ? { error: res.error } : { hit: list[res.hit] };
 }
 
 export function listRoutines(): Routine[] {
@@ -223,50 +178,17 @@ export function addRoutine(input: {
   /** "home" (or a time like "when I get home") = run on getting home. */
   trigger?: string;
 }): RoutineResult {
-  const name = input.name.trim().slice(0, 60);
-  const prompt = input.prompt.trim().slice(0, 600);
-  if (!name) return { ok: false, summary: "What should I call this routine?" };
-  if (!prompt) return { ok: false, summary: "What should the routine do?" };
-
-  const days = (input.days ?? "").trim().toLowerCase() || "daily";
-  if (!parseDays(days)) {
-    return {
-      ok: false,
-      summary: `I didn't understand “${days}” — use daily, weekdays, weekends, or e.g. mon,wed,fri.`,
-    };
-  }
-  const home = input.trigger === "home" || /\b(home|arriv)/i.test(input.time ?? "");
-  let time: string | undefined;
-  if (input.time?.trim() && !home) {
-    time = normaliseTime(input.time);
-    if (!/^\d{2}:\d{2}$/.test(time)) {
-      return { ok: false, summary: `I couldn't read “${input.time}” as a time of day.` };
-    }
-  }
-
   const before = load();
-  const prev = before.find((r) => r.name.toLowerCase() === name.toLowerCase());
-  const routine: Routine = {
-    name,
-    prompt,
-    days,
-    ...(time ? { time } : {}),
-    ...(home ? { trigger: "home" as const } : {}),
-    updatedAt: Date.now(),
-    origin: home ? "phone" : (prev?.origin ?? "phone"), // only the phone knows it got home
-  };
-  const list = before.filter((r) => r !== prev);
-  save([...list, routine]);
-  markRoutineGone([routineKey(name)], 0);
-  return {
-    ok: true,
-    routine,
-    summary: home
-      ? `Saved “${name}” for when you get home: when the phone joins your home Wi-Fi I'll post a notification, and tapping it runs it. I learn which Wi-Fi is home when your TV or PC answers on it. Say “run ${name}” to run it any time.`
-      : time
-        ? `Saved “${name}” for ${time} (${days}). Say “run ${name}” to run it any time.`
-        : `Saved “${name}”. Say “run ${name}” to run it.`,
-  };
+  const res = coreCall<{ ok: boolean; summary: string; routine?: Routine; list?: Routine[] }>(
+    "schedule.add_routine",
+    before,
+    input,
+    Date.now(),
+  );
+  if (!res.ok || !res.routine || !res.list) return { ok: false, summary: res.summary };
+  save(res.list);
+  markRoutineGone([routineKey(res.routine.name)], 0);
+  return { ok: true, routine: res.routine, summary: res.summary };
 }
 
 /** The on-screen form's save. Unlike a spoken "make a routine…" it won't overwrite a
@@ -276,26 +198,25 @@ export function addRoutine(input: {
  *  for tomorrow — and the old name only goes once the new one has passed addRoutine's
  *  checks. */
 export function saveRoutine(input: Parameters<typeof addRoutine>[0], was?: string): RoutineResult {
-  const key = (s: string) => s.trim().slice(0, 60).toLowerCase();
   const list = load();
-  const at = was === undefined ? -1 : list.findIndex((r) => key(r.name) === key(was));
-  if (list.some((r, i) => i !== at && key(r.name) === key(input.name))) {
-    return {
-      ok: false,
-      summary: `You already have a routine called “${input.name.trim()}”. Edit that one, or pick another name.`,
-    };
-  }
+  const slot = coreCall<{ at?: number; duplicate?: string }>(
+    "schedule.edit_slot",
+    list.map((r) => r.name),
+    input.name,
+    was ?? null,
+  );
+  if (slot.duplicate) return { ok: false, summary: slot.duplicate };
   const res = addRoutine(input);
-  if (!res.ok || at < 0) return res;
-  const routine: Routine = {
-    ...res.routine!,
-    ...(list[at].lastRun ? { lastRun: list[at].lastRun } : {}),
-    origin: list[at].origin ?? "phone",
-  };
-  if (key(list[at].name) !== key(routine.name)) markRoutineGone([routineKey(list[at].name)]);
-  list[at] = routine; // `list` is the pre-add list, so this also drops the old name
-  save(list);
-  return { ...res, routine };
+  if (!res.ok || slot.at === undefined) return res;
+  const edited = coreCall<{ routine: Routine; list: Routine[]; goneKey?: string }>(
+    "schedule.finish_edit",
+    list, // the pre-add list, so this also drops the old name
+    slot.at,
+    res.routine,
+  );
+  if (edited.goneKey !== undefined) markRoutineGone([edited.goneKey]);
+  save(edited.list);
+  return { ...res, routine: edited.routine };
 }
 
 export function removeRoutine(query: string): RoutineResult {
@@ -308,26 +229,21 @@ export function removeRoutine(query: string): RoutineResult {
 }
 
 export function describeRoutines(): RoutineResult {
-  const list = load();
-  if (!list.length) return { ok: true, summary: "You haven't saved any routines yet." };
-  const lines = list.map((r) => (r.time ? `${r.name} (${r.time}, ${r.days})` : r.name));
-  return { ok: true, summary: `Your routines: ${lines.join("; ")}.` };
+  return { ok: true, summary: coreCall("schedule.describe_routines", load()) };
 }
 
 /** Lets "movie night" on its own run the routine — without the names in the prompt the
  *  model can't tell a routine from an ordinary request. Names are the user's own text. */
 export function routinesPromptHint(): string {
-  const names = load().map((r) => `“${r.name}”`);
-  if (!names.length) return "";
-  return (
-    `SAVED ROUTINES\nThe user's routines: ${names.join(", ")}. When the user says a routine's ` +
-    "name on its own or asks to run one, call manage_routine with action 'run' and that name."
+  return coreCall(
+    "schedule.routines_prompt_hint",
+    load().map((r) => r.name),
   );
 }
 
 /** The turn a run hands the brain. */
 export function routineTurn(r: Routine): string {
-  return `Run my routine “${r.name}”. Do these now with your tools, in order, and tell me what actually happened: ${r.prompt}`;
+  return coreCall("schedule.routine_turn", r.name, r.prompt);
 }
 
 /** Look a routine up for a voice run, and count it as today's run. */
@@ -342,14 +258,16 @@ export function claimRoutine(query: string, now: Date = new Date()): RoutineResu
 
 /** Timed routines whose moment has come and that haven't run today. */
 export function dueRoutines(now: Date = new Date()): Routine[] {
-  const today = localISODate(now);
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return load().filter((r) => {
-    if (r.origin === "pc") return false; // the PC's clock fires it
-    if (!r.time || r.lastRun === today || !parseDays(r.days)?.has(now.getDay())) return false;
-    const due = Number(r.time.slice(0, 2)) * 60 + Number(r.time.slice(3));
-    return mins >= due && mins < due + CATCH_UP_MIN;
-  });
+  const list = load();
+  const due = coreCall<number[]>(
+    "schedule.due_routines",
+    list,
+    localISODate(now),
+    now.getHours() * 60 + now.getMinutes(),
+    now.getDay(),
+    CATCH_UP_MIN,
+  );
+  return due.map((i) => list[i]!);
 }
 
 export function markRoutineRan(name: string, now: Date = new Date()): void {
@@ -364,7 +282,7 @@ export function markRoutineRan(name: string, now: Date = new Date()): void {
 
 /** A routine's identity across devices: its name, lower-cased. */
 export function routineKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+  return coreCall("schedule.routine_key", name);
 }
 
 function routineTombstones(): Record<string, number> {
@@ -372,14 +290,14 @@ function routineTombstones(): Record<string, number> {
 }
 
 function markRoutineGone(keys: string[], at: number = Date.now()): void {
-  const gone = routineTombstones();
-  for (const k of keys) {
-    if (!k) continue;
-    if (at) gone[k] = Math.max(gone[k] ?? 0, at);
-    else delete gone[k];
-  }
-  const cutoff = Date.now() - 90 * 86_400_000;
-  writeJson(kv, GONE_KEY, Object.fromEntries(Object.entries(gone).filter(([, t]) => t >= cutoff)));
+  const gone = coreCall<[string, number][]>(
+    "schedule.mark_gone",
+    Object.entries(routineTombstones()),
+    keys,
+    at,
+    Date.now(),
+  );
+  writeJson(kv, GONE_KEY, Object.fromEntries(gone));
 }
 
 /** One routine as both devices send it: days as "daily" or "mon,wed,fri". */
@@ -395,93 +313,28 @@ export interface SyncedRoutine {
   origin?: "phone" | "pc";
 }
 
-const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-function daysOut(days: string): string {
-  const set = parseDays(days);
-  if (!set || set.size === 7) return "daily";
-  return [1, 2, 3, 4, 5, 6, 0]
-    .filter((i) => set.has(i))
-    .map((i) => WEEK[(i + 6) % 7])
-    .join(",");
-}
-
-/** A routine's change time. One saved before syncing existed counts as very old, and
- *  a starter nobody edited isn't sent at all (the PC has its own). */
-function changedAt(r: Routine): number {
-  if (r.updatedAt) return r.updatedAt;
-  const starter = STARTER_ROUTINES.find((s) => s.name === r.name);
-  return starter && starter.prompt === r.prompt ? 0 : 1;
-}
-
 /** Routines added, changed or removed here since `since` (ms; inclusive — a repeat
  *  is harmless). */
 export function routineChanges(since: number): SyncedRoutine[] {
-  const out: SyncedRoutine[] = [];
-  for (const r of load()) {
-    const ts = changedAt(r);
-    if (!ts || ts < since) continue;
-    out.push({
-      key: routineKey(r.name),
-      ts,
-      name: r.name,
-      prompt: r.prompt,
-      time: r.time ?? "",
-      days: daysOut(r.days),
-      ...(r.trigger ? { trigger: r.trigger } : {}),
-      origin: r.origin ?? "phone",
-    });
-  }
-  for (const [key, ts] of Object.entries(routineTombstones())) {
-    if (ts >= since) out.push({ key, ts, deleted: true });
-  }
-  return out;
+  return coreCall(
+    "schedule.routine_changes",
+    load(),
+    Object.entries(routineTombstones()),
+    since,
+    STARTER_ROUTINES,
+  );
 }
 
 /** Merge the PC's routine changes in, newest wins. True when anything here changed. */
 export function applyRoutineChanges(entries: SyncedRoutine[]): boolean {
-  const list = load();
-  const gone = routineTombstones();
-  let changed = false;
-  for (const e of entries.slice(0, 1000)) {
-    if (!e || typeof e.key !== "string" || !(Number(e.ts) > 0)) continue;
-    const key = routineKey(e.key);
-    const at = list.findIndex((r) => routineKey(r.name) === key);
-    const local = at >= 0 ? list[at]! : undefined;
-    if (local && changedAt(local) >= e.ts) continue;
-    if (e.deleted) {
-      if (local) {
-        list.splice(at, 1);
-        changed = true;
-      }
-      gone[key] = Math.max(gone[key] ?? 0, e.ts);
-      continue;
-    }
-    if (!local && (gone[key] ?? 0) >= e.ts) continue;
-    const name = String(e.name ?? "")
-      .trim()
-      .slice(0, 60);
-    const prompt = String(e.prompt ?? "")
-      .trim()
-      .slice(0, 2000);
-    const time = /^\d{2}:\d{2}$/.test(e.time ?? "") ? e.time : undefined;
-    if (!name || !prompt || !parseDays(e.days ?? "daily")) continue;
-    const next: Routine = {
-      name,
-      prompt,
-      days: e.days || "daily",
-      ...(time ? { time } : {}),
-      ...(e.trigger === "home" ? { trigger: "home" as const } : {}),
-      updatedAt: e.ts,
-      origin: e.origin === "pc" ? "pc" : "phone",
-      ...(local?.lastRun ? { lastRun: local.lastRun } : {}),
-    };
-    if (local) list[at] = next;
-    else list.push(next);
-    delete gone[key];
-    changed = true;
-  }
-  if (changed) save(list);
-  writeJson(kv, GONE_KEY, gone);
-  return changed;
+  const res = coreCall<{ list: Routine[]; gone: [string, number][]; changed: boolean }>(
+    "schedule.apply_routine_changes",
+    load(),
+    Object.entries(routineTombstones()),
+    entries.slice(0, 1000),
+    STARTER_ROUTINES,
+  );
+  if (res.changed) save(res.list);
+  writeJson(kv, GONE_KEY, Object.fromEntries(res.gone));
+  return res.changed;
 }

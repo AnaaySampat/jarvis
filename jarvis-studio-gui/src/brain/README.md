@@ -19,14 +19,41 @@ Diff against these when phone and PC behave differently. A read-only copy may be
 | `routes.ts` | `llm/groq_bridge.py` `_model_ladder` |
 | `modelCatalog.ts`, `modelRanker.ts` | `llm/model_catalog.py`, `llm/model_ranker.py`; keep the score tables identical |
 | `quota.ts` | `llm/quota.py`; the phone currently leads |
-| `tools/registry.ts`, `tools/dispatch.ts` | `llm/live_tools.py`, `actions/__init__.py` |
+| `tools/registry.ts` (+ `tools/declarations/`), `tools/dispatch.ts` (+ `tools/handlers/`) | `llm/live_tools.py`, `actions/__init__.py` |
 | `tools/http.ts`, `tools/location.ts` | `weather.py`, `places.py`, `news.py`, web search |
 | `agents.ts`, `results.ts` | `agents.py`, `agent_results.py` |
 | `memory/store.ts`, `memory/digest.ts`, `memory/sync.ts` | `memory_store.py`, `memory_digest.py`, `memory_sync.py` |
 | `schedule/store.ts`, `schedule/reminderTime.ts` | `actions/skills.py`, `reminders.py` |
 | `remote/tv.ts`, `remote/tvSight.ts` | `actions/tv.py`, `tv_operator.py` |
-| `remote/pc.ts` | the desktop HUD's WebSocket client |
+| `remote/pc.ts` (+ `remote/pc/`) | the desktop HUD's WebSocket client |
 | `OperatorCore.kt` (plugin, Kotlin) | `autopilot.py`, retargeted at AccessibilityService |
+
+## What runs in Rust
+
+The brain's pure decisions live in the Rust core (`../../core/`, ARCHITECTURE §10). These
+TypeScript modules are typed facades over it, with the same exports as before:
+
+| Facade (TS) | Rust (`core/src/`) |
+| --- | --- |
+| `modelPolicy.ts` | `policy.rs` |
+| `tools/validation.ts`, `tools/operations.ts` (side-effect rules), `results.ts`, `toolActivity.ts`, `toolMetrics.ts`, `turnTiming.ts`, `orchestration.ts` | `tools/` |
+| `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
+| `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
+| `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
+
+Still TypeScript and the next candidates, in order: `errorClass.ts` + `quota.ts` +
+`modelRemap.ts` + `modelCatalog.ts` (domain `routing`); `directCommands.ts`, `oneStep.ts`,
+`conversation.ts`, `schedule/reminderTime.ts`, `taskGuidance.ts` and `loop.ts`'s reply
+checks (`language`); `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts`'s pure
+helpers and `remote/tv.ts`'s parsing and `shellQuote` (`content`); `providers/gemini.ts` and
+`providers/openaiCompat.ts` request/response shaping (`providers`); then `routes.ts` and
+`modelRanker.ts`'s ranking. Each domain file exists in `core/src/` (empty until ported).
+Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
+megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
+ICU ordering), and everything async: the turn loop, providers' fetches, storage.
+
+Structure still to split: `hooks/useBrain.js` (3,000 lines, one hook), `loop.ts`
+`runTurnSteps`, `index.ts` `createBrain`, `remote/tv.ts`'s `Tv` class.
 
 ## Rest of the directory
 
