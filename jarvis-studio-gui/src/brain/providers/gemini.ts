@@ -4,25 +4,29 @@
  * Uses the Vertex AI global endpoint when tier=vertex and a project id is set;
  * otherwise the Gemini Developer API (generativelanguage.googleapis.com).
  * API keys (AIza… / AQ.…) authenticate via ?key=; OAuth tokens (ya29.…) via Bearer.
- *
- * The wire shaping — the request body and parsing the reply — is Rust:
- * `core/src/providers/gemini.rs`. Endpoints, credentials, fetch and quota stay here.
  */
 
 import type { BrainConfig } from "../config";
-import type { ChatMessage, ToolDeclaration } from "../types";
-import { coreCall } from "../core";
+import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
+import { parseToolArguments } from "../tools/validation";
+import { toGeminiTools } from "../tools/registry";
 import { platformFetch } from "../tools/httpClient";
 import { GEMINI_DEFAULT, VERTEX_DEFAULT } from "../resolveConfig";
 import { getAccessToken, extractProjectId } from "./vertexAuth";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { coreCall } from "../core";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
- *  generation-specific (2.5 takes thinkingBudget=0, 3.x and Gemma 4 thinkingLevel
- *  "minimal"); mirrors NativeOperator.kt `thinkingOff`. Rust: `generation_config`. */
+ *  generation-specific (measured 2026-09-25): 2.5 takes thinkingBudget=0 and 400s on
+ *  thinkingLevel; 3.x 400s on budget 0 and takes thinkingLevel="minimal". Mirrors
+ *  NativeOperator.kt `thinkingOff`. */
 function genConfig(model: string, opts?: ChatOpts): Record<string, unknown> | undefined {
+  // Rust: providers::gemini::generation_config. Gemma 4 thinks by default and ignores
+  // includeThoughts:false, so its reasoning came back as extra text parts and was spoken
+  // as the answer (2026-09-25); it is always minimal (Gemma takes minimal|high only, and
+  // 400s on thinkingBudget).
   const knobs = { maxOutputTokens: opts?.maxOutputTokens, disableThinking: opts?.disableThinking };
   return (
     coreCall<Record<string, unknown> | null>("providers.gemini_generation_config", model, knobs) ??
@@ -171,67 +175,102 @@ export class GeminiProvider implements LLMProvider {
   }
 }
 
-/** The `generateContent` body (`GeminiRequest`), as `buildRequest` returns it. */
-export interface GeminiRequest {
-  contents: Array<{ role: string; parts: unknown[] }>;
-  systemInstruction?: { parts: Array<{ text: string }> };
-  tools?: Array<{ functionDeclarations: Record<string, unknown>[] }>;
-  toolConfig?: { functionCallingConfig: { mode: "ANY" } };
-  generationConfig?: Record<string, unknown>;
-}
-
-/** Where an attachment's bytes go in a built body (Rust `InlineSlot`). */
-interface InlineSlot {
-  content: number;
-  part: number;
-  message: number;
-  image?: number;
-  doc?: number;
-}
-
-/**
- * The request body for `messages` offering `tools`: one systemInstruction, the model's
- * turns as "model", a run of tool results merged into ONE user turn (Vertex 400s unless
- * the responses match the call turn's parts 1:1), mode ANY when `forceTool` and tools
- * are offered. Rust: `build_request`.
- *
- * Images and PDFs are megabytes of base64 the builder only copies, so they don't cross
- * the bridge: the core builds with blank data and says where each one goes.
- */
 export function buildRequest(
   messages: ChatMessage[],
   tools: ToolDeclaration[],
   generationConfig?: Record<string, unknown>,
   forceTool?: boolean,
-): GeminiRequest {
-  const { body, inline } = coreCall<{ body: GeminiRequest; inline: InlineSlot[] }>(
-    "providers.gemini_request",
-    messages.map(withoutAttachmentBytes),
-    tools,
-    generationConfig ?? null,
-    Boolean(forceTool),
-  );
-  for (const slot of inline) {
-    const m = messages[slot.message]!;
-    const data = slot.doc === undefined ? m.images![slot.image!]! : m.docs![slot.doc]!.data;
-    (
-      body.contents[slot.content]!.parts[slot.part] as { inlineData: { data: string } }
-    ).inlineData.data = data;
+) {
+  const systemParts: string[] = [];
+  const contents: Array<{ role: string; parts: unknown[] }> = [];
+  // Tracks the in-progress "user" turn merging a RUN of consecutive tool-result
+  // messages. loop.ts emits one `role:"tool"` ChatMessage per call when the model
+  // makes several tool calls in one turn (runTurn's inner for-loop) — Gemini/Vertex
+  // requires ALL of those functionResponse parts to land in a SINGLE following
+  // turn, matching the model turn's functionCall part count 1:1. Emitting one
+  // "user" content entry per tool message (the old behaviour) split them across
+  // separate turns instead, which is exactly what produced the Vertex 400 "number
+  // of function response parts is equal to the number of function call parts"
+  // error on any reply that used more than one tool at once.
+  let toolGroup: { role: string; parts: unknown[] } | null = null;
+
+  for (const m of messages) {
+    if (m.role === "system") {
+      systemParts.push(m.content);
+      toolGroup = null;
+      continue;
+    }
+    if (m.role === "tool") {
+      const name = m.toolName || m.toolCallId || "tool";
+      if (!toolGroup) {
+        toolGroup = { role: "user", parts: [] };
+        contents.push(toolGroup);
+      }
+      toolGroup.parts.push({ functionResponse: { name, response: safeJson(m.content) } });
+      if (m.images) {
+        for (const b64 of m.images) {
+          toolGroup.parts.push({ inlineData: { mimeType: "image/jpeg", data: b64 } });
+        }
+      }
+      continue;
+    }
+    toolGroup = null; // any non-tool message ends the current run
+    if (m.role === "assistant" && m.toolCalls?.length) {
+      const parts: unknown[] = [];
+      if (m.content) parts.push({ text: m.content });
+      for (const tc of m.toolCalls) {
+        parts.push({
+          functionCall: { name: tc.name, args: tc.args ?? {} },
+          // Must round-trip verbatim on replay or Gemini/Vertex 2.5+ "thinking"
+          // models 400 with "missing a thought_signature" from the 2nd+ tool round.
+          ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
+        });
+      }
+      contents.push({ role: "model", parts });
+      continue;
+    }
+
+    const parts: unknown[] = [];
+    if (m.content) parts.push({ text: m.content });
+    if (m.images) {
+      for (const b64 of m.images) {
+        parts.push({
+          inlineData: {
+            mimeType: "image/jpeg",
+            data: b64,
+          },
+        });
+      }
+    }
+    for (const doc of m.docs ?? [])
+      parts.push({ inlineData: { mimeType: doc.mime, data: doc.data } });
+    if (parts.length === 0) continue;
+    contents.push({
+      role: m.role === "assistant" ? "model" : "user",
+      parts,
+    });
   }
-  return body;
+
+  return {
+    contents,
+    ...(systemParts.length
+      ? { systemInstruction: { parts: [{ text: systemParts.join("\n\n") }] } }
+      : {}),
+    ...(tools.length ? { tools: [{ functionDeclarations: toGeminiTools(tools) }] } : {}),
+    // "Model is constrained to always predicting a function call" (ToolConfig, mode ANY).
+    ...(forceTool && tools.length
+      ? { toolConfig: { functionCallingConfig: { mode: "ANY" } } }
+      : {}),
+    ...(generationConfig ? { generationConfig } : {}),
+  };
 }
 
-/** What a provider reads of a message, with attachment bytes left blank. */
-export function withoutAttachmentBytes(m: ChatMessage): Partial<ChatMessage> {
-  return {
-    role: m.role,
-    content: m.content,
-    toolCallId: m.toolCallId,
-    toolName: m.toolName,
-    toolCalls: m.toolCalls,
-    images: m.images?.map(() => ""),
-    docs: m.docs?.map((doc) => ({ mime: doc.mime, data: "" })),
-  };
+function safeJson(s: string): Record<string, unknown> {
+  try {
+    return JSON.parse(s) as Record<string, unknown>;
+  } catch {
+    return { result: s };
+  }
 }
 
 interface GeminiPart {
@@ -241,12 +280,26 @@ interface GeminiPart {
   thoughtSignature?: unknown;
 }
 
-/** Parse a `generateContent` reply: the text (minus `thought: true` reasoning parts),
- *  the function calls, and `cutOff` when it stopped at MAX_TOKENS. Rust: `parse_response`. */
 export function parseResponse(
   json: {
     candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>;
   } | null,
 ): LLMReply {
-  return coreCall("providers.gemini_response", json ?? null);
+  const parts = json?.candidates?.[0]?.content?.parts ?? [];
+  let text = "";
+  const toolCalls: ToolCall[] = [];
+  for (const p of parts) {
+    // Reasoning, not answer — never show or speak it.
+    if (typeof p.text === "string" && p.thought !== true) text += p.text;
+    if (p.functionCall) {
+      toolCalls.push({
+        id: `gemini-${toolCalls.length}`,
+        name: p.functionCall.name ?? "",
+        ...parseToolArguments(Object.hasOwn(p.functionCall, "args") ? p.functionCall.args : {}),
+        ...(typeof p.thoughtSignature === "string" ? { thoughtSignature: p.thoughtSignature } : {}),
+      });
+    }
+  }
+  const cutOff = json?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+  return { text: text.trim(), toolCalls, ...(cutOff ? { cutOff } : {}) };
 }

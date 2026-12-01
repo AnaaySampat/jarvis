@@ -1,25 +1,27 @@
-//! The `providers` domain: model-provider wire shaping. Operations are called as
+//! The `providers` domain: model-provider decisions. Operations are called as
 //! `"providers.<name>"` (see `bridge::call`).
 //!
-//! Every provider speaks one of two wire formats, and the brain's chat, tools and
-//! replies are provider-neutral, so this domain translates both ways: the request body
-//! for a chat ([`gemini::build_request`], [`openai::build_request`]) and the reply back to
-//! text and tool calls ([`gemini::parse_response`], [`openai::parse_response`]), plus which
-//! listed models are usable ([`catalog`]). The TypeScript facades
-//! (`src/brain/providers/{gemini,openaiCompat,catalog,models}.ts`) keep the endpoints,
-//! credentials, fetch, timeouts, quota bookkeeping and the errors they throw.
+//! * [`catalog`] — which listed models are usable chat models (the extra providers'
+//!   pickers, the Gemini and Groq Settings lists);
+//! * [`gemini`] — the `generationConfig` a Gemini/Gemma model takes;
+//! * [`openai`] — where `reasoning_effort` is accepted, and when a rejected forced call
+//!   is really an answer;
+//! * [`json`] — JavaScript reads (`?.`, truthiness, `JSON.parse`) on untyped replies.
 //!
-//! Attachments stay out of the bridge: a request is built with blank image/PDF data
-//! and [`gemini::InlineSlot`]s say where the facade puts the bytes back.
+//! The TypeScript facades (`src/brain/providers/{gemini,openaiCompat,catalog,models}.ts`)
+//! keep the endpoints, credentials, fetch, timeouts, quota bookkeeping, the errors they
+//! throw, and the request bodies and reply parsing: a body is the whole tool palette and
+//! chat history, and shipping it across the bridge on every model call was measured
+//! ~10× slower than building it in the WebView. Listings cross once per discovery, with
+//! only the fields the pickers read.
 
 pub mod catalog;
-pub mod chat;
 pub mod gemini;
 pub mod json;
 pub mod openai;
 
 use crate::bridge::{run, try_run, unknown, CoreError};
-use chat::{ChatKnobs, ChatMessage, ToolDeclaration};
+use gemini::ChatKnobs;
 use openai::CompatShape;
 use serde_json::Value;
 
@@ -27,31 +29,6 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
         "gemini_generation_config" => run(args, |(model, knobs): (String, ChatKnobs)| {
             gemini::generation_config(&model, &knobs)
-        }),
-        "gemini_request" => run(
-            args,
-            |(messages, tools, generation_config, force_tool): (
-                Vec<ChatMessage>,
-                Vec<ToolDeclaration>,
-                Option<Value>,
-                bool,
-            )| {
-                gemini::build_request(&messages, &tools, generation_config, force_tool)
-            },
-        ),
-        "gemini_response" => try_run(args, |(json,): (Value,)| gemini::parse_response(&json)),
-        "openai_request" => run(
-            args,
-            |(model, messages, tools, preset, knobs): (
-                String,
-                Vec<ChatMessage>,
-                Vec<ToolDeclaration>,
-                CompatShape,
-                ChatKnobs,
-            )| openai::build_request(&model, &messages, &tools, &preset, &knobs),
-        ),
-        "openai_response" => try_run(args, |(json, provider): (Value, String)| {
-            openai::parse_response(&json, &provider)
         }),
         "openai_reasoning_effort" => run(args, |(preset, model): (CompatShape, String)| {
             openai::reasoning_effort(&preset, &model)
@@ -81,20 +58,6 @@ mod tests {
 
     #[test]
     fn operations_answer_through_the_bridge() {
-        let built = call(
-            "providers.gemini_request",
-            json!([[{"role": "user", "content": "hi", "images": [""]}], [], null, false]),
-        )
-        .unwrap();
-        assert_eq!(
-            built,
-            json!({
-                "body": {"contents": [{"role": "user", "parts": [
-                    {"text": "hi"}, {"inlineData": {"mimeType": "image/jpeg", "data": ""}}
-                ]}]},
-                "inline": [{"content": 0, "part": 1, "message": 0, "image": 0}]
-            })
-        );
         assert_eq!(
             call(
                 "providers.gemini_generation_config",
@@ -104,16 +67,11 @@ mod tests {
         );
         assert_eq!(
             call(
-                "providers.openai_response",
-                json!([{"choices": []}, "groq"])
+                "providers.gemini_generation_config",
+                json!(["gemini-2.5-flash", {"maxOutputTokens": 64, "disableThinking": true}])
             ),
-            Ok(json!(null))
+            Ok(json!({"maxOutputTokens": 64, "thinkingConfig": {"thinkingBudget": 0}}))
         );
-        assert!(call(
-            "providers.gemini_response",
-            json!([{"candidates": [{"content": {"parts": 1}}]}])
-        )
-        .is_err());
         assert_eq!(
             call("providers.words_instead_of_call", json!(["nope"])),
             Ok(json!(""))
@@ -125,26 +83,6 @@ mod tests {
             ),
             Ok(json!("low"))
         );
-    }
-
-    #[test]
-    fn a_request_body_keeps_the_key_order_it_was_given() {
-        let body = call(
-            "providers.openai_request",
-            json!([
-                "m",
-                [{"role": "assistant", "content": "", "toolCalls": [{"id": "1", "name": "f", "args": {"z": 1, "a": 2}}]}],
-                [],
-                {"maxTokensField": "max_tokens"},
-                {}
-            ]),
-        )
-        .unwrap();
-        assert_eq!(
-            body["messages"][0]["tool_calls"][0]["function"]["arguments"],
-            json!(r#"{"z":1,"a":2}"#)
-        );
-        let keys: Vec<&String> = body.as_object().unwrap().keys().collect();
-        assert_eq!(keys, ["model", "messages"]);
+        assert!(call("providers.pick_openrouter", json!([{"data": 5}])).is_err());
     }
 }

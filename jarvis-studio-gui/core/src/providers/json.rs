@@ -3,14 +3,12 @@
 //! Provider replies are untyped: the TypeScript read them with optional chaining,
 //! `typeof` checks and truthiness, and this module gives [`Value`] those same reads
 //! ([`Js`]), so each parser here can follow its TypeScript line by line. It also has
-//! the two places where JavaScript's spelling of JSON shows: `JSON.parse` ([`parse`])
-//! and `JSON.stringify` ([`stringify`], whose number formatting differs from serde's).
+//! `JSON.parse` ([`parse`]).
 //!
 //! Key order: JavaScript objects keep insertion order, so the crate enables serde_json's
 //! `preserve_order` (Cargo.toml); `objects_keep_their_key_order` below fails if it's lost.
 
-use crate::tools::jsval::number_to_string;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// `String(v)` (shared with the `tools` domain).
 pub use crate::tools::jsval::js_string;
@@ -72,62 +70,6 @@ pub fn parse(text: &str) -> Option<Value> {
     serde_json::from_str(text).ok()
 }
 
-/// `{}`.
-pub fn empty_object() -> Value {
-    Value::Object(Map::new())
-}
-
-/// `JSON.stringify(v)`, character for character: no whitespace, keys in order, strings
-/// escaped as V8 does, and numbers spelled as JavaScript spells them (`1e+21`, `0.000001`).
-pub fn stringify(v: &Value) -> String {
-    let mut out = String::new();
-    write_json(v, &mut out);
-    out
-}
-
-fn write_json(v: &Value, out: &mut String) {
-    match v {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(n) => {
-            out.push_str(&n.as_f64().map_or_else(|| n.to_string(), number_to_string))
-        }
-        Value::String(s) => write_string(s, out),
-        Value::Array(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_json(item, out);
-            }
-            out.push(']');
-        }
-        Value::Object(fields) => {
-            out.push('{');
-            for (i, (key, item)) in fields.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_string(key, out);
-                out.push(':');
-                write_json(item, out);
-            }
-            out.push('}');
-        }
-    }
-}
-
-/// serde_json escapes strings exactly as `JSON.stringify` does (`\"`, `\\`, the short
-/// forms `\b \t \n \f \r`, `\u00xx` in lower case for the other controls, nothing else).
-fn write_string(s: &str, out: &mut String) {
-    match serde_json::to_string(s) {
-        Ok(quoted) => out.push_str(&quoted),
-        // Serialising a &str can't fail; keep the output well-formed regardless.
-        Err(_) => out.push_str("\"\""),
-    }
-}
-
 /// `v.includes(needle)` where `v` held a list of strings: an array's element, or — the
 /// same call on a string — a substring. Anything else has no `includes` (a `TypeError`).
 pub fn includes(v: &Value, needle: &str) -> Result<bool, String> {
@@ -167,26 +109,19 @@ mod tests {
     fn objects_keep_their_key_order() {
         // The crate's serde_json must run with `preserve_order` (Cargo.toml).
         let v = parse(r#"{"b":1,"a":2,"c":{"z":0,"y":1}}"#).unwrap();
-        assert_eq!(stringify(&v), r#"{"b":1,"a":2,"c":{"z":0,"y":1}}"#);
+        assert_eq!(
+            serde_json::to_string(&v).unwrap(),
+            r#"{"b":1,"a":2,"c":{"z":0,"y":1}}"#
+        );
         let through_bridge = crate::bridge::call("core.echo", json!([v])).unwrap();
         assert_eq!(
-            stringify(&through_bridge),
+            serde_json::to_string(&through_bridge).unwrap(),
             r#"{"b":1,"a":2,"c":{"z":0,"y":1}}"#
         );
         // A repeated key keeps its first place and its last value, as JSON.parse does.
         assert_eq!(
-            stringify(&parse(r#"{"a":1,"b":2,"a":3}"#).unwrap()),
+            serde_json::to_string(&parse(r#"{"a":1,"b":2,"a":3}"#).unwrap()).unwrap(),
             r#"{"a":3,"b":2}"#
-        );
-    }
-
-    #[test]
-    fn stringify_matches_json_stringify() {
-        let v =
-            parse(r#"{"s":"a\"b\\c\n\u0001\u007f/é ","n":[1,2.50,-0,1e21,null,true]}"#).unwrap();
-        assert_eq!(
-            stringify(&v),
-            "{\"s\":\"a\\\"b\\\\c\\n\\u0001\u{7f}/é\u{2028}\",\"n\":[1,2.5,0,1e+21,null,true]}"
         );
     }
 
