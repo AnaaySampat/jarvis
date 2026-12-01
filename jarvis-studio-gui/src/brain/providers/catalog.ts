@@ -11,8 +11,12 @@
  *
  * `routesFor()` runs synchronously on every turn, so the picks are read from an
  * in-memory copy of the cache; `refreshCatalog()` does the network work.
+ *
+ * The pickers (what counts as a usable free chat model) are Rust:
+ * `core/src/providers/catalog.rs`. Listings, cache and dead marks stay here.
  */
 
+import { coreCall } from "../core";
 import { platformFetch } from "../tools/httpClient";
 import { makeKV, readJson, writeJson, type KV } from "../memory/store";
 import { EXTRA_PROVIDERS, OPENAI_COMPAT, type ExtraProviderId } from "./openaiCompat";
@@ -21,9 +25,6 @@ import { recordDiscovered } from "../modelRanker";
 const STORAGE_KEY = "jarvis.catalog.v1";
 const DEAD_KEY = "jarvis.catalog.dead.v1";
 const PICKS_PER_PROVIDER = 2;
-/** Ranked candidates kept per provider, so a pick that turns out dead is replaced
- *  from the last listing without another network call. */
-const CANDIDATES_PER_PROVIDER = 8;
 /** A listed model can 404 for THIS account (NVIDIA lists models a free key can't
  *  call: both 2026-09-23 picks answered "Function not found for account"). Skip it
  *  for a week — long enough not to pay the 404 again, short enough that a new key or
@@ -115,34 +116,8 @@ export async function refreshCatalog(
 }
 
 // ── Pickers: what counts as a usable free chat model on each provider ─────────────
-
-/** Names that say "not a general chat model": safety/embedding/code tools, and
- *  domain- or modality-specialised variants (finance, health, vision-language…). */
-const NOT_CHAT =
-  /safety|guard|embed|rerank|reward|moderation|code|coder|ocr|parse|retriev|-vl\b|-vl:|vision|omni|-fin\b|-fin:|sante|medic|legal|-mini\b|-mini:|nano|lite\b/i;
-
-/** Largest parameter count a model id states ("26b-a4b" → 26), or null if none. */
-function statedBillions(id: string): number | null {
-  const sizes = [...id.matchAll(/(?:^|[-_/:.])(\d+(?:\.\d+)?)b(?=$|[-_:.])/gi)].map((m) =>
-    Number(m[1]),
-  );
-  return sizes.length ? Math.max(...sizes) : null;
-}
-
-/** Tiny models can't hold the operator's one-JSON-command protocol; giant ones are
- *  slow on free capacity. Prefer a stated 20–150B, largest first, then unsized ids
- *  (in the provider's own order); drop stated sizes outside the band. */
-const MIN_BILLIONS = 20;
-const MAX_BILLIONS = 150;
-
-function rankBySize(ids: string[]): string[] {
-  const inBand = (b: number) => b >= MIN_BILLIONS && b <= MAX_BILLIONS;
-  const sized = ids
-    .filter((id) => statedBillions(id) != null && inBand(statedBillions(id)!))
-    .sort((a, b) => statedBillions(b)! - statedBillions(a)!);
-  const unsized = ids.filter((id) => statedBillions(id) == null);
-  return [...sized, ...unsized];
-}
+// Each keeps up to 8 ranked candidates, so a pick that turns out dead is replaced from
+// the last listing without another network call. Rust: core/src/providers/catalog.rs.
 
 /** The slice of an OpenAI-style GET /models listing the pickers read. */
 interface ModelListing {
@@ -153,56 +128,44 @@ interface ModelListing {
     deprecation?: unknown;
   }>;
 }
-type Entry = NonNullable<ModelListing["data"]>[number];
 
-/** Free (`:free`), tool-capable (the chat loop sends tools), general, mid-to-large. */
+/** Only the fields the pickers read cross into the core: OpenRouter's full listing
+ *  (descriptions, pricing…) is hundreds of KB. Odd shapes go as they are, for the core
+ *  to judge as the TypeScript did. */
+function listingFacts(json: ModelListing): unknown {
+  const data: unknown = json?.data;
+  if (!Array.isArray(data)) return json ?? null;
+  return {
+    data: data.map((m) =>
+      m && typeof m === "object" && !Array.isArray(m)
+        ? {
+            id: m.id,
+            supported_parameters: m.supported_parameters,
+            capabilities: m.capabilities,
+            deprecation: m.deprecation,
+          }
+        : m,
+    ),
+  };
+}
+
+/** Free (`:free`), tool-capable (the chat loop sends tools), general, mid-to-large:
+ *  a stated 20–150B largest first, then unsized ids. */
 export function pickOpenRouter(json: ModelListing): string[] {
-  const ids: string[] = (json?.data ?? [])
-    .filter((m: Entry) => typeof m?.id === "string" && m.id.endsWith(":free"))
-    .filter((m: Entry) => (m.supported_parameters ?? []).includes("tools"))
-    .map((m: Entry) => m.id as string)
-    .filter((id: string) => !NOT_CHAT.test(id));
-  return rankBySize(ids).slice(0, CANDIDATES_PER_PROVIDER);
+  return coreCall("providers.pick_openrouter", listingFacts(json));
 }
 
 /** Mistral publishes capabilities per model and stable "-latest" aliases: prefer
  *  those aliases (small first — fast), else any chat + function-calling model. */
 export function pickMistral(json: ModelListing): string[] {
-  const usable = (json?.data ?? []).filter(
-    (m: Entry) =>
-      typeof m?.id === "string" &&
-      m.capabilities?.completion_chat !== false &&
-      m.capabilities?.function_calling !== false &&
-      !m.deprecation &&
-      !NOT_CHAT.test(m.id),
-  );
-  const ids = usable.map((m: Entry) => m.id as string);
-  const preferred = [
-    "mistral-small-latest",
-    "mistral-medium-latest",
-    "mistral-large-latest",
-  ].filter((id) => ids.includes(id));
-  return [...new Set([...preferred, ...ids])].slice(0, CANDIDATES_PER_PROVIDER);
+  return coreCall("providers.pick_mistral", listingFacts(json));
 }
 
-/** NVIDIA's public /v1/models is a stale catalog, not what a key can call. On
- *  2026-09-23 a free account's model page offered three models: two answered 410
- *  "reached its end of life" (llama-3.3-70b-instruct, qwen2.5-coder-32b), and every
- *  listed pick 404'd or timed out. The one that answered is this — which the name
- *  filter drops ("nano", "omni") — so it leads regardless. When NVIDIA retires it,
- *  its 404/410 marks it dead ([markModelDead]) for a week at the cost of one call. */
-const NVIDIA_SEED = ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"];
-
 /** NVIDIA's listing carries no capability flags, so choose instruct-tuned general
- *  models by name, same size preference as OpenRouter. */
+ *  models by name, same size preference as OpenRouter — after the one model a free key
+ *  was seen to answer on (2026-09-23), which the name filter would drop. */
 export function pickNvidia(json: ModelListing): string[] {
-  const ids: string[] = (json?.data ?? [])
-    .map((m: Entry) => m?.id)
-    .filter(
-      (id: unknown): id is string =>
-        typeof id === "string" && /instruct|chat|gpt-oss/i.test(id) && !NOT_CHAT.test(id),
-    );
-  return [...new Set([...NVIDIA_SEED, ...rankBySize(ids)])].slice(0, CANDIDATES_PER_PROVIDER);
+  return coreCall("providers.pick_nvidia", listingFacts(json));
 }
 
 const PICKERS: Record<ExtraProviderId, (json: ModelListing) => string[]> = {

@@ -15,6 +15,7 @@ import { GEMINI_DEFAULT, VERTEX_DEFAULT } from "../resolveConfig";
 import { getAccessToken, extractProjectId } from "./vertexAuth";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { coreCall } from "../core";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
@@ -22,20 +23,15 @@ import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
  *  thinkingLevel; 3.x 400s on budget 0 and takes thinkingLevel="minimal". Mirrors
  *  NativeOperator.kt `thinkingOff`. */
 function genConfig(model: string, opts?: ChatOpts): Record<string, unknown> | undefined {
-  const cfg: Record<string, unknown> = {};
-  if (opts?.maxOutputTokens && opts.maxOutputTokens > 0) cfg.maxOutputTokens = opts.maxOutputTokens;
-  // Gemma 4 thinks by default and ignores includeThoughts:false, so its reasoning came
-  // back as extra text parts and was spoken as the answer (2026-09-25). It's a fast-tier
-  // fallback — the thinking was also the source of its 30s timeouts — so always minimal
-  // (Gemma takes minimal|high only, and 400s on thinkingBudget).
-  if (/gemma-4/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
-  } else if (opts?.disableThinking && /gemini-2\.5/i.test(model)) {
-    cfg.thinkingConfig = { thinkingBudget: 0 };
-  } else if (opts?.disableThinking && /gemini-[3-9]/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
-  }
-  return Object.keys(cfg).length ? cfg : undefined;
+  // Rust: providers::gemini::generation_config. Gemma 4 thinks by default and ignores
+  // includeThoughts:false, so its reasoning came back as extra text parts and was spoken
+  // as the answer (2026-09-25); it is always minimal (Gemma takes minimal|high only, and
+  // 400s on thinkingBudget).
+  const knobs = { maxOutputTokens: opts?.maxOutputTokens, disableThinking: opts?.disableThinking };
+  return (
+    coreCall<Record<string, unknown> | null>("providers.gemini_generation_config", model, knobs) ??
+    undefined
+  );
 }
 
 const DEV_API_BASE = "https://generativelanguage.googleapis.com/v1beta";

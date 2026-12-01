@@ -4,8 +4,12 @@
  *
  * Only lists models the configured API keys can actually serve, filtered to
  * free-tier chat models (no Whisper/TTS/embeddings, no Gemini preview/heavy SKUs).
+ *
+ * Which listed models are chat models is Rust (`core/src/providers/catalog.rs`); the
+ * listing calls, the curated fallbacks and the sort (ICU collation) stay here.
  */
 
+import { coreCall } from "../core";
 import { platformFetch } from "../tools/httpClient";
 import { modelClassFor } from "../modelPolicy";
 import { recordDiscovered } from "../modelRanker";
@@ -27,11 +31,6 @@ export interface ModelGroup {
 
 const GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models";
-
-const GROQ_DROP =
-  /whisper|distil-whisper|tts|guard|embed|moderation|playai|orpheus|canopylabs|distil/i;
-const GEMINI_DROP =
-  /embedding|aqa|imagen|veo|-tts|image|learnlm|vision-latest|exp-|preview|thinking|native-audio/i;
 
 /** Curated Groq free-tier chat models when the live /models call fails. */
 const GROQ_FREE_FALLBACK: ModelOpt[] = [
@@ -133,18 +132,8 @@ async function geminiModels(key: string): Promise<ModelOpt[]> {
     headers: { "x-goog-api-key": key },
   });
   if (!res.ok) throw new Error(`Gemini models ${res.status}`);
-  const json = (await res.json()) as {
-    models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
-  } | null;
-  const out: ModelOpt[] = [];
-  for (const m of json?.models ?? []) {
-    const methods: string[] = m.supportedGenerationMethods ?? [];
-    if (!methods.includes("generateContent")) continue;
-    const id = String(m.name ?? "").replace(/^models\//, "");
-    if (!id || !/^(gemini|gemma)/i.test(id)) continue;
-    if (GEMINI_DROP.test(id)) continue;
-    out.push({ value: id, label: m.displayName || id });
-  }
+  // generateContent models named gemini*/gemma*, minus embedding/image/audio/preview SKUs.
+  const out = coreCall<ModelOpt[]>("providers.gemini_chat_models", await res.json());
   out.sort((a, b) => b.value.localeCompare(a.value, undefined, { numeric: true }));
   return out.length ? out : GEMINI_FREE_FALLBACK;
 }
@@ -155,13 +144,8 @@ async function groqModels(key: string): Promise<ModelOpt[]> {
     headers: { Authorization: `Bearer ${key}` },
   });
   if (!res.ok) throw new Error(`Groq models ${res.status}`);
-  const json = (await res.json()) as { data?: Array<{ id?: string }> } | null;
-  const out: ModelOpt[] = [];
-  for (const m of json?.data ?? []) {
-    const id = String(m.id ?? "");
-    if (!id || GROQ_DROP.test(id)) continue;
-    out.push({ value: id, label: id });
-  }
+  // Everything but Whisper/TTS/guard/embedding models.
+  const out = coreCall<ModelOpt[]>("providers.groq_chat_models", await res.json());
   out.sort((a, b) => a.value.localeCompare(b.value));
   return out.length ? out : GROQ_FREE_FALLBACK;
 }
