@@ -68,6 +68,9 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
         "tools" => tools::dispatch(name, args),
         "memory" => memory::dispatch(name, args),
         "content" => content::dispatch(name, args),
+        "providers" => providers::dispatch(name, args),
+        "info" => info::dispatch(name, args),
+        "schedule" => schedule::dispatch(name, args),
         _ => return unknown(op),
     };
     // Domains report a miss by their local name; report the full one.
@@ -77,7 +80,7 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
     })
 }
 
-use crate::{content, language, memory, policy, routing, tools};
+use crate::{content, info, language, memory, policy, providers, routing, schedule, tools};
 
 /// Operations about the core itself.
 fn meta(name: &str, args: Value) -> Result<Value, CoreError> {
