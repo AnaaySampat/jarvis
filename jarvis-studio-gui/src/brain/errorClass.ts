@@ -12,9 +12,13 @@
  * Collapsing these (which is what a `/429|rate.?limit|.../.test(msg)` catch-all
  * does) escalates a slow answer into a day-long quarantine, and re-tries a dead
  * key every ninety seconds forever.
+ *
+ * The logic is Rust: `core/src/routing/errors.rs`. This module keeps the
+ * `ProviderError` class (an `Error`) and turns a thrown value into the plain facts
+ * the classifiers read.
  */
 
-import { headerNumber } from "./quota";
+import { coreCall } from "./core";
 
 /** A provider failure with the raw facts the bench decision needs. */
 export class ProviderError extends Error {
@@ -37,136 +41,73 @@ export class ProviderError extends Error {
   }
 }
 
-function messageOf(err: unknown): string {
-  if (err instanceof ProviderError) return `${err.message} ${err.detail}`.toLowerCase();
-  return String((err as Error)?.message ?? err).toLowerCase();
-}
+/** A number for the core: JSON has no NaN/Infinity, so those travel as `String(n)`. */
+const wire = (n: number): number | string => (Number.isFinite(n) ? n : String(n));
 
-function statusOf(err: unknown): number {
-  return err instanceof ProviderError ? err.status : 0;
+/** What the classifiers read from a thrown value (`ErrorFacts` in errors.rs). */
+function factsOf(err: unknown) {
+  const e = err as { message?: unknown; name?: unknown } | null | undefined;
+  const name = e?.name;
+  return {
+    status: err instanceof ProviderError ? wire(err.status) : 0,
+    message: String(e?.message ?? err),
+    ...(err instanceof ProviderError ? { detail: `${err.detail}` } : {}),
+    ...(typeof name === "string" ? { name } : {}),
+  };
 }
 
 /**
  * A genuine provider QUOTA signal. Deliberately much narrower than
  * `isRetryable`: timeouts, 5xx and transport failures are all worth retrying
  * elsewhere but say nothing about quota, and only a real quota signal may feed
- * the escalating bench ladder.
- *
- * 413 counts: Groq answers an over-budget request with "Request too large ... on
- * tokens per minute (TPM): Limit 30000", which is a ceiling, not a bad request.
+ * the escalating bench ladder. (413 counts: Groq's "Request too large … TPM".)
  */
 export function isRateLimitSignal(err: unknown): boolean {
-  const status = statusOf(err);
-  if (status !== 0) return status === 429 || status === 413;
-  const msg = messageOf(err);
-  return (
-    msg.includes("429") ||
-    msg.includes("rate limit") ||
-    msg.includes("too many requests") ||
-    msg.includes("quota") ||
-    msg.includes("resource_exhausted")
-  );
+  return coreCall("routing.is_rate_limit_signal", factsOf(err));
 }
 
 /**
  * Which quota WINDOW a rate-limit failure belongs to, or null when the body doesn't
- * say. A per-minute ceiling clears in seconds; a daily one doesn't.
- *
- * Treating both alike is what made the free tier feel broken: Groq's tokens-per-
- * minute 429s (which reset in ~8s) went onto the 2m → 10m → 1h → day ladder, so one
- * burst of operator steps parked every route for minutes and the next few parked
- * them for hours (2026-09-23). Reads Groq's "on tokens per minute (TPM)" / "per day"
- * wording and Gemini's quotaId ("…PerMinutePerProject…" / "…PerDay…").
+ * say. A per-minute ceiling clears in seconds; a daily one doesn't — treating both
+ * alike parked every route for hours after one burst of operator steps (2026-09-23).
  */
 export function limitWindow(err: unknown): "minute" | "day" | null {
-  const msg = messageOf(err);
-  if (/per\s*day|perday|\b(?:rpd|tpd)\b/.test(msg)) return "day";
-  // OpenRouter's ":free" pool: "temporarily rate-limited upstream. Please retry
-  // shortly" is the shared pool, not the user's quota — it climbed to hour-long benches.
-  if (/per\s*min(?:ute)?|perminute|\b(?:rpm|tpm)\b|rate-limited upstream/.test(msg)) return "minute";
-  return null;
+  return coreCall("routing.limit_window", factsOf(err));
 }
 
 /** Won't recover within any sane cooldown: a rejected key, or a model this tier
  *  can't reach. Park it for the day and move on — saving keys in Settings clears
  *  the bench, which is the one action that actually fixes these. */
 export function isFatalForRoute(err: unknown): boolean {
-  const status = statusOf(err);
-  return status === 401 || status === 403 || status === 404 || status === 410;
+  return coreCall("routing.is_fatal_for_route", factsOf(err));
 }
 
 /** MODEL-level, not key-level: every key on this provider fails a missing model
  *  identically, so the ladder skips its sibling keys instead of burning an
  *  attempt per key on a route that cannot work. */
 export function isModelGone(err: unknown): boolean {
-  // 410: NVIDIA answers a model the key can no longer call with Gone, not Not Found.
-  const status = statusOf(err);
-  return status === 404 || status === 410;
+  return coreCall("routing.is_model_gone", factsOf(err));
 }
 
 /**
- * The replacement model Google names in its own retirement 404, or null.
- *
- * Google retires model ids on a schedule and answers a retired one with, verbatim:
- *   "This model models/gemini-2.0-flash is no longer available.
- *    Please update your code to use models/gemini-3.6-flash"
- *
- * That has now bitten this project three times — a pinned id silently dies, every
- * request falls to the other provider, and the first visible symptom is the
- * fallback provider's rate limit. The error carries the fix, so read it instead of
- * waiting for a human to notice and re-pin a constant that will rot the same way.
+ * The replacement model Google names in its own retirement 404, or null
+ * ("… is no longer available. Please update your code to use models/<id>").
+ * A pinned id that silently dies has bitten this project three times; the error
+ * carries the fix, so read it instead of waiting for a human to re-pin a constant.
  */
 export function retiredModelReplacement(err: unknown): string | null {
-  if (statusOf(err) !== 404) return null;
-  // messageOf lowercases; model ids are lowercase anyway.
-  const m = /no longer available[^]*?use\s+models\/([a-z0-9.-]+)/i.exec(messageOf(err));
-  const id = m?.[1]?.replace(/[.,)]+$/, "") ?? "";
-  return id && /^(gemini|gemma)/.test(id) ? id : null;
+  return coreCall("routing.retired_model_replacement", factsOf(err));
 }
 
 /** Worth trying another route at all. False for a client abort — the user
  *  cancelled, so failing over would be answering a question nobody asked. */
 export function isRetryable(err: unknown): boolean {
-  if (isAbort(err)) return false;
-  const status = statusOf(err);
-  if (status !== 0) {
-    return (
-      status === 408 ||
-      status === 409 ||
-      status === 413 ||
-      status === 422 ||
-      status === 429 ||
-      status === 401 ||
-      status === 403 ||
-      status === 404 ||
-      status === 410 ||
-      status >= 500
-    );
-  }
-  const msg = messageOf(err);
-  return (
-    msg.includes("rate limit") ||
-    msg.includes("quota") ||
-    msg.includes("resource_exhausted") ||
-    msg.includes("timeout") ||
-    msg.includes("network") ||
-    msg.includes("failed to fetch") ||
-    msg.includes("fetch failed") ||
-    msg.includes("load failed") ||
-    msg.includes("connection") ||
-    msg.includes("unavailable") ||
-    msg.includes("native http") ||
-    msg.includes("cors") ||
-    msg.includes("not found")
-  );
+  return coreCall("routing.is_retryable", factsOf(err));
 }
 
 /** The caller hung up (AbortSignal). Never a provider's fault, never benched. */
 export function isAbort(err: unknown): boolean {
-  const name = (err as Error)?.name;
-  if (name === "AbortError") return true;
-  const msg = String((err as Error)?.message ?? err).toLowerCase();
-  return msg.includes("aborted") || msg.includes("abortsignal");
+  return coreCall("routing.is_abort", factsOf(err));
 }
 
 /** Retry-After as ms. Providers send either a seconds count or, in Google's error
@@ -176,16 +117,10 @@ export function retryAfterMsFrom(
   body?: string,
 ): number | null {
   const raw = bag?.get?.("retry-after");
-  if (raw) {
-    const seconds = Number(String(raw).trim());
-    if (Number.isFinite(seconds)) return seconds * 1000;
-  }
-  const found = body ? /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body) : null;
-  if (found) return Number(found[1]) * 1000;
-  // Groq: "Please try again in 7.66s." / "in 2m59.56s"; Gemini: "Please retry in 7.6s."
-  const prose = body
-    ? /(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|s|m|h)\s*)+)/i.exec(body)
-    : null;
-  const seconds = prose ? headerNumber(prose[1]!.trim()) : null;
-  return seconds != null ? seconds * 1000 : null;
+  const ms = coreCall<number | string | null>(
+    "routing.retry_after_ms_from",
+    raw ? String(raw) : null,
+    body ? String(body) : null,
+  );
+  return ms == null ? null : Number(ms);
 }
