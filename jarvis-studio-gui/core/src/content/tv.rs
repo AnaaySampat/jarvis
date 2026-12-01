@@ -180,6 +180,12 @@ mod tests {
             "$HOME ${IFS} * ? [a] {b,c} <x >y |z &w ;v (u) !t ~",
             "  leading and trailing  ",
             "-n",
+            "line one\nline two\r\n",
+            "ünï©ode 😀 \u{202e} \u{2028}",
+            "''''' '",
+            r"\\'\",
+            "%s %d %n",
+            "</script><img src=x onerror=alert(1)>",
         ];
         for text in texts {
             let script = format!("printf %s {}", shell_quote(text));

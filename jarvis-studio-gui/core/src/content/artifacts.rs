@@ -330,6 +330,60 @@ mod tests {
             file_name(&named(&"a".repeat(80), Kind::Doc, None)).len(),
             63
         );
+        // A kind the TypeScript didn't know is named like code, not refused.
+        let odd = NamedArtifact {
+            title: "x".into(),
+            kind: "sheet".into(),
+            language: Some("Rust".into()),
+        };
+        assert_eq!(file_name(&odd), "x.rs");
+    }
+
+    #[test]
+    fn hostile_titles_keep_only_letters_and_digits() {
+        for title in [
+            "../../etc/passwd",
+            "..\\..\\x",
+            "a/b\\c:d*e?f\"g<h>i|j",
+            "$(rm -rf ~)`x`",
+            "x\0y\nz",
+            "</script><img onerror=1>",
+            "javascript:alert(1)",
+            "\u{202e}exe.txt",
+        ] {
+            let name = file_name(&NamedArtifact {
+                title: title.into(),
+                kind: "doc".into(),
+                language: None,
+            });
+            let base = name.strip_suffix(".md").unwrap_or("");
+            assert!(!base.is_empty(), "{title:?}");
+            assert!(
+                base.split('-')
+                    .all(|w| !w.is_empty() && w.chars().all(char::is_alphanumeric)),
+                "{title:?} -> {name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hostile_pages_still_get_one_error_bar_in_the_right_place() {
+        // A `<header>` matches `<head[^>]*>` (as in the TypeScript); the bar lands after it.
+        assert!(runnable_page("<header><p>x").starts_with("<header><script>"));
+        // `>` inside a quoted attribute ends the match early, as the TypeScript's did.
+        assert!(runnable_page("<HEAD data-x='>'>y").starts_with("<HEAD data-x='><script>"));
+        let page = runnable_page("<!doctype html><head></script><script>alert(1)</script>");
+        assert_eq!(page.matches(ERROR_BAR).count(), 1);
+        assert!(page.starts_with("<!doctype html><head><script>addEventListener"));
+        assert!(page.ends_with("</script></script><script>alert(1)</script>"));
+    }
+
+    #[test]
+    fn receipts_are_not_read_from_lookalikes() {
+        assert_eq!(receipt_of("\"x\" (artifact ABC)"), None);
+        assert_eq!(receipt_of("\"x\" (artifact ../1)"), None);
+        assert_eq!(receipt_of("\"a\nb\" (artifact a1)"), None);
+        assert_eq!(receipt_of("\"a\" \"b\u{2028}c\" (artifact a1)"), None);
     }
 
     #[test]

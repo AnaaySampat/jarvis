@@ -135,6 +135,44 @@ describe("documentHtml", () => {
     expect(html).toContain("<pre>if (a &lt; b) {}</pre>");
     expect(html).not.toMatch(/<script>|<i>|<b>/);
   });
+
+  it("lets no hostile Markdown become a tag, an attribute or a link", () => {
+    const ALLOWED = new Set(
+      "p h1 h2 h3 h4 h5 h6 ul ol li blockquote pre hr table thead tbody tr th td strong em body html".split(
+        " ",
+      ),
+    );
+    const hostile = [
+      "<script>alert(1)</script>",
+      "</script><script>alert(1)</script>",
+      "# <img src=x onerror=alert(1)>",
+      "**<b onclick=x>bold</b>**",
+      "***<script>***",
+      "- <iframe src=javascript:alert(1)>",
+      "1. <a href=javascript:alert(1)>x</a>",
+      "> <svg/onload=alert(1)>",
+      "```\n</pre><script>alert(1)</script>\n```",
+      '| <script> | "><script> |\n|---|---|\n| <x> | " onmouseover="alert(1) |',
+      "[click](javascript:alert(1)) ![x](javascript:alert(1)) <javascript:alert(1)>",
+      '"><script>alert(1)</script>',
+      "'><img src=x onerror=alert(1)>",
+      "&lt;script&gt; &#60;script&#62; &amp;",
+      "<!-- x --><![CDATA[<script>]]>",
+      "a\u0000<script> <style>body{display:none}</style>",
+      "<<script>script>alert(1)<</script>/script>",
+    ];
+    for (const md of hostile) {
+      const html = documentHtml('"></title><script>alert(1)</script>', md);
+      const body = html.split("</style></head><body>")[1] ?? "";
+      const tags = [...body.matchAll(/<\/?([a-zA-Z0-9]*)/g)].map((m) => m[1]!.toLowerCase());
+      for (const tag of tags)
+        expect(ALLOWED.has(tag), `<${tag}> from ${JSON.stringify(md)}`).toBe(true);
+      // No attribute anywhere: every tag this module writes is bare.
+      expect(body, md).not.toMatch(/<[a-z0-9]+\s/i);
+      expect(html.match(/<script/gi), md).toBeNull();
+      expect(html, md).toContain("<title>&quot;&gt;&lt;/title&gt;&lt;script&gt;");
+    }
+  });
 });
 
 describe("cleanOutput", () => {
@@ -164,5 +202,37 @@ describe("fileName", () => {
     expect(fileName({ title: "Notes", kind: "doc" })).toBe("Notes.md");
     expect(fileName({ title: "Sort", kind: "code", language: "Python" })).toBe("Sort.py");
     expect(fileName({ title: "../../x", kind: "code", language: "brainfuck" })).toBe("x.txt");
+  });
+
+  it("keeps only letters and digits of a hostile title", () => {
+    for (const title of [
+      "../../etc/passwd",
+      "..\\..\\x",
+      'a/b\\c:d*e?f"g<h>i|j',
+      "$(rm -rf ~)`x`",
+      "x\u0000y\nz",
+      "</script><img onerror=1>",
+      "javascript:alert(1)",
+      "‮exe.txt",
+    ])
+      expect(fileName({ title, kind: "doc" }), title).toMatch(
+        /^[\p{L}\p{N}]+(-[\p{L}\p{N}]+)*\.md$/u,
+      );
+    expect(fileName({ title: "...", kind: "page" })).toBe("jarvis.html");
+    expect(fileName({ title: "Café 日本", kind: "doc" })).toBe("Café-日本.md");
+  });
+});
+
+describe("receiptOf", () => {
+  it("reads a receipt back, and nothing from text that only looks like one", () => {
+    expect(
+      receiptOf('Made the web page "A "quoted" one" (artifact abc12). It\'s in the chat.'),
+    ).toEqual({ id: "abc12", title: 'A "quoted" one' });
+    expect(receiptOf('"x" (artifact ABC)')).toBeUndefined();
+    expect(receiptOf('"x" (artifact ../1)')).toBeUndefined();
+    // A title never spans lines: "." stops at a line break, as in JavaScript.
+    expect(receiptOf('"a\nb" (artifact a1)')).toBeUndefined();
+    expect(receiptOf('"a" "b\u2028c" (artifact a1)')).toBeUndefined();
+    expect(receiptOf("")).toBeUndefined();
   });
 });
