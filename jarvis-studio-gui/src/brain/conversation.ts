@@ -1,52 +1,27 @@
-import type { ChatMessage, ToolDeclaration, ToolResult, ToolTrace } from "./types";
+/**
+ * The conversation as the turn loop and the model must see it: the objective a turn
+ * checks, the calls saved with an answer, and history with those calls replayed.
+ *
+ * The decisions are Rust: `core/src/language/conversation.rs`. `withToolTrace` stays
+ * here: it reshapes the whole stored history every turn, and a bridge round trip would
+ * ship all of it both ways (and drop fields the Rust message type doesn't declare).
+ */
 
-const SETUP_ACK =
-  /^(?:done|enabled|fixed|it(?:['’]s| is) (?:on|enabled|done)|(?:the )?(?:accessibility|permission|access)(?: is)? (?:done|enabled|on)|i (?:have )?enabled (?:accessibility|permission|access))[.!\s]*$/i;
-const SETUP = /\b(?:accessibility|permissions?|folder access|notification access)\b/i;
-const NOT_STARTED =
-  /\b(?:not run|no actions?|haven['’]?t done anything|didn['’]?t (?:run|do|start)|couldn['’]?t (?:start|control)|request_tool_access)\b/i;
-const UNCERTAIN =
-  /\b(?:may|might|could) (?:already )?have\b|\b(?:unknown outcome|outcome (?:(?:is|remains) )?unknown|check (?:the )?(?:screen|phone) before|already (?:sent|saved|executed|completed))\b/i;
+import { coreCall } from "./core";
+import type { ChatMessage, ToolDeclaration, ToolResult, ToolTrace } from "./types";
 
 /** Resolve only an acknowledgment of setup that prevented execution. This changes
  *  the objective checked by the normal loop; it never dispatches or grants access. */
 export function conversationObjective(messages: ChatMessage[]): string {
-  let userIndex = messages.length - 1;
-  while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex--;
-  if (userIndex < 0) return "";
-  const current = messages[userIndex].content;
-  if (!SETUP_ACK.test(current.trim())) return current;
-  const earlier = messages.slice(0, userIndex);
-  let replyIndex = earlier.length - 1;
-  while (replyIndex >= 0 && earlier[replyIndex].role !== "assistant") replyIndex--;
-  if (replyIndex < 0) return current;
-  const reply = earlier[replyIndex].content;
-  if (!SETUP.test(reply) || !NOT_STARTED.test(reply) || UNCERTAIN.test(reply)) return current;
-  return conversationObjective(earlier.slice(0, replyIndex)) || current;
+  // Only the words matter: images and documents stay out of the call.
+  const turns = messages.map(({ role, content }) => ({ role, content }));
+  return coreCall("language.conversation_objective", turns);
 }
-
-/** A long argument (make_artifact's brief can carry pages of the conversation) is resent with
- *  every later request: keep its start. */
-const clipArgs = (args: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(args).map(([k, v]) => [
-      k,
-      typeof v === "string" && v.length > 400 ? `${v.slice(0, 399)}…` : v,
-    ]),
-  );
 
 /** The calls behind an answer, to save with it: the last three, each result clipped. */
 export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
-  const trace = results
-    .filter((r) => r.call)
-    .slice(-3)
-    .map((r) => ({
-      name: r.call!.name,
-      args: clipArgs(r.call!.args),
-      ok: r.ok,
-      summary: r.summary.length > 200 ? `${r.summary.slice(0, 199)}…` : r.summary,
-    }));
-  return trace.length ? trace : undefined;
+  const outcomes = results.map(({ call, ok, summary }) => ({ call, ok, summary }));
+  return coreCall<ToolTrace[] | null>("language.trace_of", outcomes) ?? undefined;
 }
 
 /**

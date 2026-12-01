@@ -1,0 +1,59 @@
+/**
+ * Checks on a model's reply before the user hears it (loop.ts): did it claim, repeat
+ * or report something no tool produced this turn? A hit sends the model back with a
+ * note; it never makes anything happen by itself (rule 3).
+ *
+ * The logic is Rust: `core/src/language/reply_checks.rs`. This module is its typed face;
+ * loop.ts re-exports it.
+ */
+
+import { coreCall } from "./core";
+import type { ChatMessage, ToolResult } from "./types";
+
+/**
+ * "Said it did it but didn't": an action-shaped request, no tool ran this turn, and
+ * a reply that claims the deed is done. Live 2026-09-23: Groq gpt-oss-120b answered
+ * a phone task with "I've opened Android's Accessibility settings…" and no tool
+ * call — a copy of an earlier (true) assistant turn in the history it was sent.
+ */
+export function claimedWithoutActing(userText: string, reply: string, ranTools: boolean): boolean {
+  return coreCall("language.claimed_without_acting", userText, reply, ranTools);
+}
+
+/** What tools returned on earlier turns: the results history replays (conversation.ts
+ *  withToolTrace) before the current request. */
+export function pastResults(messages: ChatMessage[]): string[] {
+  // Only the words matter: images and documents stay out of the call.
+  const turns = messages.map(({ role, content }) => ({ role, content }));
+  return coreCall("language.past_results", turns);
+}
+
+/**
+ * "Repeated an earlier result instead of acting": no tool ran this turn, yet the reply
+ * contains what a tool returned on an earlier one. Checked against the real results, not a
+ * word list. Live 2026-11-29: "I need the torch off now" got "Flashlight off." and "switch
+ * off the torch" got an old failure quoting "Flashlight on.", both with nothing run.
+ */
+export function restatesPastResult(reply: string, past: string[], ranTools: boolean): boolean {
+  return coreCall("language.restates_past_result", reply, past, ranTools);
+}
+
+/**
+ * "Answered about the phone without looking": the user asked about their phone and the
+ * reply came with no tool call. Live 2026-09-26, on a fallback chat model: "Android 14"
+ * for a phone on 16, and an uptime of "3 hours 29 minutes" for one up almost four days.
+ */
+export function answeredPhoneWithoutLooking(userText: string, ranTools: boolean): boolean {
+  return coreCall("language.answered_phone_without_looking", userText, ranTools);
+}
+
+/** "Answered about the TV without looking" — the TV twin of the phone check. */
+export function answeredTvWithoutLooking(userText: string, ranTools: boolean): boolean {
+  return coreCall("language.answered_tv_without_looking", userText, ranTools);
+}
+
+/** What the tools returned, when the model can't be asked to put it in words. */
+export function partialReply(results: ToolResult[]): string {
+  const outcomes = results.map(({ ok, summary }) => ({ ok, summary }));
+  return coreCall("language.partial_reply", outcomes);
+}
