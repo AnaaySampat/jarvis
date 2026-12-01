@@ -1,0 +1,89 @@
+/**
+ * Handlers for one-step Android actions (no operator loop): apps, URLs, volume,
+ * system settings, clipboard, recording, screenshots, power, device controls
+ * (DirectActions.kt), navigation, media playback and notifications.
+ */
+
+import type { Handler } from "./shared";
+import { runPhone } from "./phone";
+
+export const screenshot: Handler = (_spec, { platform }) => platform.screen.screenshot();
+export const openApp: Handler = (spec, { platform }) =>
+  platform.apps.open(String(spec.target ?? ""));
+export const closeApp: Handler = (spec, { platform }) =>
+  platform.apps.close(String(spec.target ?? ""));
+export const openUrl: Handler = (spec, { platform }) =>
+  platform.apps.openUrl(String(spec.url ?? ""));
+export const setVolume: Handler = (spec, { platform }) =>
+  platform.system.setVolume(Number(spec.level));
+export const system: Handler = (spec, { platform }) =>
+  platform.system.control(String(spec.target ?? ""));
+export const clipboard: Handler = (_spec, { platform }) => platform.system.readClipboard();
+export const record: Handler = (spec, { platform }) =>
+  platform.system.record(String(spec.media), String(spec.do));
+
+// Power menu (desktop) → device settings on Android
+export const power: Handler = (spec, { platform }) => {
+  const cmd = String(spec.command ?? spec.target ?? "").toLowerCase();
+  if (cmd.includes("sleep") || cmd.includes("hibernate")) {
+    return {
+      ok: false,
+      summary: "Sleep and hibernate aren't available on Android — try locking the screen manually.",
+    };
+  }
+  if (cmd.includes("shutdown") || cmd.includes("restart") || cmd.includes("logoff")) {
+    return {
+      ok: false,
+      summary: "Power off and restart aren't available from the app on Android.",
+    };
+  }
+  if (cmd.includes("lock")) return platform.direct.device({ action: "lock_screen" });
+  return platform.system.control(cmd || "settings");
+};
+
+export const device: Handler = (spec, { platform }) => {
+  const action = String(spec.do ?? "")
+    .trim()
+    .toLowerCase();
+  // Brightness: an omitted level means "auto", never a silent 0%.
+  const raw = spec.value;
+  const value =
+    action === "brightness" && (raw === undefined || raw === null || raw === "")
+      ? -1
+      : Number(raw ?? 0);
+  return platform.direct.device({ action, value: Number.isFinite(value) ? value : 0 });
+};
+
+export const navigate: Handler = (spec, { platform }) => {
+  const destination = String(spec.destination ?? "").trim();
+  if (!destination) return { ok: false, summary: "Where to, sir?" };
+  return platform.direct.device({
+    action: "navigate",
+    query: destination,
+    mode: String(spec.mode ?? ""),
+  });
+};
+
+export const playMedia: Handler = async (spec, deps) => {
+  const query = String(spec.query ?? "").trim();
+  if (!query) return { ok: false, summary: "What should I play, sir?" };
+  const app = String(spec.app ?? "");
+  const result = await deps.platform.direct.device({ action: "play", query, app });
+  if (
+    result.error !== "not_playing" ||
+    deps.shouldStopPhoneTask?.() ||
+    (deps.onlyTools && !deps.onlyTools.has("phone_task"))
+  )
+    return result;
+  // Spotify may accept playFromSearch yet stay paused. Continue the SAME
+  // requested play action through the existing native operator, not a blind
+  // media-play key that could resume the old track and claim the new query.
+  return runPhone(
+    deps,
+    `Play the requested media ${JSON.stringify(query)} in ${app || "the installed music app"}. ` +
+      "Use the app's search and select a matching result. Verify actual playback and its title; resuming an unrelated old track does not complete this request.",
+  );
+};
+
+export const notifications: Handler = (spec, { platform }) =>
+  platform.direct.readNotifications(String(spec.app ?? ""), String(spec.from ?? ""));

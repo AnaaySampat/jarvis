@@ -137,14 +137,22 @@ See [feature status and known gaps](docs/STATUS.md).
 
 ## Build and run
 
-The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
+The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain whose decisions run in a Rust core (compiled to WebAssembly), and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
 
 Run everything from `jarvis-studio-gui/`.
+
+You need Node and Rust (Tauri needs Rust anyway). The first `npm test`, `npm run dev` or `npm run build` compiles the Rust core in `core/` to WebAssembly and adds the `wasm32-unknown-unknown` target if it's missing (`rustup target add wasm32-unknown-unknown` does the same by hand).
 
 Quick checks (no Android toolchain needed):
 
 ```bash
 npm run typecheck && npm run lint && npm test
+```
+
+The Rust core has its own checks (from `jarvis-studio-gui/core/`):
+
+```bash
+cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 Want to see the HUD in a browser? Native plugins don't exist there, so phone control, wake word and TTS won't work. You just get layout and chat:
@@ -180,6 +188,123 @@ Stuff to know before you build:
 - **Don't run `adb shell am force-stop com.jarvis.app`.** Android responds by switching off JARVIS's accessibility service, and every phone task breaks until you turn it back on in Settings ▸ Accessibility. To restart, use `adb install -r` or `am start` instead.
 
 A release build is signed with the key named in `src-tauri/gen/android/keystore.properties` or, if that's absent, `~/.jarvis-signing/keystore.properties` (see `keystore.properties.example`). With neither, the release APK is unsigned and won't install. It never falls back to the debug key. A debug APK is signed with your machine's debug key, so it can't update the published app; don't uninstall to get around that, it wipes your data. `src-tauri/gen/android` is committed on purpose. It holds hand-made settings (`allowBackup="false"`, the release cleartext rule, signing) that a fresh `tauri android init` would wipe out.
+
+## Continuing the Rust refactor
+
+Work in progress (started 2026-12-01): refactor the brain and move as much of it as makes
+sense to Rust. Read this, then ARCHITECTURE §10, CLAUDE.md rule 15 and
+`jarvis-studio-gui/src/brain/README.md` ("What runs in Rust") before touching it.
+
+### The design, in one paragraph
+
+The brain's **pure decisions** are in a Rust crate, `jarvis-studio-gui/core/`, compiled to
+WebAssembly and loaded once at startup (`initCore()` in `main.jsx`; the Vitest setup in
+`core/vitest-setup.mjs`). TypeScript keeps the **effects** (network, storage, timers, the
+native bridge, the async turn loop). A ported TS module keeps every export and calls
+`coreCall("<domain>.<fn>", ...args)` from `src/brain/core.ts`, the only door into Rust; the
+crate routes by domain prefix in `core/src/bridge.rs`. Calls are synchronous, so nothing
+async rippled through the brain, and the existing Vitest suites run against the Rust
+unchanged: they are the parity oracle. WebAssembly was chosen over Tauri `invoke()` commands
+for exactly those two reasons; the crate is also an `rlib` the Tauri shell can link later.
+
+### Where it stands
+
+On `ccr-50ce4025-t94dfs` (merged, tested, pushed): the core scaffold; Rust ports of
+`policy`, `tools`, `memory`, `schedule` and `info`; `remote/pc.ts` split into `remote/pc/`;
+`tools/dispatch.ts` into `tools/handlers/` and `tools/registry.ts` into
+`tools/declarations/` (the advertised palette was dumped for 12 configurations and is
+byte-identical); the `read_webpage` private-host fix (docs/SECURITY.md); docs. Last full
+run: 1,134 Vitest tests, 147 Rust tests, both clippy passes, typecheck, lint and the web
+build all green. The web bundle was booted in Chromium (dev server and production build:
+the `.wasm` loads, the app renders, no errors).
+
+**Never run on a phone, and no APK was built**: the session's container could not reach
+the Android SDK host. CI's `android-foundation` job is the first APK build; the device
+checks are at the top of `docs/TESTS-NEEDED.md`.
+
+### Unfinished work, saved on GitHub
+
+Each branch is one commit, `wip: …`, on top of an earlier point of `ccr-50ce4025-t94dfs`, made from a
+worker stopped mid-task. **Unverified**: run the full checks before trusting any of it.
+
+| Branch | Goal | Where it stopped |
+|---|---|---|
+| `wip/rust-routing` | `errorClass.ts`, `quota.ts` (state as a serde `QuotaBook` passed in and returned; `jarvis.quota.v1` must stay byte-compatible), `modelRemap.ts`, `modelCatalog.ts` → domain `routing` | Writing the facade's `usable()` |
+| `wip/rust-language` | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (Rust does words and wall-clock fields, TS does `Date`), `taskGuidance.ts`, `agents.ts` `mention`/`routeFor`, and `loop.ts`'s reply checks moved to a new `replyChecks.ts` facade → `language` | Running a TS-vs-Rust parity check |
+| `wip/rust-content` | `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts` pure helpers (`documentHtml` is security-relevant), `remote/tv.ts` parsing and `shellQuote` (security-critical) → `content` | About to merge the main branch into itself |
+| `wip/rust-providers` | `providers/gemini.ts` `buildRequest`/`parseResponse` and `openaiCompat.ts` request/response shaping → `providers`; large image/PDF data must not cross the bridge | Rerouting model-listing calls around an `httpClient` test mock |
+| `wip/usebrain-split` | `hooks/useBrain.js` (3,000 lines, one hook) into `hooks/brain/*` domain hooks; returned API and `useCallback` identity semantics unchanged | Moving telemetry state out of a `useHud` hook |
+
+To resume one: `git fetch origin <branch> && git checkout -b <name> FETCH_HEAD`, then
+`git merge ccr-50ce4025-t94dfs` (it predates the last fixes on the main line, e.g. the
+`vi.resetModules()` fix and the private-host change), finish, run every check below, merge.
+
+### Still to do, in order
+
+1. Finish the five branches above (routing first: later ports lean on it).
+2. Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
+   `ask.ts`'s `fastFirst` ordering.
+3. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
+   into turn phases, and `remote/tv.ts`'s `Tv` class (~520 lines).
+4. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+   rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, JS `String(x)`) into
+   `core/src/js.rs` and dedupe (`core/src/tools/jsval.rs`, `core/src/info/fmt.rs`,
+   `core/src/schedule.rs`, `core/src/memory/procedural.rs`).
+5. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
+
+Deliberately staying TypeScript: `memory/vectorStore.ts` (embeddings would cross the bridge
+as megabytes of JSON), `tools/operations.ts` `canonical`/`operationKey` (hashes stored on
+phones depend on JS number printing and ICU key order), `parseToolArguments`, and
+everything async. The Kotlin operator loop stays Kotlin (CLAUDE.md rule 11).
+
+### Porting rules (how the merged ports were done)
+
+- Rust goes in the domain's file `core/src/<domain>.rs` and submodules
+  `core/src/<domain>/*.rs`; one `dispatch` arm per operation using `bridge::run` /
+  `bridge::try_run`. Arguments arrive as a JSON array decoded into a tuple. A new domain also
+  needs a line in `bridge.rs` and `lib.rs`.
+- The TS facade keeps every export, type and doc comment; only bodies change. No caller and
+  no test expectation changes. Things JSON can't carry (Map, Set, Date, Error, class
+  instances, functions, NaN) are converted in the facade.
+- **Pure means pure:** no clock (`std::time` panics on wasm32; pass `now`), no randomness,
+  no time zones (pass local wall-clock fields; TS converts back with `Date` exactly as
+  before), no state between calls (pass state in, return it).
+- **Parity:** regexes through `js::re(jsSource, flags)` (translates `\b \w \d \s .` to JS
+  meaning; refuses lookaround and backreferences, rewrite those by hand); `js::utf16_len` /
+  `js::utf16_slice` for `length`/`slice`; `js::trim`. Optional TS fields are
+  `#[serde(default, skip_serializing_if = "Option::is_none")]` (a `null` where TS had
+  `undefined` breaks `toEqual`). Persisted formats stay byte-compatible. ICU
+  `localeCompare` sorts stay in TS. Keep a TS bug for parity and report it, unless it's a
+  security hole.
+- Nothing may call the core while modules load (`src/main.test.js` checks). Batch per-item
+  work into one call; don't ship big arrays across the bridge.
+- No `unwrap`/`expect`/`panic!`/unchecked indexing outside tests (clippy denies them).
+
+### Checks before merging anything
+
+From `jarvis-studio-gui/core`: `cargo fmt --check && cargo test && cargo clippy
+--all-targets -- -D warnings && cargo clippy --target wasm32-unknown-unknown -- -D
+warnings`. From `jarvis-studio-gui`: `npm test && npm run typecheck && npm run lint &&
+npm run build`, `npm run test:contracts`, prettier on changed files. For a restructure of
+`tools/registry.ts`, dump `toolPalette()` for several key/pairing combinations before and
+after and compare byte for byte. For anything touching startup, boot `npm run dev` and
+`vite preview` in Chromium (Playwright) and check the `.wasm` loads and the app renders.
+
+### Findings kept for parity (not fixed)
+
+- `tools/location.ts`: the Overpass name filter strips `"` but not `\`; `stripGeoQuestion`
+  leaves "to Goa" in "how long does it take to get to Goa".
+- `schedule/store.ts` `getTodaySchedule`: the `"~"` meant to sort untimed items last sorts
+  them first under ICU; `applyRoutineChanges` keeps a string `ts` as `updatedAt`.
+- `remote/pc/`: the task-id extraction is duplicated in `session.ts`, `outbox.ts`, `tasks.ts`.
+- Names that resolve to private addresses still pass `read_webpage` (SECURITY.md L1).
+
+### Working notes for a coordinator using parallel workers
+
+Workers in `isolation: "worktree"` start from `main`, not the working branch: have each run
+`git merge --ff-only ccr-50ce4025-t94dfs` (or the current branch) first. Give each worker a
+domain file of its own so two never edit the same Rust file. `graphify` (CLAUDE.md rule 12)
+was not installed in the container; run `graphify update .` locally after pulling.
 
 ## Releasing
 
@@ -228,6 +353,7 @@ aura-android/
 │   ├── src/                     ← React HUD
 │   │   ├── brain/               ← the TypeScript brain (see src/brain/README.md)
 │   │   ├── components/, hud/, hooks/
+│   ├── core/                    ← Rust core: the brain's pure decisions, built to WebAssembly
 │   └── src-tauri/               ← Rust shell
 │       └── tauri-plugin-phone/  ← the Kotlin↔Rust↔JS Android plugin
 ```

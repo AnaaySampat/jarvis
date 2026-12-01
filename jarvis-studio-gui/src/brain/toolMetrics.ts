@@ -1,3 +1,7 @@
+/** Counters describe observed execution, never estimated provider cost or accuracy.
+ * `count` and `newMetrics` stay here (a clock read and a hot in-place mutator);
+ * `toolPerformance` is Rust: `core/src/tools/perf.rs`. */
+import { coreCall } from "./core";
 /** Counters describe observed execution, never estimated provider cost or accuracy. */
 export interface ToolMetrics {
   instrumentation_version?: 2;
@@ -94,29 +98,44 @@ export const DIAGNOSTIC_METRICS = [
   "empty_retries",
 ] as const;
 
+/** Totals over finished, measured workflow tasks (`core/src/tools/perf.rs`). */
 export function toolPerformance(
   tasks: Array<{ source?: string; hasWork?: boolean; status?: string; metrics?: ToolMetrics }>,
 ) {
-  const measured = tasks.filter(
-    (task) =>
-      task.source === "workflow" &&
-      task.hasWork &&
-      task.metrics?.instrumentation_version === 2 &&
-      !["running", "cancelling"].includes(task.status ?? ""),
+  return coreCall<{
+    tasks: number;
+    verified: number;
+    choosing_ms: number;
+    executing_ms: number;
+    verifying_ms: number;
+    proposed: number;
+    invalid: number;
+    duplicates: number;
+    requests: number;
+    fallbacks: number;
+    hedges: number;
+  }>(
+    "tools.tool_performance",
+    // Only what the summary reads: tasks carry far more (logs, attempts...).
+    tasks.map((task) => {
+      const m = task.metrics;
+      return {
+        source: task.source,
+        hasWork: task.hasWork,
+        status: task.status,
+        metrics: m && {
+          instrumentation_version: m.instrumentation_version,
+          choosing_ms: m.choosing_ms,
+          executing_ms: m.executing_ms,
+          verifying_ms: m.verifying_ms,
+          proposed_calls: m.proposed_calls,
+          invalid_calls: m.invalid_calls,
+          duplicates_prevented: m.duplicates_prevented,
+          model_requests: m.model_requests,
+          fallbacks: m.fallbacks,
+          hedges: m.hedges,
+        },
+      };
+    }),
   );
-  const sum = (key: keyof ToolMetrics) =>
-    measured.reduce((total, task) => total + Number(task.metrics?.[key] ?? 0), 0);
-  return {
-    tasks: measured.length,
-    verified: measured.filter((t) => t.status === "succeeded").length,
-    choosing_ms: sum("choosing_ms"),
-    executing_ms: sum("executing_ms"),
-    verifying_ms: sum("verifying_ms"),
-    proposed: sum("proposed_calls"),
-    invalid: sum("invalid_calls"),
-    duplicates: sum("duplicates_prevented"),
-    requests: sum("model_requests"),
-    fallbacks: sum("fallbacks"),
-    hedges: sum("hedges"),
-  };
 }
