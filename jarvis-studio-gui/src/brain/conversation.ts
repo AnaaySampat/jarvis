@@ -26,7 +26,8 @@ export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
  * History as the model must see it: an answer that came from a tool follows that call
  * and its result. Saved as text alone, "torch off" → "Flashlight off." read as a plain
  * answer, and the model copied it with no call (live 2026-11-29, torch left on). Only
- * calls to tools offered this turn are replayed.
+ * calls to tools offered this turn are replayed; earlier turns' calls carry no thought
+ * signature, which Gemini checks only within the current turn.
  */
 export function withToolTrace(history: ChatMessage[], offered: ToolDeclaration[]): ChatMessage[] {
   return coreCall(

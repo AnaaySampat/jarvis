@@ -40,17 +40,17 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
 | `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
+| `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
 
 Still TypeScript and the next candidates, in order: `errorClass.ts` + `quota.ts` +
-`modelRemap.ts` + `modelCatalog.ts` (domain `routing`); `directCommands.ts`, `oneStep.ts`,
-`conversation.ts`, `schedule/reminderTime.ts`, `taskGuidance.ts` and `loop.ts`'s reply
-checks (`language`); `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts`'s pure
+`modelRemap.ts` + `modelCatalog.ts` (domain `routing`); `formatting.ts`, `wmoCodes.ts`, `attachments.ts`, `artifacts.ts`'s pure
 helpers and `remote/tv.ts`'s parsing and `shellQuote` (`content`); `providers/gemini.ts` and
 `providers/openaiCompat.ts` request/response shaping (`providers`); then `routes.ts` and
 `modelRanker.ts`'s ranking. Each domain file exists in `core/src/` (empty until ported).
 Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
 megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
-ICU ordering), and everything async: the turn loop, providers' fetches, storage.
+ICU ordering), `agents.ts` `routeFor` (a lookup in the `AGENTS` table the UI reads while
+modules load, returning its `ReadonlySet`), and everything async: the turn loop, providers' fetches, storage.
 
 Structure still to split: `hooks/useBrain.js` (3,000 lines, one hook), `loop.ts`
 `runTurnSteps`, `index.ts` `createBrain`, `remote/tv.ts`'s `Tv` class.

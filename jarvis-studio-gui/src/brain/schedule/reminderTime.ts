@@ -14,8 +14,7 @@ import { coreCall } from "../core";
 
 /** What the words of a "when" say (core/src/language/reminder_time.rs `ReminderWhen`). */
 type WhenWords =
-  | { kind: "relative"; seconds: number }
-  | { kind: "clock"; hour: number; minute: number };
+  { kind: "relative"; seconds: number } | { kind: "clock"; hour: number; minute: number };
 
 /**
  * A parsed "when", including WHICH kind it was.
