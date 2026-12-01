@@ -191,12 +191,8 @@ describe("dueRoutines", () => {
 
 describe("starter routines", () => {
   // A fresh module = a fresh in-memory store, i.e. a first launch.
-  // (A reset also drops the Rust core the app loads once at startup, so hand the
-  // fresh module graph the one already loaded.)
   const firstLaunch = async () => {
-    const core = await import("../core");
     vi.resetModules();
-    vi.doMock("../core", () => core);
     return import("./routines");
   };
 
