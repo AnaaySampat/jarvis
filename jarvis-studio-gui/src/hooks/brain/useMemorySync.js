@@ -1,0 +1,196 @@
+/* The keyword memory store (memory/store.ts) as the user sees and shares it: the
+ * Memory view (facts, playbooks, saved chats — remember/forget), one memory with the
+ * paired PC (memory/sync.ts ↔ desktop memory_sync.py), and the nightly digest
+ * (memory/digest.ts). Not the vector store or procedural learning (CLAUDE.md rule 8),
+ * though playbooks are listed and forgotten from here. */
+
+import { useCallback, useEffect, useState } from "react";
+import { readJson, writeJson } from "../../brain/memory/store";
+import { applyRemote, localChanges } from "../../brain/memory/sync";
+import { digestDue, runDigest } from "../../brain/memory/digest";
+import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
+import { syncRoutineAlarms } from "../../brain/schedule/routines";
+import { configReady } from "../../brain/config";
+import { makeProvider } from "../../brain/providers";
+import { MEMORY_SYNC_KEY, kv, toBrainConfig } from "./storage";
+
+export function useMemorySync({
+  memoryRef,
+  pcRef,
+  pcHostId,
+  memorySyncExchangeRef,
+  syncMemoryRef,
+  memorySyncedRef,
+  vertexSaJson,
+  storedRef,
+  secretsReady,
+  busyRef,
+  listeningRef,
+  pushWarning,
+  removeChatActivity,
+  refreshConversations,
+}) {
+  // ── Memory view (dock → MEMORY, or "open memory") ─────────────────────────────
+  // One snapshot of everything stored: facts, playbooks, saved chats. Timestamps
+  // are ms. Forget is exact — a fact by its full text, a playbook by its unique
+  // name, a chat by id — so it can never take a look-alike with it.
+  const [memory, setMemory] = useState(null);
+  const listMemory = useCallback(async () => {
+    const store = memoryRef.current;
+    const [facts, recents] = await Promise.all([store.listFacts(), store.listRecents()]);
+    setMemory({
+      facts: facts.map((f) => ({ id: f.text, text: f.text, ts: f.ts })),
+      playbooks: listPlaybooks().map((p) => ({
+        id: p.workflowId,
+        name: p.name,
+        triggers: p.triggers,
+        status: p.status,
+        steps: p.steps,
+        ts: p.savedAt,
+      })),
+      conversations: recents.map((r) => ({
+        id: r.id,
+        title: r.title,
+        count: r.turns.length,
+        ts: r.savedAt,
+      })),
+      now: Date.now(),
+    });
+  }, [memoryRef]);
+  // ── One memory with the PC (brain/memory/sync.ts, desktop memory_sync.py) ─────
+  // Sent when the link comes up, every minute while it's up, and just after a memory
+  // or routine change; the PC answers with its own changes (memory.synced, pcEvents.js).
+  const syncMemory = useCallback(async () => {
+    const pc = pcRef.current;
+    const hostId = pcHostId;
+    if (!pc?.isOnline || !hostId) return;
+    const cur = readJson(kv, MEMORY_SYNC_KEY, {});
+    const same = cur.host === hostId;
+    const exchange = memorySyncExchangeRef.current;
+    const request = exchange.begin(pc, hostId);
+    if (!request) return;
+    try {
+      const changes = await localChanges(memoryRef.current, same ? cur.sent || 0 : 0);
+      if (
+        pcRef.current !== pc ||
+        !(await pc.signalConfirmed("memory.sync", {
+          request_id: request.id,
+          since: same ? cur.pc || 0 : 0,
+          ...changes,
+        }))
+      )
+        exchange.discard(request);
+    } catch {
+      exchange.discard(request); // retry next tick without advancing either cursor
+    }
+  }, [pcHostId, pcRef, memorySyncExchangeRef, memoryRef]);
+  const memorySynced = useCallback(
+    async (data) => {
+      const hostId = pcHostId;
+      const pc = pcRef.current;
+      if (!pc || !hostId || !data) return;
+      const cursor = memorySyncExchangeRef.current.acknowledge(pc, hostId, data);
+      if (!cursor) return;
+      const changed = await applyRemote(data, memoryRef.current, vertexSaJson);
+      if (pcRef.current !== pc) return;
+      writeJson(kv, MEMORY_SYNC_KEY, {
+        host: hostId,
+        ...cursor,
+      });
+      if (changed) {
+        await listMemory();
+        syncRoutineAlarms();
+      }
+    },
+    [pcHostId, listMemory, vertexSaJson, pcRef, memorySyncExchangeRef, memoryRef],
+  );
+  useEffect(() => {
+    syncMemoryRef.current = syncMemory;
+    memorySyncedRef.current = memorySynced;
+  }, [syncMemory, memorySynced, syncMemoryRef, memorySyncedRef]);
+  useEffect(() => {
+    const id = setInterval(() => void syncMemoryRef.current?.(), 60_000);
+    return () => clearInterval(id);
+  }, [syncMemoryRef]);
+
+  // The nightly memory digest (brain/memory/digest.ts): the first idle moment after
+  // 03:00 that JARVIS is open, one call on the active model; new facts reach the PC
+  // with the next memory sync.
+  useEffect(() => {
+    if (!secretsReady) return undefined;
+    let running = false;
+    const tick = async () => {
+      if (running || !digestDue() || document.visibilityState !== "visible") return;
+      if (busyRef.current || listeningRef.current) return;
+      const cfg = toBrainConfig(storedRef.current);
+      if (!configReady(cfg)) return;
+      running = true;
+      try {
+        const provider = makeProvider(cfg);
+        const complete = async (system, user) => {
+          try {
+            const r = await provider.chat(
+              [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+              [],
+            );
+            return r.text || "";
+          } catch {
+            return "";
+          }
+        };
+        const res = await runDigest(
+          memoryRef.current,
+          complete,
+          new Date(),
+          cfg.vertexServiceAccountJson,
+        );
+        if (res.added.length) {
+          await listMemory();
+          void syncMemoryRef.current?.();
+        }
+      } catch (err) {
+        console.error("[Digest] failed:", err);
+      } finally {
+        running = false;
+      }
+    };
+    const id = setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [secretsReady, listMemory, busyRef, listeningRef, storedRef, memoryRef, syncMemoryRef]);
+
+  const rememberFact = useCallback(
+    async (text) => {
+      const res = await memoryRef.current.remember(text, vertexSaJson);
+      if (!res.ok) pushWarning(res.summary);
+      await listMemory();
+    },
+    [listMemory, pushWarning, vertexSaJson, memoryRef],
+  );
+  const forgetMemory = useCallback(
+    async (kind, id) => {
+      let res = { ok: true };
+      if (kind === "fact") res = await memoryRef.current.deleteFact(id);
+      else if (kind === "playbook") {
+        const hit = listPlaybooks().find((p) => p.workflowId === id);
+        if (hit) res = removePlaybook(hit.name);
+      } else if (kind === "conversation") {
+        const turns = await memoryRef.current.loadRecent(id);
+        await memoryRef.current.deleteRecent(id);
+        await removeChatActivity(turns || []);
+        void refreshConversations();
+      }
+      if (!res.ok) pushWarning(res.summary);
+      await listMemory();
+    },
+    [listMemory, pushWarning, removeChatActivity, memoryRef, refreshConversations],
+  );
+
+  return { memory, listMemory, rememberFact, forgetMemory };
+}
