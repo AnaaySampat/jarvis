@@ -37,5 +37,12 @@ test("publishing chooses a trusted APK as the signing anchor and requires a veri
   assert.equal(result, url);
   assert.equal(signerDigest(`Signer #1 certificate SHA-256 digest: ${"a".repeat(64)}`), "a".repeat(64));
   assert.throws(() => signerDigest("Unsigned APK"));
+  const one = "b".repeat(64), other = "c".repeat(64);
+  const ranged = (d, min) => `Signer (minSdkVersion=${min}, maxSdkVersion=2147483647) certificate SHA-256 digest: ${d}`;
+  assert.equal(signerDigest(`Verifies\n${ranged(one, 24)}\n${ranged(one, 33)}`), one);
+  assert.equal(signerDigest(`Signer #1 certificate SHA-256 digest: ${one.toUpperCase()}\nSource Stamp Signer certificate SHA-256 digest: ${other}`), one);
+  assert.throws(() => signerDigest(`${ranged(one, 24)}\n${ranged(other, 33)}`), /exactly one/);
+  assert.throws(() => signerDigest(`Signer #1 certificate SHA-256 digest: ${one}\nSigner #2 certificate SHA-256 digest: ${other}`), /exactly one/);
+  assert.throws(() => signerDigest(`Source Stamp Signer certificate SHA-256 digest: ${one}`));
   await assert.rejects(verifyPublishedOrder({ versionCode: 2005007 }, async () => [{ tag_name: "v2.5.0", assets: [{ name: "update.apk", browser_download_url: "https://example.com/app.apk" }] }]), /Untrusted/);
 });
