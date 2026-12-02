@@ -200,10 +200,17 @@ furthest-down value (`openai::reasoning_effort`: Qwen 3 `"none"`, gpt-oss `"low"
 keep their own settings. Grounded web search (`tools/http.ts`) runs with thinking off, as
 the desktop does.
 
-The system prompt (`requests/systemPrompt.ts`) is ordered stable-first with the recalled
-facts last, so consecutive calls share one prefix for Gemini's and Groq's prompt caches.
-`turnContext.ts` still appends per-request notes to the same system message; moving them
-after the history is the next caching gain.
+A chat turn's messages are ordered from what never changes to what changes per request
+(`requests/turnContext.ts`): the system prompt carries nothing picked for the request (it
+changes with the day, a pairing or a saved routine), then the history, which only grows,
+then one system note with everything this request brought (recalled facts, the
+spoken-reply note, a pending setup request, task guidance, a matched skill, a task
+package), then the user's words. On Groq (`lateSystem`) the palette, prompt and history are
+one prefix its prompt cache reuses. Gemini has no system role inside `contents`, so its
+builder joins every system message into `systemInstruction` as before; sending the note as
+user text instead would let a request's own words (a WhatsApp sender's, say) pose as it.
+The other OpenAI-style presets fold the note into the leading system message
+(`leadingSystem`), since not every model's chat template accepts a late one.
 
 ### Pooled free providers
 

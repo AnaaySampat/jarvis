@@ -129,3 +129,24 @@ describe("GeminiProvider — a chat round's thinking cap", () => {
     expect(await generationConfig("gemini-3.6-flash", {})).toBeUndefined();
   });
 });
+
+describe("gemini buildRequest — a request's late system note", () => {
+  it("joins every system message into systemInstruction, never into the conversation", () => {
+    // turnContext puts a request's own note after the history; Gemini has no system role
+    // in contents, and a note sent as user text would read as the user's (or, for a
+    // WhatsApp request, a stranger's) words.
+    const req = buildRequest(
+      [
+        { role: "system", content: "PROMPT" },
+        { role: "user", content: "earlier" },
+        { role: "assistant", content: "reply" },
+        { role: "system", content: "NOTE" },
+        { role: "user", content: "now" },
+      ],
+      [],
+    );
+    expect(req.systemInstruction).toEqual({ parts: [{ text: "PROMPT\n\nNOTE" }] });
+    expect(req.contents.map((c) => c.role)).toEqual(["user", "model", "user"]);
+    expect(JSON.stringify(req.contents)).not.toContain("NOTE");
+  });
+});

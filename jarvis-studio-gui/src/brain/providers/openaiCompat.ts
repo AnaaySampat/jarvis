@@ -32,6 +32,11 @@ export interface CompatPreset {
    *  2026-11-29: Groq and OpenRouter "required", Mistral "any"; NVIDIA NIM documents
    *  none, so it stays on auto. */
   forceChoice?: "required" | "any";
+  /** Takes system messages after the conversation has begun, where turnContext puts a
+   *  request's own note so the palette, prompt and history stay a cacheable prefix.
+   *  Without it every system message is folded into the leading one, the only place every
+   *  model's chat template is sure to accept one. Groq: its prompt cache reuses the prefix. */
+  lateSystem?: boolean;
 }
 
 export const OPENAI_COMPAT = {
@@ -42,6 +47,7 @@ export const OPENAI_COMPAT = {
     maxTokensField: "max_completion_tokens",
     reasoningEffort: true,
     forceChoice: "required",
+    lateSystem: true,
   },
   openrouter: {
     label: "OpenRouter",
@@ -134,7 +140,7 @@ export class OpenAICompatProvider implements LLMProvider {
 
     const body = {
       model,
-      messages: toOpenAIMessages(messages),
+      messages: toOpenAIMessages(this.preset.lateSystem ? messages : leadingSystem(messages)),
       ...(tools.length
         ? {
             tools: toOpenAITools(tools),
@@ -246,6 +252,17 @@ function chatReasoningEffort(
     knobs,
   );
   return effort ? { reasoning_effort: effort } : {};
+}
+
+/** Every system message folded, in order, into one leading system message: for a preset
+ *  without `lateSystem`. Exported for tests. */
+export function leadingSystem(messages: ChatMessage[]): ChatMessage[] {
+  const system = messages.filter((m) => m.role === "system");
+  if (system.length < 2 && (system.length === 0 || messages[0]?.role === "system")) return messages;
+  return [
+    { role: "system", content: system.map((m) => m.content).join("\n\n") },
+    ...messages.filter((m) => m.role !== "system"),
+  ];
 }
 
 function toOpenAIMessages(messages: ChatMessage[]) {

@@ -34,6 +34,14 @@ const { createBrain } = await import("./index");
 const { PersistentStore } = await import("./memory/store");
 
 const cfg: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { groq: ["g1"] } };
+
+/** Everything a turn tells the model outside the conversation: every system message in
+ *  order, the text Gemini's systemInstruction gets (the request's own note included). */
+const systemText = (messages: Array<{ role: string; content: string }>) =>
+  messages
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n\n");
 const nativePlatform = { ...androidPlatform, toolAvailability: async () => ({}) };
 
 it("uses request-owned observers and keeps UI bindings and pending turns out of model history", async () => {
@@ -443,12 +451,12 @@ describe("skill prompt integration", () => {
       runTurn.mockClear();
       const brain = createBrain({ getConfig: () => cfg, memory: new PersistentStore() });
       await brain.ask("Draft a thank-you note");
-      const prompt = runTurn.mock.calls[0]![0][0]!.content;
+      const prompt = systemText(runTurn.mock.calls[0]![0]);
       expect(prompt).toContain("WRITING");
       expect(prompt).toContain("verified local guidance");
       runTurn.mockClear();
       await brain.askFromPc("set an alarm for 7am");
-      expect(runTurn.mock.calls[0]![0][0]!.content).not.toContain("verified local guidance");
+      expect(systemText(runTurn.mock.calls[0]![0])).not.toContain("verified local guidance");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -575,7 +583,7 @@ describe("askFromPc (a command the paired PC sent)", () => {
       expect(offered.has(never)).toBe(false);
     }
     expect([...offered].every((n) => deps!.onlyTools!.has(n))).toBe(true);
-    expect(messages[0]!.content).toMatch(/THIS REQUEST CAME FROM THE USER'S PC/);
+    expect(systemText(messages)).toMatch(/THIS REQUEST CAME FROM THE USER'S PC/);
     const [user] = (await memory.recentChatTurns()).slice(-2);
     expect(user).toMatchObject({ display: "💻 From your PC: set an alarm for 7am" });
   });
@@ -617,7 +625,7 @@ describe("askFromWhatsApp (a listed contact, answered on the phone)", () => {
     expect(deps!.onlyTools!.has("web_search")).toBe(true);
     expect(deps!.onlyTools!.has("set_alarm")).toBe(true);
     expect(deps!.onlyTools!.has("send_message")).toBe(false);
-    expect(messages[0]!.content).toMatch(/THIS REQUEST CAME ON WHATSAPP\nFrom "Asha"/);
+    expect(systemText(messages)).toMatch(/THIS REQUEST CAME ON WHATSAPP\nFrom "Asha"/);
     const [user] = (await memory.recentChatTurns()).slice(-2);
     expect(user).toMatchObject({ display: "💬 WhatsApp from Asha: what's the weather in Pune?" });
   });
@@ -721,8 +729,36 @@ describe("ask with a picked agent (agents.ts)", () => {
       userId: "u2",
       replyId: "r2",
     });
-    expect(runTurn.mock.calls[0]![0][0].content).toContain("SPOKEN REQUEST");
-    expect(runTurn.mock.calls[1]![0][0].content).not.toContain("SPOKEN REQUEST");
+    // In the request's own note, just before the user's words, not the shared prompt.
+    const spoken = runTurn.mock.calls[0]![0];
+    expect(spoken.at(-2)).toMatchObject({ role: "system" });
+    expect(spoken.at(-2)!.content).toContain("SPOKEN REQUEST");
+    expect(spoken[0]!.content).not.toContain("SPOKEN REQUEST");
+    expect(JSON.stringify(runTurn.mock.calls[1]![0])).not.toContain("SPOKEN REQUEST");
+  });
+
+  it("sends the same system prompt for different requests, and each request's note after the history", async () => {
+    const memory = new PersistentStore();
+    await memory.remember("Lives in Pune");
+    const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+    runTurn.mockClear();
+    await brain.ask("Where do I live?", undefined, undefined, "auto", {
+      userId: "u1",
+      replyId: "r1",
+      spoken: true,
+    });
+    await brain.ask("Tell me a joke", undefined, undefined, "auto", {
+      userId: "u2",
+      replyId: "r2",
+    });
+    const [first, second] = [runTurn.mock.calls[0]![0], runTurn.mock.calls[1]![0]];
+    // One shared prefix: the prompt carries nothing picked for either request.
+    expect(first[0]!.content).toBe(second[0]!.content);
+    expect(first[0]!.content).not.toContain("USER CONTEXT");
+    // The recalled fact and the spoken note travel in the first request's note.
+    expect(first.at(-1)).toMatchObject({ role: "user", content: "Where do I live?" });
+    expect(first.at(-2)!.content).toContain("Lives in Pune");
+    expect(first.at(-2)!.content).toContain("SPOKEN REQUEST");
   });
 
   it("keeps earlier replies when continuing with a different local agent after recreation", async () => {
@@ -863,7 +899,7 @@ describe("ask with a picked agent (agents.ts)", () => {
     await brain.ask("Research Europa Clipper", undefined, undefined, "research");
     expect(runTask).not.toHaveBeenCalled();
     const [messages, , dispatchDeps, , fullTools] = runTurn.mock.calls[0]!;
-    expect(messages[0]!.content).toMatch(/directly on this phone/);
+    expect(systemText(messages)).toMatch(/directly on this phone/);
     expect(dispatchDeps).toMatchObject({ informationOnly: true, maxToolRounds: 10 });
     expect(dispatchDeps!.onlyTools!.has("read_webpage")).toBe(true);
     expect(fullTools!.map((t) => t.name)).not.toContain("pc_task");
@@ -879,11 +915,11 @@ describe("ask with a picked agent (agents.ts)", () => {
     });
     await brain.ask("what's in my downloads", undefined, undefined, "files");
     const [messages, tools, deps] = runTurn.mock.calls[0]!;
-    expect(messages[0]!.content).toMatch(/AGENT: FILES/);
+    expect(systemText(messages)).toMatch(/AGENT: FILES/);
     expect(tools!.some((t) => t.name === "list_directory")).toBe(true);
     expect(deps!.onlyTools).toBeUndefined();
     await brain.ask("tell the research agent to compare budget phones");
-    expect(runTurn.mock.calls[1]![0][0]!.content).toMatch(/AGENT: RESEARCH/);
+    expect(systemText(runTurn.mock.calls[1]![0])).toMatch(/AGENT: RESEARCH/);
     expect(runTurn.mock.calls[1]![0].at(-1)).toMatchObject({ content: "compare budget phones" });
   });
 });

@@ -1,7 +1,16 @@
 /**
  * The request context a model turn is sent: the palette (whole and this turn's slice),
- * the system prompt with recalled facts, the recent conversation with its tool trace, a
- * continuation's receipts, an attached file's note, and the user's words last.
+ * the system prompt, the recent conversation with its tool trace, a continuation's
+ * receipts, an attached file's note, this request's note, and the user's words last.
+ *
+ * Ordered from what never changes to what changes per request. The system prompt is the
+ * same from call to call (it changes with the day, a pairing or a saved routine), and the
+ * history only grows, so a provider's prompt cache can reuse the palette, the prompt and
+ * the history; everything picked for this request (recalled facts, the spoken-reply note,
+ * a pending setup request, task guidance, a matched skill, a task package) is one system
+ * note just before the user's words. Providers that take only a leading system prompt
+ * fold it back in (Gemini's `systemInstruction`; `openaiCompat` for presets without
+ * `lateSystem`), so for them the text is what it always was.
  */
 
 import type { BrainConfig } from "../config";
@@ -15,7 +24,7 @@ import { skillPromptFor } from "../skillStore";
 import { conversationObjective, withToolTrace } from "../conversation";
 import { fileNote } from "../attachments";
 import type { ChatRequestContext } from "../index";
-import { buildSystemPrompt } from "./systemPrompt";
+import { buildSystemPrompt, userContext } from "./systemPrompt";
 import type { BrainContext, TurnScope } from "./context";
 
 /** Past turns sent with each chat request (storage keeps more). */
@@ -88,26 +97,29 @@ export async function buildTurnRequest(
     new Set([...groupsFor(objective), ...recentToolGroups(history), ...(scope?.groups ?? [])]),
   );
   const facts = await factsP;
+  const requestNote = (
+    (facts.length ? `\n\n${userContext(facts)}` : "") +
+    (request?.spoken && !config.conversationMode ? SPOKEN_REQUEST : "") +
+    (objective !== text
+      ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`
+      : "") +
+    taskGuidanceFor(objective) +
+    (scope ? "" : skillPromptFor(text)) +
+    (scope
+      ? `\n\n${scope.context}\nTASK PACKAGE\n${JSON.stringify({
+          objective,
+          responsibility: objective,
+          completion_condition:
+            "Complete the assigned responsibility and report any remaining or unverified work.",
+        })}`
+      : "")
+  ).trim();
   const messages: ChatMessage[] = [
     {
       role: "system",
       content:
-        buildSystemPrompt(config, facts, deps.remote != null, deps.tv != null, !!scope) +
-        (history.length ? CONVERSATION_CONTEXT : "") +
-        (request?.spoken && !config.conversationMode ? SPOKEN_REQUEST : "") +
-        (objective !== text
-          ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`
-          : "") +
-        taskGuidanceFor(objective) +
-        (scope ? "" : skillPromptFor(text)) +
-        (scope
-          ? `\n\n${scope.context}\nTASK PACKAGE\n${JSON.stringify({
-              objective,
-              responsibility: objective,
-              completion_condition:
-                "Complete the assigned responsibility and report any remaining or unverified work.",
-            })}`
-          : ""),
+        buildSystemPrompt(config, [], deps.remote != null, deps.tv != null, !!scope) +
+        (history.length ? CONVERSATION_CONTEXT : ""),
     },
     ...withToolTrace(history, tools),
     ...(scope?.resumeRun
@@ -129,6 +141,7 @@ export async function buildTurnRequest(
     // The file's own note, before the request: the last user message stays the user's
     // words, which is what the objective, the palette and every claim check read.
     ...(file ? [{ role: "system" as const, content: fileNote(file) }] : []),
+    ...(requestNote ? [{ role: "system" as const, content: requestNote }] : []),
     {
       role: "user",
       content: text,

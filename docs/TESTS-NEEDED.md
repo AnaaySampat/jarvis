@@ -12,6 +12,13 @@ after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
   message, a `phone_task` handoff, a reminder. No 400s from the thinking settings on Gemini 3.x Pro, 3.x Flash-Lite
   and 2.5 Pro (logcat or the per-request trail). A "compare X and Y in detail" request still thinks at full depth.
 - [ ] **Web search** answers faster and still cites its sources.
+- [ ] **Groq with the request note after the history.** A chat turn on Groq gpt-oss (and a Llama route) answers
+  without a 400, a spoken question still gets a short reply, and "Done" after a setup step still resumes the
+  pending request. OpenRouter and Mistral turns still work (their note is folded into the prompt).
+- [ ] **Groq token pacing.** Two quick tool rounds on Groq with two keys: the second round goes to the key with
+  tokens left instead of 429ing on the first (per-request trail under Tasks ▸ Tool performance).
+- [ ] **Qwen 3 on Groq.** A phone task and a greeting on `qwen/qwen3.8-27b`: no 400 for `reasoning_effort`
+  (it now gets "none"/"low", not "low" everywhere).
 - [ ] **Warm-up.** Ask something after two idle minutes, by voice and by typing: the first model call is quicker. During
   a failover (a 429 or 503 from the head), logcat shows the second host's handshake already done.
 - [ ] **Phone task.** From JARVIS coming back to the front to the spoken summary is about half a second shorter.

@@ -10,7 +10,7 @@ vi.mock("../tools/httpClient", () => ({
   },
 }));
 
-import { OpenAICompatProvider, wordsInsteadOfCall } from "./openaiCompat";
+import { OpenAICompatProvider, leadingSystem, wordsInsteadOfCall } from "./openaiCompat";
 import { isRetryable, ProviderError } from "../errorClass";
 import type { BrainConfig } from "../config";
 
@@ -160,5 +160,46 @@ describe("OpenAICompatProvider — reasoning effort", () => {
     expect((await wire("qwen/qwen3.8-27b")).reasoningEffort).toBe("none");
     expect((await wire("openai/gpt-oss-120b")).reasoningEffort).toBe("low");
     expect(await wire("llama-3.3-70b-versatile")).not.toHaveProperty("reasoningEffort");
+  });
+});
+
+describe("OpenAICompatProvider — a request's late system note", () => {
+  const convo = [
+    { role: "system" as const, content: "PROMPT" },
+    { role: "user" as const, content: "earlier" },
+    { role: "assistant" as const, content: "reply" },
+    { role: "system" as const, content: "NOTE" },
+    { role: "user" as const, content: "now" },
+  ];
+  const sentRoles = async (id: "groq" | "openrouter") => {
+    body = { choices: [{ message: { role: "assistant", content: "ok" } }] };
+    status = 200;
+    const keyed = { keys: { [id]: ["k"] } } as unknown as BrainConfig;
+    await new OpenAICompatProvider(keyed, id).chat(convo, [], { model: "m" });
+    return (sent.messages as Array<{ role: string; content: string }>).map(
+      (m) => `${m.role}:${m.content}`,
+    );
+  };
+
+  it("stays after the history on Groq, so the prompt and history are one cached prefix", async () => {
+    expect(await sentRoles("groq")).toEqual([
+      "system:PROMPT",
+      "user:earlier",
+      "assistant:reply",
+      "system:NOTE",
+      "user:now",
+    ]);
+  });
+
+  it("is folded into the leading prompt where a late system message may be refused", async () => {
+    expect(await sentRoles("openrouter")).toEqual([
+      "system:PROMPT\n\nNOTE",
+      "user:earlier",
+      "assistant:reply",
+      "user:now",
+    ]);
+    // Nothing to fold: the same array back.
+    const plain = [convo[0]!, convo[4]!];
+    expect(leadingSystem(plain)).toBe(plain);
   });
 });
