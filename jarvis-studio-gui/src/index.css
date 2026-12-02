@@ -3234,3 +3234,66 @@ button { -webkit-tap-highlight-color: transparent; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Settings sub-pages: sliders, checkboxes, key rows, empty states ────────── */
+.sp input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.sp input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+.sp input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+.sp input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface-1);
+  box-shadow: var(--glow-sm);
+}
+.sp input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface-1);
+  box-shadow: var(--glow-sm);
+}
+.sp input[type="range"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sp input[type="checkbox"]:not(.sp-switch),
+.memx input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.sp-field > .sp-label {
+  letter-spacing: 0.005em;
+}
+.sp-well > .sp-field:hover {
+  background: rgba(255, 255, 255, 0.012);
+}
+.sp-btn--quiet:hover:not(:disabled) {
+  border-color: var(--line-accent);
+}
+.key-remove {
+  border-radius: var(--radius-md);
+  min-height: 36px;
+}
+.key-remove:hover,
+.key-remove:focus-visible {
+  background: rgba(255, 84, 104, 0.1);
+}
