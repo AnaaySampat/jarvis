@@ -1104,6 +1104,7 @@ export function ChatOverlay({
   status,
   messages = [],
   onSend,
+  onWarm,
   onStop,
   onUpload,
   runAction,
@@ -1393,6 +1394,7 @@ export function ChatOverlay({
               className="sp-input cv-input"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onFocus={onWarm}
               onKeyDown={(e) => {
                 // Enter sends; Shift+Enter (or a composing IME) keeps typing.
                 if (e.key !== "Enter" || e.shiftKey || e.nativeEvent?.isComposing) return;

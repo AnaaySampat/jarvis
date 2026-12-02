@@ -190,6 +190,7 @@ export function Composer({
   wakeOn,
   placeholder,
   onSend,
+  onWarm,
   onListen,
   onStop,
   more,
@@ -265,6 +266,7 @@ export function Composer({
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onFocus={onWarm}
           placeholder={hint}
           aria-label="Ask JARVIS"
           enterKeyHint="send"

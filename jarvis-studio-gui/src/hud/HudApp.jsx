@@ -89,7 +89,7 @@ function HeroClock() {
 }
 
 /* The ask box: a message goes straight to JARVIS and the reply appears above it. */
-function AskBar({ onSend, onListen, status, placeholder }) {
+function AskBar({ onSend, onWarm, onListen, status, placeholder }) {
   const [text, setText] = useState("");
   const submit = (e) => {
     e.preventDefault();
@@ -103,6 +103,7 @@ function AskBar({ onSend, onListen, status, placeholder }) {
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onFocus={onWarm}
         placeholder={placeholder}
         aria-label="Ask JARVIS"
         enterKeyHint="send"
@@ -171,6 +172,7 @@ export function JarvisHUD({
   onForget,
   // handlers
   onSend,
+  onWarm,
   onStop,
   onOpenTasks,
   onStopTask,
@@ -483,6 +485,7 @@ export function JarvisHUD({
               {agentRow}
               <AskBar
                 onSend={ask}
+                onWarm={onWarm}
                 onListen={onListen}
                 status={status}
                 placeholder={agentPlaceholder || "Ask JARVIS anything…"}
@@ -520,6 +523,7 @@ export function JarvisHUD({
           wakeOn={sysInfo?.wake_word !== false}
           placeholder={agentPlaceholder}
           onSend={ask}
+          onWarm={onWarm}
           onListen={onListen}
           onStop={onStop}
           more={{
@@ -591,6 +595,7 @@ export function JarvisHUD({
         status={status}
         messages={messages}
         onSend={onSend}
+        onWarm={onWarm}
         onStop={onStop}
         onReset={onReset}
         onUpload={onUpload}

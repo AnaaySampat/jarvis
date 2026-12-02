@@ -29,7 +29,7 @@
  * interrupted runs.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrain } from "../brain";
 import { createStore } from "../brain/memory/store";
 import { MemorySyncExchange } from "../brain/memory/sync";
@@ -51,6 +51,7 @@ import { useMemorySync } from "./brain/useMemorySync";
 import { useSpeech, useVoice } from "./brain/useVoice";
 import { useDevicePanels } from "./brain/useDevicePanels";
 import { useModels } from "./brain/useModels";
+import { preconnect } from "../brain/providers/preconnect";
 
 export { loadPcConfigFromStore, sanitizePcConfig, sanitizeTvConfig } from "./brain/storage";
 
@@ -229,6 +230,16 @@ export function useBrain() {
     removeChatActivity,
     refreshConversations: convo.refreshConversations,
   });
+  // A request is on its way (the mic opened, a text box was focused): open the model
+  // hosts' connections now, so the first call doesn't start with DNS, TCP and TLS. Keyless
+  // and quota-free (providers/preconnect.ts); a no-op off the device or within 45 s.
+  const warmUp = useCallback(() => {
+    try {
+      preconnect(toBrainConfig(storedRef.current));
+    } catch {
+      /* only a head start: the request opens its own connection anyway */
+    }
+  }, [storedRef]);
   const voice = useVoice({
     stored,
     setStored,
@@ -241,6 +252,7 @@ export function useBrain() {
     voiceMarksRef,
     sendMessage,
     pushWarning,
+    warmUp,
   });
   const panels = useDevicePanels({ stored, setStored, pushWarning });
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
@@ -369,6 +381,7 @@ export function useBrain() {
     rerankModels,
     repairSetup,
     sendMessage,
+    warmUp,
     sendCommand: chat.sendCommand,
     setPcCommandMode: chat.setPcCommandMode,
     activeAgent: chat.activeAgent,

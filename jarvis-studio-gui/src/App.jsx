@@ -201,6 +201,7 @@ export default function App() {
     resumeWorkflowTask,
     assistCompact,
     leaveAssist,
+    warmUp,
   } = useAssistant();
 
   // Opened by the assistant gesture: a sheet over the app the user was in (AssistSheet).
@@ -1106,6 +1107,7 @@ export default function App() {
             onRemember={rememberFact}
             onForget={forgetMemory}
             onSend={sendMessage}
+            onWarm={warmUp}
             onStop={() => {
               // A phone task can run with the chat idle: the home's Stop shows for it too.
               if (IS_MOBILE && (status === "thinking" || status === "working" || anyTaskActive))

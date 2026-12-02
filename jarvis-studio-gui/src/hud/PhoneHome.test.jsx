@@ -23,6 +23,19 @@ it("says the weather as a sentence that reads right for every kind of condition"
   expect(weatherLine(undefined)).toBe("");
 });
 
+// Focusing the box means a request is coming: the brain opens the model's connection then.
+it("asks the brain to warm up when the ask box is focused", async () => {
+  const onWarm = vi.fn();
+  let view;
+  await act(async () => {
+    view = create(
+      <Composer Core={FakeOrb} status="idle" onSend={vi.fn()} onListen={vi.fn()} onWarm={onWarm} />,
+    );
+  });
+  await act(async () => view.root.findByProps({ "aria-label": "Ask JARVIS" }).props.onFocus());
+  expect(onWarm).toHaveBeenCalledOnce();
+});
+
 // The bar's one button replaced the orb, the ask-bar mic and the tab-bar mic.
 it("talks with the orb, sends what's typed, and stops while busy", async () => {
   const fns = { onSend: vi.fn(), onListen: vi.fn(), onStop: vi.fn() };

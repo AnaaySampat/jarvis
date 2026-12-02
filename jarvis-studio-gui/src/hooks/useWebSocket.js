@@ -724,6 +724,7 @@ export function useWebSocket() {
     refreshModels,
     repairSetup,
     sendMessage,
+    warmUp: () => {}, // useBrain opens model connections early; the sidecar has its own
     sendCommand,
     triggerListen,
     stopSpeech,

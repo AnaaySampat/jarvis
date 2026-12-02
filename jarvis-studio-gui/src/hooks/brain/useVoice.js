@@ -69,6 +69,7 @@ export function useVoice({
   voiceMarksRef,
   sendMessage,
   pushWarning,
+  warmUp,
 }) {
   const micRef = useRef(null); // MicRecorder (push-to-talk)
   const listenGenerationRef = useRef(0);
@@ -100,6 +101,8 @@ export function useVoice({
         }
         listeningRef.current = true;
         setStatus("listening");
+        // The user talks for a few seconds: time enough to open the model's connection.
+        warmUp?.();
         if (autoSend)
           micRef.current.onSpeechEnd(() => void finishListenRef.current?.({ auto: true }));
         // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
@@ -130,6 +133,7 @@ export function useVoice({
       listeningRef,
       listenStartingRef,
       setStatus,
+      warmUp,
     ],
   );
 
