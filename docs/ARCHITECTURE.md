@@ -950,8 +950,10 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
   Batch per-item work into one call.
 
-**What moved.** `policy`, `tools`, `memory`, `schedule`, `info`, `routing` and `language`
-are ported; `content` and `providers` in part. Provider request bodies and reply parsing
+**What moved.** `policy`, `tools`, `memory`, `schedule`, `info`, `routing` (including the
+route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs`, with the
+facades caching the answer per ranking and config so a normal turn makes no core call for
+them) and `language` are ported; `content` and `providers` in part. Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map

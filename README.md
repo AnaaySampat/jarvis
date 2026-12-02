@@ -215,9 +215,14 @@ and `providers` (decisions only); `remote/pc.ts` split into `remote/pc/`;
 `tools/dispatch.ts` into `tools/handlers/` and `tools/registry.ts` into
 `tools/declarations/` (the advertised palette was dumped for 12 configurations and is
 byte-identical); `hooks/useBrain.js` split into `hooks/brain/*` (a ~400-line composition;
-checked render-by-render against the original over 66 API calls); the `read_webpage`
-private-host fix (docs/SECURITY.md); docs. Last full run (2026-12-01): 1,142 Vitest tests,
-246 Rust tests, both clippy passes, typecheck, lint, the web build and the contract
+checked render-by-render against the original over 66 API calls); `loop.ts` `runTurnSteps`
+and `index.ts` `createBrain` split into turn phases (`src/brain/turn/`,
+`src/brain/requests/`); the route ladder, ranking and `fastFirst` ported to `routing`
+(`rank.rs`, `ladder.rs`; parity-checked on thousands of random configs and rankings, and
+a turn's ladder is now faster than the TS was); HTTP connection reuse for every model and
+tool request (`src-tauri/vendor/tauri-plugin-http`, ARCHITECTURE §2); the `read_webpage`
+private-host fix (docs/SECURITY.md); docs. Last full run (2026-12-02): 1,143 Vitest tests,
+256 Rust tests, both clippy passes, typecheck, lint, the web build and the contract
 fixtures all green. The web bundle was booted in Chromium (dev server and production
 build: the `.wasm` loads, the app renders, no errors), and a chat message typed into the
 production build gets the no-key reply.
@@ -259,9 +264,13 @@ the finished version). Open points they left:
 - `content`: a title cut mid-surrogate-pair ends in U+FFFD instead of half a character, and
   a lone surrogate in any string becomes U+FFFD crossing the bridge (also `shellQuote`'s
   input; the output is still one safely quoted word).
-- `modelRanker.compute` still costs ~4 ms on 300 listed models (vs ~1 ms in TS): the
+- `modelRanker.compute` takes ~2.8 ms on 300 listed models (the old TS took ~1 ms): the
   `regex` crate is built without its perf engines to keep the `.wasm` small (enabling them
   bought ~25% for +300 KB). It runs only when a provider's listing changes, not per turn.
+- The model-id tables `routes.ts` used (`GOOGLE_FAST`, `GOOGLE_SMART`, …) now live in
+  `core/src/routing/ladder.rs`: update them there.
+- The connection-pool patch is unverified on a device (no APK could be built here); its
+  check is in `docs/TESTS-NEEDED.md`.
 - The `.wasm` is ~1.45 MB (ARCHITECTURE §10 said ~0.6 MB before the later domains).
 
 ### Still to do, in order
