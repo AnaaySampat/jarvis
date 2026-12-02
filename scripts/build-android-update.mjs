@@ -38,11 +38,12 @@ export async function verifyPublishedOrder(manifest, getJson) {
 }
 
 export function signerDigest(output) {
-  // apksigner names the app's signer "Signer #1", or, when the APK carries a signer block
-  // per SDK range, "Signer (minSdkVersion=…, maxSdkVersion=…)" once per range. A Source
-  // Stamp signer is not the app's key. Exactly one distinct certificate must sign the app.
+  // apksigner names the app's signer "Signer #1", "V2 Signer:" / "V3 Signer:" (by scheme),
+  // or, when the APK carries a signer block per SDK range, "Signer (minSdkVersion=…,
+  // maxSdkVersion=…)" once per range. A Source Stamp signer is not the app's key. Exactly
+  // one distinct certificate must sign the app.
   const digests = new Set(
-    [...output.matchAll(/^Signer\b[^\n]*?certificate SHA-256 digest: ([a-f0-9]{64})\s*$/gim)].map((m) =>
+    [...output.matchAll(/^(?:V\d+(?:\.\d+)? )?Signer\b[^\n]*?certificate SHA-256 digest: ([a-f0-9]{64})\s*$/gim)].map((m) =>
       m[1].toLowerCase(),
     ),
   );

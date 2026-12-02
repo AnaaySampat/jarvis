@@ -44,5 +44,14 @@ test("publishing chooses a trusted APK as the signing anchor and requires a veri
   assert.throws(() => signerDigest(`${ranged(one, 24)}\n${ranged(other, 33)}`), /exactly one/);
   assert.throws(() => signerDigest(`Signer #1 certificate SHA-256 digest: ${one}\nSigner #2 certificate SHA-256 digest: ${other}`), /exactly one/);
   assert.throws(() => signerDigest(`Source Stamp Signer certificate SHA-256 digest: ${one}`));
+  // What the release runner's apksigner printed on 2026-12-02.
+  const printed = [
+    "V2 Signer: certificate DN: C=US, O=Android, CN=Android Debug",
+    `V2 Signer: certificate SHA-256 digest: ${one}`,
+    "V2 Signer: certificate SHA-1 digest: 819b32178e4584dcecff5b09e3c3417e702f9805",
+    `V3 Signer: certificate SHA-256 digest: ${one}`,
+  ].join("\n");
+  assert.equal(signerDigest(printed), one);
+  assert.throws(() => signerDigest(`V2 Signer: certificate SHA-256 digest: ${one}\nV3 Signer: certificate SHA-256 digest: ${other}`), /exactly one/);
   await assert.rejects(verifyPublishedOrder({ versionCode: 2005007 }, async () => [{ tag_name: "v2.5.0", assets: [{ name: "update.apk", browser_download_url: "https://example.com/app.apk" }] }]), /Untrusted/);
 });
