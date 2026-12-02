@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **2.5.6-rc.3** (Android build 2005008, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **2.5.6-rc.4** (Android build 2005009, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08). History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
