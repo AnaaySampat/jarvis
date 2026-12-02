@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { settleOrStop } from "./shared";
+import { coalesced, settleOrStop } from "./shared";
 
 describe("settleOrStop (the chat's STOP)", () => {
   it("passes the turn's answer through when nobody pressed STOP", async () => {
@@ -35,5 +35,31 @@ describe("settleOrStop (the chat's STOP)", () => {
   it("passes a failure through", async () => {
     const stop = new AbortController();
     await expect(settleOrStop(Promise.reject(new Error("x")), stop.signal)).rejects.toThrow("x");
+  });
+});
+
+describe("coalesced (the Tasks sheet's journal listener)", () => {
+  it("runs once after a burst of requests, not inside any of them", async () => {
+    const fn = vi.fn();
+    const run = coalesced(fn);
+    run();
+    run();
+    run();
+    expect(fn).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(fn).toHaveBeenCalledTimes(1);
+    run();
+    await Promise.resolve();
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a pending run once cancelled", async () => {
+    const fn = vi.fn();
+    const run = coalesced(fn);
+    run();
+    run.cancel();
+    run();
+    await Promise.resolve();
+    expect(fn).not.toHaveBeenCalled();
   });
 });

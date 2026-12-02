@@ -119,24 +119,29 @@ export function useChatTurns({
       // A stopped turn is not read out: STOP means quiet.
       const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
       try {
-        // The request's own journal run carries its model/tool/review split.
-        const run = new WorkflowJournal()
-          .list()
-          .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
-          .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
-        const line = timingLine(
-          { ...voice, text: t, sentAt, answeredAt, speakingAt: speaks ? Date.now() : undefined },
-          run?.metrics,
-        );
-        setTurnTimings((prev) => [...prev, line].slice(-8));
-      } catch {
-        /* Timing is diagnostics only. */
-      }
-      try {
+        // Speech first: the timing line reads the whole journal, and the answer shouldn't
+        // wait on diagnostics.
+        const speakingAt = speaks ? Date.now() : undefined;
+        let speech;
         if (speaks) {
           setStatus("speaking");
-          await webSpeechTTS.speak(spoken);
+          speech = webSpeechTTS.speak(spoken);
         }
+        try {
+          // The request's own journal run carries its model/tool/review split.
+          const run = new WorkflowJournal()
+            .list()
+            .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
+            .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
+          const line = timingLine(
+            { ...voice, text: t, sentAt, answeredAt, speakingAt },
+            run?.metrics,
+          );
+          setTurnTimings((prev) => [...prev, line].slice(-8));
+        } catch {
+          /* Timing is diagnostics only. */
+        }
+        await speech;
       } finally {
         busyRef.current = false;
         setStatus("idle");

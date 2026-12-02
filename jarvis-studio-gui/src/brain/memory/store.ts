@@ -224,17 +224,31 @@ export class PersistentStore implements MemoryStore {
       }
       markFactGone([factKey(t)], 0); // known again: no longer forgotten
 
-      // Also generate embedding for semantic search if we have Vertex credentials
-      if (saJson) {
-        await withVectorStore(
-          async (m) =>
-            m.addVectorRecord(String(Date.now()), t, await m.generateEmbedding(t, saJson)),
-          (e) => console.error("Vector embedding failed, but fact was saved:", e),
-        );
-      }
+      // Also index it for semantic search when there's a Vertex credential. Not waited
+      // for: the fact is saved, and the embedding is a network round trip the reply
+      // shouldn't sit behind.
+      if (saJson) this.embedLater(t, saJson);
     }
     return { ok: true, summary: "Got it — I'll remember that." };
   }
+
+  /** Embed a saved fact for semantic search, after the current work: one at a time (a PC
+   *  sync can bring many), and only if it is still a fact by then, so a forget that lands
+   *  while the request is out can't bring it back through semantic recall. */
+  private embedLater(text: string, saJson: string): void {
+    this.embedding = this.embedding.then(() =>
+      withVectorStore(
+        async (m) => {
+          const vector = await m.generateEmbedding(text, saJson);
+          if (readJson<string[]>(this.kv, FACTS_KEY, []).includes(text))
+            m.addVectorRecord(String(Date.now()), text, vector);
+        },
+        (e) => console.error("Vector embedding failed, but fact was saved:", e),
+      ),
+    );
+  }
+  /** Background embeddings, in order (withVectorStore never rejects). */
+  private embedding: Promise<unknown> = Promise.resolve();
 
   async forget(text: string): Promise<ToolResult> {
     const t = text.trim().toLowerCase();
@@ -295,7 +309,10 @@ export class PersistentStore implements MemoryStore {
     if (!saJson) return keywordRank(query, allFacts);
 
     const top = await withVectorStore(
-      async (m) => m.searchTopK(await m.generateEmbedding(query, saJson), 3),
+      // Nothing embedded yet (facts from before the credential, or synced from the PC):
+      // the embedding round trip could only come back empty and fall back to keywords.
+      async (m) =>
+        m.loadVectors().length ? m.searchTopK(await m.generateEmbedding(query, saJson), 3) : [],
       (e) => console.error("Semantic search failed, falling back to keyword rank:", e),
     );
     if (top && top.length > 0) return top.map((r) => r.text);

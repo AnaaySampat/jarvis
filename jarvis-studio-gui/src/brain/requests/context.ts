@@ -10,6 +10,7 @@ import type { ToolResult } from "../types";
 import type { ResultStatus } from "../results";
 import { WorkflowJournal, type Workflow } from "../workflow";
 import { WorkflowRecovery } from "../recovery";
+import { LocationService } from "../tools/location";
 import type { BrainOptions, ChatRequestContext } from "../index";
 
 /** Shapes one turn: limits it (askFromPc) or focuses it (a picked agent, agents.ts). */
@@ -53,8 +54,38 @@ export interface BrainContext {
   platform: Platform;
   journal: WorkflowJournal;
   recovery: WorkflowRecovery;
+  /** Where the user is, for a request with this pinned place (config.pinnedLocation). */
+  location: (pinned: string | undefined) => LocationService;
   /** requests/turn.ts `turn`, bound to this brain (a consultation runs one). */
   turn: TurnFn;
+}
+
+/** How long one location fix serves later requests. Without a pin it is an IP lookup that
+ *  should follow the phone when it travels; the home panel refreshes on a similar clock. */
+export const LOCATION_REUSE_MS = 10 * 60_000;
+
+/**
+ * One LocationService across requests, so the fix it caches (a pinned place's geocode, or
+ * the GPS-then-IP lookup) is looked up once, not before every weather, places or web
+ * search call: it used to be a new service, and so a new lookup, per request. A new one
+ * after LOCATION_REUSE_MS, when the configured pin changes, or when set_my_location
+ * changed the pin on it: that pin lasts for its own request only, as it always has.
+ */
+export function locationSource(
+  now: () => number = Date.now,
+): (pinned: string | undefined) => LocationService {
+  let held: { service: LocationService; pin: string | null; at: number } | undefined;
+  return (pinned) => {
+    const pin = (pinned ?? "").trim() || null;
+    if (
+      !held ||
+      held.pin !== pin ||
+      held.service.pinnedPlace !== pin ||
+      now() - held.at > LOCATION_REUSE_MS
+    )
+      held = { service: new LocationService(pinned), pin, at: now() };
+    return held.service;
+  };
 }
 
 /** The brain's stores, and a notice for every task an interrupted run left suspended. */
@@ -75,5 +106,5 @@ export function openBrain(opts: BrainOptions): Omit<BrainContext, "turn"> {
       "Workflow recovery could not read storage. Check saved tasks before running actions.",
     );
   }
-  return { opts, getConfig, memory, platform, journal, recovery };
+  return { opts, getConfig, memory, platform, journal, recovery, location: locationSource() };
 }

@@ -21,6 +21,28 @@ export const openA11ySettings: Handler = (_spec, deps) => deps.platform.openAcce
 /** How often the brain polls the native operator. Only matters while this WebView is
  *  awake — the task itself runs natively either way. */
 const OPERATOR_POLL_MS = 500;
+/**
+ * Wait one poll interval, or less: native publishes a task's result and then brings JARVIS
+ * forward (NativeOperator.kt), so this WebView becoming visible is the cue to look at once.
+ * Until then a hidden page's timers are throttled, and the answer came about half a second
+ * after foregrounding (measured 2026-09-23). Only a hint: the poll below is still what
+ * reads the result (rule 4), and a wake with nothing new just polls one step early.
+ */
+function pollPause(ms: number): Promise<void> {
+  const doc = typeof document === "undefined" ? undefined : document;
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      doc?.removeEventListener("visibilitychange", onVisible);
+      resolve();
+    };
+    const onVisible = () => {
+      if (doc?.visibilityState === "visible") done();
+    };
+    const timer = setTimeout(done, ms);
+    doc?.addEventListener("visibilitychange", onVisible);
+  });
+}
 /** Consecutive failed status reads before giving up on a task we can't see. */
 const OPERATOR_POLL_FAILURES = 20;
 /** Journal deadline: the operator's hard wall-clock ceiling plus headroom. The
@@ -188,7 +210,7 @@ export async function runPhone(
   let misses = 0;
   let stopSent = false;
   for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, OPERATOR_POLL_MS));
+    await pollPause(OPERATOR_POLL_MS);
     if (!stopSent && deps.shouldStopPhoneTask?.()) {
       stopSent = true; // the native loop checks the journal before every action
       await phone.cancelTask?.(taskId).catch(() => undefined);

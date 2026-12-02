@@ -39,3 +39,24 @@ export function settleOrStop(work, signal, graceMs = STOP_GRACE_MS) {
     );
   });
 }
+
+/** `fn`, run once after the current synchronous step however many times it is asked for in
+ *  it. A turn saves its workflow just before each tool runs; the Tasks sheet re-reading the
+ *  whole journal inside that save held the tool back, and a burst of saves read it each
+ *  time. `cancel` drops a pending run (an unmounted listener). */
+export function coalesced(fn) {
+  let queued = false;
+  let cancelled = false;
+  const run = () => {
+    if (queued || cancelled) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (!cancelled) fn();
+    });
+  };
+  run.cancel = () => {
+    cancelled = true;
+  };
+  return run;
+}

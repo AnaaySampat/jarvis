@@ -6,7 +6,6 @@
 
 import type { BrainConfig } from "../config";
 import type { DispatchDeps } from "../tools/dispatch";
-import { LocationService } from "../tools/location";
 import { agentById, agentMessage, routeFor } from "../agents";
 import { reviewCompletion } from "../completion";
 import type { ChatRequestContext } from "../index";
@@ -93,7 +92,7 @@ export function makeDeps(
     platform,
     memory,
     config,
-    location: new LocationService(config.pinnedLocation),
+    location: ctx.location(config.pinnedLocation),
     remote: opts.remote ?? null,
     tv: opts.tv ?? null,
     onAgentEvent: opts.onAgentEvent,

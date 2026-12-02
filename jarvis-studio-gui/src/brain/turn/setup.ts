@@ -26,15 +26,17 @@ export function beginWorkflow(
 ): { journal: WorkflowJournal; objective: string; run: Workflow } {
   const journal = deps.journal ?? new WorkflowJournal();
   const objective = deps.resumeRun?.objective ?? conversationObjective(messages);
-  const run = deps.resumeRun ?? journal.begin(objective);
-  if (deps.resumeRun && (!run.scope || run.state !== "running" || !journal.isLive(run.id)))
-    throw new Error("Continuation must claim a checked workflow first.");
-  // The caller has already included the previous verdict in continuation context.
-  if (deps.resumeRun) run.completion = undefined;
-  run.scope ??= {
+  const scope = {
     onlyTools: deps.onlyTools ? [...deps.onlyTools] : null,
     informationOnly: !!deps.informationOnly,
   };
+  // A new run is saved once, with its scope (it used to be saved twice back to back).
+  if (!deps.resumeRun) return { journal, objective, run: journal.begin(objective, scope) };
+  const run = deps.resumeRun;
+  if (!run.scope || run.state !== "running" || !journal.isLive(run.id))
+    throw new Error("Continuation must claim a checked workflow first.");
+  // The caller has already included the previous verdict in continuation context.
+  run.completion = undefined;
   journal.save(run);
   return { journal, objective, run };
 }

@@ -9,6 +9,7 @@ import { androidPlatform } from "../../brain/platform";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../brain/tools/httpClient";
 import { workflowTask } from "../workflowTasks";
+import { coalesced } from "./shared";
 import {
   ACTIVE_TASK_STATES,
   TERMINAL_TASK_STATES,
@@ -53,9 +54,15 @@ export function useTaskCenter() {
         ]);
       }
     };
-    const unsubscribe = subscribeWorkflows(refresh);
+    // Once per burst of saves, after the save that asked: a turn saves just before each
+    // tool runs, and the read here (the whole journal) used to hold the tool back.
+    const refreshSoon = coalesced(refresh);
+    const unsubscribe = subscribeWorkflows(refreshSoon);
     refresh();
-    return unsubscribe;
+    return () => {
+      refreshSoon.cancel();
+      unsubscribe();
+    };
   }, []);
   const visibleWorkflowTasks = workflowTasks.filter(
     (task) =>
