@@ -40,13 +40,18 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
 | `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
-| `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts` | `routing/` |
+| `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
 | `artifacts.ts` (writer prompt, reply clean-up, receipts, file names, the viewer's error bar), `attachments.ts` (`fileKind`, `fileNote`), `remote/tv.ts` (`shellQuote`, saved addresses, MACs, picking an installed package) | `content/` |
 | `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig`, `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
 
-Still TypeScript and the next candidates: `routes.ts` and `modelRanker.ts`'s ranking
-(`compute` already gets its catalog facts in one batched call).
+The route ladder runs every turn, so its facades cache: `ladder` keeps the core's order
+per ranking (a counter bumped on every save) and per question (tier, tools, which
+providers `allowed` admits), and `routesFor` keeps the plan per config and turn class.
+A turn's quota reads, remaps, dead pooled models and the chain's de-duplication stay in
+`routes.ts`; `compute`'s best-first sort stays TS (its tie-break is `localeCompare`), as
+do `parseEstimates`' `JSON.parse` and its `String()`/`Number()` coercions, and
+`fastFirst`'s which-routes-were-slow (it skips the core when none was).
 Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
 megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
 ICU ordering), the provider request bodies and reply parsing (a body is the whole palette

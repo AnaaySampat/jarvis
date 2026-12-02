@@ -266,8 +266,13 @@ the finished version). Open points they left:
 
 ### Still to do, in order
 
-1. Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
-   `ask.ts`'s `fastFirst` ordering.
+1. ~~Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
+   `ask.ts`'s `fastFirst` ordering.~~ Done on `wip/rust-ranking` (`routing/rank.rs`,
+   `routing/ladder.rs`; brain README has what stayed TS). With the facades' caches a turn's
+   `fastFirst(routesFor(…))` measured faster than before (Gemini + 2 Groq keys: 22 vs 26 µs
+   at 60 ranked models, 64 vs 110 µs at 300); the first turn after a ranking change pays
+   one uncached ladder call (~130 µs at 300). `compute` on 300 listed models: ~2.8 ms (was
+   ~3.3 ms through the batched catalog calls).
 2. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
    into turn phases, and `remote/tv.ts`'s `Tv` class (~520 lines).
 3. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS

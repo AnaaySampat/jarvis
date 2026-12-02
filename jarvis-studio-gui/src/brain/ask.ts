@@ -30,6 +30,7 @@ import { recordRemap } from "./modelRemap";
 import { markModelDead } from "./providers/catalog";
 import { EXTRA_PROVIDERS, isCompatProvider } from "./providers/openaiCompat";
 import { markNoTools } from "./modelRanker";
+import { coreCall } from "./core";
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
 export class ExhaustedError extends Error {
@@ -469,9 +470,13 @@ function slowLately(route: quota.Route, now: number): boolean {
   return !!e && now - e.at < LATENCY_MEMORY_MS && e.ms > SLOW_ROUTE_MS;
 }
 
-/** The ladder with routes that were slow lately moved behind the rest (stable otherwise). */
+/** The ladder with routes that were slow lately moved behind the rest (stable otherwise).
+ *  Which routes were slow is read here; the order is `routing/ladder.rs` `fast_first`. */
 export function fastFirst<T extends quota.Route>(routes: T[], now = Date.now()): T[] {
-  return [...routes].sort((a, b) => Number(slowLately(a, now)) - Number(slowLately(b, now)));
+  const slow = routes.map((r) => slowLately(r, now));
+  // The usual turn: nothing slow lately, nothing to reorder, no core call.
+  if (!slow.includes(true)) return [...routes];
+  return coreCall<number[]>("routing.fast_first", slow).map((i) => routes[i]!);
 }
 
 export function resetLatency(): void {

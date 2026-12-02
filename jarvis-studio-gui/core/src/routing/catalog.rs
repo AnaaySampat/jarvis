@@ -212,7 +212,23 @@ pub fn lookup(model: &str) -> Option<CatalogHit> {
 
 /// Tier for a model the table doesn't know: small/fast by name, else by score.
 pub fn tier_for(model: &str, score: f64) -> RankTier {
-    if js::test(SPEED, "", &normalize(model)) {
+    tier_by(is_speedy(model), score)
+}
+
+/// Conservative score for an unknown model with no LLM estimate: below every
+/// tracked current model of its class, so it is only a late fallback.
+pub fn guess_score(model: &str) -> i32 {
+    guess_by(is_speedy(model))
+}
+
+/// A small/fast model by name (a speed word as a whole token of the normalized id).
+pub fn is_speedy(model: &str) -> bool {
+    js::test(SPEED, "", &normalize(model))
+}
+
+/// [`tier_for`] given [`is_speedy`]'s answer.
+pub fn tier_by(speedy: bool, score: f64) -> RankTier {
+    if speedy {
         RankTier::Fast
     } else if score >= FLAGSHIP_MIN {
         RankTier::Flagship
@@ -221,10 +237,9 @@ pub fn tier_for(model: &str, score: f64) -> RankTier {
     }
 }
 
-/// Conservative score for an unknown model with no LLM estimate: below every
-/// tracked current model of its class, so it is only a late fallback.
-pub fn guess_score(model: &str) -> i32 {
-    if js::test(SPEED, "", &normalize(model)) {
+/// [`guess_score`] given [`is_speedy`]'s answer.
+pub fn guess_by(speedy: bool) -> i32 {
+    if speedy {
         4
     } else {
         6

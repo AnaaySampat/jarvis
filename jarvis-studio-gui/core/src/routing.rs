@@ -6,6 +6,8 @@
 //!   the TypeScript shell holds, persists and passes in with `now`;
 //! * [`remap`] — retired-model substitution;
 //! * [`catalog`] — the benchmark table smart routing ranks models by;
+//! * [`rank`] — the ranking built on it, its tier-first ladder, the LLM estimates;
+//! * [`ladder`] — the route ladder's shape for a config, and `fastFirst`;
 //! * [`wire`] — the JavaScript value semantics these need.
 //!
 //! The shell holds the book as opaque text ([`QuotaBook::encode`]; `""` is the empty
@@ -15,11 +17,13 @@
 
 pub mod catalog;
 pub mod errors;
+pub mod ladder;
 pub mod quota;
+pub mod rank;
 pub mod remap;
 pub mod wire;
 
-use crate::bridge::{run, unknown, CoreError};
+use crate::bridge::{run, try_run, unknown, CoreError};
 use errors::ErrorFacts;
 use quota::{BenchOpts, QuotaBook, ResponseHeaders, Route};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -176,6 +180,37 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             let pairs: Vec<(String, f64)> = pairs.into_iter().map(|(m, n)| (m, n.0)).collect();
             catalog::tiers_for(&pairs)
         }),
+
+        // ── smart routing: the ranking ──
+        "rank_rows" => try_run(
+            args,
+            |(available, estimates, no_tools): (rank::Listing, rank::Entries, Vec<String>)| {
+                rank::rows(&available, &estimates, &no_tools)
+            },
+        ),
+        "rank_ladder" => run(
+            args,
+            |(tier, needs_tools, models): (Option<String>, bool, Vec<rank::LadderFacts>)| {
+                rank::ladder(tier.as_deref(), needs_tools, &models)
+            },
+        ),
+        "rank_unknown_models" => run(args, |(listed,): (Vec<String>,)| {
+            rank::unknown_models(&listed)
+        }),
+        "rank_estimate_prompt" => run(args, |(ids, today): (Vec<String>, String)| {
+            rank::estimate_prompt(&ids, &today)
+        }),
+        "rank_json_array_text" => run(args, |(text,): (String,)| rank::json_array_text(&text)),
+        "rank_parse_estimates" => run(
+            args,
+            |(rows, ids): (Vec<Option<rank::EstimateRow>>, Vec<String>)| {
+                rank::parse_estimates(&rows, &ids)
+            },
+        ),
+
+        // ── the route ladder ──
+        "route_plan" => run(args, |(input,): (ladder::PlanInput,)| ladder::plan(&input)),
+        "fast_first" => run(args, |(slow,): (Vec<bool>,)| ladder::fast_first(&slow)),
         _ => unknown(name),
     }
 }
