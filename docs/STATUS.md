@@ -54,7 +54,8 @@ before the timing diagnostics, the phone-task poll wakes when JARVIS comes back 
 serves 10 minutes, and `remember` no longer waits for the Vertex embedding. **Chat and GUI restyle:** chat styles
 live in `src/hud/chat.css`; reply cards, grouped user bubbles, a thinking pill and streaming caret, code blocks
 with a language bar and Copy, inline `code`, an auto-growing composer and a "Latest" pill; additive design tokens,
-sheet and control states, home card rows and status banner, Settings slider and Memory empty state.
+sheet and control states, home card rows and status banner, Settings slider and Memory empty state, the command
+palette restyled, and destructive buttons (unpair, forget a TV, delete all chats) in the danger style.
 Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 ## App, UI and setup

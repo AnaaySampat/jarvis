@@ -24,7 +24,8 @@ after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
   resizes cleanly. The "Latest" pill and scroll-following while a reply arrives. A long chat scrolls smoothly with the
   entry animation. Inline `code` shows as code; a fenced block's Copy works.
 - [ ] **GUI.** Home card rows' tap targets and pressed state; the sheet slide-up; the Settings slider thumb; with
-  Android's "Remove animations" on, nothing animates.
+  Android's "Remove animations" on, nothing animates. "Unpair this PC" and "Delete all saved chats" show red and
+  their tap-again state reads clearly. The command palette (desktop Ctrl+K) shows the Enter hint only with a mouse.
 
 ## STOP, contacts, math, code previews and Docs (added 2026-12-02)
 
