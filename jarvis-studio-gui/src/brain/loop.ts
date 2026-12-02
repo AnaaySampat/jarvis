@@ -160,7 +160,16 @@ async function runTurnSteps(
       return { reply: "Stopped.", toolResults, calledTools };
     }
     if (run.metrics) run.metrics.model_decisions++;
-    const reply = await askModel(turn);
+    let reply: Awaited<ReturnType<typeof askModel>>;
+    try {
+      reply = await askModel(turn);
+    } catch (error) {
+      // STOP aborted the call in flight: that's the user's answer, not a failure.
+      if (!deps.shouldStopPhoneTask?.()) throw error;
+      run.state = "suspended";
+      run.reason = "Stopped by the user.";
+      return { reply: "Stopped.", toolResults, calledTools };
+    }
     const resultsBefore = toolResults.length;
     if (deps.shouldStopPhoneTask?.()) {
       run.state = "suspended";

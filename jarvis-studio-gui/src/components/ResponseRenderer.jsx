@@ -1,8 +1,9 @@
 import { lazy, Suspense, useMemo } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
-import { splitMarkdownTables } from "../brain/formatting";
+import { splitCodeFences, splitMarkdownTables } from "../brain/formatting";
 import { InlineMarkdown, MarkdownTable } from "./Markdown";
+import CodeBlock from "./CodeBlock";
 import { ArtifactCard } from "./Artifacts";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
 // reply actually contains a [CHART] block, which most never do. Loading it on
@@ -304,7 +305,15 @@ const BLOCKS = {
 export default function ResponseRenderer({ text, actions, runAction }) {
   // Memoize the parse so a finalized bubble doesn't re-scan its text on every
   // re-render driven by another message still streaming.
-  const segments = useMemo(() => parseSegments(text), [text]);
+  const segments = useMemo(
+    () =>
+      parseSegments(text).map((seg) =>
+        seg.kind === "text" ? { ...seg, blocks: splitCodeFences(seg.content) } : seg,
+      ),
+    [text],
+  );
+  // Every code block in the reply: an HTML preview takes in the CSS and JS written beside it.
+  const fenced = useMemo(() => segments.flatMap((seg) => seg.blocks ?? []), [segments]);
 
   return (
     <div className="resp-renderer">
@@ -321,13 +330,19 @@ export default function ResponseRenderer({ text, actions, runAction }) {
           );
         }
         if (Block) return <Block key={i} tagHead={seg.tagHead} body={seg.content} />;
-        return splitMarkdownTables(seg.content).map((b, j) =>
-          b.kind === "table" ? (
-            <MarkdownTable key={`${i}.${j}`} header={b.header} rows={b.rows} />
+        return seg.blocks.map((fb, k) =>
+          fb.kind === "code" ? (
+            <CodeBlock key={`${i}.${k}`} lang={fb.lang} code={fb.content} siblings={fenced} />
           ) : (
-            <p key={`${i}.${j}`} className="chat-text">
-              <InlineMarkdown text={b.content} />
-            </p>
+            splitMarkdownTables(fb.content).map((b, j) =>
+              b.kind === "table" ? (
+                <MarkdownTable key={`${i}.${k}.${j}`} header={b.header} rows={b.rows} />
+              ) : (
+                <p key={`${i}.${k}.${j}`} className="chat-text">
+                  <InlineMarkdown text={b.content} />
+                </p>
+              ),
+            )
           ),
         );
       })}

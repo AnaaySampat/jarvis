@@ -22,6 +22,7 @@ export default function MobileQuickControls({
   onSkills,
   onIdeas,
   onArtifacts,
+  onDocs,
   unread,
   taskActive,
   cameraActive,
@@ -73,6 +74,7 @@ export default function MobileQuickControls({
     { label: "Phone controls", icon: "power", run: onPhone },
     { label: "Appearance", icon: "palette", run: onCustomize },
     { label: "Settings", icon: "settings", run: onSettings },
+    { label: "Docs", detail: "How to use JARVIS", icon: "help", run: onDocs },
   ];
   const config = cleanTopBar(preferences);
   const handlers = {

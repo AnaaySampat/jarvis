@@ -518,6 +518,8 @@ object NativeOperator {
              *  steps carrying a screenshot 3.5–8s (measured 2026-09-25). */
             private const val HEDGE_TEXT_MS = 5_000L
             private const val HEDGE_IMAGE_MS = 10_000L
+            /** How often a model call in flight checks STOP (the overlay polls at 250 ms too). */
+            private const val STOP_POLL_MS = 250L
             private const val NO_IMAGE_NOTE = "\n\n(NOTE: the screenshot could NOT be sent on this route — work " +
                 "from the element list only, ignore any mention of an attached screenshot, and don't use tap_point.)"
         }
@@ -583,6 +585,9 @@ object NativeOperator {
                         last = "${r.provider}/${r.model} ${if (e.status == 0) "unreachable" else e.status}"
                     }
                     val outcomes = hedged(ready, system, user, images, timeoutMs, estTokens)
+                    // STOP cut the request off (hedged's watcher): no command, and the
+                    // dropped connection says nothing about the route, so nothing is benched.
+                    if (shouldStop()) return@withContext ""
                     outcomes.firstNotNullOfOrNull { it.second.getOrNull() }?.let { answer ->
                         // A route that failed before the answer arrived still failed.
                         outcomes.forEach { (i, o) ->
@@ -622,6 +627,37 @@ object NativeOperator {
             estTokens: Int,
         ): List<Pair<Int, Result<String>>> {
             val callA = Call()
+            val callB = Call()
+            // STOP cuts the request(s) in flight off instead of waiting them out: a step's
+            // call can take up to its 90s ceiling, and STOP used to wait for it. Disconnecting
+            // makes the read throw; next() then sees STOP and returns no command.
+            val stopWatch = hedgeScope.launch {
+                while (true) {
+                    delay(STOP_POLL_MS)
+                    // A failed journal read must not crash the process from this child.
+                    if (runCatching { shouldStop() }.getOrDefault(false)) {
+                        callA.conn?.disconnect()
+                        callB.conn?.disconnect()
+                    }
+                }
+            }
+            try {
+                return hedgedRace(first, callA, callB, system, user, images, timeoutMs, estTokens)
+            } finally {
+                stopWatch.cancel()
+            }
+        }
+
+        private suspend fun hedgedRace(
+            first: Int,
+            callA: Call,
+            callB: Call,
+            system: String,
+            user: String,
+            images: List<String>,
+            timeoutMs: Long,
+            estTokens: Int,
+        ): List<Pair<Int, Result<String>>> {
             val a = hedgeScope.async { runCatching { post(first, routes[first], system, user, images, timeoutMs, callA) } }
             val delayMs = if (images.isEmpty()) HEDGE_TEXT_MS else HEDGE_IMAGE_MS
             // Optional work on a shortened clock is never worth a second request.
@@ -631,7 +667,6 @@ object NativeOperator {
                 .let { ready -> ready.firstOrNull { routes[it].model != routes[first].model } ?: ready.firstOrNull() }
                 ?: return listOf(first to a.await())
             Log.i(TAG, "${routes[first].provider}/${routes[first].model} slow (>${delayMs}ms) — also asking ${routes[alt].provider}/${routes[alt].model}")
-            val callB = Call()
             val b = hedgeScope.async { runCatching { post(alt, routes[alt], system, user, images, timeoutMs, callB) } }
             val done = select<Pair<Int, Result<String>>> {
                 a.onAwait { first to it }

@@ -3,6 +3,27 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## STOP, contacts, math, code previews and Docs (added 2026-12-02)
+
+- [ ] **STOP while thinking.** Ask something long ("explain quantum computing in detail") and press the bar's Stop
+  within a second: "Stopped." appears at once, nothing is read out, and the next request typed right after is
+  answered (it was ignored while the old turn ran on).
+- [ ] **STOP while speaking**, including in the first half-second of speech: speech ends and the orb is ready again.
+- [ ] **STOP during a phone task's model call.** Start a phone task and press the floating STOP while a step is
+  thinking (logcat `NativeOperator` shows no answer yet): the task ends within about a quarter of a second, not
+  after the model answers, and no route is benched for it.
+- [ ] **Contacts.** With contacts saved as "Mummy", "Sharma Rahul" and one with an accent or emoji: "message mom on
+  WhatsApp: test", "message Rahul Sharma: test" and the accent-free name each reach the approval card with the right
+  person and number. A misspelt name not in Contacts answers "Did you mean …?". Two people with the same first name
+  still ask which one. A large address book (1,000+ contacts) resolves without a visible pause.
+- [ ] **Math.** "Integrate 1/x^9": the fraction and integral are drawn (KaTeX fonts load from the APK, no boxes or
+  missing glyphs), a wide equation scrolls sideways, and the spoken reply says "1 over x to the power of 9".
+- [ ] **Code preview.** "Write HTML code for a bouncing ball" answered in chat: the code box shows Copy and Preview;
+  Preview opens the page in the artifact viewer and Back returns to the chat. An HTML *code* artifact shows Preview.
+  The code isn't read aloud.
+- [ ] **Docs.** ☰ ▸ Docs opens, search finds "whatsapp", an article's Try it sends its example to JARVIS, and Android
+  Back steps from an article to the list, then out.
+
 ## The Rust core (added 2026-12-01)
 
 The brain's decisions now run in Rust compiled to WebAssembly (ARCHITECTURE §10). Nothing about it has run on a

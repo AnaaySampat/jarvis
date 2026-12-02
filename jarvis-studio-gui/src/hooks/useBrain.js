@@ -96,6 +96,9 @@ export function useBrain() {
   const memorySyncExchangeRef = useRef(new MemorySyncExchange());
   // A command the paired PC sent (phone.command): set by useChatTurns, with sendMessage.
   const pcCommandRef = useRef(null);
+  // The running chat turn's STOP (an AbortController): set by useChatTurns, fired by
+  // useTaskStops so STOP cancels the model call in flight instead of waiting it out.
+  const turnAbortRef = useRef(null);
 
   const hud = useHud({ syncMemoryRef });
   const { emitUiCommand, onDispatched } = hud;
@@ -128,6 +131,7 @@ export function useBrain() {
     agentTasksRef: tasks.agentTasksRef,
     setAgentTasks,
     pcRef,
+    turnAbortRef,
     pcPasskeyGateRef: pc.pcPasskeyGateRef,
     nextControlLeaseEnvelope: pc.nextControlLeaseEnvelope,
     clearControlLease: pc.clearControlLease,
@@ -172,6 +176,7 @@ export function useBrain() {
     mutedRef,
     voiceMarksRef,
     phoneTaskStopRef,
+    turnAbortRef,
     storedRef,
     pcRef,
     pcCommandRef,

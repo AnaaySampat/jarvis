@@ -18,6 +18,7 @@ import MobileOnboarding from "./components/MobileOnboarding";
 import MobileRemotePC from "./components/MobileRemotePC";
 import MobileQuickControls from "./components/MobileQuickControls";
 import { ArtifactsPage } from "./components/Artifacts";
+import JarvisDocs from "./components/docs/JarvisDocs";
 import TaskPasskeyPrompt from "./components/TaskPasskeyPrompt";
 import RemoteDesktop from "./components/RemoteDesktop";
 import SetupProgress from "./components/SetupProgress";
@@ -221,6 +222,7 @@ export default function App() {
   const closeHandsFree = useCallback(() => setHandsFreeOpen(false), []);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [settingsPage, setSettingsPage] = useState(null); // a page to open Settings on
   const openSettings = useCallback((page = null) => {
     if (page === "gestures") {
@@ -694,6 +696,9 @@ export default function App() {
       cmd("caps", "Menus", "What can JARVIS do?", "caps", () => setCapsOpen(true), {
         keywords: "capabilities ideas help features examples",
       }),
+      cmd("docs", "Menus", "JARVIS Docs — how to use it", "help", () => setDocsOpen(true), {
+        keywords: "help guide manual documentation how to faq troubleshooting",
+      }),
       cmd("activity", "Menus", "Tasks", "activity", () => setActivityOpen(true), {
         keywords: "agent activity autopilot steps running",
         state: anyTaskActive ? "Running" : null,
@@ -894,6 +899,7 @@ export default function App() {
     showSettings ||
     memoryOpen ||
     artifactsOpen ||
+    docsOpen ||
     skillsOpen ||
     capsOpen ||
     powerOpen ||
@@ -913,6 +919,7 @@ export default function App() {
       onSkills={() => setSkillsOpen(true)}
       onIdeas={() => setCapsOpen(true)}
       onArtifacts={() => setArtifactsOpen(true)}
+      onDocs={() => setDocsOpen(true)}
       unread={unread}
       muted={muted}
       onMute={() => setMute(!muted)}
@@ -1220,6 +1227,11 @@ export default function App() {
         )}
 
         <ArtifactsPage open={artifactsOpen} onClose={() => setArtifactsOpen(false)} />
+        <JarvisDocs
+          open={docsOpen}
+          onClose={() => setDocsOpen(false)}
+          onTry={(text) => void sendMessage(text)}
+        />
 
         {showSettings && (
           <Settings

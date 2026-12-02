@@ -16,6 +16,8 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
   const tools = turn.tools;
   const started = Date.now();
   const opts = {
+    // STOP cancels the request in flight (ChatRequestContext.signal).
+    signal: deps.signal,
     onRouteEvent: (event: RouteEvent) =>
       count(
         run.metrics,

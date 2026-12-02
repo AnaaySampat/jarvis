@@ -83,6 +83,9 @@ export interface DispatchDeps {
   /** Polled by a running `phone_task` so a HUD STOP button can interrupt it —
    *  mirrors the desktop's stop-control path, which the on-phone operator never had. */
   shouldStopPhoneTask?: () => boolean;
+  /** The request's own STOP (ChatRequestContext.signal): model calls made for this
+   *  request pass it on, so STOP cancels a call in flight instead of waiting it out. */
+  signal?: AbortSignal;
   /** Asks the user, UP FRONT, to approve a phone task whose goal has an external
    *  side effect (send, share, post, call). It can only be asked before the task
    *  starts: afterwards JARVIS's UI is behind the app being driven. Without this

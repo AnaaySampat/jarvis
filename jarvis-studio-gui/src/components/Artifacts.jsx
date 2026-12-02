@@ -1,7 +1,8 @@
 // Artifacts.jsx — the pages, documents and code JARVIS makes (make_artifact,
 // brain/artifacts.ts): the card in the chat, the artifact opened full screen, and the
-// Artifacts page in the ☰ menu. A page never runs here: Run hands it to the native viewer
-// (ArtifactViewer.kt), a WebView with no way back into JARVIS.
+// Artifacts page in the ☰ menu. A page never runs here: Run (and Preview, for HTML or SVG
+// code) hands it to the native viewer (ArtifactViewer.kt), a WebView with no way back into
+// JARVIS.
 import { useEffect, useState } from "react";
 import Sheet, { ActionRow, Group, HeaderButton } from "./Sheet";
 import Icon from "./Icon";
@@ -16,6 +17,7 @@ import {
   runnablePage,
 } from "../brain/artifacts";
 import { artifactAction } from "../brain/platform";
+import { isPreviewableCode } from "../brain/formatting";
 import "./artifacts.css";
 
 const KIND = {
@@ -150,10 +152,11 @@ function ArtifactSheet({ id, onClose, onBack }) {
             Restore this version
           </button>
         )}
-        {shown?.kind === "page" && (
+        {(shown?.kind === "page" ||
+          (shown?.kind === "code" && isPreviewableCode(shown.language ?? "", shown.content))) && (
           <button type="button" className="artifact-run" onClick={() => act("open")}>
             <Icon name="play" size={18} />
-            Run
+            {shown.kind === "page" ? "Run" : "Preview"}
           </button>
         )}
         {shown?.kind === "doc" && (

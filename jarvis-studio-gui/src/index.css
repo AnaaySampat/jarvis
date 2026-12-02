@@ -3465,3 +3465,81 @@ button { -webkit-tap-highlight-color: transparent; }
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+
+/* ── Code blocks and math in replies (CodeBlock.jsx, MathTex.jsx) ── */
+.code-block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 15px;
+}
+.code-block__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+.code-block__lang {
+  flex: 1;
+  color: var(--text-sec);
+  font: 500 12px/1 var(--mono);
+  text-transform: lowercase;
+}
+.code-block__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-pri);
+  font:
+    500 12.5px/1 "Inter",
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.code-block__btn--go {
+  border-color: transparent;
+  background: var(--accent);
+  color: #04070d;
+}
+.code-block pre {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 420px;
+  overflow: auto;
+  color: var(--text-pri);
+  font: 12.5px/1.55 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+  user-select: text;
+}
+.code-block__note {
+  margin: 0;
+  padding: 6px 12px 8px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+}
+.math {
+  white-space: normal;
+}
+.math--display {
+  display: block;
+  margin: 6px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.math--display .katex-display {
+  margin: 0;
+}
+.math-raw {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}

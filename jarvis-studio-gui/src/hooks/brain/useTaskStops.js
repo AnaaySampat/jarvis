@@ -15,6 +15,7 @@ export function useTaskStops({
   agentTasksRef,
   setAgentTasks,
   pcRef,
+  turnAbortRef,
   pcPasskeyGateRef,
   nextControlLeaseEnvelope,
   clearControlLease,
@@ -96,6 +97,8 @@ export function useTaskStops({
   );
 
   const stopAllTasks = useCallback(() => {
+    // The chat turn first: its model call is cancelled now, not waited out.
+    turnAbortRef.current?.abort();
     pcPasskeyGateRef.current.respond(null);
     const journal = new WorkflowJournal();
     try {
@@ -148,6 +151,7 @@ export function useTaskStops({
     agentTasksRef,
     setAgentTasks,
     pcRef,
+    turnAbortRef,
   ]);
 
   // Cross-app floating STOP: visible under the exact same condition as the in-app

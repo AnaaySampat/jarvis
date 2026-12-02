@@ -54,6 +54,7 @@ export const artifact: Handler = (spec, deps) =>
       const r = await chatOverLadder(messages, [], deps.config, deps.onFallback, {
         longWrite: true,
         timeoutMs: 150_000,
+        signal: deps.signal,
       });
       // A half page saved as "Made" would be a claim the result doesn't back (rule 3).
       if (r.cutOff) throw new Error("the model ran out of room before the end");

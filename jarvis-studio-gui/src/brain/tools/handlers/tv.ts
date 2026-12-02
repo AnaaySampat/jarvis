@@ -48,7 +48,7 @@ async function tvBySight(
           [],
           deps.config,
           deps.onFallback,
-          { disableThinking: true },
+          { disableThinking: true, signal: deps.signal },
         );
         return r.text ?? "";
       } catch {

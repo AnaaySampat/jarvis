@@ -35,6 +35,14 @@ before rendering; the TypeScript modules that held them call it with the same ex
 against the Rust. Check on a phone: the app starts (the `.wasm` loads from the APK's assets), a chat turn, a direct
 command ("turn on the flashlight"), and a quota fallback.
 
+**Built 2026-12-02, never run on a device (tests, a web build and a JVM run of `DirectMatchTest` only):** STOP cancels
+a chat turn's model call in flight instead of waiting it out, and a stopped answer isn't read out; a STOP pressed
+while the speak call was starting no longer leaves JARVIS busy for minutes; the native operator's model call is cut off
+by STOP; contacts are matched in Kotlin over the whole address book (any case, accents, emoji, word order, family
+nicknames, one or two typos, "did you mean"); TeX math is drawn by KaTeX and spoken as words; fenced code blocks in
+replies show with Copy, and HTML/SVG ones (and HTML code artifacts) with Preview through `ArtifactViewer.kt`; ☰ ▸ Docs.
+Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
 ## App, UI and setup
 
 **Live**

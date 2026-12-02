@@ -35,7 +35,66 @@ class DirectMatchTest {
     fun surnameMatchesAsAWordPrefix() {
         val rows = listOf(row(1, "Priya Kapoor", "111"))
         assertEquals(Pick.One("Priya Kapoor", "111"), DirectMatch.pickContact("kapoor", rows))
-        assertEquals(Pick.None, DirectMatch.pickContact("zed", rows))
+        assertEquals(Pick.None(), DirectMatch.pickContact("zed", rows))
+    }
+
+    @Test
+    fun anyCaseAccentOrEmojiFindsTheContact() {
+        val rows = listOf(row(1, "José Álvarez", "111"), row(2, "Mom ❤️", "222"), row(3, "PRIYA", "333"))
+        assertEquals(Pick.One("José Álvarez", "111"), DirectMatch.pickContact("jose alvarez", rows))
+        assertEquals(Pick.One("Mom ❤️", "222"), DirectMatch.pickContact("MOM", rows))
+        assertEquals(Pick.One("PRIYA", "333"), DirectMatch.pickContact("priya", rows))
+    }
+
+    @Test
+    fun wordsInAnyOrderAndTheWordsAroundANameDontMatter() {
+        val rows = listOf(row(1, "Sharma Rahul", "111"), row(2, "Ananya Iyer", "222"))
+        assertEquals(Pick.One("Sharma Rahul", "111"), DirectMatch.pickContact("Rahul Sharma", rows))
+        assertEquals(Pick.One("Ananya Iyer", "222"), DirectMatch.pickContact("my Ananya", rows))
+        assertEquals(Pick.One("Ananya Iyer", "222"), DirectMatch.pickContact("ananya on WhatsApp", rows))
+    }
+
+    @Test
+    fun familyIsFoundByWhatTheyAreCalled() {
+        val rows = listOf(row(1, "Mummy", "111"), row(2, "Papa Ji", "222"), row(3, "Maahi Kapoor", "333"))
+        assertEquals(Pick.One("Mummy", "111"), DirectMatch.pickContact("mom", rows))
+        assertEquals(Pick.One("Papa Ji", "222"), DirectMatch.pickContact("dad", rows))
+        // Through an alias only a whole word counts: "maa" must not start "Maahi".
+        assertEquals(Pick.One("Mummy", "111"), DirectMatch.pickContact("my mother", rows))
+        assertEquals(Pick.None(), DirectMatch.pickContact("sister", rows))
+    }
+
+    @Test
+    fun theWordsSaidBeatAnAlias() {
+        val rows = listOf(row(1, "Mother", "111"), row(2, "Mom", "222"))
+        assertEquals(Pick.One("Mom", "222"), DirectMatch.pickContact("mom", rows))
+    }
+
+    @Test
+    fun aSmallMisspellingStillFindsThePerson() {
+        val rows = listOf(row(1, "Shreya Nair", "111"), row(2, "Mohammed Ali", "222"))
+        assertEquals(Pick.One("Shreya Nair", "111"), DirectMatch.pickContact("shriya", rows))
+        assertEquals(Pick.One("Mohammed Ali", "222"), DirectMatch.pickContact("muhammad", rows))
+        // A different first letter is a different name, not a typo: asked, never picked.
+        assertEquals(Pick.None(listOf("Shreya Nair")), DirectMatch.pickContact("Threya", rows))
+    }
+
+    @Test
+    fun anExactWordBeatsANearMiss() {
+        val rows = listOf(row(1, "Rahul", "111"), row(2, "Rahil", "222"))
+        assertEquals(Pick.One("Rahul", "111"), DirectMatch.pickContact("rahul", rows))
+    }
+
+    @Test
+    fun theSamePersonSavedTwiceIsOnePerson() {
+        val rows = listOf(row(1, "Mom", "+91 98200 12345"), row(2, "Mom", "098200 12345"))
+        assertEquals(Pick.One("Mom", "+91 98200 12345"), DirectMatch.pickContact("mom", rows))
+    }
+
+    @Test
+    fun nobodyMatchingSuggestsTheNearestNames() {
+        val rows = listOf(row(1, "Rahul Mehta", "111"), row(2, "Priya Kapoor", "222"))
+        assertEquals(Pick.None(listOf("Rahul Mehta")), DirectMatch.pickContact("rahool", rows))
     }
 
     @Test

@@ -24,7 +24,7 @@ export function makeDeps(
     maxToolRounds: scope?.maxToolRounds,
     resumeRun: scope?.resumeRun,
     verifyCompletion: (task, results, answer, observer) =>
-      reviewCompletion(task, results, config, answer, observer),
+      reviewCompletion(task, results, config, answer, observer, request?.signal),
     journal,
     informationOnly: scope?.informationOnly,
     consultAgent:
@@ -99,7 +99,10 @@ export function makeDeps(
     onAgentEvent: opts.onAgentEvent,
     onUiCommand: opts.onUiCommand,
     onFallback: opts.onFallback,
-    shouldStopPhoneTask: opts.shouldStopPhoneTask,
+    // This request's STOP, or the global one (overlay, Tasks ▸ Stop all).
+    shouldStopPhoneTask: () =>
+      request?.signal?.aborted === true || opts.shouldStopPhoneTask?.() === true,
+    ...(request?.signal ? { signal: request.signal } : {}),
     authorizePhoneAction: opts.authorizePhoneAction,
     onDispatched: (spec, result) => {
       try {

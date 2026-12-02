@@ -20,7 +20,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
   English words, and untrusted text that can still reach a turn with the full tool set (M1).
 - Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app
-  (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone.
+  (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone. HTML code
+  blocks in a chat reply are previewed the same way, never in the app's WebView.
+- TeX math in replies is the one place the chat sets markup from model text: KaTeX's own
+  output, with `trust` off (*Newer surfaces ▸ Math in replies*).
 - On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
   go to a number in the wrong country (N8).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
@@ -206,7 +209,11 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 
 - Contacts, SMS and phone permissions are requested on first use. Notification access is a
   setting the user turns on.
-- The contact is resolved natively, and the approved number is the one used. WhatsApp
+- The contact is resolved natively, and the approved number is the one used. Matching is
+  loose (case, accents, word order, family nicknames, a typo: `DirectMatch.kt`), so the
+  approval card naming the person and number is what stands between a near-miss and a send;
+  two equally good matches are still a question, never a guess. Notification titles (which
+  also decide whose WhatsApp commands run) stay matched exactly. WhatsApp
   send, and the call path that presses a button, refuse while the phone is locked.
 - Notifications are read on request. 4–8 digit codes are redacted from the text when it
   mentions a code, sign-in or similar; titles and other code formats are not covered.
@@ -280,6 +287,17 @@ them can carry injected text (M1), so they are treated as hostile code.
   and can show anything, including a fake login form. It can't reach JARVIS, the phone's
   data or other apps. Its `localStorage` is shared by every artifact page, since they all
   have the one origin.
+
+### Math in replies
+
+Replies' `$…$` / `$$…$$` math is drawn by KaTeX (`components/MathTex.jsx`), whose HTML is set
+with `dangerouslySetInnerHTML`: the only model-derived markup in the chat. KaTeX escapes every
+character it prints, and with `trust: false` it refuses `\href`, `\url`, `\htmlId`,
+`\htmlClass`, `\htmlStyle` and `\includegraphics`, drawing them as red text instead. Its own
+inline styles are allowed by the app's CSP (`style-src 'unsafe-inline'`); a script can't be
+expressed. `maxExpand` and `maxSize` bound what one expression can cost. TeX KaTeX can't parse
+is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:…}` and a raw
+`<img onerror>` come out as text.
 
 ### Accessibility and diagnostics
 

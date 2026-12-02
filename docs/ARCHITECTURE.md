@@ -270,6 +270,14 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   steps (explicit budgets such as Research's ten stay exact), and 24 proposed calls per
   turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
   touching phone, PC or TV stays sequential. STOP drains started reads and runs no change.
+- **STOP is per request.** Each chat turn carries its own `AbortSignal`
+  (`ChatRequestContext.signal`, set in `useChatTurns`, fired by `useTaskStops.stopAllTasks`).
+  `makeDeps` folds it into `shouldStopPhoneTask` and passes it to every model call made for
+  the request (the turn's rounds, the completion review, an artifact's writer, TV sight), so
+  STOP cancels a call in flight instead of waiting it out, and the loop answers "Stopped.".
+  Being per request, a later turn resetting the shared phone-STOP flag can't revive a stopped
+  one. The chat lets go of a stopped turn after at most 1.5 s (`settleOrStop`) and doesn't
+  read its answer out.
 - Model-routed tool turns get an objective completion review (`completion.ts`) on top of
   tool receipts: opening Clock is not evidence an alarm was saved. Result and review
   contracts: [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
@@ -351,11 +359,23 @@ Artifacts live in IndexedDB (`jarvis-artifacts`), not localStorage, whose ~5 MB 
 already use. `components/Artifacts.jsx` draws the chat card, the full-screen view (a
 document is rendered by `formatting.documentBlocks` through React; code and a page's source
 are shown as text) and ☰ ▸ Artifacts. **A page never runs in JARVIS's WebView:** Run sends
-it to `artifact_action` → `ArtifactViewer.kt` (§5, docs/SECURITY.md). Share writes the file
+it to `artifact_action` → `ArtifactViewer.kt` (§5, docs/SECURITY.md). HTML or SVG *code*
+(an artifact, or a fenced block in a reply, `components/CodeBlock.jsx`) gets a Preview that
+takes the same path; in a reply, the CSS and JS blocks beside it are folded in
+(`formatting.previewPage`). Share writes the file
 to the cache and opens Android's share sheet. Save as PDF (documents) turns the Markdown into
 escaped HTML (`artifacts.documentHtml`) and `artifact_action` `print` hands it, in a WebView
 with JavaScript off, to Android's print screen, whose Save as PDF writes the file. Android has
 no public API for an app to write a WebView to a PDF file itself.
+
+### Math and code in replies
+
+`formatting.ts` stays the one parser for what is shown and what is spoken (the brain README
+says why it stays TypeScript). `inlineMarkdownSegments` finds TeX (`$…$` read the Pandoc way, so prices
+stay prices, `$$…$$`, `\(…\)`, `\[…\]`) before emphasis; `MathTex.jsx` draws it with KaTeX,
+loaded only when a reply has math (its own chunk, woff2 fonts only: `vite.config.js`), with
+`trust` off (docs/SECURITY.md). For speech, `mathToSpeech` turns the TeX into words and
+fenced code (`splitCodeFences`) is left out. The system prompt tells the model both render.
 
 ### Which requests see the conversation, and which tools
 
@@ -398,7 +418,10 @@ what no app can switch on Android 13+ (Wi-Fi, Bluetooth, mobile data, airplane m
 hotspot, battery saver).
 
 Messages and calls are two native calls with the user in between: `comm_action resolve`
-finds the contact, the approval dialog shows who, which number and what text, and only
+finds the contact (`DirectMatch.pickContact` over every phone row, not the provider's
+`LIKE`: any case, accents and emoji dropped, words in any order, family nicknames such as
+mom/mummy/maa, one or two typos; equally good matches are a question, none gets a "did you
+mean"), the approval dialog shows who, which number and what text, and only
 then `comm_action message|call` runs with that approved number. WhatsApp messages go
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
@@ -452,7 +475,9 @@ or add a mid-task step that needs the WebView awake.
   body, the prompt says it wasn't sent.
 - **Guards.** Adaptive step and time budget (20 steps / 3 min, extended only while
   progressing, capped at 44 / 7 min), cycle and no-progress detectors, duplicate-message
-  guard, and a STOP check before every action.
+  guard, and a STOP check before every action. A model call in flight is cut off by STOP
+  (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so STOP never waits out
+  a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
   JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
@@ -649,6 +674,10 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 (`MediaRecorder` → Groq Whisper, falling back to Vertex Chirp) for listening. **Don't add a
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
+
+`webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
+returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
+short and leave the turn "speaking" until the length ceiling.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
 (`speechEnded` in `stt.ts`: 1.4 s of quiet, or 8 s with nothing said); a second tap still

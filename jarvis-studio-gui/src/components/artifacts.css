@@ -139,8 +139,7 @@
     sans-serif;
   cursor: pointer;
 }
-.artifact-code pre,
-.doc-code {
+.artifact-code pre {
   margin: 0;
   padding: 14px;
   overflow-x: auto;
@@ -216,7 +215,7 @@
   border: 0;
   border-top: 1px solid var(--sp-line, var(--border));
 }
-.doc-view .doc-code,
+.doc-view .code-block,
 .doc-view .table-block {
   margin-bottom: 12px;
 }

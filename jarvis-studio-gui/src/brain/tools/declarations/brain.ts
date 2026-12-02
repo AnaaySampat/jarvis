@@ -25,9 +25,10 @@ export function brainTools(): ToolDeclaration[] {
     fn(
       "make_artifact",
       "Make something the user can open, keep and share, shown as a card in the chat: a web " +
-        "page that runs (an app, game, calculator, quiz, chart, landing page: HTML/CSS/JS), a " +
-        "document (notes, an essay, a report, a letter, a study sheet) or code in any language " +
-        "(shown, not run). Use it when the user asks for one of these to be made or written, or " +
+        "page that runs (an app, game, calculator, quiz, chart, landing page: HTML/CSS/JS; " +
+        "'HTML code for X' is a page too, so it can be run), a document (notes, an essay, a " +
+        "report, a letter, a study sheet) or code in any language (shown, not run; HTML or " +
+        "SVG code also gets a Preview). Use it when the user asks for one of these to be made or written, or " +
         "to change one made earlier (pass its edit_id). Short answers (a poem, a paragraph, a " +
         "one-line command) go in reply instead. A separate writer makes it from your request " +
         "alone, so put everything it needs there. Don't repeat the content in reply afterwards: " +

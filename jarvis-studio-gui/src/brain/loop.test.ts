@@ -12,12 +12,14 @@ vi.mock("./ask", () => ({
     tools?: Array<{ name: string }>,
     _cfg?: unknown,
     _onFallback?: unknown,
-    opts?: { forceTool?: boolean },
+    opts?: { forceTool?: boolean; signal?: AbortSignal },
   ) => {
     seen.push(convo.map((m) => m.content));
     seenTools.push((tools ?? []).map((t) => t.name));
     seenForce.push(opts?.forceTool);
     onReply?.();
+    // The real ladder rejects as soon as the request's signal aborts.
+    if (opts?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     return replies.shift() ?? { text: "(script exhausted)", toolCalls: [] };
   },
 }));
@@ -1372,5 +1374,35 @@ describe("runTurn — a turn limited to some tools (a command from the PC)", () 
     expect(dispatched).toEqual(["clock"]);
     expect(out.toolResults).toHaveLength(1);
     expect(seen[1]!.some((c) => /Not run: that tool isn't available/.test(c))).toBe(true);
+  });
+});
+
+describe("STOP during a model call", () => {
+  it("cancels the call in flight and ends the turn as stopped, running nothing", async () => {
+    const stop = new AbortController();
+    onReply = () => stop.abort();
+    replies.push({
+      text: "",
+      toolCalls: [{ id: "v", name: "set_volume", args: { level: 40 } }],
+    });
+    const journal = new WorkflowJournal();
+    const out = await runTurn([{ role: "user", content: "Integrate 1/x^9" }], full, {
+      ...deps,
+      journal,
+      signal: stop.signal,
+      shouldStopPhoneTask: () => stop.signal.aborted,
+    });
+    onReply = undefined;
+    expect(out.reply).toBe("Stopped.");
+    expect(dispatched).toEqual([]);
+    expect(journal.list()[0].state).toBe("suspended");
+  });
+
+  it("still reports a failed call that nobody stopped", async () => {
+    onReply = () => {
+      throw new Error("provider down");
+    };
+    await expect(ask("What's the time?")).rejects.toThrow("provider down");
+    onReply = undefined;
   });
 });

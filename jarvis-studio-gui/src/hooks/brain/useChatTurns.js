@@ -11,7 +11,7 @@ import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
 import { publicChatError } from "../useChatActivity";
 import { fileBase64, shrinkToJpeg } from "./media";
-import { PC_COMMAND_WAIT_MS } from "./shared";
+import { PC_COMMAND_WAIT_MS, settleOrStop } from "./shared";
 
 export function useChatTurns({
   brainRef,
@@ -20,6 +20,7 @@ export function useChatTurns({
   mutedRef,
   voiceMarksRef,
   phoneTaskStopRef,
+  turnAbortRef,
   storedRef,
   pcRef,
   pcCommandRef,
@@ -75,6 +76,10 @@ export function useChatTurns({
       }
       const sentAt = Date.now();
       phoneTaskStopRef.current = false;
+      // This turn's own STOP (useTaskStops fires it): it cancels the model call in flight,
+      // and the turn runs nothing new after it.
+      const stop = new AbortController();
+      turnAbortRef.current = stop;
       userInteractedRef.current = true;
       busyRef.current = true;
       setStatus("thinking");
@@ -88,25 +93,31 @@ export function useChatTurns({
         photo,
       );
       let spoken;
+      const request = { ...chat.request, signal: stop.signal };
       try {
-        if (spec) {
-          const result = await brainRef.current.executeAction(spec, chat.request);
-          spoken = result.summary || "No confirmation came back.";
-        } else
-          spoken = await brainRef.current.ask(
-            t,
-            display,
-            photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
-            storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
-            { ...chat.request, ...(voice ? { spoken: true } : {}), ...(file ? { file } : {}) },
-          );
+        const work = spec
+          ? brainRef.current
+              .executeAction(spec, request)
+              .then((result) => result.summary || "No confirmation came back.")
+          : brainRef.current.ask(
+              t,
+              display,
+              photo ? [photo.slice(photo.indexOf(",") + 1)] : undefined,
+              storedRef.current.agentMode === true && !display ? activeAgentRef.current : "auto",
+              { ...request, ...(voice ? { spoken: true } : {}), ...(file ? { file } : {}) },
+            );
+        const out = await settleOrStop(work, stop.signal);
+        if (out.stopped) work.catch(() => {}); // still winding down; its answer is dropped
+        spoken = out.stopped ? "Stopped." : out.value;
         await chat.finish(spoken);
       } catch (err) {
-        spoken = publicChatError(err);
+        spoken = stop.signal.aborted ? "Stopped." : publicChatError(err);
         await chat.finish(spoken);
       }
+      if (turnAbortRef.current === stop) turnAbortRef.current = null;
       const answeredAt = Date.now();
-      const speaks = !mutedRef.current && Boolean(spoken);
+      // A stopped turn is not read out: STOP means quiet.
+      const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
       try {
         // The request's own journal run carries its model/tool/review split.
         const run = new WorkflowJournal()
@@ -138,6 +149,7 @@ export function useChatTurns({
       busyRef,
       brainRef,
       phoneTaskStopRef,
+      turnAbortRef,
       userInteractedRef,
       setStatus,
       storedRef,
@@ -165,21 +177,27 @@ export function useChatTurns({
         throw new Error("Wait for the current task to finish.");
       busyRef.current = true;
       phoneTaskStopRef.current = false;
+      const stop = new AbortController();
+      turnAbortRef.current = stop;
       setStatus("thinking");
       const chat = await beginChat(`Continue saved task: ${task.goal}`);
       try {
-        const reply = await brainRef.current.resumeWorkflow(task.workflowId, token, chat.request);
+        const reply = await brainRef.current.resumeWorkflow(task.workflowId, token, {
+          ...chat.request,
+          signal: stop.signal,
+        });
         await chat.finish(reply);
         return reply;
       } catch (error) {
         await chat.finish(publicChatError(error));
         throw new Error(publicChatError(error), { cause: error });
       } finally {
+        if (turnAbortRef.current === stop) turnAbortRef.current = null;
         busyRef.current = false;
         setStatus("idle");
       }
     },
-    [beginChat, busyRef, brainRef, phoneTaskStopRef, setStatus],
+    [beginChat, busyRef, brainRef, phoneTaskStopRef, turnAbortRef, setStatus],
   );
 
   // ── Commands from the paired PC (desktop phone_link.py) ────────────────────────
