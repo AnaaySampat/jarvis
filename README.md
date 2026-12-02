@@ -266,22 +266,17 @@ the finished version). Open points they left:
 
 ### Still to do, in order
 
-1. ~~Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
-   `ask.ts`'s `fastFirst` ordering.~~ Done on `wip/rust-ranking` (`routing/rank.rs`,
-   `routing/ladder.rs`; brain README has what stayed TS). With the facades' caches a turn's
-   `fastFirst(routesFor(…))` measured faster than before (Gemini + 2 Groq keys: 22 vs 26 µs
-   at 60 ranked models, 64 vs 110 µs at 300); the first turn after a ranking change pays
-   one uncached ladder call (~130 µs at 300). `compute` on 300 listed models: ~2.8 ms (was
-   ~3.3 ms through the batched catalog calls).
-2. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
-   into turn phases, and `remote/tv.ts`'s `Tv` class (~520 lines).
-3. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+1. Split `remote/tv.ts`'s `Tv` class (~520 lines). (Done: `routes.ts`/`modelRanker.ts`
+   ranking and `fastFirst` are in `routing/rank.rs` and `routing/ladder.rs`; `loop.ts`
+   `runTurnSteps` and `index.ts` `createBrain` are split into `src/brain/turn/` and
+   `src/brain/requests/`.)
+2. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
    rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, JS `String(x)`) into
    `core/src/js.rs` and dedupe (`core/src/tools/jsval.rs`, `core/src/info/fmt.rs`,
    `core/src/schedule.rs`, `core/src/memory/procedural.rs`, `core/src/language/jsval.rs`,
    `core/src/providers/json.rs`), and make `js::re`'s `i` flag fold case as JavaScript
    does (ASCII-only matches for non-ASCII letters like `ſ`).
-4. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
+3. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
 
 Deliberately staying TypeScript: `memory/vectorStore.ts` (embeddings would cross the bridge
 as megabytes of JSON), `tools/operations.ts` `canonical`/`operationKey` (hashes stored on

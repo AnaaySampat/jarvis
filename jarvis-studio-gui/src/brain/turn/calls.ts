@@ -1,0 +1,244 @@
+/**
+ * A round where the model called tools: screen each call (scope, validation, load_tools,
+ * the phone-task and continuation guards), run the ones that pass through the single
+ * dispatcher (execute.ts), and feed the REAL results back so the model speaks from truth.
+ */
+
+import type { ToolCall, ToolDeclaration, ToolResult } from "../types";
+import {
+  groupOf,
+  LOAD_TOOLS,
+  REPLY,
+  requestedGroups,
+  toSpec,
+  turnPalette,
+} from "../tools/registry";
+import { validateToolCall } from "../tools/validation";
+import { hasSideEffect } from "../tools/operations";
+import type { LLMReply } from "../providers";
+import { modelToolResult } from "../results";
+import { count } from "../toolMetrics";
+import { TOOL_CALL_LIMIT } from "../orchestration";
+import { partialReply } from "../replyChecks";
+import { finishToolActivity } from "../toolActivity";
+import type { TurnResult } from "../loop";
+import { announce, executeCall } from "./execute";
+import {
+  callSig,
+  newRound,
+  stuckOnRepeat,
+  type ActivityEntry,
+  type RoundState,
+  type TurnState,
+} from "./state";
+
+/** Fed back for a call outside a scoped turn's tools (deps.onlyTools), never run. */
+const NOT_OFFERED: ToolResult = {
+  ok: false,
+  error: "not_offered",
+  summary:
+    "Not run: that tool isn't available for this request. Do it with the tools you have, " +
+    "or say plainly that it can't be done from here.",
+};
+
+/** Fed back in place of a phone_task that was refused, never run. */
+const PHONE_RETRY_REFUSED: ToolResult = {
+  ok: false,
+  error: "retry_refused",
+  summary:
+    "Not run. The phone task before this one already acted on the phone and then failed, so " +
+    "another one now (even reworded) could repeat what it did — another photo, another message. " +
+    "Tell the user what that task did and that it couldn't be confirmed, and ask them to check " +
+    "the phone before you try again.",
+};
+
+const EARLY_REPLY =
+  "Not shown to the user: it was written before the other calls' results. Answer with " +
+  "reply on its own once they are in.";
+
+/** Start a round of tool calls: the model's calls go into the conversation. `free` is a
+ *  round spent only on load_tools (and reply), which doesn't count against the cap, once. */
+export function startToolRound(
+  turn: TurnState,
+  reply: LLMReply,
+): { round: RoundState; free: boolean } {
+  turn.convo.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
+  let free = false;
+  if (
+    turn.freeLoadRound &&
+    reply.toolCalls.every((c) => c.name === LOAD_TOOLS || c.name === REPLY)
+  ) {
+    turn.freeLoadRound = false;
+    free = true;
+  }
+  return { round: newRound(turn, reply), free };
+}
+
+/** Run each of the round's calls in order. Returns the turn's result when one of them ends
+ *  the turn (STOP, the call budget, a cancelled task, a stuck repeat). */
+export async function runToolCalls(
+  turn: TurnState,
+  round: RoundState,
+): Promise<TurnResult | undefined> {
+  const { reply } = round;
+  const { deps, run, toolResults, calledTools } = turn;
+  for (let callIndex = 0; callIndex < reply.toolCalls.length; callIndex++) {
+    const call = reply.toolCalls[callIndex];
+    if (call.name === REPLY) {
+      // Written alongside actions, before their results: never the answer. It still
+      // gets its response, so the provider sees one per call.
+      turn.convo.push({
+        role: "tool",
+        toolCallId: call.id,
+        toolName: call.name,
+        content: JSON.stringify({ ok: false, summary: EARLY_REPLY }),
+      });
+      continue;
+    }
+    // STOP may arrive during a model call or the preceding tool in this batch.
+    if (deps.shouldStopPhoneTask?.()) {
+      run.state = "suspended";
+      return { reply: "Stopped.", toolResults, calledTools };
+    }
+    if (++turn.attempted > TOOL_CALL_LIMIT) {
+      run.state = "suspended";
+      run.reason = "Tool-call budget reached. Review saved work before continuing.";
+      return { reply: partialReply(toolResults), toolResults, calledTools };
+    }
+    count(run.metrics, "proposed_calls");
+    const activity = announce(turn, round, callIndex);
+    let didDispatch = round.startedReads.has(callIndex);
+    calledTools.push(call.name);
+    const isPhoneTask = call.name === "phone_task";
+    let result: ToolResult;
+    const invalid = validateToolCall(call, [
+      ...(turn.fullTools ?? turn.tools),
+      ...turn.tools.filter((tool) => tool.name === LOAD_TOOLS),
+    ]);
+    const screened = screenCall(turn, call, isPhoneTask, invalid);
+    if (screened) result = screened;
+    else {
+      const executed = await executeCall(turn, round, callIndex, activity);
+      if ("end" in executed) return executed.end;
+      result = executed.result;
+      didDispatch = executed.dispatched ?? didDispatch;
+    }
+    const end = recordCall(turn, call, result, activity, didDispatch);
+    if (end) return end;
+  }
+  return undefined;
+}
+
+/** The guards before anything runs: a refusal (never run), or load_tools' own answer.
+ *  Undefined means the call goes to the dispatcher. */
+function screenCall(
+  turn: TurnState,
+  call: ToolCall,
+  isPhoneTask: boolean,
+  invalid: ToolResult | null,
+): ToolResult | undefined {
+  const { deps, run, fullTools } = turn;
+  let result: ToolResult;
+  if (deps.onlyTools && call.name !== LOAD_TOOLS && !deps.onlyTools.has(call.name)) {
+    count(run.metrics, "scope_rejections");
+    result = NOT_OFFERED;
+    turn.lastRefusal = result;
+  } else if (invalid) {
+    count(run.metrics, "invalid_calls");
+    result = invalid;
+    turn.lastRefusal = result;
+  } else if (call.name === LOAD_TOOLS && fullTools) {
+    // Not an action: nothing is dispatched and it isn't one of toolResults.
+    const groups = requestedGroups(call.args);
+    groups.forEach((g) => turn.loaded.add(g));
+    const before = new Set(turn.tools.map((t) => t.name));
+    turn.tools = turnPalette(fullTools, new Set([...activeGroups(turn.tools), ...turn.loaded]));
+    const added = turn.tools.filter((t) => !before.has(t.name)).map((t) => t.name);
+    result = groups.length
+      ? { ok: true, summary: `Now available: ${added.join(", ") || "already loaded"}.` }
+      : { ok: false, summary: "No such group." };
+  } else if (isPhoneTask && turn.completedPhoneTask) {
+    // phone_task owns the whole phone goal. A reworded handoff must not
+    // drive the phone again after its verified success (IMEI lookup, 2026-11-08).
+    count(run.metrics, "duplicates_prevented");
+    result = {
+      ok: false,
+      error: "phone_task_already_completed",
+      summary:
+        "Not run. The whole phone task already completed in this request. " +
+        "Use its saved answer and findings; do not reopen apps or repeat it with another goal. " +
+        `Existing result: ${turn.completedPhoneTask.summary}`,
+    };
+    turn.lastRefusal = result;
+  } else if (isPhoneTask && turn.phoneActedAndFailed) {
+    result = PHONE_RETRY_REFUSED; // nothing ran, so it isn't one of toolResults
+    turn.lastRefusal = result;
+  } else if (!turn.observedForContinuation && hasSideEffect(toSpec(call.name, call.args))) {
+    result = {
+      ok: false,
+      error: "observe_before_continue",
+      summary: "Not run. Inspect current state with a read-only tool before continuing saved work.",
+    };
+    turn.lastRefusal = result;
+  } else if (
+    turn.uncertainEffect &&
+    run.operations?.some(
+      (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
+    ) &&
+    hasSideEffect(toSpec(call.name, call.args))
+  ) {
+    result = {
+      ok: false,
+      error: "uncertain_previous_effect",
+      summary:
+        "Not run. An earlier action in this request may already have taken effect. Do not retry it through another tool or run further changes. Report the existing results and ask the user to check before starting a new request. Read-only checks remain available.",
+    };
+    turn.lastRefusal = result;
+  } else return undefined;
+  return result;
+}
+
+/** After a call: close its chat row, give the model its result, and stop on a repeat. */
+function recordCall(
+  turn: TurnState,
+  call: ToolCall,
+  result: ToolResult,
+  activity: ActivityEntry,
+  didDispatch: boolean,
+): TurnResult | undefined {
+  if (!didDispatch)
+    finishToolActivity(
+      turn.deps.onToolActivity,
+      activity.context,
+      result,
+      activity.started,
+      call.name === LOAD_TOOLS && !!turn.fullTools && result.ok,
+    );
+  turn.convo.push({
+    role: "tool",
+    toolCallId: call.id,
+    toolName: call.name,
+    content: JSON.stringify(modelToolResult(result, JSON.stringify(call.args), call.name)),
+    ...(result.images ? { images: result.images } : {}),
+  });
+
+  const sig = callSig(call.name, call.args);
+  const resultSig = `${result.ok}:${result.summary}`;
+  if (stuckOnRepeat(turn.callHistory, sig, resultSig)) {
+    // Identical call, identical result, back to back — another round won't
+    // change the outcome. Degrade gracefully instead of burning the budget.
+    return {
+      reply:
+        "I caught myself repeating the same step with no change, sir — stopping here rather than going in circles.",
+      toolResults: turn.toolResults,
+      calledTools: turn.calledTools,
+    };
+  }
+  turn.callHistory.push({ sig, resultSig });
+  return undefined;
+}
+
+/** The groups whose tools a palette already carries. */
+function activeGroups(tools: ToolDeclaration[]): string[] {
+  return tools.map((t) => groupOf(t.name)).filter((g): g is string => Boolean(g));
+}

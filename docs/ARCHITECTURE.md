@@ -44,7 +44,7 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 
 | Area | Files | Notes |
 |---|---|---|
-| Turn loop | `index.ts`, `loop.ts`, `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
+| Turn loop | `index.ts` (+ `requests/`), `loop.ts` (+ `turn/`), `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
 | Config | `config.ts`, `resolveConfig.ts`, `configSecrets.ts` | Preferred provider/model; secrets live in the Keystore (§5) |
 | Route ladder | `routes.ts`, `quota.ts`, `modelPolicy.ts`, `modelCatalog.ts`, `modelRanker.ts`, `modelRemap.ts` | What is actually tried, in what order (§2) |
 | Providers | `providers/` | Gemini/Vertex, OpenAI-compatible (Groq and pooled), model discovery |
@@ -149,6 +149,16 @@ of the rest of the pass, since "overloaded" is the model's, not the key's. (With
 overloaded a photo question took 58s and asked two models twice; the same trace now takes
 about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Tasks ▸ Tool
 performance (`AskOpts.onAttempt`). The native ladder hedges too (§4).
+
+### Requests reuse their connections
+
+Model calls and tool requests on the phone go through `tauri-plugin-http`
+(`tools/httpClient.ts`). Upstream builds a new `reqwest` client for every request, so each
+one opened a new connection and did a full TLS handshake, two or three times a turn to the
+same host. `src-tauri/vendor/tauri-plugin-http` (wired in by `[patch.crates-io]`) keeps one
+pooled client per client configuration and drops it after a transport error, so a network
+change can't strand a dead pool; scope checks and the JS API are upstream's. Its
+`PATCH.md` says how to re-apply it on a newer upstream.
 
 ### Gemini request details
 

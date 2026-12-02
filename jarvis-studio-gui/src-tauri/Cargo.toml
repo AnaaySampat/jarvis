@@ -56,3 +56,9 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# tauri-plugin-http built a new reqwest client for every fetch, so each model call and
+# tool request paid a fresh TCP + TLS handshake. The vendored copy keeps one pooled
+# client per client configuration (vendor/tauri-plugin-http/PATCH.md).
+[patch.crates-io]
+tauri-plugin-http = { path = "vendor/tauri-plugin-http" }

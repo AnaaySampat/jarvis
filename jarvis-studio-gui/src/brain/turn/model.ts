@@ -1,0 +1,61 @@
+/**
+ * The model step of a round: ask the route ladder for the next move.
+ */
+
+import { REPLY, REPLY_TOOL } from "../tools/registry";
+import { chatOverLadder, type RouteEvent } from "../ask";
+import type { LLMReply } from "../providers";
+import { count } from "../toolMetrics";
+import type { TurnState } from "./state";
+
+// Every round with tools forces a function call, plus `reply` for a plain answer: the
+// model must choose to act or to answer. Free text let it copy an earlier turn's words
+// instead of acting (live 2026-11-29, "Flashlight off." with nothing run).
+export async function askModel(turn: TurnState): Promise<LLMReply> {
+  const { run, convo, deps, onFallback } = turn;
+  const tools = turn.tools;
+  const started = Date.now();
+  const opts = {
+    onRouteEvent: (event: RouteEvent) =>
+      count(
+        run.metrics,
+        event === "request" ? "model_requests" : event === "fallback" ? "fallbacks" : "hedges",
+      ),
+    onAttempt: (line: string) => {
+      if (run.metrics) run.metrics.attempts = [...(run.metrics.attempts ?? []), line].slice(-12);
+    },
+  };
+  try {
+    const forced = tools.length > 0;
+    // First in the list: models lean on whatever they read first when forced to call.
+    const offered = forced ? [REPLY_TOOL, ...tools] : tools;
+    let out = await chatOverLadder(convo, offered, deps.config, onFallback, {
+      ...opts,
+      forceTool: forced,
+    });
+    // Nothing back at all (a malformed forced call): ask once more, unforced.
+    if (forced && !out.text.trim() && !out.toolCalls.length) {
+      count(run.metrics, "empty_retries");
+      out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
+    }
+    return asAnswer(out);
+  } finally {
+    count(run.metrics, "choosing_ms", Date.now() - started);
+  }
+}
+
+/** A forced round answers through `reply`; read that call as the plain answer it is.
+ *  Mixed with actions it stays a call (runToolCalls answers it with EARLY_REPLY). */
+function asAnswer(out: LLMReply): LLMReply {
+  if (!out.toolCalls.length || out.toolCalls.some((c) => c.name !== REPLY)) return out;
+  const text = out.toolCalls
+    .map((c) => String(c.args?.text ?? "").trim())
+    .filter(Boolean)
+    .join("\n");
+  const labels = out.toolCalls.map((c) => c.args?.done);
+  return {
+    text: text || out.text,
+    toolCalls: [],
+    ...(labels.every((l) => typeof l === "boolean") ? { saysDone: labels.includes(true) } : {}),
+  };
+}
