@@ -77,6 +77,7 @@ export function useStoredConfig(pushWarning) {
         ["mistralKey", "mistral_api_key"],
         ["nvidiaKey", "nvidia_api_key"],
         ["tavilyKey", "tavily_api_key"],
+        ["keenableKey", "keenable_api_key"],
       ]
         .filter(([, wireName]) => typeof cfg[wireName] === "string")
         .map(([name, wireName]) => [name, cfg[wireName].trim()]);

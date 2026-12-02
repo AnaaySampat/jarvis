@@ -1,4 +1,5 @@
-//! Web search answers: Gemini Google-Search grounding (primary) and Tavily (backup).
+//! Web search answers: Gemini Google-Search grounding (primary), then Tavily and
+//! Keenable (backups).
 //!
 //! The shell walks the grounding models and keys and POSTs; this module writes the
 //! system prompt and reads the replies.
@@ -155,40 +156,63 @@ pub fn grounded_answer(json: Value) -> ToolResult {
     ToolResult::ok(text, Some(json!({ "sources": found })))
 }
 
+/// A backup search API's reply. Tavily and Keenable send the same shape, except that a
+/// hit's text is Tavily's `content` and Keenable's `snippet`, and only Tavily answers.
 #[derive(Default, Deserialize)]
-struct Tavily {
+struct SearchReply {
     #[serde(default)]
     answer: Soft<String>,
     #[serde(default)]
-    results: Soft<Vec<Soft<TavilyHit>>>,
+    results: Soft<Vec<Soft<Hit>>>,
 }
 
 #[derive(Default, Deserialize)]
-struct TavilyHit {
+struct Hit {
     #[serde(default)]
     title: Soft<String>,
     #[serde(default)]
     url: Soft<String>,
     #[serde(default)]
     content: Soft<String>,
+    #[serde(default)]
+    snippet: Soft<String>,
+}
+
+impl Hit {
+    fn text(&self) -> &str {
+        match self.content.or_empty() {
+            "" => self.snippet.or_empty(),
+            content => content,
+        }
+    }
 }
 
 /// The answer in a Tavily `/search` reply: its own answer, then the top three
 /// snippets; the sources are every hit that has an address.
 pub fn tavily_result(json: Value) -> ToolResult {
-    let reply: Tavily = read(json);
-    let hits: Vec<&TavilyHit> = reply
+    search_result(json)
+}
+
+/// The answer in a Keenable `/v1/search` reply, read exactly as Tavily's is. It has
+/// no answer of its own, so it is the top three snippets.
+pub fn keenable_result(json: Value) -> ToolResult {
+    search_result(json)
+}
+
+fn search_result(json: Value) -> ToolResult {
+    let reply: SearchReply = read(json);
+    let hits: Vec<&Hit> = reply
         .results
         .get()
         .into_iter()
         .flatten()
         .filter_map(|h| h.get())
-        .filter(|h| !h.content.or_empty().is_empty() || !h.title.or_empty().is_empty())
+        .filter(|h| !h.text().is_empty() || !h.title.or_empty().is_empty())
         .collect();
     let snippets: Vec<String> = hits
         .iter()
         .take(3)
-        .map(|h| format!("- {}: {}", h.title.or_empty(), h.content.or_empty()))
+        .map(|h| format!("- {}: {}", h.title.or_empty(), h.text()))
         .collect();
     let answer = reply.answer.get().map_or("", |a| js::trim(a));
     let summary = [answer.to_string(), snippets.join("\n")]
@@ -307,6 +331,37 @@ mod tests {
                 {"title": "Five", "uri": "https://5"},
             ]}))
         );
+    }
+
+    #[test]
+    fn keenable_reads_snippets_and_ignores_the_empty_description() {
+        let r = keenable_result(json!({
+            "query": "who won",
+            "mode": "pro",
+            "results": [
+                {"title": "Final report", "url": "https://ex.com/a",
+                 "snippet": "Spain beat England 2-1.", "description": ""},
+                {"title": "", "url": "https://ex.com/b", "snippet": ""},
+                {"title": "Two", "snippet": "s2"},
+                {"title": "Three", "url": "https://ex.com/c", "snippet": "s3"},
+                {"title": "Four", "url": "https://ex.com/d", "snippet": "s4"},
+            ]
+        }));
+        assert!(r.ok);
+        assert_eq!(
+            r.summary,
+            "- Final report: Spain beat England 2-1.\n- Two: s2\n- Three: s3"
+        );
+        assert_eq!(
+            r.data,
+            Some(json!({"sources": [
+                {"title": "Final report", "uri": "https://ex.com/a"},
+                {"title": "Three", "uri": "https://ex.com/c"},
+                {"title": "Four", "uri": "https://ex.com/d"},
+            ]}))
+        );
+        let r = keenable_result(json!({"results": []}));
+        assert_eq!((r.ok, r.summary.as_str()), (false, "no results"));
     }
 
     #[test]

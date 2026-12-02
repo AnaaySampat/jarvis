@@ -12,6 +12,8 @@ after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
   message, a `phone_task` handoff, a reminder. No 400s from the thinking settings on Gemini 3.x Pro, 3.x Flash-Lite
   and 2.5 Pro (logcat or the per-request trail). A "compare X and Y in detail" request still thinks at full depth.
 - [ ] **Web search** answers faster and still cites its sources.
+- [ ] **Keenable search backup.** With only Groq and a Keenable key (no Gemini, no Tavily key), a `web_search`
+  question answers from Keenable and cites its sources; a wrong Keenable key gives the "backup failed too" reply.
 - [ ] **Groq with the request note after the history.** A chat turn on Groq gpt-oss (and a Llama route) answers
   without a 400, a spoken question still gets a short reply, and "Done" after a setup step still resumes the
   pending request. OpenRouter and Mistral turns still work (their note is folded into the prompt).

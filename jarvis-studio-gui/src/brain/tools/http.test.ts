@@ -256,6 +256,95 @@ describe("webSearch — Tavily backs up Gemini grounding", () => {
   });
 });
 
+describe("webSearch — Keenable backs up after Tavily", () => {
+  const withKeenable = (gemini: string[] = [], tavily: string[] = []): HttpToolCtx => {
+    const c = ctx();
+    c.config.keys.gemini = gemini;
+    c.config.keys.tavily = tavily;
+    c.config.keys.keenable = ["kee-1"];
+    return c;
+  };
+  const keenableAnswer = {
+    results: [
+      {
+        title: "Final report",
+        url: "https://ex.com/a",
+        snippet: "Spain beat England 2-1.",
+        description: "",
+      },
+    ],
+  };
+  const isKeenable = (call: unknown[]) => String(call[0]).includes("api.keenable.ai");
+  const isTavily = (call: unknown[]) => String(call[0]).includes("api.tavily.com");
+
+  beforeEach(() => {
+    quota.setStorage(null);
+    quota.reset();
+  });
+
+  it("is never called while Gemini answers", async () => {
+    postJson.mockResolvedValue({ candidates: [{ content: { parts: [{ text: "42" }] } }] });
+    await webSearch("x", withKeenable(["k"]));
+    expect(postJson.mock.calls.some(isKeenable)).toBe(false);
+  });
+
+  it("is not called while Tavily answers", async () => {
+    postJson.mockImplementation(async (url: string) => {
+      if (url.includes("api.tavily.com")) {
+        return {
+          answer: "Spain won.",
+          results: [
+            { title: "Final report", url: "https://ex.com/a", content: "Spain beat England 2-1." },
+          ],
+        };
+      }
+      throw new Error("HTTP 429: quota");
+    });
+    const r = await webSearch("who won", withKeenable(["k"], ["tvly-1"]));
+    expect(r.ok).toBe(true);
+    expect(postJson.mock.calls.some(isKeenable)).toBe(false);
+    expect(postJson.mock.calls.some(isTavily)).toBe(true);
+  });
+
+  it("answers when Gemini can't and no Tavily key is set", async () => {
+    postJson.mockImplementation(async (url: string) => {
+      if (url.includes("api.keenable.ai")) return keenableAnswer;
+      throw new Error("HTTP 429: quota");
+    });
+    const r = await webSearch("who won", withKeenable(["k"]));
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/Spain beat England/);
+    const call = postJson.mock.calls.find(isKeenable)!;
+    expect(call[0]).toBe("https://api.keenable.ai/v1/search");
+    expect(JSON.parse(String(call[1]))).toEqual({ query: "who won", max_results: 5 });
+    expect((call[2] as { headers: Record<string, string> }).headers["X-API-Key"]).toBe("kee-1");
+    expect((call[2] as { headers: Record<string, string> }).headers["X-Keenable-Title"]).toBe(
+      "JARVIS",
+    );
+  });
+
+  it("answers when Gemini and Tavily both fail", async () => {
+    postJson.mockImplementation(async (url: string) => {
+      if (url.includes("api.keenable.ai")) return keenableAnswer;
+      throw new Error("HTTP 429: quota");
+    });
+    const r = await webSearch("who won", withKeenable(["k"], ["tvly-1"]));
+    expect(r.ok).toBe(true);
+    expect(r.summary).toBe("- Final report: Spain beat England 2-1.");
+    expect(r.data).toEqual({ sources: [{ title: "Final report", uri: "https://ex.com/a" }] });
+    expect(postJson.mock.calls.some(isTavily)).toBe(true);
+  });
+
+  it("names both backups when every search fails", async () => {
+    postJson.mockRejectedValue(new Error("HTTP 429: quota"));
+    const r = await webSearch("who won", withKeenable(["k"], ["tvly-1"]));
+    expect(r.ok).toBe(false);
+    expect(r.summary).toMatch(
+      /The Tavily and Keenable backups failed too \(Error: HTTP 429: quota; Error: HTTP 429: quota\)\.$/,
+    );
+  });
+});
+
 describe("reading a web page (research without a PC)", () => {
   const page = () =>
     new Response(

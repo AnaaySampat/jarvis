@@ -396,6 +396,7 @@ export default function Settings({
   const [mistralKey, setMistralKey] = useState("");
   const [nvidiaKey, setNvidiaKey] = useState("");
   const [tavilyKey, setTavilyKey] = useState("");
+  const [keenableKey, setKeenableKey] = useState("");
   const [elevenKey, setElevenKey] = useState("");
   const [mapsKey, setMapsKey] = useState("");
   const [sysAlerts, setSysAlerts] = useState(!!sysInfo.system_alerts);
@@ -505,6 +506,7 @@ export default function Settings({
     if (mistralKey.trim()) cfg.mistral_api_key = mistralKey.trim();
     if (nvidiaKey.trim()) cfg.nvidia_api_key = nvidiaKey.trim();
     if (tavilyKey.trim()) cfg.tavily_api_key = tavilyKey.trim();
+    if (keenableKey.trim()) cfg.keenable_api_key = keenableKey.trim();
     if (elevenKey.trim()) cfg.elevenlabs_api_key = elevenKey.trim();
     if (mapsKey.trim()) cfg.google_maps_key = mapsKey.trim();
     return cfg;
@@ -920,6 +922,16 @@ export default function Settings({
             onChange={setTavilyKey}
             placeholder="tvly-…"
             removeName="tavily_api_key"
+            onSave={onSave}
+          />
+          <KeyField
+            label="Keenable"
+            configured={sysInfo.has_keenable_key}
+            note="Used only when Gemini search can't answer, and after Tavily if a Tavily key is set. Search requests are logged under Keenable's default data policy; only an Enterprise zero-data-retention agreement differs."
+            value={keenableKey}
+            onChange={setKeenableKey}
+            placeholder="Keenable API key"
+            removeName="keenable_api_key"
             onSave={onSave}
           />
         </Group>
@@ -1536,6 +1548,7 @@ export default function Settings({
         "nvidia_key",
         "mistral_key",
         "tavily_key",
+        "keenable_key",
       ]
     : ["groq_key", "gemini_key", "elevenlabs_key", "google_maps_key"];
   const keyCount = keyFlags.filter((k) => sysInfo[`has_${k}`]).length;
@@ -1587,7 +1600,7 @@ export default function Settings({
         desc: IS_MOBILE
           ? "Credentials for model providers. Encrypted on this phone."
           : "Credentials for model providers and services.",
-        words: "groq gemini openrouter nvidia mistral tavily credentials",
+        words: "groq gemini openrouter nvidia mistral tavily keenable credentials",
         value: keyCount ? `${keyCount} connected` : "None",
         tone: keyCount ? "on" : "warn",
         body: keysPage,

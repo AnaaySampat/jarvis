@@ -313,7 +313,7 @@ is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:â€
 |---|---|
 | Chat messages and tool results; screen text and screenshots during phone tasks | The configured model providers (Gemini or Vertex, Groq, and optionally OpenRouter, Mistral, NVIDIA). Their terms apply |
 | Audio after a wake (up to 3 s before it plus the command), whether or not the wake proves false; push-to-talk audio | Groq Whisper, with Vertex Chirp as fallback |
-| Search queries | Gemini grounding; Tavily as fallback when a key is set |
+| Search queries | Gemini grounding; Tavily, then Keenable, as fallbacks when a key is set. Keenable logs search requests (the query, the results, the phone's IP) under its default data policy, with no fixed retention period, and its business terms may allow using request content to improve and train its products; only an Enterprise zero-data-retention agreement differs (https://docs.keenable.ai/data-privacy, https://docs.keenable.ai/security). |
 | Location and place queries | Weather, geocoding, routing and IP-location services listed in `capabilities/default.json` |
 | News and TV title lookups; pages being researched | Google News, Netflix, YouTube; the sites read |
 | QR text | `api.qrserver.com` |

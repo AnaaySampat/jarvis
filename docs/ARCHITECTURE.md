@@ -96,7 +96,7 @@ from rules, never the model. The store is `jarvis.ranking.v2`.
 3.x models had no free-tier search grounding. `web_search` walks both models × every
 Gemini key and skips benched routes without benching any itself (a grounding limit isn't
 the chat quota). An optional Tavily key (Settings ▸ API keys ▸ Web search backup, held in
-the Keystore) is tried only when grounding can't answer. Tavily is never a chat route.
+the Keystore) is tried only when grounding can't answer, then an optional Keenable key. Neither is a chat route.
 
 `routesFor()` maps request class to tier (dumb→fast, smart→mid, very-smart→flagship) and
 puts the ranked ladder first: that tier best-first, then stronger, then weaker. Pooled

@@ -277,6 +277,7 @@ export function useBrain() {
       has_mistral_key: Boolean(stored.mistralKey),
       has_nvidia_key: Boolean(stored.nvidiaKey),
       has_tavily_key: Boolean(stored.tavilyKey),
+      has_keenable_key: Boolean(stored.keenableKey),
       storage_dir: "device",
       model_override: stored.model || "",
       // The provider the user scoped routing to ("auto" or an id). Resolved, not
