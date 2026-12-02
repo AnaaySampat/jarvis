@@ -186,8 +186,10 @@ Chat rounds (`turn/model.ts` `capThinking`) cap it by the request's class
 very-smart. Each provider maps the level to its model's knob, using only documented
 values: Gemini 2.5 budgets 0 / 1024 (Pro takes 128 at least and 400s on 0; Flash-Lite 0),
 3.x `thinkingLevel` minimal / low (Pro has only low; Flash-Lite minimal); Groq's gpt-oss
-`reasoning_effort: "low"`, while Qwen 3 is left alone (Groq documents `none|default` for
-it). `disableThinking` wins. The completion review, the artifact writer and the operator
+`reasoning_effort: "low"` (it has no off), Qwen 3 `"none"` for a minimal round and `"low"`
+only on a point release that documents it (qwen3.8; qwen3-32b took only `none|default`).
+`disableThinking` wins, and it and the native operator's `wire()` send each model's
+furthest-down value (`openai::reasoning_effort`: Qwen 3 `"none"`, gpt-oss `"low"`). The completion review, the artifact writer and the operator
 keep their own settings. Grounded web search (`tools/http.ts`) runs with thinking off, as
 the desktop does.
 

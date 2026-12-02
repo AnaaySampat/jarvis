@@ -26,7 +26,7 @@ export interface CompatPreset {
   modelsUrl: string;
   /** Groq takes `max_completion_tokens`; Mistral, OpenRouter and NVIDIA take `max_tokens`. */
   maxTokensField: "max_completion_tokens" | "max_tokens";
-  /** Groq accepts `reasoning_effort` on gpt-oss/qwen; elsewhere it is left out. */
+  /** Groq accepts `reasoning_effort` on gpt-oss and Qwen 3; elsewhere it is left out. */
   reasoningEffort?: boolean;
   /** The documented tool_choice that requires a call (ChatOpts.forceTool). Checked
    *  2026-11-29: Groq and OpenRouter "required", Mistral "any"; NVIDIA NIM documents
@@ -113,7 +113,9 @@ export class OpenAICompatProvider implements LLMProvider {
       model,
       format: "openai",
       maxTokensField: this.preset.maxTokensField,
-      ...(reasoningEffort(this.preset, model) ? { reasoningEffort: "low" } : {}),
+      // The native operator turns thinking down as far as the model goes: "none" on Qwen 3,
+      // "low" on gpt-oss (Rust decides; it used to send "low" to Qwen 3, which takes none|default).
+      ...withReasoningEffort(this.preset, model),
     };
   }
 
@@ -219,14 +221,17 @@ export function wordsInsteadOfCall(detail: string): string {
   return coreCall("providers.words_instead_of_call", detail);
 }
 
-/** Whether this provider takes `reasoning_effort` for this model (Groq: gpt-oss and
- *  qwen; a plain llama 400s on an unknown param). Rust: `openai::reasoning_effort`. */
-function reasoningEffort(preset: CompatPreset, model: string): boolean {
-  return coreCall<string | null>("providers.openai_reasoning_effort", preset, model) !== null;
+/** `reasoningEffort` for the native operator's wire: the value that turns this model's
+ *  thinking down furthest, where the provider takes the field (Groq: "none" on Qwen 3,
+ *  "low" on gpt-oss; a plain llama 400s on it). Rust: `openai::reasoning_effort`. */
+function withReasoningEffort(preset: CompatPreset, model: string): { reasoningEffort?: string } {
+  const effort = coreCall<string | null>("providers.openai_reasoning_effort", preset, model);
+  return effort ? { reasoningEffort: effort } : {};
 }
 
 /** `reasoning_effort` for one chat call, as a body fragment: thinking off (mechanical
- *  callers) or a chat round's cap (gpt-oss only). Rust: `openai::chat_reasoning_effort`. */
+ *  callers) or a chat round's cap (gpt-oss, and Qwen 3 where documented). Rust:
+ *  `openai::chat_reasoning_effort`. */
 function chatReasoningEffort(
   preset: CompatPreset,
   model: string,

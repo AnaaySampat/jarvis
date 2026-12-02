@@ -8,6 +8,7 @@
 use super::gemini::ChatKnobs;
 use super::json::{self, Js};
 use crate::js;
+use crate::policy::Thinking;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -20,20 +21,48 @@ pub struct CompatShape {
     pub reasoning_effort: bool,
 }
 
-/// `reasoning_effort` for `model` on this preset: "low" where the field is accepted (Groq's
-/// gpt-oss and qwen); `None` elsewhere, since a plain llama 400s on an unknown param.
+/// Groq's gpt-oss: `reasoning_effort` takes low|medium|high (default medium) and can't turn
+/// thinking off, so "low" is as little as it thinks.
+fn gpt_oss(model: &str) -> bool {
+    js::test("gpt-oss", "i", model)
+}
+
+/// Groq's Qwen 3 family takes `none` (instruct mode: no thinking at all) and `default`: the
+/// original qwen3-32b only those two (retired 2026-07-17), its point releases (qwen3.8-27b)
+/// low|medium|high as well. Any other Qwen is left alone.
+fn qwen3(model: &str) -> bool {
+    js::test("qwen3", "i", model)
+}
+
+/// A Qwen 3 point release (qwen3.8-27b), which also takes low|medium|high.
+fn qwen3_point(model: &str) -> bool {
+    js::test(r"qwen3\.\d", "i", model)
+}
+
+/// `reasoning_effort` that turns `model`'s thinking down as far as it goes on this preset:
+/// "none" for Qwen 3, "low" for gpt-oss (it has no off). `None` elsewhere: a plain llama
+/// 400s on the unknown field, and only Groq's preset takes it. Thinking off (mechanical
+/// callers) and the native operator (`wire()`, `NativeOperator.kt`) send this.
 pub fn reasoning_effort(preset: &CompatShape, model: &str) -> Option<&'static str> {
-    (preset.reasoning_effort && js::test("gpt-oss|qwen", "i", model)).then_some("low")
+    if !preset.reasoning_effort {
+        None
+    } else if gpt_oss(model) {
+        Some("low")
+    } else if qwen3(model) {
+        Some("none")
+    } else {
+        None
+    }
 }
 
 /// `reasoning_effort` for one chat call with these knobs, or `None` to leave it out.
 ///
-/// Turning thinking off asks [`reasoning_effort`]'s "low" wherever that is accepted, as
-/// it always has. A chat round's cap (`knobs.thinking`) asks it of gpt-oss only, whose
-/// documented levels are low|medium|high (default medium): Qwen 3 on Groq documents
-/// `none|default` instead, so a chat round leaves it alone rather than risk a 400 on
-/// every turn. Reasoning tokens count against Groq's per-minute token cap as well as
-/// the wait, so the cap also leaves more room for the next call.
+/// Thinking off is [`reasoning_effort`]. A chat round's cap (`knobs.thinking`): gpt-oss
+/// "low" at either level; Qwen 3 "none" for a minimal round (a greeting needs no thinking)
+/// and, for a low one, "low" where the model takes it (a point release) and its default
+/// where it doesn't (qwen3-32b knows only none|default). Reasoning tokens count against
+/// Groq's per-minute token cap as well as the wait, so the cap also leaves more room for
+/// the next call.
 pub fn chat_reasoning_effort(
     preset: &CompatShape,
     model: &str,
@@ -42,8 +71,20 @@ pub fn chat_reasoning_effort(
     if knobs.disable_thinking {
         return reasoning_effort(preset, model);
     }
-    (knobs.thinking.is_some() && preset.reasoning_effort && js::test("gpt-oss", "i", model))
-        .then_some("low")
+    let level = knobs.thinking?;
+    if !preset.reasoning_effort {
+        None
+    } else if gpt_oss(model) {
+        Some("low")
+    } else if qwen3(model) {
+        match level {
+            Thinking::Minimal => Some("none"),
+            Thinking::Low if qwen3_point(model) => Some("low"),
+            Thinking::Low => None,
+        }
+    } else {
+        None
+    }
 }
 
 /// A forced call (tool_choice "required") that the model answered in words: Groq returns
@@ -110,47 +151,61 @@ mod tests {
 
     #[test]
     fn reasoning_effort_only_where_accepted() {
-        assert_eq!(reasoning_effort(&groq(), "qwen/qwen3-32b"), Some("low"));
+        // Off: Qwen 3 has a real off; gpt-oss's least is "low"; other models get nothing.
+        assert_eq!(reasoning_effort(&groq(), "qwen/qwen3-32b"), Some("none"));
+        assert_eq!(reasoning_effort(&groq(), "qwen/qwen3.8-27b"), Some("none"));
+        assert_eq!(reasoning_effort(&groq(), "openai/gpt-oss-20b"), Some("low"));
+        assert_eq!(reasoning_effort(&groq(), "qwen-qwq-32b"), None);
         assert_eq!(reasoning_effort(&groq(), "llama-3.3-70b"), None);
         let mistral = preset(json!({"maxTokensField": "max_tokens"}));
         assert_eq!(reasoning_effort(&mistral, "openai/gpt-oss-120b"), None);
+        assert_eq!(reasoning_effort(&mistral, "qwen/qwen3.8-27b"), None);
     }
 
     #[test]
-    fn a_chat_round_turns_gpt_oss_reasoning_down() {
-        use crate::policy::Thinking;
+    fn a_chat_round_turns_reasoning_down_where_the_model_takes_it() {
         let knobs = |disable_thinking, thinking| ChatKnobs {
             disable_thinking,
             thinking,
             ..ChatKnobs::default()
         };
         let low = knobs(false, Some(Thinking::Low));
+        let minimal = knobs(false, Some(Thinking::Minimal));
         assert_eq!(
             chat_reasoning_effort(&groq(), "openai/gpt-oss-120b", &low),
             Some("low")
         );
         assert_eq!(
-            chat_reasoning_effort(
-                &groq(),
-                "openai/gpt-oss-20b",
-                &knobs(false, Some(Thinking::Minimal))
-            ),
+            chat_reasoning_effort(&groq(), "openai/gpt-oss-20b", &minimal),
             Some("low")
         );
-        // Qwen 3 documents none|default, a plain llama nothing: both keep their default.
+        // Qwen 3: none for a greeting; low only where documented (the point releases).
+        assert_eq!(
+            chat_reasoning_effort(&groq(), "qwen/qwen3-32b", &minimal),
+            Some("none")
+        );
         assert_eq!(chat_reasoning_effort(&groq(), "qwen/qwen3-32b", &low), None);
+        assert_eq!(
+            chat_reasoning_effort(&groq(), "qwen/qwen3.8-27b", &low),
+            Some("low")
+        );
+        assert_eq!(
+            chat_reasoning_effort(&groq(), "qwen/qwen3.8-27b", &minimal),
+            Some("none")
+        );
+        // A plain llama: nothing, at any level.
         assert_eq!(
             chat_reasoning_effort(&groq(), "llama-3.3-70b-versatile", &low),
             None
         );
-        // No cap asked: nothing sent. Off: as before.
+        // No cap asked: nothing sent. Off: reasoning_effort's answer.
         assert_eq!(
             chat_reasoning_effort(&groq(), "openai/gpt-oss-120b", &knobs(false, None)),
             None
         );
         assert_eq!(
             chat_reasoning_effort(&groq(), "qwen/qwen3-32b", &knobs(true, None)),
-            Some("low")
+            Some("none")
         );
         // Only where the preset takes the field at all.
         let openrouter = preset(json!({"maxTokensField": "max_tokens"}));

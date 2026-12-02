@@ -87,7 +87,7 @@ mod tests {
                 "providers.openai_reasoning_effort",
                 json!([{"maxTokensField": "max_tokens", "reasoningEffort": true}, "qwen3"])
             ),
-            Ok(json!("low"))
+            Ok(json!("none"))
         );
         assert_eq!(
             call(

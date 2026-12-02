@@ -138,13 +138,27 @@ describe("OpenAICompatProvider — reasoning effort", () => {
     return sent.reasoning_effort;
   };
 
-  it("turns gpt-oss down to low for a chat round's cap, and only gpt-oss", async () => {
+  it("turns reasoning down only in the values each Groq model documents", async () => {
     expect(await effort("openai/gpt-oss-120b", { thinking: "low" })).toBe("low");
     expect(await effort("openai/gpt-oss-120b", {})).toBeUndefined();
-    // Qwen 3 on Groq documents none|default; a plain llama 400s on the field.
+    // Qwen 3: none (instruct mode) for a greeting; low only on a point release that takes it
+    // (qwen3-32b knows none|default). A plain llama 400s on the field.
+    expect(await effort("qwen/qwen3-32b", { thinking: "minimal" })).toBe("none");
     expect(await effort("qwen/qwen3-32b", { thinking: "low" })).toBeUndefined();
+    expect(await effort("qwen/qwen3.8-27b", { thinking: "low" })).toBe("low");
     expect(await effort("llama-3.3-70b-versatile", { thinking: "minimal" })).toBeUndefined();
-    // Thinking off (mechanical callers) is unchanged.
-    expect(await effort("qwen/qwen3-32b", { disableThinking: true })).toBe("low");
+    // Thinking off (mechanical callers): Qwen 3's real off, gpt-oss's least.
+    expect(await effort("qwen/qwen3-32b", { disableThinking: true })).toBe("none");
+    expect(await effort("openai/gpt-oss-20b", { disableThinking: true })).toBe("low");
+  });
+
+  // The native operator sends what wire() hands it (NativeOperator.kt): it used to get "low"
+  // for Qwen 3, which Groq documents as none|default.
+  it("hands the native operator each model's furthest-down value", async () => {
+    const wire = (model: string) =>
+      new OpenAICompatProvider(groq, "groq").wire({ model, keyIndex: 0 });
+    expect((await wire("qwen/qwen3.8-27b")).reasoningEffort).toBe("none");
+    expect((await wire("openai/gpt-oss-120b")).reasoningEffort).toBe("low");
+    expect(await wire("llama-3.3-70b-versatile")).not.toHaveProperty("reasoningEffort");
   });
 });
