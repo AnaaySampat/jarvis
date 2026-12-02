@@ -141,6 +141,39 @@ describe("chatOverLadder after a model's 400", () => {
   });
 });
 
+describe("chatOverLadder and a per-minute token window", () => {
+  beforeEach(() => {
+    quota.setStorage(fakeKV());
+    quota.reset();
+    resetLatency();
+    chat.mockReset();
+  });
+
+  it("asks a key with room first when the last reply said the other's minute is nearly spent", async () => {
+    // Groq's round after a tool result: the first key's own 200 said 900 tokens were
+    // left this minute. Sending a ~6k-token prompt there only bought a 429.
+    const twoKeys: BrainConfig = { ...cfg, keys: { groq: ["g1", "g2"] } };
+    const bag = (h: Record<string, string>) => ({ get: (name: string) => h[name] ?? null });
+    quota.noteResponse(
+      { provider: "groq", model: "openai/gpt-oss-120b", keyIndex: 0 },
+      200,
+      bag({ "x-ratelimit-remaining-tokens": "900", "x-ratelimit-reset-tokens": "20s" }),
+    );
+    const asked: number[] = [];
+    chat.mockImplementation(async (_c: unknown, _t: unknown, o: { keyIndex: number }) => {
+      asked.push(o.keyIndex);
+      return { text: "done", toolCalls: [] };
+    });
+    const long = [{ role: "user" as const, content: "x".repeat(24_000) }];
+    await expect(chatOverLadder(long, [], twoKeys)).resolves.toEqual({ text: "done", toolCalls: [] });
+    expect(asked).toEqual([1]);
+    // A short request still fits the first key's 900, so it keeps its place.
+    asked.length = 0;
+    await chatOverLadder([{ role: "user", content: "hi" }], [], twoKeys);
+    expect(asked).toEqual([0]);
+  });
+});
+
 describe("chatOverLadder with a photo attached", () => {
   beforeEach(() => {
     quota.setStorage(fakeKV());

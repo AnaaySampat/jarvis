@@ -138,6 +138,13 @@ once (≤15s) and the native operator waits (≤65s, STOP-aware; `RoutePacer.kt`
 skips a Groq route whose remaining tokens can't fit the next step). OpenRouter's
 "rate-limited upstream" counts as a minute window in both places.
 
+Chat orders by the same signal. A reading keeps the remaining *tokens* apart from the
+tightest-axis `remaining` (requests per day and tokens per minute are different units, so
+the request count nearly always won and hid the token figure), and each pass of the
+ladder puts a route whose last reply said its token window can't fit this prompt after the
+rest (`quota.tokensFirst`, Rust `QuotaBook::tokens_first`: prompt characters / 4, plus 512
+for the reply). The route is still asked if the others can't answer; nothing is dropped.
+
 ### Slow routes lose their turn
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over

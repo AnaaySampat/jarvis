@@ -151,6 +151,26 @@ describe("provider headers", () => {
     expect(quota.usable(R)).toBe(false);
   });
 
+  it("asks a route short of tokens this minute after the others, without dropping it", () => {
+    // A day's 900 requests is the "tightest" number, but this minute only 1,200 tokens
+    // are left: a 20k-character prompt (~5.5k tokens with the reply) won't fit there.
+    quota.noteResponse(
+      R,
+      200,
+      headers({
+        "x-ratelimit-remaining-requests": "900",
+        "x-ratelimit-reset-requests": "2h",
+        "x-ratelimit-remaining-tokens": "1200",
+        "x-ratelimit-reset-tokens": "12s",
+      }),
+    );
+    const R3 = { ...R, keyIndex: 2 };
+    expect(quota.usable(R)).toBe(true);
+    expect(quota.tokensFirst([R, R2, R3], 20_000)).toEqual([R2, R3, R]);
+    // A short prompt fits, so the order stands.
+    expect(quota.tokensFirst([R, R2, R3], 1_000)).toEqual([R, R2, R3]);
+  });
+
   it("leaves a healthy route alone", () => {
     quota.noteResponse(
       R,

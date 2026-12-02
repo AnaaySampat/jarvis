@@ -143,6 +143,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "quota_ready_in" => run(args, |(Book(b), r, now): (Book, Route, f64)| {
             JsNum(b.ready_in(&r, now))
         }),
+        "quota_tokens_first" => run(
+            args,
+            |(Book(b), routes, prompt_chars, now): (Book, Vec<Route>, f64, f64)| {
+                b.tokens_first(&routes, prompt_chars, now)
+            },
+        ),
         "quota_soonest_reset" => run(args, |(Book(b), now): (Book, f64)| {
             b.soonest_reset(now).map(JsNum)
         }),
@@ -249,6 +255,35 @@ mod tests {
         assert_eq!(later["answer"], json!(true));
         let pruned = QuotaBook::decode(later["book"].as_str().unwrap_or_default());
         assert!(pruned.cooldowns.is_empty() && pruned.hits.len() == 1);
+    }
+
+    #[test]
+    fn tokens_first_answers_indices_over_the_bridge() {
+        let route = |key: u8| json!({"provider": "groq", "model": "m", "keyIndex": key});
+        let now = 1_000_000.0;
+        let headers = json!({"remainingTokens": "100", "resetTokens": "30s"});
+        let noted = call(
+            "routing.quota_note_response",
+            json!(["", route(0), 200, headers, now]),
+        );
+        let Ok(noted) = noted else {
+            panic!("note_response failed: {noted:?}");
+        };
+        let text = noted["book"].as_str().unwrap_or_default().to_owned();
+        assert_eq!(
+            call(
+                "routing.quota_tokens_first",
+                json!([text, [route(0), route(1)], 8000, now])
+            ),
+            Ok(json!([1, 0]))
+        );
+        assert_eq!(
+            call(
+                "routing.quota_tokens_first",
+                json!(["", [route(0), route(1)], 8000, now])
+            ),
+            Ok(json!([0, 1]))
+        );
     }
 
     #[test]

@@ -204,6 +204,15 @@ export async function chatOverLadder(
   }
   let lastError: unknown = null;
   const skipModels = new Set<string>();
+  // About what a provider's per-minute token window has to fit for this call: the
+  // messages, the calls in them and the palette (quota.tokensFirst asks routes that
+  // said they can't fit it last).
+  const promptChars =
+    convo.reduce(
+      (n, m) =>
+        n + (m.content?.length ?? 0) + (m.toolCalls ? JSON.stringify(m.toolCalls).length : 0),
+      0,
+    ) + (tools.length ? JSON.stringify(tools).length : 0);
 
   // A per-minute limit benches its route for seconds, not minutes, so when every
   // route is out only briefly the right answer is ONE short wait — not "I've used
@@ -223,7 +232,7 @@ export async function chatOverLadder(
       }
     }
     if (!routes.length) break;
-    const reply = await tryRoutes(routes);
+    const reply = await tryRoutes(quota.tokensFirst(routes, promptChars));
     if (reply) return reply;
   }
   throw exhausted(cfg, allRoutes[0]?.model);

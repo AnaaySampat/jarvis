@@ -104,6 +104,28 @@ pub struct Reading {
     pub remaining: JsNum,
     /// When that axis resets (epoch ms).
     pub reset_at: JsNum,
+    /// Tokens left in the per-minute token window (Groq `x-ratelimit-remaining-tokens`),
+    /// kept apart from `remaining`: requests and tokens are different units, so the
+    /// tightest of the two is nearly always the request count (a day's ~1,000 against a
+    /// minute's thousands of tokens) and says nothing about whether a prompt fits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<JsNum>,
+    /// When that token window resets (epoch ms).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_reset_at: Option<JsNum>,
+}
+
+/// Characters per token for [`tokens_needed`]: the usual rough figure for English and JSON.
+const CHARS_PER_TOKEN: f64 = 4.0;
+/// Room [`tokens_needed`] leaves for the reply, which a token window counts too.
+const REPLY_TOKENS: f64 = 512.0;
+
+/// Roughly how many tokens a chat call of `prompt_chars` takes from a per-minute token
+/// window: its prompt, at about four characters a token, and room for the reply. It only
+/// orders routes ([`QuotaBook::tokens_first`]), never rules one out, so a rough figure
+/// costs little when it is off.
+pub fn tokens_needed(prompt_chars: f64) -> f64 {
+    (wire::max(0.0, prompt_chars) / CHARS_PER_TOKEN).ceil() + REPLY_TOKENS
 }
 
 /// The quota-relevant headers of one response, as strings (`Headers.get`).
@@ -349,9 +371,13 @@ impl QuotaBook {
             }
         }
         if let Some(remaining) = remaining {
+            let tokens = header_number(headers.remaining_tokens.as_deref());
+            let tokens_reset = header_number(headers.reset_tokens.as_deref()).unwrap_or(0.0);
             let reading = Reading {
                 remaining: JsNum(remaining),
                 reset_at: JsNum(now + reset * 1000.0),
+                tokens: tokens.map(JsNum),
+                tokens_reset_at: tokens.map(|_| JsNum(now + tokens_reset * 1000.0)),
             };
             self.headers.set(key.clone(), reading);
         }
@@ -361,6 +387,8 @@ impl QuotaBook {
                 let reading = Reading {
                     remaining: JsNum(0.0),
                     reset_at: JsNum(now + wait.0 * 1000.0),
+                    tokens: None,
+                    tokens_reset_at: None,
                 };
                 self.headers.set(key, reading);
                 true
@@ -525,6 +553,28 @@ impl QuotaBook {
             _ => 0.0,
         };
         wire::max(bench, header)
+    }
+
+    /// The order to try `routes` in for a prompt of `prompt_chars`, as indices into it: a
+    /// route whose provider said, within the current window, that it has fewer tokens left
+    /// than the call needs ([`tokens_needed`]) goes after the rest, which keep their order.
+    /// None is dropped: the estimate is rough, and a route that waits its turn still
+    /// answers when the others can't. Groq's per-minute token cap is the case: a round
+    /// that followed a tool result used to be sent to a route its own last reply said was
+    /// out, and spent a 429 finding out (the native operator orders the same way,
+    /// `RoutePacer.kt` `readyIn`).
+    pub fn tokens_first(&self, routes: &[Route], prompt_chars: f64, now: f64) -> Vec<usize> {
+        let need = tokens_needed(prompt_chars);
+        let short = |route: &Route| {
+            self.headers.get(&route_key(route)).is_some_and(|reading| {
+                match (reading.tokens, reading.tokens_reset_at) {
+                    (Some(left), Some(reset_at)) => now < reset_at.0 && left.0 < need,
+                    _ => false,
+                }
+            })
+        };
+        let (fit, wait): (Vec<_>, Vec<_>) = routes.iter().enumerate().partition(|(_, r)| !short(r));
+        fit.into_iter().chain(wait).map(|(i, _)| i).collect()
     }
 
     /// Ms until the FIRST benched route returns, or `None` when nothing is benched.
@@ -914,6 +964,50 @@ mod tests {
         };
         assert!(book.note_response(&route(3.0), 429.0, &told, NOW));
         assert_eq!(book.ready_in(&route(3.0), NOW), 30_000.0);
+    }
+
+    #[test]
+    fn a_route_short_of_tokens_this_minute_is_asked_last() {
+        let mut book = QuotaBook::default();
+        // ~20k chars of prompt: 5,000 tokens plus the reply's 512.
+        let chars = 20_000.0;
+        assert_eq!(tokens_needed(chars), 5512.0);
+        // Route 0 said 1,200 tokens are left this minute (with a day's 900 requests: the
+        // request count is the "tightest", which used to hide the token figure).
+        let groq = ResponseHeaders {
+            remaining_requests: Some("900".into()),
+            reset_requests: Some("2h".into()),
+            ..headers("1200", "12s")
+        };
+        book.note_response(&route(0.0), 200.0, &groq, NOW);
+        let reading = book.headers.get(&route_key(&route(0.0))).copied().unwrap();
+        assert_eq!(reading.remaining, JsNum(900.0));
+        assert_eq!(reading.tokens, Some(JsNum(1200.0)));
+        assert_eq!(reading.tokens_reset_at, Some(JsNum(NOW + 12_000.0)));
+        // Route 1 has room; route 2 never said.
+        book.note_response(&route(1.0), 200.0, &headers("9000", "40s"), NOW);
+        let routes = [route(0.0), route(1.0), route(2.0)];
+        assert_eq!(book.tokens_first(&routes, chars, NOW), vec![1, 2, 0]);
+        // Still usable: it is asked last, not ruled out.
+        assert!(book.usable(&route(0.0), NOW));
+        // A small prompt fits; after the window resets the figure no longer counts.
+        assert_eq!(book.tokens_first(&routes, 1_000.0, NOW), vec![0, 1, 2]);
+        assert_eq!(
+            book.tokens_first(&routes, chars, NOW + 12_000.0),
+            vec![0, 1, 2]
+        );
+        // A 429's reading carries no token figure: the bench decides that route.
+        let told = ResponseHeaders {
+            retry_after: Some("30".into()),
+            ..ResponseHeaders::default()
+        };
+        book.note_response(&route(1.0), 429.0, &told, NOW);
+        let reading = book.headers.get(&route_key(&route(1.0))).copied().unwrap();
+        assert_eq!((reading.tokens, reading.tokens_reset_at), (None, None));
+        // The book's wire form keeps the figure only where there is one.
+        let back = QuotaBook::decode(&book.encode());
+        assert_eq!(back.tokens_first(&routes, chars, NOW), vec![1, 2, 0]);
+        assert!(!book.encode().contains("tokens\":null"));
     }
 
     #[test]

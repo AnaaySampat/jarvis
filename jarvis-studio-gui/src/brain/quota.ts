@@ -297,6 +297,25 @@ export function readyIn(route: Route): number {
   return Number(coreCall<Wire>("routing.quota_ready_in", book, wireRoute(route), Date.now()));
 }
 
+/**
+ * `routes` in the order to try them for a prompt of `promptChars` characters: a route whose
+ * provider said its per-minute token window can't fit it this minute (Groq's
+ * `x-ratelimit-remaining-tokens`) goes after the rest, which keep their order. Nothing is
+ * dropped: the size is a rough estimate. Rust: `QuotaBook::tokens_first`.
+ */
+export function tokensFirst<R extends Route>(routes: R[], promptChars: number): R[] {
+  ensureLoaded();
+  if (routes.length < 2 || !book) return routes; // nothing to reorder, or nothing known
+  const order = coreCall<number[]>(
+    "routing.quota_tokens_first",
+    book,
+    routes.map(wireRoute),
+    promptChars,
+    Date.now(),
+  );
+  return order.map((i) => routes[i]!);
+}
+
 /** Ms until the FIRST benched route returns, or null when nothing is benched. */
 export function soonestReset(): number | null {
   const ms = coreCall<Wire | null>("routing.quota_soonest_reset", book, Date.now());
