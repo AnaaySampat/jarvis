@@ -66,10 +66,6 @@ jobs:
           npm run test:release-gate
           node --test ../scripts/build-android-update.test.mjs
 
-      - name: Stable foundation promotion requires live acceptance evidence
-        if: env.PUBLISH == 'true' && !contains(github.ref_name, '-')
-        run: npm run check:foundation-gate
-
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

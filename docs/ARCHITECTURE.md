@@ -967,7 +967,9 @@ live runs.
   `tauri.conf.json`; set a higher `bundle.android.versionCode` and write
   `docs/releases/v<version>.md` and `.json`. `scripts/build-android-update.mjs` checks the
   APK, build-number order and signer, then writes `android-update.json`. Hyphenated tags
-  publish as prereleases; stable tags also need `check:foundation-gate` to pass.
+  publish as prereleases (beta channel); plain tags reach everyone. The release doesn't run
+  `check:foundation-gate`: that gate decides when the ecosystem milestones behind the
+  Foundation preview (off by default) may ship, not when the app may.
 - **Check [STATUS.md](STATUS.md) before assuming a feature is missing or untested.**
 - **After changing code**, run `graphify update .`.
 

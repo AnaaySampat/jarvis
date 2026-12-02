@@ -373,8 +373,9 @@ reboot recovery, data retention, Android 7/8) is pending.
 - The v2.5.6-RC3 release was made by hand (the workflow rejected the tag): it has no `android-update.json`, and
   already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later tag such as `v3.0.0-rc.1` sorts
   correctly everywhere.
-- The release workflow can't currently reach default-channel users: hyphenated tags publish as prereleases (only the
-  beta channel sees them), and a stable tag fails the foundation gate until its live evidence is recorded.
+- A stable release has no automated device check. Since 2026-12-02 the release workflow no longer runs the foundation
+  gate on plain tags, so a stable tag reaches every user after the workflow's source checks and whatever was checked by
+  hand on the test phone. The gate still holds the Foundation preview (off by default) and the later milestones.
 - Published APKs carry an Android debug certificate (SHA-256 `99b9ab96...31370`). Since 2026-11-28 that same key lives
   in a password-protected keystore outside the repo (local release build checked; the workflow has not run with the new
   GitHub secrets). Never replace or lose it.

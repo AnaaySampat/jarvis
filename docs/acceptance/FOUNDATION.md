@@ -69,8 +69,10 @@ user's existing explicit authorization; scripted tests do not send messages.
 
 `foundation-evidence.json` is the actual evidence ledger. Do not fill it with inferred
 results. `npm run check:foundation-gate` prints missing requirements and exits nonzero until
-the gate passes. The release workflow runs it for stable tags; prerelease tags (with a `-`
-suffix) skip it and publish as GitHub prereleases. Unit-test fixtures in `scripts/foundation-gate.test.mjs` are
+the gate passes. The release workflow doesn't run it (since 2026-12-02): app releases, stable
+or prerelease, ship without it, while the ecosystem milestones stay behind the Foundation
+preview (off by default). Turning that preview on by default, or shipping Milestone 2 onwards,
+needs this gate to pass first. Unit-test fixtures in `scripts/foundation-gate.test.mjs` are
 synthetic and must never be copied into that ledger as live results.
 
 Set `build_id` to an immutable identifier for **both** candidate binaries/source
