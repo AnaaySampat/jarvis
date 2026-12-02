@@ -53,34 +53,6 @@ export function guessScore(model: string): number {
   return coreCall("routing.catalog_guess_score", model || "");
 }
 
-/** What the ranker needs to know about one listed model. */
-export interface CatalogFacts {
-  excluded: boolean;
-  normalized: string;
-  hit: CatalogHit | null;
-  guess: number;
-}
-
-/** `excluded`, `normalize`, `lookup` and `guessScore` for every model in ONE core
- *  call. The ranker looks at every listed model (hundreds with OpenRouter and
- *  NVIDIA); four bridge crossings per model cost more than the answers. */
-export function describeAll(models: string[]): CatalogFacts[] {
-  if (!models.length) return [];
-  return coreCall(
-    "routing.catalog_describe",
-    models.map((m) => m || ""),
-  );
-}
-
-/** `tierFor` for each `[model, score]` pair, in one core call. */
-export function tiersFor(pairs: Array<[string, number]>): RankTier[] {
-  if (!pairs.length) return [];
-  return coreCall(
-    "routing.catalog_tiers_for",
-    pairs.map(([m, score]) => [m || "", wire(score)]),
-  );
-}
-
 /** Known scores as reference points for the LLM that estimates unknown models. */
 export function anchors(limit = 40): string {
   return coreCall("routing.catalog_anchors", wire(limit));
