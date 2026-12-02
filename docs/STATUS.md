@@ -14,8 +14,8 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**JS checks, run 2026-11-30:** `npm test` 1089 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**JS checks, run 2026-12-02:** `npm test` 1207 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-02:** `cargo test` 259 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -41,6 +41,20 @@ while the speak call was starting no longer leaves JARVIS busy for minutes; the 
 by STOP; contacts are matched in Kotlin over the whole address book (any case, accents, emoji, word order, family
 nicknames, one or two typos, "did you mean"); TeX math is drawn by KaTeX and spoken as words; fenced code blocks in
 replies show with Copy, and HTML/SVG ones (and HTML code artifacts) with Preview through `ArtifactViewer.kt`; ☰ ▸ Docs.
+Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
+**Built 2026-12-02, never run on a device or against a live model (unit tests, the Rust checks and a web build
+only): faster answers.** Chat rounds cap the model's thinking by request class (minimal for greetings, low for
+everyday requests, the model's default for very-smart ones; ARCHITECTURE §2) and web search runs with thinking off.
+Model hosts' connections are opened ahead of the call when the mic opens or an ask box is focused, and the ladder
+warms the next host. The system prompt keeps its stable part first for prompt caches. Around the model call: the
+workflow journal re-serialises only the run being saved (a 2 MB journal's save went from 10.75 ms to 1.44 ms in
+Node), a new run is saved once instead of twice, the Tasks sheet refreshes once per burst of saves, speech starts
+before the timing diagnostics, the phone-task poll wakes when JARVIS comes back to the front, one location lookup
+serves 10 minutes, and `remember` no longer waits for the Vertex embedding. **Chat and GUI restyle:** chat styles
+live in `src/hud/chat.css`; reply cards, grouped user bubbles, a thinking pill and streaming caret, code blocks
+with a language bar and Copy, inline `code`, an auto-growing composer and a "Latest" pill; additive design tokens,
+sheet and control states, home card rows and status banner, Settings slider and Memory empty state.
 Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 ## App, UI and setup
@@ -151,6 +165,9 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   (overloaded) on three models, a hung request waited out to its 30 s timeout, and two models asked twice. The
   ladder now starts the next model as soon as one fails and records every failure; the same trace replays in
   about 15 s in `ask.test.ts`. Not yet confirmed on the phone. Google's 503s themselves remain.
+- Agent results' `findings` (web pages, searches) are journaled unclipped and kept 30 days with their run, so the
+  workflow journal can reach megabytes in the ~5 MB of `localStorage` it shares with saved chats. Saves are cheap
+  now (they reuse stored JSON); the size is not bounded.
 
 ## Voice
 

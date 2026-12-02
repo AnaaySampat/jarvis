@@ -3,6 +3,29 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Faster answers, and the chat and GUI restyle (added 2026-12-02)
+
+Nothing here has run against a live model or on a phone. Compare Tasks ▸ Tool performance's "model X.Xs" before and
+after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
+
+- [ ] **Thinking caps.** Everyday requests answer faster and still pick the right tool: torch, Do Not Disturb, a
+  message, a `phone_task` handoff, a reminder. No 400s from the thinking settings on Gemini 3.x Pro, 3.x Flash-Lite
+  and 2.5 Pro (logcat or the per-request trail). A "compare X and Y in detail" request still thinks at full depth.
+- [ ] **Web search** answers faster and still cites its sources.
+- [ ] **Warm-up.** Ask something after two idle minutes, by voice and by typing: the first model call is quicker. During
+  a failover (a 429 or 503 from the head), logcat shows the second host's handshake already done.
+- [ ] **Phone task.** From JARVIS coming back to the front to the spoken summary is about half a second shorter.
+- [ ] **Location.** An unpinned weather or `web_search` request twice within 10 minutes: the second skips the location
+  lookup. Setting a pin applies at once.
+- [ ] **Memory, with a Vertex credential.** "Remember X" answers without the embedding wait and X is found by meaning
+  afterwards; "forget X" right after doesn't let it come back. Recall with nothing embedded makes no embedding call.
+- [ ] **Tasks sheet and STOP overlay** appear and clear as before during and after turns, with a large journal too.
+- [ ] **Chat.** The composer with the soft keyboard: Enter sends, IME composition, the box grows and the keyboard
+  resizes cleanly. The "Latest" pill and scroll-following while a reply arrives. A long chat scrolls smoothly with the
+  entry animation. Inline `code` shows as code; a fenced block's Copy works.
+- [ ] **GUI.** Home card rows' tap targets and pressed state; the sheet slide-up; the Settings slider thumb; with
+  Android's "Remove animations" on, nothing animates.
+
 ## STOP, contacts, math, code previews and Docs (added 2026-12-02)
 
 - [ ] **STOP while thinking.** Ask something long ("explain quantum computing in detail") and press the bar's Stop

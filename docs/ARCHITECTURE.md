@@ -160,15 +160,41 @@ pooled client per client configuration and drops it after a transport error, so 
 change can't strand a dead pool; scope checks and the JS API are upstream's. Its
 `PATCH.md` says how to re-apply it on a newer upstream.
 
+The pool drops an idle connection after about 90 s, so a turn after a pause used to start
+with DNS, TCP and TLS. `providers/preconnect.ts` opens it ahead of time: `useBrain`'s
+`warmUp()` (the mic opened, an ask box or the chat composer focused) warms the head
+route's host and the next one, and the ladder (`ask.ts`) warms the next host while a
+round's first request is out, so a failover or the 6 s hedge finds it ready. It is a
+bodiless HEAD with no key: no quota, no credential. Device only, once per host per 45 s.
+
 ### Gemini request details
 
-- **Turning thinking off is generation-specific:** 2.5 takes `thinkingBudget: 0`; 3.x and
-  Gemma 4 take `thinkingLevel: "minimal"`. Each 400s on the other form.
-  `providers/gemini.ts` `genConfig` and `NativeOperator.kt` `thinkingOff` must agree.
+- **Thinking is set per generation:** 2.5 takes `thinkingBudget`; 3.x and Gemma 4 take
+  `thinkingLevel`. Each 400s on the other form. Off is `0` / `"minimal"`;
+  `providers/gemini.ts` `genConfig` (Rust `providers::gemini::generation_config`) and
+  `NativeOperator.kt` `thinkingOff` must agree.
 - **A native 400 skips that route for the task** instead of ending it (bodies are built per
   model). Chat likewise tries the next model, unbenched.
 - **Keys go in the `x-goog-api-key` header**, never in the URL, which ends up in logs.
   `ya29.` OAuth tokens use `Authorization: Bearer`.
+
+### A chat round thinks only as much as the request needs
+
+A model's thinking is most of a round's wait, and a spoken reply waits for all of it.
+Chat rounds (`turn/model.ts` `capThinking`) cap it by the request's class
+(`policy::chat_thinking`): minimal for dumb, low for smart, the model's own default for
+very-smart. Each provider maps the level to its model's knob, using only documented
+values: Gemini 2.5 budgets 0 / 1024 (Pro takes 128 at least and 400s on 0; Flash-Lite 0),
+3.x `thinkingLevel` minimal / low (Pro has only low; Flash-Lite minimal); Groq's gpt-oss
+`reasoning_effort: "low"`, while Qwen 3 is left alone (Groq documents `none|default` for
+it). `disableThinking` wins. The completion review, the artifact writer and the operator
+keep their own settings. Grounded web search (`tools/http.ts`) runs with thinking off, as
+the desktop does.
+
+The system prompt (`requests/systemPrompt.ts`) is ordered stable-first with the recalled
+facts last, so consecutive calls share one prefix for Gemini's and Groq's prompt caches.
+`turnContext.ts` still appends per-request notes to the same system message; moving them
+after the history is the next caching gain.
 
 ### Pooled free providers
 
@@ -266,6 +292,11 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
   reads can repeat. An uncertain effect blocks further changes in that request.
+  A turn saves its run several times, so a save re-serialises only that run (the others
+  keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
+  record checks while storage holds exactly what this process last checked or wrote. A new
+  run is begun with its scope in one save. The Tasks sheet's journal listener runs once per
+  burst of saves (`hooks/brain/shared.js` `coalesced`), not inside each one.
 - Budgets: three tool rounds, extended one at a time up to six only after new successful
   steps (explicit budgets such as Research's ten stay exact), and 24 proposed calls per
   turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
@@ -455,14 +486,16 @@ that, Chromium pauses the hidden WebView's task queue even though the process is
 |---|---|
 | Loop, guards, policy, prompts, verification | `OperatorCore.kt`: Android-free (device, model and journal are interfaces), unit-tested on the JVM |
 | Device, model ladder, journal, run registry | `NativeOperator.kt` |
-| Start and relay | `tools/dispatch.ts` `runPhone()`: preflight, up-front consent, `operator_start`, then polls `operator_status` |
+| Start and relay | `tools/handlers/phone.ts` `runPhone()`: preflight, up-front consent, `operator_start`, then polls `operator_status` |
 
 `runPhone()` resolves the route ladder to concrete URLs and auth through each provider's
 `wire()` and hands them over; native only shapes the request body, so endpoint and
 credential knowledge stays in one place. Routes benched mid-task come back in the status
 and are fed to `quota` (`ask.benchFromNative`). Keys stay in native memory for the task
 only. If the WebView pauses, the task still finishes; the journal, a result notification
-and the next poll carry the outcome. **Do not move any of the decision loop back into JS**
+and the next poll carry the outcome. Native foregrounds JARVIS right after publishing a
+result, so the 500 ms poll also wakes when the page becomes visible; that is only a hint,
+and the poll still reads the result (rule 4). **Do not move any of the decision loop back into JS**
 or add a mid-task step that needs the WebView awake.
 
 ### What the loop enforces
@@ -794,7 +827,10 @@ Check which one a feature reads.
    (`keywordRank()`).
 2. **`memory/vectorStore.ts`**: semantic recall with Vertex `text-embedding-004`.
    `remember(text, saJson)` embeds and `facts(query, saJson)` searches only when given the
-   service-account JSON. **Pass it on both sides or neither.**
+   service-account JSON. **Pass it on both sides or neither.** `remember` answers once the
+   fact is saved, then embeds it in the background, in order, and only if the fact still
+   exists; `facts` skips the embedding call when nothing is embedded yet. Parsed vectors are
+   cached per stored string.
 3. **`memory/proceduralLearning.ts`** (fronted by `playbooks.ts`): verified procedures.
    Typed prose is reference only; a workflow becomes executable only through the typed
    candidate API after **three independent deterministic success receipts**. Not exposed

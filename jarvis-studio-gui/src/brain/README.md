@@ -77,12 +77,12 @@ lists them). `loop.ts` and `index.ts` are split into phases in `turn/` and `requ
 
 | Files | Concern |
 | --- | --- |
-| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths`, `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, resume) |
+| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain, one `LocationService` reused 10 minutes while the pin is unchanged), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths`, `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, resume) |
 | `turn/` (`loop.ts` `runTurn`) | One model turn's phases: `setup` (workflow, scoped deps), `reconcile` (late native receipts), `state` (one `TurnState` per turn), `model` (one ask), `answerChecks` (a reply with no tool call), `calls` + `execute` (screening and running tool calls), `roundEnd` (one-step settling, the round budget, the last answer), `finish` (completion review, final status) |
 | `directCommands.ts`, `agents.ts`, `conversation.ts` | Routing before and around a model turn |
 | `workflow.ts`, `recovery.ts`, `completion.ts`, `orchestration.ts`, `results.ts` | Turn checkpoints, recovery, completion review, budgets ([docs/AGENT_WORKFLOWS.md](../../../docs/AGENT_WORKFLOWS.md)) |
 | `toolActivity.ts`, `toolMetrics.ts`, `chatActivityStore.ts`, `formatting.ts` | What the chat shows and speaks |
-| `tools/availability.ts`, `tools/validation.ts`, `tools/operations.ts`, `tools/httpClient.ts` | Palette availability, argument checks, effect classification, transport |
+| `tools/availability.ts`, `tools/validation.ts`, `tools/operations.ts`, `tools/httpClient.ts`, `providers/preconnect.ts` | Palette availability, argument checks, effect classification, transport, opening a model host's connection ahead of the call |
 | `configSecrets.ts`, `modelPolicy.ts`, `modelRemap.ts`, `errorClass.ts` | Keystore credentials, Auto-mode classing, retired models, provider errors |
 | `memory/vectorStore.ts`, `memory/proceduralLearning.ts` | Embedding recall and verified workflows; separate from keyword recall |
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
