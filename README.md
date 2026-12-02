@@ -14,16 +14,7 @@ There's an ecosystem foundation preview that adds Health and private diagnostics
 · [What's new in 3.0](https://github.com/AnaaySampat/jarvis/releases/tag/v3.0.0)
 · [Windows companion](https://github.com/AnaaySampat/jarvis-windows)
 
-<table align="center">
-  <tr>
-    <th align="center">Modern</th>
-    <th align="center">Iron Man</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshot-home.png" width="340" alt="JARVIS for Android - Modern home screen" /></td>
-    <td align="center"><img src="screenshot-ironman.jpg" width="340" alt="JARVIS for Android - Cyan Iron Man home screen" /></td>
-  </tr>
-</table>
+<p align="center"><img src="screenshot-home.png" width="340" alt="JARVIS for Android - home screen" /></p>
 
 ## The good stuff
 
