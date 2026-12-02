@@ -73,6 +73,51 @@ Netflix page readers `titleNameIn`/`netflixTitleIn`/`findEpisode` (a ~1 MB page 
 lists them). `loop.ts` and `index.ts` are split into phases in `turn/` and `requests/`
 (table below). Structure still to split: `remote/tv.ts`'s `Tv` class.
 
+### Porting another module
+
+ARCHITECTURE §10 has the rules. On top of them:
+
+- Rust goes in `core/src/<domain>.rs` and `core/src/<domain>/*.rs`, one `dispatch` arm per
+  operation via `bridge::run` / `bridge::try_run`; a new domain also needs a line in
+  `bridge.rs` and `lib.rs`.
+- Things JSON can't carry (Map, Set, Date, Error, class instances, functions, NaN) are
+  converted in the facade. No caller and no test expectation changes.
+- Optional TS fields are `#[serde(default, skip_serializing_if = "Option::is_none")]` (a
+  `null` where TS had `undefined` breaks `toEqual`). ICU `localeCompare` sorts stay TS.
+  Keep a TS bug for parity and list it below, unless it's a security hole.
+- Parity-check each port against the original TS with throwaway differential tests (random
+  inputs; for persisted state, the stored bytes) before deleting that scaffolding. If the
+  port measures slower than the TS it replaces, keep the TS.
+- Before merging: from `core/`, `cargo fmt --check`, `cargo test` and both clippy passes;
+  from `jarvis-studio-gui/`, `npm test`, `npm run typecheck`, `npm run lint`,
+  `npm run build` and `npm run test:contracts`. A `tools/registry.ts` restructure: dump
+  `toolPalette()` for several key/pairing configs before and after and compare byte for
+  byte. Anything touching startup: boot `npm run dev` and `vite preview` in Chromium and
+  check the `.wasm` loads and the app renders.
+
+### Open points
+
+- Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+  rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, `String(x)`, in
+  `core/src/tools/jsval.rs`, `info/fmt.rs`, `schedule.rs`, `memory/procedural.rs`,
+  `language/jsval.rs`, `providers/json.rs`) into `js.rs`, and make `js::re`'s `i` flag fold
+  case as JavaScript does: today `ſ` matches `s` and the Kelvin sign matches `k`.
+- The model-id tables `routes.ts` used (`GOOGLE_FAST`, `GOOGLE_SMART`, …) live in
+  `core/src/routing/ladder.rs`: update them there.
+- `modelRanker.compute` takes ~2.8 ms on 300 listed models (the TS took ~1 ms): the `regex`
+  crate is built without its perf engines to keep the `.wasm` small. It runs only when a
+  provider's listing changes.
+- Where the Rust answers differently: `mention("@constructor hi")` no longer returns JS's
+  `Object` function as an agent, and a lone surrogate becomes U+FFFD crossing the bridge
+  (so a title cut mid-pair ends in U+FFFD, not half a character).
+- TS bugs kept for parity: `tools/location.ts` (the Overpass name filter strips `"` but not
+  `\`; `stripGeoQuestion` leaves "to Goa" in "how long does it take to get to Goa");
+  `schedule/store.ts` (the `"~"` meant to sort untimed items last sorts them first under
+  ICU; `applyRoutineChanges` keeps a string `ts` as `updatedAt`); `remote/pc/` (task-id
+  extraction duplicated in `session.ts`, `outbox.ts`, `tasks.ts`); `attachments.ts`
+  `fileNote` (a file containing `FILE>>>` closes the data block early); `artifacts.ts`
+  `runnablePage` (`<head[^>]*>` also matches `<header>`).
+
 ## Rest of the directory
 
 | Files | Concern |
