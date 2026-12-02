@@ -16,11 +16,25 @@ export type MathSegment = {
   source: string;
 };
 
+/** Inline `code`: shown literally, never parsed for emphasis or math. */
+export type CodeSegment = { kind: "code"; content: string };
+
 export type InlineMarkdownSegment =
   | { kind: "text"; content: string }
   | { kind: "bold"; content: string }
   | { kind: "boldItalic"; content: string }
+  | CodeSegment
   | MathSegment;
+
+/**
+ * Inline code as CommonMark has it: a run of N backticks closed by a run of exactly N, on
+ * one line. "```x```" on a line of its own is inline code too (see FENCE_OPEN). Matched
+ * before math and emphasis, so `$PATH` and `__init__` inside it stay as written.
+ */
+const CODE = /(?<!`)(`+)([^`\n](?:[^\n]*?[^`\n])?)\1(?!`)/g;
+
+/** CommonMark drops one space each side, so `` `x` `` can show a backtick. */
+const unpad = (s: string) => (/^ .*\S.* $/.test(s) ? s.slice(1, -1) : s);
 
 /**
  * TeX math as models write it. Display first: `$$…$$` and `\[…\]` may span lines. Inline:
@@ -31,7 +45,7 @@ export type InlineMarkdownSegment =
 const MATH =
   /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?=[^\s$])([^$\n]*?[^\s$\\])\$(?![\d$])/g;
 
-/** Math held out of the emphasis parse: `x__1` or `a**b` inside TeX is not bold. */
+/** Code and math held out of the emphasis parse: `x__1` or `a**b` inside TeX is not bold. */
 const HELD = /\uE000(\d+)\uE001/;
 
 function mathOf(whole: string, groups: Array<string | undefined>): MathSegment {
@@ -45,19 +59,27 @@ function mathOf(whole: string, groups: Array<string | undefined>): MathSegment {
 }
 
 /**
- * Split the small, safe Markdown subset that JARVIS renders inline: emphasis and TeX
- * math. Structured [CHART]/[TABLE] blocks are handled by ResponseRenderer itself. No
- * HTML is ever interpreted; math is drawn by KaTeX with its trust option off.
+ * Split the small, safe Markdown subset that JARVIS renders inline: emphasis, inline code
+ * and TeX math. Structured [CHART]/[TABLE] blocks are handled by ResponseRenderer itself.
+ * No HTML is ever interpreted; math is drawn by KaTeX with its trust option off.
  */
 export function inlineMarkdownSegments(text: string): InlineMarkdownSegment[] {
   const source = text ?? "";
-  const maths: MathSegment[] = [];
+  const atoms: Array<CodeSegment | MathSegment> = [];
+  const hold = (seg: CodeSegment | MathSegment) => {
+    atoms.push(seg);
+    return `\uE000${atoms.length - 1}\uE001`;
+  };
   const held = source.includes("\uE000")
     ? source
-    : source.replace(MATH, (whole: string, ...groups: Array<string | undefined>) => {
-        maths.push(mathOf(whole, groups.slice(0, 4)));
-        return `\uE000${maths.length - 1}\uE001`;
-      });
+    : source
+        .replace(CODE, (_whole: string, _ticks: string, body: string) =>
+          hold({ kind: "code", content: unpad(body) }),
+        )
+        .replace(MATH, (whole: string, ...groups: Array<string | undefined>) =>
+          // `$` spanning a held code span is not math: leave it, the code comes back.
+          whole.includes("\uE000") ? whole : hold(mathOf(whole, groups.slice(0, 4))),
+        );
   const out: InlineMarkdownSegment[] = [];
   // Long markers must come first: otherwise ***important*** would be parsed as
   // ** + *important rather than bold+italic text.
@@ -76,15 +98,15 @@ export function inlineMarkdownSegments(text: string): InlineMarkdownSegment[] {
   }
 
   if (cursor < held.length) out.push({ kind: "text", content: held.slice(cursor) });
-  if (!maths.length) return out.length ? out : [{ kind: "text", content: source }];
-  // Put the math back where it was held, splitting a bold run around it.
+  if (!atoms.length) return out.length ? out : [{ kind: "text", content: source }];
+  // Put the code and math back where they were held, splitting a bold run around them.
   return out.flatMap((seg) =>
-    seg.kind === "math"
+    seg.kind === "math" || seg.kind === "code"
       ? [seg]
       : seg.content
           .split(new RegExp(HELD.source, "g"))
           .flatMap((part, i): InlineMarkdownSegment[] =>
-            i % 2 ? [maths[Number(part)]!] : part ? [{ kind: seg.kind, content: part }] : [],
+            i % 2 ? [atoms[Number(part)]!] : part ? [{ kind: seg.kind, content: part }] : [],
           ),
   );
 }

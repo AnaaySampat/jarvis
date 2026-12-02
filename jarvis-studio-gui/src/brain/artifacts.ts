@@ -261,9 +261,11 @@ const inlineHtml = (s: string) =>
     .map((p) =>
       p.kind === "bold"
         ? `<strong>${escapeHtml(p.content)}</strong>`
-        : p.kind === "boldItalic"
-          ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
-          : escapeHtml(p.content),
+        : p.kind === "code"
+          ? `<code>${escapeHtml(p.content)}</code>`
+          : p.kind === "boldItalic"
+            ? `<strong><em>${escapeHtml(p.content)}</em></strong>`
+            : escapeHtml(p.content),
     )
     .join("");
 

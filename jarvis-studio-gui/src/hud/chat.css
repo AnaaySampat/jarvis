@@ -738,7 +738,8 @@ html.app-mobile .cv-jump {
 .chat-md strong {
   font-weight: 650;
 }
-/* Inline code (the renderer has no code tag of its own; CodeBlock owns fenced code). */
+/* Inline `code` (Markdown.jsx's .md-code; CodeBlock owns fenced code). */
+.md-code,
 .chat-md code:not(.math-raw) {
   padding: 1px 6px;
   border-radius: 6px;

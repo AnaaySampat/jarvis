@@ -67,6 +67,44 @@ describe("reply formatting", () => {
       { kind: "text", content: " setting." },
     ]);
   });
+
+  it("splits inline code out, literal, before emphasis and math", () => {
+    expect(inlineMarkdownSegments("Pack the `carry-on` now")).toEqual([
+      { kind: "text", content: "Pack the " },
+      { kind: "code", content: "carry-on" },
+      { kind: "text", content: " now" },
+    ]);
+    // Underscores and dollars inside code are neither bold nor math.
+    expect(inlineMarkdownSegments("call `__init__` with `$HOME/$USER`")).toEqual([
+      { kind: "text", content: "call " },
+      { kind: "code", content: "__init__" },
+      { kind: "text", content: " with " },
+      { kind: "code", content: "$HOME/$USER" },
+    ]);
+    // A double-backtick span may hold a backtick; one space each side is padding.
+    expect(inlineMarkdownSegments("type `` `x` `` here")).toEqual([
+      { kind: "text", content: "type " },
+      { kind: "code", content: "`x`" },
+      { kind: "text", content: " here" },
+    ]);
+    expect(inlineMarkdownSegments("**run `ls` first**")).toEqual([
+      { kind: "bold", content: "run " },
+      { kind: "code", content: "ls" },
+      { kind: "bold", content: " first" },
+    ]);
+    expect(inlineMarkdownSegments("costs $x$ and `y`")).toEqual([
+      { kind: "text", content: "costs " },
+      { kind: "math", content: "x", display: false, source: "$x$" },
+      { kind: "text", content: " and " },
+      { kind: "code", content: "y" },
+    ]);
+  });
+
+  it("leaves unpaired backticks as text", () => {
+    for (const text of ["it`s", "a ` b", "``x`"]) {
+      expect(inlineMarkdownSegments(text)).toEqual([{ kind: "text", content: text }]);
+    }
+  });
 });
 
 describe("documentBlocks", () => {

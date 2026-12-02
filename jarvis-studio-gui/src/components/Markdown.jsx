@@ -21,6 +21,13 @@ export function InlineMarkdown({ text }) {
   const parts = inlineMarkdownSegments(text);
   return parts.map((part, i) => {
     if (part.kind === "math") return <Math key={i} part={part} />;
+    if (part.kind === "code") {
+      return (
+        <code key={i} className="md-code">
+          {part.content}
+        </code>
+      );
+    }
     if (part.kind === "bold") return <strong key={i}>{part.content}</strong>;
     if (part.kind === "boldItalic") {
       return (
