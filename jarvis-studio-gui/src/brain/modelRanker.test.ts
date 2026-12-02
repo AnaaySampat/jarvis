@@ -145,3 +145,15 @@ describe("parseEstimates", () => {
     expect(parseEstimates('[{"id":"mystery-model","score":1250}]', ids)).toEqual({});
   });
 });
+
+describe("compute with a damaged stored estimate", () => {
+  it("treats an estimate of an unknown shape as no estimate", () => {
+    const listed = { openrouter: ["vendor/odd-model-70b:free"] };
+    const clean = compute(listed);
+    const damaged = compute(listed, {
+      "odd-model-70b": { score: "high", basis: 5 } as unknown as { score: number; basis: string },
+    });
+    expect(damaged).toEqual(clean);
+    expect(damaged[0]?.source).toBe("guess");
+  });
+});

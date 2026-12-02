@@ -175,11 +175,6 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "catalog_guess_score" => run(args, |(model,): (String,)| catalog::guess_score(&model)),
         "catalog_anchors" => run(args, |(limit,): (JsNum,)| catalog::anchors(limit.0)),
-        "catalog_describe" => run(args, |(models,): (Vec<String>,)| catalog::describe(&models)),
-        "catalog_tiers_for" => run(args, |(pairs,): (Vec<(String, JsNum)>,)| {
-            let pairs: Vec<(String, f64)> = pairs.into_iter().map(|(m, n)| (m, n.0)).collect();
-            catalog::tiers_for(&pairs)
-        }),
 
         // ── smart routing: the ranking ──
         "rank_rows" => try_run(

@@ -131,10 +131,22 @@ export function compute(
 ): RankedModel[] {
   // The rows come from one core call (routing/rank.rs), in discovery order; the
   // best-first sort stays here because its tie-break is an ICU collation.
+  // Estimates come back from storage: one that isn't a known shape (only a hand-edited
+  // record can hold one) counts as no estimate, so the model gets the guess instead of
+  // failing the whole ranking.
+  const usable = Object.entries(estimates).filter(
+    ([, e]) =>
+      e != null &&
+      typeof e === "object" &&
+      ("chat" in e
+        ? e.chat === false
+        : Number.isFinite((e as { score?: unknown }).score) &&
+          typeof (e as { basis?: unknown }).basis === "string"),
+  );
   const rows = coreCall<RankedModel[]>(
     "routing.rank_rows",
     Object.entries(available),
-    Object.entries(estimates),
+    usable,
     noTools,
   );
   return rows.sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));

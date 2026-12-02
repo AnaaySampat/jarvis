@@ -246,39 +246,6 @@ pub fn guess_by(speedy: bool) -> i32 {
     }
 }
 
-/// Everything the ranker needs to know about one listed model, in one answer.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CatalogFacts {
-    pub excluded: bool,
-    pub normalized: String,
-    pub hit: Option<CatalogHit>,
-    pub guess: i32,
-}
-
-/// [`excluded`], [`normalize`], [`lookup`] and [`guess_score`] for every model in
-/// one call: the ranker looks at every listed model (hundreds with OpenRouter and
-/// NVIDIA), and one bridge crossing per fact per model would cost more than the
-/// facts themselves.
-pub fn describe(models: &[String]) -> Vec<CatalogFacts> {
-    models
-        .iter()
-        .map(|model| CatalogFacts {
-            excluded: excluded(model),
-            normalized: normalize(model),
-            hit: lookup(model),
-            guess: guess_score(model),
-        })
-        .collect()
-}
-
-/// [`tier_for`] for each `(model, score)` pair, in order.
-pub fn tiers_for(pairs: &[(String, f64)]) -> Vec<RankTier> {
-    pairs
-        .iter()
-        .map(|(model, score)| tier_for(model, *score))
-        .collect()
-}
-
 /// Known scores as reference points for the LLM that estimates unknown models:
 /// `- name: score` lines, best first, thinned evenly to at most `limit`.
 pub fn anchors(limit: f64) -> String {
@@ -334,35 +301,6 @@ mod tests {
         match lookup(model)? {
             CatalogHit::Scored { score, tier, .. } => Some((score, tier)),
             CatalogHit::NotChat { .. } => None,
-        }
-    }
-
-    #[test]
-    fn the_batches_answer_as_the_single_calls_do() {
-        let models: Vec<String> = [
-            "nvidia/nemotron-3-super-120b-a12b:free",
-            "gemini-3.8-flash",
-            "text-embedding-004",
-            "mistral-large-latest",
-            "gpt-4o-latest",
-            "vendor/unknown-mini:free",
-            "",
-        ]
-        .iter()
-        .map(|m| (*m).to_owned())
-        .collect();
-        let facts = describe(&models);
-        assert_eq!(facts.len(), models.len());
-        for (model, f) in models.iter().zip(&facts) {
-            assert_eq!(f.excluded, excluded(model), "{model}");
-            assert_eq!(f.normalized, normalize(model), "{model}");
-            assert_eq!(f.hit, lookup(model), "{model}");
-            assert_eq!(f.guess, guess_score(model), "{model}");
-        }
-        let pairs: Vec<(String, f64)> = models.iter().map(|m| (m.clone(), 50.0)).collect();
-        let tiers = tiers_for(&pairs);
-        for ((model, score), tier) in pairs.iter().zip(tiers) {
-            assert_eq!(tier, tier_for(model, *score), "{model}");
         }
     }
 
