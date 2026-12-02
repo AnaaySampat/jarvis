@@ -5,7 +5,7 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, build you pages and documents, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pull it up over whatever app you're in. Your call.
 
-**New in 3.0:** faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching. [Full release notes](https://github.com/AnaaySampat/jarvis/releases/tag/v3.0.0).
+**New in 3.0:** faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching.
 
 There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
@@ -96,7 +96,7 @@ Settings, memory and recent chats are all searchable, so nothing's hard to find.
 
 Use **Gemini, Groq or Vertex AI**, and toss in optional OpenRouter, NVIDIA and Mistral keys if you want. Pick a provider and model yourself, or let **Auto** route requests across whatever models your keys can reach. Smart routing looks at how hard the task is and how the models rank, and if a model is overloaded or out of quota, the next one starts straight away.
 
-Answers are quick: everyday requests think only as much as they need, and the connection to the model opens while you're still talking or typing. Web search can fall back to [Tavily](https://tavily.com/) and [Keenable](https://docs.keenable.ai) if you add their keys.
+Answers are quick: everyday requests think only as much as they need, and the connection to the model opens while you're still talking or typing. Web search can fall back to [Tavily](https://tavily.com/) and [Keenable](https://docs.keenable.ai) if you add their keys (Keenable logs searches under its default data policy).
 
 The whole assistant lives inside the Android app and uses the cloud AI providers you choose. **No PC and no self-hosted server needed** for the phone assistant or research.
 
