@@ -44,7 +44,9 @@ export { DEVICE_ACTIONS, TV_ACTIONS };
  */
 export function capabilitiesFor(cfg: Pick<Cfg, "tier" | "keys">): Capabilities {
   // The implemented search paths use Developer API grounding, Tavily, or Keenable — not Vertex auth.
-  const webOk = Boolean(cfg.keys?.gemini?.length || cfg.keys?.tavily?.length || cfg.keys?.keenable?.length);
+  const webOk = Boolean(
+    cfg.keys?.gemini?.length || cfg.keys?.tavily?.length || cfg.keys?.keenable?.length,
+  );
   // The current implementation is category lookup through OpenStreetMap on every tier.
   // No Vertex-specific brand lookup is implemented; do not advertise one.
   const placesOk = false;

@@ -36,7 +36,7 @@ pub use places::{
     directions_summary, overpass_query, place_category, places_summary, qr_result, rank_places,
     route_url, strip_geo_question, PlaceItem,
 };
-pub use search::{grounded_answer, grounded_system_prompt, tavily_result};
+pub use search::{grounded_answer, grounded_system_prompt, keenable_result, tavily_result};
 pub use weather::{weather_summary, WeatherFacts};
 
 use crate::bridge::{run, unknown, CoreError};
@@ -106,6 +106,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "grounded_answer" => run(args, |(json,): (Value,)| grounded_answer(json)),
         "tavily_result" => run(args, |(json,): (Value,)| tavily_result(json)),
+        "keenable_result" => run(args, |(json,): (Value,)| keenable_result(json)),
         "place_category" => run(args, |(query,): (Option<String>,)| {
             place_category(query.as_deref().unwrap_or(""))
         }),
@@ -217,6 +218,10 @@ mod tests {
         assert_eq!(ask("info.grounded_answer", json!([{}]))["ok"], json!(false));
         assert_eq!(
             ask("info.tavily_result", json!([{}]))["summary"],
+            json!("no results")
+        );
+        assert_eq!(
+            ask("info.keenable_result", json!([{}]))["summary"],
             json!("no results")
         );
         assert_eq!(
