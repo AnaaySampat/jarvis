@@ -11,6 +11,9 @@ import { coreCall } from "./core";
 export type ModelClass = "dumb" | "smart" | "very-smart" | "image";
 export type ChatModelClass = Exclude<ModelClass, "image">;
 
+/** How far a chat round caps the model's thinking (`ChatOpts.thinking`). */
+export type Thinking = "minimal" | "low";
+
 /** Classify a model id without relying on provider-specific display names. */
 export function modelClassFor(modelId: string): ModelClass {
   return coreCall("policy.model_class_for", modelId ?? "");
@@ -19,6 +22,14 @@ export function modelClassFor(modelId: string): ModelClass {
 /** Pick an Auto strength for the user's actual request, not merely its length. */
 export function taskModelClass(text: string): ChatModelClass {
   return coreCall("policy.task_model_class", text ?? "");
+}
+
+/** The thinking a chat round gets for its request class: minimal for a greeting, low for
+ *  an everyday request, the model's own default (undefined) for a very-smart one. The
+ *  model's thinking is the longest wait in a turn, and a spoken reply waits for all of it.
+ *  Each provider turns the level into its model's own knob (Rust: `policy::chat_thinking`). */
+export function chatThinking(cls: ChatModelClass): Thinking | undefined {
+  return coreCall<Thinking | null>("policy.chat_thinking", cls) ?? undefined;
 }
 
 /** A second completion model is useful for synthesis or several requirements,

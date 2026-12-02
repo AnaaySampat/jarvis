@@ -99,6 +99,11 @@ export class OpenAICompatProvider implements LLMProvider {
     return this.name === "groq" && /^(gemini|gemma)/i.test(requested) ? GROQ_DEFAULT : requested;
   }
 
+  /** The origin chat() posts to. */
+  origin(): string {
+    return new URL(this.preset.chatUrl).origin;
+  }
+
   /** Where and how the native phone operator should POST for this route. */
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const model = this.model(route.model);
@@ -134,12 +139,11 @@ export class OpenAICompatProvider implements LLMProvider {
             tool_choice: (opts?.forceTool && this.preset.forceChoice) || "auto",
           }
         : {}),
-      // Cap generation for mechanical callers. Turn reasoning down too, but ONLY
-      // where the field is accepted — a plain llama 400s on an unknown param.
+      // Cap generation for mechanical callers. Turn reasoning down too (for them, and
+      // for a chat round's cap), but ONLY where the field is accepted — a plain llama
+      // 400s on an unknown param.
       ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
-      ...(opts?.disableThinking && reasoningEffort(this.preset, model)
-        ? { reasoning_effort: "low" as const }
-        : {}),
+      ...chatReasoningEffort(this.preset, model, opts),
     };
 
     const res = await platformFetch(opts?.timeoutMs)(this.preset.chatUrl, {
@@ -219,6 +223,24 @@ export function wordsInsteadOfCall(detail: string): string {
  *  qwen; a plain llama 400s on an unknown param). Rust: `openai::reasoning_effort`. */
 function reasoningEffort(preset: CompatPreset, model: string): boolean {
   return coreCall<string | null>("providers.openai_reasoning_effort", preset, model) !== null;
+}
+
+/** `reasoning_effort` for one chat call, as a body fragment: thinking off (mechanical
+ *  callers) or a chat round's cap (gpt-oss only). Rust: `openai::chat_reasoning_effort`. */
+function chatReasoningEffort(
+  preset: CompatPreset,
+  model: string,
+  opts?: ChatOpts,
+): { reasoning_effort?: string } {
+  if (!opts?.disableThinking && !opts?.thinking) return {};
+  const knobs = { disableThinking: opts.disableThinking, thinking: opts.thinking };
+  const effort = coreCall<string | null>(
+    "providers.openai_chat_reasoning_effort",
+    preset,
+    model,
+    knobs,
+  );
+  return effort ? { reasoning_effort: effort } : {};
 }
 
 function toOpenAIMessages(messages: ChatMessage[]) {

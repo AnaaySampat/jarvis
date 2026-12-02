@@ -13,7 +13,7 @@
 
 import type { BrainConfig } from "./config";
 import type { ChatMessage, ToolDeclaration } from "./types";
-import { taskModelClass } from "./modelPolicy";
+import { chatThinking, taskModelClass } from "./modelPolicy";
 import { providerFor, type LLMReply } from "./providers";
 import { routesFor } from "./routes";
 import * as quota from "./quota";
@@ -30,6 +30,7 @@ import { recordRemap } from "./modelRemap";
 import { markModelDead } from "./providers/catalog";
 import { EXTRA_PROVIDERS, isCompatProvider } from "./providers/openaiCompat";
 import { markNoTools } from "./modelRanker";
+import { markWarm, warmRoutes } from "./providers/preconnect";
 import { coreCall } from "./core";
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
@@ -114,6 +115,11 @@ export interface AskOpts {
   onRouteEvent?: (event: RouteEvent) => void;
   /** Passed to every route as ChatOpts.forceTool. */
   forceTool?: boolean;
+  /** A chat round (turn/model.ts): cap the model's thinking by the request's class
+   *  (`modelPolicy.chatThinking`), passed to every route as ChatOpts.thinking. The
+   *  thinking is most of a round's wait, and a voice turn hears nothing until it ends.
+   *  Off for the completion review and the artifact writer, which keep the default. */
+  capThinking?: boolean;
   /** A long write (make_artifact: a whole page can take a minute) is slow by nature: no
    *  hedge after 6s, which would only spend a second model's quota on the same write, and
    *  no latency sample, which would push a good model behind the rest for chat. */
@@ -184,6 +190,7 @@ export async function chatOverLadder(
   const userText = [...convo].reverse().find((m) => m.role === "user")?.content ?? "";
   // The class also picks the smart-routing tier for a pinned model's fallbacks.
   const requestedClass = opts?.disableThinking ? "dumb" : taskModelClass(userText);
+  const thinking = opts?.capThinking ? chatThinking(requestedClass) : undefined;
   // Both user attachments and tool screenshots must reach a client that sends pixels.
   // Keep the restriction for every round, fallback and hedge carrying those images.
   const hasPhoto = convo.some((m) => Boolean(m.images?.length || m.docs?.length));
@@ -268,6 +275,13 @@ export async function chatOverLadder(
     const first = take();
     if (!first) return null;
     launch(first);
+    // Open the next host in line while the first request is out, so a failover (a 429 or
+    // 503 answers in well under a second) or the hedge doesn't start with a handshake.
+    warmRoutes(
+      cfg,
+      [first, ...queue.filter((r) => !skipModels.has(r.model) && quota.usable(r))],
+      2,
+    );
     let canHedge = !opts?.longWrite;
     let fatal: { err: unknown } | null = null;
     while (flying.size) {
@@ -403,11 +417,18 @@ export async function chatOverLadder(
     signal: AbortSignal,
   ): Promise<{ ok: true; reply: LLMReply } | { ok: false; err: unknown }> {
     opts?.onRouteEvent?.("request");
+    markWarm(cfg, route);
     const at = Date.now();
     const said = (outcome: string) =>
       opts?.onAttempt?.(`${route.model} ${outcome} ${((Date.now() - at) / 1000).toFixed(1)}s`);
     return providerFor(cfg, route.provider)
-      .chat(convo, tools, { ...opts, model: route.model, keyIndex: route.keyIndex, signal })
+      .chat(convo, tools, {
+        ...opts,
+        model: route.model,
+        keyIndex: route.keyIndex,
+        signal,
+        ...(thinking ? { thinking } : {}),
+      })
       .then(
         (reply) => {
           said(reply.toolCalls.length || reply.text.trim() ? "ok" : "empty");

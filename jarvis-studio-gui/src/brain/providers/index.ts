@@ -7,6 +7,7 @@
  */
 
 import type { BrainConfig } from "../config";
+import type { Thinking } from "../modelPolicy";
 import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
 
 /** A provider's reply for one turn: spoken text and/or tool calls to run. */
@@ -36,6 +37,9 @@ export interface LLMProvider {
   /** Where and how to POST one plain (no-tools) call for a route — for the native
    *  phone operator, which runs outside this WebView and only shapes the body. */
   wire(route: { model: string; keyIndex: number }): Promise<ProviderWire>;
+  /** The origin `chat()` posts to (scheme and host), for a connection opened ahead of
+   *  the call (`preconnect.ts`). No credential is needed to know it. */
+  origin(): string;
 }
 
 export interface ProviderWire {
@@ -59,6 +63,10 @@ export interface ChatOpts {
   signal?: AbortSignal;
   maxOutputTokens?: number;
   disableThinking?: boolean;
+  /** Cap the model's thinking at this level (a chat round: `modelPolicy.chatThinking`),
+   *  in the form the model takes; `disableThinking` wins. A model with no known way keeps
+   *  its default. */
+  thinking?: Thinking;
   /** Which of the provider's keys to use. Free-tier quota is metered per key, so
    *  the route ladder rotates through them rather than re-hitting a spent one. */
   keyIndex?: number;

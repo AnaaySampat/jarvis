@@ -300,24 +300,28 @@ async function geminiSearch(q: string, ctx: HttpToolCtx): Promise<ToolResult> {
   });
   const where = (ctx.location.pinnedPlace ?? (await ctx.location.coords())?.place ?? "").trim();
   const systemPrompt = coreCall<string>("info.grounded_system_prompt", today, where);
-  const body = JSON.stringify({
-    contents: [{ role: "user", parts: [{ text: q }] }],
-    system_instruction: { parts: [{ text: systemPrompt }] },
-    tools: [{ google_search: {} }],
-    // Deliberately NO maxOutputTokens. On 2.5+/3.x models, THINKING tokens are
-    // charged against that same ceiling, and a grounded search thinks hard — the
-    // 800 this was ported with got spent before a single answer token was written,
-    // so the reply came back as a candidate with no parts and finishReason
-    // MAX_TOKENS. That is the whole "JARVIS can't web search" bug: the request
-    // succeeded, the extraction below found no text, and every search reported "I
-    // couldn't find a clear answer". The Python this is ported from only got away
-    // with 800 because it paired it with thinkingBudget=0
-    // (groq_bridge._gemini_thinking_budget). That knob is model-generation-specific
-    // (2.5 takes thinkingBudget, 3.x takes thinking_level) and 400s where it isn't
-    // supported; an uncapped reply is neither, and the system instruction above
-    // already asks for a concise answer.
-    generationConfig: { temperature: 0.3 },
-  });
+  const body = (model: string) =>
+    JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: q }] }],
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      tools: [{ google_search: {} }],
+      // Deliberately NO maxOutputTokens. On 2.5+/3.x models, THINKING tokens are
+      // charged against that same ceiling, and a grounded search thinks hard — the
+      // 800 this was ported with got spent before a single answer token was written,
+      // so the reply came back as a candidate with no parts and finishReason
+      // MAX_TOKENS. That is the whole "JARVIS can't web search" bug: the request
+      // succeeded, the extraction below found no text, and every search reported "I
+      // couldn't find a clear answer". The system instruction already asks for a
+      // concise answer.
+      //
+      // Thinking off, as the Python this is ported from had it
+      // (groq_bridge._gemini_thinking_budget): the search is a lookup the chat model
+      // asked for, and its thinking was most of its wait, every time. The knob is
+      // generation-specific (2.5 takes thinkingBudget, 3.x thinkingLevel, each 400s on
+      // the other), so it comes from the same decision chat and the operator use, for
+      // the model actually asked (a retired id's replacement may be another generation).
+      generationConfig: { temperature: 0.3, ...thinkingOff(model) },
+    });
   let json: GeminiGroundedResponse | null = null;
   let lastErr = "";
   search: for (const raw of GROUNDING_MODELS) {
@@ -329,7 +333,7 @@ async function geminiSearch(q: string, ctx: HttpToolCtx): Promise<ToolResult> {
       try {
         json = await postJson<GeminiGroundedResponse>(
           `${GEMINI_BASE}/models/${model}:generateContent`,
-          body,
+          body(model),
           // Uncapped output means the model may think for a while before answering.
           {
             headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -354,6 +358,15 @@ async function geminiSearch(q: string, ctx: HttpToolCtx): Promise<ToolResult> {
   }
   // The answer, or WHY there isn't one, and the deduplicated sources: core/src/info/search.rs.
   return coreCall<ToolResult>("info.grounded_answer", json);
+}
+
+/** `generationConfig`'s thinking-off fields for `model` (Rust: `generation_config`). */
+function thinkingOff(model: string): Record<string, unknown> {
+  return (
+    coreCall<Record<string, unknown> | null>("providers.gemini_generation_config", model, {
+      disableThinking: true,
+    }) ?? {}
+  );
 }
 
 interface GeminiGroundedResponse {

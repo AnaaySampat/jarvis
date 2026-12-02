@@ -33,7 +33,31 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "is_direct_notification_request" => run(args, |(text,): (String,)| {
             is_direct_notification_request(&text)
         }),
+        "chat_thinking" => run(args, |(class,): (ModelClass,)| chat_thinking(class)),
         _ => unknown(name),
+    }
+}
+
+/// How much a chat round lets the model think before it answers: less than the model's
+/// own default, which is the longest wait in a turn. Each provider turns a level into the
+/// knob its model takes (`providers::gemini`, `providers::openai`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Thinking {
+    /// As little as the model allows: a greeting or thanks needs none.
+    Minimal,
+    /// A short think: Google's "low" level (simple instruction following and chat).
+    Low,
+}
+
+/// The thinking a chat round gets for its request class. A very-smart request (analysis,
+/// comparison, planning, a long message) keeps the model's own default; every other
+/// round is capped, since a voice turn waits for all of it before a word is said.
+pub fn chat_thinking(class: ModelClass) -> Option<Thinking> {
+    match class {
+        ModelClass::Dumb => Some(Thinking::Minimal),
+        ModelClass::Smart => Some(Thinking::Low),
+        ModelClass::VerySmart | ModelClass::Image => None,
     }
 }
 
@@ -207,6 +231,22 @@ mod tests {
         assert_eq!(task_model_class("open settings"), ModelClass::Smart);
         assert_eq!(task_model_class(&"a".repeat(701)), ModelClass::VerySmart);
         assert_eq!(task_model_class("   "), ModelClass::Smart);
+    }
+
+    #[test]
+    fn caps_thinking_below_very_smart() {
+        assert_eq!(chat_thinking(ModelClass::Dumb), Some(Thinking::Minimal));
+        assert_eq!(chat_thinking(ModelClass::Smart), Some(Thinking::Low));
+        assert_eq!(chat_thinking(ModelClass::VerySmart), None);
+        assert_eq!(chat_thinking(ModelClass::Image), None);
+        assert_eq!(
+            crate::bridge::call("policy.chat_thinking", serde_json::json!(["smart"])),
+            Ok(serde_json::json!("low"))
+        );
+        assert_eq!(
+            crate::bridge::call("policy.chat_thinking", serde_json::json!(["very-smart"])),
+            Ok(serde_json::json!(null))
+        );
     }
 
     #[test]

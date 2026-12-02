@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatThinking,
   isComplexTask,
   isDirectWeatherRequest,
   isDirectNotificationRequest,
@@ -9,6 +10,12 @@ import {
 } from "./modelPolicy";
 
 describe("model policy", () => {
+  it("caps a chat round's thinking below a very-smart request", () => {
+    expect(chatThinking(taskModelClass("thanks!"))).toBe("minimal");
+    expect(chatThinking(taskModelClass("set a timer for ten minutes"))).toBe("low");
+    expect(chatThinking(taskModelClass("analyze my week and plan the next one"))).toBeUndefined();
+  });
+
   it("directly reads only a plain local notification request", () => {
     for (const text of [
       "can you read my notifications and tell me what they are?",

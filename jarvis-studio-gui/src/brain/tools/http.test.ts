@@ -125,6 +125,17 @@ describe("webSearch — the grounded call must leave room to answer", () => {
     expect(body.tools).toEqual([{ google_search: {} }]);
   });
 
+  it("turns the grounding model's thinking off, in the form its generation takes", async () => {
+    postJson.mockResolvedValue({ candidates: [{ content: { parts: [{ text: "42" }] } }] });
+    await webSearch("who won", ctx());
+    const body = JSON.parse(String(postJson.mock.calls[0]![1]));
+    // gemini-2.5-flash: a budget of 0 (a 3.x replacement would take thinkingLevel instead).
+    expect(body.generationConfig).toEqual({
+      temperature: 0.3,
+      thinkingConfig: { thinkingBudget: 0 },
+    });
+  });
+
   it("reports WHY an empty answer came back rather than a bare shrug", async () => {
     postJson.mockResolvedValue({ candidates: [{ finishReason: "MAX_TOKENS", content: {} }] });
 

@@ -319,6 +319,38 @@ describe("chatOverLadder hedging a slow route", () => {
   });
 });
 
+describe("chatOverLadder capping a chat round's thinking", () => {
+  beforeEach(() => {
+    quota.setStorage(fakeKV());
+    quota.reset();
+    resetLatency();
+    chat.mockReset();
+    chat.mockResolvedValue({ text: "ok", toolCalls: [] });
+  });
+  const groq: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { groq: ["g1"] } };
+  const thinkingFor = async (content: string, opts?: { capThinking?: boolean }) => {
+    chat.mockClear();
+    await chatOverLadder([{ role: "user", content }], [], groq, undefined, opts);
+    return chat.mock.calls[0]![2].thinking;
+  };
+
+  it("caps it by the request's class, leaving a very-smart request the model's default", async () => {
+    expect(await thinkingFor("hi", { capThinking: true })).toBe("minimal");
+    expect(await thinkingFor("turn on the flashlight", { capThinking: true })).toBe("low");
+    expect(
+      await thinkingFor("compare these two phones for me", { capThinking: true }),
+    ).toBeUndefined();
+  });
+
+  it("leaves callers that don't ask for it (the completion review, the writer) alone", async () => {
+    expect(await thinkingFor("turn on the flashlight")).toBeUndefined();
+    await chatOverLadder([{ role: "user", content: "Build a page" }], [], groq, undefined, {
+      longWrite: true,
+    });
+    expect(chat.mock.calls.at(-1)![2]).not.toHaveProperty("thinking");
+  });
+});
+
 describe("rejectsTools", () => {
   const e400 = (detail: string) => new ProviderError("400", { status: 400, detail });
   it("marks only a model that says it can't call tools", () => {

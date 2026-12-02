@@ -125,3 +125,26 @@ describe("a forced call answered in words (Groq 400 tool_use_failed)", () => {
     expect(wordsInsteadOfCall("not json")).toBe("");
   });
 });
+
+describe("OpenAICompatProvider — reasoning effort", () => {
+  const groq = { keys: { groq: ["k"] } } as unknown as BrainConfig;
+  const effort = async (model: string, opts: Record<string, unknown>) => {
+    body = { choices: [{ message: { role: "assistant", content: "ok" } }] };
+    status = 200;
+    await new OpenAICompatProvider(groq, "groq").chat([{ role: "user", content: "hi" }], [], {
+      model,
+      ...opts,
+    });
+    return sent.reasoning_effort;
+  };
+
+  it("turns gpt-oss down to low for a chat round's cap, and only gpt-oss", async () => {
+    expect(await effort("openai/gpt-oss-120b", { thinking: "low" })).toBe("low");
+    expect(await effort("openai/gpt-oss-120b", {})).toBeUndefined();
+    // Qwen 3 on Groq documents none|default; a plain llama 400s on the field.
+    expect(await effort("qwen/qwen3-32b", { thinking: "low" })).toBeUndefined();
+    expect(await effort("llama-3.3-70b-versatile", { thinking: "minimal" })).toBeUndefined();
+    // Thinking off (mechanical callers) is unchanged.
+    expect(await effort("qwen/qwen3-32b", { disableThinking: true })).toBe("low");
+  });
+});

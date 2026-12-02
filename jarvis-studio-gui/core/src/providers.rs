@@ -33,6 +33,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "openai_reasoning_effort" => run(args, |(preset, model): (CompatShape, String)| {
             openai::reasoning_effort(&preset, &model)
         }),
+        "openai_chat_reasoning_effort" => run(
+            args,
+            |(preset, model, knobs): (CompatShape, String, ChatKnobs)| {
+                openai::chat_reasoning_effort(&preset, &model, &knobs)
+            },
+        ),
         "words_instead_of_call" => run(args, |(detail,): (String,)| {
             openai::words_instead_of_call(&detail)
         }),
@@ -82,6 +88,20 @@ mod tests {
                 json!([{"maxTokensField": "max_tokens", "reasoningEffort": true}, "qwen3"])
             ),
             Ok(json!("low"))
+        );
+        assert_eq!(
+            call(
+                "providers.openai_chat_reasoning_effort",
+                json!([{"reasoningEffort": true}, "openai/gpt-oss-120b", {"thinking": "low"}])
+            ),
+            Ok(json!("low"))
+        );
+        assert_eq!(
+            call(
+                "providers.gemini_generation_config",
+                json!(["gemini-3.6-flash", {"thinking": "minimal"}])
+            ),
+            Ok(json!({"thinkingConfig": {"thinkingLevel": "minimal"}}))
         );
         assert!(call("providers.pick_openrouter", json!([{"data": 5}])).is_err());
     }

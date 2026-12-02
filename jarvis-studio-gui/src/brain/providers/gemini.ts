@@ -21,13 +21,18 @@ import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
  *  generation-specific (measured 2026-09-25): 2.5 takes thinkingBudget=0 and 400s on
  *  thinkingLevel; 3.x 400s on budget 0 and takes thinkingLevel="minimal". Mirrors
- *  NativeOperator.kt `thinkingOff`. */
+ *  NativeOperator.kt `thinkingOff`. A chat round's cap (`opts.thinking`) takes the same
+ *  two forms: a 2.5 budget, a 3.x level (`generation_config`'s `capped`). */
 function genConfig(model: string, opts?: ChatOpts): Record<string, unknown> | undefined {
   // Rust: providers::gemini::generation_config. Gemma 4 thinks by default and ignores
   // includeThoughts:false, so its reasoning came back as extra text parts and was spoken
   // as the answer (2026-09-25); it is always minimal (Gemma takes minimal|high only, and
   // 400s on thinkingBudget).
-  const knobs = { maxOutputTokens: opts?.maxOutputTokens, disableThinking: opts?.disableThinking };
+  const knobs = {
+    maxOutputTokens: opts?.maxOutputTokens,
+    disableThinking: opts?.disableThinking,
+    thinking: opts?.thinking,
+  };
   return (
     coreCall<Record<string, unknown> | null>("providers.gemini_generation_config", model, knobs) ??
     undefined
@@ -86,6 +91,23 @@ export class GeminiProvider implements LLMProvider {
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const t = await this.target(route.model, route.keyIndex);
     return { url: t.url, headers: t.headers, model: t.model, format: "gemini" };
+  }
+
+  /** The origin chat() posts to: the one target() builds, without a credential. */
+  origin(): string {
+    if (this.cfg.tier === "vertex" && this.cfg.vertexServiceAccountJson)
+      return `https://${this.vertexHost()}`;
+    return new URL(this.endpoint("_", "generateContent")).origin;
+  }
+
+  /** The Vertex host a Service Account call goes to: the "global" location is a bare
+   *  host (no region subdomain); every other region is billed/routed through a
+   *  region-pinned subdomain instead. */
+  private vertexHost(): string {
+    const region = (this.cfg.vertexRegion || VERTEX_LOCATION).trim() || VERTEX_LOCATION;
+    return region.toLowerCase() === "global"
+      ? "aiplatform.googleapis.com"
+      : `${region}-aiplatform.googleapis.com`;
   }
 
   /** Shared response handling for both auth paths: status check, parse.
@@ -147,12 +169,7 @@ export class GeminiProvider implements LLMProvider {
       const token = await getAccessToken(saJson);
       const project = this.cfg.vertexProject || extractProjectId(saJson);
       const region = (this.cfg.vertexRegion || VERTEX_LOCATION).trim() || VERTEX_LOCATION;
-      // The "global" location is a bare host (no region subdomain) — every other
-      // region is billed/routed through a region-pinned subdomain instead.
-      const host =
-        region.toLowerCase() === "global"
-          ? "aiplatform.googleapis.com"
-          : `${region}-aiplatform.googleapis.com`;
+      const host = this.vertexHost();
       const model = /^(gemini|gemma)/i.test(requested) ? requested : VERTEX_SAFE_MODEL;
       return {
         url: `https://${host}/v1/projects/${encodeURIComponent(project)}/locations/${encodeURIComponent(region)}/publishers/google/models/${model}:generateContent`,

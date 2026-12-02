@@ -18,6 +18,8 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
   const opts = {
     // STOP cancels the request in flight (ChatRequestContext.signal).
     signal: deps.signal,
+    // The model's thinking is most of a round's wait: capped by the request's class.
+    capThinking: true,
     onRouteEvent: (event: RouteEvent) =>
       count(
         run.metrics,
