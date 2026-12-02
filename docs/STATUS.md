@@ -14,8 +14,8 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**JS checks, run 2026-12-02:** `npm test` 1207 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Rust core, run 2026-12-02:** `cargo test` 259 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**JS checks, run 2026-12-02:** `npm test` 1214 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-02:** `cargo test` 261 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -51,7 +51,10 @@ warms the next host. The system prompt keeps its stable part first for prompt ca
 workflow journal re-serialises only the run being saved (a 2 MB journal's save went from 10.75 ms to 1.44 ms in
 Node), a new run is saved once instead of twice, the Tasks sheet refreshes once per burst of saves, speech starts
 before the timing diagnostics, the phone-task poll wakes when JARVIS comes back to the front, one location lookup
-serves 10 minutes, and `remember` no longer waits for the Vertex embedding. **Chat and GUI restyle:** chat styles
+serves 10 minutes, and `remember` no longer waits for the Vertex embedding. Each request's own notes (facts, spoken
+note, task guidance, skills) go after the history so the prompt stays one cacheable prefix on Groq; a Groq route
+whose last reply said its token minute can't fit the prompt is asked last; Qwen 3 on Groq gets `reasoning_effort`
+"none" (or "low" where documented) instead of an undocumented "low". **Chat and GUI restyle:** chat styles
 live in `src/hud/chat.css`; reply cards, grouped user bubbles, a thinking pill and streaming caret, code blocks
 with a language bar and Copy, inline `code`, an auto-growing composer and a "Latest" pill; additive design tokens,
 sheet and control states, home card rows and status banner, Settings slider and Memory empty state, the command
