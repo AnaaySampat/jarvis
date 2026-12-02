@@ -209,7 +209,7 @@ for exactly those two reasons; the crate is also an `rlib` the Tauri shell can l
 
 ### Where it stands
 
-On `ccr-50ce4025-t94dfs` (merged, tested, pushed): the core scaffold; Rust ports of
+On `main` (merged, tested, pushed 2026-12-02): the core scaffold; Rust ports of
 `policy`, `tools`, `memory`, `schedule`, `info`, `routing`, `language`, `content` (in part)
 and `providers` (decisions only); `remote/pc.ts` split into `remote/pc/`;
 `tools/dispatch.ts` into `tools/handlers/` and `tools/registry.ts` into
@@ -253,7 +253,7 @@ checks are at the top of `docs/TESTS-NEEDED.md`.
 
 ### Unfinished work, saved on GitHub
 
-None: all five `wip/*` branches are merged into `ccr-50ce4025-t94dfs` (each branch's tip is
+None: every `wip/*` branch is merged into `main` (each branch's tip is
 the finished version). Open points they left:
 
 - `js::re` with the `i` flag uses Unicode case folding, so `ſ` matches `s` and the Kelvin
@@ -344,7 +344,7 @@ after and compare byte for byte. For anything touching startup, boot `npm run de
 ### Working notes for a coordinator using parallel workers
 
 Workers in `isolation: "worktree"` start from `main`, not the working branch: have each run
-`git merge --ff-only ccr-50ce4025-t94dfs` (or the current branch) first. Give each worker a
+`git merge --ff-only main` (or the current working branch) first. Give each worker a
 domain file of its own so two never edit the same Rust file. `graphify` (CLAUDE.md rule 12)
 was not installed in the container; run `graphify update .` locally after pulling.
 
