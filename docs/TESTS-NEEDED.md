@@ -15,6 +15,10 @@ phone yet; the Vitest suites ran against it.
 - [ ] **Routing.** With a spent or wrong key first in the ladder, a question still gets answered by the next model,
   and Tasks ▸ Tool performance lists the failed request.
 - [ ] **Memory.** "Remember that my car is blue", then "what colour is my car?".
+- [ ] **Pooled HTTP connections** (`src-tauri/vendor/tauri-plugin-http`). Two chat turns in a row: the second's
+  per-request times (Tasks ▸ Tool performance) should be lower than before the change for the same model. Then switch
+  Wi-Fi off mid-conversation (onto mobile data) and ask again: at most one request fails over, the turn still answers,
+  and the next turn is normal.
 - [ ] **Quota survives a relaunch.** After a 429 benches a route (Settings ▸ diagnostics shows it), relaunch the app
   (`adb install -r` or `am start`, not force-stop): the bench is still there (`jarvis.quota.v1` is read back).
 - [ ] **Reminders.** "Remind me at 7:30 tomorrow to call mum" and "remind me in 20 minutes": both land at the right

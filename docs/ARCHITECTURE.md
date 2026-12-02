@@ -150,6 +150,16 @@ overloaded a photo question took 58s and asked two models twice; the same trace 
 about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Tasks ▸ Tool
 performance (`AskOpts.onAttempt`). The native ladder hedges too (§4).
 
+### Requests reuse their connections
+
+Model calls and tool requests on the phone go through `tauri-plugin-http`
+(`tools/httpClient.ts`). Upstream builds a new `reqwest` client for every request, so each
+one opened a new connection and did a full TLS handshake, two or three times a turn to the
+same host. `src-tauri/vendor/tauri-plugin-http` (wired in by `[patch.crates-io]`) keeps one
+pooled client per client configuration and drops it after a transport error, so a network
+change can't strand a dead pool; scope checks and the JS API are upstream's. Its
+`PATCH.md` says how to re-apply it on a newer upstream.
+
 ### Gemini request details
 
 - **Turning thinking off is generation-specific:** 2.5 takes `thinkingBudget: 0`; 3.x and
