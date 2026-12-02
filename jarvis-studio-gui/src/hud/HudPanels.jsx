@@ -1311,7 +1311,7 @@ export function ChatOverlay({
           {conversations.length > 0 && (
             <button
               type="button"
-              className={`sp-btn sp-btn--quiet cv-clearall ${confirmClear ? "is-armed" : ""}`}
+              className={`sp-btn sp-btn--danger cv-clearall ${confirmClear ? "is-armed" : ""}`}
               onClick={clearAll}
               onBlur={() => setConfirmClear(false)}
             >

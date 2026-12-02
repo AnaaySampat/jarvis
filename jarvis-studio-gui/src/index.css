@@ -2820,6 +2820,13 @@ textarea.sp-input {
   border-color: rgba(255, 107, 125, 0.65);
   color: #ffd0d6;
 }
+/* Armed: the first tap of a "tap again to …" confirmation. */
+.sp-btn--danger.is-armed {
+  background: rgba(255, 84, 104, 0.3);
+  border-color: rgba(255, 107, 125, 0.85);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(255, 84, 104, 0.25);
+}
 .sp-link {
   justify-self: start;
   background: none;

@@ -288,7 +288,7 @@ export default function MobileRemotePC({
         {paired && (
           <button
             type="button"
-            className={`sp-btn sp-btn--quiet rpc-wide ${confirmUnpair ? "is-armed" : ""}`}
+            className={`sp-btn sp-btn--danger rpc-wide ${confirmUnpair ? "is-armed" : ""}`}
             onClick={() => {
               if (!confirmUnpair) return setConfirmUnpair(true);
               onUnpair();
@@ -356,7 +356,7 @@ export default function MobileRemotePC({
         {tvConfig && (
           <button
             type="button"
-            className="sp-btn sp-btn--quiet rpc-wide"
+            className="sp-btn sp-btn--danger rpc-wide"
             onClick={() => {
               onTvUnpair();
               setTvResult(null);

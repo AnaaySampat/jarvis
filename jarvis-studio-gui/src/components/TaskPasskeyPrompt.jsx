@@ -19,7 +19,7 @@ export default function TaskPasskeyPrompt({ request, onRespond }) {
             aria-label="Laptop task passkey" onChange={(event) => setPasskey(event.target.value)} />
         </Field>
         <button className="sp-btn" type="submit" disabled={passkey.length < 8}>Continue</button>
-        <button className="sp-btn sp-btn--quiet" type="button" onClick={cancel}>Cancel task</button>
+        <button className="sp-btn sp-btn--ghost" type="button" onClick={cancel}>Cancel task</button>
       </form>
     </Sheet>
   );
