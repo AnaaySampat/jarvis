@@ -24,23 +24,6 @@
   outline: 3px solid var(--ac);
   outline-offset: 2px;
 }
-.chatov-panel {
-  width: min(442px, 100%);
-  max-width: 100%;
-  min-width: 0;
-}
-.chatov-body {
-  min-height: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.chatov-input,
-.chatov-form {
-  min-width: 0;
-}
-.chatov-panel :is(img, video, canvas) {
-  max-width: 100%;
-}
 @media (max-width: 1120px) {
   .home-top {
     gap: 8px;
@@ -116,29 +99,6 @@
   }
   .hero-time {
     font-size: clamp(36px, 12vw, 62px);
-  }
-  .chatov-panel {
-    width: 100%;
-    border: 0;
-  }
-  .chatov-hd,
-  .chatov-body {
-    padding: 14px 12px;
-  }
-  .chatov-input {
-    padding: 12px 8px;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .chatov-tier {
-    flex-basis: 78px;
-  }
-  .chatov-input input {
-    flex-basis: 100px;
-    padding-inline: 10px;
-  }
-  .cmsg {
-    max-width: 100%;
   }
   .memx-panel {
     inset: 8px;

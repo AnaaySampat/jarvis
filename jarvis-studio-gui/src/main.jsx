@@ -24,6 +24,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
 import { initCore } from "./brain/core";
 import "./index.css";
+import "./hud/chat.css";
 import "./ui.css";
 
 // Both windows load the same page. Detect which one we are by reading the

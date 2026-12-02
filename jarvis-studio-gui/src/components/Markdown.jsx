@@ -71,10 +71,10 @@ export function MarkdownTable({ header, rows }) {
 }
 
 /** A document artifact (brain/artifacts.ts), read in the app. */
-export function DocumentView({ text }) {
+export function DocumentView({ text, className = "" }) {
   const blocks = useMemo(() => documentBlocks(text), [text]);
   return (
-    <div className="doc-view">
+    <div className={`doc-view ${className}`.trim()}>
       {blocks.map((b, i) => {
         if (b.kind === "heading") {
           const H = `h${b.level}`;

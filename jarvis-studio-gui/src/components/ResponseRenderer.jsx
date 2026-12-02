@@ -2,7 +2,10 @@ import { lazy, Suspense, useMemo } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
 import { splitCodeFences, splitMarkdownTables } from "../brain/formatting";
-import { InlineMarkdown, MarkdownTable } from "./Markdown";
+import { DocumentView, InlineMarkdown, MarkdownTable } from "./Markdown";
+
+// Headings, lists and quotes in a chat reply get real structure; plain prose stays a paragraph.
+const BLOCK_MD = /^\s{0,3}#{1,6}\s+\S|^\s*(?:[-*+]|\d+[.)])\s+\S|^\s*>/m;
 import CodeBlock from "./CodeBlock";
 import { ArtifactCard } from "./Artifacts";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
@@ -337,6 +340,8 @@ export default function ResponseRenderer({ text, actions, runAction }) {
             splitMarkdownTables(fb.content).map((b, j) =>
               b.kind === "table" ? (
                 <MarkdownTable key={`${i}.${k}.${j}`} header={b.header} rows={b.rows} />
+              ) : BLOCK_MD.test(b.content) ? (
+                <DocumentView key={`${i}.${k}.${j}`} text={b.content} className="chat-md" />
               ) : (
                 <p key={`${i}.${k}.${j}`} className="chat-text">
                   <InlineMarkdown text={b.content} />

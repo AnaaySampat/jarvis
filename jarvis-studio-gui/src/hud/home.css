@@ -616,5 +616,3 @@
   .home .home-nav::-webkit-scrollbar { display: none; }
 }
 
-.cv-provider-setup { margin-top: 10px; }
-.cv-provider-setup p { color: var(--text-sec); font-size: 12px; line-height: 1.5; }

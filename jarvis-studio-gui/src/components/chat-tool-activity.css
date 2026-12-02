@@ -1,9 +1,9 @@
 .chat-tools {
-  margin: 6px 0 12px;
-  border: 1px solid var(--border, #ffffff24);
-  border-radius: 12px;
+  margin: 2px 0 12px;
+  border: 1px solid var(--border-soft, #ffffff14);
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--sp-well, #ffffff05);
+  background: rgba(0, 0, 0, 0.22);
   font-size: 13px;
 }
 .chat-tools-toggle {
@@ -37,7 +37,17 @@
   list-style: none;
 }
 .chat-tool {
-  border-top: 1px solid var(--border, #ffffff18);
+  position: relative;
+}
+/* The timeline rail: a hairline joining each step's marker to the next. */
+.chat-tool:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 34px;
+  bottom: -10px;
+  width: 1px;
+  background: var(--border);
 }
 .chat-tool summary {
   display: flex;
@@ -45,6 +55,7 @@
   align-items: center;
   min-height: 48px;
   padding: 8px 2px;
+  position: relative;
   cursor: pointer;
   list-style: none;
 }
@@ -52,10 +63,37 @@
   display: none;
 }
 .chat-tool-icon {
-  width: 16px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 12%, var(--sp-sheet, #0e1116));
+  font-size: 11px;
+  line-height: 1;
   text-align: center;
   color: var(--accent, #62c5ef);
+}
+.chat-tool--running .chat-tool-icon,
+.chat-tool--queued .chat-tool-icon {
+  animation: chatToolPulse 1.4s ease-in-out infinite;
+}
+@keyframes chatToolPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-tool--running .chat-tool-icon,
+  .chat-tool--queued .chat-tool-icon {
+    animation: none;
+  }
 }
 .chat-tool--completed .chat-tool-icon {
   color: var(--success, #73c99a);
@@ -77,6 +115,9 @@
 }
 .chat-tool-state {
   max-width: 42%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
   text-align: right;
   font-size: 11px;
   color: var(--text-sec, #a6b1be);
@@ -85,7 +126,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 10px;
-  margin: 0 0 10px 24px;
+  margin: 0 0 10px 32px;
   font-size: 12px;
 }
 .chat-tool-details dt {
