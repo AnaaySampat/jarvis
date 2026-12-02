@@ -5,10 +5,6 @@
  * ladder, same header parsing, same wording — so the two apps behave identically
  * on the same free-tier key. Keep them in sync when either changes.
  *
- * Before this, `loop.ts` answered a 429 with one 3.5s sleep and a retry on the
- * SAME model and the SAME key, then a single cross-provider hop. Nothing was
- * remembered, so the next turn walked straight back into the same dead route.
- *
  * Three ideas, ported from the freellmapi gateway:
  *   1. Groq reports remaining quota on EVERY response via x-ratelimit-* headers,
  *      so we can know a route is spent BEFORE wasting a call on it. (Gemini
@@ -21,8 +17,13 @@
  *
  * State is keyed on a route (provider, model, key index) and persisted, because a
  * 24h bench the app forgets on relaunch is not a bench.
+ *
+ * The decisions are Rust: `core/src/routing/quota.rs`, on a `QuotaBook` this module
+ * holds. This module owns the effects — the clock, storage and its debounce — and
+ * passes the book and `Date.now()` in on every call.
  */
 
+import { coreCall } from "./core";
 import { makeKV, type KV } from "./memory/store";
 
 export const MINUTE = 60_000;
@@ -39,50 +40,18 @@ export interface Route {
   keyIndex: number;
 }
 
-/** Field separator for the composite storage key. A control character, because
- *  model ids legitimately contain '/', ':' and '.' — any of those would split
- *  a key like 'openai/gpt-oss-120b' in the wrong place on the way back in. */
-const SEP = "\u001f";
+/** The Rust `QuotaBook` (benches, ladder steps, header readings, learned limits) as
+ *  opaque text: `""` is the empty book. Text rather than an object because it
+ *  crosses the bridge on every `usable()`, and a string is far cheaper to ship and
+ *  decode there (see `QuotaBook::encode`). */
+type QuotaBook = string;
 
-export function routeKey(r: Route): string {
-  return `${r.provider}${SEP}${r.model}${SEP}${r.keyIndex}`;
-}
+/** A number from (or for) the core: JSON has no NaN/Infinity, so those travel as
+ *  `String(n)` and come back through `Number()`. */
+type Wire = number | string;
+const wire = (n: number): Wire => (Number.isFinite(n) ? n : String(n));
 
-function parseRouteKey(s: string): Route | null {
-  const parts = s.split(SEP);
-  if (parts.length !== 3) return null;
-  const keyIndex = Number(parts[2]);
-  if (!Number.isInteger(keyIndex)) return null;
-  return { provider: parts[0]!, model: parts[1]!, keyIndex };
-}
-
-// Escalate per route over a rolling 24h window so a spent daily quota quarantines
-// for the rest of the day rather than looping through a 2-minute bench 20 times.
-const LADDER = [2 * MINUTE, 10 * MINUTE, HOUR, DAY];
-
-// A failure carrying NO quota information (timeout, 5xx, transport) gets this
-// fixed short bench and never advances the ladder — otherwise two slow answers
-// would escalate a healthy route to a day-long quarantine for being slow. Short,
-// because the common case is Gemini's 503 "high demand", which passes in seconds.
-const TRANSIENT = 20_000;
-// ...but a route that KEEPS timing out is not "briefly busy": on 2026-09-25 a Gemma
-// route timed out at 30s, was back in 20s, and would cost the next turn another 30s.
-// Repeats within SLOW_WINDOW climb this short ladder instead. Capped at 10 minutes,
-// never the day ladder, and any success resets it (onSuccess).
-const TRANSIENT_LADDER = [TRANSIENT, 2 * MINUTE, 10 * MINUTE];
-const SLOW_WINDOW = 30 * MINUTE;
-
-// A PER-MINUTE ceiling (TPM/RPM) clears within its minute. Bench for exactly what
-// the provider asked, clamped to this range, and never climb the day ladder for it.
-const MINUTE_WINDOW_DEFAULT = 20_000;
-const MINUTE_WINDOW_MIN = 2_000;
-const MINUTE_WINDOW_MAX = 65_000;
-
-const cooldowns = new Map<string, number>(); // routeKey -> expiry (epoch ms)
-const hits = new Map<string, number[]>(); // routeKey -> recent bench timestamps
-const slow = new Map<string, number[]>(); // routeKey -> recent transient failures (memory only)
-const headers = new Map<string, { remaining: number; resetAt: number }>();
-const learned = new Map<string, Record<string, number>>(); // "provider<SEP>model"
+let book: QuotaBook = "";
 
 let kv: KV | null = null;
 let dirty = false;
@@ -99,6 +68,27 @@ export function setStorage(next: KV | null): void {
   kv = next;
 }
 
+/** A book operation: the answer, and the new book when the call changed it. */
+function step<T>(op: string, ...args: unknown[]): T {
+  const out = coreCall<{ answer: T; book?: QuotaBook }>(op, book, ...args);
+  if (out.book !== undefined) book = out.book;
+  return out.answer;
+}
+
+const wireRoute = (r: Route) => ({
+  provider: r.provider,
+  model: r.model,
+  keyIndex: wire(r.keyIndex),
+});
+
+/** The composite storage key, fields separated by U+001F (model ids contain '/',
+ *  ':' and '.'). */
+export function routeKey(r: Route): string {
+  // Kept in TypeScript (the Rust `route_key` builds the same string): `usable()`
+  // needs it per route per turn, and a template string beats a bridge crossing.
+  return `${r.provider}\u001f${r.model}\u001f${r.keyIndex}`;
+}
+
 // ── Persistence ──────────────────────────────────────────────────────────────
 
 let loaded = false;
@@ -112,48 +102,18 @@ function ensureLoaded(): void {
   load();
 }
 
+/** Replace memory with the stored record (re-validated in Rust: this is
+ *  user-writable storage, and a malformed record degrades to "no memory"). */
 export function load(): void {
   loaded = true;
-  cooldowns.clear();
-  hits.clear();
-  slow.clear();
-  headers.clear();
-  learned.clear();
-  let parsed: unknown;
+  let raw: string | null;
   try {
-    const raw = store().get(STORAGE_KEY);
-    parsed = raw ? JSON.parse(raw) : null;
+    raw = store().get(STORAGE_KEY);
   } catch {
+    book = "";
     return;
   }
-  // Everything below re-validates rather than trusting the shape: this is user-
-  // writable storage, and a malformed record must degrade to "no memory", never
-  // to a crash on the first turn after an upgrade.
-  if (!parsed || typeof parsed !== "object") return;
-  const data = parsed as Record<string, unknown>;
-  const section = (name: string): Record<string, unknown> => {
-    const value = data[name];
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  };
-
-  const now = Date.now();
-  for (const [key, expiry] of Object.entries(section("cooldowns"))) {
-    if (parseRouteKey(key) && typeof expiry === "number" && expiry > now) {
-      cooldowns.set(key, expiry);
-    }
-  }
-  for (const [key, stamps] of Object.entries(section("hits"))) {
-    if (!parseRouteKey(key) || !Array.isArray(stamps)) continue;
-    const recent = (stamps as unknown[]).filter(
-      (t): t is number => typeof t === "number" && t > now - DAY,
-    );
-    if (recent.length) hits.set(key, recent);
-  }
-  for (const [key, limits] of Object.entries(section("learned"))) {
-    if (limits && typeof limits === "object") {
-      learned.set(key, limits as Record<string, number>);
-    }
-  }
+  book = coreCall("routing.quota_load", raw ? String(raw) : null, Date.now());
 }
 
 /** Write benches out, debounced. Header observations are deliberately NOT
@@ -163,13 +123,9 @@ export function save(force = false): void {
   if (!dirty && !force) return;
   const now = Date.now();
   if (!force && now - lastSave < SAVE_INTERVAL) return;
-  const payload = {
-    cooldowns: Object.fromEntries([...cooldowns].filter(([, e]) => e > now)),
-    hits: Object.fromEntries([...hits].map(([k, s]) => [k, s.filter((t) => t > now - DAY)])),
-    learned: Object.fromEntries(learned),
-  };
+  const record = coreCall<string>("routing.quota_persisted", book, now);
   try {
-    store().set(STORAGE_KEY, JSON.stringify(payload));
+    store().set(STORAGE_KEY, record);
     dirty = false;
     lastSave = now;
   } catch {
@@ -182,19 +138,8 @@ export function save(force = false): void {
 /** A header value as a number of seconds. Groq sends durations like "7.66s" and
  *  "2m59.56s" in the reset headers, plain integers in the remaining ones. */
 export function headerNumber(raw: string | null | undefined): number | null {
-  if (raw == null) return null;
-  const text = String(raw).trim();
-  if (!text) return null;
-  const plain = Number(text);
-  if (Number.isFinite(plain)) return plain;
-  const units: Record<string, number> = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400 };
-  let total = 0;
-  let matched = false;
-  for (const [, value, unit] of text.matchAll(/(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)/g)) {
-    total += Number(value) * units[unit!]!;
-    matched = true;
-  }
-  return matched ? total : null;
+  const n = coreCall<Wire | null>("routing.header_number", raw == null ? null : String(raw));
+  return n == null ? null : Number(n);
 }
 
 type HeaderBag = { get(name: string): string | null };
@@ -208,41 +153,28 @@ type HeaderBag = { get(name: string): string | null };
  */
 export function noteResponse(route: Route, status: number, bag?: HeaderBag | null): void {
   if (!bag || typeof bag.get !== "function") return;
-  const key = routeKey(route);
-
-  let remaining: number | null = null;
-  let reset = 0;
-  for (const metric of ["requests", "tokens"] as const) {
-    const left = headerNumber(bag.get(`x-ratelimit-remaining-${metric}`));
-    if (left == null) continue;
-    // Keep the TIGHTEST axis: whichever of requests/tokens runs out first is the
-    // one that will actually 429 us.
-    if (remaining == null || left < remaining) {
-      remaining = left;
-      reset = headerNumber(bag.get(`x-ratelimit-reset-${metric}`)) ?? 0;
-    }
-  }
-  if (remaining != null) {
-    headers.set(key, { remaining, resetAt: Date.now() + reset * 1000 });
-  }
-
-  const retryAfter = headerNumber(bag.get("retry-after"));
-  if (status === 429 && retryAfter) {
-    headers.set(key, { remaining: 0, resetAt: Date.now() + retryAfter * 1000 });
-    dirty = true;
-  }
+  const read = (name: string): string | null => {
+    const value = bag.get(name);
+    return value == null ? null : String(value);
+  };
+  const headers = {
+    remainingRequests: read("x-ratelimit-remaining-requests"),
+    resetRequests: read("x-ratelimit-reset-requests"),
+    remainingTokens: read("x-ratelimit-remaining-tokens"),
+    resetTokens: read("x-ratelimit-reset-tokens"),
+    retryAfter: read("retry-after"),
+  };
+  const mustSave = step<boolean>(
+    "routing.quota_note_response",
+    wireRoute(route),
+    wire(status),
+    headers,
+    Date.now(),
+  );
+  if (mustSave) dirty = true;
 }
 
 // ── Learned limits ───────────────────────────────────────────────────────────
-// Ordered day-before-minute and tokens-before-requests so "tokens per day" isn't
-// shadowed by the 'tpm' alternative, and a body mentioning both lands on the more
-// specific token ceiling.
-const LIMIT_AXES: Array<[string, RegExp]> = [
-  ["tpd", /tokens?\s*per\s*day|\btpd\b/i],
-  ["tpm", /tokens?\s*per\s*min(?:ute)?|\btpm\b/i],
-  ["rpd", /requests?\s*per\s*day|\brpd\b/i],
-  ["rpm", /requests?\s*per\s*min(?:ute)?|\brpm\b/i],
-];
 
 /**
  * Pull a provider-stated ceiling out of an error body. Groq 413s read: "Request
@@ -251,15 +183,7 @@ const LIMIT_AXES: Array<[string, RegExp]> = [
  * the axis would record the wrong ceiling and mis-gate every later request.
  */
 export function parseLimit(message?: string | null): { kind: string; limit: number } | null {
-  if (!message) return null;
-  const found = /\blimit[:\s]+([\d,]+)/i.exec(message);
-  if (!found) return null;
-  const limit = Number(found[1]!.replace(/,/g, ""));
-  if (!Number.isFinite(limit) || limit <= 0) return null;
-  for (const [kind, pattern] of LIMIT_AXES) {
-    if (pattern.test(message)) return { kind, limit };
-  }
-  return null;
+  return coreCall("routing.parse_limit", message ? String(message) : null);
 }
 
 /** Record a stated ceiling, but only when it makes us MORE conservative: hitting
@@ -268,20 +192,22 @@ export function learnLimit(
   route: Route,
   message?: string | null,
 ): { kind: string; limit: number } | null {
-  const parsed = parseLimit(message);
-  if (!parsed) return null;
-  const key = `${route.provider}${SEP}${route.model}`;
-  const slot = learned.get(key) ?? {};
-  const existing = slot[parsed.kind];
-  if (existing != null && existing <= parsed.limit) return null;
-  slot[parsed.kind] = parsed.limit;
-  learned.set(key, slot);
-  dirty = true;
-  return parsed;
+  const learned = step<{ kind: string; limit: number } | null>(
+    "routing.quota_learn_limit",
+    wireRoute(route),
+    message ? String(message) : null,
+  );
+  if (learned) dirty = true;
+  return learned;
 }
 
 export function learnedLimits(route: Route): Record<string, number> {
-  return { ...(learned.get(`${route.provider}${SEP}${route.model}`) ?? {}) };
+  const pairs = coreCall<Array<[string, number]>>(
+    "routing.quota_learned_limits",
+    book,
+    wireRoute(route),
+  );
+  return Object.fromEntries(pairs);
 }
 
 // ── Benching ─────────────────────────────────────────────────────────────────
@@ -300,128 +226,111 @@ export interface BenchOpts {
   window?: "minute" | "day" | null;
 }
 
-/** Take a route out of rotation. Returns the bench length in ms. */
+/** Take a route out of rotation. Returns the bench length in ms. Per-minute limits
+ *  wait what the provider asked (2–65s); quota failures climb 2m → 10m → 1h → a
+ *  day; failures with no quota signal climb 20s → 2m → 10m (see quota.rs). */
 export function bench(route: Route, opts: BenchOpts = {}): number {
   ensureLoaded();
-  const key = routeKey(route);
-  const now = Date.now();
-  const quotaSignal = opts.quotaSignal ?? true;
-
-  let duration: number;
-  if (opts.durationMs == null && quotaSignal && opts.window === "minute") {
-    duration = Math.min(
-      MINUTE_WINDOW_MAX,
-      Math.max(MINUTE_WINDOW_MIN, opts.retryAfterMs ?? MINUTE_WINDOW_DEFAULT),
-    );
-    cooldowns.set(key, now + duration);
-    headers.delete(key);
-    dirty = true;
-    save();
-    return duration;
-  }
-  if (opts.durationMs != null) {
-    duration = opts.durationMs;
-  } else if (!quotaSignal) {
-    const recent = (slow.get(key) ?? []).filter((t) => t > now - SLOW_WINDOW);
-    recent.push(now);
-    slow.set(key, recent);
-    duration = TRANSIENT_LADDER[Math.min(recent.length - 1, TRANSIENT_LADDER.length - 1)]!;
-  } else {
-    const recent = (hits.get(key) ?? []).filter((t) => t > now - DAY);
-    recent.push(now);
-    hits.set(key, recent);
-    duration = LADDER[Math.min(recent.length - 1, LADDER.length - 1)]!;
-  }
-
-  // Never bench shorter than our own reasoning, but do extend when the provider
-  // explicitly asks for longer than we would have. Capped at a day.
-  if (opts.retryAfterMs && opts.retryAfterMs > duration) {
-    duration = Math.min(opts.retryAfterMs, DAY);
-  }
-
-  cooldowns.set(key, now + duration);
-  headers.delete(key);
+  const { retryAfterMs, durationMs } = opts;
+  const ms = step<Wire>(
+    "routing.quota_bench",
+    wireRoute(route),
+    {
+      ...opts,
+      retryAfterMs: retryAfterMs == null ? retryAfterMs : wire(retryAfterMs),
+      durationMs: durationMs == null ? durationMs : wire(durationMs),
+    },
+    Date.now(),
+  );
   dirty = true;
   save();
-  return duration;
+  return Number(ms);
 }
 
 /** A served request proves the route is alive: drop its bench and reset the
- *  ladder, so the next failure starts at 2 minutes rather than inheriting steps. */
+ *  ladder, so the next failure starts at 2 minutes rather than inheriting steps.
+ *  Header observations survive (a 200 can report zero left). */
 export function onSuccess(route: Route): void {
-  const key = routeKey(route);
-  const had = cooldowns.delete(key);
-  const hadHits = hits.delete(key);
-  slow.delete(key);
-  // Header observations deliberately survive: noteResponse runs just before this
-  // on every 200, and a success reporting 0 tokens remaining is exactly the
-  // signal to keep — clearing it would throw away the pre-flight gate.
-  if (had || hadHits) {
+  const had = step<boolean>("routing.quota_on_success", wireRoute(route));
+  if (had) {
     dirty = true;
     save();
   }
 }
 
-/** False when we already know this route will fail. */
+/** `usable()` for every route the book mentions, at one instant (Rust decides it). */
+let view: { book: QuotaBook; now: number; blocked: Set<string>; tidy: Set<string> } | null = null;
+
+/** False when we already know this route will fail.
+ *
+ *  Called per route per turn, so it doesn't ship the book once per route: one core
+ *  call answers for every route at this instant, and holds until the book or the
+ *  clock changes. A route whose answer would also forget an expired entry still
+ *  goes through `quota_usable`, so the book changes exactly as it always has. */
 export function usable(route: Route): boolean {
   ensureLoaded();
-  const key = routeKey(route);
   const now = Date.now();
-  const expiry = cooldowns.get(key);
-  if (expiry != null) {
-    if (now < expiry) return false;
-    cooldowns.delete(key);
+  if (!view || view.book !== book || view.now !== now) {
+    const answer = coreCall<{ blocked: string[]; tidy: string[] }>(
+      "routing.quota_usable_view",
+      book,
+      now,
+    );
+    view = { book, now, blocked: new Set(answer.blocked), tidy: new Set(answer.tidy) };
   }
-  const observed = headers.get(key);
-  if (observed) {
-    if (now >= observed.resetAt) headers.delete(key);
-    else if (observed.remaining <= 0) return false;
-  }
-  return true;
+  const key = routeKey(route);
+  if (view.tidy.has(key)) return step("routing.quota_usable", wireRoute(route), now);
+  return !view.blocked.has(key);
 }
 
 /** Ms until this route is usable again; 0 when it already is. */
 export function cooldownRemaining(route: Route): number {
-  return Math.max(0, (cooldowns.get(routeKey(route)) ?? 0) - Date.now());
+  return Number(
+    coreCall<Wire>("routing.quota_cooldown_remaining", book, wireRoute(route), Date.now()),
+  );
 }
 
 /** Ms until this route can be tried again — its bench, or a provider header that
  *  said nothing is left until a reset. 0 when it's usable now. */
 export function readyIn(route: Route): number {
   ensureLoaded();
-  const now = Date.now();
-  const key = routeKey(route);
-  const bench = Math.max(0, (cooldowns.get(key) ?? 0) - now);
-  const observed = headers.get(key);
-  const header = observed && observed.remaining <= 0 ? Math.max(0, observed.resetAt - now) : 0;
-  return Math.max(bench, header);
+  return Number(coreCall<Wire>("routing.quota_ready_in", book, wireRoute(route), Date.now()));
+}
+
+/**
+ * `routes` in the order to try them for a prompt of `promptChars` characters: a route whose
+ * provider said its per-minute token window can't fit it this minute (Groq's
+ * `x-ratelimit-remaining-tokens`) goes after the rest, which keep their order. Nothing is
+ * dropped: the size is a rough estimate. Rust: `QuotaBook::tokens_first`.
+ */
+export function tokensFirst<R extends Route>(routes: R[], promptChars: number): R[] {
+  ensureLoaded();
+  if (routes.length < 2 || !book) return routes; // nothing to reorder, or nothing known
+  const order = coreCall<number[]>(
+    "routing.quota_tokens_first",
+    book,
+    routes.map(wireRoute),
+    promptChars,
+    Date.now(),
+  );
+  return order.map((i) => routes[i]!);
 }
 
 /** Ms until the FIRST benched route returns, or null when nothing is benched. */
 export function soonestReset(): number | null {
-  const now = Date.now();
-  const live = [...cooldowns.values(), ...[...headers.values()].map((h) => h.resetAt)].filter(
-    (e) => e > now,
-  );
-  return live.length ? Math.min(...live) - now : null;
+  const ms = coreCall<Wire | null>("routing.quota_soonest_reset", book, Date.now());
+  return ms == null ? null : Number(ms);
 }
 
 /** A spoken-language ETA. JARVIS talks, so "4 minutes" beats "243000ms". */
 export function formatEta(ms: number | null): string {
-  if (ms == null || ms <= 0) return "shortly";
-  if (ms < 90_000) return "under a minute";
-  if (ms < HOUR) return `about ${Math.round(ms / MINUTE)} minutes`;
-  if (ms < DAY) {
-    const hours = Math.round(ms / HOUR);
-    return hours <= 1 ? "about an hour" : `about ${hours} hours`;
-  }
-  return "tomorrow";
+  return coreCall("routing.format_eta", ms == null ? null : wire(ms));
 }
 
 /** The only rate-limit sentence the user should ever see — and only once every
  *  route is genuinely spent, with a real time rather than "give me a moment". */
 export function exhaustedMessage(what = "every model I can reach"): string {
-  return `I've used up the free quota on ${what}, sir. It should free up ${formatEta(soonestReset())}.`;
+  return coreCall("routing.quota_exhausted_message", book, `${what}`, Date.now());
 }
 
 /**
@@ -433,36 +342,32 @@ export function exhaustedMessage(what = "every model I can reach"): string {
  * survive: those are facts about the model, not about the key.
  */
 export function clear(): void {
-  cooldowns.clear();
-  hits.clear();
-  slow.clear();
-  headers.clear();
+  book = coreCall("routing.quota_clear", book);
   dirty = true;
   save(true);
 }
 
 /** Diagnostics for Settings / logs. Read-only. */
-export function snapshot() {
-  const now = Date.now();
+export function snapshot(): {
+  benched: Array<{ route: string; secondsLeft: number }>;
+  remaining: Record<string, number>;
+  learned: Record<string, Record<string, number>>;
+} {
+  const snap = coreCall<{
+    benched: Array<{ route: string; secondsLeft: Wire }>;
+    remaining: Array<[string, Wire]>;
+    learned: Array<[string, Array<[string, number]>]>;
+  }>("routing.quota_snapshot", book, Date.now());
   return {
-    benched: [...cooldowns]
-      .filter(([, e]) => e > now)
-      .sort((a, b) => a[1] - b[1])
-      .map(([k, e]) => ({ route: k, secondsLeft: Math.round((e - now) / 1000) })),
-    remaining: Object.fromEntries(
-      [...headers].filter(([, h]) => h.resetAt > now).map(([k, h]) => [k, h.remaining]),
-    ),
-    learned: Object.fromEntries(learned),
+    benched: snap.benched.map((b) => ({ route: b.route, secondsLeft: Number(b.secondsLeft) })),
+    remaining: Object.fromEntries(snap.remaining.map(([k, n]) => [k, Number(n)])),
+    learned: Object.fromEntries(snap.learned.map(([k, slot]) => [k, Object.fromEntries(slot)])),
   };
 }
 
 /** Test seam: forget everything in memory (leaves storage alone). */
 export function reset(): void {
-  cooldowns.clear();
-  hits.clear();
-  slow.clear();
-  headers.clear();
-  learned.clear();
+  book = "";
   dirty = false;
   lastSave = 0;
   // Counts as loaded: a test that reset state does not want it read back in.

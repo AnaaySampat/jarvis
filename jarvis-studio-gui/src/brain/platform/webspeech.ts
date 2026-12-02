@@ -40,6 +40,11 @@ async function nativeSpeak(text: string): Promise<boolean> {
 // "speaking" status (and anything gated on it, like the phone-control STOP banner)
 // disappear early on longer replies whose real duration ran past the guess.
 let stopCurrent: (() => void) | null = null;
+/** Bumped by every stop() (and every speak()). A STOP that lands while the native speak
+ *  call is still in flight finds no `stopCurrent` to cut short, and the wait that started
+ *  after it would never see speech begin: it sat out the whole length ceiling (minutes)
+ *  with the turn still busy, so the next request was ignored. */
+let generation = 0;
 /**
  * Ceiling for how long an utterance could possibly take.
  *
@@ -97,7 +102,13 @@ export const webSpeechTTS: TextToSpeech = {
     // On-device: speak through native Android TextToSpeech (the WebView has no
     // speechSynthesis). Hold "speaking" for an estimated duration, interruptible.
     if (inTauri()) {
+      const mine = ++generation;
       const ok = await nativeSpeak(clean);
+      if (mine !== generation) {
+        // Stopped (or replaced) while the call was in flight: make sure it stays quiet.
+        invoke("plugin:phone|stop_speaking").catch(() => {});
+        return;
+      }
       if (ok) {
         await new Promise<void>((resolve) => {
           let settled = false;
@@ -160,6 +171,7 @@ export const webSpeechTTS: TextToSpeech = {
   },
 
   stop(): Promise<void> {
+    generation++;
     if (inTauri()) invoke("plugin:phone|stop_speaking").catch(() => {});
     if (stopCurrent) stopCurrent(); // cut the native "speaking" wait short
     try {

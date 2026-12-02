@@ -65,12 +65,14 @@ function controls(mode = "reading") {
   };
 }
 
-it("defaults to live status, Sound and Settings without Search or branding", async () => {
+it("defaults to Sound and Settings without Search or branding", async () => {
   const mute = vi.fn(),
     settings = vi.fn();
   const view = await render(<MobileQuickControls onMute={mute} onSettings={settings} />);
-  expect(view.root.findAllByType("button")).toHaveLength(2);
-  expect(view.root.findByProps({ role: "status" }).children).toEqual(["Ready"]);
+  // the fixed ☰, Sound, Settings
+  expect(view.root.findAllByType("button")).toHaveLength(3);
+  // idle says nothing: the status only shows while JARVIS is doing something
+  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
   expect(button(view.root, "Command palette")).toBeUndefined();
   expect(text(view.root)).not.toContain("JARVIS");
   await act(async () => button(view.root, "Mute JARVIS").props.onClick());
@@ -82,36 +84,18 @@ it("defaults to live status, Sound and Settings without Search or branding", asy
   await act(async () => view.unmount());
 });
 
-it("shows the real assistant state and keeps Stop available even with status hidden", async () => {
-  const stop = vi.fn();
-  const view = await render(<MobileQuickControls status="listening" onStop={stop} />);
-  expect(text(view.root)).toContain("Listening");
-  expect(button(view.root, "Stop JARVIS")).toBeUndefined();
-  for (const [status, taskActive, label] of [
-    ["thinking", false, "Thinking"],
-    ["working", false, "Working"],
-    ["idle", true, "Working"],
-    ["speaking", false, "Speaking"],
+it("leaves what JARVIS is doing, and Stop, to the bar at the bottom of the home", async () => {
+  for (const [status, taskActive] of [
+    ["listening", false],
+    ["thinking", false],
+    ["idle", true],
+    ["speaking", false],
   ]) {
-    await act(async () =>
-      view.update(<MobileQuickControls status={status} taskActive={taskActive} onStop={stop} />),
-    );
-    expect(view.root.findByProps({ role: "status" }).children).toEqual([label]);
-    expect(Boolean(button(view.root, "Stop JARVIS"))).toBe(status !== "thinking");
+    const view = await render(<MobileQuickControls status={status} taskActive={taskActive} />);
+    expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
+    expect(button(view.root, "Stop JARVIS")).toBeUndefined();
+    await act(async () => view.unmount());
   }
-  await act(async () =>
-    view.update(
-      <MobileQuickControls
-        taskActive
-        onStop={stop}
-        preferences={{ showStatus: false, showLabels: false, buttons: ["settings"] }}
-      />,
-    ),
-  );
-  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
-  await act(async () => button(view.root, "Stop JARVIS").props.onClick());
-  expect(stop).toHaveBeenCalledOnce();
-  await act(async () => view.unmount());
 });
 
 it("keeps every tool reachable through an optional Menu button", async () => {
@@ -142,6 +126,27 @@ it("keeps every tool reachable through an optional Menu button", async () => {
     expect(callbacks[key]).toHaveBeenCalledOnce();
     expect(button(view.root, "Open menu").props["aria-expanded"]).toBe(false);
   }
+  await act(async () => view.unmount());
+});
+
+it("always has the ☰, whatever the saved shortcuts, and it leads to Chat, Memory, Skills and Ideas", async () => {
+  const nav = { onChat: vi.fn(), onMemory: vi.fn(), onSkills: vi.fn(), onIdeas: vi.fn() };
+  const view = await render(
+    <MobileQuickControls {...nav} preferences={{ buttons: ["sound"], showStatus: false }} />,
+  );
+  for (const [label, key] of [
+    ["Chat", "onChat"],
+    ["Memory", "onMemory"],
+    ["Skills", "onSkills"],
+    ["Ideas", "onIdeas"],
+  ]) {
+    await act(async () => button(view.root, "Open menu").props.onClick());
+    await act(async () => button(view.root, label).props.onClick());
+    expect(nav[key]).toHaveBeenCalledOnce();
+  }
+  // a reply that came in with the chat closed shows on the ☰ (the tab bar used to carry it)
+  await act(async () => view.update(<MobileQuickControls {...nav} unread />));
+  expect(button(view.root, "Open menu, new reply")).toBeDefined();
   await act(async () => view.unmount());
 });
 
@@ -176,15 +181,13 @@ it("edits button order, status and labels live and can reset without losing acce
     view.root
       .findAllByProps({ role: "switch" })
       .find((node) => node.type === "input" && node.props["aria-label"] === name);
-  await act(async () =>
-    toggle("Show assistant status").props.onChange({ target: { checked: false } }),
-  );
   await act(async () => toggle("Show button labels").props.onChange({ target: { checked: true } }));
   expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
   expect(text(view.root.findByProps({ "aria-label": "Quick controls" }))).toBe("TasksMenu");
   await act(async () => button(view.root, "Reset top bar").props.onClick());
   expect(actions()).toEqual(["Mute JARVIS", "Settings"]);
-  expect(view.root.findByProps({ role: "status" }).children).toEqual(["Ready"]);
+  // idle says nothing: the status only shows while JARVIS is doing something
+  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
   await act(async () => view.unmount());
 });
 
@@ -207,7 +210,7 @@ it("lets the user add all shortcuts and keeps every selected control reachable",
 it("introduces the controls before shortcut selection and commits only the chosen draft", async () => {
   const finish = vi.fn();
   const view = await render(<QuickStart preferences={{ buttons: ["settings"] }} onFinish={finish} />);
-  expect(text(view.root)).toContain("Capabilities");
+  expect(text(view.root)).toContain("Ideas");
   expect(view.root.findAllByProps({ "aria-label": "Add top bar button" })).toHaveLength(0);
   await act(async () => button(view.root, "Choose shortcuts").props.onClick());
   for (const id of ["tasks", "devices", "activities", "phone"]) {
@@ -341,7 +344,7 @@ it("offers provider setup inside a pending conversation and preserves its draft"
 it("offers the correct Location recovery path directly from Weather", async () => {
   const open = vi.fn();
   const view = await render(<WeatherWidget open onOpenLocation={open} />);
-  expect(text(view.root)).toContain("Settings → Location");
+  expect(text(view.root)).toContain("Settings → Advanced → Location");
   expect(text(view.root)).not.toContain("Files & Location");
   await act(async () => button(view.root, "Set location").props.onClick());
   expect(open).toHaveBeenCalledOnce();

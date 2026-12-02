@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTIVE_TASK_STATES,
+  activeTaskBanner,
   bindNativeTask,
+  forgetNativeTaskIds,
   loadKnownNativeTaskIds,
   loadKnownRemoteTaskCursors,
   loadRecoveredTaskShells,
+  markTaskStopping,
   reduceNativeStatus,
   reduceRemoteTaskEvent,
   reduceRemoteTaskSnapshot,
@@ -308,5 +311,34 @@ describe("Android Task Center reducer", () => {
         consequence: "Makes the draft public",
       },
     });
+  });
+});
+
+describe("activeTaskBanner", () => {
+  it("names what is running, and never calls JARVIS's own request a PC task", () => {
+    const t = (kind: string, status = "running") => ({ kind, status });
+    expect(activeTaskBanner([t("workflow")])).toEqual(["spark", "Working on it"]);
+    expect(activeTaskBanner([t("workflow"), t("phone")])[1]).toBe("Phone task active");
+    expect(activeTaskBanner([t("tv")])[1]).toBe("TV task active");
+    expect(activeTaskBanner([t("computer"), t("phone", "done")])[1]).toBe("PC task active");
+  });
+});
+
+describe("STOP and recovered shells", () => {
+  it("never turns a recovered or suspended task into an endless 'cancelling'", () => {
+    const tasks = [
+      { id: "native:a", nativeTaskId: "a", kind: "phone", status: "recovering" },
+      { id: "native:b", nativeTaskId: "b", kind: "phone", status: "suspended" },
+      { id: "native:c", nativeTaskId: "c", kind: "phone", status: "executing" },
+    ];
+    const after = ["a", "b", "c"].reduce((next, id) => markTaskStopping(next, id), tasks);
+    expect(after.map((t) => t.status)).toEqual(["recovering", "suspended", "cancelling"]);
+  });
+
+  it("forgets ids the native journal has no record of", () => {
+    const storage = new MemoryStorage();
+    for (const id of ["old-1", "live", "old-2"]) rememberNativeTaskId(id, storage as unknown as Storage);
+    forgetNativeTaskIds(["old-1", "old-2"], storage as unknown as Storage);
+    expect(loadKnownNativeTaskIds(storage as unknown as Storage)).toEqual(["live"]);
   });
 });

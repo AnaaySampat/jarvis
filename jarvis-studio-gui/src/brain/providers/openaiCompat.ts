@@ -17,6 +17,7 @@ import { platformFetch } from "../tools/httpClient";
 import { GROQ_DEFAULT } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { coreCall } from "../core";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 export interface CompatPreset {
@@ -25,8 +26,17 @@ export interface CompatPreset {
   modelsUrl: string;
   /** Groq takes `max_completion_tokens`; Mistral, OpenRouter and NVIDIA take `max_tokens`. */
   maxTokensField: "max_completion_tokens" | "max_tokens";
-  /** Groq accepts `reasoning_effort` on gpt-oss/qwen; elsewhere it is left out. */
+  /** Groq accepts `reasoning_effort` on gpt-oss and Qwen 3; elsewhere it is left out. */
   reasoningEffort?: boolean;
+  /** The documented tool_choice that requires a call (ChatOpts.forceTool). Checked
+   *  2026-11-29: Groq and OpenRouter "required", Mistral "any"; NVIDIA NIM documents
+   *  none, so it stays on auto. */
+  forceChoice?: "required" | "any";
+  /** Takes system messages after the conversation has begun, where turnContext puts a
+   *  request's own note so the palette, prompt and history stay a cacheable prefix.
+   *  Without it every system message is folded into the leading one, the only place every
+   *  model's chat template is sure to accept one. Groq: its prompt cache reuses the prefix. */
+  lateSystem?: boolean;
 }
 
 export const OPENAI_COMPAT = {
@@ -36,18 +46,22 @@ export const OPENAI_COMPAT = {
     modelsUrl: "https://api.groq.com/openai/v1/models",
     maxTokensField: "max_completion_tokens",
     reasoningEffort: true,
+    forceChoice: "required",
+    lateSystem: true,
   },
   openrouter: {
     label: "OpenRouter",
     chatUrl: "https://openrouter.ai/api/v1/chat/completions",
     modelsUrl: "https://openrouter.ai/api/v1/models",
     maxTokensField: "max_tokens",
+    forceChoice: "required",
   },
   mistral: {
     label: "Mistral",
     chatUrl: "https://api.mistral.ai/v1/chat/completions",
     modelsUrl: "https://api.mistral.ai/v1/models",
     maxTokensField: "max_tokens",
+    forceChoice: "any",
   },
   nvidia: {
     label: "NVIDIA NIM",
@@ -91,6 +105,11 @@ export class OpenAICompatProvider implements LLMProvider {
     return this.name === "groq" && /^(gemini|gemma)/i.test(requested) ? GROQ_DEFAULT : requested;
   }
 
+  /** The origin chat() posts to. */
+  origin(): string {
+    return new URL(this.preset.chatUrl).origin;
+  }
+
   /** Where and how the native phone operator should POST for this route. */
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const model = this.model(route.model);
@@ -100,9 +119,9 @@ export class OpenAICompatProvider implements LLMProvider {
       model,
       format: "openai",
       maxTokensField: this.preset.maxTokensField,
-      ...(this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
-        ? { reasoningEffort: "low" }
-        : {}),
+      // The native operator turns thinking down as far as the model goes: "none" on Qwen 3,
+      // "low" on gpt-oss (Rust decides; it used to send "low" to Qwen 3, which takes none|default).
+      ...withReasoningEffort(this.preset, model),
     };
   }
 
@@ -111,22 +130,28 @@ export class OpenAICompatProvider implements LLMProvider {
     tools: ToolDeclaration[],
     opts?: ChatOpts,
   ): Promise<LLMReply> {
-    if (messages.some((message) => message.images?.length))
-      throw new Error("This provider client cannot send images. Choose an image-capable route.");
+    if (messages.some((message) => message.images?.length || message.docs?.length))
+      throw new Error(
+        "This provider client cannot send images or PDFs. Choose a Gemini or Vertex AI route.",
+      );
     const keyIndex = opts?.keyIndex ?? 0;
     const key = this.key(keyIndex);
     const model = this.model(opts?.model ?? this.cfg.model);
 
     const body = {
       model,
-      messages: toOpenAIMessages(messages),
-      ...(tools.length ? { tools: toOpenAITools(tools), tool_choice: "auto" as const } : {}),
-      // Cap generation for mechanical callers. Turn reasoning down too, but ONLY
-      // where the field is accepted — a plain llama 400s on an unknown param.
-      ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
-      ...(opts?.disableThinking && this.preset.reasoningEffort && /gpt-oss|qwen/i.test(model)
-        ? { reasoning_effort: "low" as const }
+      messages: toOpenAIMessages(this.preset.lateSystem ? messages : leadingSystem(messages)),
+      ...(tools.length
+        ? {
+            tools: toOpenAITools(tools),
+            tool_choice: (opts?.forceTool && this.preset.forceChoice) || "auto",
+          }
         : {}),
+      // Cap generation for mechanical callers. Turn reasoning down too (for them, and
+      // for a chat round's cap), but ONLY where the field is accepted — a plain llama
+      // 400s on an unknown param.
+      ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
+      ...chatReasoningEffort(this.preset, model, opts),
     };
 
     const res = await platformFetch(opts?.timeoutMs)(this.preset.chatUrl, {
@@ -147,6 +172,11 @@ export class OpenAICompatProvider implements LLMProvider {
 
     if (!res.ok) {
       const detail = await res.text();
+      const said = opts?.forceTool && res.status === 400 ? wordsInsteadOfCall(detail) : "";
+      if (said) {
+        quota.onSuccess(route);
+        return { text: said, toolCalls: [] };
+      }
       throw new ProviderError(`${this.preset.label} ${res.status}`, {
         status: res.status,
         retryAfterMs: retryAfterMsFrom(res.headers, detail),
@@ -156,6 +186,7 @@ export class OpenAICompatProvider implements LLMProvider {
     }
     const json = (await res.json()) as {
       choices?: Array<{
+        finish_reason?: string;
         message?: {
           content?: string | null;
           tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
@@ -179,8 +210,59 @@ export class OpenAICompatProvider implements LLMProvider {
       });
     }
     quota.onSuccess(route);
-    return { text, toolCalls };
+    const cutOff = json?.choices?.[0]?.finish_reason === "length";
+    return { text, toolCalls, ...(cutOff ? { cutOff } : {}) };
   }
+}
+
+/**
+ * A forced call (tool_choice "required") that the model answered in words: Groq returns
+ * 400 `tool_use_failed` with those words in `failed_generation` (Groq community reports,
+ * 2025; not in its API reference). That text is the answer, so it is returned as a
+ * free-text reply, which the loop checks like any unforced one. The ladder used to throw
+ * it away and ask the next model, then the next: a plain question cost several calls.
+ * A malformed call (`<function=…>`, raw JSON) stays an error.
+ */
+export function wordsInsteadOfCall(detail: string): string {
+  return coreCall("providers.words_instead_of_call", detail);
+}
+
+/** `reasoningEffort` for the native operator's wire: the value that turns this model's
+ *  thinking down furthest, where the provider takes the field (Groq: "none" on Qwen 3,
+ *  "low" on gpt-oss; a plain llama 400s on it). Rust: `openai::reasoning_effort`. */
+function withReasoningEffort(preset: CompatPreset, model: string): { reasoningEffort?: string } {
+  const effort = coreCall<string | null>("providers.openai_reasoning_effort", preset, model);
+  return effort ? { reasoningEffort: effort } : {};
+}
+
+/** `reasoning_effort` for one chat call, as a body fragment: thinking off (mechanical
+ *  callers) or a chat round's cap (gpt-oss, and Qwen 3 where documented). Rust:
+ *  `openai::chat_reasoning_effort`. */
+function chatReasoningEffort(
+  preset: CompatPreset,
+  model: string,
+  opts?: ChatOpts,
+): { reasoning_effort?: string } {
+  if (!opts?.disableThinking && !opts?.thinking) return {};
+  const knobs = { disableThinking: opts.disableThinking, thinking: opts.thinking };
+  const effort = coreCall<string | null>(
+    "providers.openai_chat_reasoning_effort",
+    preset,
+    model,
+    knobs,
+  );
+  return effort ? { reasoning_effort: effort } : {};
+}
+
+/** Every system message folded, in order, into one leading system message: for a preset
+ *  without `lateSystem`. Exported for tests. */
+export function leadingSystem(messages: ChatMessage[]): ChatMessage[] {
+  const system = messages.filter((m) => m.role === "system");
+  if (system.length < 2 && (system.length === 0 || messages[0]?.role === "system")) return messages;
+  return [
+    { role: "system", content: system.map((m) => m.content).join("\n\n") },
+    ...messages.filter((m) => m.role !== "system"),
+  ];
 }
 
 function toOpenAIMessages(messages: ChatMessage[]) {

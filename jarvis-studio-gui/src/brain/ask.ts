@@ -13,12 +13,11 @@
 
 import type { BrainConfig } from "./config";
 import type { ChatMessage, ToolDeclaration } from "./types";
-import { taskModelClass } from "./modelPolicy";
+import { chatThinking, taskModelClass } from "./modelPolicy";
 import { providerFor, type LLMReply } from "./providers";
 import { routesFor } from "./routes";
 import * as quota from "./quota";
 import {
-  isAbort,
   isFatalForRoute,
   isModelGone,
   isRateLimitSignal,
@@ -31,6 +30,8 @@ import { recordRemap } from "./modelRemap";
 import { markModelDead } from "./providers/catalog";
 import { EXTRA_PROVIDERS, isCompatProvider } from "./providers/openaiCompat";
 import { markNoTools } from "./modelRanker";
+import { markWarm, warmRoutes } from "./providers/preconnect";
+import { coreCall } from "./core";
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
 export class ExhaustedError extends Error {
@@ -112,6 +113,36 @@ export interface AskOpts {
   signal?: AbortSignal;
   timeoutMs?: number;
   onRouteEvent?: (event: RouteEvent) => void;
+  /** Passed to every route as ChatOpts.forceTool. */
+  forceTool?: boolean;
+  /** A chat round (turn/model.ts): cap the model's thinking by the request's class
+   *  (`modelPolicy.chatThinking`), passed to every route as ChatOpts.thinking. The
+   *  thinking is most of a round's wait, and a voice turn hears nothing until it ends.
+   *  Off for the completion review and the artifact writer, which keep the default. */
+  capThinking?: boolean;
+  /** A long write (make_artifact: a whole page can take a minute) is slow by nature: no
+   *  hedge after 6s, which would only spend a second model's quota on the same write, and
+   *  no latency sample, which would push a good model behind the rest for chat. */
+  longWrite?: boolean;
+  /** One line per model request as it settles ("gemini-2.5-flash ok 3.1s", "… HTTP 429 0.4s"):
+   *  release builds keep the console from logcat, so the Tasks sheet shows these instead. */
+  onAttempt?: (line: string) => void;
+}
+
+/** A failed request in a few words: the HTTP status, or the error's first words. */
+function attemptError(err: unknown): string {
+  if (err instanceof ProviderError && err.status) {
+    // A 4xx other than a rate limit says what was wrong with the request: keep its message.
+    const why =
+      err.status >= 400 && err.status < 500 && err.status !== 429
+        ? (err.detail.match(/"message"\s*:\s*"([^"]{1,60})/)?.[1] ?? err.detail.slice(0, 60))
+        : "";
+    return `HTTP ${err.status}${why ? ` (${why.replace(/\s+/g, " ")})` : ""}`;
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/abort|timed? ?out/i.test(msg)) return "timeout";
+  if (/^Network request/i.test(msg)) return "network error";
+  return msg.replace(/\s+/g, " ").slice(0, 40);
 }
 
 /**
@@ -159,17 +190,29 @@ export async function chatOverLadder(
   const userText = [...convo].reverse().find((m) => m.role === "user")?.content ?? "";
   // The class also picks the smart-routing tier for a pinned model's fallbacks.
   const requestedClass = opts?.disableThinking ? "dumb" : taskModelClass(userText);
+  const thinking = opts?.capThinking ? chatThinking(requestedClass) : undefined;
   // Both user attachments and tool screenshots must reach a client that sends pixels.
   // Keep the restriction for every round, fallback and hedge carrying those images.
-  const hasPhoto = convo.some((m) => Boolean(m.images?.length));
+  const hasPhoto = convo.some((m) => Boolean(m.images?.length || m.docs?.length));
   const allRoutes = fastFirst(routesFor(cfg, requestedClass, tools.length > 0)).filter(
     (r) => !hasPhoto || !isCompatProvider(r.provider),
   );
   if (hasPhoto && !allRoutes.length) {
-    throw new Error("Looking at photos or tool screenshots needs an image-capable Gemini or Vertex AI route. Check your provider selection and keys in Settings.");
+    throw new Error(
+      "Looking at photos, PDFs or tool screenshots needs a Gemini or Vertex AI route. Check your provider selection and keys in Settings.",
+    );
   }
   let lastError: unknown = null;
   const skipModels = new Set<string>();
+  // About what a provider's per-minute token window has to fit for this call: the
+  // messages, the calls in them and the palette (quota.tokensFirst asks routes that
+  // said they can't fit it last).
+  const promptChars =
+    convo.reduce(
+      (n, m) =>
+        n + (m.content?.length ?? 0) + (m.toolCalls ? JSON.stringify(m.toolCalls).length : 0),
+      0,
+    ) + (tools.length ? JSON.stringify(tools).length : 0);
 
   // A per-minute limit benches its route for seconds, not minutes, so when every
   // route is out only briefly the right answer is ONE short wait — not "I've used
@@ -189,148 +232,223 @@ export async function chatOverLadder(
       }
     }
     if (!routes.length) break;
-    const reply = await tryRoutes(routes);
+    const reply = await tryRoutes(quota.tokensFirst(routes, promptChars));
     if (reply) return reply;
   }
   throw exhausted(cfg, allRoutes[0]?.model);
 
+  /**
+   * Ask the routes in order, never waiting on one slow or failed request alone: when the
+   * request in flight hasn't answered within HEDGE_AFTER_MS, the next model is asked
+   * alongside it, and when one fails the next is started at once. At most two in flight;
+   * the first answer wins and cancels the other. A slow route used to hold every phone
+   * command for its whole latency (gemma-4-31b: 16.6s and 25.7s on chat turns,
+   * 2026-09-26). And with Gemini overloaded a photo question took 58s (2026-11-30): the
+   * first route's 503 left the turn waiting out a hung hedge's 30s timeout, then the
+   * hedge's model, whose failure was never recorded, and a 503'd model's other key were
+   * each asked again.
+   */
   async function tryRoutes(routes: quota.Route[]): Promise<LLMReply | null> {
-    for (const [i, first] of routes.entries()) {
-      if (skipModels.has(first.model)) continue;
-      // A different model to hedge with if `first` is slow (see chatHedged).
-      const backup = routes
-        .slice(i + 1)
-        .find((r) => r.model !== first.model && !skipModels.has(r.model) && quota.usable(r));
-      let route = first;
-      try {
-        const answered = await chatHedged(first, backup);
-        const reply = answered.reply;
-        route = answered.route;
-        // A chat turn's latency was invisible: a phone command sometimes sat 27–34s before
-        // its task started (2026-09-26), with no log saying which route took that long.
+    type Flight = { route: quota.Route; ctl: AbortController; started: number };
+    type Settled = { flight: Flight } & (
+      { ok: true; reply: LLMReply } | { ok: false; err: unknown }
+    );
+    const queue = [...routes];
+    const flying = new Map<Flight, Promise<Settled>>();
+    // Overloaded or unreachable this pass: that's the model, not the key, so its other keys
+    // wait for the next pass rather than being asked now.
+    const downThisPass = new Set<string>();
+    // The next route to ask: not ruled out, and beside a flight, not that flight's model.
+    const take = (): quota.Route | undefined => {
+      const busy = new Set([...flying.keys()].map((f) => f.route.model));
+      const i = queue.findIndex(
+        (r) =>
+          !skipModels.has(r.model) &&
+          !downThisPass.has(r.model) &&
+          !busy.has(r.model) &&
+          quota.usable(r),
+      );
+      return i < 0 ? undefined : queue.splice(i, 1)[0];
+    };
+    const launch = (route: quota.Route) => {
+      const flight: Flight = { route, ctl: linkedAbort(opts?.signal), started: Date.now() };
+      flying.set(
+        flight,
+        ask(route, flight.ctl.signal).then((s): Settled => ({ ...s, flight })),
+      );
+    };
+    const cancelAll = () => {
+      for (const f of flying.keys()) f.ctl.abort();
+    };
+
+    const first = take();
+    if (!first) return null;
+    launch(first);
+    // Open the next host in line while the first request is out, so a failover (a 429 or
+    // 503 answers in well under a second) or the hedge doesn't start with a handshake.
+    warmRoutes(
+      cfg,
+      [first, ...queue.filter((r) => !skipModels.has(r.model) && quota.usable(r))],
+      2,
+    );
+    let canHedge = !opts?.longWrite;
+    let fatal: { err: unknown } | null = null;
+    while (flying.size) {
+      const lone = flying.size === 1 && canHedge ? [...flying.keys()][0]! : undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const slow = lone
+        ? new Promise<null>((r) => {
+            timer = setTimeout(() => r(null), HEDGE_AFTER_MS - (Date.now() - lone.started));
+          })
+        : null;
+      const settled = await Promise.race([...flying.values(), ...(slow ? [slow] : [])]);
+      clearTimeout(timer);
+      if (!settled) {
+        const hedge = take();
+        if (!hedge) {
+          canHedge = false;
+          continue;
+        }
+        opts?.onRouteEvent?.("hedge");
         console.info(
-          `[route] ${route.provider}/${route.model} answered (${requestedClass}) in ${answered.ms}ms` +
-            (route === first ? "" : ` — ${first.provider}/${first.model} was slow`),
+          `[route] ${lone!.route.provider}/${lone!.route.model} slow (>${HEDGE_AFTER_MS}ms) — also asking ${hedge.provider}/${hedge.model}`,
         );
-        // The preferred route silently failed and we're answering on a different
-        // one — say so now rather than only when everything fails, so a
-        // misconfigured primary can't hide behind a fallback that happens to work
-        // (exactly what masked the Vertex model/region bug).
-        //
-        // Only a genuine MODEL change is worth reporting. Falling to route 1 can also
-        // just be the next key for the same model, which is invisible by design —
-        // announcing "Switched to groq/<same model>" reads as a bug, and it would fire
-        // even with switching turned off, where the whole promise is that the model
-        // never changes.
-        // Compare against the PREFERRED route, not the head of the quota-filtered
-        // list: once the preferred one is benched it is no longer routes[0], so
-        // `index > 0` was false and the notice went silent for the whole bench
-        // window — exactly the silent fallback this is here to surface.
-        const head = allRoutes[0]!;
-        if (route.model !== head.model || route.provider !== head.provider) {
-          opts?.onRouteEvent?.("fallback");
-          // lastError is null when the preferred route never ran this turn because
-          // quota had already benched it — say that instead of printing "null".
-          const why = lastError
-            ? String((lastError as Error)?.message ?? lastError)
-            : route !== first
-              ? `${first.provider}/${first.model} was slow`
-              : `${head.provider}/${head.model} is benched`;
-          onFallback?.(
-            `Switched to ${route.provider}/${route.model} for this reply: ` + why.slice(0, 150),
-          );
+        launch(hedge);
+        continue;
+      }
+      flying.delete(settled.flight);
+      if (settled.ok) {
+        const { route, started } = settled.flight;
+        for (const loser of flying.keys()) {
+          // Said now: the turn's timing line is written before a cancelled request settles.
+          const waited = ((Date.now() - loser.started) / 1000).toFixed(1);
+          opts?.onAttempt?.(`${loser.route.model} no answer, cancelled at ${waited}s`);
+          loser.ctl.abort();
+          // Asked first and still waiting: it earns "slow" (it gets no sample of its own).
+          if (!opts?.longWrite && loser.started < started)
+            noteLatency(loser.route, Math.max(Date.now() - loser.started, SLOW_ROUTE_MS + 1));
         }
-        return reply;
+        if (!opts?.longWrite) noteLatency(route, Date.now() - started);
+        reportAnswer(route, first, Date.now() - started);
+        return settled.reply;
+      }
+      // The user cancelled — failing over would answer a question nobody asked.
+      if (opts?.signal?.aborted) {
+        cancelAll();
+        throw settled.err;
+      }
+      try {
+        failed(settled.flight.route, settled.err, downThisPass);
       } catch (err) {
-        // The user cancelled — failing over would answer a question nobody asked.
-        if (isAbort(err)) throw err;
-        lastError = err;
-        // This model can't do tool calls (Gemma on the Gemini API, some pooled
-        // models). Remember it so action turns route past it from now on, and try
-        // the next model rather than failing the turn over it.
-        if (tools.length && rejectsTools(err)) {
-          markNoTools(route.provider, route.model);
-          skipModels.add(route.model);
-          continue;
-        }
-        // Any other 400 is usually THIS model's reply failing to parse — Groq answers a
-        // tool call it can't read with 400 `tool_use_failed` — not a request no model
-        // could serve. The native operator ladder learned that on 2026-09-25; in chat it
-        // still ended turns with "I hit an error: Groq 400" (2026-09-26, three times in
-        // an evening). Try the next model this turn, without benching this one.
-        if (err instanceof ProviderError && err.status === 400) {
-          skipModels.add(route.model);
-          continue;
-        }
-        // A failure the ladder can't route around is the caller's problem, not a reason
-        // to replay it against every other model.
-        if (!isRetryable(err)) throw err;
-        if (benchRoute(route, err)) skipModels.add(route.model);
+        // Not one to replay against other models: ask nothing new, but a request already
+        // in flight may still answer (a hedge's 402 mustn't end a turn Gemini answers).
+        fatal ??= { err };
+        canHedge = false;
+        continue;
+      }
+      if (!fatal) {
+        const next = take();
+        if (next) launch(next);
       }
     }
+    if (fatal) throw fatal.err;
     return null;
   }
 
-  /**
-   * Ask `first`; if it hasn't answered within HEDGE_AFTER_MS, also ask `backup` (another
-   * model) and take whichever answers first, cancelling the other. A slow route used to
-   * hold every phone command for its whole latency — gemma-4-31b took 16.6s and 25.7s on
-   * chat turns (2026-09-26) while the next route answers in ~2s. Only answers count: if the
-   * first to settle failed, the other is awaited; if both fail, `first`'s error is thrown
-   * so the caller benches the route it meant to use.
-   */
-  async function chatHedged(
-    first: quota.Route,
-    backup: quota.Route | undefined,
-  ): Promise<{ reply: LLMReply; route: quota.Route; ms: number }> {
-    type Settled = { ok: true; reply: LLMReply } | { ok: false; err: unknown };
-    const started = Date.now();
-    const ask = (route: quota.Route, signal: AbortSignal): Promise<Settled> => {
-      opts?.onRouteEvent?.("request");
-      return providerFor(cfg, route.provider)
-        .chat(convo, tools, { ...opts, model: route.model, keyIndex: route.keyIndex, signal })
-        .then(
-          (reply): Settled => ({ ok: true, reply }),
-          (err: unknown): Settled => ({ ok: false, err }),
-        );
-    };
-    const ctlA = linkedAbort(opts?.signal);
-    const a = ask(first, ctlA.signal);
-    const early = backup
-      ? await Promise.race([a, new Promise<null>((r) => setTimeout(() => r(null), HEDGE_AFTER_MS))])
-      : await a;
-    if (early) {
-      if (!early.ok) throw early.err;
-      noteLatency(first, Date.now() - started);
-      return { reply: early.reply, route: first, ms: Date.now() - started };
+  /** One request failed: rule out what another model would do better than. Throws when the
+   *  failure isn't one the ladder can route around. */
+  function failed(route: quota.Route, err: unknown, downThisPass: Set<string>): void {
+    lastError = err;
+    // This model can't do tool calls (Gemma on the Gemini API, some pooled
+    // models). Remember it so action turns route past it from now on, and try
+    // the next model rather than failing the turn over it.
+    if (tools.length && rejectsTools(err)) {
+      markNoTools(route.provider, route.model);
+      skipModels.add(route.model);
+      return;
     }
-    const hedge = backup!;
-    opts?.onRouteEvent?.("hedge");
-    const hedgeStart = Date.now();
+    // Any other 400 is usually THIS model's reply failing to parse — Groq answers a
+    // tool call it can't read with 400 `tool_use_failed` — not a request no model
+    // could serve. The native operator ladder learned that on 2026-09-25; in chat it
+    // still ended turns with "I hit an error: Groq 400" (2026-09-26, three times in
+    // an evening). Try the next model this turn, without benching this one.
+    if (err instanceof ProviderError && err.status === 400) {
+      skipModels.add(route.model);
+      return;
+    }
+    // A failure the ladder can't route around is the caller's problem, not a reason
+    // to replay it against every other model.
+    if (!isRetryable(err)) throw err;
+    if (benchRoute(route, err)) skipModels.add(route.model);
+    const status = err instanceof ProviderError ? err.status : 0;
+    if (status === 0 || status >= 500) downThisPass.add(route.model);
+  }
+
+  function reportAnswer(route: quota.Route, first: quota.Route, ms: number): void {
+    // A chat turn's latency was invisible: a phone command sometimes sat 27–34s before
+    // its task started (2026-09-26), with no log saying which route took that long.
     console.info(
-      `[route] ${first.provider}/${first.model} slow (>${HEDGE_AFTER_MS}ms) — also asking ${hedge.provider}/${hedge.model}`,
+      `[route] ${route.provider}/${route.model} answered (${requestedClass}) in ${ms}ms` +
+        (route === first ? "" : ` — ${first.provider}/${first.model} was slow or failed`),
     );
-    const ctlB = linkedAbort(opts?.signal);
-    const b = ask(hedge, ctlB.signal);
-    const winner = await Promise.race([
-      a.then((s) => ({ s, route: first })),
-      b.then((s) => ({ s, route: hedge })),
-    ]);
-    const loserCtl = winner.route === first ? ctlB : ctlA;
-    if (winner.s.ok) {
-      loserCtl.abort();
-      // The loser gets no latency sample of its own; the slow first route earns "slow".
-      if (winner.route === hedge) noteLatency(first, Math.max(Date.now() - started, SLOW_ROUTE_MS + 1));
-      noteLatency(winner.route, Date.now() - (winner.route === first ? started : hedgeStart));
-      return { reply: winner.s.reply, route: winner.route, ms: Date.now() - started };
-    }
-    const other = await (winner.route === first ? b : a);
-    if (other.ok) {
-      const route = winner.route === first ? hedge : first;
-      noteLatency(route, Date.now() - (route === first ? started : hedgeStart));
-      return { reply: other.reply, route, ms: Date.now() - started };
-    }
-    throw winner.route === first ? winner.s.err : other.err;
+    // The preferred route silently failed and we're answering on a different
+    // one — say so now rather than only when everything fails, so a
+    // misconfigured primary can't hide behind a fallback that happens to work
+    // (exactly what masked the Vertex model/region bug).
+    //
+    // Only a genuine MODEL change is worth reporting. Falling to route 1 can also
+    // just be the next key for the same model, which is invisible by design —
+    // announcing "Switched to groq/<same model>" reads as a bug, and it would fire
+    // even with switching turned off, where the whole promise is that the model
+    // never changes.
+    // Compare against the PREFERRED route, not the head of the quota-filtered
+    // list: once the preferred one is benched it is no longer routes[0], so
+    // `index > 0` was false and the notice went silent for the whole bench
+    // window — exactly the silent fallback this is here to surface.
+    const head = allRoutes[0]!;
+    if (route.model === head.model && route.provider === head.provider) return;
+    opts?.onRouteEvent?.("fallback");
+    // lastError is null when the preferred route never ran this turn because
+    // quota had already benched it — say that instead of printing "null".
+    const why = lastError
+      ? String((lastError as Error)?.message ?? lastError)
+      : route !== first
+        ? `${first.provider}/${first.model} was slow`
+        : `${head.provider}/${head.model} is benched`;
+    onFallback?.(
+      `Switched to ${route.provider}/${route.model} for this reply: ` + why.slice(0, 150),
+    );
+  }
+
+  /** One request to one route, reported as it settles (AskOpts.onAttempt). */
+  function ask(
+    route: quota.Route,
+    signal: AbortSignal,
+  ): Promise<{ ok: true; reply: LLMReply } | { ok: false; err: unknown }> {
+    opts?.onRouteEvent?.("request");
+    markWarm(cfg, route);
+    const at = Date.now();
+    const said = (outcome: string) =>
+      opts?.onAttempt?.(`${route.model} ${outcome} ${((Date.now() - at) / 1000).toFixed(1)}s`);
+    return providerFor(cfg, route.provider)
+      .chat(convo, tools, {
+        ...opts,
+        model: route.model,
+        keyIndex: route.keyIndex,
+        signal,
+        ...(thinking ? { thinking } : {}),
+      })
+      .then(
+        (reply) => {
+          said(reply.toolCalls.length || reply.text.trim() ? "ok" : "empty");
+          return { ok: true as const, reply };
+        },
+        (err: unknown) => {
+          // A cancelled request was reported when it was cancelled (or the user hung up).
+          if (!signal.aborted) said(attemptError(err));
+          return { ok: false as const, err };
+        },
+      );
   }
 }
 
@@ -354,7 +472,9 @@ export function rejectsTools(err: unknown): boolean {
   if (!(err instanceof ProviderError) || err.status !== 400) return false;
   const d = (err.detail || err.message || "").toLowerCase();
   const aboutTools = /tool|function.?call/.test(d);
-  return aboutTools && /not (?:supported|enabled|available)|does ?n[o']t support|unsupported/.test(d);
+  return (
+    aboutTools && /not (?:supported|enabled|available)|does ?n[o']t support|unsupported/.test(d)
+  );
 }
 
 /** Longest a turn will wait for a briefly-benched route before calling it spent. */
@@ -380,9 +500,13 @@ function slowLately(route: quota.Route, now: number): boolean {
   return !!e && now - e.at < LATENCY_MEMORY_MS && e.ms > SLOW_ROUTE_MS;
 }
 
-/** The ladder with routes that were slow lately moved behind the rest (stable otherwise). */
+/** The ladder with routes that were slow lately moved behind the rest (stable otherwise).
+ *  Which routes were slow is read here; the order is `routing/ladder.rs` `fast_first`. */
 export function fastFirst<T extends quota.Route>(routes: T[], now = Date.now()): T[] {
-  return [...routes].sort((a, b) => Number(slowLately(a, now)) - Number(slowLately(b, now)));
+  const slow = routes.map((r) => slowLately(r, now));
+  // The usual turn: nothing slow lately, nothing to reorder, no core call.
+  if (!slow.includes(true)) return [...routes];
+  return coreCall<number[]>("routing.fast_first", slow).map((i) => routes[i]!);
 }
 
 export function resetLatency(): void {

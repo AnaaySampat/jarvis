@@ -12,7 +12,7 @@
 
 import { getJson } from "../tools/httpClient";
 import { ipGeoLookup } from "../tools/location";
-import { windUnit, wmo } from "../wmoCodes";
+import { tempUnit, windUnit, wmo } from "../wmoCodes";
 
 export interface NetInfo {
   publicIp: string;
@@ -78,6 +78,7 @@ export async function fetchPanelWeather(loc: AmbientLocation): Promise<PanelWeat
       forecast_days: "2",
       timezone: "auto",
       wind_speed_unit: wind.param,
+      temperature_unit: tempUnit().param,
     }).toString();
 
   let d: OpenMeteo;

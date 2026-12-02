@@ -33,6 +33,37 @@ function pickRecordMime(): string {
   return "";
 }
 
+const TICK_MS = 100;
+const SILENT_TICKS = 14; // 1.4 s of quiet after speech
+const NO_SPEECH_TICKS = 80; // 8 s with nothing that stands out
+/** How long auto-send waits after the speaker stops (for the per-request timings). */
+export const END_SILENCE_MS = SILENT_TICKS * TICK_MS;
+
+/**
+ * Has the speaker finished? `levels` is the RMS of each tick since the mic opened. The
+ * room level is re-judged over the whole recording every time, so a command that starts
+ * the instant the mic opens still counts once the room behind it has been heard.
+ * ponytail: plain energy VAD (the wake engine has its own, WakePreRoll.kt) — swap for a
+ * model VAD (Silero) if loud rooms keep it from ending; tapping the mic always works.
+ */
+export function speechEnded(levels: number[]): boolean {
+  const live = levels.filter((v) => v > 0); // exact zeros: mic or analyser still opening
+  if (live.length < SILENT_TICKS) return false;
+  const room = [...live].sort((a, b) => a - b)[Math.floor(live.length / 10)];
+  const loud = Math.max(0.01, room * 2);
+  let last = -1; // the last tick of the last run of 2+ loud ones (a lone one is a blip)
+  let run = 0;
+  let quietest = Infinity;
+  levels.forEach((level, i) => {
+    // Loud must also be a rise: the WebView's noise suppressor takes ~2 s to settle on a
+    // noisy room, and that only ever falls (measured in Chromium, 0.015 → 0.004).
+    run = level > loud && level > quietest * 1.5 ? run + 1 : 0;
+    if (run >= 2) last = i;
+    if (level > 0) quietest = Math.min(quietest, level);
+  });
+  return last < 0 ? live.length >= NO_SPEECH_TICKS : levels.length - 1 - last >= SILENT_TICKS;
+}
+
 /** Records a single push-to-talk turn from the microphone. */
 export class MicRecorder {
   private recorder: MediaRecorder | null = null;
@@ -56,6 +87,31 @@ export class MicRecorder {
       if (e.data && e.data.size > 0) this.chunks.push(e.data);
     };
     this.recorder.start(250);
+  }
+
+  /** Calls `done` once, when the speaker has finished. Ends with the recording. Without
+   *  Web Audio it never calls, and the recording runs until it's stopped by hand. */
+  onSpeechEnd(done: () => void): void {
+    const recorder = this.recorder;
+    if (!recorder || !this.stream || typeof AudioContext === "undefined") return;
+    const ctx = new AudioContext();
+    void ctx.resume().catch(() => {});
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(this.stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const levels: number[] = [];
+    const timer = setInterval(() => {
+      const over = this.recorder !== recorder || !this.recording;
+      if (!over) {
+        analyser.getFloatTimeDomainData(samples);
+        levels.push(Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length));
+        if (!speechEnded(levels)) return;
+      }
+      clearInterval(timer);
+      void ctx.close().catch(() => {});
+      if (!over) done();
+    }, TICK_MS);
   }
 
   /** Stop and return the recorded audio (or null if nothing captured). */

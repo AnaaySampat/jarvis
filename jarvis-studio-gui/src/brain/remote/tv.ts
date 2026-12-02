@@ -8,9 +8,15 @@
  * media session for playback. A remote-button press has no readback and is reported as
  * sent, never as done. What was measured on the user's Sony KD-55X8500D (Android TV 8)
  * is in docs/STATUS.md "TV control"; the traps are repeated below where they bite.
+ *
+ * The pure text helpers (shell quoting, saved addresses, MACs, picking an installed
+ * package) are Rust: `core/src/content/tv.rs`. This file keeps the `Tv` class, the network
+ * and ADB calls, `runTvControl`, share links (`parseLink` needs the WHATWG URL parser) and
+ * the Netflix page readers (they read a ~1 MB page, which would cross the bridge whole).
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { coreCall } from "../core";
 import type { ToolResult } from "../types";
 import { inTauri, resilientFetch } from "../tools/httpClient";
 import { webSearch, type HttpToolCtx } from "../tools/http";
@@ -151,11 +157,7 @@ async function invokeTvShell(host: string, command: string): Promise<ShellReply>
 
 /** The TV's addresses in a saved host ("192.168.1.20, 100.101.1.2"), in order. */
 export function tvAddresses(host: string): string[] {
-  const out: string[] = [];
-  for (const part of (host ?? "").split(/[,;\s]+/)) {
-    if (/^[A-Za-z0-9.-]{1,253}(:\d{1,5})?$/.test(part) && !out.includes(part)) out.push(part);
-  }
-  return out;
+  return coreCall("content.tv_addresses", host ?? "");
 }
 
 /** A failure that means "not reachable this way" (another address might work), as
@@ -265,33 +267,13 @@ const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 /** "AA-BB-CC-DD-EE-FF" / "aabbccddeeff" → "aa:bb:cc:dd:ee:ff"; "" if it isn't one. */
 export function normMac(raw: unknown): string {
-  const hex = String(raw ?? "")
-    .trim()
-    .toLowerCase();
-  const m =
-    /^([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})$/.exec(
-      hex,
-    );
-  const mac = m ? m.slice(1).join(":") : "";
-  return mac === "00:00:00:00:00:00" || mac === "ff:ff:ff:ff:ff:ff" ? "" : mac;
+  return coreCall("content.norm_mac", String(raw ?? ""));
 }
 
 /** The MAC of the TV's connected interface, from its `ip -o link`: Ethernet if it's
  *  plugged in, else Wi-Fi. "" if none is up. */
 export function macFromIpLink(text: string): string {
-  const up = new Map<string, string>();
-  for (const line of (text ?? "").split("\n")) {
-    const m = /^\d+:\s*([\w.@-]+):\s*<([^>]*)>.*?link\/ether\s+([0-9a-f:]{17})/.exec(line.trim());
-    if (!m) continue;
-    const flags = m[2]!.split(",");
-    const mac = normMac(m[3]);
-    if (flags.includes("UP") && flags.includes("LOWER_UP") && mac)
-      up.set(m[1]!.split("@")[0]!, mac);
-  }
-  for (const prefix of ["eth", "wlan"]) {
-    for (const [name, mac] of up) if (name.startsWith(prefix)) return mac;
-  }
-  return up.values().next().value ?? "";
+  return coreCall("content.mac_from_ip_link", text ?? "");
 }
 
 const WAKE_WAIT_MS = 30_000;
@@ -582,12 +564,11 @@ const KEY_SLEEP = 223;
 const KEY_WAKEUP = 224;
 const KEY_MUTE = 164;
 
-const PACKAGE = /^[A-Za-z0-9_.]+$/;
 const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** POSIX single-quoting: the only safe way to put any text into a TV shell command. */
 export function shellQuote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`;
+  return coreCall("content.shell_quote", s);
 }
 
 export async function runTvControl(
@@ -707,12 +688,7 @@ export class Tv {
     if (!key) return null;
     if (APPS[key]) return APPS[key];
     const out = await this.sh("pm list packages");
-    const matches = out
-      .split("\n")
-      .map((l) => l.replace(/^package:/, "").trim())
-      .filter((p) => PACKAGE.test(p) && alnum(p).includes(key))
-      .sort((a, b) => a.length - b.length);
-    return matches[0] ?? null;
+    return coreCall<string | null>("content.resolve_package", out, key);
   }
 
   async openApp(name: string): Promise<ToolResult> {
@@ -813,7 +789,7 @@ export class Tv {
       return this.playback(what);
     }
     await this.sh(
-      "cmd media_session dispatch play-pause || media dispatch play-pause || input keyevent 85 126 127 23",
+      "cmd media_session dispatch play-pause || media dispatch play-pause || input keyevent 85",
     );
     return {
       ok: true,
@@ -822,9 +798,7 @@ export class Tv {
   }
 
   async next(): Promise<ToolResult> {
-    await this.sh(
-      "cmd media_session dispatch next || media dispatch next || input keyevent 87 166 90 274",
-    );
+    await this.sh("cmd media_session dispatch next || media dispatch next || input keyevent 87");
     const pkg = await this.focusedPackage();
     const label = APP_NAMES[pkg] ?? "the TV";
     return { ok: true, summary: `Sent next to ${label}.` };
@@ -832,7 +806,7 @@ export class Tv {
 
   async previous(): Promise<ToolResult> {
     await this.sh(
-      "cmd media_session dispatch previous || media dispatch previous || input keyevent 88 167 89 275",
+      "cmd media_session dispatch previous || media dispatch previous || input keyevent 88",
     );
     const pkg = await this.focusedPackage();
     const label = APP_NAMES[pkg] ?? "the TV";

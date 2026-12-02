@@ -20,6 +20,9 @@ pub struct HealthStatusResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthExportRequest { pub diagnostics_json: String }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
+
 /// On-screen bounds in device pixels.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bounds {
@@ -434,6 +437,12 @@ pub struct TvShellRequest {
 pub struct ArrivalSyncRequest {
     #[serde(rename = "namesJson")]
     pub names_json: String,
+}
+
+/// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssistCloseRequest {
+    pub full: bool,
 }
 
 /// Home Wi-Fi: "mark" the current network as home, "forget", or "status".

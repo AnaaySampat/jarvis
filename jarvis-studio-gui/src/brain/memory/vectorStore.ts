@@ -2,11 +2,14 @@
  * Lightweight in-memory Vector Database backed by localStorage.
  * Uses Google Vertex AI `text-embedding-004` to generate vectors and
  * cosine similarity to retrieve the most relevant facts.
+ *
+ * Deliberately NOT in the Rust core: cosine similarity over stored 768-float vectors
+ * would ship megabytes of JSON across the wasm bridge per search, slower than the JIT.
  */
 
 import { getAccessToken, extractProjectId } from "../providers/vertexAuth";
 import { platformFetch } from "../tools/httpClient";
-import { makeKV, readJson, writeJson } from "./store";
+import { makeKV, readJson } from "./store";
 
 export interface VectorRecord {
   id: string;
@@ -68,14 +71,32 @@ export async function generateEmbedding(text: string, saJson: string): Promise<n
   return vector as number[];
 }
 
-/** Load records from local storage. */
+/** The records as last read or written, while storage still holds exactly `raw`. Each
+ *  carries a 768-number vector, so parsing them all again for every recall (it ran after
+ *  the embedding came back, just before the model call) cost more than the search. */
+let cache: { raw: string; records: VectorRecord[] } | undefined;
+
+/** Load records from local storage. A fresh array: callers may add to or filter it. */
 export function loadVectors(): VectorRecord[] {
-  return readJson<VectorRecord[]>(kv, STORAGE_KEY, []);
+  const raw = kv.get(STORAGE_KEY);
+  if (!raw) return [];
+  if (cache?.raw !== raw) {
+    const records = readJson<unknown>(kv, STORAGE_KEY, []);
+    cache = { raw, records: Array.isArray(records) ? (records as VectorRecord[]) : [] };
+  }
+  return [...cache.records];
 }
 
-/** Save records to local storage. */
+/** Save records to local storage (a failed write is dropped, as writeJson does). */
 export function saveVectors(records: VectorRecord[]): void {
-  writeJson(kv, STORAGE_KEY, records);
+  let raw: string;
+  try {
+    raw = JSON.stringify(records);
+    kv.set(STORAGE_KEY, raw);
+  } catch {
+    return;
+  }
+  cache = { raw, records: [...records] };
 }
 
 /** Find the top K most relevant records for a given query vector. */

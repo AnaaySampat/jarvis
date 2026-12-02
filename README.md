@@ -5,7 +5,7 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pick a specialist agent. Your call.
 
-There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
+There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
 · [Get started](#get-started)
@@ -29,7 +29,7 @@ There's an ecosystem foundation preview that adds Health and private diagnostics
 
 Tell JARVIS to open an app, play a song, snap a photo or change a setting. It looks at your screen, works through the task one step at a time, and double-checks that it actually worked. It runs natively on Android, so it keeps going even when another app is in front. And if it starts doing something weird, there's a floating **STOP** button you can smash from anywhere.
 
-The everyday stuff (flashlight, volume, brightness, music) skips all that and goes straight to your phone. Messages and calls work with contact names, and you get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Push-to-talk, spoken replies and conversation mode are in there too.
+The everyday stuff (flashlight, volume, brightness, music) skips all that and goes straight to your phone. Messages and calls work with contact names, and you get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
 
 ### Watch it work in chat
 
@@ -111,9 +111,10 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 1. **[Grab the latest APK](https://github.com/AnaaySampat/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.
 3. **Turn on what you want.** App control needs Android Accessibility access. Contacts, notification access and other permissions get requested when they're needed.
-4. **Start with the mic or chat.** If you feel like it, open **Remote PC & TV** to pair the [Windows app](https://github.com/AnaaySampat/jarvis-windows) or set up your TV.
+4. **Make it one gesture away (optional).** **Settings → Voice → Make JARVIS your phone's assistant**, then pick JARVIS as the digital assistant app. Your assistant gesture now pops JARVIS up as a card over whatever app you're in, already listening, in place of your current assistant. It answers, does the thing, and gets out of the way.
+5. **Start with the mic or chat.** If you feel like it, open **Remote PC & TV** to pair the [Windows app](https://github.com/AnaaySampat/jarvis-windows) or set up your TV.
 
-First launch gives you a quick intro to the buttons and lets you pick your shortcut bar. Add whatever shortcuts you like, reorder them, and swipe the bar if they don't all fit. You can change them or replay the intro any time under **Settings → Interface → Edit top bar**. **Capabilities** has example requests if you're stuck on what to say.
+Not sure how something works? **☰ ▸ Docs** explains every feature, with requests you can try straight from the page. First launch goes straight to setup. For a quick intro to the buttons and to pick your shortcut bar, open **Settings → Interface → Edit top bar** (replay the intro from there too). Add whatever shortcuts you like, reorder them, and swipe the bar if they don't all fit. The home screen starts simple; Customize brings back the device, battery, network and action-log cards. **Ideas** has example requests if you're stuck on what to say.
 
 Your keys are encrypted on the phone with Android Keystore and only go to their own provider. Check [security and permissions](docs/SECURITY.md) to see how phone and PC control are protected.
 
@@ -136,14 +137,22 @@ See [feature status and known gaps](docs/STATUS.md).
 
 ## Build and run
 
-The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
+The Android app runs on a Tauri 2 / Rust shell, a React interface, a TypeScript brain whose decisions run in a Rust core (compiled to WebAssembly), and a Kotlin plugin. Architecture and contributor notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md).
 
 Run everything from `jarvis-studio-gui/`.
+
+You need Node and Rust (Tauri needs Rust anyway). The first `npm test`, `npm run dev` or `npm run build` compiles the Rust core in `core/` to WebAssembly and adds the `wasm32-unknown-unknown` target if it's missing (`rustup target add wasm32-unknown-unknown` does the same by hand).
 
 Quick checks (no Android toolchain needed):
 
 ```bash
 npm run typecheck && npm run lint && npm test
+```
+
+The Rust core has its own checks (from `jarvis-studio-gui/core/`):
+
+```bash
+cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 Want to see the HUD in a browser? Native plugins don't exist there, so phone control, wake word and TTS won't work. You just get layout and chat:
@@ -179,6 +188,165 @@ Stuff to know before you build:
 - **Don't run `adb shell am force-stop com.jarvis.app`.** Android responds by switching off JARVIS's accessibility service, and every phone task breaks until you turn it back on in Settings ▸ Accessibility. To restart, use `adb install -r` or `am start` instead.
 
 A release build is signed with the key named in `src-tauri/gen/android/keystore.properties` or, if that's absent, `~/.jarvis-signing/keystore.properties` (see `keystore.properties.example`). With neither, the release APK is unsigned and won't install. It never falls back to the debug key. A debug APK is signed with your machine's debug key, so it can't update the published app; don't uninstall to get around that, it wipes your data. `src-tauri/gen/android` is committed on purpose. It holds hand-made settings (`allowBackup="false"`, the release cleartext rule, signing) that a fresh `tauri android init` would wipe out.
+
+## Continuing the Rust refactor
+
+Work in progress (started 2026-12-01): refactor the brain and move as much of it as makes
+sense to Rust. Read this, then ARCHITECTURE §10, CLAUDE.md rule 15 and
+`jarvis-studio-gui/src/brain/README.md` ("What runs in Rust") before touching it.
+
+### The design, in one paragraph
+
+The brain's **pure decisions** are in a Rust crate, `jarvis-studio-gui/core/`, compiled to
+WebAssembly and loaded once at startup (`initCore()` in `main.jsx`; the Vitest setup in
+`core/vitest-setup.mjs`). TypeScript keeps the **effects** (network, storage, timers, the
+native bridge, the async turn loop). A ported TS module keeps every export and calls
+`coreCall("<domain>.<fn>", ...args)` from `src/brain/core.ts`, the only door into Rust; the
+crate routes by domain prefix in `core/src/bridge.rs`. Calls are synchronous, so nothing
+async rippled through the brain, and the existing Vitest suites run against the Rust
+unchanged: they are the parity oracle. WebAssembly was chosen over Tauri `invoke()` commands
+for exactly those two reasons; the crate is also an `rlib` the Tauri shell can link later.
+
+### Where it stands
+
+On `main` (merged, tested, pushed 2026-12-02): the core scaffold; Rust ports of
+`policy`, `tools`, `memory`, `schedule`, `info`, `routing`, `language`, `content` (in part)
+and `providers` (decisions only); `remote/pc.ts` split into `remote/pc/`;
+`tools/dispatch.ts` into `tools/handlers/` and `tools/registry.ts` into
+`tools/declarations/` (the advertised palette was dumped for 12 configurations and is
+byte-identical); `hooks/useBrain.js` split into `hooks/brain/*` (a ~400-line composition;
+checked render-by-render against the original over 66 API calls); `loop.ts` `runTurnSteps`
+and `index.ts` `createBrain` split into turn phases (`src/brain/turn/`,
+`src/brain/requests/`); the route ladder, ranking and `fastFirst` ported to `routing`
+(`rank.rs`, `ladder.rs`; parity-checked on thousands of random configs and rankings, and
+a turn's ladder is now faster than the TS was); HTTP connection reuse for every model and
+tool request (`src-tauri/vendor/tauri-plugin-http`, ARCHITECTURE §2); the `read_webpage`
+private-host fix (docs/SECURITY.md); docs. Last full run (2026-12-02): 1,143 Vitest tests,
+256 Rust tests, both clippy passes, typecheck, lint, the web build and the contract
+fixtures all green. The web bundle was booted in Chromium (dev server and production
+build: the `.wasm` loads, the app renders, no errors), and a chat message typed into the
+production build gets the no-key reply.
+
+Each port was parity-checked against the original TypeScript with throwaway differential
+tests (random inputs, and for the quota book the stored bytes) before the scaffolding was
+removed. Where a port would have made the app slower it was kept in TypeScript instead:
+
+- **providers:** the request bodies and reply parsing (`gemini.ts` `buildRequest`/
+  `parseResponse`, the OpenAI-compatible body and reply) stay TS. A body is the whole
+  palette plus history; building it in Rust shipped 15–30 KB across the bridge on every
+  model call and measured ~10× slower (0.77 ms vs 0.06 ms). Rust has the listing pickers,
+  the Settings model filters, `generationConfig`, `reasoning_effort` and
+  `wordsInsteadOfCall`.
+- **language:** `conversation.ts` `withToolTrace` stays TS (it reshapes the whole stored
+  history every turn, and the Rust message type dropped fields it doesn't declare).
+- **content:** `formatting.ts`, `documentHtml`, `wmoCodes.ts`, `textFile`, the share-link
+  helpers and the Netflix page readers stay TS (per-paragraph calls on every render, ~1 MB
+  pages, `Intl`, `URL`); brain README has the reasons.
+- **routing:** `quota.routeKey` stays a TS template string (with the book view cached,
+  `usable()` is back to TS speed), `liveModelId` skips the core when nothing is remapped,
+  and the ranker asks the catalog once for all listed models (`catalog_describe`) instead
+  of four calls per model.
+
+**Never run on a phone, and no APK was built**: the session's container could not reach
+the Android SDK host. CI's `android-foundation` job is the first APK build; the device
+checks are at the top of `docs/TESTS-NEEDED.md`.
+
+### Unfinished work, saved on GitHub
+
+None: every `wip/*` branch is merged into `main` (each branch's tip is
+the finished version). Open points they left:
+
+- `js::re` with the `i` flag uses Unicode case folding, so `ſ` matches `s` and the Kelvin
+  sign matches `k`, which JavaScript's non-`u` regexes don't ("jarviſ, call mum" is a
+  direct command). Harmless in practice; fix in `js.rs` (item 4 below).
+- `language` no longer keeps one TS bug: `mention("@constructor hi")` returned the JS
+  `Object` function as an agent; Rust returns none.
+- `content`: a title cut mid-surrogate-pair ends in U+FFFD instead of half a character, and
+  a lone surrogate in any string becomes U+FFFD crossing the bridge (also `shellQuote`'s
+  input; the output is still one safely quoted word).
+- `modelRanker.compute` takes ~2.8 ms on 300 listed models (the old TS took ~1 ms): the
+  `regex` crate is built without its perf engines to keep the `.wasm` small (enabling them
+  bought ~25% for +300 KB). It runs only when a provider's listing changes, not per turn.
+- The model-id tables `routes.ts` used (`GOOGLE_FAST`, `GOOGLE_SMART`, …) now live in
+  `core/src/routing/ladder.rs`: update them there.
+- The connection-pool patch is unverified on a device (no APK could be built here); its
+  check is in `docs/TESTS-NEEDED.md`.
+- The `.wasm` is ~1.45 MB (ARCHITECTURE §10 said ~0.6 MB before the later domains).
+
+### Still to do, in order
+
+1. Split `remote/tv.ts`'s `Tv` class (~520 lines). (Done: `routes.ts`/`modelRanker.ts`
+   ranking and `fastFirst` are in `routing/rank.rs` and `routing/ladder.rs`; `loop.ts`
+   `runTurnSteps` and `index.ts` `createBrain` are split into `src/brain/turn/` and
+   `src/brain/requests/`.)
+2. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+   rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, JS `String(x)`) into
+   `core/src/js.rs` and dedupe (`core/src/tools/jsval.rs`, `core/src/info/fmt.rs`,
+   `core/src/schedule.rs`, `core/src/memory/procedural.rs`, `core/src/language/jsval.rs`,
+   `core/src/providers/json.rs`), and make `js::re`'s `i` flag fold case as JavaScript
+   does (ASCII-only matches for non-ASCII letters like `ſ`).
+3. Run the device checks in `docs/TESTS-NEEDED.md` and record results in `docs/STATUS.md`.
+
+Deliberately staying TypeScript: `memory/vectorStore.ts` (embeddings would cross the bridge
+as megabytes of JSON), `tools/operations.ts` `canonical`/`operationKey` (hashes stored on
+phones depend on JS number printing and ICU key order), `parseToolArguments`, provider
+request bodies and reply parsing, `withToolTrace`, the chat's
+Markdown parser `formatting.ts` (called per paragraph and table cell on every render) with
+`documentHtml`, and everything async. The Kotlin operator loop stays Kotlin (CLAUDE.md rule 11).
+
+### Porting rules (how the merged ports were done)
+
+- Rust goes in the domain's file `core/src/<domain>.rs` and submodules
+  `core/src/<domain>/*.rs`; one `dispatch` arm per operation using `bridge::run` /
+  `bridge::try_run`. Arguments arrive as a JSON array decoded into a tuple. A new domain also
+  needs a line in `bridge.rs` and `lib.rs`.
+- The TS facade keeps every export, type and doc comment; only bodies change. No caller and
+  no test expectation changes. Things JSON can't carry (Map, Set, Date, Error, class
+  instances, functions, NaN) are converted in the facade.
+- **Pure means pure:** no clock (`std::time` panics on wasm32; pass `now`), no randomness,
+  no time zones (pass local wall-clock fields; TS converts back with `Date` exactly as
+  before), no state between calls (pass state in, return it).
+- **Parity:** regexes through `js::re(jsSource, flags)` (translates `\b \w \d \s .` to JS
+  meaning; refuses lookaround and backreferences, rewrite those by hand); `js::utf16_len` /
+  `js::utf16_slice` for `length`/`slice`; `js::trim`. Optional TS fields are
+  `#[serde(default, skip_serializing_if = "Option::is_none")]` (a `null` where TS had
+  `undefined` breaks `toEqual`). Persisted formats stay byte-compatible. ICU
+  `localeCompare` sorts stay in TS. Keep a TS bug for parity and report it, unless it's a
+  security hole.
+- Nothing may call the core while modules load (`src/main.test.js` checks). Batch per-item
+  work into one call; don't ship big arrays across the bridge.
+- No `unwrap`/`expect`/`panic!`/unchecked indexing outside tests (clippy denies them).
+
+### Checks before merging anything
+
+From `jarvis-studio-gui/core`: `cargo fmt --check && cargo test && cargo clippy
+--all-targets -- -D warnings && cargo clippy --target wasm32-unknown-unknown -- -D
+warnings`. From `jarvis-studio-gui`: `npm test && npm run typecheck && npm run lint &&
+npm run build`, `npm run test:contracts`, prettier on changed files. For a restructure of
+`tools/registry.ts`, dump `toolPalette()` for several key/pairing combinations before and
+after and compare byte for byte. For anything touching startup, boot `npm run dev` and
+`vite preview` in Chromium (Playwright) and check the `.wasm` loads and the app renders.
+
+### Findings kept for parity (not fixed)
+
+- `tools/location.ts`: the Overpass name filter strips `"` but not `\`; `stripGeoQuestion`
+  leaves "to Goa" in "how long does it take to get to Goa".
+- `schedule/store.ts` `getTodaySchedule`: the `"~"` meant to sort untimed items last sorts
+  them first under ICU; `applyRoutineChanges` keeps a string `ts` as `updatedAt`.
+- `remote/pc/`: the task-id extraction is duplicated in `session.ts`, `outbox.ts`, `tasks.ts`.
+- Names that resolve to private addresses still pass `read_webpage` (SECURITY.md L1).
+- `attachments.ts` `fileNote`: a file whose text contains `FILE>>>` closes the data block
+  early (the note still says the whole file is untrusted); `artifacts.ts` `runnablePage`:
+  `<head[^>]*>` also matches `<header>`, so the error bar can land inside a page's header.
+- `artifacts.ts` `fileName`: a title cut at 60 UTF-16 units through a surrogate pair now ends
+  in U+FFFD where the TypeScript left half a character (the only parity difference found).
+
+### Working notes for a coordinator using parallel workers
+
+Workers in `isolation: "worktree"` start from `main`, not the working branch: have each run
+`git merge --ff-only main` (or the current working branch) first. Give each worker a
+domain file of its own so two never edit the same Rust file. `graphify` (CLAUDE.md rule 12)
+was not installed in the container; run `graphify update .` locally after pulling.
 
 ## Releasing
 
@@ -227,6 +395,7 @@ aura-android/
 │   ├── src/                     ← React HUD
 │   │   ├── brain/               ← the TypeScript brain (see src/brain/README.md)
 │   │   ├── components/, hud/, hooks/
+│   ├── core/                    ← Rust core: the brain's pure decisions, built to WebAssembly
 │   └── src-tauri/               ← Rust shell
 │       └── tauri-plugin-phone/  ← the Kotlin↔Rust↔JS Android plugin
 ```

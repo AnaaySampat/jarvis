@@ -8,6 +8,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-is-enabled`
 - `allow-health-status`
 - `allow-health-export`
+- `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
 - `allow-tap-xy`
@@ -71,6 +72,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-arrival-sync`
 - `allow-home-network`
 - `allow-poll-share`
+- `allow-poll-assist`
+- `allow-assist-close`
 - `allow-whatsapp-config`
 - `allow-poll-whatsapp`
 - `allow-whatsapp-reply`
@@ -137,6 +140,58 @@ Enables the arrival_sync command without any pre-configured scope.
 <td>
 
 Denies the arrival_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-artifact-action`
+
+</td>
+<td>
+
+Enables the artifact_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-artifact-action`
+
+</td>
+<td>
+
+Denies the artifact_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-assist-close`
+
+</td>
+<td>
+
+Enables the assist_close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-assist-close`
+
+</td>
+<td>
+
+Denies the assist_close command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1073,6 +1128,32 @@ Enables the pick_folder command without any pre-configured scope.
 <td>
 
 Denies the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-poll-assist`
+
+</td>
+<td>
+
+Enables the poll_assist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-assist`
+
+</td>
+<td>
+
+Denies the poll_assist command without any pre-configured scope.
 
 </td>
 </tr>

@@ -1,4 +1,5 @@
-/* Personal Android header. Defaults: assistant status, Sound and Settings. */
+/* Personal Android header: the fixed ☰ (Chat, Memory, Skills, Ideas and every tool), then the
+   saved shortcuts. Defaults: assistant status, Sound and Settings. */
 .mobile-app-bar {
   display: flex;
   align-items: center;
@@ -6,7 +7,21 @@
   gap: 8px;
   min-height: 56px;
   width: 100%;
-  padding: 0 8px 0 16px;
+  padding: 0 8px 0 4px;
+}
+.mobile-app-bar .mobile-app-bar__nav {
+  position: relative;
+  color: var(--h-t1);
+}
+.mobile-app-bar__dot {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ac);
+  box-shadow: 0 0 8px var(--ac);
 }
 .mobile-app-bar__status-group {
   display: flex;
@@ -168,10 +183,10 @@
   background: var(--text-sec);
   transition: transform 0.15s;
 }
-.mobile-tools-sound[aria-checked="true"] .mobile-tools-switch {
+[role="switch"][aria-checked="true"] .mobile-tools-switch {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.mobile-tools-sound[aria-checked="true"] .mobile-tools-switch::before {
+[role="switch"][aria-checked="true"] .mobile-tools-switch::before {
   background: var(--accent);
   transform: translateX(14px);
 }
@@ -203,7 +218,9 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.top-bar-preview > span { flex: 0 0 auto; }
+.top-bar-preview > span {
+  flex: 0 0 auto;
+}
 .top-bar-preview__button {
   flex-shrink: 0;
   display: flex;
@@ -273,8 +290,12 @@
   text-align: left;
   min-height: 44px;
 }
-.top-bar-editor__available button > .icon { flex-shrink: 0; }
-.top-bar-editor__available button span { min-width: 0; }
+.top-bar-editor__available button > .icon {
+  flex-shrink: 0;
+}
+.top-bar-editor__available button span {
+  min-width: 0;
+}
 .top-bar-editor__available button small {
   display: block;
   margin-top: 3px;

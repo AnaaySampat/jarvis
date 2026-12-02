@@ -14,6 +14,7 @@
  * The result is cached for the brain's lifetime; pinning/clearing a location resets it.
  */
 
+import { coreCall } from "../core";
 import { getJson } from "./httpClient";
 
 export interface Coords {
@@ -31,10 +32,8 @@ interface GeoResult {
 
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 
-// Leading filler that breaks geocoding ("nearest Starbucks" finds nothing; the place
-// is just "Starbucks"). Stripped before handing the name to Nominatim. Port of
-// places.py:_GEO_FILLER_RE (the question-phrase stripper lives in directions()).
-const GEO_FILLER = /^(the\s+)?(nearest|closest|nearby|local|a|an|some|any|my\s+local)\s+/i;
+// The filler-stripping and the Nominatim/IP-reply parsing live in core/src/info/geo.rs
+// (ports of places.py:_GEO_FILLER_RE and geocode); the network calls stay here.
 
 export class LocationService {
   private cached: Coords | null = null;
@@ -142,38 +141,19 @@ export interface IpGeoResult {
 export async function ipGeoLookup(): Promise<IpGeoResult | null> {
   // ipwho.is — CORS "*", no key, generous limits.
   try {
-    const d = await getJson<{
-      success?: boolean;
-      ip?: string;
-      latitude?: number;
-      longitude?: number;
-      city?: string;
-      region?: string;
-    }>("https://ipwho.is/?fields=success,ip,latitude,longitude,city,region", { timeoutMs: 7000 });
-    if (
-      d &&
-      d.success !== false &&
-      typeof d.latitude === "number" &&
-      typeof d.longitude === "number"
-    ) {
-      return { lat: d.latitude, lon: d.longitude, place: label(d.city, d.region), ip: d.ip || "" };
-    }
+    const d = await getJson<unknown>(
+      "https://ipwho.is/?fields=success,ip,latitude,longitude,city,region",
+      { timeoutMs: 7000 },
+    );
+    const found = coreCall<IpGeoResult | null>("info.ip_geo_ipwho", d ?? null);
+    if (found) return found;
   } catch {
     /* fall through */
   }
   // ipapi.co — reflects the request Origin (so it works from the preview too).
   try {
-    const d = await getJson<{
-      ip?: string;
-      latitude?: number;
-      longitude?: number;
-      city?: string;
-      region?: string;
-      error?: boolean;
-    }>("https://ipapi.co/json/", { timeoutMs: 7000 });
-    if (d && !d.error && typeof d.latitude === "number" && typeof d.longitude === "number") {
-      return { lat: d.latitude, lon: d.longitude, place: label(d.city, d.region), ip: d.ip || "" };
-    }
+    const d = await getJson<unknown>("https://ipapi.co/json/", { timeoutMs: 7000 });
+    return coreCall<IpGeoResult | null>("info.ip_geo_ipapi", d ?? null);
   } catch {
     /* give up */
   }
@@ -184,10 +164,6 @@ export async function ipGeoLookup(): Promise<IpGeoResult | null> {
 async function ipLocate(): Promise<Coords | null> {
   const r = await ipGeoLookup();
   return r ? { lat: r.lat, lon: r.lon, place: r.place } : null;
-}
-
-function label(city?: string, region?: string): string {
-  return [city, region].filter((p) => p && p.trim()).join(", ");
 }
 
 /**
@@ -202,63 +178,34 @@ export async function geocode(
   lat?: number,
   lon?: number,
 ): Promise<GeoResult | null> {
-  const q = (query ?? "")
-    .replace(GEO_FILLER, "")
-    .trim()
-    .replace(/[?.]+$/, "")
-    .trim();
+  const q = coreCall<string>("info.geocode_query", query ?? "");
   if (!q) return null;
   const haveLoc = typeof lat === "number" && typeof lon === "number";
 
   const fetchRows = async (bounded: boolean): Promise<GeoResult[]> => {
-    const params = new URLSearchParams({ q, format: "json", limit: "5", addressdetails: "1" });
-    if (haveLoc) {
-      const d = 0.6; // ~60 km box: west,north,east,south
-      params.set("viewbox", `${lon! - d},${lat! + d},${lon! + d},${lat! - d}`);
-      if (bounded) params.set("bounded", "1");
-    }
-    let data: Array<{ display_name?: string; lat?: string; lon?: string }>;
+    const params = coreCall<string>("info.geocode_params", q, lat ?? null, lon ?? null, bounded);
+    let data: unknown;
     try {
-      data = await getJson(`${NOMINATIM}/search?${params.toString()}`, { timeoutMs: 9000 });
+      data = await getJson(`${NOMINATIM}/search?${params}`, { timeoutMs: 9000 });
     } catch {
       return [];
     }
-    const out: GeoResult[] = [];
-    for (const row of data ?? []) {
-      const rlat = Number(row.lat);
-      const rlon = Number(row.lon);
-      if (Number.isFinite(rlat) && Number.isFinite(rlon)) {
-        out.push({ name: row.display_name ?? q, lat: rlat, lon: rlon });
-      }
-    }
-    return out;
+    // Usable rows only, nearest first when the user's position is known.
+    return coreCall<GeoResult[]>("info.geocode_rows", data ?? null, q, lat ?? null, lon ?? null);
   };
 
   // Prefer a match inside the user's area; only fall back to the best global match.
   let rows = haveLoc ? await fetchRows(true) : await fetchRows(false);
   if (!rows.length && haveLoc) rows = await fetchRows(false);
-  if (!rows.length) return null;
-  if (haveLoc && rows.length > 1) {
-    rows.sort(
-      (a, b) => haversineM(lat!, lon!, a.lat, a.lon) - haversineM(lat!, lon!, b.lat, b.lon),
-    );
-  }
-  return rows[0];
+  return rows[0] ?? null;
 }
 
 /** Great-circle distance in metres. Port of `places.py:_haversine_m`. */
 export function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const r = 6371000;
-  const p1 = (lat1 * Math.PI) / 180;
-  const p2 = (lat2 * Math.PI) / 180;
-  const dp = ((lat2 - lat1) * Math.PI) / 180;
-  const dl = ((lon2 - lon1) * Math.PI) / 180;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return 2 * r * Math.asin(Math.sqrt(a));
+  return coreCall<number>("info.haversine_m", lat1, lon1, lat2, lon2);
 }
 
 /** "420 m" / "1.8 km". Port of `places.py:_pretty_dist`. */
 export function prettyDist(m: number): string {
-  if (m < 950) return `${Math.round(m / 10) * 10} m`;
-  return `${(m / 1000).toFixed(1)} km`;
+  return coreCall<string>("info.pretty_dist", m);
 }

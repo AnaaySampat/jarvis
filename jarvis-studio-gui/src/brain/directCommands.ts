@@ -1,19 +1,20 @@
+/**
+ * Complete one-step commands JARVIS runs without asking a model: switches, alarms,
+ * timers, volume, "call X", "open X" (for apps on practically every phone).
+ *
+ * The logic is Rust: `core/src/language/direct_commands.rs`. This module is its typed face.
+ */
+
+import { coreCall } from "./core";
 import type { ToolCall } from "./types";
 
-/** Anchored whole-command grammar. Ambiguous, relative and compound requests use the model. */
-export function directCommand(text: string): ToolCall | undefined {
-  const input = text.trim().replace(/[.!]$/, "").toLowerCase();
-  const prefix = "(?:please )?(?:set|change) (?:the |my )?";
-  const volume = input.match(new RegExp(`^${prefix}(?:media )?volume to (\\d{1,3})(?:%| percent)?(?: please)?$`));
-  if (volume) {
-    const level = Number(volume[1]);
-    if (level <= 100) return { id: "direct", name: "set_volume", args: { level } };
-  }
-  const timer = input.match(/^(?:please )?(?:set|start) (?:a |the )?timer for ([1-9]\d{0,6}) (seconds?|minutes?|hours?)(?: please)?$/);
-  if (timer) {
-    const seconds = Number(timer[1]) * (/^hour/.test(timer[2]) ? 3600 : /^minute/.test(timer[2]) ? 60 : 1);
-    if (seconds <= 2147483647)
-      return { id: "direct", name: "set_timer", args: { seconds } };
-  }
-  return undefined;
+/**
+ * Anchored whole-command grammar. Ambiguous, relative and compound requests use the model.
+ * `tv`: a TV is paired, so media words are left to the model (they may mean the TV).
+ */
+export function directCommand(
+  text: string,
+  { tv = false }: { tv?: boolean } = {},
+): ToolCall | undefined {
+  return coreCall<ToolCall | null>("language.direct_command", text, tv) ?? undefined;
 }

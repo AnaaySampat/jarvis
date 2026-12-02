@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import {
+  androidPlatform,
   getGrantedFolder,
   pickGrantedFolder,
   requestCalendarPermission,
@@ -55,6 +56,13 @@ const PROVIDER_NAME = {
   mistral: "Mistral",
   offline: "Offline",
 };
+
+// The phone's index: the everyday pages, then the rest folded under one Advanced row.
+const MOBILE_SECTIONS = [
+  ["", ["voice", "keys", "models", "linked", "interface"]],
+  ["Advanced", ["location", "calendar", "files", "skills", "routing", "gestures", "diagnostics"]],
+];
+const ADVANCED_IDS = MOBILE_SECTIONS[1][1];
 
 const isGemini = (m) => /^(gemini|gemma)/i.test(m || "");
 
@@ -320,6 +328,9 @@ export default function Settings({
   const [wide] = useState(() => window.matchMedia?.(WIDE_QUERY).matches ?? false);
   const [page, setPage] = useState(initialPage || (wide ? "models" : null));
   const [query, setQuery] = useState(""); // the index's search box, as on the desktop
+  const [advancedOpen, setAdvancedOpen] = useState(
+    () => IS_MOBILE && ADVANCED_IDS.includes(initialPage),
+  );
 
   // Android back: leave the page first, then close Settings.
   useAndroidBack(true, () => (!wide && page ? setPage(null) : onClose()));
@@ -1022,6 +1033,16 @@ export default function Settings({
           <span className="sp-value sp-mono">{sysInfo.wakeWord || "hey_jarvis"}</span>
         </div>
       </Group>
+      {IS_MOBILE && (
+        <Group>
+          <ActionRow
+            icon="mic"
+            title="Make JARVIS your phone's assistant"
+            desc="In the screen that opens, set Digital assistant app to JARVIS. Your assistant gesture then pops JARVIS up over the app you're in, already listening, in place of your current assistant."
+            onClick={() => void androidPlatform.system.control("assistant")}
+          />
+        </Group>
+      )}
       {gestureControls && (
         <Group>
           <ActionRow
@@ -1180,6 +1201,14 @@ export default function Settings({
 
   const linkedPage = (
     <Group title="Your PC">
+      {IS_MOBILE && onPair && (
+        <ActionRow
+          icon="monitor"
+          title="Pair a PC or set up your TV"
+          desc="Scan your Windows PC's code, or find your Android TV on this Wi-Fi."
+          onClick={onPair}
+        />
+      )}
       <Toggle
         label="Let my PC ask this phone to do things"
         checked={pcCommands}
@@ -1656,8 +1685,8 @@ export default function Settings({
         id: "linked",
         title: "Devices",
         icon: "phone",
-        desc: "Your paired PC, and WhatsApp.",
-        words: "pc windows whatsapp paired remote",
+        desc: "Your PC, your TV, and WhatsApp.",
+        words: "pc windows whatsapp paired remote tv television pair",
         value: waMode !== "off" ? "WhatsApp on" : pcCommands ? "PC can ask" : "Off",
         tone: pcCommands || waMode !== "off" ? "on" : "off",
         body: (
@@ -1695,14 +1724,18 @@ export default function Settings({
   ]
     .flat()
     .filter(Boolean);
-  // The desktop's Settings groups, in its order.
+  // The desktop's Settings groups, in its order; the phone's are MOBILE_SECTIONS.
   const byId = Object.fromEntries(pages.map((pg) => [pg.id, pg]));
-  const sections = [
-    ["Intelligence", ["models", "keys", "routing", "automation", "skills"]],
-    ["Experience", ["voice", "gestures", "interface", "files", "location", "calendar"]],
-    ["Connections", ["linked"]],
-    ["System", ["diagnostics"]],
-  ]
+  const sections = (
+    IS_MOBILE
+      ? MOBILE_SECTIONS
+      : [
+          ["Intelligence", ["models", "keys", "routing", "automation", "skills"]],
+          ["Experience", ["voice", "gestures", "interface", "files", "location", "calendar"]],
+          ["Connections", ["linked"]],
+          ["System", ["diagnostics"]],
+        ]
+  )
     .map(([label, ids]) => ({ label, items: ids.map((id) => byId[id]).filter(Boolean) }))
     .filter((g) => g.items.length);
 
@@ -1758,31 +1791,60 @@ export default function Settings({
               {shownSections.length === 0 && (
                 <p className="sp-none">No setting matches “{query}”.</p>
               )}
-              {shownSections.map((group) => (
-                <div className="sp-nav-block" key={group.label}>
-                  <div className="sp-nav-label">{group.label}</div>
-                  <div className="sp-nav-group">
-                    {group.items.map((p) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        className={`sp-nav-row ${p.id === page ? "is-current" : ""}`}
-                        aria-current={p.id === page ? "page" : undefined}
-                        onClick={() => p.id === "gestures" && onOpenHandsFree ? onOpenHandsFree() : setPage(p.id)}
-                      >
-                        <Icon name={p.icon} size={18} className="sp-nav-ico" />
-                        <span className="sp-nav-title">{p.title}</span>
-                        {p.value && (
-                          <span className={`sp-readout ${p.tone ? `sp-readout--${p.tone}` : ""}`}>
-                            {p.value}
-                          </span>
-                        )}
-                        {!wide && <Icon name="chevronRight" size={16} className="sp-nav-chev" />}
-                      </button>
-                    ))}
+              {shownSections.map((group) => {
+                // Search shows matching Advanced pages without the fold.
+                const fold = IS_MOBILE && group.label === "Advanced" && !q;
+                return (
+                  <div className="sp-nav-block" key={group.label || "main"}>
+                    {group.label && !fold && <div className="sp-nav-label">{group.label}</div>}
+                    <div className="sp-nav-group">
+                      {fold && (
+                        <button
+                          type="button"
+                          className="sp-nav-row"
+                          aria-expanded={advancedOpen}
+                          onClick={() => setAdvancedOpen((open) => !open)}
+                        >
+                          <Icon name="settings" size={18} className="sp-nav-ico" />
+                          <span className="sp-nav-title">Advanced</span>
+                          <Icon
+                            name={advancedOpen ? "chevronUp" : "chevronDown"}
+                            size={16}
+                            className="sp-nav-chev"
+                          />
+                        </button>
+                      )}
+                      {(!fold || advancedOpen) &&
+                        group.items.map((p) => (
+                          <button
+                            type="button"
+                            key={p.id}
+                            className={`sp-nav-row ${p.id === page ? "is-current" : ""}`}
+                            aria-current={p.id === page ? "page" : undefined}
+                            onClick={() =>
+                              p.id === "gestures" && onOpenHandsFree
+                                ? onOpenHandsFree()
+                                : setPage(p.id)
+                            }
+                          >
+                            <Icon name={p.icon} size={18} className="sp-nav-ico" />
+                            <span className="sp-nav-title">{p.title}</span>
+                            {p.value && (
+                              <span
+                                className={`sp-readout ${p.tone ? `sp-readout--${p.tone}` : ""}`}
+                              >
+                                {p.value}
+                              </span>
+                            )}
+                            {!wide && (
+                              <Icon name="chevronRight" size={16} className="sp-nav-chev" />
+                            )}
+                          </button>
+                        ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </nav>
           )}
           {current && (

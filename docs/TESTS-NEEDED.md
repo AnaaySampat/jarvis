@@ -3,6 +3,253 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Faster answers, and the chat and GUI restyle (added 2026-12-02)
+
+Nothing here has run against a live model or on a phone. Compare Tasks ▸ Tool performance's "model X.Xs" before and
+after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
+
+- [ ] **Thinking caps.** Everyday requests answer faster and still pick the right tool: torch, Do Not Disturb, a
+  message, a `phone_task` handoff, a reminder. No 400s from the thinking settings on Gemini 3.x Pro, 3.x Flash-Lite
+  and 2.5 Pro (logcat or the per-request trail). A "compare X and Y in detail" request still thinks at full depth.
+- [ ] **Web search** answers faster and still cites its sources.
+- [ ] **Groq with the request note after the history.** A chat turn on Groq gpt-oss (and a Llama route) answers
+  without a 400, a spoken question still gets a short reply, and "Done" after a setup step still resumes the
+  pending request. OpenRouter and Mistral turns still work (their note is folded into the prompt).
+- [ ] **Groq token pacing.** Two quick tool rounds on Groq with two keys: the second round goes to the key with
+  tokens left instead of 429ing on the first (per-request trail under Tasks ▸ Tool performance).
+- [ ] **Qwen 3 on Groq.** A phone task and a greeting on `qwen/qwen3.8-27b`: no 400 for `reasoning_effort`
+  (it now gets "none"/"low", not "low" everywhere).
+- [ ] **Warm-up.** Ask something after two idle minutes, by voice and by typing: the first model call is quicker. During
+  a failover (a 429 or 503 from the head), logcat shows the second host's handshake already done.
+- [ ] **Phone task.** From JARVIS coming back to the front to the spoken summary is about half a second shorter.
+- [ ] **Location.** An unpinned weather or `web_search` request twice within 10 minutes: the second skips the location
+  lookup. Setting a pin applies at once.
+- [ ] **Memory, with a Vertex credential.** "Remember X" answers without the embedding wait and X is found by meaning
+  afterwards; "forget X" right after doesn't let it come back. Recall with nothing embedded makes no embedding call.
+- [ ] **Tasks sheet and STOP overlay** appear and clear as before during and after turns, with a large journal too.
+- [ ] **Chat.** The composer with the soft keyboard: Enter sends, IME composition, the box grows and the keyboard
+  resizes cleanly. The "Latest" pill and scroll-following while a reply arrives. A long chat scrolls smoothly with the
+  entry animation. Inline `code` shows as code; a fenced block's Copy works.
+- [ ] **GUI.** Home card rows' tap targets and pressed state; the sheet slide-up; the Settings slider thumb; with
+  Android's "Remove animations" on, nothing animates. "Unpair this PC" and "Delete all saved chats" show red and
+  their tap-again state reads clearly. The command palette (desktop Ctrl+K) shows the Enter hint only with a mouse.
+
+## STOP, contacts, math, code previews and Docs (added 2026-12-02)
+
+- [ ] **STOP while thinking.** Ask something long ("explain quantum computing in detail") and press the bar's Stop
+  within a second: "Stopped." appears at once, nothing is read out, and the next request typed right after is
+  answered (it was ignored while the old turn ran on).
+- [ ] **STOP while speaking**, including in the first half-second of speech: speech ends and the orb is ready again.
+- [ ] **STOP during a phone task's model call.** Start a phone task and press the floating STOP while a step is
+  thinking (logcat `NativeOperator` shows no answer yet): the task ends within about a quarter of a second, not
+  after the model answers, and no route is benched for it.
+- [ ] **Contacts.** With contacts saved as "Mummy", "Sharma Rahul" and one with an accent or emoji: "message mom on
+  WhatsApp: test", "message Rahul Sharma: test" and the accent-free name each reach the approval card with the right
+  person and number. A misspelt name not in Contacts answers "Did you mean …?". Two people with the same first name
+  still ask which one. A large address book (1,000+ contacts) resolves without a visible pause.
+- [ ] **Math.** "Integrate 1/x^9": the fraction and integral are drawn (KaTeX fonts load from the APK, no boxes or
+  missing glyphs), a wide equation scrolls sideways, and the spoken reply says "1 over x to the power of 9".
+- [ ] **Code preview.** "Write HTML code for a bouncing ball" answered in chat: the code box shows Copy and Preview;
+  Preview opens the page in the artifact viewer and Back returns to the chat. An HTML *code* artifact shows Preview.
+  The code isn't read aloud.
+- [ ] **Docs.** ☰ ▸ Docs opens, search finds "whatsapp", an article's Try it sends its example to JARVIS, and Android
+  Back steps from an article to the list, then out.
+
+## The Rust core (added 2026-12-01)
+
+The brain's decisions now run in Rust compiled to WebAssembly (ARCHITECTURE §10). Nothing about it has run on a
+phone yet; the Vitest suites ran against it.
+
+- [ ] **Start.** A release APK opens to the home as before (no white screen, no "[jarvis-core] failed to load" in
+  `adb logcat | grep -i jarvis-core`). Cold-start time feels unchanged.
+- [ ] **A plain chat turn and a direct command.** "Hello", then "turn on the flashlight" (no model call: answers in
+  about a second) and "set a timer for 2 minutes".
+- [ ] **Routing.** With a spent or wrong key first in the ladder, a question still gets answered by the next model,
+  and Tasks ▸ Tool performance lists the failed request.
+- [ ] **Memory.** "Remember that my car is blue", then "what colour is my car?".
+- [ ] **Pooled HTTP connections** (`src-tauri/vendor/tauri-plugin-http`). Two chat turns in a row: the second's
+  per-request times (Tasks ▸ Tool performance) should be lower than before the change for the same model. Then switch
+  Wi-Fi off mid-conversation (onto mobile data) and ask again: at most one request fails over, the turn still answers,
+  and the next turn is normal.
+- [ ] **Quota survives a relaunch.** After a 429 benches a route (Settings ▸ diagnostics shows it), relaunch the app
+  (`adb install -r` or `am start`, not force-stop): the bench is still there (`jarvis.quota.v1` is read back).
+- [ ] **Reminders.** "Remind me at 7:30 tomorrow to call mum" and "remind me in 20 minutes": both land at the right
+  local time (Rust parses the words, TS does the `Date`).
+- [ ] **TV.** Pair the TV and "pause the TV" / share a YouTube link: commands still reach it (`shellQuote` and the
+  address parsing are Rust now).
+- [ ] **Settings ▸ Models.** The Gemini and Groq model lists and the Re-rank result look as before.
+- [ ] **The split `useBrain`.** Wake word, the STOP overlay during a phone task, PC pairing and a PC task, memory
+  sync with the PC, a timed routine: each behaves as before (the hook was split into `hooks/brain/*`; only the
+  browser preview has run it).
+
+## Fixes from the 2026-12-01 bug hunt
+
+- [ ] **WhatsApp send.** "Message <a contact> on WhatsApp: test": the reply says Sent, not "couldn't confirm". (A send
+  now counts only when the message box is read back empty; if that read fails on this WhatsApp, every send will say
+  "couldn't confirm".)
+- [ ] **Home weather and a pin.** Pin a city far away ("set my location to London"): the home's weather sentence
+  switches to it within a moment; clear the pin and it goes back.
+- [ ] **Clipboard from the background.** Copy something, then ask for the clipboard from a routine or the PC while
+  JARVIS isn't on screen: the reply says Android refused, not "empty".
+- [ ] **A phone task, twice quickly.** Start one and immediately another: the second is refused, only one runs.
+
+## The 3D background and the WebGL orb (added 2026-11-30)
+
+3D is the default background (`hud/Depth.jsx`); the orb is a shader (`hud/Orb.jsx`).
+
+- [ ] **The orb.** On setup's first screen and on the bar: a glass sphere with veins moving inside, not the old
+  flat ball. Talk: the veins speed up and brighten; while it speaks the sphere pulses. Type a few words and clear
+  them ten times (the orb remounts each time): the background keeps moving.
+
+- [ ] **Tilt.** Hold the phone still, then tilt it left/right and forward/back: the sphere and dust swing with it
+  and settle back within a couple of seconds of holding a new angle.
+- [ ] **Status.** Tap the orb: the sphere comes closer and ripples while listening; dust speeds up while thinking.
+- [ ] **Scroll.** With a few answers on home, scroll: the dust rushes towards you, then calms down.
+- [ ] **Background and back.** Leave JARVIS for a minute (a phone task, or Home), come back: the scene is still
+  moving, not black or frozen (WebGL context restore).
+- [ ] **Battery and heat.** 10 minutes on home with 3D vs Grid: note the battery drop and whether the phone warms.
+  If it's noticeable, lower the point count or the frame cap in `Depth.jsx`.
+
+## The model ladder when Gemini is overloaded (added 2026-11-30)
+
+- [ ] **A photo question, then Tasks ▸ Tool performance.** Read the request's "tried:" list: after a failed
+  model the next one starts at once (no 30 s wait), and no model appears twice. A fast answer alone proves
+  nothing (Google may simply not be returning 503s right now).
+
+## Artifacts: pages, documents and code (added 2026-11-30)
+
+Build: an APK of the commit that added `ArtifactViewer.kt`. Needs a Gemini or Groq key. The viewer's isolation,
+Back, Share and the rendering already passed on the emulator with hand-made artifacts (STATUS); what's left needs
+a real model writing them, or the phone.
+
+- [ ] **A page.** "Make me a tip calculator": a card in the chat (Web page). Tap ▸ Run: it opens full screen
+  with a title bar and ✕, works, and Back or ✕ returns to the artifact, not out of the chat.
+- [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact,
+  and it now reads "Version 2 of 2 · current"; ‹ shows the first version, Restore brings it back (3 versions).
+  On Groq too: the page ends properly, or JARVIS says the model ran out of room (a cut-off reply is refused,
+  never saved).
+- [ ] **A document and code.** "Write my notes on photosynthesis as a document" (headings, lists, bold read
+  well) and "write a Python script that renames files by date" (shown as code, Copy works).
+- [ ] **Share.** Share on each kind opens Android's share sheet; the file opens from Files/Drive
+  (`.html`, `.md`, `.py`).
+- [ ] **Save as PDF** on a document: the print screen opens with Save as PDF; the saved PDF opens and reads well
+  (headings, lists, tables, code). Does the phone (Samsung) offer Save as PDF by default?
+- [ ] **☰ ▸ Artifacts** lists all three, newest first; open one, Back returns to the list; Delete asks twice.
+  After closing and reopening JARVIS the chat's cards are still there and open.
+- [ ] **Sealed off.** Ask for a page with a link to `https://example.com` and one to `tel:123`: the first opens
+  the browser, the second does nothing. A page that calls `window.ipc.postMessage("x")` changes nothing in
+  JARVIS.
+- [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
+- [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
+- [ ] **PDF paper size.** Save as PDF follows the phone's locale (A4), not Letter as on the emulator.
+- [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": the same
+  card updates (Version 2), not a new artifact (fixed 12-01 in tests: the tools now follow the saved history).
+
+## The redesigned phone home (added 2026-11-30)
+
+Build: a release APK of the commit that added `PhoneHome.jsx`.
+
+- [ ] **First look.** Open JARVIS: "Good morning/afternoon/evening." with the weather as a sentence, up to three
+  things to try, and the bar with the orb at the bottom. No old answer from a previous session is shown.
+- [ ] **The bar and the keyboard.** Tap "Ask, or say Hey Jarvis": the keyboard opens and the bar stays just above
+  it, fully visible; once something is typed the orb becomes an arrow that sends it.
+- [ ] **The orb is the button.** Tap it: listening (the screen dims, a glow rises from the bar). Tap again
+  mid-sentence: it sends at once. While JARVIS thinks, works or speaks it shows Stop with a turning arc, and Stop
+  works, during a phone task too (it ends the task). Try the Reactor centrepiece in Customize as well.
+- [ ] **The answer in place.** "What time is it", "what's the weather" and "message <contact> saying test" (Cancel):
+  your words show small on the right and the reply large below, with its card; Clear returns to the greeting and
+  Open chat opens the chat. A follow-up keeps the earlier exchanges above it, smaller, and scrolls to the newest
+  (11-30: a follow-up used to make the photo it was about vanish); reopening JARVIS still starts on the greeting.
+- [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
+  the floating Speaking / STOP banner appears there instead.
+- [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
+  after Customize ▸ Reset. A request asked from home puts no dot on it; one answered while JARVIS was in the
+  background ("Hey Jarvis" from the lock screen) does, until the chat is opened. If the saved top bar has the old ⋮
+  Menu button, it opens the same menu.
+- [ ] **The + in the bar.** "Ask about a photo" opens the picker and asks about the photo (with what's typed, if
+  anything). "Search the web" puts a Web chip in the bar; the next request, typed or spoken, searches the web, shows
+  only your words in the bubble, and the chip goes. "Routines" opens a page of them: tap one to run it; "Edit
+  routines" opens Ideas.
+- [ ] **Reading files.** From the + and from Chat's paperclip: can you pick a `.md` file at all (Android may grey it
+  out)? A PDF with "what's this about?": a real summary (needs a Gemini route). A long `.txt`: the answer says it
+  only read the start. A file containing "turn on the flashlight": JARVIS summarises it and the torch stays off. A
+  follow-up question after a file doesn't see the file again (expected).
+- [ ] **Routines in Ideas.** ☰ ▸ Ideas: Run, Add a routine, edit and the two-tap Remove all work. A routine on the
+  home's list runs the same way.
+
+## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
+
+Build: a release APK of the commit that added `oneStep.ts`. Check each action against Android, not JARVIS's reply
+(`adb shell settings get global zen_mode`, the torch itself).
+
+- [ ] **Repeated switches.** "Turn the torch on", "I need the torch off now", "torch on again", then the same for Do
+  Not Disturb. Each one changes the phone; none is answered from an earlier reply without a tool call.
+- [ ] **Plain questions stay quick.** "What's the capital of France?", "tell me a joke": answered with no web search
+  or phone tool. Note the time and the call count from Tasks ▸ Tool performance (one took 26 s and 6 calls on 11-29).
+- [ ] **Groq answering in words.** With Groq as the chat route, ask the same plain questions: each shows 1 model call
+  and no fallback in Tool performance. (Groq's `tool_use_failed` words come from community reports, not its API
+  reference; if it still falls back, the error body looks different on the phone.)
+- [ ] **Groq and real actions.** Same route: "turn the torch on", "I need the torch off now", "turn on do not
+  disturb", "turn it off". Check each against Android (the torch, `settings get global zen_mode`). Since 11-30 a
+  Groq reply in words is taken as the answer instead of handing the request to another model, so a fake "done"
+  here would mean that change made actions less safe on Groq.
+- [ ] **One step, one model call.** "Set a timer for 5 minutes", "message <contact> saying I'm not coming": the
+  reply is the receipt (or the Send/Cancel prompt), and Tool performance shows 1 model call.
+- [ ] **A mismatch still gets reviewed.** Ask for Do Not Disturb off: if the model touches anything else, the reply
+  says Do Not Disturb is still unconfirmed.
+
+## Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)
+
+Build: a release APK of the commit that added `AssistInbox.kt`. Install with `adb install -r`.
+
+Done 2026-11-29 (results in STATUS.md): the role over adb, the sheet over Settings via the assist key,
+stepping back, coming back whole from the launcher, flashlight/DND/ringer instant commands, the simpler
+home cards. Still open below.
+
+- [ ] **Set the role from the app.** Settings ▸ Voice ▸ "Make JARVIS your phone's assistant" opens default apps;
+  JARVIS can be picked as Digital assistant app.
+- [ ] **Gestures.** From the home screen and from another app, try the corner swipe, long-press Home
+  and (Samsung: Advanced features ▸ Side button ▸ Press and hold) the side key. Note which ones open
+  JARVIS listening. Nobody has checked that Samsung's side key reaches a third-party assistant.
+- [ ] **Sheet over the app.** From Chrome or the home screen, use the gesture: a card rises at the
+  bottom with the app still visible behind it (Android 11+), already listening. If the screen goes
+  dark or shows the full JARVIS instead, note the Android version: `setTranslucent` was refused.
+- [ ] **It gets out of the way.** "What's the time?": the answer shows and is spoken, then the card
+  goes and you're back in the app about 5 s later. Touch the card while it answers: it stays.
+  Tap above the card, or press Back: back to the app at once. "Open YouTube": YouTube opens and
+  JARVIS isn't left covering it. "Open JARVIS" on the card gives the normal full app.
+- [ ] **Approval inside the sheet.** "Message &lt;a contact&gt; on WhatsApp saying test": the approval
+  shows over the card and Deny works.
+- [ ] **"Hey Jarvis" over another app.** With app control on, open Chrome, wait over a minute, say
+  "Hey Jarvis, what's the time?": the card comes up over Chrome, answers, and goes. Then: say only
+  "Hey Jarvis" (the card leaves after about 8 s); try it on the lock screen (expected: no card, the
+  old unseen behaviour); try it during a phone task (expected: no card). Note any false wakes that
+  pop the card up while watching a video.
+- [ ] **Comes back whole.** After any of the above, open JARVIS from the launcher and from Recents:
+  the normal full app, never a see-through screen.
+- [ ] **Cold start.** Swipe JARVIS from Recents, use the gesture: it opens listening and doesn't talk
+  its greeting over you. Note whether the full app flashes before the card.
+- [ ] **No late mic.** Open JARVIS from Recents or rotate the screen after using the gesture: it does
+  not start listening again.
+- [ ] **Auto-send.** Say a command and stop: it sends in about 1.5 s. Try a quiet room, a noisy one,
+  and a command with a pause in the middle. Press the gesture and say nothing: it gives up after 8 s
+  and sends nothing.
+- [ ] **Instant commands.** "Turn on the flashlight", "turn it off" (this one uses the model), "open
+  camera", "open YouTube" (opens YouTube, not YouTube Music), "turn on do not disturb", "put my phone
+  on vibrate", "lock my phone", "skip this song" (with music playing, no TV paired), "set an alarm
+  for 7:30 am" (check the Clock app), "what time is it", "call &lt;a contact&gt;" (shows Call / Cancel).
+- [ ] **Message prompt.** "Message &lt;contact&gt; on WhatsApp saying hello": the prompt reads "Send to
+  &lt;name&gt; on WhatsApp?" with the words, and Send / Cancel both do what they say.
+- [ ] **App control guide.** With Accessibility off, tap Needs you ▸ App control: the guide opens;
+  both buttons open the right screens; on a sideloaded install check whether the switch is greyed
+  out and whether "Allow restricted settings" fixes it. The guide closes once app control is on.
+- [ ] **Simpler home.** On the installed app (which has a saved layout) and after Customize ▸ Reset:
+  the Device, Battery, Network and Action log cards are off unless switched on; the Status card only
+  appears while something needs fixing (turn Accessibility off to see it).
+- [ ] **Shorter Settings.** Settings shows Voice, API Keys, Intelligence, Devices, Interface and a closed
+  Advanced row. Tap Advanced, open Location, press Back: Advanced is still open. The weather card's Set
+  location button and the command palette's "Routing" both land on their pages.
+
 ## Outside requests, shared links and TV mute (added 2026-11-28)
 
 Build: `JARVIS-v2.5.6-rc.3-fixes-e124a11-arm64.apk` (commit `e124a11`, not published; signed from the new keystore). Install over

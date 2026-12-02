@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windUnit } from "./wmoCodes";
+import { tempUnit, windUnit } from "./wmoCodes";
 
 describe("windUnit", () => {
   it("uses mph only where roads do", () => {
@@ -19,5 +19,15 @@ describe("windUnit", () => {
     expect(windUnit("en").param).toBe("kmh");
     expect(windUnit("").param).toBe("kmh");
     expect(windUnit("not a locale!").param).toBe("kmh");
+  });
+});
+
+describe("tempUnit", () => {
+  it("is Fahrenheit only where people read it", () => {
+    expect(tempUnit("en-US")).toEqual({ param: "fahrenheit", label: "°F" });
+    expect(tempUnit("en-GB").param).toBe("celsius"); // mph, but °C
+    expect(tempUnit("en-IN")).toEqual({ param: "celsius", label: "°C" });
+    expect(tempUnit("").param).toBe("celsius");
+    expect(tempUnit("not a locale!").param).toBe("celsius");
   });
 });

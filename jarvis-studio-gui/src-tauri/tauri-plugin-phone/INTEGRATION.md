@@ -58,7 +58,7 @@ second path.
 - Gestures: `start_gesture_recognition`, `stop_gesture_recognition`,
   `poll_gesture_recognition`, `take_gesture_photo`
 - Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,
-  `home_network`, `poll_share`
+  `home_network`, `poll_share`, `poll_assist`, `assist_close`
 - WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
 - TV and LAN: `tv_shell`, `tv_capture`, `wol_send`
 - Secrets and identity: `config_secret_set`, `config_secret_get`, `config_secret_delete`,

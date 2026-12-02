@@ -23,6 +23,7 @@ import type { RankTier } from "./modelCatalog";
 import { makeKV, readJson, writeJson, type KV } from "./memory/store";
 import { postJson } from "./tools/httpClient";
 import { liveModelId } from "./modelRemap";
+import { coreCall } from "./core";
 import { GROUNDING_MODELS } from "./tools/http";
 
 export type { RankTier };
@@ -60,8 +61,6 @@ interface RankState {
 // benched Gemini 3.6/3.5-flash from every action turn. Discovery refills the rest.
 const STORAGE_KEY = "jarvis.ranking.v2";
 const BATCH = 30;
-/** Estimates on another scale (e.g. LMArena Elo ~1200) are rejected whole. */
-const MAX_ESTIMATE = 70;
 /** Searching ~30 models is a minutes-long job, not a chat turn. */
 const ESTIMATE_TIMEOUT_MS = 180_000;
 /** Grounded models to ask, best first (remapped if Google retired one). These were
@@ -72,6 +71,8 @@ const ESTIMATORS = GROUNDING_MODELS;
 let kv: KV | null = null;
 let state: RankState | null = null;
 let inProgress = false;
+/** Bumped whenever the ranking may have changed, so `ladder`'s cached orders go stale. */
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function store(): KV {
@@ -97,6 +98,7 @@ function load(): RankState {
 }
 
 function save(): void {
+  generation++;
   writeJson(store(), STORAGE_KEY, load());
   for (const fn of listeners) fn();
 }
@@ -106,6 +108,7 @@ export function setRankerStorage(next: KV | null): void {
   kv = next;
   state = null;
   inProgress = false;
+  generation++;
 }
 
 /** Re-render hook for Settings. Returns the unsubscribe. */
@@ -126,55 +129,34 @@ export function compute(
   estimates: Record<string, Estimate> = {},
   noTools: string[] = [],
 ): RankedModel[] {
-  const rows: RankedModel[] = [];
-  const seen = new Set<string>();
-  for (const [provider, ids] of Object.entries(available)) {
-    for (const model of ids) {
-      const k = pairKey(provider, model);
-      if (seen.has(k) || catalog.excluded(model)) continue;
-      seen.add(k);
-      const known = catalog.lookup(model);
-      let score: number, tier: RankTier, basis: string, source: RankedModel["source"];
-      if (known) {
-        if ("chat" in known) continue;
-        ({ score, tier, basis } = known);
-        source = "benchmark";
-      } else {
-        const est = estimates[catalog.normalize(model)];
-        if (est && "chat" in est) continue;
-        if (est) {
-          ({ score, basis } = est);
-          source = "llm";
-        } else {
-          score = catalog.guessScore(model);
-          basis = "no benchmark data yet";
-          source = "guess";
-        }
-        tier = catalog.tierFor(model, score);
-      }
-      rows.push({
-        provider,
-        model,
-        score: Math.round(score * 10) / 10,
-        tier,
-        tools: !noTools.includes(k),
-        source,
-        basis: basis.slice(0, 80),
-      });
-    }
-  }
+  // The rows come from one core call (routing/rank.rs), in discovery order; the
+  // best-first sort stays here because its tie-break is an ICU collation.
+  // Estimates come back from storage: one that isn't a known shape (only a hand-edited
+  // record can hold one) counts as no estimate, so the model gets the guess instead of
+  // failing the whole ranking.
+  const usable = Object.entries(estimates).filter(
+    ([, e]) =>
+      e != null &&
+      typeof e === "object" &&
+      ("chat" in e
+        ? e.chat === false
+        : Number.isFinite((e as { score?: unknown }).score) &&
+          typeof (e as { basis?: unknown }).basis === "string"),
+  );
+  const rows = coreCall<RankedModel[]>(
+    "routing.rank_rows",
+    Object.entries(available),
+    usable,
+    noTools,
+  );
   return rows.sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));
 }
 
 /** Chat models the benchmark catalog doesn't cover (normalized, de-duplicated). */
 export function unknownModels(available: Record<string, string[]>): string[] {
-  const out = new Set<string>();
-  for (const ids of Object.values(available)) {
-    for (const m of ids) {
-      if (!catalog.excluded(m) && !catalog.lookup(m)) out.add(catalog.normalize(m));
-    }
-  }
-  return [...out];
+  const listed = Object.values(available).flat();
+  if (!listed.length) return [];
+  return coreCall("routing.rank_unknown_models", listed);
 }
 
 function recompute(s: RankState): void {
@@ -215,10 +197,7 @@ export function hasRanking(): boolean {
   return load().models.length > 0;
 }
 
-/** Below this a model is worse than no answer: on 2026-09-25 the phone operator's
- *  ladder held groq/allam-2-7b (AA 2), whose replies aren't usable commands — each
- *  one burns a step. Above the unscored guesses (4/6), so a new model still gets in. */
-const MIN_ROUTE_SCORE = 3;
+// The ladder's floor, MIN_ROUTE_SCORE = 3, is in routing/rank.rs.
 
 /** Models to try, in order, for a turn that needs `tier`: that tier best-first,
  *  then each stronger tier, then (last resort) the weaker ones. */
@@ -227,18 +206,52 @@ export function ladder(
   needsTools: boolean,
   allowed: (provider: string) => boolean,
 ): Array<{ provider: string; model: string }> {
-  const want = TIERS.indexOf(tier);
-  const group = (m: RankedModel) => {
-    const t = TIERS.indexOf(m.tier);
-    return t === want ? 0 : t > want ? t - want : 10 + (want - t);
-  };
-  return load()
-    .models.filter(
-      (m) => m.score >= MIN_ROUTE_SCORE && allowed(m.provider) && (m.tools || !needsTools),
-    )
-    .sort((a, b) => group(a) - group(b) || b.score - a.score)
-    .map(({ provider, model }) => ({ provider, model }));
+  const models = load().models;
+  if (!models.length) return [];
+  // Every turn asks, so the order (routing/rank.rs, which also applies
+  // MIN_ROUTE_SCORE) is cached per ranking and per question; which providers
+  // `allowed` admits is part of the question.
+  if (ladderCache?.models !== models || ladderCache.generation !== generation) {
+    ladderCache = {
+      models,
+      generation,
+      providers: [...new Set(models.map((m) => m.provider))],
+      orders: new Map(),
+    };
+  }
+  const cache = ladderCache;
+  const admitted = cache.providers.map((p) => allowed(p));
+  const key = `${tier}|${needsTools ? 1 : 0}|${admitted.map(Number).join("")}`;
+  let order = cache.orders.get(key);
+  if (!order) {
+    const ok = new Map(cache.providers.map((p, i) => [p, admitted[i]!]));
+    order = coreCall<number[]>(
+      "routing.rank_ladder",
+      tier ?? null,
+      needsTools,
+      models.map((m) => [
+        typeof m.tier === "string" ? m.tier : null,
+        wire(Number(m.score)),
+        Boolean(m.tools),
+        ok.get(m.provider)!,
+      ]),
+    );
+    if (cache.orders.size >= 32) cache.orders.clear();
+    cache.orders.set(key, order);
+  }
+  return order.map((i) => ({ provider: models[i]!.provider, model: models[i]!.model }));
 }
+
+/** `ladder`'s answers for the current ranking, by question. */
+let ladderCache: {
+  models: RankedModel[];
+  generation: number;
+  providers: string[];
+  orders: Map<string, number[]>;
+} | null = null;
+
+/** A number for the core: JSON has no NaN/Infinity, so those travel as `String(n)`. */
+const wire = (n: number): number | string => (Number.isFinite(n) ? n : String(n));
 
 /** A provider rejected tool calling for this model — remember it (it survives
  *  re-ranking) so action turns route past it instead of re-paying the 400. */
@@ -277,32 +290,14 @@ const ESTIMATE_SYSTEM =
   "published benchmarks — rather than memory. Answer with ONLY a JSON array.";
 
 export function estimatePrompt(ids: string[], today: string): string {
-  return [
-    `Today is ${today}. Estimate each model's Artificial Analysis Intelligence ` +
-      "Index. For reference, these are REAL current values on that scale:",
-    catalog.anchors(),
-    "",
-    "Models to estimate (copy each id exactly):",
-    ...ids.map((i) => `- ${i}`),
-    "",
-    'Return [{"id": "<id>", "score": <number on the scale above>, ' +
-      '"basis": "<max 8 words: where the estimate came from>"}]. Use the published ' +
-      "value when one exists; otherwise compare with the reference models of the " +
-      "same generation and size. A model that is not a general chat model (speech, " +
-      'image, embedding, OCR, safety classifier, translation-only) gets {"id": ' +
-      '"<id>", "chat": false}.',
-  ].join("\n");
+  return coreCall("routing.rank_estimate_prompt", ids, today);
 }
 
 function extractJsonArray(text: string): unknown {
-  let t = (text || "").trim();
-  const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(t);
-  if (fence) t = fence[1]!.trim();
-  const start = t.indexOf("[");
-  const end = t.lastIndexOf("]");
-  if (start < 0 || end <= start) return null;
+  const t = coreCall<string | null>("routing.rank_json_array_text", text || "");
+  if (t === null) return null;
   try {
-    return JSON.parse(t.slice(start, end + 1));
+    return JSON.parse(t);
   } catch {
     return null;
   }
@@ -313,24 +308,21 @@ function extractJsonArray(text: string): unknown {
 export function parseEstimates(text: string, ids: string[]): Record<string, Estimate> {
   const rows = extractJsonArray(text);
   if (!Array.isArray(rows)) return {};
-  const out: Record<string, Estimate> = {};
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const n = catalog.normalize(String(row.id ?? ""));
-    if (!ids.includes(n) || n in out) continue;
-    if (row.chat === false) {
-      out[n] = { chat: false };
-      continue;
-    }
-    const score = Number(row.score);
-    if (row.score == null || !Number.isFinite(score)) continue;
-    if (score > MAX_ESTIMATE) return {};
-    out[n] = {
-      score: Math.round(Math.max(0, score) * 10) / 10,
-      basis: "est. " + String(row.basis ?? "").slice(0, 70),
-    };
-  }
-  return out;
+  // JavaScript's coercions happen here; which rows count, the rounding and the
+  // scale check (MAX_ESTIMATE) in routing/rank.rs.
+  const facts = rows.map((row) =>
+    !row || typeof row !== "object"
+      ? null
+      : {
+          id: String(row.id ?? ""),
+          notChat: row.chat === false,
+          score: row.score == null ? null : wire(Number(row.score)),
+          basis: String(row.basis ?? ""),
+        },
+  );
+  return Object.fromEntries(
+    coreCall<Array<[string, Estimate]>>("routing.rank_parse_estimates", facts, ids),
+  );
 }
 
 interface GroundedResponse {

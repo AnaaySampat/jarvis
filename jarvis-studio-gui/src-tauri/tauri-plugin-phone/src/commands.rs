@@ -98,6 +98,7 @@ fn default_task_retry_budget() -> i32 {
 phone_command!(is_enabled() -> IsEnabledResponse);
 phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
+phone_command!(artifact_action(action: String, name: String, content: String) -> ActionResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
 phone_command!(tap_xy(x: i32, y: i32, observation_generation: i64, expected_app: String) -> ActionResponse, TapXyRequest);
@@ -151,6 +152,8 @@ phone_command!(media_now() -> serde_json::Value);
 phone_command!(arrival_sync(names_json: String) -> serde_json::Value, ArrivalSyncRequest);
 phone_command!(home_network(action: String) -> serde_json::Value, HomeNetworkRequest);
 phone_command!(poll_share() -> ShareResponse);
+phone_command!(poll_assist() -> serde_json::Value);
+phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest);
 phone_command!(whatsapp_config(enabled: bool, allowed: String) -> serde_json::Value, WhatsAppConfigRequest);
 phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollRequest);
 phone_command!(whatsapp_reply(seq: i32, text: String) -> serde_json::Value, WhatsAppReplyRequest);

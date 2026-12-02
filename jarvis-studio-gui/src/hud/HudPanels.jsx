@@ -12,6 +12,7 @@ import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../compone
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
+import { RoutinesWidget } from "./widgets";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -210,7 +211,7 @@ const MOBILE_CAPABILITIES = [
       },
       {
         t: "Short, chatty replies",
-        note: "Turn on conversation mode with the speech-bubble button at the top.",
+        note: "Turn on conversation mode with the speech-bubble button at the top of Chat.",
       },
     ],
   },
@@ -221,7 +222,7 @@ const MOBILE_CAPABILITIES = [
       {
         t: "Do tasks inside other apps",
         say: "Open Spotify and play lofi beats",
-        note: "Needs app control, in Device.",
+        note: "Needs app control: tap it on the home screen's Needs you card.",
       },
       { t: "Set media volume or mute", say: "Set the volume to 30%" },
       { t: "Read your clipboard", say: "What's on my clipboard?" },
@@ -250,7 +251,7 @@ const MOBILE_CAPABILITIES = [
       {
         t: "Run tasks on your paired Windows PC",
         say: "On my PC, open Notepad",
-        note: "Pair it with the monitor button at the top.",
+        note: "Pair it in Settings ▸ Devices.",
       },
     ],
   },
@@ -358,7 +359,8 @@ const CAPABILITIES = [
 const capText = (it) =>
   (typeof it === "string" ? it : [it.t, it.say, it.note].filter(Boolean).join(" ")).toLowerCase();
 
-export function CapabilitiesOverlay({ open, onClose, onTry }) {
+/** Ideas. On a phone your routines live here too: the home shows two of them to run. */
+export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, onSend }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const all = IS_MOBILE ? MOBILE_CAPABILITIES : CAPABILITIES;
@@ -374,8 +376,8 @@ export function CapabilitiesOverlay({ open, onClose, onTry }) {
   return (
     <Sheet
       open={open}
-      title="Capabilities"
-      sub="Just ask in plain language — by voice or in chat"
+      title={IS_MOBILE ? "Ideas" : "Capabilities"}
+      sub="Things you can ask, in plain words, by voice or in chat"
       onClose={onClose}
     >
       <div className="sp-sheet">
@@ -389,6 +391,11 @@ export function CapabilitiesOverlay({ open, onClose, onTry }) {
             aria-label="Search capabilities"
           />
         </label>
+        {!q && IS_MOBILE && runAction && (
+          <div className="ph-routines">
+            <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
+          </div>
+        )}
         {!q && onTry && IS_MOBILE && (
           <p className="sp-lede">Tap an example to put it in the chat box.</p>
         )}
@@ -810,7 +817,7 @@ function networkReadout(label) {
   return null;
 }
 
-export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn }) {
+export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn, onOpenAppControl }) {
   const [note, setNote] = useState(null); // result of an action that stays in the sheet
   // Rows that open an Android settings screen leave JARVIS — close first.
   const openSettings = (target) => {
@@ -916,7 +923,8 @@ export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn })
             leaves
             onClick={() => {
               onClose();
-              runAction({ type: "open_a11y_settings" });
+              if (onOpenAppControl) onOpenAppControl();
+              else runAction({ type: "open_a11y_settings" });
             }}
           />
           <ActionRow
@@ -975,14 +983,20 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onSetupProvider, onOpenTasks, onStopTask }) {
+const ChatMessage = memo(function ChatMessage({ m, pos = "start", runAction, onCopy, onSetupProvider, onOpenTasks, onStopTask }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   if (m.streaming && !m.text && !m.toolActivity?.length) return null;
   const user = m.role === "user";
   return (
-    <div className={`cv-msg cv-msg--${user ? "user" : "jarvis"}`}>
+    <div className={`cv-msg cv-msg--${user ? "user" : "jarvis"} cv-msg--${pos}`}>
       <span className="sp-sr">{user ? "You:" : "JARVIS:"}</span>
-      <div className="cv-bubble">
+      {!user && pos === "start" && (
+        <div className="cv-who" aria-hidden="true">
+          <span className="cv-orb" />
+          JARVIS
+        </div>
+      )}
+      <div className={`cv-bubble${m.streaming ? " cv-bubble--live" : ""}`}>
         {user ? (
           <>
             {m.image && <img className="cv-photo" src={m.image} alt="Attached photo" />}
@@ -1007,13 +1021,22 @@ const ChatMessage = memo(function ChatMessage({ m, runAction, onCopy, onSetupPro
           onClick={() => onCopy(m.text)}
           aria-label="Copy reply"
         >
-          <Icon name="copy" size={13} />
+          <Icon name="copy" size={14} />
           Copy
         </button>
       )}
     </div>
   );
 });
+
+// Where a message sits in a run from one speaker: the first of a run carries the
+// speaker label and extra space above; the rest tuck in under it.
+function chatPos(messages, i) {
+  const prev = messages[i - 1];
+  const m = messages[i];
+  const same = prev && prev.role === m.role && m.role !== "agents";
+  return same ? "cont" : "start";
+}
 
 // Relative "time ago" for the history list (ts is epoch seconds).
 function timeAgo(ts) {
@@ -1029,11 +1052,12 @@ function timeAgo(ts) {
   return `${Math.floor(d / 7)} wk ago`;
 }
 
-// Starters for an empty chat: one tap sends it.
+// Starters for an empty chat: one tap sends it. The first three run at once with no AI
+// model (directCommands.ts).
 const STARTERS = [
-  "What's on my agenda today?",
-  "What's the weather this week?",
-  "Play lofi on YouTube",
+  "Turn on the flashlight",
+  "Set a timer for 5 minutes",
+  "Open YouTube",
   "What can you do?",
 ];
 
@@ -1080,6 +1104,7 @@ export function ChatOverlay({
   status,
   messages = [],
   onSend,
+  onWarm,
   onStop,
   onUpload,
   runAction,
@@ -1152,10 +1177,42 @@ export function ChatOverlay({
     e.target.value = ""; // allow re-selecting the same file
   };
 
-  // Keep the newest message in view.
+  // The composer grows with what is typed, up to a few lines.
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    const el = inputRef.current;
+    if (!el?.style) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [draft, open, histOpen]);
+
+  // Follow the newest message — unless you scrolled up to read; then a "Latest" pill
+  // brings you back instead of yanking the page on every streamed token.
+  const stick = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el?.addEventListener) return;
+    const onScroll = () => {
+      const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      stick.current = near;
+      setAtBottom(near);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [open, histOpen]);
+  useEffect(() => {
+    stick.current = true;
+  }, [open, histOpen]);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    if (messages.at(-1)?.role === "user") stick.current = true;
+    if (stick.current) el.scrollTop = el.scrollHeight;
   }, [messages, status, open, histOpen]);
+  const jumpToLatest = () => {
+    const el = bodyRef.current;
+    if (el?.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  };
 
   // Mid-reply (thinking/working, speaking it, or a message still streaming): Stop
   // replaces Send. The brain drops a message sent mid-reply, so the draft stays put.
@@ -1254,7 +1311,7 @@ export function ChatOverlay({
           {conversations.length > 0 && (
             <button
               type="button"
-              className={`sp-btn sp-btn--quiet cv-clearall ${confirmClear ? "is-armed" : ""}`}
+              className={`sp-btn sp-btn--danger cv-clearall ${confirmClear ? "is-armed" : ""}`}
               onClick={clearAll}
               onBlur={() => setConfirmClear(false)}
             >
@@ -1310,19 +1367,20 @@ export function ChatOverlay({
           <div className="cv-compose">
             {onUpload && (
               <>
-                {/* The phone's brain only reads photos; the desktop backend takes documents too. */}
+                {/* The phone takes any file and sorts it after (useBrain sendUpload): Android
+                    reports .md and .csv as octet-stream, so a type filter would grey them out. */}
                 <input
                   ref={fileRef}
                   type="file"
-                  accept={IS_MOBILE ? "image/*" : "image/*,.pdf,.txt,.md,.csv,.json,.log"}
+                  accept={IS_MOBILE ? undefined : "image/*,.pdf,.txt,.md,.csv,.json,.log"}
                   onChange={pickFile}
                   hidden
                 />
                 <button
                   type="button"
                   className="cv-attach"
-                  aria-label={IS_MOBILE ? "Attach a photo" : "Attach an image or document"}
-                  title={IS_MOBILE ? "Attach a photo" : "Attach an image or document"}
+                  aria-label={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
+                  title={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
                   disabled={busy}
                   onClick={() => fileRef.current?.click()}
                 >
@@ -1330,16 +1388,23 @@ export function ChatOverlay({
                 </button>
               </>
             )}
-            <input
+            <textarea
               ref={inputRef}
+              rows={1}
               className="sp-input cv-input"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
+              onFocus={onWarm}
+              onKeyDown={(e) => {
+                // Enter sends; Shift+Enter (or a composing IME) keeps typing.
+                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent?.isComposing) return;
+                e.preventDefault?.();
+                send();
+              }}
               placeholder={
                 agentMode && activeAgent !== "auto"
                   ? `Message the ${agentById(activeAgent).name} agent`
-                  : "Message JARVIS (@ picks an agent)"
+                  : "Message JARVIS (@ for agents)"
               }
               aria-label="Message JARVIS"
             />
@@ -1378,14 +1443,21 @@ export function ChatOverlay({
       }
     >
       <div className="cv" aria-live="polite">
-        {messages.map((m) => (
-          <ChatMessage key={m.id} m={m} runAction={runAction} onCopy={copy} onOpenTasks={onOpenTasks} onStopTask={onStopTask}
+        {messages.map((m, i) => (
+          <ChatMessage key={m.id} m={m} pos={chatPos(messages, i)} runAction={runAction} onCopy={copy} onOpenTasks={onOpenTasks} onStopTask={onStopTask}
             onSetupProvider={providerRequired && m === messages.at(-1) && messages.some((item) => item.role === "user") ? onSetupProvider : undefined} />
         ))}
         {/* Until you've said something — the launch greeting alone used to hide these. */}
         {!messages.some((m) => m.role === "user") && (
           <div className="cv-empty">
-            {messages.length === 0 && <p className="cv-empty-title">Standing by, sir.</p>}
+            {messages.length === 0 && (
+              <>
+                <span className="cv-hero" aria-hidden="true">
+                  <span className="cv-orb cv-orb--hero" />
+                </span>
+                <p className="cv-empty-title">Standing by, sir.</p>
+              </>
+            )}
             <p className="sp-desc">
               Ask me anything — type below, tap the mic, or say “Hey Jarvis”.
             </p>
@@ -1400,14 +1472,26 @@ export function ChatOverlay({
           </div>
         )}
         {status === "thinking" && (
-          <div className="cv-msg cv-msg--jarvis">
+          <div
+            className={`cv-msg cv-msg--jarvis ${messages.at(-1)?.role === "jarvis" ? "cv-msg--cont" : "cv-msg--start"}`}
+          >
             <span className="sp-sr">JARVIS is thinking</span>
             <div className="cv-typing" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+              <span className="cv-orb cv-orb--live" />
+              <span className="cv-typing-label">Thinking</span>
+              <span className="cv-dots">
+                <i />
+                <i />
+                <i />
+              </span>
             </div>
           </div>
+        )}
+        {!atBottom && (
+          <button type="button" className="cv-jump" onClick={jumpToLatest}>
+            <Icon name="arrowDown" size={15} />
+            Latest
+          </button>
         )}
       </div>
     </Sheet>

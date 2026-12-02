@@ -1,7 +1,7 @@
 /* home.css — the home screen (HudApp.jsx, widgets.jsx, Orb.jsx). A calm, neutral dark
    surface; the user's accent (--ac / --ac2) is kept for JARVIS itself, live values and
    active states. From Customize: --h-r (corners), --glow (0–1), the background (grid /
-   solid / aurora / minimal / image) and density (normal / compact); the HUD card style
+   solid / aurora / minimal / 3d / image) and density (normal / compact); the HUD card style
    and font are ironman.css. The panels that open on top are hud.css. */
 
 .app-shell {
@@ -60,6 +60,9 @@
   background: radial-gradient(38% 44% at 50% 42%, color-mix(in oklab, var(--ac) calc(var(--glow) * 25%), transparent), transparent 72%);
 }
 .home--bg-grid .home-bg::before { opacity: 1; }
+/* 3D: a WebGL canvas (Depth.jsx) under the glow */
+.home-bg-3d { position: absolute; inset: 0; }
+.home-bg-3d-gl { display: block; width: 100%; height: 100%; }
 .home--bg-minimal .home-bg::after { display: none; }
 .home--bg-aurora .home-bg::after {
   inset: -10%;
@@ -257,6 +260,9 @@
   transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .orb:hover .orb-ball { transform: scale(1.035); }
+/* WebGL draws the ball (Orb.jsx); the CSS blobs are its fallback */
+.orb-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.orb-ball--gl .orb-swirl, .orb-ball--gl .orb-shine { display: none; }
 .orb:focus-visible .orb-ball { box-shadow: 0 0 0 3px var(--h-bg), 0 0 0 5px var(--ac); }
 .orb-swirl { position: absolute; inset: 0; animation: orb-spin var(--spin) linear infinite; }
 .orb-blob { position: absolute; border-radius: 50%; mix-blend-mode: screen; filter: blur(calc(var(--orb) * 0.13)); }
@@ -488,9 +494,9 @@
 }
 
 /* ═════════ Phone ═════════
-   One scrolling column (the ≤640px rules above), the header's menus moved to a
-   bottom bar around the mic, and no hover: anything that waited for a pointer
-   shows at all times. */
+   The home itself and its bar are phone-home.css (PhoneHome.jsx). Here: the grid's
+   rows (top bar, the scrolling column, the bar) and no hover: anything that waited
+   for a pointer shows at all times. */
 /* minmax(0, …): one long unbreakable line (the Iron Man tagline) can't widen the screen */
 .home--phone { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 .home--phone .im-tag { white-space: normal; letter-spacing: 0.3em; line-height: 1.8; }
@@ -508,61 +514,6 @@
 .home--phone .hero-starter { height: 34px; }
 .home--phone .ask input { font-size: 16px; } /* under 16px Android zooms the page on focus */
 
-.home-tabs {
-  position: relative; z-index: 3;
-  display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: end;
-  padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--h-line);
-  background: rgba(10, 12, 16, 0.84);
-  backdrop-filter: blur(14px);
-}
-.home-tab {
-  position: relative; min-width: 0; min-height: 54px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  border: none; border-radius: var(--h-r-s); background: none; cursor: pointer;
-  color: var(--h-t2); font-family: var(--body); font-size: 11px; font-weight: 500;
-  -webkit-tap-highlight-color: transparent;
-}
-.home-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-tab svg { color: var(--h-t3); }
-.home-tab:active, .home-tab.is-on { color: var(--h-t1); background: rgba(255, 255, 255, 0.06); }
-.home-tab.is-on svg { color: var(--ac); }
-.home-tab:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
-.home-tab-badge {
-  position: absolute; top: 8px; right: calc(50% - 15px); width: 8px; height: 8px; border-radius: 50%;
-  background: var(--ac); box-shadow: 0 0 8px var(--ac);
-}
-.home-tab-mic {
-  justify-self: center; align-self: center; width: 58px; height: 58px; margin-top: -26px;
-  display: grid; place-items: center; padding: 0; border: none; border-radius: 50%; cursor: pointer;
-  background: var(--ac); color: #031016;
-  box-shadow: 0 0 0 5px var(--h-bg), 0 10px 26px -8px color-mix(in oklab, var(--ac) min(100%, calc(var(--glow) * 140%)), transparent);
-  transition: background 0.15s, color 0.15s, transform 0.1s;
-  -webkit-tap-highlight-color: transparent;
-}
-.home-tab-mic:active { transform: scale(0.95); }
-.home-tab-mic:focus-visible { outline: 2px solid var(--h-t1); outline-offset: 3px; }
-.home-tab-mic--listening { animation: tab-mic 1.3s ease-in-out infinite; }
-.home-tab-mic--thinking, .home-tab-mic--working, .home-tab-mic--speaking {
-  background: var(--h-card); color: var(--ac);
-  box-shadow: 0 0 0 5px var(--h-bg), inset 0 0 0 1.5px var(--ac);
-}
-@keyframes tab-mic {
-  0%, 100% { box-shadow: 0 0 0 5px var(--h-bg), 0 0 0 5px color-mix(in oklab, var(--ac) 0%, transparent); }
-  50% { box-shadow: 0 0 0 5px var(--h-bg), 0 0 0 13px color-mix(in oklab, var(--ac) 28%, transparent); }
-}
-.home--cards-hud .home-tabs {
-  background: linear-gradient(0deg, color-mix(in oklab, var(--ac) 7%, rgba(2, 7, 11, 0.85)), rgba(2, 7, 11, 0.6));
-  border-top-color: var(--h-line-2);
-  box-shadow: 0 -1px 18px -6px var(--im-glow);
-}
-.home--cards-hud .home-tab.is-on { background: color-mix(in oklab, var(--ac) 14%, transparent); color: var(--ac); }
-.home--cards-hud .home-tab-mic { box-shadow: 0 0 0 5px var(--h-bg), 0 0 22px var(--im-glow); }
-.home--font-hud .home-tab span { font-family: var(--disp); font-size: 8.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
-@media (max-width: 390px) {
-  .home-tabs { grid-template-columns: 1fr 1fr 64px 1fr minmax(80px, 1.25fr); }
-  .home--font-hud .home-tab span { letter-spacing: 0.03em; }
-}
 
 /* No hover on a touch screen: the agenda's edit and remove buttons always show. */
 @media (hover: none) {
@@ -665,5 +616,3 @@
   .home .home-nav::-webkit-scrollbar { display: none; }
 }
 
-.cv-provider-setup { margin-top: 10px; }
-.cv-provider-setup p { color: var(--text-sec); font-size: 12px; line-height: 1.5; }

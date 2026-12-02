@@ -52,12 +52,13 @@ jobs:
           java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, wasm32-unknown-unknown
 
       - name: Install packages
         run: npm ci
       - name: Typecheck, lint, tests
         run: |
+          cargo test --manifest-path core/Cargo.toml
           npm run typecheck
           npm run lint
           npm test

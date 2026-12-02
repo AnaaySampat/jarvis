@@ -475,3 +475,29 @@
   --orb: 128px;
   cursor: default;
 }
+
+/* "Explore without an AI key": a quiet secondary action under the two real choices. */
+.ob-choices + .ob-choice {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-style: dashed;
+  background: none;
+  color: var(--accent-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+.ob-choices + .ob-choice:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.ob-choices + .ob-choice + .ob-lede {
+  margin-top: 4px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-choice {
+    transition: none;
+  }
+}

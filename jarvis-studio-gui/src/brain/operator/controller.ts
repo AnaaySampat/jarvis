@@ -26,6 +26,8 @@ export interface PhonePolicyRequest {
   action: string;
   target: string;
   reason: string;
+  /** A message's exact words, shown in full on the prompt (send_message only). */
+  text?: string;
   /** Screen-derived text is explicitly untrusted and never grants capabilities. */
   untrustedScreenText: string;
 }

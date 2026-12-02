@@ -7,6 +7,7 @@ import {
   DEVICE_ACTIONS,
   FROM_PC_TOOLS,
   groupsFor,
+  recentToolGroups,
   LOAD_TOOLS,
   requestedGroups,
   TOOL_GROUPS,
@@ -248,6 +249,25 @@ describe("tool groups", () => {
   it("reads groups from a list or a comma string", () => {
     expect(requestedGroups({ groups: "files, hud" })).toEqual(["files", "hud"]);
     expect(requestedGroups({ groups: ["places", "bogus"] })).toEqual(["places"]);
+  });
+});
+
+describe("recentToolGroups", () => {
+  it("reads the last two answers' saved calls, so a follow-up after a restart keeps its tools", () => {
+    const answer = (...names: string[]) => ({
+      role: "assistant" as const,
+      content: "done",
+      trace: names.map((name) => ({ name, args: {}, ok: true, summary: "ok" })),
+    });
+    const history = [
+      answer("set_alarm"),
+      { role: "user" as const, content: "make me a tip calculator" },
+      answer("make_artifact"),
+      { role: "user" as const, content: "thanks" },
+      answer(),
+    ];
+    expect(recentToolGroups(history)).toEqual(["create"]);
+    expect(recentToolGroups([...history, answer(), answer()])).toEqual([]);
   });
 });
 

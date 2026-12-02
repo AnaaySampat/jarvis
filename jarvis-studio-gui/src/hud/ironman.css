@@ -29,6 +29,7 @@
   background-size: 44px 44px;
 }
 .home--cards-hud.home--bg-minimal .home-bg::before,
+.home--cards-hud.home--bg-3d .home-bg::before,
 .home--cards-hud.home--bg-solid .home-bg::before { opacity: 0.35; }
 .home--cards-hud .home-bg::after {
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);

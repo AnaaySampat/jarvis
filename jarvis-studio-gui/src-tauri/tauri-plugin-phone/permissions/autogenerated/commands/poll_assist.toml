@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-poll-assist"
+description = "Enables the poll_assist command without any pre-configured scope."
+commands.allow = ["poll_assist"]
+
+[[permission]]
+identifier = "deny-poll-assist"
+description = "Denies the poll_assist command without any pre-configured scope."
+commands.deny = ["poll_assist"]

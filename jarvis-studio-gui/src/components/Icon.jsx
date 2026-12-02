@@ -41,6 +41,7 @@ const P = {
   shield: "M12 3l8 3v6c0 4.4-3.3 8.2-8 9-4.7-.8-8-4.6-8-9V6l8-3Z M12 8.5v4 M12 15.5h.01",
   close: "M6 6l12 12M18 6 6 18",
   more: "M12 5h.01M12 12h.01M12 19h.01",
+  menu: "M4 6h16M4 12h16M4 18h16",
   check: "M5 12.5l4.5 4.5L19 7",
   cloud: "M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18Z",
   // ── weather (the phone's Weather card; the brain's WMO table still hands out emoji) ──
@@ -93,6 +94,8 @@ const P = {
     "M20 11.5l-8 8a5 5 0 0 1-7.1-7.1l8.4-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9.5 2.5-4.6-4.6",
   copy: "M9 9h11v11H9zM5.5 15H4V4h11v1.5",
+  share:
+    "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
   edit: "M4 20h4L19.5 8.5l-4-4L4 16v4Zm9.5-13.5 4 4",
   chevDown: "M6 9l6 6 6-6",
   chevUp: "M6 15l6-6 6 6",

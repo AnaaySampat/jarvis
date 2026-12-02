@@ -10,7 +10,7 @@ const GUIDE = [
   { label: "Chat", icon: "chat", detail: "Open your conversations, revisit replies or start a new chat." },
   { label: "Memory", icon: "memory", detail: "Review what JARVIS remembers. Add or remove saved facts here." },
   { label: "Skills", icon: "skills", detail: "Choose a specialist or open activities like reading and step-by-step guides." },
-  { label: "Capabilities", icon: "caps", detail: "See what JARVIS can do and try an example request." },
+  { label: "Ideas", icon: "caps", detail: "See what you can ask and try an example request." },
   { label: "Shortcuts", icon: "layout", detail: "Your top bar is yours. Next, pick the controls you want within reach." },
 ];
 

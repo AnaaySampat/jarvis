@@ -105,3 +105,105 @@ describe("workflow recovery evaluations", () => {
     expect(restored.results).toEqual([]);
   });
 });
+
+describe("journal storage", () => {
+  const KEY = "jarvis.android.workflows.v1";
+  const stored = (kv: KV) => JSON.parse(kv.get(KEY)!) as Array<{ id: string; objective: string }>;
+
+  it("writes exactly what serialising every record would, while re-serialising only the saved run", () => {
+    const kv = storage();
+    const journal = new WorkflowJournal(kv);
+    const first = journal.begin("First");
+    const second = journal.begin("Second");
+    first.plan.push("get_weather");
+    journal.save(first);
+    // The saved run moves to the end, as it always has.
+    expect(stored(kv).map((r) => r.objective)).toEqual(["Second", "First"]);
+    // Byte for byte what the whole-array JSON.stringify wrote: phones keep reading old journals.
+    expect(kv.get(KEY)).toBe(JSON.stringify(stored(kv)));
+    second.state = "succeeded";
+    journal.save(second);
+    expect(kv.get(KEY)).toBe(JSON.stringify(stored(kv)));
+    expect(stored(kv).map((r) => r.objective)).toEqual(["First", "Second"]);
+  });
+
+  it("picks up a journal written elsewhere instead of overwriting it with a stale copy", () => {
+    const kv = storage();
+    const mine = new WorkflowJournal(kv);
+    const run = mine.begin("Mine");
+    // Another journal on the same storage (the Tasks sheet, STOP) saves in between.
+    const other = new WorkflowJournal(kv);
+    other.begin("Theirs");
+    // And something rewrites the key outright.
+    const outside = JSON.parse(kv.get(KEY)!);
+    outside[1].objective = "Theirs, edited";
+    kv.set(KEY, JSON.stringify(outside));
+    mine.save(run);
+    expect(stored(kv).map((r) => r.objective)).toEqual(["Theirs, edited", "Mine"]);
+    expect(mine.list().map((r) => r.objective)).toEqual(["Theirs, edited", "Mine"]);
+  });
+
+  it("still prunes successful runs older than 30 days and keeps old suspended work", () => {
+    const kv = storage();
+    const day = 86400000;
+    const old = (id: string, state: string) => ({
+      version: 1, id, objective: id, state, updated: Date.now() - 31 * day, plan: [], results: [], pending: null,
+    });
+    kv.set(KEY, JSON.stringify([old("done long ago", "succeeded"), old("stopped long ago", "suspended")]));
+    const journal = new WorkflowJournal(kv);
+    journal.begin("Today");
+    expect(stored(kv).map((r) => r.objective)).toEqual(["stopped long ago", "Today"]);
+    // A second save, from the cached entries, prunes the same way.
+    journal.begin("Later today");
+    expect(stored(kv).map((r) => r.objective)).toEqual(["stopped long ago", "Today", "Later today"]);
+  });
+
+  it("a malformed run is stored as before, and the next read still refuses the journal", () => {
+    const kv = storage();
+    const journal = new WorkflowJournal(kv);
+    const run = journal.begin("Bad key");
+    run.operations = [{ id: "x", key: "not-a-hash", tool: "set_timer" }];
+    journal.save(run);
+    expect(() => journal.list()).toThrow(/invalid/);
+    expect(() => journal.begin("Next")).toThrow(/invalid/);
+  });
+
+  it("refuses to record a checkpoint that cannot be written, leaving storage as it was", () => {
+    const kv = storage();
+    const journal = new WorkflowJournal(kv);
+    const run = journal.begin("Send one message");
+    const before = kv.get(KEY);
+    const set = kv.set;
+    kv.set = () => {
+      throw new Error("disk full");
+    };
+    run.plan.push("send_message");
+    expect(() => journal.save(run)).toThrow(/checkpoint/);
+    kv.set = set;
+    expect(kv.get(KEY)).toBe(before);
+    expect(journal.list()[0].plan).toEqual([]);
+  });
+
+  it("begins a run with its tool authority in one write", () => {
+    const kv = storage();
+    let writes = 0;
+    const set = kv.set;
+    kv.set = (k, v) => {
+      writes++;
+      set(k, v);
+    };
+    const run = new WorkflowJournal(kv).begin("Set a timer", { onlyTools: ["set_timer"], informationOnly: false });
+    expect(writes).toBe(1);
+    expect(new WorkflowJournal(kv).list()[0]).toMatchObject({ id: run.id, scope: { onlyTools: ["set_timer"] } });
+  });
+
+  it("hands every caller its own copy, so changing one without saving changes nothing", () => {
+    const kv = storage();
+    const journal = new WorkflowJournal(kv);
+    journal.begin("Original");
+    journal.list()[0].objective = "Changed but never saved";
+    expect(journal.list()[0].objective).toBe("Original");
+    journal.begin("Another");
+    expect(stored(kv)[0].objective).toBe("Original");
+  });
+});

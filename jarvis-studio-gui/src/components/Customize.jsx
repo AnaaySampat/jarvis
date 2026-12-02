@@ -11,7 +11,7 @@ import TopBarEditor from "./TopBarEditor";
 import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
 import { IS_MOBILE } from "../hooks/useAssistant";
-import { DEFAULT_LOOK, moveInColumn, THEMES } from "../brain/mobile/screenConfig";
+import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
 
 const SWATCHES = [
   "cyan",
@@ -92,6 +92,7 @@ const BACKGROUNDS = [
   { id: "solid", label: "Glow" },
   { id: "aurora", label: "Aurora" },
   { id: "minimal", label: "Minimal" },
+  { id: "3d", label: "3D" },
 ];
 const DENSITIES = [
   ["normal", "Comfortable"],
@@ -193,7 +194,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
   const themeFile = useRef(null);
   const panels = s.panels || {};
   const accent = (s.accent || "#00e5ff").toLowerCase();
-  const background = s.background || "grid";
+  const background = s.background || DEFAULT_LOOK.background;
   const saved = s.presets || [];
   const column = [
     ...(s.order?.left ?? ["system", "power", "agenda"]),
@@ -482,7 +483,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
           </p>
           <div className="cz-railcol">
             {column.map((key, i) => {
-              const visible = panels[key] !== false;
+              const visible = panelShown(panels, key);
               const name = PANEL_LABELS[key] || key;
               const move = (delta) => onPatch({ order: moveInColumn(s.order, key, delta) });
               return (

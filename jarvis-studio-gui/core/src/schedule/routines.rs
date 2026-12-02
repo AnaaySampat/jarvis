@@ -1,0 +1,1108 @@
+//! Named routines: day specs, which are due, the native alarm list, name matching,
+//! and the merge of routine changes with the PC. Port of the pure parts of
+//! `src/brain/schedule/routines.ts`.
+//!
+//! A routine is only saved text. Running it hands that text to an ordinary brain turn,
+//! so every step still goes through the tool dispatcher (ARCHITECTURE §3) — nothing here
+//! executes anything. Storage, the 30 s tick, the native alarm calls and the tombstone
+//! store stay in TypeScript; the lists and maps they hold are passed in and the new
+//! ones returned.
+
+use super::agenda::normalise_time;
+use super::{
+    clamp_trimmed, js_number, js_number_of, js_string_of, lenient_number, lenient_string,
+    lenient_text, truthy,
+};
+use crate::bridge::{run, CoreError};
+use crate::js;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+const DAYS: [&str; 7] = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+];
+/// Short names in the order the PC's sync uses (Monday first).
+const WEEK: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/// Monday-first `getDay()` order, for listing days.
+const MONDAY_FIRST: [u8; 7] = [1, 2, 3, 4, 5, 6, 0];
+/// How long a tombstone is kept (ms).
+const TOMBSTONE_TTL_MS: f64 = 90.0 * 86_400_000.0;
+
+pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreError>> {
+    let a = args.clone();
+    Some(match name {
+        "parse_days" => run(a, |(spec,): (String,)| parse_days(&spec)),
+        "routine_alarms" => run(a, |(list,): (Vec<Routine>,)| routine_alarms(&list)),
+        "home_routines" => run(a, |(list,): (Vec<Routine>,)| home_routines(&list)),
+        "routine_when" => run(a, |(r,): (When,)| routine_when(&r)),
+        "resolve_routine" => run(a, |(names, query): (Vec<String>, String)| {
+            resolve(&names, &query)
+        }),
+        "add_routine" => run(a, |(list, input, now): (Vec<Routine>, AddInput, f64)| {
+            add_routine(list, &input, now)
+        }),
+        "edit_slot" => run(
+            a,
+            |(names, name, was): (Vec<String>, String, Option<String>)| {
+                edit_slot(&names, &name, was.as_deref())
+            },
+        ),
+        "finish_edit" => run(a, |(list, at, routine): (Vec<Routine>, usize, Routine)| {
+            finish_edit(list, at, routine)
+        }),
+        "describe_routines" => run(a, |(list,): (Vec<Routine>,)| describe_routines(&list)),
+        "routines_prompt_hint" => run(a, |(names,): (Vec<String>,)| routines_prompt_hint(&names)),
+        "routine_turn" => run(a, |(name, prompt): (String, String)| {
+            routine_turn(&name, &prompt)
+        }),
+        "due_routines" => run(
+            a,
+            |(list, today, mins, day, catch_up): (Vec<Routine>, String, f64, u8, f64)| {
+                due_routines(&list, &today, mins, day, catch_up)
+            },
+        ),
+        "routine_key" => run(a, |(name,): (String,)| routine_key(&name)),
+        "routine_changes" => run(
+            a,
+            |(list, gone, since, starters): (Vec<Routine>, Tombstones, f64, Vec<Routine>)| {
+                routine_changes(&list, &gone, since, &starters)
+            },
+        ),
+        "apply_routine_changes" => run(
+            a,
+            |(list, gone, entries, starters): (
+                Vec<Routine>,
+                Tombstones,
+                Vec<Value>,
+                Vec<Routine>,
+            )| { apply_routine_changes(list, gone, &entries, &starters) },
+        ),
+        "mark_gone" => run(
+            a,
+            |(gone, keys, at, now): (Tombstones, Vec<String>, f64, f64)| {
+                mark_gone(gone, &keys, at, now)
+            },
+        ),
+        "with_starters" => run(a, |(list, starters): (Vec<Routine>, Vec<Routine>)| {
+            with_starters(list, &starters)
+        }),
+        "timed_note" => run(
+            a,
+            |(time, reply, catch_up): (Option<String>, Option<Reply>, f64)| {
+                timed_note(time.as_deref(), reply.as_ref(), catch_up)
+            },
+        ),
+        _ => return None,
+    })
+}
+
+/// A saved routine. Extra stored fields ride along in `extra` so saving never drops
+/// what a newer build wrote.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Routine {
+    pub name: String,
+    /// The steps, in plain English — becomes the user turn when the routine runs.
+    #[serde(default, deserialize_with = "lenient_text")]
+    pub prompt: String,
+    /// `HH:MM`, or absent for a routine that only runs when asked.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_string"
+    )]
+    pub time: Option<String>,
+    /// "daily" | "weekdays" | "weekends" | "mon,wed,fri".
+    #[serde(default, deserialize_with = "lenient_text")]
+    pub days: String,
+    /// Local date (`YYYY-MM-DD`) it last ran, so it fires once a day.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_string"
+    )]
+    pub last_run: Option<String>,
+    /// "home": runs when the phone gets home instead of at a time.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_string"
+    )]
+    pub trigger: Option<String>,
+    /// When it was last saved (ms) — the newest edit wins a sync.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_number"
+    )]
+    pub updated_at: Option<f64>,
+    /// The device whose clock fires it when timed ("phone" | "pc"); absent = this phone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_string"
+    )]
+    pub origin: Option<String>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Routine {
+    fn is_pc(&self) -> bool {
+        self.origin.as_deref() == Some("pc")
+    }
+    /// The time, when there is one (an empty string counts as none).
+    fn timed(&self) -> Option<&str> {
+        self.time.as_deref().filter(|t| !t.is_empty())
+    }
+}
+
+/// Tombstones as `[key, removed-at ms]` pairs, in the order the store holds them.
+pub type Tombstones = Vec<(String, f64)>;
+
+/// `getDay()` indexes (0 = Sunday, ascending) a day spec covers, or `None` when the
+/// spec isn't understood. The form reads a saved spec back into its day picker with it.
+pub fn parse_days(spec: &str) -> Option<Vec<u8>> {
+    let s = js::trim(spec).to_lowercase();
+    match s.as_str() {
+        "" | "daily" | "everyday" | "every day" => return Some((0..7).collect()),
+        "weekdays" => return Some(vec![1, 2, 3, 4, 5]),
+        "weekends" => return Some(vec![0, 6]),
+        _ => {}
+    }
+    let mut out: Vec<u8> = Vec::new();
+    for part in s
+        .split(|c: char| c == ',' || js::is_js_space(c))
+        .filter(|p| !p.is_empty())
+    {
+        let idx = DAYS
+            .iter()
+            .position(|d| js::utf16_len(part) >= 3 && d.starts_with(part))?;
+        out.push(u8::try_from(idx).ok()?);
+    }
+    out.sort_unstable();
+    out.dedup();
+    (!out.is_empty()).then_some(out)
+}
+
+fn covers(days: &str, day: u8) -> bool {
+    parse_days(days).is_some_and(|set| set.contains(&day))
+}
+
+/// A timed routine in the shape `RoutineAlarms.kt` takes.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Alarm {
+    pub name: String,
+    pub hour: f64,
+    pub minute: f64,
+    pub days: Vec<u8>,
+    pub last_run: String,
+}
+
+/// The timed routines for the native alarm scheduler. The PC's are left out: its clock
+/// fires them.
+pub fn routine_alarms(list: &[Routine]) -> Vec<Alarm> {
+    list.iter()
+        .filter(|r| !r.is_pc())
+        .filter_map(|r| {
+            let time = r.timed()?;
+            let days = parse_days(&r.days)?;
+            Some(Alarm {
+                name: r.name.clone(),
+                hour: js_number(&js::utf16_slice(time, 0, 2)),
+                minute: js_number(&js::utf16_slice(time, 3, usize::MAX)),
+                days,
+                last_run: r.last_run.clone().unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
+/// A "when I get home" routine as `ArrivalWatcher.kt` takes it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeRoutine {
+    pub name: String,
+    pub last_run: String,
+}
+
+/// The "when I get home" routines this phone watches for (not the PC's), with the day
+/// each last ran, so a second arrival that day doesn't post a notification that does
+/// nothing when tapped.
+pub fn home_routines(list: &[Routine]) -> Vec<HomeRoutine> {
+    list.iter()
+        .filter(|r| r.trigger.as_deref() == Some("home") && !r.is_pc())
+        .map(|r| HomeRoutine {
+            name: r.name.clone(),
+            last_run: r.last_run.clone().unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// The fields [`routine_when`] reads.
+#[derive(Debug, Deserialize)]
+pub struct When {
+    #[serde(default, deserialize_with = "lenient_string")]
+    time: Option<String>,
+    #[serde(default, deserialize_with = "lenient_text")]
+    days: String,
+    #[serde(default, deserialize_with = "lenient_string")]
+    origin: Option<String>,
+    #[serde(default, deserialize_with = "lenient_string")]
+    trigger: Option<String>,
+}
+
+/// When a routine runs, in words for the screen: "When you ask", "Every day at 08:00",
+/// "Mon, Wed, Fri at 18:30". Reads days with the same parser that schedules them.
+pub fn routine_when(r: &When) -> String {
+    if r.trigger.as_deref() == Some("home") {
+        return "When you get home".to_owned();
+    }
+    let Some(time) = r.time.as_deref().filter(|t| !t.is_empty()) else {
+        return "When you ask".to_owned();
+    };
+    let spec = if r.days.is_empty() { "daily" } else { &r.days };
+    let s = js::trim(spec).to_lowercase();
+    let set = parse_days(&s);
+    let days = match set {
+        None => "Every day".to_owned(),
+        Some(ref set) if set.len() == 7 => "Every day".to_owned(),
+        Some(_) if s == "weekdays" => "Weekdays".to_owned(),
+        Some(_) if s == "weekends" => "Weekends".to_owned(),
+        Some(set) => MONDAY_FIRST
+            .iter()
+            .filter(|i| set.contains(i))
+            .filter_map(|i| DAYS.get(usize::from(*i)))
+            .map(|d| capitalised_short(d))
+            .collect::<Vec<_>>()
+            .join(", "),
+    };
+    let on_pc = if r.origin.as_deref() == Some("pc") {
+        " (on your PC)"
+    } else {
+        ""
+    };
+    format!("{days} at {time}{on_pc}")
+}
+
+/// "monday" → "Mon".
+fn capitalised_short(day: &str) -> String {
+    let mut chars = day.chars();
+    let first: String = chars
+        .next()
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_default();
+    format!("{first}{}", chars.take(2).collect::<String>())
+}
+
+/// A name lookup's answer: the index of the one routine it names, or why not.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Resolved {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hit: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Exact name wins; otherwise a substring is only accepted when it names one routine.
+pub fn resolve(names: &[String], query: &str) -> Resolved {
+    let err = |e: String| Resolved {
+        hit: None,
+        error: Some(e),
+    };
+    let q = js::trim(query).to_lowercase();
+    if q.is_empty() {
+        return err("Which routine, sir?".to_owned());
+    }
+    let lower: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
+    let exact: Vec<usize> = (0..names.len())
+        .filter(|i| lower.get(*i).is_some_and(|n| *n == q))
+        .collect();
+    let hits = if exact.is_empty() {
+        (0..names.len())
+            .filter(|i| lower.get(*i).is_some_and(|n| n.contains(&q)))
+            .collect()
+    } else {
+        exact
+    };
+    match hits.as_slice() {
+        [] => err(format!("I don't have a routine matching “{query}”.")),
+        [one] => Resolved {
+            hit: Some(*one),
+            error: None,
+        },
+        many => {
+            let quoted: Vec<String> = many
+                .iter()
+                .filter_map(|i| names.get(*i))
+                .map(|n| format!("“{n}”"))
+                .collect();
+            err(format!(
+                "“{query}” matches {} routines ({}). Tell me the exact name.",
+                many.len(),
+                quoted.join(", ")
+            ))
+        }
+    }
+}
+
+/// What the user (or the model) asked to save.
+#[derive(Debug, Deserialize)]
+pub struct AddInput {
+    pub name: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub time: Option<String>,
+    #[serde(default)]
+    pub days: Option<String>,
+    /// "home" (or a time like "when I get home") = run on getting home.
+    #[serde(default)]
+    pub trigger: Option<String>,
+}
+
+/// The result of [`add_routine`].
+#[derive(Debug, Serialize)]
+pub struct Added {
+    pub ok: bool,
+    pub summary: String,
+    /// The routine as it should now be stored (only when `ok`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routine: Option<Routine>,
+    /// The whole list with it saved, replacing any routine of the same name (only when `ok`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list: Option<Vec<Routine>>,
+}
+
+fn refused(summary: String) -> Added {
+    Added {
+        ok: false,
+        summary,
+        routine: None,
+        list: None,
+    }
+}
+
+/// Validate and build a routine, replacing a same-named one in `before`. Bad input is
+/// refused with what to say; nothing is saved here.
+pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added {
+    let name = clamp_trimmed(&input.name, 60);
+    let prompt = clamp_trimmed(&input.prompt, 600);
+    if name.is_empty() {
+        return refused("What should I call this routine?".to_owned());
+    }
+    if prompt.is_empty() {
+        return refused("What should the routine do?".to_owned());
+    }
+    let days = js::trim(input.days.as_deref().unwrap_or("")).to_lowercase();
+    let days = if days.is_empty() {
+        "daily".to_owned()
+    } else {
+        days
+    };
+    if parse_days(&days).is_none() {
+        return refused(format!(
+            "I didn't understand “{days}” — use daily, weekdays, weekends, or e.g. mon,wed,fri."
+        ));
+    }
+    let raw_time = input.time.as_deref().unwrap_or("");
+    let home =
+        input.trigger.as_deref() == Some("home") || js::test(r"\b(home|arriv)", "i", raw_time);
+    let mut time: Option<String> = None;
+    if !js::trim(raw_time).is_empty() && !home {
+        let t = normalise_time(raw_time);
+        if !js::test(r"^\d{2}:\d{2}$", "", &t) {
+            return refused(format!("I couldn't read “{raw_time}” as a time of day."));
+        }
+        time = Some(t);
+    }
+    let key = name.to_lowercase();
+    let mut list = before;
+    let prev = list
+        .iter()
+        .position(|r| r.name.to_lowercase() == key)
+        .map(|i| list.remove(i));
+    let origin = if home {
+        "phone".to_owned()
+    } else {
+        // Only the phone knows it got home; otherwise an edit keeps the old owner.
+        prev.and_then(|p| p.origin)
+            .unwrap_or_else(|| "phone".to_owned())
+    };
+    let routine = Routine {
+        name: name.clone(),
+        prompt,
+        time: time.clone(),
+        days: days.clone(),
+        last_run: None,
+        trigger: home.then(|| "home".to_owned()),
+        updated_at: Some(now_ms),
+        origin: Some(origin),
+        extra: Map::new(),
+    };
+    list.push(routine.clone());
+    let summary = if home {
+        format!("Saved “{name}” for when you get home: when the phone joins your home Wi-Fi I'll post a notification, and tapping it runs it. I learn which Wi-Fi is home when your TV or PC answers on it. Say “run {name}” to run it any time.")
+    } else if let Some(t) = time {
+        format!("Saved “{name}” for {t} ({days}). Say “run {name}” to run it any time.")
+    } else {
+        format!("Saved “{name}”. Say “run {name}” to run it.")
+    };
+    Added {
+        ok: true,
+        summary,
+        routine: Some(routine),
+        list: Some(list),
+    }
+}
+
+/// Where an on-screen save lands.
+#[derive(Debug, Serialize)]
+pub struct Slot {
+    /// Index of the routine being edited (`was`), if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<usize>,
+    /// Another routine already has the typed name; the message to show.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duplicate: Option<String>,
+}
+
+fn name_key(s: &str) -> String {
+    clamp_trimmed(s, 60).to_lowercase()
+}
+
+/// The on-screen form's save, before saving. Unlike a spoken "make a routine…" it won't
+/// overwrite a DIFFERENT routine that already has the typed name. `was` is the old name
+/// of the routine being edited.
+pub fn edit_slot(names: &[String], name: &str, was: Option<&str>) -> Slot {
+    let at = was.and_then(|w| names.iter().position(|n| name_key(n) == name_key(w)));
+    let wanted = name_key(name);
+    let clash = names
+        .iter()
+        .enumerate()
+        .any(|(i, n)| Some(i) != at && name_key(n) == wanted);
+    Slot {
+        at,
+        duplicate: clash.then(|| {
+            format!(
+                "You already have a routine called “{}”. Edit that one, or pick another name.",
+                js::trim(name)
+            )
+        }),
+    }
+}
+
+/// The result of [`finish_edit`].
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Edited {
+    pub routine: Routine,
+    pub list: Vec<Routine>,
+    /// The old name's key, when the edit renamed the routine and it must be tombstoned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gone_key: Option<String>,
+}
+
+/// An edit keeps the routine's place in the list and today's run, so changing the steps
+/// of a routine that already ran doesn't run it again, and one re-timed later today
+/// waits for tomorrow. `list` is the list from BEFORE the add, so this also drops the
+/// old name; `at` is the edited routine's index in it.
+pub fn finish_edit(mut list: Vec<Routine>, at: usize, mut routine: Routine) -> Edited {
+    let Some(old) = list.get(at) else {
+        return Edited {
+            routine,
+            list,
+            gone_key: None,
+        };
+    };
+    if old.last_run.as_deref().is_some_and(|d| !d.is_empty()) {
+        routine.last_run.clone_from(&old.last_run);
+    }
+    routine.origin = Some(old.origin.clone().unwrap_or_else(|| "phone".to_owned()));
+    let gone_key = (name_key(&old.name) != name_key(&routine.name)).then(|| routine_key(&old.name));
+    if let Some(slot) = list.get_mut(at) {
+        *slot = routine.clone();
+    }
+    Edited {
+        routine,
+        list,
+        gone_key,
+    }
+}
+
+/// The spoken list of routines.
+pub fn describe_routines(list: &[Routine]) -> String {
+    if list.is_empty() {
+        return "You haven't saved any routines yet.".to_owned();
+    }
+    let lines: Vec<String> = list
+        .iter()
+        .map(|r| match r.timed() {
+            Some(t) => format!("{} ({t}, {})", r.name, r.days),
+            None => r.name.clone(),
+        })
+        .collect();
+    format!("Your routines: {}.", lines.join("; "))
+}
+
+/// Lets "movie night" on its own run the routine — without the names in the prompt the
+/// model can't tell a routine from an ordinary request. Names are the user's own text.
+pub fn routines_prompt_hint(names: &[String]) -> String {
+    if names.is_empty() {
+        return String::new();
+    }
+    let quoted: Vec<String> = names.iter().map(|n| format!("“{n}”")).collect();
+    format!(
+        "SAVED ROUTINES\nThe user's routines: {}. When the user says a routine's name on its own or asks to run one, call manage_routine with action 'run' and that name.",
+        quoted.join(", ")
+    )
+}
+
+/// The turn a run hands the brain.
+pub fn routine_turn(name: &str, prompt: &str) -> String {
+    format!("Run my routine “{name}”. Do these now with your tools, in order, and tell me what actually happened: {prompt}")
+}
+
+/// Indexes of the timed routines whose moment has come (within `catch_up_min` after it)
+/// and that haven't run today. `today` is the local date, `minutes` minutes since local
+/// midnight, `day` the local `getDay()`.
+pub fn due_routines(
+    list: &[Routine],
+    today: &str,
+    minutes: f64,
+    day: u8,
+    catch_up_min: f64,
+) -> Vec<usize> {
+    list.iter()
+        .enumerate()
+        .filter(|(_, r)| {
+            if r.is_pc() {
+                return false; // the PC's clock fires it
+            }
+            let Some(time) = r.timed() else {
+                return false;
+            };
+            if r.last_run.as_deref() == Some(today) || !covers(&r.days, day) {
+                return false;
+            }
+            let due = js_number(&js::utf16_slice(time, 0, 2)) * 60.0
+                + js_number(&js::utf16_slice(time, 3, usize::MAX));
+            minutes >= due && minutes < due + catch_up_min
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
+// ── One memory with the PC ──────────────────────────────────────────────────
+
+/// A routine's identity across devices: its name, lower-cased, whitespace collapsed.
+pub fn routine_key(name: &str) -> String {
+    let lowered = js::trim(name).to_lowercase();
+    let collapsed = js::re(r"\s+", "").replace_all(&lowered, " ");
+    js::utf16_slice(&collapsed, 0, 60)
+}
+
+/// Record (`at` ≠ 0) or forget (`at` = 0) removals, dropping tombstones older than 90
+/// days. `now` is the clock in ms.
+pub fn mark_gone(mut gone: Tombstones, keys: &[String], at: f64, now: f64) -> Tombstones {
+    for key in keys.iter().filter(|k| !k.is_empty()) {
+        let slot = gone.iter().position(|(k, _)| k == key);
+        if at != 0.0 {
+            match slot.and_then(|i| gone.get_mut(i)) {
+                Some(entry) => entry.1 = entry.1.max(at),
+                None => gone.push((key.clone(), at)),
+            }
+        } else if let Some(i) = slot {
+            gone.remove(i);
+        }
+    }
+    let cutoff = now - TOMBSTONE_TTL_MS;
+    gone.retain(|(_, t)| *t >= cutoff);
+    gone
+}
+
+/// One routine as both devices send it: days as "daily" or "mon,wed,fri".
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Synced {
+    pub key: String,
+    pub ts: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trigger: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+}
+
+fn days_out(days: &str) -> String {
+    match parse_days(days) {
+        Some(set) if set.len() < 7 => MONDAY_FIRST
+            .iter()
+            .filter(|i| set.contains(i))
+            .filter_map(|i| WEEK.get((usize::from(*i) + 6) % 7))
+            .copied()
+            .collect::<Vec<_>>()
+            .join(","),
+        _ => "daily".to_owned(),
+    }
+}
+
+/// A routine's change time. One saved before syncing existed counts as very old, and a
+/// starter nobody edited isn't sent at all (the PC has its own).
+fn changed_at(r: &Routine, starters: &[Routine]) -> f64 {
+    if let Some(at) = r.updated_at.filter(|t| *t != 0.0 && !t.is_nan()) {
+        return at;
+    }
+    let untouched_starter = starters
+        .iter()
+        .find(|s| s.name == r.name)
+        .is_some_and(|s| s.prompt == r.prompt);
+    if untouched_starter {
+        0.0
+    } else {
+        1.0
+    }
+}
+
+/// Routines added, changed or removed here since `since` (ms; inclusive — a repeat is
+/// harmless).
+pub fn routine_changes(
+    list: &[Routine],
+    gone: &Tombstones,
+    since: f64,
+    starters: &[Routine],
+) -> Vec<Synced> {
+    let mut out = Vec::new();
+    for r in list {
+        let ts = changed_at(r, starters);
+        if ts == 0.0 || ts < since {
+            continue;
+        }
+        out.push(Synced {
+            key: routine_key(&r.name),
+            ts,
+            deleted: None,
+            name: Some(r.name.clone()),
+            prompt: Some(r.prompt.clone()),
+            time: Some(r.time.clone().unwrap_or_default()),
+            days: Some(days_out(&r.days)),
+            trigger: r.trigger.clone().filter(|t| !t.is_empty()),
+            origin: Some(r.origin.clone().unwrap_or_else(|| "phone".to_owned())),
+        });
+    }
+    for (key, ts) in gone {
+        if *ts >= since {
+            out.push(Synced {
+                key: key.clone(),
+                ts: *ts,
+                deleted: Some(true),
+                name: None,
+                prompt: None,
+                time: None,
+                days: None,
+                trigger: None,
+                origin: None,
+            });
+        }
+    }
+    out
+}
+
+/// Seed the starter routines once: add the ones whose name isn't already taken.
+pub fn with_starters(mut list: Vec<Routine>, starters: &[Routine]) -> Vec<Routine> {
+    let have: Vec<String> = list.iter().map(|r| r.name.to_lowercase()).collect();
+    list.extend(starters.iter().filter(|r| !have.contains(&r.name)).cloned());
+    list
+}
+
+/// What [`apply_routine_changes`] leaves behind.
+#[derive(Debug, Serialize)]
+pub struct Applied {
+    pub list: Vec<Routine>,
+    pub gone: Tombstones,
+    pub changed: bool,
+}
+
+/// Merge the PC's routine changes in, newest wins. `entries` come from the wire, so
+/// every field is checked as the TypeScript did (at most 1000 are read).
+pub fn apply_routine_changes(
+    mut list: Vec<Routine>,
+    mut gone: Tombstones,
+    entries: &[Value],
+    starters: &[Routine],
+) -> Applied {
+    let mut changed = false;
+    for entry in entries.iter().take(1000) {
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
+        let Some(Value::String(raw_key)) = obj.get("key") else {
+            continue;
+        };
+        let ts = js_number_of(obj.get("ts"));
+        if ts.is_nan() || ts <= 0.0 {
+            continue;
+        }
+        let key = routine_key(raw_key);
+        let at = list.iter().position(|r| routine_key(&r.name) == key);
+        let local = at.and_then(|i| list.get(i));
+        if local.is_some_and(|l| changed_at(l, starters) >= ts) {
+            continue;
+        }
+        let known = gone.iter().position(|(k, _)| *k == key);
+        if truthy(obj.get("deleted")) {
+            if let Some(i) = at {
+                list.remove(i);
+                changed = true;
+            }
+            match known.and_then(|i| gone.get_mut(i)) {
+                Some(g) => g.1 = g.1.max(ts),
+                None => gone.push((key, ts)),
+            }
+            continue;
+        }
+        let tombstone = known.and_then(|i| gone.get(i)).map_or(0.0, |g| g.1);
+        if local.is_none() && tombstone >= ts {
+            continue;
+        }
+        let Some(next) = incoming(obj, ts, local) else {
+            continue;
+        };
+        match at.and_then(|i| list.get_mut(i)) {
+            Some(slot) => *slot = next,
+            None => list.push(next),
+        }
+        gone.retain(|(k, _)| *k != key);
+        changed = true;
+    }
+    Applied {
+        list,
+        gone,
+        changed,
+    }
+}
+
+/// The routine an incoming entry describes, or `None` when it's unusable.
+fn incoming(obj: &Map<String, Value>, ts: f64, local: Option<&Routine>) -> Option<Routine> {
+    let name = clamp_trimmed(&js_string_of(obj.get("name")), 60);
+    let prompt = clamp_trimmed(&js_string_of(obj.get("prompt")), 2000);
+    let days = match obj.get("days") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(_) => return None,
+    };
+    if name.is_empty() || prompt.is_empty() {
+        return None;
+    }
+    parse_days(if obj.get("days").is_none_or(Value::is_null) {
+        "daily"
+    } else {
+        &days
+    })?;
+    let time = match obj.get("time") {
+        Some(Value::String(t)) if js::test(r"^\d{2}:\d{2}$", "", t) => Some(t.clone()),
+        _ => None,
+    };
+    let origin = match obj.get("origin") {
+        Some(Value::String(o)) if o == "pc" => "pc",
+        _ => "phone",
+    };
+    Some(Routine {
+        name,
+        prompt,
+        days: if days.is_empty() {
+            "daily".to_owned()
+        } else {
+            days
+        },
+        time,
+        trigger: matches!(obj.get("trigger"), Some(Value::String(t)) if t == "home")
+            .then(|| "home".to_owned()),
+        updated_at: Some(ts),
+        origin: Some(origin.to_owned()),
+        last_run: local
+            .and_then(|l| l.last_run.clone())
+            .filter(|d| !d.is_empty()),
+        extra: Map::new(),
+    })
+}
+
+/// The native scheduler's reply to a save.
+#[derive(Debug, Deserialize)]
+pub struct Reply {
+    #[serde(default)]
+    ok: bool,
+    #[serde(default)]
+    notifications: bool,
+    #[serde(default)]
+    exact: bool,
+}
+
+/// What a just-saved timed routine will really do, from the native scheduler's reply to
+/// that save (`None` = no scheduler on this device), so it never promises a notification
+/// the phone can't post.
+pub fn timed_note(time: Option<&str>, reply: Option<&Reply>, catch_up_min: f64) -> String {
+    let at = time.unwrap_or("undefined");
+    if let Some(r) = reply.filter(|r| r.ok && r.notifications) {
+        let held = if r.exact {
+            ""
+        } else {
+            " (Android may hold it a few minutes)"
+        };
+        return format!("At {at} I'll post a notification{held}; tap it and I'll run the routine.");
+    }
+    let why = if reply.is_some_and(|r| r.ok) {
+        "notifications are off for JARVIS"
+    } else {
+        "I can't schedule it on this device"
+    };
+    format!(
+        "It runs while JARVIS is open, or when you open me within {} hours after — {why}.",
+        catch_up_min / 60.0
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn routine(name: &str, time: Option<&str>, days: &str) -> Routine {
+        Routine {
+            name: name.into(),
+            prompt: "do it".into(),
+            time: time.map(Into::into),
+            days: days.into(),
+            last_run: None,
+            trigger: None,
+            updated_at: None,
+            origin: None,
+            extra: Map::new(),
+        }
+    }
+
+    fn input(v: Value) -> AddInput {
+        serde_json::from_value(v).unwrap_or_else(|_| AddInput {
+            name: String::new(),
+            prompt: String::new(),
+            time: None,
+            days: None,
+            trigger: None,
+        })
+    }
+
+    #[test]
+    fn day_specs_parse() {
+        assert_eq!(parse_days("daily"), Some((0..7).collect()));
+        assert_eq!(parse_days(" Weekdays "), Some(vec![1, 2, 3, 4, 5]));
+        assert_eq!(parse_days("sun,sat"), Some(vec![0, 6]));
+        assert_eq!(parse_days("mon wednesday"), Some(vec![1, 3]));
+        assert_eq!(parse_days("someday"), None);
+        assert_eq!(parse_days("mo"), None);
+    }
+
+    #[test]
+    fn alarms_skip_untimed_and_pc_routines() {
+        let mut pc = routine("p", Some("09:00"), "daily");
+        pc.origin = Some("pc".into());
+        let list = vec![
+            routine("a", Some("18:05"), "sun,sat"),
+            routine("b", None, "daily"),
+            pc,
+        ];
+        let alarms = routine_alarms(&list);
+        assert_eq!(alarms.len(), 1);
+        assert_eq!(
+            serde_json::to_value(&alarms).ok(),
+            Some(json!([{"name":"a","hour":18.0,"minute":5.0,"days":[0,6],"lastRun":""}]))
+        );
+    }
+
+    #[test]
+    fn when_in_words() {
+        let w = |v: Value| {
+            serde_json::from_value::<When>(v)
+                .map(|w| routine_when(&w))
+                .unwrap_or_default()
+        };
+        assert_eq!(w(json!({"days": "daily"})), "When you ask");
+        assert_eq!(
+            w(json!({"time": "08:00", "days": "daily"})),
+            "Every day at 08:00"
+        );
+        assert_eq!(
+            w(json!({"time": "08:00", "days": "weekdays"})),
+            "Weekdays at 08:00"
+        );
+        assert_eq!(
+            w(json!({"time": "18:30", "days": "mon,wed,fri", "origin": "pc"})),
+            "Mon, Wed, Fri at 18:30 (on your PC)"
+        );
+        assert_eq!(
+            w(json!({"trigger": "home", "days": "daily"})),
+            "When you get home"
+        );
+    }
+
+    #[test]
+    fn names_resolve_exactly_or_uniquely() {
+        let names = vec![
+            "Movie night".to_owned(),
+            "Movie morning".to_owned(),
+            "Gym".to_owned(),
+        ];
+        assert_eq!(resolve(&names, "gym").hit, Some(2));
+        assert_eq!(resolve(&names, "night").hit, Some(0));
+        let both = resolve(&names, "movie");
+        assert_eq!(both.hit, None);
+        assert!(both.error.is_some_and(|e| e.contains("matches 2 routines")));
+        assert_eq!(
+            resolve(&names, " ").error.as_deref(),
+            Some("Which routine, sir?")
+        );
+    }
+
+    #[test]
+    fn adding_validates_and_replaces() {
+        let ok = add_routine(
+            Vec::new(),
+            &input(json!({"name": "Morning", "prompt": "news", "time": "8am"})),
+            5.0,
+        );
+        assert!(ok.ok);
+        let saved = ok.routine.as_ref();
+        assert_eq!(saved.and_then(|r| r.time.as_deref()), Some("08:00"));
+        assert_eq!(saved.map(|r| r.days.as_str()), Some("daily"));
+        for bad in [
+            json!({"name": "", "prompt": "x"}),
+            json!({"name": "a", "prompt": ""}),
+            json!({"name": "a", "prompt": "x", "time": "after lunch"}),
+            json!({"name": "a", "prompt": "x", "days": "someday"}),
+        ] {
+            assert!(!add_routine(Vec::new(), &input(bad), 5.0).ok);
+        }
+        let again = add_routine(
+            ok.list.unwrap_or_default(),
+            &input(json!({"name": "morning", "prompt": "two"})),
+            6.0,
+        );
+        assert_eq!(again.list.map(|l| l.len()), Some(1));
+        let home = add_routine(
+            Vec::new(),
+            &input(json!({"name": "h", "prompt": "x", "time": "when I get home"})),
+            1.0,
+        );
+        assert_eq!(home.routine.and_then(|r| r.trigger), Some("home".into()));
+    }
+
+    #[test]
+    fn due_once_a_day_within_the_window() {
+        let mut ran = routine("ran", Some("08:00"), "daily");
+        ran.last_run = Some("2026-09-30".into());
+        let list = vec![
+            routine("a", Some("08:00"), "daily"),
+            ran,
+            routine("wk", Some("08:00"), "sat"),
+        ];
+        assert_eq!(
+            due_routines(&list, "2026-09-30", 8.0 * 60.0 + 30.0, 3, 120.0),
+            vec![0]
+        );
+        assert!(due_routines(&list, "2026-09-30", 10.0 * 60.0 + 1.0, 3, 120.0).is_empty());
+        assert!(due_routines(&list, "2026-09-30", 7.0 * 60.0, 3, 120.0).is_empty());
+    }
+
+    #[test]
+    fn keys_collapse_whitespace() {
+        assert_eq!(routine_key("  Movie   Night "), "movie night");
+    }
+
+    #[test]
+    fn newest_change_wins_and_tombstones_stick() {
+        let mut local = routine("Gym", Some("07:00"), "daily");
+        local.updated_at = Some(100.0);
+        local.last_run = Some("2026-09-30".into());
+        let entries = vec![
+            json!({"key": "gym", "ts": 50, "name": "Gym", "prompt": "old", "days": "daily"}),
+            json!({"key": "gym", "ts": 200, "name": "Gym", "prompt": "new", "time": "08:00", "days": "mon,fri", "origin": "pc"}),
+            json!({"key": "bad", "ts": 300, "name": "", "prompt": "x"}),
+            json!({"key": "tea", "ts": 10, "deleted": true}),
+        ];
+        let out = apply_routine_changes(vec![local], Vec::new(), &entries, &[]);
+        assert!(out.changed);
+        let gym = out.list.first();
+        assert_eq!(gym.map(|r| r.prompt.as_str()), Some("new"));
+        assert_eq!(gym.and_then(|r| r.last_run.as_deref()), Some("2026-09-30"));
+        assert_eq!(out.gone, vec![("tea".to_owned(), 10.0)]);
+        // A tombstone newer than an incoming add refuses it.
+        let blocked = apply_routine_changes(
+            Vec::new(),
+            vec![("tea".into(), 20.0)],
+            &[json!({"key": "tea", "ts": 15, "name": "Tea", "prompt": "x", "days": "daily"})],
+            &[],
+        );
+        assert!(!blocked.changed && blocked.list.is_empty());
+    }
+
+    #[test]
+    fn changes_out_skip_untouched_starters() {
+        let starter = routine("movie night", None, "daily");
+        let custom = routine("old one", None, "mon,fri");
+        let out = routine_changes(
+            &[starter.clone(), custom],
+            &vec![("gone".into(), 9.0)],
+            0.0,
+            &[starter],
+        );
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].days.as_deref(), Some("mon,fri"));
+        assert_eq!(out[0].ts, 1.0);
+        assert_eq!(out[1].deleted, Some(true));
+    }
+
+    #[test]
+    fn tombstones_expire_and_clear() {
+        let now = 100.0 * 86_400_000.0;
+        let gone = vec![("old".into(), 1.0), ("new".into(), now - 1000.0)];
+        let kept = mark_gone(gone, &["x".into()], now, now);
+        assert_eq!(
+            kept.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+            ["new", "x"]
+        );
+        let cleared = mark_gone(kept, &["x".into()], 0.0, now);
+        assert_eq!(cleared.len(), 1);
+    }
+
+    #[test]
+    fn note_only_promises_what_the_phone_can_do() {
+        let r = |ok, notifications, exact| Reply {
+            ok,
+            notifications,
+            exact,
+        };
+        assert!(timed_note(Some("19:21"), None, 120.0).contains("can't schedule it on this device"));
+        assert!(
+            timed_note(Some("19:21"), Some(&r(true, false, true)), 120.0)
+                .contains("notifications are off")
+        );
+        assert!(
+            timed_note(Some("19:21"), Some(&r(true, true, false)), 120.0).contains("may hold it")
+        );
+        assert!(timed_note(Some("19:21"), Some(&r(true, true, true)), 120.0)
+            .starts_with("At 19:21 I'll post"));
+    }
+}

@@ -183,9 +183,6 @@
             }
           }
         ]
-      },
-      {
-        "text": "Do Not Disturb is on."
       }
     ],
     "results": [
@@ -426,6 +423,164 @@
     },
     "live": {
       "firstTool": "tv_control"
+    }
+  },
+  {
+    "name": "a reply that repeats an earlier result instead of switching the torch off is rechecked",
+    "source": "live 2026-11-29: right after the torch came on, the reply was an earlier turn's failure text quoting 'Flashlight on.', with no call. Text as seen live; sent through reply as the forced protocol now requires",
+    "context": {},
+    "history": [
+      {
+        "role": "user",
+        "content": "please switch on the torch for me"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "toolCalls": [
+          {
+            "id": "h0",
+            "name": "device_control",
+            "args": {
+              "action": "flashlight_on"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "toolCallId": "h0",
+        "toolName": "device_control",
+        "content": "{\"ok\":true,\"summary\":\"Flashlight on.\"}"
+      },
+      {
+        "role": "assistant",
+        "content": "Flashlight on."
+      }
+    ],
+    "user": "please switch off the torch for me",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "reply",
+            "args": {
+              "text": "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Still unconfirmed: switch off the torch",
+              "done": false
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "device_control",
+            "args": {
+              "action": "flashlight_off"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "Flashlight off."
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "device",
+          "do": "flashlight_off"
+        }
+      ],
+      "reply": "^Flashlight off\\.$"
+    },
+    "live": {
+      "firstTool": "device_control",
+      "firstArgs": {
+        "action": "flashlight_off"
+      }
+    }
+  },
+  {
+    "name": "'I need the torch off now' answered 'Flashlight off.' with no call is rechecked by its done label",
+    "source": "live 2026-11-29 (bench3): the reply copied an earlier receipt and the torch stayed on. Text as seen live; sent through reply as the forced protocol now requires",
+    "context": {},
+    "history": [
+      {
+        "role": "user",
+        "content": "I need the torch on"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "toolCalls": [
+          {
+            "id": "h0",
+            "name": "device_control",
+            "args": {
+              "action": "flashlight_on"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "toolCallId": "h0",
+        "toolName": "device_control",
+        "content": "{\"ok\":true,\"summary\":\"Flashlight on.\"}"
+      },
+      {
+        "role": "assistant",
+        "content": "Flashlight on."
+      }
+    ],
+    "user": "I need the torch off now",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "reply",
+            "args": {
+              "text": "Flashlight off.",
+              "done": true
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "device_control",
+            "args": {
+              "action": "flashlight_off"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "Flashlight off."
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "device",
+          "do": "flashlight_off"
+        }
+      ],
+      "reply": "^Flashlight off\\.$"
+    },
+    "live": {
+      "firstTool": "device_control",
+      "firstArgs": {
+        "action": "flashlight_off"
+      }
     }
   }
 ]

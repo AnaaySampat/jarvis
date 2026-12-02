@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { inlineMarkdownSegments, splitMarkdownTables, stripMarkdownForSpeech } from "./formatting";
+import {
+  documentBlocks,
+  inlineMarkdownSegments,
+  isPreviewableCode,
+  mathToSpeech,
+  previewPage,
+  splitCodeFences,
+  splitMarkdownTables,
+  stripMarkdownForSpeech,
+} from "./formatting";
 
 describe("reply formatting", () => {
   it("turns paired Markdown emphasis into plain speech", () => {
@@ -13,6 +22,13 @@ describe("reply formatting", () => {
     expect(stripMarkdownForSpeech("# Status\n- Read the [report](https://example.com)")).toBe(
       "Status\nRead the report",
     );
+  });
+
+  it("drops star bullets but keeps star emphasis paired", () => {
+    expect(stripMarkdownForSpeech("Picks:\n* **Clarkson's Farm** – funny\n  * *Heartland*")).toBe(
+      "Picks:\nClarkson's Farm – funny\n  Heartland",
+    );
+    expect(stripMarkdownForSpeech("3 * 4 is 12")).toBe("3 * 4 is 12");
   });
 
   it("splits Markdown pipe tables out of a reply", () => {
@@ -49,6 +65,201 @@ describe("reply formatting", () => {
       { kind: "text", content: "Use " },
       { kind: "bold", content: "this" },
       { kind: "text", content: " setting." },
+    ]);
+  });
+
+  it("splits inline code out, literal, before emphasis and math", () => {
+    expect(inlineMarkdownSegments("Pack the `carry-on` now")).toEqual([
+      { kind: "text", content: "Pack the " },
+      { kind: "code", content: "carry-on" },
+      { kind: "text", content: " now" },
+    ]);
+    // Underscores and dollars inside code are neither bold nor math.
+    expect(inlineMarkdownSegments("call `__init__` with `$HOME/$USER`")).toEqual([
+      { kind: "text", content: "call " },
+      { kind: "code", content: "__init__" },
+      { kind: "text", content: " with " },
+      { kind: "code", content: "$HOME/$USER" },
+    ]);
+    // A double-backtick span may hold a backtick; one space each side is padding.
+    expect(inlineMarkdownSegments("type `` `x` `` here")).toEqual([
+      { kind: "text", content: "type " },
+      { kind: "code", content: "`x`" },
+      { kind: "text", content: " here" },
+    ]);
+    expect(inlineMarkdownSegments("**run `ls` first**")).toEqual([
+      { kind: "bold", content: "run " },
+      { kind: "code", content: "ls" },
+      { kind: "bold", content: " first" },
+    ]);
+    expect(inlineMarkdownSegments("costs $x$ and `y`")).toEqual([
+      { kind: "text", content: "costs " },
+      { kind: "math", content: "x", display: false, source: "$x$" },
+      { kind: "text", content: " and " },
+      { kind: "code", content: "y" },
+    ]);
+  });
+
+  it("leaves unpaired backticks as text", () => {
+    for (const text of ["it`s", "a ` b", "``x`"]) {
+      expect(inlineMarkdownSegments(text)).toEqual([{ kind: "text", content: text }]);
+    }
+  });
+});
+
+describe("documentBlocks", () => {
+  it("reads a document artifact's Markdown as blocks, in order", () => {
+    const doc = [
+      "# Photosynthesis",
+      "Plants make **food**",
+      "from light.",
+      "",
+      "- light",
+      "- water",
+      "Then:",
+      "1. absorb",
+      "2) convert",
+      "> Quote one",
+      "> and two",
+      "---",
+      "```",
+      "# not a heading",
+      "```",
+      "| a | b |",
+      "|---|---|",
+      "| 1 | 2 |",
+    ].join("\n");
+    expect(documentBlocks(doc)).toEqual([
+      { kind: "heading", level: 1, content: "Photosynthesis" },
+      { kind: "text", content: "Plants make **food**\nfrom light." },
+      { kind: "list", ordered: false, items: ["light", "water"] },
+      { kind: "text", content: "Then:" },
+      { kind: "list", ordered: true, items: ["absorb", "convert"] },
+      { kind: "quote", content: "Quote one\nand two" },
+      { kind: "rule" },
+      { kind: "code", content: "# not a heading" },
+      { kind: "table", header: ["a", "b"], rows: [["1", "2"]] },
+    ]);
+  });
+});
+
+// A real reply (2026-12-02): the chat showed this as raw TeX and the phone read it out
+// as "dollar backslash frac".
+const INTEGRAL =
+  "The integral of $\\frac{1}{x^9}$ (or $x^{-9}$) with respect to $x$ is:\n\n" +
+  "$$\\int x^{-9} \\, dx = \\frac{x^{-8}}{-8} + C = -\\frac{1}{8x^8} + C$$\n\n" +
+  "where $C$ is the constant of integration.";
+
+describe("math in replies", () => {
+  it("finds inline and display TeX", () => {
+    const parts = inlineMarkdownSegments(INTEGRAL);
+    expect(parts.filter((p) => p.kind === "math")).toEqual([
+      { kind: "math", content: "\\frac{1}{x^9}", display: false, source: "$\\frac{1}{x^9}$" },
+      { kind: "math", content: "x^{-9}", display: false, source: "$x^{-9}$" },
+      { kind: "math", content: "x", display: false, source: "$x$" },
+      {
+        kind: "math",
+        content: "\\int x^{-9} \\, dx = \\frac{x^{-8}}{-8} + C = -\\frac{1}{8x^8} + C",
+        display: true,
+        source: expect.stringMatching(/^\$\$.*\$\$$/),
+      },
+      { kind: "math", content: "C", display: false, source: "$C$" },
+    ]);
+    expect(parts[0]).toEqual({ kind: "text", content: "The integral of " });
+  });
+
+  it("reads \\( \\) and \\[ \\] too", () => {
+    expect(inlineMarkdownSegments("so \\(a+b\\) and \\[c\\]")).toEqual([
+      { kind: "text", content: "so " },
+      { kind: "math", content: "a+b", display: false, source: "\\(a+b\\)" },
+      { kind: "text", content: " and " },
+      { kind: "math", content: "c", display: true, source: "\\[c\\]" },
+    ]);
+  });
+
+  it("leaves prices and escaped dollars alone", () => {
+    for (const text of ["It costs $5 and $10.", "From $5-$10 a month", "a \\$5 fee and \\$6"]) {
+      expect(inlineMarkdownSegments(text)).toEqual([{ kind: "text", content: text }]);
+    }
+  });
+
+  it("keeps bold around math, and TeX underscores out of the emphasis parse", () => {
+    expect(inlineMarkdownSegments("**so $x$ is**")).toEqual([
+      { kind: "bold", content: "so " },
+      { kind: "math", content: "x", display: false, source: "$x$" },
+      { kind: "bold", content: " is" },
+    ]);
+    expect(inlineMarkdownSegments("$a__1 + b__2$")).toEqual([
+      { kind: "math", content: "a__1 + b__2", display: false, source: "$a__1 + b__2$" },
+    ]);
+  });
+
+  it("speaks math as words", () => {
+    expect(stripMarkdownForSpeech(INTEGRAL)).toBe(
+      "The integral of 1 over x to the power of 9 (or x to the power of minus 9) with respect to x is:\n\n" +
+        "the integral of x to the power of minus 9 dx equals x to the power of minus 8 over minus 8 plus C " +
+        "equals minus 1 over 8x to the power of 8 plus C\n\nwhere C is the constant of integration.",
+    );
+    expect(mathToSpeech("\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}")).toBe(
+      "the sum from i equals 1 to n of i equals n(n plus 1) over 2",
+    );
+    expect(mathToSpeech("\\sqrt[3]{27} = 3")).toBe("the cube root of 27 equals 3");
+    expect(mathToSpeech("\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1")).toBe(
+      "the limit as x to 0 of sine x over x equals 1",
+    );
+    expect(mathToSpeech("e^{i\\pi} + 1 = 0")).toBe("e to the power of i pi plus 1 equals 0");
+    expect(mathToSpeech("a^2 + b^2 = c^2")).toBe("a squared plus b squared equals c squared");
+    expect(stripMarkdownForSpeech("It costs $5 and $10.")).toBe("It costs $5 and $10.");
+  });
+});
+
+describe("code blocks in replies", () => {
+  it("splits fenced blocks out with their language", () => {
+    expect(
+      splitCodeFences("Here:\n```HTML\n<h1>Hi</h1>\n```\nand ```inline``` text\n~~~\nx\n~~~"),
+    ).toEqual([
+      { kind: "text", content: "Here:" },
+      { kind: "code", lang: "html", content: "<h1>Hi</h1>" },
+      { kind: "text", content: "and ```inline``` text" },
+      { kind: "code", lang: "", content: "x" },
+    ]);
+    // Never closed: runs to the end.
+    expect(splitCodeFences("```js\nlet a = 1;")).toEqual([
+      { kind: "code", lang: "js", content: "let a = 1;" },
+    ]);
+  });
+
+  it("doesn't read code aloud", () => {
+    expect(stripMarkdownForSpeech("Here's your page:\n```html\n<h1>Hi</h1>\n```\nEnjoy.")).toBe(
+      "Here's your page:\nEnjoy.",
+    );
+  });
+
+  it("offers a preview for HTML and SVG only", () => {
+    expect(isPreviewableCode("html", "<p>x</p>")).toBe(true);
+    expect(isPreviewableCode("svg", "<svg></svg>")).toBe(true);
+    expect(isPreviewableCode("", "<!DOCTYPE html><html></html>")).toBe(true);
+    expect(isPreviewableCode("", "  <svg viewBox='0 0 1 1'></svg>")).toBe(true);
+    expect(isPreviewableCode("python", "print('<html>')")).toBe(false);
+    expect(isPreviewableCode("", "const a = '<html>'")).toBe(false);
+  });
+
+  it("previews an HTML block with the CSS and JS written beside it", () => {
+    const blocks = splitCodeFences(
+      "```html\n<html><head></head><body><p>Hi</p></body></html>\n```\n" +
+        "```css\np { color: red }\n```\n```javascript\nconsole.log('</script>')\n```",
+    );
+    const page = previewPage("<html><head></head><body><p>Hi</p></body></html>", blocks);
+    expect(page).toBe(
+      "<html><head><style>\np { color: red }\n</style></head><body><p>Hi</p>" +
+        "<script>\nconsole.log('<\\/script>')\n</script></body></html>",
+    );
+    expect(previewPage("<p>Hi</p>")).toBe("<p>Hi</p>");
+  });
+
+  it("documents keep a code block's language", () => {
+    expect(documentBlocks("```html\n<p>x</p>\n```")).toEqual([
+      { kind: "code", content: "<p>x</p>", lang: "html" },
     ]);
   });
 });

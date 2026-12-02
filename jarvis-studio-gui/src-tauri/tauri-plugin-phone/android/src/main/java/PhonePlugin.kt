@@ -49,6 +49,7 @@ import java.io.FileReader
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -140,6 +141,14 @@ internal class SystemSettingsArgs {
 @InvokeArg
 internal class HealthExportArgs {
     var diagnosticsJson: String = ""
+}
+
+@InvokeArg
+internal class ArtifactArgs {
+    var action: String = ""
+    /** open: the title over the page. share: the file name. */
+    var name: String = ""
+    var content: String = ""
 }
 
 @InvokeArg
@@ -250,6 +259,11 @@ internal class TvShellArgs {
 @InvokeArg
 internal class ArrivalSyncArgs {
     var namesJson: String = "[]"
+}
+
+@InvokeArg
+internal class AssistCloseArgs {
+    var full: Boolean = false
 }
 
 @InvokeArg
@@ -486,7 +500,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             Regex("^aura\\.verify\\.v1:(model|deterministic):[a-f0-9]{64}$")
     }
 
-    private val autonomyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // An exception escaping a launch would kill the process (and the wake word and STOP
+    // with it); logged instead. Commands whose caller has no timeout use launchCommand.
+    private val autonomyScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
+            android.util.Log.e("PhonePlugin", "background command failed", e)
+        },
+    )
+
+    /** A command whose caller waits with no timeout (the task journal, the operator): a
+     *  throw answers with a failure instead of leaving the turn waiting forever. */
+    private fun launchCommand(invoke: Invoke, body: suspend CoroutineScope.() -> Unit) =
+        autonomyScope.launch {
+            try {
+                body()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("PhonePlugin", "command failed", e)
+                invoke.resolve(result(false, "The phone couldn't do that: ${e.message ?: e.javaClass.simpleName}"))
+            }
+        }
     @Command
     fun appUpdate(invoke: Invoke) {
         val args = invoke.parseArgs(AppUpdateArgs::class.java)
@@ -1417,6 +1451,33 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** A page JARVIS made runs in ArtifactViewer's sealed WebView; any artifact shares as a file;
+     *  a document prints (Save as PDF). */
+    @Command
+    fun artifactAction(invoke: Invoke) {
+        val args = invoke.parseArgs(ArtifactArgs::class.java)
+        try {
+            when (args.action) {
+                "open" -> {
+                    ArtifactViewer.open(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Opened ${args.name}."))
+                }
+                "share" -> {
+                    ArtifactViewer.share(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Choose where to send ${args.name}."))
+                }
+                "print" -> {
+                    ArtifactViewer.print(activity, args.name, args.content)
+                    invoke.resolve(result(true, "Choose Save as PDF to keep ${args.name}."))
+                }
+                else -> invoke.resolve(result(false, "Unknown artifact action: ${args.action}."))
+            }
+        } catch (_: Exception) {
+            val verb = when (args.action) { "share" -> "shared"; "print" -> "printed"; else -> "opened" }
+            invoke.resolve(result(false, "It couldn't be $verb."))
+        }
+    }
+
     @Command
     fun taskBegin(invoke: Invoke) {
         val args = invoke.parseArgs(TaskBeginArgs::class.java)
@@ -1445,14 +1506,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "The task deadline has already expired."))
             return
         }
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val nativeSourceDevice = deviceIdentity.info().deviceId
             if (
                 args.sourceDeviceId.isNotBlank() &&
                 args.sourceDeviceId.trim() != nativeSourceDevice
             ) {
                 invoke.resolve(result(false, "The claimed task source did not match this device."))
-                return@launch
+                return@launchCommand
             }
             val now = System.currentTimeMillis()
             val outcome = autonomyDao.begin(
@@ -1483,7 +1544,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                         },
                     ),
                 )
-                return@launch
+                return@launchCommand
             }
             val terminal = accepted.state in setOf("succeeded", "failed", "cancelled") ||
                 accepted.cancelRequested
@@ -1536,7 +1597,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "Checkpoint contained sensitive or malformed journal data."))
             return
         }
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val changed = autonomyDao.checkpoint(
                 args.taskId,
                 args.state,
@@ -1562,7 +1623,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "Success rejected: a valid verification receipt is required."))
             return
         }
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val accepted = finishJournalTask(
                 activity,
                 autonomyDao,
@@ -1586,7 +1647,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(TaskIdArgs::class.java)
         if (args.taskId.isBlank()) return invoke.resolve(result(false, "A task id is required."))
         service()?.cancelAllActions()
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val changed = autonomyDao.cancel(args.taskId, System.currentTimeMillis())
             if (changed == 1) AutonomySupervisorService.cancel(activity, args.taskId)
             invoke.resolve(
@@ -1635,11 +1696,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "No usable model route was supplied.").apply { put("error", "no_routes") })
             return
         }
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val row = autonomyDao.get(taskId)
             if (row == null || row.cancelRequested || row.state !in setOf("planning", "policy_check", "executing", "verifying")) {
                 invoke.resolve(result(false, "The task journal has no active task $taskId.").apply { put("error", "task_journal_unavailable") })
-                return@launch
+                return@launchCommand
             }
             val error = NativeOperator.start(
                 activity, autonomyDao, taskId, goal, args.consent && risk == "R2", routes, args.stayInApp,
@@ -1660,10 +1721,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun taskStatus(invoke: Invoke) {
         val args = invoke.parseArgs(TaskIdArgs::class.java)
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val row = autonomyDao.get(args.taskId)
             if (row == null) {
-                invoke.resolve(result(false, "Task not found."))
+                // JS forgets a remembered id on this code (a shell with nothing behind it).
+                invoke.resolve(result(false, "Task not found.").apply { put("error", "not_found") })
             } else {
                 invoke.resolve(JSObject().apply {
                     put("ok", true)
@@ -1954,7 +2016,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = cm.primaryClip
         if (clip == null || clip.itemCount == 0) {
-            invoke.resolve(result(true, "Your clipboard is empty."))
+            // Android 10+ hands an app that isn't in front no clip at all: that's not empty.
+            val focused = activity.hasWindowFocus()
+            invoke.resolve(
+                result(
+                    focused,
+                    if (focused) "Your clipboard is empty."
+                    else "Android only lets JARVIS read the clipboard while JARVIS is open on screen.",
+                ),
+            )
             return
         }
         val text = clip.getItemAt(0).coerceToText(activity)?.toString()?.trim().orEmpty()
@@ -1974,6 +2044,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             target == "app_permissions" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             target == "background" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
             target == "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+            // Where "Digital assistant app" is chosen; Android has no direct role request for it.
+            target == "assistant" -> Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
             target.contains("wifi") -> Settings.ACTION_WIFI_SETTINGS
             target.contains("bluetooth") -> Settings.ACTION_BLUETOOTH_SETTINGS
             target.contains("battery") -> Settings.ACTION_BATTERY_SAVER_SETTINGS
@@ -2339,7 +2411,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         autonomyScope.launch { invoke.resolve(DirectActions.device(activity, args)) }
     }
 
-    /** "When I get home" routines (names) for ArrivalWatcher to watch for. */
+    /** "When I get home" routines ({name, lastRun} JSON) for ArrivalWatcher to watch for. */
     @Command
     fun arrivalSync(invoke: Invoke) {
         val args = invoke.parseArgs(ArrivalSyncArgs::class.java)
@@ -2376,7 +2448,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     /** What's playing on the phone (DirectActions.mediaNow), for "send this to the TV". */
     @Command
     fun mediaNow(invoke: Invoke) {
-        autonomyScope.launch {
+        launchCommand(invoke) {
             val reply = DirectActions.mediaNow(activity)
             val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             reply.put("volumeReadback", JSONObject()
@@ -2428,6 +2500,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             put("text", s.text)
             put("boot", ShareInbox.boot)
         })
+    }
+
+    /** Whether the assistant button was pressed since the last poll, and whether JARVIS
+     *  is showing as a sheet over another app (AssistInbox). */
+    @Command
+    fun pollAssist(invoke: Invoke) {
+        invoke.resolve(JSObject().apply {
+            put("pressed", AssistInbox.consume())
+            put("compact", AssistInbox.compact)
+        })
+    }
+
+    /** Leave the sheet: `full` turns it into the whole app, otherwise JARVIS steps back
+     *  to the app it was opened over (moveTaskToBack; onStop then makes it opaque). */
+    @Command
+    fun assistClose(invoke: Invoke) {
+        val args = invoke.parseArgs(AssistCloseArgs::class.java)
+        activity.runOnUiThread {
+            if (args.full) AssistInbox.setCompact(activity, false) else activity.moveTaskToBack(true)
+            invoke.resolve(JSObject().apply { put("compact", AssistInbox.compact) })
+        }
     }
 
     @Command

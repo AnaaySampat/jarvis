@@ -1,0 +1,107 @@
+//! The `memory` domain. Operations are called as `"memory.<name>"` (see `bridge::call`).
+//!
+//! "Memory" is three different things in JARVIS, and they stay separate here:
+//!
+//! * [`keyword`] — keyword recall and the fact/tombstone/clip decisions of the
+//!   on-device store (`memory/store.ts`),
+//! * [`digest`] — the pure parts of the nightly digest that turns messages into
+//!   facts (`memory/digest.ts`),
+//! * [`procedural`] — the fail-closed validation of verified procedural workflows
+//!   (`memory/proceduralValidation.ts`),
+//!
+//! plus [`skills`], the user-imported skill files (`skillStore.ts`). Semantic
+//! (embedding) recall, `memory/vectorStore.ts`, deliberately stays in TypeScript:
+//! cosine similarity over 768-float vectors would mean shipping megabytes of JSON
+//! across the bridge per search.
+
+pub mod digest;
+pub mod keyword;
+pub mod procedural;
+pub mod skills;
+
+use crate::bridge::{run, unknown, CoreError};
+use serde_json::Value;
+
+pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
+    match name {
+        // Keyword recall (store.ts)
+        "keyword_rank" => run(args, |(query, facts, k): (String, Vec<String>, f64)| {
+            keyword::keyword_rank(&query, &facts, k)
+        }),
+        "fact_key" => run(args, |(text,): (String,)| keyword::fact_key(&text)),
+        "fact_keys" => run(args, |(texts,): (Vec<String>,)| {
+            texts
+                .iter()
+                .map(|t| keyword::fact_key(t))
+                .collect::<Vec<_>>()
+        }),
+        "split_forgotten" => run(args, |(facts, text): (Vec<String>, String)| {
+            keyword::split_forgotten(&facts, &text)
+        }),
+        "merge_tombstones" => run(
+            args,
+            |(gone, keys, at, now): (Vec<(String, f64)>, Vec<String>, f64, f64)| {
+                keyword::merge_tombstones(gone, &keys, at, now)
+            },
+        ),
+        "clip" => run(args, |(text,): (String,)| keyword::clip(&text)),
+
+        // Nightly digest (digest.ts)
+        "user_texts" => run(args, |(turns,): (Vec<digest::Turn>,)| {
+            digest::user_texts(&turns)
+        }),
+        "hashes" => run(args, |(texts,): (Vec<String>,)| {
+            texts.iter().map(|t| digest::hash(t)).collect::<Vec<_>>()
+        }),
+        "fact_cores" => run(args, |(texts,): (Vec<String>,)| {
+            texts
+                .iter()
+                .map(|t| digest::fact_core(t))
+                .collect::<Vec<_>>()
+        }),
+        "parse_facts" => run(args, |(reply,): (String,)| digest::parse_facts(&reply)),
+        "fresh_texts" => run(args, |(texts, seen): (Vec<String>, Vec<String>)| {
+            digest::fresh_texts(&texts, &seen)
+        }),
+        "next_seen" => run(args, |(seen, fresh): (Vec<String>, Vec<String>)| {
+            digest::next_seen(&seen, &fresh)
+        }),
+        "digest_due" => run(
+            args,
+            |(enabled, hour, last, today): (bool, u32, Option<String>, String)| {
+                digest::digest_due(enabled, hour, last.as_deref(), &today)
+            },
+        ),
+
+        // Procedural workflows (proceduralValidation.ts)
+        "is_record_id" => run(args, |(id,): (String,)| procedural::is_record_id(&id)),
+        "validate_workflow" => run(args, |(workflow, pattern_ok): (Value, bool)| {
+            procedural::validate_workflow(&workflow, pattern_ok)
+        }),
+        "safe_reference" => run(args, |(text,): (String,)| procedural::safe_reference(&text)),
+        "app_matches" => run(args, |(app, env, pattern): (Value, Value, bool)| {
+            procedural::app_matches(&app, &env, pattern)
+        }),
+        "valid_success" => run(
+            args,
+            |(workflow, receipt, pattern): (Value, Value, bool)| {
+                procedural::valid_success(&workflow, &receipt, pattern)
+            },
+        ),
+        "qualifying_successes" => run(args, |(workflow, patterns): (Value, Vec<bool>)| {
+            procedural::qualifying_successes(&workflow, &patterns)
+        }),
+
+        // User skills (skillStore.ts)
+        "parse_skill_file" => run(args, |(file_name, raw): (String, String)| {
+            skills::parse_skill_file(&file_name, &raw)
+        }),
+        "valid_skills" => run(args, |(items,): (Vec<Value>,)| {
+            items.iter().map(skills::valid_skill).collect::<Vec<_>>()
+        }),
+        "skill_prompt_for" => run(args, |(text, items): (String, Vec<Value>)| {
+            skills::skill_prompt_for(&text, &items)
+        }),
+        _ => unknown(name),
+    }
+}

@@ -1,0 +1,39 @@
+[package]
+name = "jarvis-core"
+version = "0.1.0"
+edition = "2021"
+description = "JARVIS's functional core: the brain's pure decisions, in Rust. Compiled to WebAssembly for the WebView; see docs/ARCHITECTURE.md §10."
+license = "MIT"
+publish = false
+
+[lib]
+name = "jarvis_core"
+# cdylib → the .wasm the WebView loads; rlib → `cargo test` and, later, the Tauri shell.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# preserve_order: JavaScript objects keep their keys in insertion order, and values cross
+# the bridge as `Value`s, so without it every object a domain passes through (a model's
+# tool arguments, a tool result, a request body) would come back with its keys sorted.
+serde_json = { version = "1", features = ["preserve_order"] }
+# Patterns are written in JavaScript syntax and translated (src/js.rs), which turns
+# \w \d \s \b into ASCII/explicit forms, so the Unicode Perl-class tables (and the
+# perf engines, which buy nothing on one-sentence inputs) stay out of the .wasm.
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-gencat"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"

@@ -29,6 +29,17 @@ export const ACTIVE_TASK_STATES = new Set([
   "cancelling",
 ]);
 
+/** [icon, label] for the STOP pill: what is actually running. Anything that isn't a phone,
+ *  TV or PC task is JARVIS's own request (a message waiting to send, a lookup); every one of
+ *  those used to be labelled "PC task active" (2026-11-29). */
+export function activeTaskBanner(tasks) {
+  const running = (kind) => tasks.some((t) => t.kind === kind && ACTIVE_TASK_STATES.has(t.status));
+  if (running("phone")) return ["robot", "Phone task active"];
+  if (running("tv")) return ["tv", "TV task active"];
+  if (running("computer")) return ["monitor", "PC task active"];
+  return ["spark", "Working on it"];
+}
+
 function objectOf(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -276,9 +287,12 @@ export function reduceNativeStatus(prev, status, { recovered = false } = {}) {
   return replaceTask(tasks, task);
 }
 
+/** STOP marks only work that is actually running. A recovered shell or a suspended task
+ *  has nothing to wait for: marked "cancelling" it counted as active, and with no native
+ *  row to finish it, held "Working on it" and STOP up for good (2026-11-29). */
 export function markTaskStopping(prev, id) {
   return (prev || []).map((task) =>
-    task.id === id || task.nativeTaskId === id
+    (task.id === id || task.nativeTaskId === id) && ACTIVE_TASK_STATES.has(task.status)
       ? { ...task, status: "cancelling", state: "cancelling", updatedAt: Date.now() }
       : task,
   );
@@ -432,6 +446,18 @@ export function rememberNativeTaskId(id, storage = globalThis.localStorage) {
     storage.setItem(NATIVE_TASK_IDS_KEY, JSON.stringify(ids));
   } catch {
     // Task execution must not depend on optional WebView history storage.
+  }
+}
+
+/** Drop ids the native journal has no record of (pruned, or from older data): there is
+ *  nothing to recover, and each one came back as a "Recovered phone task" on every launch. */
+export function forgetNativeTaskIds(gone, storage = globalThis.localStorage) {
+  if (!gone.length || !storage) return;
+  try {
+    const kept = loadKnownNativeTaskIds(storage).filter((id) => !gone.includes(id));
+    storage.setItem(NATIVE_TASK_IDS_KEY, JSON.stringify(kept));
+  } catch {
+    // Same as remembering: storage is optional history.
   }
 }
 

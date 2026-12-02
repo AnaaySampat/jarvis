@@ -32,4 +32,14 @@ class ArrivalWatcherTest {
         assertEquals("home" to true, ArrivalWatcher.sighting("192.168.1.1|192.168.1.0/24", homes, "away"))
         assertEquals("home" to false, ArrivalWatcher.sighting("192.168.1.1|192.168.1.0/24", homes, "home"))
     }
+
+    @Test
+    fun aRoutineThatRanTodayIsNotAnnouncedOnASecondArrival() {
+        val routines = ArrivalWatcher.parseRoutines(
+            """[{"name":"Welcome","lastRun":"2026-12-01"},{"name":"Lights","lastRun":"2026-11-30"},"Old"]""",
+        )
+        assertEquals(listOf("Welcome" to "2026-12-01", "Lights" to "2026-11-30", "Old" to ""), routines)
+        assertEquals(listOf("Lights", "Old"), ArrivalWatcher.toAnnounce(routines, "2026-12-01"))
+        assertEquals(emptyList<Pair<String, String>>(), ArrivalWatcher.parseRoutines("not json"))
+    }
 }

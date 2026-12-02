@@ -1,0 +1,263 @@
+/**
+ * Handlers for on-phone control: `phone_task` (the native operator loop, started and
+ * polled from here) and the accessibility-settings shortcut. `runPhone` is also the
+ * fallback `play_media` hands off to (device.ts).
+ */
+
+import type { ToolResult } from "../../types";
+import { type BrainConfig, configReady } from "../../config";
+import { benchFromNative } from "../../ask";
+import { usableRoutes } from "../../routes";
+import type { NativeRoute } from "../../operator/controller";
+import { providerFor } from "../../providers";
+import * as quota from "../../quota";
+import type { DispatchDeps, Handler } from "./shared";
+
+export const phoneTask: Handler = (spec, deps) =>
+  runPhone(deps, String(spec.goal ?? ""), spec.stayInApp === true);
+
+export const openA11ySettings: Handler = (_spec, deps) => deps.platform.openAccessibilitySettings();
+
+/** How often the brain polls the native operator. Only matters while this WebView is
+ *  awake — the task itself runs natively either way. */
+const OPERATOR_POLL_MS = 500;
+/**
+ * Wait one poll interval, or less: native publishes a task's result and then brings JARVIS
+ * forward (NativeOperator.kt), so this WebView becoming visible is the cue to look at once.
+ * Until then a hidden page's timers are throttled, and the answer came about half a second
+ * after foregrounding (measured 2026-09-23). Only a hint: the poll below is still what
+ * reads the result (rule 4), and a wake with nothing new just polls one step early.
+ */
+function pollPause(ms: number): Promise<void> {
+  const doc = typeof document === "undefined" ? undefined : document;
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      doc?.removeEventListener("visibilitychange", onVisible);
+      resolve();
+    };
+    const onVisible = () => {
+      if (doc?.visibilityState === "visible") done();
+    };
+    const timer = setTimeout(done, ms);
+    doc?.addEventListener("visibilitychange", onVisible);
+  });
+}
+/** Consecutive failed status reads before giving up on a task we can't see. */
+const OPERATOR_POLL_FAILURES = 20;
+/** Journal deadline: the operator's hard wall-clock ceiling plus headroom. The
+ *  journal rejects every checkpoint past it, so the old soft 180s deadline here
+ *  silently capped the operator's adaptive time extensions. */
+const OPERATOR_JOURNAL_DEADLINE_MS = 450_000;
+
+const A11Y_OFF_SUMMARY =
+  "I can't control your phone yet, sir — I don't have Accessibility access, so I can't " +
+  "see or touch the screen, and I haven't done anything. Turn on “JARVIS” in " +
+  "Settings ▸ Accessibility ▸ Installed apps, then ask me again.";
+
+/** isEnabled() passed (the switch is on in Settings) but native has no bound
+ *  service: Android stopped it after the app crashed or was force-stopped, and
+ *  won't rebind until the switch is cycled. "Turn it on" would confuse — it IS on. */
+const A11Y_STALE_SUMMARY =
+  "I can't control your phone right now, sir, and I haven't done anything. JARVIS's " +
+  "Accessibility switch is on, but Android has stopped the service (it does that after " +
+  "the app crashes or is force-stopped). Turn “JARVIS” off and on again in Settings ▸ " +
+  "Accessibility ▸ Installed apps, then ask me again.";
+
+/**
+ * The model routes the native operator may use, best first, each resolved to a
+ * concrete URL + auth by its provider. Same ladder as a chat turn, in the "dumb"
+ * class under Auto: one small JSON command per step is mechanical work.
+ */
+async function operatorRoutes(cfg: BrainConfig): Promise<NativeRoute[]> {
+  const out: NativeRoute[] = [];
+  for (const r of usableRoutes(cfg, "dumb", false)) {
+    try {
+      const w = await providerFor(cfg, r.provider).wire(r);
+      out.push({ provider: r.provider, keyIndex: r.keyIndex, ...w });
+    } catch {
+      // A missing key or a failed Vertex token just drops this route.
+    }
+  }
+  return out;
+}
+
+/**
+ * Run a whole on-phone task. The loop runs NATIVELY (OperatorCore.kt): a phone task
+ * drives some other app, and a hidden WebView is paused ~60s after it leaves the
+ * foreground, so this only starts the task and relays its progress. If this WebView
+ * is paused mid-task, the task still finishes; the result is waiting when it wakes,
+ * and a notification tells the user in the meantime.
+ */
+export async function runPhone(
+  deps: DispatchDeps,
+  goal: string,
+  stayInApp = false,
+): Promise<ToolResult> {
+  const g = goal.trim();
+  if (!g) return { ok: false, summary: "What should I do on the phone, sir?" };
+  if (!configReady(deps.config)) {
+    return {
+      ok: false,
+      summary: "I need an API key first — set one in Settings.",
+      error: "no_key",
+    };
+  }
+  const phone = deps.platform.phone;
+  if (!(await phone.isEnabled())) {
+    // Take the user straight to the switch they need rather than leaving it to the
+    // model to (maybe) call open_a11y_settings afterwards.
+    await deps.platform.openAccessibilitySettings().catch(() => {});
+    return { ok: false, summary: A11Y_OFF_SUMMARY, error: "accessibility_disabled" };
+  }
+  const routes = await operatorRoutes(deps.config);
+  if (!routes.length) {
+    return { ok: false, summary: quota.exhaustedMessage(), error: "rate_limited" };
+  }
+
+  const id = deps.operationId
+    ? `phone_${deps.operationId.replace(/[^a-zA-Z0-9_-]/g, "_")}`
+    : `phone_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+  deps.onAgentEvent?.({ event: "agent_task", data: { id, kind: "phone", goal: g } });
+  const end = (result: ToolResult, stopped = false): ToolResult => {
+    deps.onAgentEvent?.({
+      event: "agent_task_end",
+      data: { id, ok: result.ok, summary: result.summary, stopped },
+    });
+    return result;
+  };
+
+  const begun = phone.beginTask
+    ? await phone.beginTask({
+        taskId: id,
+        idempotencyKey: id,
+        goal: g,
+        deadlineAtMs: Date.now() + OPERATOR_JOURNAL_DEADLINE_MS,
+        risk: "", // Kotlin classifies — one classifier for journal and policy alike
+        capabilityProfileJson: JSON.stringify({
+          version: 1,
+          capabilities: ["android.accessibility", "android.intents"],
+        }),
+        typedPlanJson: JSON.stringify({
+          version: 1,
+          strategy: "observe-plan-act-verify",
+          steps: [],
+        }),
+      })
+    : { ok: false, summary: "The native task journal is unavailable." };
+  if (!begun.ok) {
+    return end({
+      ok: false,
+      summary: `I couldn't start a durable phone task: ${begun.summary}`,
+      error: "task_journal_unavailable",
+    });
+  }
+  const taskId = String((begun.data as { taskId?: string } | undefined)?.taskId || id);
+  const giveUp = async (result: ToolResult): Promise<ToolResult> => {
+    await phone.finishTask?.(taskId, "failed", result.summary).catch(() => undefined);
+    return end(result);
+  };
+
+  // ── Consent is taken UP FRONT, not mid-task ────────────────────────────────
+  // From the moment the task starts, JARVIS's own UI is behind WhatsApp/Chrome/…,
+  // so a mid-task prompt is a question nobody sees. Native decides whether the goal
+  // needs it (an external side effect — send, share, post, call); we ask now, while
+  // the user is still looking at JARVIS and has just said what they want.
+  const routesJson = JSON.stringify(routes);
+  let started = await phone.operatorStart({
+    taskId,
+    goal: g,
+    consent: false,
+    routesJson,
+    stayInApp,
+  });
+  if (started.needsConsent) {
+    const decision = deps.authorizePhoneAction
+      ? await deps.authorizePhoneAction({
+          taskId,
+          risk: "R2",
+          action: "task",
+          target: g.slice(0, 240),
+          reason: `run this on your phone: ${g.slice(0, 160)}`,
+          untrustedScreenText: "",
+        })
+      : "deny";
+    if (decision === "deny") {
+      return giveUp({
+        ok: false,
+        summary: "I didn't run that, sir — you didn't approve it.",
+        error: "approval_denied",
+      });
+    }
+    started = await phone.operatorStart({ taskId, goal: g, consent: true, routesJson, stayInApp });
+  }
+  // A lost start acknowledgement must not mark a potentially running task failed.
+  // Poll the existing task identity; never submit a second operator_start.
+  if (!started.ok && started.error !== "native_outcome_unknown") {
+    if (started.error === "accessibility_disabled") {
+      await deps.platform.openAccessibilitySettings().catch(() => {});
+      return giveUp({ ok: false, summary: A11Y_STALE_SUMMARY, error: "accessibility_disabled" });
+    }
+    return giveUp({
+      ok: false,
+      summary: `I couldn't start that on the phone: ${started.summary}`,
+      error: started.error || "operator_start_failed",
+    });
+  }
+
+  // ── Relay progress until the native task finishes ─────────────────────────
+  let since = 0;
+  let misses = 0;
+  let stopSent = false;
+  for (;;) {
+    await pollPause(OPERATOR_POLL_MS);
+    if (!stopSent && deps.shouldStopPhoneTask?.()) {
+      stopSent = true; // the native loop checks the journal before every action
+      await phone.cancelTask?.(taskId).catch(() => undefined);
+    }
+    const st = await phone.operatorStatus(taskId, since);
+    if (!st.ok) {
+      // The process (and the native run registry) can die with the task mid-flight;
+      // the journal then records it as suspended. Don't spin forever on a ghost.
+      if (++misses >= OPERATOR_POLL_FAILURES) {
+        return end({
+          ok: false,
+          summary:
+            "I lost track of that phone task, sir — it may have been interrupted. " +
+            "Please check the screen before asking again.",
+          error: "operator_lost",
+          nativeOutcomeId: `operator:${taskId}`,
+          data: { acted: true }, // unknown, so assume it did: the next-turn retry is the user's call
+        });
+      }
+      continue;
+    }
+    misses = 0;
+    for (const [index, s] of (st.steps ?? []).entries()) {
+      deps.onAgentEvent?.({
+        event: "agent_step",
+        data: { id, line: s.line, ok: s.ok, stepSeq: since + index + 1 },
+      });
+    }
+    since += st.steps?.length ?? 0;
+    if (!st.done || !st.result) continue;
+
+    for (const b of st.benched ?? []) benchFromNative(b);
+    const r = st.result;
+    const result: ToolResult = {
+      ok: r.ok,
+      summary: r.summary,
+      ...(r.error ? { error: r.error } : {}),
+      ...(r.needsApproval ? { needsApproval: true } : {}),
+      data: {
+        findings: r.findings,
+        verificationReceipt: r.verificationReceipt,
+        acted: r.acted === true,
+      },
+    };
+    if (result.error === "accessibility_disabled") {
+      await deps.platform.openAccessibilitySettings().catch(() => {});
+    }
+    return end(result, !r.ok && r.error === "cancelled");
+  }
+}

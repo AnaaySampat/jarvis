@@ -1,12 +1,17 @@
 import { lazy, Suspense, useMemo } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
-import { inlineMarkdownSegments, splitMarkdownTables } from "../brain/formatting";
+import { splitCodeFences, splitMarkdownTables } from "../brain/formatting";
+import { DocumentView, InlineMarkdown, MarkdownTable } from "./Markdown";
+
+// Headings, lists and quotes in a chat reply get real structure; plain prose stays a paragraph.
+const BLOCK_MD = /^\s{0,3}#{1,6}\s+\S|^\s*(?:[-*+]|\d+[.)])\s+\S|^\s*>/m;
+import CodeBlock from "./CodeBlock";
+import { ArtifactCard } from "./Artifacts";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
 // reply actually contains a [CHART] block, which most never do. Loading it on
 // demand keeps it out of the startup parse on a phone.
 const ChartBlock = lazy(() => import("./ChartBlock"));
-
 
 // Save a generated image (a data: URL) to the user's disk. We decode it to a
 // Blob first — a plain `<a download href="data:…">` can fail in the WebView2
@@ -38,7 +43,6 @@ function downloadDataUrl(dataUrl, caption) {
     console.error("[image download] failed", e);
   }
 }
-
 
 /* ── Charts ───────────────────────────────────────────────────────────────── */
 
@@ -235,7 +239,11 @@ function ActionCard({ results, runAction }) {
                 </div>
               </div>
             ) : (
-              <img className={r.type === "screenshot" ? "action-image" : "action-qr"} src={r.image} alt={r.type === "screenshot" ? "Task screenshot" : "QR code"} />
+              <img
+                className={r.type === "screenshot" ? "action-image" : "action-qr"}
+                src={r.image}
+                alt={r.type === "screenshot" ? "Task screenshot" : "QR code"}
+              />
             ))}
           {Array.isArray(r.sources) && r.sources.length > 0 && (
             <div className="action-sources">
@@ -289,54 +297,6 @@ function parseSegments(text) {
   return segments;
 }
 
-/** Render the safe Markdown subset shared with TTS. React escapes every text
- * node, so model output can never inject HTML into the chat. */
-function InlineMarkdown({ text }) {
-  return inlineMarkdownSegments(text).map((part, i) => {
-    if (part.kind === "bold") return <strong key={i}>{part.content}</strong>;
-    if (part.kind === "boldItalic") {
-      return (
-        <strong key={i}>
-          <em>{part.content}</em>
-        </strong>
-      );
-    }
-    return part.content;
-  });
-}
-
-/** A Markdown pipe table from the reply text, drawn like a [TABLE] block. */
-function MarkdownTable({ header, rows }) {
-  return (
-    <div className="card table-block">
-      <div className="table-scroll">
-        <table className="jarvis-table">
-          <thead>
-            <tr>
-              {header.map((c, i) => (
-                <th key={i}>
-                  <InlineMarkdown text={c} />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={r}>
-                {row.map((cell, c) => (
-                  <td key={c}>
-                    <InlineMarkdown text={cell} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 // Block kind → renderer. Non-chart blocks ignore the extra tagHead prop.
 const BLOCKS = {
   CHART: ChartBlock,
@@ -348,7 +308,15 @@ const BLOCKS = {
 export default function ResponseRenderer({ text, actions, runAction }) {
   // Memoize the parse so a finalized bubble doesn't re-scan its text on every
   // re-render driven by another message still streaming.
-  const segments = useMemo(() => parseSegments(text), [text]);
+  const segments = useMemo(
+    () =>
+      parseSegments(text).map((seg) =>
+        seg.kind === "text" ? { ...seg, blocks: splitCodeFences(seg.content) } : seg,
+      ),
+    [text],
+  );
+  // Every code block in the reply: an HTML preview takes in the CSS and JS written beside it.
+  const fenced = useMemo(() => segments.flatMap((seg) => seg.blocks ?? []), [segments]);
 
   return (
     <div className="resp-renderer">
@@ -356,23 +324,41 @@ export default function ResponseRenderer({ text, actions, runAction }) {
         const Block = BLOCKS[seg.kind];
         if (Block === ChartBlock) {
           return (
-            <Suspense key={i} fallback={<div className="card chart-block" style={{ height: 240 }} />}>
+            <Suspense
+              key={i}
+              fallback={<div className="card chart-block" style={{ height: 240 }} />}
+            >
               <ChartBlock tagHead={seg.tagHead} body={seg.content} />
             </Suspense>
           );
         }
         if (Block) return <Block key={i} tagHead={seg.tagHead} body={seg.content} />;
-        return splitMarkdownTables(seg.content).map((b, j) =>
-          b.kind === "table" ? (
-            <MarkdownTable key={`${i}.${j}`} header={b.header} rows={b.rows} />
+        return seg.blocks.map((fb, k) =>
+          fb.kind === "code" ? (
+            <CodeBlock key={`${i}.${k}`} lang={fb.lang} code={fb.content} siblings={fenced} />
           ) : (
-            <p key={`${i}.${j}`} className="chat-text">
-              <InlineMarkdown text={b.content} />
-            </p>
+            splitMarkdownTables(fb.content).map((b, j) =>
+              b.kind === "table" ? (
+                <MarkdownTable key={`${i}.${k}.${j}`} header={b.header} rows={b.rows} />
+              ) : BLOCK_MD.test(b.content) ? (
+                <DocumentView key={`${i}.${k}.${j}`} text={b.content} className="chat-md" />
+              ) : (
+                <p key={`${i}.${k}.${j}`} className="chat-text">
+                  <InlineMarkdown text={b.content} />
+                </p>
+              ),
+            )
           ),
         );
       })}
-      {actions?.length > 0 && <ActionCard results={actions} runAction={runAction} />}
+      {actions
+        ?.filter((a) => a.type === "artifact")
+        .map((a) => (
+          <ArtifactCard key={a.id} id={a.id} title={a.title} kind={a.kind} />
+        ))}
+      {actions?.some((a) => a.type !== "artifact") && (
+        <ActionCard results={actions.filter((a) => a.type !== "artifact")} runAction={runAction} />
+      )}
     </div>
   );
 }

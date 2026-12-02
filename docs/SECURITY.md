@@ -19,6 +19,13 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   debuggable and have backups off.
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
   English words, and untrusted text that can still reach a turn with the full tool set (M1).
+- Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app
+  (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone. HTML code
+  blocks in a chat reply are previewed the same way, never in the app's WebView.
+- TeX math in replies is the one place the chat sets markup from model text: KaTeX's own
+  output, with `trust` off (*Newer surfaces ▸ Math in replies*).
+- On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
+  go to a number in the wrong country (N8).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -29,8 +36,11 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 The operator and the chat model read content others control: screen text, screenshots, web
 pages, search results, notifications, messages, files and the clipboard. The system prompt
 marks it as data, notification text is labelled and codes redacted, sends and calls need
-approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). None of that stops a
-model from being steered into a low-risk action. There is no allow-list of drivable apps.
+approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). A file the user
+attaches (PDF or text) arrives in its own note labelled untrusted data, never as the request,
+and isn't kept in history (`attachments.ts`); the turn still has the full tool set. None of
+that stops a model from being steered into a low-risk action. There is no allow-list of
+drivable apps.
 
 ### N4 — Approval is enforced in JavaScript; the bridge trusts the WebView (Medium)
 
@@ -49,7 +59,20 @@ R2 and fewer exposed commands.
 
 `classifyAction` / `classifyGoalRisk` (`OperatorCore.kt`) match English words in the
 goal, labels and resource ids. An icon-only or non-English "Send" or "Pay" control can be
-rated R1.
+rated R1. The goal list also lacks "text", "reply", "dm" and "forward", so "reply to Mom: on my
+way" starts as R1 and is caught only at the Send button, where the task suspends (no mid-task
+approval).
+
+### N8 — A WhatsApp number's country can come from the phone's language (Medium)
+
+`internationalDigits` (plugin `DirectActions.kt`) picks the country from the network, then the
+SIM, then the phone's locale. With no SIM (the test phone) and a locale whose region isn't
+the user's country (English (United States) is common in India), a contact saved without a
+country code becomes a valid number in the wrong country: the click-to-chat link opens that
+stranger's chat, Send is pressed, and the reply says it was sent. The approval shows the
+saved number, not the one dialled. Refusing locale-only numbers would break every send on a
+phone without a SIM; showing the E.164 number in the approval is the better fix (found
+2026-12-01, not fixed).
 
 ### M2 — Anyone in earshot can command JARVIS (Medium)
 
@@ -66,8 +89,9 @@ was said, not who said it. Actions that need an on-screen approval still need it
   `ws:`/`wss:` to any host. Arbitrary-host PC pairing relies on the latter.
 - `capabilities/phone-research.json` lets the native HTTP plugin fetch any `http` or
   `https` URL on Android.
-- `readWebPage` rejects private hosts by the host text only: it does not check what a name
-  resolves to, and does not treat `100.64.0.0/10` (Tailscale) as private.
+- `readWebPage` rejects private hosts by the URL's host only (`core/src/info/host.rs`): it
+  does not check what a *name* resolves to (`127.0.0.1.nip.io`, DNS rebinding). Literal
+  addresses are judged by range since 2026-12-01 (closed-findings table).
 - Capability files include a `"*"` window entry.
 
 No `dangerouslySetInnerHTML` chain was identified in the 2026-07 audit; that was not
@@ -145,6 +169,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 | Approval slot | One slot for all PC approvals | Closed: keyed by task |
 | Own overlay | The operator could press JARVIS's own STOP | Closed: own windows are filtered from snapshots |
 | Boot receiver | Exported `AutonomyBootReceiver` | Closed: acts only on boot and package-replaced actions |
+| Private hosts | `read_webpage`'s prefix patterns let through IPv4-mapped IPv6 (`[::ffff:7f00:1]` = 127.0.0.1, `[::ffff:a9fe:a9fe]` = 169.254.169.254), `[::]`, most of `fe80::/10`, `fec0::/10`, trailing-dot names (`localhost.`), `100.64.0.0/10` (Tailscale), `198.18.0.0/15`, `192.0.0.0/24`, multicast and broadcast | Closed (2026-12-01, unit tests only): found while porting the check to the Rust core, which now parses literal addresses with `std::net` and judges them by range, including IPv4 embedded in IPv6 (mapped, compatible, NAT64, 6to4). Names that resolve to private addresses remain under L1 |
+| Entity text | A page containing `&constructor;` or `&toString;` got a native function's source in its read-out text (an object-prototype lookup) | Closed (2026-12-01): unknown entities are left as written |
 
 [STATUS.md](STATUS.md) records an approved biometric prompt followed by PC input and a PC task
 (2026-10-23); it does not record that a fingerprint specifically was used.
@@ -157,7 +183,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   shell on it; the on-TV "Allow USB debugging?" prompt is the gate for new keys.
 - The phone's key pair is in `noBackupFilesDir` (`TvAdb.kt`), not Keystore-wrapped.
 - Brain commands are built from typed `tv_control` actions, and free text is quoted
-  (`shellQuote`, `brain/remote/tv.ts`). The `tv_shell` command itself is not restricted
+  (`shellQuote`, `brain/remote/tv.ts`, computed in `core/src/content/tv.rs`; a test runs
+  hostile text through a real `sh`). The `tv_shell` command itself is not restricted
   (N4).
 - Reach is the home LAN, or the user's tailnet if they put Tailscale on the TV.
 - To undo: turn off USB debugging on the TV and revoke its debugging authorisations.
@@ -182,7 +209,11 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 
 - Contacts, SMS and phone permissions are requested on first use. Notification access is a
   setting the user turns on.
-- The contact is resolved natively, and the approved number is the one used. WhatsApp
+- The contact is resolved natively, and the approved number is the one used. Matching is
+  loose (case, accents, word order, family nicknames, a typo: `DirectMatch.kt`), so the
+  approval card naming the person and number is what stands between a near-miss and a send;
+  two equally good matches are still a question, never a guess. Notification titles (which
+  also decide whose WhatsApp commands run) stay matched exactly. WhatsApp
   send, and the call path that presses a button, refuse while the phone is locked.
 - Notifications are read on request. 4–8 digit codes are redacted from the text when it
   mentions a code, sign-in or similar; titles and other code formats are not covered.
@@ -202,6 +233,17 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   key (N1).
 - Automatic checks are on by default (about every 6 hours); automatic download is off.
 
+### Assistant button
+
+- `MainActivity` accepts `ACTION_ASSIST` and starts recording. Any installed app can send
+  that intent, so it is ignored unless the user made JARVIS the digital assistant app
+  (`AssistInbox.kt`; Android 9 and older can't be asked and accept it).
+- With the role held, another app can still open JARVIS listening, on screen, with Android's
+  mic indicator. What it hears then runs like any spoken command: sends and calls still ask,
+  and M2 applies.
+- "Hey Jarvis" over another app brings JARVIS up through a process-local flag
+  (`AssistInbox.surfaceForWake`), not an intent extra, so no other app can open it this way.
+
 ### Gesture camera
 
 - Opt-in, not exported. It starts only while unlocked, shows a preview overlay with Stop and
@@ -219,6 +261,43 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 re-checks each of up to five redirects, sends no cookies, and passes at most 6,000 characters
 to the model, labelled as the page's words. Its limits are in L1; page content is covered by
 M1.
+
+### Artifacts: model-written pages that run
+
+`make_artifact` pages are HTML and JavaScript written by a model, and the request behind
+them can carry injected text (M1), so they are treated as hostile code.
+
+- **Never in JARVIS's WebView, not even in a sandboxed iframe.** On Android, wry registers
+  every Tauri init script, the IPC invoke key included, with
+  `addDocumentStartJavaScript(…, "*")` and drops `for_main_frame_only`. `Ipc.postMessage`
+  also tags each call with the main frame's URL. So, reading the source (wry 0.54.4, Tauri
+  2.10.3), a frame of the app's WebView may be able to reach every phone command. Whether
+  `"*"` matches a sandboxed iframe's opaque origin wasn't tested. The app's CSP would block
+  the page's inline scripts anyway.
+- **`ArtifactViewer.kt` instead:** a separate plain `WebView` with no
+  `addJavascriptInterface`, no file or content access, and no permission grants. Its origin
+  is `https://artifact.jarvis.invalid`, so it can't read `tauri.localhost` storage. A
+  main-frame web link opens in the browser; any other scheme (`intent:`, `tel:`, an app's
+  own) is dropped. On the emulator (11-30) a probe page saw `window.ipc` and
+  `__TAURI_INTERNALS__` undefined, its own origin and only its own `localStorage` key, and a
+  `tel:` link did nothing.
+- **Save as PDF** prints a document from HTML that `documentHtml` builds with every bit of
+  text escaped, in a WebView with JavaScript off.
+- **What stays open:** a page can use the network (the user chose this, for CDN libraries)
+  and can show anything, including a fake login form. It can't reach JARVIS, the phone's
+  data or other apps. Its `localStorage` is shared by every artifact page, since they all
+  have the one origin.
+
+### Math in replies
+
+Replies' `$…$` / `$$…$$` math is drawn by KaTeX (`components/MathTex.jsx`), whose HTML is set
+with `dangerouslySetInnerHTML`: the only model-derived markup in the chat. KaTeX escapes every
+character it prints, and with `trust: false` it refuses `\href`, `\url`, `\htmlId`,
+`\htmlClass`, `\htmlStyle` and `\includegraphics`, drawing them as red text instead. Its own
+inline styles are allowed by the app's CSP (`style-src 'unsafe-inline'`); a script can't be
+expressed. `maxExpand` and `maxSize` bound what one expression can cost. TeX KaTeX can't parse
+is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:…}` and a raw
+`<img onerror>` come out as text.
 
 ### Accessibility and diagnostics
 

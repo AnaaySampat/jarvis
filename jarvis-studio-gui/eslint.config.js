@@ -7,7 +7,14 @@ import prettierConfig from "eslint-config-prettier";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "src-tauri/target", "src-tauri/gen", "node_modules", "**/build/**"],
+    ignores: [
+      "dist",
+      "src-tauri/target",
+      "src-tauri/gen",
+      "src-tauri/vendor",
+      "node_modules",
+      "**/build/**",
+    ],
   },
   {
     files: ["**/*.{js,jsx}"],

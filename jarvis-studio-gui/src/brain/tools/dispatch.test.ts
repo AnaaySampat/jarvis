@@ -54,6 +54,42 @@ describe("onDispatched", () => {
       expect(finishTask).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
+  it("reads a finished phone task as soon as JARVIS comes back to the front, not a poll later", async () => {
+    vi.useFakeTimers();
+    let onVisible: (() => void) | undefined;
+    const doc = {
+      visibilityState: "hidden",
+      addEventListener: vi.fn((_: string, fn: () => void) => { onVisible = fn; }),
+      removeEventListener: vi.fn(() => { onVisible = undefined; }),
+    };
+    vi.stubGlobal("document", doc);
+    try {
+      const deps = makeDeps(undefined);
+      let finished = false;
+      const operatorStatus = vi.fn(async () => finished
+        ? { ok: true, done: true, result: { ok: true, summary: "Opened Settings.", error: null, needsApproval: false,
+            acted: true, findings: [], verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } }
+        : { ok: true, done: false, steps: [] });
+      deps.platform.phone = { isEnabled: async () => true, beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart: async () => ({ ok: true, summary: "Started." }), finishTask: vi.fn(), operatorStatus };
+      let settled = false;
+      const pending = dispatch({ type: "phone_task", goal: "Open Settings" }, deps).finally(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(operatorStatus).toHaveBeenCalledTimes(1);
+      // Native records the result, then brings JARVIS forward.
+      finished = true;
+      doc.visibilityState = "visible";
+      onVisible?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(true);
+      expect(await pending).toMatchObject({ ok: true, summary: "Opened Settings." });
+      expect(operatorStatus).toHaveBeenCalledTimes(2);
+      expect(doc.removeEventListener).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
   it("distinguishes an unsaved calendar draft from an event with a saved id", async () => {
     const deps = makeDeps(undefined);
     const add = vi.fn(async (): Promise<{ ok: boolean; summary: string; eventId?: number }> => ({

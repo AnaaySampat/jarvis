@@ -47,6 +47,15 @@ export interface ScreenPatch extends Omit<ScreenConfig, "panels"> {
 
 const KEY = "jarvis.android.screen.v1";
 
+// Cards the home screen leaves off until they're switched on (Customize, or "show the
+// network card"): device, battery, network and the action log read like a system
+// monitor, and a new user should see an assistant.
+const PANELS_OFF = new Set(["system", "power", "network", "terminal"]);
+
+/** Whether a home card shows: as set, else on unless it's one of PANELS_OFF. */
+export const panelShown = (panels: Record<string, boolean> | undefined, key: string): boolean =>
+  panels?.[key] ?? !PANELS_OFF.has(key);
+
 // The home screen's look, as presets. A built-in one leaves the colours and the
 // background alone; a saved one carries every key in LOOK_KEYS. None of them touch
 // the layout (panels, order, density).
@@ -59,7 +68,7 @@ export const DEFAULT_LOOK: ScreenLook & { density: string } = {
   accent: "#00e5ff",
   accent2: "#6fe9ff",
   rgb: [0, 229, 255],
-  background: "grid",
+  background: "3d",
   density: "normal",
   ...SCREEN_PRESETS.modern,
 };
@@ -94,7 +103,7 @@ export const THEMES: Record<string, [string, string]> = {
 };
 
 const CHOICES: Record<string, readonly string[]> = {
-  background: ["grid", "solid", "aurora", "minimal", "image"],
+  background: ["grid", "solid", "aurora", "minimal", "3d", "image"],
   font: ["clean", "hud"],
   cards: ["clean", "hud"],
   core: ["orb", "reactor"],
@@ -259,7 +268,7 @@ export function patchScreenConfig(patch: ScreenPatch): ScreenConfig {
   if (patch.panels) {
     const cur = { ...(prev.panels ?? {}) };
     for (const [name, v] of Object.entries(patch.panels)) {
-      cur[name] = v === "toggle" ? cur[name] === false : Boolean(v);
+      cur[name] = v === "toggle" ? !panelShown(cur, name) : Boolean(v);
     }
     next.panels = cur;
   }
@@ -345,6 +354,7 @@ export function applyScreenAction(
   }
 
   const patch: ScreenPatch = {};
+  const bg = String(value ?? "").toLowerCase(); // "3D" as said
   if (a === "show_all" || a === "hide_all") {
     const cfg = loadScreenConfig();
     const names = [
@@ -377,8 +387,8 @@ export function applyScreenAction(
     }
     if (style) patch.style = style;
     else patch.preset = value;
-  } else if (a === "background" && CHOICES.background.includes(value) && value !== "image") {
-    patch.background = value;
+  } else if (a === "background" && CHOICES.background.includes(bg) && bg !== "image") {
+    patch.background = bg;
   } else if (a === "density" && (value === "normal" || value === "compact")) patch.density = value;
   else if (a === "hide" && panel) patch.panels = { [panel]: false };
   else if (a === "show" && panel) patch.panels = { [panel]: true };

@@ -16,6 +16,7 @@ export async function reviewCompletion(
   config: BrainConfig,
   answer = "",
   onRouteEvent?: (event: import("./ask").RouteEvent) => void,
+  signal?: AbortSignal,
 ): Promise<CompletionVerdict> {
   const unknown: CompletionVerdict = { status: "unverified", completed: [], remaining: [task] };
   // A model cannot promote an unverified external effect into a verified one.
@@ -38,7 +39,7 @@ export async function reviewCompletion(
     // that wrapper, but never fish a successful verdict out of arbitrary prose.
     let parsed: Record<string, unknown> | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const reply = await chatOverLadder(messages, [], config, undefined, { onRouteEvent });
+      const reply = await chatOverLadder(messages, [], config, undefined, { onRouteEvent, signal });
       try {
         if (reply.toolCalls.length) throw new Error("Unexpected tool call");
         const text = reply.text.trim().replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, "$1");

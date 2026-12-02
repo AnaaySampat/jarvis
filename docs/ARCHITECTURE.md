@@ -12,7 +12,8 @@ Section numbers are cited by `CLAUDE.md` and code comments, so keep them stable.
 ```
   React HUD (src/)                        ← what you see
         │  useAssistant → useBrain
-  TypeScript brain (src/brain/)           ← routing, tools, memory
+  TypeScript brain (src/brain/)           ← the effects: network, storage, timers, turn loop
+        │  coreCall("<domain>.<fn>") ──────→ Rust core (core/, WebAssembly) ← the decisions (§10)
         │  invoke("plugin:phone|…")
   Rust shell (src-tauri/)                 ← the app process, desktop bits compiled out
         │  run_mobile_plugin("…")
@@ -22,6 +23,8 @@ Section numbers are cited by `CLAUDE.md` and code comments, so keep them stable.
 ```
 
 Four layers, one path between each. Adding a *second* path is the thing that breaks this app.
+The Rust core is not a fifth layer with its own effects: it is the brain's pure half, reached
+only through `src/brain/core.ts` (§10).
 
 ---
 
@@ -33,7 +36,7 @@ picks `useBrain` on native Android and in the browser preview, or `useWebSocket`
 backend) in a native desktop build, once at module load, and returns one stable hook.
 `utils/assistantRuntime.js` decides from runtime identity, never window width or touch
 hardware (`isMobileViewport.js` is only a layout helper). `useBrain.js` mirrors
-`useWebSocket`'s shape, so `App.jsx` and the HUD don't know which is behind them.
+`useWebSocket`'s shape (it composes per-domain hooks in `hooks/brain/`), so `App.jsx` and the HUD don't know which is behind them.
 
 `reference/python-backend-spec/` (local-only, gitignored) is a read-only copy of the
 Python backend: the porting blueprint, never edited, imported or shipped.
@@ -41,7 +44,7 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 
 | Area | Files | Notes |
 |---|---|---|
-| Turn loop | `index.ts`, `loop.ts`, `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
+| Turn loop | `index.ts` (+ `requests/`), `loop.ts` (+ `turn/`), `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
 | Config | `config.ts`, `resolveConfig.ts`, `configSecrets.ts` | Preferred provider/model; secrets live in the Keystore (§5) |
 | Route ladder | `routes.ts`, `quota.ts`, `modelPolicy.ts`, `modelCatalog.ts`, `modelRanker.ts`, `modelRemap.ts` | What is actually tried, in what order (§2) |
 | Providers | `providers/` | Gemini/Vertex, OpenAI-compatible (Groq and pooled), model discovery |
@@ -135,21 +138,79 @@ once (≤15s) and the native operator waits (≤65s, STOP-aware; `RoutePacer.kt`
 skips a Groq route whose remaining tokens can't fit the next step). OpenRouter's
 "rate-limited upstream" counts as a minute window in both places.
 
+Chat orders by the same signal. A reading keeps the remaining *tokens* apart from the
+tightest-axis `remaining` (requests per day and tokens per minute are different units, so
+the request count nearly always won and hid the token figure), and each pass of the
+ladder puts a route whose last reply said its token window can't fit this prompt after the
+rest (`quota.tokensFirst`, Rust `QuotaBook::tokens_first`: prompt characters / 4, plus 512
+for the reply). The route is still asked if the others can't answer; nothing is dropped.
+
 ### Slow routes lose their turn
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over
 8s behind the rest (remembered 10 minutes). A chat call unanswered after 6s is hedged with
-a second model. The native ladder hedges too (§4).
+a second model, and whenever one of the (at most two) requests in flight fails, the next
+model starts at once instead of the turn waiting out the other's timeout. Every failure is
+recorded, the hedge's included; a 5xx or network failure keeps that model's other keys out
+of the rest of the pass, since "overloaded" is the model's, not the key's. (With Gemini
+overloaded a photo question took 58s and asked two models twice; the same trace now takes
+about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Tasks ▸ Tool
+performance (`AskOpts.onAttempt`). The native ladder hedges too (§4).
+
+### Requests reuse their connections
+
+Model calls and tool requests on the phone go through `tauri-plugin-http`
+(`tools/httpClient.ts`). Upstream builds a new `reqwest` client for every request, so each
+one opened a new connection and did a full TLS handshake, two or three times a turn to the
+same host. `src-tauri/vendor/tauri-plugin-http` (wired in by `[patch.crates-io]`) keeps one
+pooled client per client configuration and drops it after a transport error, so a network
+change can't strand a dead pool; scope checks and the JS API are upstream's. Its
+`PATCH.md` says how to re-apply it on a newer upstream.
+
+The pool drops an idle connection after about 90 s, so a turn after a pause used to start
+with DNS, TCP and TLS. `providers/preconnect.ts` opens it ahead of time: `useBrain`'s
+`warmUp()` (the mic opened, an ask box or the chat composer focused) warms the head
+route's host and the next one, and the ladder (`ask.ts`) warms the next host while a
+round's first request is out, so a failover or the 6 s hedge finds it ready. It is a
+bodiless HEAD with no key: no quota, no credential. Device only, once per host per 45 s.
 
 ### Gemini request details
 
-- **Turning thinking off is generation-specific:** 2.5 takes `thinkingBudget: 0`; 3.x and
-  Gemma 4 take `thinkingLevel: "minimal"`. Each 400s on the other form.
-  `providers/gemini.ts` `genConfig` and `NativeOperator.kt` `thinkingOff` must agree.
+- **Thinking is set per generation:** 2.5 takes `thinkingBudget`; 3.x and Gemma 4 take
+  `thinkingLevel`. Each 400s on the other form. Off is `0` / `"minimal"`;
+  `providers/gemini.ts` `genConfig` (Rust `providers::gemini::generation_config`) and
+  `NativeOperator.kt` `thinkingOff` must agree.
 - **A native 400 skips that route for the task** instead of ending it (bodies are built per
   model). Chat likewise tries the next model, unbenched.
 - **Keys go in the `x-goog-api-key` header**, never in the URL, which ends up in logs.
   `ya29.` OAuth tokens use `Authorization: Bearer`.
+
+### A chat round thinks only as much as the request needs
+
+A model's thinking is most of a round's wait, and a spoken reply waits for all of it.
+Chat rounds (`turn/model.ts` `capThinking`) cap it by the request's class
+(`policy::chat_thinking`): minimal for dumb, low for smart, the model's own default for
+very-smart. Each provider maps the level to its model's knob, using only documented
+values: Gemini 2.5 budgets 0 / 1024 (Pro takes 128 at least and 400s on 0; Flash-Lite 0),
+3.x `thinkingLevel` minimal / low (Pro has only low; Flash-Lite minimal); Groq's gpt-oss
+`reasoning_effort: "low"` (it has no off), Qwen 3 `"none"` for a minimal round and `"low"`
+only on a point release that documents it (qwen3.8; qwen3-32b took only `none|default`).
+`disableThinking` wins, and it and the native operator's `wire()` send each model's
+furthest-down value (`openai::reasoning_effort`: Qwen 3 `"none"`, gpt-oss `"low"`). The completion review, the artifact writer and the operator
+keep their own settings. Grounded web search (`tools/http.ts`) runs with thinking off, as
+the desktop does.
+
+A chat turn's messages are ordered from what never changes to what changes per request
+(`requests/turnContext.ts`): the system prompt carries nothing picked for the request (it
+changes with the day, a pairing or a saved routine), then the history, which only grows,
+then one system note with everything this request brought (recalled facts, the
+spoken-reply note, a pending setup request, task guidance, a matched skill, a task
+package), then the user's words. On Groq (`lateSystem`) the palette, prompt and history are
+one prefix its prompt cache reuses. Gemini has no system role inside `contents`, so its
+builder joins every system message into `systemInstruction` as before; sending the note as
+user text instead would let a request's own words (a WhatsApp sender's, say) pose as it.
+The other OpenAI-style presets fold the note into the leading system message
+(`leadingSystem`), since not every model's chat template accepts a late one.
 
 ### Pooled free providers
 
@@ -170,7 +231,11 @@ content. Both ladders turn a reply with no text and no tool calls into a retryab
 - `tools/registry.ts` decides **which tools the model is told about**
   (`capabilitiesFor()` depends on provider and keys).
 - `tools/dispatch.ts` is **the only place a tool runs**. Every call lowers to one
-  action-spec (`toSpec`) and hits this dispatcher.
+  action-spec (`toSpec`) and hits this dispatcher, which routes the spec type through its
+  `ROUTES` table to a handler in `tools/handlers/` (one file per domain: device, comms,
+  phone task, PC, TV, info, schedule, memory, files, agents, interface). Handlers are
+  imported only by `dispatch.ts` and never exported as another way to run a tool. The
+  advertised declarations live in `tools/declarations/`, assembled in order by `registry.ts`.
 
 **Never add a second execution path.** Native function calling is the only way in: this
 fork has no text `[ACTION]` parser, and comments that mention one are stale.
@@ -191,9 +256,31 @@ palette (`brain/mobile/screenConfig.test.ts`, `registry.test.ts` against Kotlin'
 
 The whole palette costs thousands of input tokens on every call, against per-minute caps.
 `turnPalette()` sends the core tools (everything no group lists) plus the `TOOL_GROUPS`
-whose cue words match the request or that recent turns used; `load_tools` brings in any
+whose cue words match the request or that the last two answers used (read from their saved calls, so it
+survives a restart); `load_tools` brings in any
 other group (handled in the loop, dispatches nothing). This decides what is advertised,
 never how a call runs.
+
+Every round that offers tools also offers `reply` and forces a function call (Gemini
+`toolConfig.functionCallingConfig.mode: "ANY"`; `tool_choice` "required" on Groq and
+OpenRouter, "any" on Mistral; NVIDIA NIM documents neither and stays on auto). The model
+must choose to act or to answer: free text let it copy an earlier answer without acting.
+`reply` is handled in the loop like `load_tools` and dispatches nothing; one sent alongside
+actions is answered as "not shown" and never reaches the user. An empty forced response is
+asked once more unforced.
+
+A forced call answered in words is that answer, not a failure: Groq returns it as a 400
+`tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),
+and the loop checks it like any free-text reply. Failing over to the next model instead
+made one plain question cost several calls.
+
+Replies don't stream (decided 2026-11-30). Streaming needs the answer as text, but it comes
+back as a forced `reply` call: Gemini's generateContent doesn't stream call arguments (only
+its separate Interactions API does), and Groq sends tool calls whole. Unforced text rounds
+would bring back the copied-answer failure forcing fixed, and its only checks for free text
+are word lists. Spoken answers are already one or two sentences, so the saving would be
+small. Revisit only if Tasks ▸ Tool performance shows plain answers spending over ~2 s in
+the model.
 
 `platform.toolAvailability()` feeds both palette and dispatcher with runtime capability and
 permission state: browser previews omit native tools, unimplemented recording is marked
@@ -205,6 +292,14 @@ Tool images obey the same routing rule as user photos: every fallback and hedge 
 an image stays on a client that sends pixels, and no eligible route is an explicit
 capability error, not an answer about an unseen picture.
 
+A file the user attaches (chat paperclip or the home bar's +, `useBrain.sendUpload`) is
+sorted by `attachments.ts`: a PDF goes to Gemini as the document itself (`ChatMessage.docs`,
+under the same routing rule: a text-only route refuses it), a text file is read on the
+phone (txt, md, csv, json…, first 20,000 characters). Either way its contents arrive in
+their own system note labelled untrusted data, before the request, so the last user
+message (the objective, the palette, every claim check) stays the user's words, and the
+saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file again.
+
 ### What a turn checks
 
 - Names and arguments are validated against the authorized palette before execution;
@@ -213,15 +308,41 @@ capability error, not an answer about an unseen picture.
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
   reads can repeat. An uncertain effect blocks further changes in that request.
+  A turn saves its run several times, so a save re-serialises only that run (the others
+  keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
+  record checks while storage holds exactly what this process last checked or wrote. A new
+  run is begun with its scope in one save. The Tasks sheet's journal listener runs once per
+  burst of saves (`hooks/brain/shared.js` `coalesced`), not inside each one.
 - Budgets: three tool rounds, extended one at a time up to six only after new successful
   steps (explicit budgets such as Research's ten stay exact), and 24 proposed calls per
   turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
   touching phone, PC or TV stays sequential. STOP drains started reads and runs no change.
+- **STOP is per request.** Each chat turn carries its own `AbortSignal`
+  (`ChatRequestContext.signal`, set in `useChatTurns`, fired by `useTaskStops.stopAllTasks`).
+  `makeDeps` folds it into `shouldStopPhoneTask` and passes it to every model call made for
+  the request (the turn's rounds, the completion review, an artifact's writer, TV sight), so
+  STOP cancels a call in flight instead of waiting it out, and the loop answers "Stopped.".
+  Being per request, a later turn resetting the shared phone-STOP flag can't revive a stopped
+  one. The chat lets go of a stopped turn after at most 1.5 s (`settleOrStop`) and doesn't
+  read its answer out.
 - Model-routed tool turns get an objective completion review (`completion.ts`) on top of
   tool receipts: opening Clock is not evidence an alarm was saved. Result and review
   contracts: [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
-- A reply that claims an action, or states a phone or TV fact, without calling a tool gets
-  one silent recheck round. A turn that runs out of rounds answers from the results it has.
+- One exception, for speed: when a turn's only tool call is one one-step action
+  (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
+  navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
+  words name that action the same way round (`oneStep.ts`), the turn ends on the receipt:
+  no second model round, no review. Anything vaguer ("turn it off") or mismatched (asked
+  Do Not Disturb, the model switched the flashlight — live 2026-11-29) keeps the review.
+- A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
+  chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
+  under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView
+  console out of logcat.
+- With no tool run this turn, these get one silent recheck round: a `reply` whose own
+  `done` label says something was done; a reply containing an earlier turn's tool result
+  (compared with the replayed results, not a word list); a stated phone or TV fact. Only a
+  free-text answer (a provider that can't be forced) falls back to the action-verb and
+  claim-word lists. A turn that runs out of rounds answers from the results it has.
 - A `phone_task` that acted and then failed, or one that already succeeded, refuses another
   phone handoff in the same request, so a reworded goal can't repeat the side effect.
 
@@ -236,8 +357,13 @@ the real stream index; an accepted Clock intent is explicitly **unverified**.
 
 ### Direct paths
 
-`directCommands.ts` matches only complete, absolute media-volume and single-unit timer
-commands; they run through the same validation, dispatcher and journal without a model.
+`directCommands.ts` matches only complete commands: absolute media volume, single-unit
+timers, flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes,
+lock screen, alarms with an explicit am/pm, the time and date, "call <one to three words>",
+and "open X" for a fixed list of common apps. Polite wrapping ("please", "can you …?",
+"… for me") is stripped first. Music and volume-step words go direct only
+while no TV is paired (with one they may mean the TV). They run through the same
+validation, dispatcher and journal without a model; a call still asks first.
 Plain local weather and notification-read requests likewise go straight through dispatch,
 so no model can answer them without running the reader. Compound, relative, quoted, remote
 or scoped requests use the normal loop.
@@ -262,9 +388,50 @@ history, bounded to 640 traces / 1.5M characters, 128 rows and 32 steps per row.
 a chat never runs anything. `toolMetrics.ts` summarizes instrumented turns; selection
 accuracy is scored only in labelled replay/live evals (`replay/evaluation.ts`).
 
+### Artifacts: pages, documents and code JARVIS makes
+
+`make_artifact` (group `create`) takes a brief: kind (`page`, `doc` or `code`), title,
+request, and `edit_id` to change an earlier one. `brain/artifacts.ts` then makes a second
+model call (`chatOverLadder` with `longWrite`: no 6s hedge, no slow-route mark, 150s
+timeout) that writes the whole thing. The content never rides in a tool call's JSON or in
+the replayed history; the receipt carries only the id (`(artifact <id>)`), which the model
+passes back as `edit_id` and a restored chat uses to rebuild its cards
+(`useChatActivity.artifactCards`). An edit hands the writer the current version and
+replaces it in place; what it replaced goes to the artifact's `versions` (the last 20). The
+view steps through them, and Restore makes one current again, putting the version it
+replaces into the history too, so nothing is lost. The model only ever edits the current
+version: "undo that" by voice isn't wired up.
+
+Artifacts live in IndexedDB (`jarvis-artifacts`), not localStorage, whose ~5 MB the chats
+already use. `components/Artifacts.jsx` draws the chat card, the full-screen view (a
+document is rendered by `formatting.documentBlocks` through React; code and a page's source
+are shown as text) and ☰ ▸ Artifacts. **A page never runs in JARVIS's WebView:** Run sends
+it to `artifact_action` → `ArtifactViewer.kt` (§5, docs/SECURITY.md). HTML or SVG *code*
+(an artifact, or a fenced block in a reply, `components/CodeBlock.jsx`) gets a Preview that
+takes the same path; in a reply, the CSS and JS blocks beside it are folded in
+(`formatting.previewPage`). Share writes the file
+to the cache and opens Android's share sheet. Save as PDF (documents) turns the Markdown into
+escaped HTML (`artifacts.documentHtml`) and `artifact_action` `print` hands it, in a WebView
+with JavaScript off, to Android's print screen, whose Save as PDF writes the file. Android has
+no public API for an app to write a WebView to a PDF file itself.
+
+### Math and code in replies
+
+`formatting.ts` stays the one parser for what is shown and what is spoken (the brain README
+says why it stays TypeScript). `inlineMarkdownSegments` finds TeX (`$…$` read the Pandoc way, so prices
+stay prices, `$$…$$`, `\(…\)`, `\[…\]`) before emphasis; `MathTex.jsx` draws it with KaTeX,
+loaded only when a reply has math (its own chunk, woff2 fonts only: `vite.config.js`), with
+`trust` off (docs/SECURITY.md). For speech, `mathToSpeech` turns the TeX into words and
+fenced code (`splitCodeFences`) is left out. The system prompt tells the model both render.
+
 ### Which requests see the conversation, and which tools
 
-The model gets the last 12 stored turns. Auto and user-picked agents share the visible
+The model gets the last 12 stored turns. An answer saved from a turn that ran tools keeps
+its last three calls (`trace`: name, arguments, ok, a 200-character result), and
+`withToolTrace()` replays them as real calls and results before that answer, for the tools
+offered this turn. Saved as text alone, "torch off" → "Flashlight off." looked like a plain
+answer and the model copied it without acting (live 2026-11-29). Replayed calls carry no
+thought signature; Gemini validates those only within the current turn. Auto and user-picked agents share the visible
 chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
 WhatsApp requests and their replies are also saved with `external: true`: the chat shows
 them, but `recentTurns()` and the nightly digest never return them, so someone else's words
@@ -298,7 +465,10 @@ what no app can switch on Android 13+ (Wi-Fi, Bluetooth, mobile data, airplane m
 hotspot, battery saver).
 
 Messages and calls are two native calls with the user in between: `comm_action resolve`
-finds the contact, the approval dialog shows who, which number and what text, and only
+finds the contact (`DirectMatch.pickContact` over every phone row, not the provider's
+`LIKE`: any case, accents and emoji dropped, words in any order, family nicknames such as
+mom/mummy/maa, one or two typos; equally good matches are a question, none gets a "did you
+mean"), the approval dialog shows who, which number and what text, and only
 then `comm_action message|call` runs with that approved number. WhatsApp messages go
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
@@ -332,14 +502,16 @@ that, Chromium pauses the hidden WebView's task queue even though the process is
 |---|---|
 | Loop, guards, policy, prompts, verification | `OperatorCore.kt`: Android-free (device, model and journal are interfaces), unit-tested on the JVM |
 | Device, model ladder, journal, run registry | `NativeOperator.kt` |
-| Start and relay | `tools/dispatch.ts` `runPhone()`: preflight, up-front consent, `operator_start`, then polls `operator_status` |
+| Start and relay | `tools/handlers/phone.ts` `runPhone()`: preflight, up-front consent, `operator_start`, then polls `operator_status` |
 
 `runPhone()` resolves the route ladder to concrete URLs and auth through each provider's
 `wire()` and hands them over; native only shapes the request body, so endpoint and
 credential knowledge stays in one place. Routes benched mid-task come back in the status
 and are fed to `quota` (`ask.benchFromNative`). Keys stay in native memory for the task
 only. If the WebView pauses, the task still finishes; the journal, a result notification
-and the next poll carry the outcome. **Do not move any of the decision loop back into JS**
+and the next poll carry the outcome. Native foregrounds JARVIS right after publishing a
+result, so the 500 ms poll also wakes when the page becomes visible; that is only a hint,
+and the poll still reads the result (rule 4). **Do not move any of the decision loop back into JS**
 or add a mid-task step that needs the WebView awake.
 
 ### What the loop enforces
@@ -352,7 +524,9 @@ or add a mid-task step that needs the WebView awake.
   body, the prompt says it wasn't sent.
 - **Guards.** Adaptive step and time budget (20 steps / 3 min, extended only while
   progressing, capped at 44 / 7 min), cycle and no-progress detectors, duplicate-message
-  guard, and a STOP check before every action.
+  guard, and a STOP check before every action. A model call in flight is cut off by STOP
+  (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so STOP never waits out
+  a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
   JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
@@ -464,16 +638,19 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
+| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Gesture camera | `poll_gesture_recognition` |
 
-Routine taps and shares are taken in `MainActivity` (`onCreate` / `onNewIntent`), not the
-plugin: Tauri registers plugins only after the WebView starts, so a launch intent would be
+Routine taps, shares and assistant presses are taken in `MainActivity` (`onCreate` /
+`onNewIntent`), not the plugin: Tauri registers plugins only after the WebView starts, so a launch intent would be
 missed.
 
 Two exceptions use events. Android Back (`hooks/useAndroidBack.js`, Tauri's own
 `onBackButtonPress`) has no invoke alternative and is registered only while Settings or a
-sheet is open. The updater's `app-update` listener is only a hint; the 3s poll in
+sheet is open. One listener serves every open panel and calls only the most recently
+opened one: Tauri calls every registered listener, so a listener per panel made Back on a
+sheet over the chat close the chat too. The updater's `app-update` listener is only a hint; the 3s poll in
 `useAppUpdate.js` is what is relied on.
 
 ### The wake word
@@ -507,11 +684,13 @@ command. Sensitivity (Settings → Voice, 0–100, saved natively by
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app |
-| `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification |
+| `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
+| `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
+| `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
 `build.rs` `COMMANDS` is the full command list. Besides what the table covers it includes
 the single operator actions (`observe`, `tap`, `swipe`, `set_text`, …), which the brain no
@@ -545,17 +724,35 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
 
+`webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
+returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
+short and leave the turn "speaking" until the length ceiling.
+
+Tap-to-talk and the assistant button send by themselves when the speaker stops
+(`speechEnded` in `stt.ts`: 1.4 s of quiet, or 8 s with nothing said); a second tap still
+sends at once. Hold-to-talk callers (`pttStart`) send on release only.
+
+The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
+second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
+and the approval, question and passkey prompts, so a send or call still asks first. It
+steps back to the covered app (`moveTaskToBack`, never `finish()`, which ends tao's
+process) 5 s after an answer has been spoken, unless the user touched it or a prompt waits.
+Opening another app, Home, or the lock screen leaves the sheet the same way.
+
 ---
 
 ## 6. Remote-controlling the PC
 
 `remote/pc.ts` is a WebSocket client that pairs to the desktop backend and forwards whole
-tasks to it.
+tasks to it. Its parts are in `remote/pc/`: `client.ts` (socket lifecycle, reconnect,
+LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `outbox.ts`
+(signed writes), `tasks.ts` (task protocol v2), `approvals.ts`, `routes.ts` (addresses),
+`identity.ts`, `envelope.ts`, `taskResult.ts`; `pc.ts` re-exports the public surface.
 
 - **Auth is device-key based.** The phone signs with its Keystore EC key and pins the
   host's identity from an expiring, single-use pairing QR (the only way to pair). No
   bearer token is accepted anywhere.
-- **Every PC task is gated on the phone.** `runPcTask` in `useBrain.js` is the single path:
+- **Every PC task is gated on the phone.** `runPcTask` in `hooks/brain/usePcLink.js` is the single path:
   a fresh PC passkey (not stored; the PC enforces it), then a fingerprint or device-lock
   check. Either cancelled, or no lock available, means nothing is sent.
 - **Network.** The cross-network address (typically Tailscale) is tried first, then a
@@ -597,7 +794,7 @@ user installs Tailscale on the TV.
 - **Transport and commands.** `tv_shell(host, command)` is the only shell command;
   `TvAdb.kt` is transport (cached connection, one retry). `remote/tv.ts` builds every
   command from typed `tv_control` actions; model text enters only through `shellQuote()`
-  or as a validated package name or title id. **The model never writes shell.**
+  (Rust: `core/src/content/tv.rs`) or as a validated package name or title id. **The model never writes shell.**
 - **Wake-on-LAN.** The TV's MAC is read over ADB the first time it answers. `power_on`,
   `play` and `open_app` probe with `echo ok`; only an *unreachable* TV gets a magic packet,
   and the action runs once ADB answers, within 30s. For the PC (`wake_pc`) the host-signed
@@ -646,7 +843,10 @@ Check which one a feature reads.
    (`keywordRank()`).
 2. **`memory/vectorStore.ts`**: semantic recall with Vertex `text-embedding-004`.
    `remember(text, saJson)` embeds and `facts(query, saJson)` searches only when given the
-   service-account JSON. **Pass it on both sides or neither.**
+   service-account JSON. **Pass it on both sides or neither.** `remember` answers once the
+   fact is saved, then embeds it in the background, in order, and only if the fact still
+   exists; `facts` skips the embedding call when nothing is embedded yet. Parsed vectors are
+   cached per stored string.
 3. **`memory/proceduralLearning.ts`** (fronted by `playbooks.ts`): verified procedures.
    Typed prose is reference only; a workflow becomes executable only through the typed
    candidate API after **three independent deterministic success receipts**. Not exposed
@@ -716,7 +916,7 @@ and background checks can't duplicate work. JS (`platform/appUpdate.ts`,
 ### Guidance, imported skills and appearance
 
 `taskGuidance.ts` adds a compact English task guide to the chat prompt. `skillStore.ts`
-holds reviewed user imports (Settings → Skills), disabled until enabled; at most three
+holds reviewed user imports (Settings → Advanced → Skills), disabled until enabled; at most three
 matching skills and 18,000 characters enter a local main-chat prompt as quoted, untrusted
 reference text that never executes. PC, WhatsApp and consultation turns get none. See
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
@@ -724,7 +924,7 @@ fixes over Customize's accent and corner variables.
 
 ### Ecosystem foundation preview
 
-Off by default (Settings → Ecosystem Health). It adds conversation task cards to Tasks,
+Off by default (Settings → Advanced → Ecosystem Health). It adds conversation task cards to Tasks,
 health checks and a diagnostic export. `WorkflowJournal` stays the checkpoint owner; cards
 never run tools. STOP is per workflow and checked after model calls and between tools;
 interrupted effects stay pending for manual reconciliation. `health_status` is read-only
@@ -760,8 +960,9 @@ live runs.
   Release signing reads `keystore.properties` from `gen/android` (CI) or `~/.jarvis-signing`
   (dev machine, outside any synced folder); with neither the APK is unsigned, never
   debug-signed, because installed copies only accept the original key.
-- **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, debug
-  APK, Kotlin tests and emulator instrumentation.
+- **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, the
+  Rust core (fmt, clippy for native and wasm32, `cargo test`), debug APK, Kotlin tests and
+  emulator instrumentation.
 - **Release** (`release.yml`, tag `vX.Y.Z[-pre]`): the tag must match `package.json` and
   `tauri.conf.json`; set a higher `bundle.android.versionCode` and write
   `docs/releases/v<version>.md` and `.json`. `scripts/build-android-update.mjs` checks the
@@ -769,3 +970,83 @@ live runs.
   publish as prereleases; stable tags also need `check:foundation-gate` to pass.
 - **Check [STATUS.md](STATUS.md) before assuming a feature is missing or untested.**
 - **After changing code**, run `graphify update .`.
+
+---
+
+## 10. The Rust core: decisions in Rust, effects in TypeScript
+
+`core/` (the `jarvis-core` crate) holds the brain's **pure decisions**: functions from
+facts to an answer. Which model class a request needs, whether a provider error means
+"spent" or "busy" and how long to bench it, whether a sentence is a complete one-step
+command, whether a tool call matches its declaration, how a reply is formatted. The
+TypeScript in `src/brain/` keeps the **effects**: network, storage, timers, `Date.now()`,
+`crypto.subtle`, the native bridge, React, and the async turn loop that strings them
+together. ("Functional core, imperative shell.")
+
+```
+ src/brain/modelPolicy.ts ─┐                          core/src/policy.rs
+ src/brain/quota.ts ───────┤  coreCall("routing.…")   core/src/routing*.rs
+ src/brain/directCommands ─┼──→ src/brain/core.ts ──→ core/src/bridge.rs ──→ core/src/language*.rs
+ …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
+```
+
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~1.5 MB) and
+`src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
+the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
+are then synchronous, so ported functions kept their signatures, and the browser preview,
+Vitest and the phone all run the same Rust. Vite and Vitest build the crate first
+(`core/build.mjs`; it adds the `wasm32-unknown-unknown` target on first use), so there is
+no separate step and no stale build. It is also an `rlib`, so the Tauri shell can link the
+same code natively when a decision must run without the WebView.
+
+**Why WebAssembly, not Tauri commands.** Moving these functions behind `invoke()` would
+have made every one of them async (rippling through the whole brain), dropped them from
+the browser preview, and left the 1,100 Vitest cases unable to check the port. In the
+WebView the Rust answers synchronously and the existing TypeScript tests are the parity
+oracle: each ported module's colocated tests run against the Rust unchanged.
+
+**Rules**
+
+- **One door.** TypeScript reaches Rust only through `coreCall("<domain>.<name>",
+  ...args)` in `core.ts`; Rust routes it by domain prefix in `bridge.rs`, then by name in
+  that domain's `dispatch`. Arguments are a JSON array decoded into a typed tuple; the
+  answer is JSON. Don't add a second way in.
+- **Pure means pure.** No I/O, no clock (`std::time` panics on wasm32; pass `now` in), no
+  randomness, and no state kept between calls: state a decision needs (the quota book) is
+  passed in and the new state returned. A Rust panic traps the instance; `core.ts`
+  replaces it, which loses nothing *because* nothing lives there. Production code may not
+  `unwrap`, `expect`, `panic!` or index unchecked (clippy denies them).
+- **Facades keep their exports.** A ported module keeps every export, type and doc
+  comment, so callers and `vi.mock` targets don't change; its body calls the core.
+- **JavaScript parity.** Ported functions must answer exactly as the TypeScript did.
+  `core/src/js.rs` keeps the differences out: UTF-16 `length`/`slice`, JS `trim`, and
+  `js::re()`, which takes the JS regex source verbatim and translates `\b \w \d \s .` to
+  their JS meaning (lookaround and backreferences are refused; rewrite those by hand).
+  Persisted formats (quota benches, journal hashes) stay byte-compatible with what phones
+  already store.
+- **Nothing calls the core at import time.** Modules are evaluated before `initCore()`
+  runs; `src/main.test.js` fails if any brain or hook module calls in while loading.
+- **Don't port what the bridge makes slower.** Every call serialises its arguments as JSON.
+  Small inputs (a sentence, a route, a tool call) cost microseconds; shipping big arrays per
+  call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
+  Batch per-item work into one call.
+
+**What moved.** `policy`, `tools`, `memory`, `schedule`, `info`, `routing` (including the
+route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs`, with the
+facades caching the answer per ranking and config so a normal turn makes no core call for
+them) and `language` are ported; `content` and `providers` in part. Provider request bodies and reply parsing
+stay TypeScript: a body is the whole palette plus history, and shipping it across the
+bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
+in the brain README. The facade-by-facade map
+and the order of the remaining ports are in `src/brain/README.md` ("What runs in Rust").
+
+**What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
+TypeScript: both are mostly I/O and timing, and the operator needs the AccessibilityService.
+Speed was never the reason to port: model calls take seconds and the brain's own work takes
+microseconds in either language. The reasons are a typed, unit-tested, panic-free core that
+can't touch the network or storage by construction, and one implementation the Tauri shell
+can link natively later.
+
+Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy
+--all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown -- -D
+warnings`. `node core/build.mjs` builds the `.wasm` by hand.

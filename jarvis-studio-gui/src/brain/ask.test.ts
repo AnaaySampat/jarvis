@@ -141,6 +141,39 @@ describe("chatOverLadder after a model's 400", () => {
   });
 });
 
+describe("chatOverLadder and a per-minute token window", () => {
+  beforeEach(() => {
+    quota.setStorage(fakeKV());
+    quota.reset();
+    resetLatency();
+    chat.mockReset();
+  });
+
+  it("asks a key with room first when the last reply said the other's minute is nearly spent", async () => {
+    // Groq's round after a tool result: the first key's own 200 said 900 tokens were
+    // left this minute. Sending a ~6k-token prompt there only bought a 429.
+    const twoKeys: BrainConfig = { ...cfg, keys: { groq: ["g1", "g2"] } };
+    const bag = (h: Record<string, string>) => ({ get: (name: string) => h[name] ?? null });
+    quota.noteResponse(
+      { provider: "groq", model: "openai/gpt-oss-120b", keyIndex: 0 },
+      200,
+      bag({ "x-ratelimit-remaining-tokens": "900", "x-ratelimit-reset-tokens": "20s" }),
+    );
+    const asked: number[] = [];
+    chat.mockImplementation(async (_c: unknown, _t: unknown, o: { keyIndex: number }) => {
+      asked.push(o.keyIndex);
+      return { text: "done", toolCalls: [] };
+    });
+    const long = [{ role: "user" as const, content: "x".repeat(24_000) }];
+    await expect(chatOverLadder(long, [], twoKeys)).resolves.toEqual({ text: "done", toolCalls: [] });
+    expect(asked).toEqual([1]);
+    // A short request still fits the first key's 900, so it keeps its place.
+    asked.length = 0;
+    await chatOverLadder([{ role: "user", content: "hi" }], [], twoKeys);
+    expect(asked).toEqual([0]);
+  });
+});
+
 describe("chatOverLadder with a photo attached", () => {
   beforeEach(() => {
     quota.setStorage(fakeKV());
@@ -162,7 +195,13 @@ describe("chatOverLadder with a photo attached", () => {
   });
 
   it("says a Google key is needed instead of answering unseen", async () => {
-    await expect(chatOverLadder(photo, [], cfg)).rejects.toThrow(/image-capable Gemini or Vertex AI route/);
+    await expect(chatOverLadder(photo, [], cfg)).rejects.toThrow(/needs a Gemini or Vertex AI route/);
+    expect(chat).not.toHaveBeenCalled();
+  });
+  it("refuses a PDF on text-only routes rather than answering it unread", async () => {
+    const doc = { mime: "application/pdf", data: "JVBERi0x" };
+    const pdf = [{ role: "user" as const, content: "Summarise this", docs: [doc] }];
+    await expect(chatOverLadder(pdf, [], cfg)).rejects.toThrow(/PDFs/);
     expect(chat).not.toHaveBeenCalled();
   });
   it("keeps a tool screenshot on image-capable clients throughout provider fallback", async () => {
@@ -177,7 +216,7 @@ describe("chatOverLadder with a photo attached", () => {
   });
   it("refuses an unseen tool screenshot on a pinned text-only provider", async () => {
     await expect(chatOverLadder([{ role: "tool", content: "Screen", images: ["PIXELS"] }], [], cfg))
-      .rejects.toThrow(/image-capable/);
+      .rejects.toThrow(/Gemini or Vertex AI route/);
     expect(chat).not.toHaveBeenCalled();
   });
 });
@@ -224,6 +263,124 @@ describe("chatOverLadder hedging a slow route", () => {
     await expect(reply).resolves.toEqual({ text: "ok", toolCalls: [] });
     expect(chat).toHaveBeenCalledTimes(1);
     expect(onRouteEvent.mock.calls.flat()).toEqual(["request"]);
+  });
+
+  it("reports every request as it settles, with why a failed one failed", async () => {
+    setCatalog({ nvidia: ["slow/model", "fast/model"] });
+    const nv: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { nvidia: ["n1"] } };
+    const denied = new ProviderError("400", {
+      status: 400, detail: '{"error":{"message":"Function calling is not enabled for models/x"}}' });
+    chat.mockImplementation((_c: unknown, _t: unknown, o: { model: string }) =>
+      o.model === "slow/model"
+        ? new Promise((_, no) => setTimeout(() => no(denied), 8_000))
+        : new Promise((r) => setTimeout(() => r({ text: "fast", toolCalls: [] }), 1_500)));
+    const attempts: string[] = [];
+    const onAttempt = (line: string) => attempts.push(line);
+    const hedged = chatOverLadder([{ role: "user", content: "hi there" }], [], nv, undefined, { onAttempt });
+    await vi.advanceTimersByTimeAsync(8_100);
+    await expect(hedged).resolves.toEqual({ text: "fast", toolCalls: [] });
+    // The hedge won, so the slow one was cancelled before its own failure counted.
+    expect(attempts).toEqual(["fast/model ok 1.5s", "slow/model no answer, cancelled at 7.5s"]);
+
+    // Unhedged, the failure is reported with the provider's reason.
+    resetLatency();
+    attempts.length = 0;
+    const alone = chatOverLadder([{ role: "user", content: "hi there" }], [], nv, undefined,
+      { onAttempt, longWrite: true });
+    await vi.advanceTimersByTimeAsync(9_600);
+    await expect(alone).resolves.toEqual({ text: "fast", toolCalls: [] });
+    expect(attempts).toEqual([
+      "slow/model HTTP 400 (Function calling is not enabled for models/x) 8.0s",
+      "fast/model ok 1.5s",
+    ]);
+  });
+
+  it("moves straight on from an overloaded model: no waiting out a hung hedge, no model asked twice", async () => {
+    // Replays a live trace (2026-11-30): with Gemini overloaded a photo question took 58s.
+    // Two keys for c: its 503 is the model's, so the second key mustn't be asked this pass.
+    setCatalog({ openrouter: ["a/model", "b/model"], nvidia: ["c/model", "d/model"] });
+    const nv: BrainConfig = {
+      tier: "groq", model: "openai/gpt-oss-120b", keys: { openrouter: ["o1"], nvidia: ["n1", "n2"] } };
+    const busy = () => new ProviderError("503", { status: 503, detail: "The model is overloaded." });
+    const plan: Record<string, [number, unknown]> = {
+      "a/model": [7_900, busy()],
+      "b/model": [30_000, new Error("Network request to x failed: no response")],
+      "c/model": [2_100, busy()],
+      "d/model": [4_700, { text: "a whiteboard", toolCalls: [] }],
+    };
+    chat.mockImplementation((_c: unknown, _t: unknown, o: { model: string }) => new Promise((ok, no) => {
+      const [ms, outcome] = plan[o.model]!;
+      setTimeout(() => (outcome instanceof Error ? no(outcome) : ok(outcome)), ms);
+    }));
+    const attempts: string[] = [];
+    const reply = chatOverLadder([{ role: "user", content: "What's in this photo?" }], [], nv, undefined,
+      { onAttempt: (line) => attempts.push(line) });
+    // a 0–7.9s (hedged by b at 6s); c starts the moment a fails; d the moment c does.
+    await vi.advanceTimersByTimeAsync(14_800);
+    await expect(reply).resolves.toEqual({ text: "a whiteboard", toolCalls: [] });
+    expect(attempts).toEqual([
+      "a/model HTTP 503 7.9s", "c/model HTTP 503 2.1s", "d/model ok 4.7s",
+      "b/model no answer, cancelled at 8.7s",
+    ]);
+    expect(chat.mock.calls.map((c) => c[2].model)).toEqual(["a/model", "b/model", "c/model", "d/model"]);
+  });
+
+  it("a hedge failing for good doesn't end a turn the first model is about to answer", async () => {
+    setCatalog({ nvidia: ["first/model", "hedge/model"] });
+    const nv: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { nvidia: ["n1"] } };
+    // 402 (no credits) isn't one the ladder routes around.
+    const broke = new ProviderError("402", { status: 402, detail: "Insufficient credits" });
+    chat.mockImplementation((_c: unknown, _t: unknown, o: { model: string }) =>
+      o.model === "first/model"
+        ? new Promise((r) => setTimeout(() => r({ text: "answer", toolCalls: [] }), 7_000))
+        : new Promise((_, no) => setTimeout(() => no(broke), 500)));
+    const reply = chatOverLadder([{ role: "user", content: "hi there" }], [], nv);
+    await vi.advanceTimersByTimeAsync(7_100);
+    await expect(reply).resolves.toEqual({ text: "answer", toolCalls: [] });
+  });
+
+  it("lets a long write take its time: no second model, and the route isn't marked slow", async () => {
+    setCatalog({ nvidia: ["writer/model", "other/model"] });
+    const nv: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { nvidia: ["n1"] } };
+    chat.mockImplementation(() => new Promise((r) => setTimeout(() => r({ text: "<html>", toolCalls: [] }), 40_000)));
+    const reply = chatOverLadder([{ role: "user", content: "Build a page" }], [], nv, undefined, { longWrite: true });
+    await vi.advanceTimersByTimeAsync(40_100);
+    await expect(reply).resolves.toEqual({ text: "<html>", toolCalls: [] });
+    expect(chat).toHaveBeenCalledTimes(1);
+    expect(fastFirst([{ provider: "nvidia", model: "writer/model", keyIndex: 0 },
+      { provider: "nvidia", model: "other/model", keyIndex: 0 }])[0]!.model).toBe("writer/model");
+  });
+});
+
+describe("chatOverLadder capping a chat round's thinking", () => {
+  beforeEach(() => {
+    quota.setStorage(fakeKV());
+    quota.reset();
+    resetLatency();
+    chat.mockReset();
+    chat.mockResolvedValue({ text: "ok", toolCalls: [] });
+  });
+  const groq: BrainConfig = { tier: "groq", model: "openai/gpt-oss-120b", keys: { groq: ["g1"] } };
+  const thinkingFor = async (content: string, opts?: { capThinking?: boolean }) => {
+    chat.mockClear();
+    await chatOverLadder([{ role: "user", content }], [], groq, undefined, opts);
+    return chat.mock.calls[0]![2].thinking;
+  };
+
+  it("caps it by the request's class, leaving a very-smart request the model's default", async () => {
+    expect(await thinkingFor("hi", { capThinking: true })).toBe("minimal");
+    expect(await thinkingFor("turn on the flashlight", { capThinking: true })).toBe("low");
+    expect(
+      await thinkingFor("compare these two phones for me", { capThinking: true }),
+    ).toBeUndefined();
+  });
+
+  it("leaves callers that don't ask for it (the completion review, the writer) alone", async () => {
+    expect(await thinkingFor("turn on the flashlight")).toBeUndefined();
+    await chatOverLadder([{ role: "user", content: "Build a page" }], [], groq, undefined, {
+      longWrite: true,
+    });
+    expect(chat.mock.calls.at(-1)![2]).not.toHaveProperty("thinking");
   });
 });
 

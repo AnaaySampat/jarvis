@@ -7,7 +7,7 @@ what has been checked on a device.
 
 ## Using it
 
-Open **Activities** from Settings → Activities & gestures, the command palette, or an
+Open **Activities** from Settings → Advanced → Activities & gestures, the command palette, or an
 Activities top-bar shortcut (Settings → Interface → Edit top bar). Home's **Read text** and
 **Follow steps** also open it, without an AI key.
 

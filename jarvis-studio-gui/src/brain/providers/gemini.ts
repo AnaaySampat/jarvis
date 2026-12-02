@@ -15,27 +15,28 @@ import { GEMINI_DEFAULT, VERTEX_DEFAULT } from "../resolveConfig";
 import { getAccessToken, extractProjectId } from "./vertexAuth";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
+import { coreCall } from "../core";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
  *  generation-specific (measured 2026-09-25): 2.5 takes thinkingBudget=0 and 400s on
  *  thinkingLevel; 3.x 400s on budget 0 and takes thinkingLevel="minimal". Mirrors
- *  NativeOperator.kt `thinkingOff`. */
+ *  NativeOperator.kt `thinkingOff`. A chat round's cap (`opts.thinking`) takes the same
+ *  two forms: a 2.5 budget, a 3.x level (`generation_config`'s `capped`). */
 function genConfig(model: string, opts?: ChatOpts): Record<string, unknown> | undefined {
-  const cfg: Record<string, unknown> = {};
-  if (opts?.maxOutputTokens && opts.maxOutputTokens > 0) cfg.maxOutputTokens = opts.maxOutputTokens;
-  // Gemma 4 thinks by default and ignores includeThoughts:false, so its reasoning came
-  // back as extra text parts and was spoken as the answer (2026-09-25). It's a fast-tier
-  // fallback — the thinking was also the source of its 30s timeouts — so always minimal
-  // (Gemma takes minimal|high only, and 400s on thinkingBudget).
-  if (/gemma-4/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
-  } else if (opts?.disableThinking && /gemini-2\.5/i.test(model)) {
-    cfg.thinkingConfig = { thinkingBudget: 0 };
-  } else if (opts?.disableThinking && /gemini-[3-9]/i.test(model)) {
-    cfg.thinkingConfig = { thinkingLevel: "minimal" };
-  }
-  return Object.keys(cfg).length ? cfg : undefined;
+  // Rust: providers::gemini::generation_config. Gemma 4 thinks by default and ignores
+  // includeThoughts:false, so its reasoning came back as extra text parts and was spoken
+  // as the answer (2026-09-25); it is always minimal (Gemma takes minimal|high only, and
+  // 400s on thinkingBudget).
+  const knobs = {
+    maxOutputTokens: opts?.maxOutputTokens,
+    disableThinking: opts?.disableThinking,
+    thinking: opts?.thinking,
+  };
+  return (
+    coreCall<Record<string, unknown> | null>("providers.gemini_generation_config", model, knobs) ??
+    undefined
+  );
 }
 
 const DEV_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -70,7 +71,9 @@ export class GeminiProvider implements LLMProvider {
   ): Promise<LLMReply> {
     const keyIndex = opts?.keyIndex ?? 0;
     const t = await this.target(opts?.model ?? this.cfg.model, keyIndex);
-    const body = JSON.stringify(buildRequest(messages, tools, genConfig(t.model, opts)));
+    const body = JSON.stringify(
+      buildRequest(messages, tools, genConfig(t.model, opts), opts?.forceTool),
+    );
     const res = await platformFetch(opts?.timeoutMs)(t.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...t.headers },
@@ -88,6 +91,23 @@ export class GeminiProvider implements LLMProvider {
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const t = await this.target(route.model, route.keyIndex);
     return { url: t.url, headers: t.headers, model: t.model, format: "gemini" };
+  }
+
+  /** The origin chat() posts to: the one target() builds, without a credential. */
+  origin(): string {
+    if (this.cfg.tier === "vertex" && this.cfg.vertexServiceAccountJson)
+      return `https://${this.vertexHost()}`;
+    return new URL(this.endpoint("_", "generateContent")).origin;
+  }
+
+  /** The Vertex host a Service Account call goes to: the "global" location is a bare
+   *  host (no region subdomain); every other region is billed/routed through a
+   *  region-pinned subdomain instead. */
+  private vertexHost(): string {
+    const region = (this.cfg.vertexRegion || VERTEX_LOCATION).trim() || VERTEX_LOCATION;
+    return region.toLowerCase() === "global"
+      ? "aiplatform.googleapis.com"
+      : `${region}-aiplatform.googleapis.com`;
   }
 
   /** Shared response handling for both auth paths: status check, parse.
@@ -149,12 +169,7 @@ export class GeminiProvider implements LLMProvider {
       const token = await getAccessToken(saJson);
       const project = this.cfg.vertexProject || extractProjectId(saJson);
       const region = (this.cfg.vertexRegion || VERTEX_LOCATION).trim() || VERTEX_LOCATION;
-      // The "global" location is a bare host (no region subdomain) — every other
-      // region is billed/routed through a region-pinned subdomain instead.
-      const host =
-        region.toLowerCase() === "global"
-          ? "aiplatform.googleapis.com"
-          : `${region}-aiplatform.googleapis.com`;
+      const host = this.vertexHost();
       const model = /^(gemini|gemma)/i.test(requested) ? requested : VERTEX_SAFE_MODEL;
       return {
         url: `https://${host}/v1/projects/${encodeURIComponent(project)}/locations/${encodeURIComponent(region)}/publishers/google/models/${model}:generateContent`,
@@ -181,6 +196,7 @@ export function buildRequest(
   messages: ChatMessage[],
   tools: ToolDeclaration[],
   generationConfig?: Record<string, unknown>,
+  forceTool?: boolean,
 ) {
   const systemParts: string[] = [];
   const contents: Array<{ role: string; parts: unknown[] }> = [];
@@ -243,6 +259,8 @@ export function buildRequest(
         });
       }
     }
+    for (const doc of m.docs ?? [])
+      parts.push({ inlineData: { mimeType: doc.mime, data: doc.data } });
     if (parts.length === 0) continue;
     contents.push({
       role: m.role === "assistant" ? "model" : "user",
@@ -256,6 +274,10 @@ export function buildRequest(
       ? { systemInstruction: { parts: [{ text: systemParts.join("\n\n") }] } }
       : {}),
     ...(tools.length ? { tools: [{ functionDeclarations: toGeminiTools(tools) }] } : {}),
+    // "Model is constrained to always predicting a function call" (ToolConfig, mode ANY).
+    ...(forceTool && tools.length
+      ? { toolConfig: { functionCallingConfig: { mode: "ANY" } } }
+      : {}),
     ...(generationConfig ? { generationConfig } : {}),
   };
 }
@@ -275,8 +297,10 @@ interface GeminiPart {
   thoughtSignature?: unknown;
 }
 
-function parseResponse(
-  json: { candidates?: Array<{ content?: { parts?: GeminiPart[] } }> } | null,
+export function parseResponse(
+  json: {
+    candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>;
+  } | null,
 ): LLMReply {
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
   let text = "";
@@ -293,5 +317,6 @@ function parseResponse(
       });
     }
   }
-  return { text: text.trim(), toolCalls };
+  const cutOff = json?.candidates?.[0]?.finishReason === "MAX_TOKENS";
+  return { text: text.trim(), toolCalls, ...(cutOff ? { cutOff } : {}) };
 }

@@ -7,6 +7,7 @@
  */
 
 import type { BrainConfig } from "../config";
+import type { Thinking } from "../modelPolicy";
 import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
 
 /** A provider's reply for one turn: spoken text and/or tool calls to run. */
@@ -15,6 +16,12 @@ export interface LLMReply {
   text: string;
   /** Tool calls the model requested this turn (empty when it just answered). */
   toolCalls: ToolCall[];
+  /** Answered through `reply` (loop.ts): the model's own label for whether its text says
+   *  something was done. Absent on a free-text answer. */
+  saysDone?: boolean;
+  /** The model stopped at its output limit (Gemini MAX_TOKENS, OpenAI-style "length"):
+   *  the text ends mid-way. */
+  cutOff?: boolean;
 }
 
 export interface LLMProvider {
@@ -22,16 +29,17 @@ export interface LLMProvider {
   /**
    * One model turn. `tools` is the palette (already in this provider's wire shape
    * via registry.ts). The provider must surface tool calls in `LLMReply.toolCalls`.
-   * TODO(phase-1): add a streaming variant for low-latency speech.
+   * No streaming variant, on purpose (2026-11-30): answers come back as a forced `reply`
+   * call, and neither Gemini generateContent nor Groq streams call arguments. See
+   * docs/ARCHITECTURE.md, "Every round that offers tools…".
    */
-  chat(
-    messages: ChatMessage[],
-    tools: ToolDeclaration[],
-    opts?: ChatOpts,
-  ): Promise<LLMReply>;
+  chat(messages: ChatMessage[], tools: ToolDeclaration[], opts?: ChatOpts): Promise<LLMReply>;
   /** Where and how to POST one plain (no-tools) call for a route — for the native
    *  phone operator, which runs outside this WebView and only shapes the body. */
   wire(route: { model: string; keyIndex: number }): Promise<ProviderWire>;
+  /** The origin `chat()` posts to (scheme and host), for a connection opened ahead of
+   *  the call (`preconnect.ts`). No credential is needed to know it. */
+  origin(): string;
 }
 
 export interface ProviderWire {
@@ -55,11 +63,18 @@ export interface ChatOpts {
   signal?: AbortSignal;
   maxOutputTokens?: number;
   disableThinking?: boolean;
+  /** Cap the model's thinking at this level (a chat round: `modelPolicy.chatThinking`),
+   *  in the form the model takes; `disableThinking` wins. A model with no known way keeps
+   *  its default. */
+  thinking?: Thinking;
   /** Which of the provider's keys to use. Free-tier quota is metered per key, so
    *  the route ladder rotates through them rather than re-hitting a spent one. */
   keyIndex?: number;
   /** Abort the HTTP call after this long (default: resilientFetch's 30s). */
   timeoutMs?: number;
+  /** Require a function call (Gemini mode ANY, OpenAI-style tool_choice "required") where
+   *  the provider documents it; elsewhere the call stays on auto. */
+  forceTool?: boolean;
 }
 
 import { GeminiProvider } from "./gemini";

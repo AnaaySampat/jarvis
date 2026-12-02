@@ -5,7 +5,7 @@ export default function TaskPasskeyPrompt({ request, onRespond }) {
   const [passkey, setPasskey] = useState("");
   const cancel = () => { setPasskey(""); onRespond(null); };
   return (
-    <Sheet open title="Enter laptop task passkey" onClose={cancel}>
+    <Sheet open className="sp--assist-keep" title="Enter laptop task passkey" onClose={cancel}>
       <form className="sp-sheet" onSubmit={(event) => {
         event.preventDefault();
         if (onRespond(passkey)) setPasskey("");
@@ -19,7 +19,7 @@ export default function TaskPasskeyPrompt({ request, onRespond }) {
             aria-label="Laptop task passkey" onChange={(event) => setPasskey(event.target.value)} />
         </Field>
         <button className="sp-btn" type="submit" disabled={passkey.length < 8}>Continue</button>
-        <button className="sp-btn sp-btn--quiet" type="button" onClick={cancel}>Cancel task</button>
+        <button className="sp-btn sp-btn--ghost" type="button" onClick={cancel}>Cancel task</button>
       </form>
     </Sheet>
   );

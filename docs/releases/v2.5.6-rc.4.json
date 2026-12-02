@@ -1,0 +1,25 @@
+{
+  "versionName": "2.5.6-rc.4",
+  "title": "Faster answers, a new home and chat, and JARVIS over any app",
+  "features": [
+    { "id": "faster-answers", "title": "Faster answers", "description": "Everyday requests think only as much as they need, the model's connection opens while you speak or type, web search skips extended thinking, and less work happens between the answer and speech." },
+    { "id": "new-phone-home", "title": "A redesigned phone home", "description": "One bar at the bottom to type or talk, an orb you can reach, a + menu for a photo, web search and routines, suggestion cards and a clear app-control banner, over a 3D background." },
+    { "id": "chat-restyle", "title": "A sharper chat", "description": "Reply cards, a thinking indicator, code blocks with Copy, tables, inline code, a message box that grows as you type and a button back to the latest message." },
+    { "id": "assistant-sheet", "title": "JARVIS over any app", "description": "Open JARVIS as a sheet over the app you're in. Clear commands run instantly, and a request sends itself when you stop speaking." },
+    { "id": "artifacts", "title": "Pages, documents and code", "description": "Ask JARVIS to make a web page that runs, a document with version history and Save as PDF, or code, and open it from the chat." },
+    { "id": "attachments", "title": "Read what you attach", "description": "Attach a PDF or a text file and ask about it." },
+    { "id": "math-and-previews", "title": "Math, code previews and Docs", "description": "Math is drawn properly and spoken as words, HTML code gets a Preview button, and ☰ ▸ Docs explains how to use JARVIS." },
+    { "id": "stop-that-stops", "title": "STOP that stops", "description": "STOP cancels the request in flight, including a phone task's model call, and a stopped answer isn't read out." },
+    { "id": "contact-matching", "title": "Find the right contact", "description": "Contacts match in any case, with accents or emoji, in any word order, by family nicknames and with a typo or two, and JARVIS asks \"Did you mean …?\" when unsure." }
+  ],
+  "fixes": [
+    { "id": "overloaded-models", "title": "Move straight on from a failing model", "description": "When a model is overloaded or out of quota the next one starts at once, each request shows under Tasks ▸ Tool performance, and a Groq key that is out of tokens for the minute is asked last." },
+    { "id": "fewer-model-calls", "title": "Fewer wasted model calls", "description": "A reply the model wrote instead of calling a tool is taken as the answer rather than asking other models, and one-step phone actions finish on their own receipt." },
+    { "id": "qwen-reasoning", "title": "Qwen 3 on Groq", "description": "Qwen 3 models get a reasoning setting Groq accepts, so phone tasks on them no longer risk a rejected request." },
+    { "id": "native-crashes", "title": "Native crashes and unbacked \"done\"", "description": "A failing background command is logged instead of closing the app, a failed task-journal write no longer blocks later tasks, a WhatsApp message counts as sent only when it is seen sent, and the wake word recovers from a microphone error." },
+    { "id": "back-and-stuck", "title": "Back and \"Working on it\"", "description": "Android Back no longer closes JARVIS, the home's Stop ends a running phone task, and replies no longer get stuck on \"Working on it\"." },
+    { "id": "outside-requests", "title": "Outside requests stay outside", "description": "Requests from the PC and WhatsApp stay out of the model's history and the nightly digest, shared links are checked more strictly, and TV mute is reported only after it is read back." },
+    { "id": "private-addresses", "title": "Web pages can't reach your network", "description": "Reading a web page refuses every private or local address, however it is written." },
+    { "id": "weather-units", "title": "Weather where you are", "description": "Home weather follows a pinned place, news follows the phone's region, and temperatures use °F where your locale does." }
+  ]
+}

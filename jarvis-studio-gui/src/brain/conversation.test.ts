@@ -1,22 +1,31 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "./types";
-import { conversationObjective } from "./conversation";
+import { conversationObjective, traceOf, withToolTrace } from "./conversation";
 
 const objective = "Open Settings and freshly read both IMEI numbers from the phone screen";
-const blocked = "I couldn't finish. (failed) Call request_tool_access for this tool, then enable JARVIS in Android Accessibility settings. Still unconfirmed: read both IMEI numbers.";
+const blocked =
+  "I couldn't finish. (failed) Call request_tool_access for this tool, then enable JARVIS in Android Accessibility settings. Still unconfirmed: read both IMEI numbers.";
 const messages = (reply: string, followup = "Done"): ChatMessage[] => [
-  { role: "user", content: objective }, { role: "assistant", content: reply },
+  { role: "user", content: objective },
+  { role: "assistant", content: reply },
   { role: "user", content: followup },
 ];
 
 describe("conversation objective", () => {
   it.each(["Done", "It is enabled", "The accessibility is done"])(
-    "retains the unstarted request after setup acknowledgment %s", (followup) => {
+    "retains the unstarted request after setup acknowledgment %s",
+    (followup) => {
       expect(conversationObjective(messages(blocked, followup))).toBe(objective);
     },
   );
   it("recognizes the stopped Accessibility service response", () => {
-    expect(conversationObjective(messages("I can't control your phone, and I haven't done anything. Turn JARVIS off and on again in Accessibility, then ask again."))).toBe(objective);
+    expect(
+      conversationObjective(
+        messages(
+          "I can't control your phone, and I haven't done anything. Turn JARVIS off and on again in Accessibility, then ask again.",
+        ),
+      ),
+    ).toBe(objective);
   });
   it.each([
     "Both IMEI numbers were read and reported.",
@@ -30,10 +39,75 @@ describe("conversation objective", () => {
   it("does not turn thanks or a new task into a continuation", () => {
     expect(conversationObjective(messages(blocked, "Thanks"))).toBe("Thanks");
     expect(conversationObjective(messages(blocked, "Accessibility"))).toBe("Accessibility");
-    expect(conversationObjective(messages(blocked, "Now check the weather"))).toBe("Now check the weather");
+    expect(conversationObjective(messages(blocked, "Now check the weather"))).toBe(
+      "Now check the weather",
+    );
   });
   it("uses only the supplied conversation, without searching older unrelated requests", () => {
     expect(conversationObjective([{ role: "user", content: "Done" }])).toBe("Done");
-    expect(conversationObjective([...messages(blocked), { role: "assistant", content: "No action ran. Enable Accessibility first." }, { role: "user", content: "Done" }])).toBe(objective);
+    expect(
+      conversationObjective([
+        ...messages(blocked),
+        { role: "assistant", content: "No action ran. Enable Accessibility first." },
+        { role: "user", content: "Done" },
+      ]),
+    ).toBe(objective);
+  });
+});
+
+describe("withToolTrace", () => {
+  const offered = [{ name: "device_control", description: "" }];
+  const history: ChatMessage[] = [
+    { role: "user", content: "I need the torch on" },
+    {
+      role: "assistant",
+      content: "Flashlight on.",
+      trace: [
+        {
+          name: "device_control",
+          args: { action: "flashlight_on" },
+          ok: true,
+          summary: "Flashlight on.",
+        },
+      ],
+    },
+  ];
+
+  it("replays a tool-backed answer as the call, its result, then the answer", () => {
+    expect(withToolTrace(history, offered)).toEqual([
+      { role: "user", content: "I need the torch on" },
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: "h1_0", name: "device_control", args: { action: "flashlight_on" } }],
+      },
+      {
+        role: "tool",
+        toolCallId: "h1_0",
+        toolName: "device_control",
+        content: JSON.stringify({ ok: true, summary: "Flashlight on." }),
+      },
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
+  it("leaves out calls to tools this turn doesn't offer, and the trace field itself", () => {
+    expect(withToolTrace(history, [])).toEqual([
+      { role: "user", content: "I need the torch on" },
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
+  it("keeps the last three calls with short results", () => {
+    const long = "x".repeat(500);
+    const results = [1, 2, 3, 4].map((n) => ({
+      ok: true,
+      summary: n === 4 ? long : `r${n}`,
+      call: { name: "get_time", args: { n } },
+    }));
+    const trace = traceOf([...results, { ok: true, summary: "no call" }])!;
+    expect(trace.map((t) => t.args.n)).toEqual([2, 3, 4]);
+    expect(trace[2]!.summary.length).toBe(200);
+    expect(traceOf([{ ok: true, summary: "no call" }])).toBeUndefined();
   });
 });

@@ -2,8 +2,9 @@ import HeaderTools from "./HeaderTools";
 /* HudApp.jsx — the home screen, as on the desktop (its hud/HudApp.jsx): a header
    (logo + quick controls), JARVIS at the centre (time, the orb, what it's doing, its
    last reply and an ask box) and the live cards. A phone stacks it in one scrolling
-   column and puts the menus (Chat, Memory, Skills, Capabilities) in a bottom bar
-   around the mic, since they don't fit beside the controls. App owns every
+   column of its own (PhoneHome.jsx): a greeting, the answer in place, and one bar at
+   the bottom whose orb is the talk button. Chat, Memory, Skills and Ideas are in the
+   top bar's ☰ (MobileQuickControls). App owns every
    open/collapse state so JARVIS can drive the screen by voice; `screen` (Customize)
    holds the look (colours, font, corners, glow, card style, centrepiece, gauges,
    background) and the layout (density, which cards show, and in what order). */
@@ -16,6 +17,7 @@ import "./ironman.css";
 import "./responsive.css";
 import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
+import Depth from "./Depth";
 import Icon from "../components/Icon";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
 import {
@@ -25,9 +27,10 @@ import {
   WeatherWidget,
   NetworkWidget,
   LogWidget,
-  ReadinessWidget,
-  RoutinesWidget,
 } from "./widgets";
+import { greeting, readinessRows, runRoutine } from "./homeData";
+import PhoneHome, { Composer } from "./PhoneHome";
+import { listRoutines } from "../brain/schedule/routines";
 import {
   SkillsOverlay,
   CapabilitiesOverlay,
@@ -38,38 +41,22 @@ import {
 } from "./HudPanels";
 import { agentById } from "../brain/agents";
 import { stripMarkdownForSpeech } from "../brain/formatting";
+import { DEFAULT_LOOK, panelShown } from "../brain/mobile/screenConfig";
+import AppControlGuide from "../components/AppControlGuide";
 
 const STATUS_TEXT = {
-  idle: [
-    "Standing by",
-    IS_MOBILE ? "Say “Hey Jarvis”, or tap the orb." : "Say “Hey Jarvis”, or click the orb.",
-  ],
-  listening: [
-    "Listening…",
-    IS_MOBILE ? "Go ahead. Tap the orb when you're done." : "Go ahead. Click the orb to cancel.",
-  ],
-  thinking: ["Thinking…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
-  speaking: ["Speaking", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
-  working: ["Working on it…", IS_MOBILE ? "Tap the orb to stop." : "Click the orb to stop."],
+  idle: ["Standing by", "Say “Hey Jarvis”, or click the orb."],
+  listening: ["Listening…", "Go ahead. Click the orb to cancel."],
+  thinking: ["Thinking…", "Click the orb to stop."],
+  speaking: ["Speaking", "Click the orb to stop."],
+  working: ["Working on it…", "Click the orb to stop."],
 };
 
-const STARTERS = [
-  "What's on my agenda today?",
-  "What's the weather this week?",
-  "Play lofi on YouTube",
-];
+// Ones that run at once with no AI model, no key and no app control (directCommands.ts),
+// so a first tap works on a fresh install.
+const STARTERS = ["Turn on the flashlight", "Set a timer for 5 minutes", "Open YouTube"];
 
 const plain = (text) => stripMarkdownForSpeech(text || "").replace(/\s+/g, " ");
-
-function greeting(h) {
-  return h < 5
-    ? "Good evening"
-    : h < 12
-      ? "Good morning"
-      : h < 17
-        ? "Good afternoon"
-        : "Good evening";
-}
 
 /* Ticks on its own so the rest of the screen doesn't re-render every second. */
 function HeroClock() {
@@ -102,7 +89,7 @@ function HeroClock() {
 }
 
 /* The ask box: a message goes straight to JARVIS and the reply appears above it. */
-function AskBar({ onSend, onListen, status, placeholder }) {
+function AskBar({ onSend, onWarm, onListen, status, placeholder }) {
   const [text, setText] = useState("");
   const submit = (e) => {
     e.preventDefault();
@@ -116,6 +103,7 @@ function AskBar({ onSend, onListen, status, placeholder }) {
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onFocus={onWarm}
         placeholder={placeholder}
         aria-label="Ask JARVIS"
         enterKeyHint="send"
@@ -144,7 +132,7 @@ const NAV = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "memory", label: "Memory", icon: "memory" },
   { id: "skills", label: "Skills", icon: "skills" },
-  { id: "caps", label: "Capabilities", icon: "caps" },
+  { id: "caps", label: IS_MOBILE ? "Ideas" : "Capabilities", icon: "caps" },
 ];
 
 export function JarvisHUD({
@@ -184,6 +172,7 @@ export function JarvisHUD({
   onForget,
   // handlers
   onSend,
+  onWarm,
   onStop,
   onOpenTasks,
   onStopTask,
@@ -210,9 +199,13 @@ export function JarvisHUD({
   onListen,
   conversationMode,
   onConversationMode,
+  searchNext,
+  onSearchNext,
   activeAgent,
   onPickAgent,
   onToggleAgents,
+  // a sheet, Settings or setup is over the home: the WebGL views stop drawing
+  covered = false,
 }) {
   const c = config;
   const d = telemetry || DEFAULT_TELEMETRY;
@@ -221,6 +214,7 @@ export function JarvisHUD({
   // A Capabilities example on its way into the chat box. `n` makes tapping the same
   // example twice count as a new prefill.
   const [prefill, setPrefill] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(false); // AppControlGuide
   const tryExample = useCallback(
     (text) => {
       setPrefill((prev) => ({ text, n: (prev?.n ?? 0) + 1 }));
@@ -229,15 +223,6 @@ export function JarvisHUD({
     },
     [setCapsOpen, setChatOpen],
   );
-
-  // Unread = a turn ran while the chat was closed (usually a spoken one) and its
-  // reply is in. Keyed on the turn, not the message count: the restored
-  // conversation and the launch greeting both arrive after mount and aren't news.
-  const [missed, setMissed] = useState(false);
-  if (chatOpen && missed) setMissed(false);
-  if (!chatOpen && !missed && (status === "thinking" || status === "working")) setMissed(true);
-  const unread =
-    missed && status !== "thinking" && messages[messages.length - 1]?.role === "jarvis";
 
   const p = (k, def = true) => (panels[k] === undefined ? def : panels[k]);
   const tog = (k) => (v) => onTogglePanel && onTogglePanel(k, v);
@@ -249,7 +234,7 @@ export function JarvisHUD({
     left: ["system", "power", "agenda"],
     right: ["weather", "network", "terminal"],
   };
-  const background = sc.background || "grid";
+  const background = sc.background || DEFAULT_LOOK.background;
   const density = sc.density || "normal";
   const hudCards = sc.cards === "hud";
   const reactor = sc.core === "reactor";
@@ -264,7 +249,7 @@ export function JarvisHUD({
     // the store only keeps a base64 image data: URL, so it can't break out of url("")
     ...(background === "image" && sc.image ? { "--bg-img": `url("${sc.image}")` } : {}),
   };
-  const shown = (key) => vis[key] !== false;
+  const shown = (key) => (IS_MOBILE ? panelShown(vis, key) : vis[key] !== false);
 
   const CARDS = {
     system: (
@@ -321,18 +306,23 @@ export function JarvisHUD({
   const column = (side) =>
     (order[side] || [])
       .filter(shown)
-      .map((k) => CARDS[k] && <div key={k} data-gesture-card={k} style={{display:"contents"}}>{CARDS[k]}</div>)
+      // the phone home says the weather and the next agenda item in words
+      .filter((k) => !(IS_MOBILE && (k === "weather" || k === "agenda")))
+      .map(
+        (k) =>
+          CARDS[k] && (
+            <div key={k} data-gesture-card={k} style={{ display: "contents" }}>
+              {CARDS[k]}
+            </div>
+          ),
+      )
       .filter(Boolean);
 
   // A task from the PC or the operator runs without a turn of its own, so the status
   // can be idle while it works: the running task still says what JARVIS is doing.
   const shownStatus = status === "idle" && activeTask ? "working" : status;
   const [title, orbHint] = STATUS_TEXT[shownStatus] || STATUS_TEXT.idle;
-  const wakeOff = IS_MOBILE && shownStatus === "idle" && sysInfo?.wake_word === false;
-  const hint = (wakeOff ? "Tap the orb to talk." : orbHint).replace(
-    "the orb",
-    reactor ? "the reactor" : "the orb",
-  );
+  const hint = orbHint.replace("the orb", reactor ? "the reactor" : "the orb");
   const busy = shownStatus !== "idle" && shownStatus !== "listening";
   const lastReplyAt = messages.map((m) => m.role === "jarvis").lastIndexOf(true);
   const lastReply = lastReplyAt >= 0 ? messages[lastReplyAt] : null;
@@ -352,17 +342,30 @@ export function JarvisHUD({
     onSend(t);
     mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const agentPlaceholder =
+    agentMode && activeAgent !== "auto" ? `Ask the ${agentById(activeAgent).name} agent…` : "";
+  const agentRow = agentMode && (
+    <AgentRow active={activeAgent} pcPaired={Boolean(pcConfig?.host)} onPick={onPickAgent} />
+  );
 
   return (
     <div
       className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? " home--phone" : ""}`}
       style={lookStyle}
     >
-      <div className="home-bg" aria-hidden="true" />
+      <div className="home-bg" aria-hidden="true">
+        {background === "3d" && (
+          <Depth status={shownStatus} rgb={c.rgb} lift={IS_MOBILE ? 0.42 : 0} paused={covered} />
+        )}
+      </div>
       {hudCards && <div className="im-frame" aria-hidden="true" />}
 
       <header className="home-top">
-        {!IS_MOBILE && <button type="button" className="home-hands-free" onClick={onOpenHandsFree}>Activities</button>}
+        {!IS_MOBILE && (
+          <button type="button" className="home-hands-free" onClick={onOpenHandsFree}>
+            Activities
+          </button>
+        )}
         <div className="home-brand">
           <span className="home-logo" aria-hidden />
           <span className="home-name">JARVIS</span>
@@ -402,121 +405,136 @@ export function JarvisHUD({
       </header>
 
       <main className="home-main" ref={mainRef}>
-        <aside className="home-col home-col--left" aria-label="Cards">
-          {IS_MOBILE && (
-            <ReadinessWidget
-              sysInfo={sysInfo}
-              appControlOn={appControlOn}
-              pcConfig={pcConfig}
-              pcState={pcState}
-              tvConfig={tvConfig}
-              onOpenSettings={onOpenSettings}
-              onOpenRemote={onOpenRemote}
-              onOpenAppControl={() => runAction({ type: "open_a11y_settings" })}
+        {IS_MOBILE ? (
+          <>
+            <PhoneHome
+              status={shownStatus}
+              messages={messages}
+              weather={weather}
+              schedule={schedule}
+              toFix={readinessRows({
+                sysInfo,
+                appControlOn,
+                pcConfig,
+                pcState,
+                tvConfig,
+                onOpenSettings,
+                onOpenRemote,
+                onOpenAppControl: () => setGuideOpen(true),
+              }).filter((r) => r.tone === "warn")}
+              routines={listRoutines()}
+              onAsk={ask}
+              onSend={onSend}
+              runAction={runAction}
+              onOpenChat={() => setChatOpen(true)}
+              agentRow={agentRow}
+              activeGoal={activeTask?.goal}
             />
-          )}
-          {IS_MOBILE && <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />}
-          {column("left")}
-        </aside>
+            {(column("left").length > 0 || column("right").length > 0) && (
+              <div className="ph-cards">
+                {column("left")}
+                {column("right")}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <aside className="home-col home-col--left" aria-label="Cards">
+              {column("left")}
+            </aside>
 
-        <section className="home-hero" aria-label="JARVIS">
-          <HeroClock />
-          <Core
-            status={shownStatus}
-            rgb={c.rgb}
-            onClick={busy ? onStop : onListen}
-            label={busy ? "Stop" : "Talk to JARVIS"}
-          />
-          <div className="hero-status" role="status">
-            {hudCards && <Waveform status={shownStatus} />}
-            <div className={`hero-title hero-title--${shownStatus}`}>
-              <span className="hero-dot" />
-              {title}
-            </div>
-            <div className="hero-hint">
-              {shownStatus === "working" && activeTask?.goal ? activeTask.goal : hint}
-            </div>
-          </div>
+            <section className="home-hero" aria-label="JARVIS">
+              <HeroClock />
+              <Core
+                status={shownStatus}
+                rgb={c.rgb}
+                paused={covered}
+                onClick={busy ? onStop : onListen}
+                label={busy ? "Stop" : "Talk to JARVIS"}
+              />
+              <div className="hero-status" role="status">
+                {hudCards && <Waveform status={shownStatus} />}
+                <div className={`hero-title hero-title--${shownStatus}`}>
+                  <span className="hero-dot" />
+                  {title}
+                </div>
+                <div className="hero-hint">
+                  {shownStatus === "working" && activeTask?.goal ? activeTask.goal : hint}
+                </div>
+              </div>
 
-          {lastReply && (
-            <button type="button" className="hero-reply" onClick={() => setChatOpen(true)}>
-              {lastAsk && <span className="hero-reply-q">{plain(lastAsk.text)}</span>}
-              <span className="hero-reply-a">
-                {replyText ||
-                  (lastReply.streaming
-                    ? "…"
-                    : replyExtras
-                      ? "Done — see the result in the chat."
-                      : "…")}
-              </span>
-              <span className="hero-reply-more">
-                {replyExtras > 0 && `${replyExtras} result${replyExtras === 1 ? "" : "s"} · `}Open
-                conversation
-                <Icon name="arrowRight" size={13} />
-              </span>
-            </button>
-          )}
-
-          {agentMode && (
-            <AgentRow
-              active={activeAgent}
-              pcPaired={Boolean(pcConfig?.host)}
-              onPick={onPickAgent}
-            />
-          )}
-          <AskBar
-            onSend={ask}
-            onListen={onListen}
-            status={status}
-            placeholder={
-              agentMode && activeAgent !== "auto"
-                ? `Ask the ${agentById(activeAgent).name} agent…`
-                : "Ask JARVIS anything…"
-            }
-          />
-
-          {!messages.some((m) => m.role === "user") && (
-            <div className="hero-starters">
-              {STARTERS.map((s) => (
-                <button key={s} className="hero-starter" onClick={() => ask(s)}>
-                  {s}
+              {lastReply && (
+                <button type="button" className="hero-reply" onClick={() => setChatOpen(true)}>
+                  {lastAsk && <span className="hero-reply-q">{plain(lastAsk.text)}</span>}
+                  <span className="hero-reply-a">
+                    {replyText ||
+                      (lastReply.streaming
+                        ? "…"
+                        : replyExtras
+                          ? "Done — see the result in the chat."
+                          : "…")}
+                  </span>
+                  <span className="hero-reply-more">
+                    {replyExtras > 0 && `${replyExtras} result${replyExtras === 1 ? "" : "s"} · `}
+                    Open conversation
+                    <Icon name="arrowRight" size={13} />
+                  </span>
                 </button>
-              ))}
-            </div>
-          )}
-          {hudCards && (
-            <div className="im-tag" aria-hidden="true">
-              Just A Rather Very Intelligent System
-            </div>
-          )}
-        </section>
+              )}
 
-        <aside className="home-col home-col--right" aria-label="More cards">
-          {column("right")}
-        </aside>
+              {agentRow}
+              <AskBar
+                onSend={ask}
+                onWarm={onWarm}
+                onListen={onListen}
+                status={status}
+                placeholder={agentPlaceholder || "Ask JARVIS anything…"}
+              />
+              {!messages.some((m) => m.role === "user") && (
+                <div className="hero-starters">
+                  {STARTERS.map((s) => (
+                    <button key={s} className="hero-starter" onClick={() => ask(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {hudCards && (
+                <div className="im-tag" aria-hidden="true">
+                  Just A Rather Very Intelligent System
+                </div>
+              )}
+            </section>
+
+            <aside className="home-col home-col--right" aria-label="More cards">
+              {column("right")}
+            </aside>
+          </>
+        )}
       </main>
 
       {IS_MOBILE && (
-        <nav className="home-tabs" aria-label="Menus">
-          {NAV.slice(0, 2).map((n) => (
-            <TabButton key={n.id} n={n} on={openNav[n.id]} badge={n.id === "chat" && unread} />
-          ))}
-          <button
-            type="button"
-            className={`home-tab-mic home-tab-mic--${shownStatus}`}
-            onClick={busy ? onStop : onListen}
-            aria-label={status === "listening" ? "Stop and send" : busy ? "Stop" : "Tap to talk"}
-          >
-            <Icon
-              name={status === "listening" || busy ? "stop" : "mic"}
-              size={24}
-              strokeWidth={1.8}
-            />
-          </button>
-          {NAV.slice(2).map((n) => (
-            <TabButton key={n.id} n={n} on={openNav[n.id]} />
-          ))}
-        </nav>
+        <Composer
+          Core={Core}
+          rgb={c.rgb}
+          paused={covered}
+          status={shownStatus}
+          busy={busy}
+          wakeOn={sysInfo?.wake_word !== false}
+          placeholder={agentPlaceholder}
+          onSend={ask}
+          onWarm={onWarm}
+          onListen={onListen}
+          onStop={onStop}
+          more={{
+            routines: listRoutines(),
+            runRoutine: (name) => runRoutine(runAction, onSend, name),
+            onPhoto: onUpload,
+            searchNext,
+            onSearchNext,
+            onOpenIdeas: () => setCapsOpen(true),
+          }}
+        />
       )}
 
       {/* ── overlays ── */}
@@ -529,14 +547,29 @@ export function JarvisHUD({
         allowedDirs={allowedDirs}
         onSaveDirs={onSaveDirs}
       />
-      <CapabilitiesOverlay open={capsOpen} onClose={() => setCapsOpen(false)} onTry={tryExample} />
+      <CapabilitiesOverlay
+        open={capsOpen}
+        onClose={() => setCapsOpen(false)}
+        onTry={tryExample}
+        status={status}
+        runAction={runAction}
+        onSend={onSend}
+      />
       <PowerOverlay
         open={powerOpen}
         onClose={() => setPowerOpen(false)}
         runAction={runAction}
         d={d}
         appControlOn={appControlOn}
+        onOpenAppControl={() => setGuideOpen(true)}
       />
+      {IS_MOBILE && (
+        <AppControlGuide
+          open={guideOpen && !appControlOn}
+          onClose={() => setGuideOpen(false)}
+          runAction={runAction}
+        />
+      )}
       <MemoryOverlay
         open={memoryOpen}
         onClose={closeMemory}
@@ -562,6 +595,7 @@ export function JarvisHUD({
         status={status}
         messages={messages}
         onSend={onSend}
+        onWarm={onWarm}
         onStop={onStop}
         onReset={onReset}
         onUpload={onUpload}
@@ -586,21 +620,5 @@ export function JarvisHUD({
         onToggleAgents={onToggleAgents}
       />
     </div>
-  );
-}
-
-function TabButton({ n, on: [isOn, open], badge }) {
-  return (
-    <button
-      type="button"
-      className={`home-tab${isOn ? " is-on" : ""}`}
-      data-gesture-safe="true"
-      onClick={open}
-      aria-label={badge ? `${n.label}, new reply` : n.label}
-    >
-      <Icon name={n.icon} size={19} />
-      <span>{n.label}</span>
-      {badge && <span className="home-tab-badge" aria-hidden="true" />}
-    </button>
   );
 }

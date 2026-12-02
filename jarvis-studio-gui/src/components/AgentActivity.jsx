@@ -63,7 +63,17 @@ function updatedTime(value) {
   return value && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onStopAll, onReview, onCheckWorkflow, onResumeWorkflow }) {
+export default function AgentActivity({
+  tasks,
+  timings = [],
+  onClose,
+  onClear,
+  onStopTask,
+  onStopAll,
+  onReview,
+  onCheckWorkflow,
+  onResumeWorkflow,
+}) {
   const [zoom, setZoom] = useState(null);
   const [reports, setReports] = useState({});
   const [busy, setBusy] = useState(null);
@@ -81,10 +91,13 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
       }
     } catch (error) {
       setReports((prev) => ({ ...prev, [task.id]: { reason: error?.message || String(error) } }));
-    } finally { setBusy(null); }
+    } finally {
+      setBusy(null);
+    }
   };
   const ordered = [...(tasks || [])].sort(
-    (a, b) => (updatedTime(b.updatedAt)?.getTime() || 0) - (updatedTime(a.updatedAt)?.getTime() || 0),
+    (a, b) =>
+      (updatedTime(b.updatedAt)?.getTime() || 0) - (updatedTime(a.updatedAt)?.getTime() || 0),
   );
   const hasActive = ordered.some((task) => ACTIVE_TASK_STATES.has(task.status));
 
@@ -109,19 +122,37 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
       }
     >
       <>
-        {performance.tasks > 0 && (
+        {(performance.tasks > 0 || timings.length > 0) && (
           <details className="activity-notice">
-            <summary>Tool performance · {performance.verified}/{performance.tasks} tasks verified</summary>
-            <p>Choosing: {performance.choosing_ms} ms · Executing: {performance.executing_ms} ms · Verifying: {performance.verifying_ms} ms</p>
-            <p>{performance.invalid}/{performance.proposed} proposed calls invalid · {performance.duplicates} duplicate actions prevented</p>
-            <p>{performance.requests} model requests · {performance.fallbacks} fallback replies · {performance.hedges} hedges</p>
-            <p>Measured tasks in this list. Execution time sums tool durations, including overlapping reads. Tool-selection accuracy requires labelled evaluations.</p>
+            <summary>
+              Tool performance · {performance.verified}/{performance.tasks} tasks verified
+            </summary>
+            {timings.length > 0 && <p>Recent requests, newest first:</p>}
+            {[...timings].reverse().map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+            <p>
+              Choosing: {performance.choosing_ms} ms · Executing: {performance.executing_ms} ms ·
+              Verifying: {performance.verifying_ms} ms
+            </p>
+            <p>
+              {performance.invalid}/{performance.proposed} proposed calls invalid ·{" "}
+              {performance.duplicates} duplicate actions prevented
+            </p>
+            <p>
+              {performance.requests} model requests · {performance.fallbacks} fallback replies ·{" "}
+              {performance.hedges} hedges
+            </p>
+            <p>
+              Measured tasks in this list. Execution time sums tool durations, including overlapping
+              reads. Tool-selection accuracy requires labelled evaluations.
+            </p>
           </details>
         )}
         {ordered.length === 0 ? (
           <StateMessage variant="empty" icon="inbox" title="No tasks yet">
-            Conversations, PC and phone work appear here with live progress, recovery details
-            and the evidence it verified against.
+            Conversations, PC and phone work appear here with live progress, recovery details and
+            the evidence it verified against.
           </StateMessage>
         ) : (
           <div className="activity-list">
@@ -130,13 +161,17 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
               const displayState = taskDisplayState(task);
               const updated = updatedTime(task.updatedAt);
               const plan = planLines(task.plan);
-              const canStop = ACTIVE_TASK_STATES.has(task.status) || (task.source !== "workflow" && !TERMINAL_TASK_STATES.has(task.status));
+              const canStop =
+                ACTIVE_TASK_STATES.has(task.status) ||
+                (task.source !== "workflow" && !TERMINAL_TASK_STATES.has(task.status));
               return (
                 <article key={task.id} className="activity-task">
                   <div className="activity-task-hd">
                     <span className="activity-task-ico">{taskIcon(task)}</span>
                     <span className="activity-task-goal">{task.goal || "Task"}</span>
-                    <span className={`activity-pill ${status.cls}`}>{TASK_LABELS[displayState]}</span>
+                    <span className={`activity-pill ${status.cls}`}>
+                      {TASK_LABELS[displayState]}
+                    </span>
                     {canStop && onStopTask && (
                       <button
                         className="activity-task-stop"
@@ -150,11 +185,16 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
 
                   <div className="activity-meta">
                     <span>
-                      {task.deviceLabel || (task.source === "phone" || task.kind === "phone"
-                        ? "On this phone"
-                        : "Windows host")}
+                      {task.deviceLabel ||
+                        (task.source === "phone" || task.kind === "phone"
+                          ? "On this phone"
+                          : "Windows host")}
                     </span>
-                    {updated && <time dateTime={updated.toISOString()}>Updated {updated.toLocaleString()}</time>}
+                    {updated && (
+                      <time dateTime={updated.toISOString()}>
+                        Updated {updated.toLocaleString()}
+                      </time>
+                    )}
                     {Number.isFinite(Number(task.currentStep)) && Number(task.currentStep) > 0 && (
                       <span>
                         Step {task.currentStep}
@@ -170,20 +210,63 @@ export default function AgentActivity({ tasks, onClose, onClear, onStopTask, onS
                     </div>
                   )}
                   {task.retryInfo && <div className="activity-notice">Retry: {task.retryInfo}</div>}
-                  {task.completed?.length > 0 && <div className="activity-notice"><strong>Completed</strong><ul>{task.completed.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
-                  {task.uncertain?.length > 0 && <div className="activity-notice"><strong>Uncertain</strong><ul>{task.uncertain.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
-                  {task.remaining?.length > 0 && <div className="activity-notice"><strong>Remaining</strong><ul>{task.remaining.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+                  {task.completed?.length > 0 && (
+                    <div className="activity-notice">
+                      <strong>Completed</strong>
+                      <ul>
+                        {task.completed.map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {task.uncertain?.length > 0 && (
+                    <div className="activity-notice">
+                      <strong>Uncertain</strong>
+                      <ul>
+                        {task.uncertain.map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {task.remaining?.length > 0 && (
+                    <div className="activity-notice">
+                      <strong>Remaining</strong>
+                      <ul>
+                        {task.remaining.map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {task.canCheck && onCheckWorkflow && (
-                    <button className="activity-clear" disabled={!!busy} onClick={() => recoveryAction(task)}>
+                    <button
+                      className="activity-clear"
+                      disabled={!!busy}
+                      onClick={() => recoveryAction(task)}
+                    >
                       {busy === task.id ? "Checking…" : "Check outcomes"}
                     </button>
                   )}
                   {task.canCheck && reports[task.id]?.canResume && onResumeWorkflow && (
-                    <button className="activity-clear" disabled={!!busy} onClick={() => recoveryAction(task, true)}>Continue remaining work</button>
+                    <button
+                      className="activity-clear"
+                      disabled={!!busy}
+                      onClick={() => recoveryAction(task, true)}
+                    >
+                      Continue remaining work
+                    </button>
                   )}
-                  {reports[task.id] && <div className="activity-notice" role="status">{reports[task.id].reason}</div>}
+                  {reports[task.id] && (
+                    <div className="activity-notice" role="status">
+                      {reports[task.id].reason}
+                    </div>
+                  )}
                   {["needs_you", "partial"].includes(displayState) && onReview && (
-                    <button className="activity-clear" onClick={() => onReview(task)}>Review saved work</button>
+                    <button className="activity-clear" onClick={() => onReview(task)}>
+                      Review saved work
+                    </button>
                   )}
                   {task.waitingReason && (
                     <div className="activity-notice activity-notice--waiting">

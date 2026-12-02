@@ -200,6 +200,9 @@ class WakeWordManager(
             rec.startRecording()
             while (currentCoroutineContext().isActive) {
                 val n = rec.read(buf, 0, CHUNK)
+                // A negative read (e.g. ERROR_DEAD_OBJECT after the audio server restarts)
+                // repeats forever: throw, so the listener's hiccup path re-opens the mic.
+                check(n >= 0) { "AudioRecord.read returned $n" }
                 if (n > 0) emit(buf.copyOf(n))
             }
         } finally {

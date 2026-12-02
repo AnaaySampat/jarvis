@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { ChatActivityStore } from "../brain/chatActivityStore";
 import { resultId } from "../brain/results";
+import { receiptOf } from "../brain/artifacts";
 import { screenshotArtifacts } from "../brain/remote/pc";
 import { finishChatToolReply, updateChatToolActivity } from "./chatToolActivity";
 export function publicChatError(error) {
@@ -10,6 +11,15 @@ export function publicChatError(error) {
   if (message.startsWith("Set up an AI provider"))
     return "Set up an AI provider before continuing.";
   return "The request ended without a confirmed result. Check its saved activity before retrying.";
+}
+
+/** A restored answer's artifact cards, from the calls saved with it (ChatMessage.trace).
+ *  Other cards (images) aren't kept, but an artifact still is (brain/artifacts.ts). */
+function artifactCards(trace) {
+  return (trace ?? []).flatMap((t) => {
+    const made = t.name === "make_artifact" && t.ok ? receiptOf(t.summary) : undefined;
+    return made ? [{ type: "artifact", ...made, kind: t.args?.kind }] : [];
+  });
 }
 
 /** Per-request observers own their reply; no ambient "current tool" or result buffer. */
@@ -75,6 +85,8 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           setMessages((prev) => updateChatToolActivity(prev, replyId, event));
         },
         onDispatched: (spec, result) => {
+          const made = result?.ok && result.data?.artifact;
+          if (spec.type === "artifact" && made) cards.push({ type: "artifact", ...made });
           const image = result?.data?.imageUrl;
           if (image && ["generate_image", "qr_code"].includes(spec.type))
             cards.push({
@@ -141,7 +153,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
             ? "Interrupted task. Review its saved activity before continuing."
             : (turn.display ?? turn.content),
           finalized: true,
-          actions: [],
+          actions: artifactCards(turn.trace),
           ...(rows ? { toolActivity: rows } : {}),
           ...(turn.role === "assistant" && turn.uiId && !rows ? { activityUnavailable: true } : {}),
         };
