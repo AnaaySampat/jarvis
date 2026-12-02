@@ -268,8 +268,8 @@ the finished version). Open points they left:
 
 1. Port `routes.ts`'s ladder ordering and `modelRanker.ts`'s ranking to `routing`, and
    `ask.ts`'s `fastFirst` ordering.
-2. Split `loop.ts` `runTurnSteps` (~500 lines) and `index.ts` `createBrain` (~540 lines)
-   into turn phases, and `remote/tv.ts`'s `Tv` class (~520 lines).
+2. Split `remote/tv.ts`'s `Tv` class (~520 lines). (`loop.ts` `runTurnSteps` and
+   `index.ts` `createBrain` are split into `src/brain/turn/` and `src/brain/requests/`.)
 3. Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
    rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, JS `String(x)`) into
    `core/src/js.rs` and dedupe (`core/src/tools/jsval.rs`, `core/src/info/fmt.rs`,

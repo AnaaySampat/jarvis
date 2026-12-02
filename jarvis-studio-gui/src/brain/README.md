@@ -65,13 +65,15 @@ before the cap); and `remote/tv.ts`'s `parseLink` with `linkSeconds`/`linkUrl`/`
 Netflix page readers `titleNameIn`/`netflixTitleIn`/`findEpisode` (a ~1 MB page each).
 
 `hooks/useBrain.js` is now a composition of domain hooks in `hooks/brain/` (its header
-lists them). Structure still to split: `loop.ts` `runTurnSteps`, `index.ts` `createBrain`,
-`remote/tv.ts`'s `Tv` class.
+lists them). `loop.ts` and `index.ts` are split into phases in `turn/` and `requests/`
+(table below). Structure still to split: `remote/tv.ts`'s `Tv` class.
 
 ## Rest of the directory
 
 | Files | Concern |
 | --- | --- |
+| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths`, `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, resume) |
+| `turn/` (`loop.ts` `runTurn`) | One model turn's phases: `setup` (workflow, scoped deps), `reconcile` (late native receipts), `state` (one `TurnState` per turn), `model` (one ask), `answerChecks` (a reply with no tool call), `calls` + `execute` (screening and running tool calls), `roundEnd` (one-step settling, the round budget, the last answer), `finish` (completion review, final status) |
 | `directCommands.ts`, `agents.ts`, `conversation.ts` | Routing before and around a model turn |
 | `workflow.ts`, `recovery.ts`, `completion.ts`, `orchestration.ts`, `results.ts` | Turn checkpoints, recovery, completion review, budgets ([docs/AGENT_WORKFLOWS.md](../../../docs/AGENT_WORKFLOWS.md)) |
 | `toolActivity.ts`, `toolMetrics.ts`, `chatActivityStore.ts`, `formatting.ts` | What the chat shows and speaks |

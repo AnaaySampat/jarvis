@@ -44,7 +44,7 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 
 | Area | Files | Notes |
 |---|---|---|
-| Turn loop | `index.ts`, `loop.ts`, `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
+| Turn loop | `index.ts` (+ `requests/`), `loop.ts` (+ `turn/`), `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
 | Config | `config.ts`, `resolveConfig.ts`, `configSecrets.ts` | Preferred provider/model; secrets live in the Keystore (§5) |
 | Route ladder | `routes.ts`, `quota.ts`, `modelPolicy.ts`, `modelCatalog.ts`, `modelRanker.ts`, `modelRemap.ts` | What is actually tried, in what order (§2) |
 | Providers | `providers/` | Gemini/Vertex, OpenAI-compatible (Groq and pooled), model discovery |
