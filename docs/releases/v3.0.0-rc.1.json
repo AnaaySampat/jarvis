@@ -1,5 +1,5 @@
 {
-  "versionName": "2.5.6-rc.4",
+  "versionName": "3.0.0-rc.1",
   "title": "Faster answers, a new home and chat, and JARVIS over any app",
   "features": [
     { "id": "faster-answers", "title": "Faster answers", "description": "Everyday requests think only as much as they need, the model's connection opens while you speak or type, web search skips extended thinking, and less work happens between the answer and speech." },
@@ -10,7 +10,8 @@
     { "id": "attachments", "title": "Read what you attach", "description": "Attach a PDF or a text file and ask about it." },
     { "id": "math-and-previews", "title": "Math, code previews and Docs", "description": "Math is drawn properly and spoken as words, HTML code gets a Preview button, and ☰ ▸ Docs explains how to use JARVIS." },
     { "id": "stop-that-stops", "title": "STOP that stops", "description": "STOP cancels the request in flight, including a phone task's model call, and a stopped answer isn't read out." },
-    { "id": "contact-matching", "title": "Find the right contact", "description": "Contacts match in any case, with accents or emoji, in any word order, by family nicknames and with a typo or two, and JARVIS asks \"Did you mean …?\" when unsure." }
+    { "id": "contact-matching", "title": "Find the right contact", "description": "Contacts match in any case, with accents or emoji, in any word order, by family nicknames and with a typo or two, and JARVIS asks \"Did you mean …?\" when unsure." },
+    { "id": "keenable-search", "title": "A second web search backup", "description": "Add a Keenable key in Settings and web search tries it when Gemini and Tavily can't answer. Keenable logs searches under its default data policy." }
   ],
   "fixes": [
     { "id": "overloaded-models", "title": "Move straight on from a failing model", "description": "When a model is overloaded or out of quota the next one starts at once, each request shows under Tasks ▸ Tool performance, and a Groq key that is out of tokens for the minute is asked last." },

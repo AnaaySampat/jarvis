@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **2.5.6-rc.4** (Android build 2005009, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.0.0-rc.1** (Android build 3000001, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08). History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -371,7 +371,7 @@ reboot recovery, data retention, Android 7/8) is pending.
 
 **Open**
 - The v2.5.6-RC3 release was made by hand (the workflow rejected the tag): it has no `android-update.json`, and
-  already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later `v2.5.6-rc.4` or higher sorts
+  already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later tag such as `v3.0.0-rc.1` sorts
   correctly everywhere.
 - The release workflow can't currently reach default-channel users: hyphenated tags publish as prereleases (only the
   beta channel sees them), and a stable tag fails the foundation gate until its live evidence is recorded.
