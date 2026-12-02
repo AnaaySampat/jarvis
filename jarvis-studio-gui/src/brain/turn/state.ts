@@ -1,0 +1,175 @@
+/**
+ * The state one turn's rounds share (loop.ts `runTurnSteps`). It was a set of closure
+ * variables; it is one object per turn, created by `newTurnState` and passed to every
+ * phase, so two turns running at once never share any of it.
+ */
+
+import type { ChatMessage, ToolDeclaration, ToolResult } from "../types";
+import type { DispatchDeps } from "../tools/dispatch";
+import type { Workflow, WorkflowJournal } from "../workflow";
+import type { LLMReply } from "../providers";
+import { canonical } from "../tools/operations";
+import { LOAD_TOOLS } from "../tools/registry";
+import { pastResults } from "../replyChecks";
+import type { ToolActivityContext } from "../toolActivity";
+
+const MAX_TOOL_ROUNDS = 3; // backstop against runaway tool loops (cf. cycle guard)
+
+export interface CallRecord {
+  sig: string;
+  resultSig: string;
+}
+
+export interface ActivityEntry {
+  context: ToolActivityContext;
+  started: number;
+}
+
+export interface TurnState {
+  // Fixed for the turn.
+  deps: DispatchDeps;
+  onFallback: ((msg: string) => void) | undefined;
+  fullTools: ToolDeclaration[] | undefined;
+  journal: WorkflowJournal;
+  run: Workflow;
+  /** This turn's receipts (runTurn's `executionResults`), in order. */
+  toolResults: ToolResult[];
+  /** The chat row of each receipt still waiting on a native outcome, by result id. */
+  resultActivities: Map<string, ActivityEntry>;
+  userText: string;
+  past: ReturnType<typeof pastResults>;
+  /** tv_control is only on offer with a TV set up; without one there's nothing to look at. */
+  tvOffered: boolean;
+
+  // Changed by the phases as the turn goes.
+  convo: ChatMessage[];
+  /** This turn's palette; load_tools widens it for the rest of the turn. */
+  tools: ToolDeclaration[];
+  calledTools: string[];
+  callHistory: CallRecord[];
+  lastRefusal: ToolResult | undefined;
+  claimChecked: boolean;
+  phoneActedAndFailed: boolean;
+  completedPhoneTask: ToolResult | undefined;
+  uncertainEffect: boolean;
+  observedForContinuation: boolean;
+  /** Loaded groups widen the palette for the rest of the turn. */
+  loaded: Set<string>;
+  /** A round spent only on load_tools doesn't count against the cap, once. */
+  freeLoadRound: boolean;
+  maxRounds: number;
+  progressSignatures: string[];
+  attempted: number;
+}
+
+/** The start of `runTurnSteps`: everything its rounds share. */
+export function newTurnState(
+  messages: ChatMessage[],
+  tools: ToolDeclaration[],
+  deps: DispatchDeps,
+  onFallback: ((msg: string) => void) | undefined,
+  fullTools: ToolDeclaration[] | undefined,
+  journal: WorkflowJournal,
+  run: Workflow,
+  toolResults: ToolResult[],
+  resultActivities: Map<string, ActivityEntry>,
+): TurnState {
+  const convo = [...messages];
+  const calledTools: string[] = [];
+  const callHistory: CallRecord[] = [];
+  const userText = run.objective;
+  const past = pastResults(messages);
+  const uncertainEffect = Boolean(
+    run.operations?.some(
+      (op) =>
+        !op.resultId ||
+        run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
+    ),
+  );
+  const observedForContinuation = !deps.resumeRun;
+  const tvOffered = [...tools, ...(fullTools ?? [])].some((t) => t.name === "tv_control");
+  const loaded = new Set<string>();
+  const maxRounds = Number.isFinite(deps.maxToolRounds)
+    ? Math.max(1, Math.min(12, Math.floor(deps.maxToolRounds!)))
+    : MAX_TOOL_ROUNDS;
+  return {
+    deps,
+    onFallback,
+    fullTools,
+    journal,
+    run,
+    toolResults,
+    resultActivities,
+    userText,
+    past,
+    tvOffered,
+    convo,
+    tools,
+    calledTools,
+    callHistory,
+    lastRefusal: undefined,
+    claimChecked: false,
+    phoneActedAndFailed: false,
+    completedPhoneTask: undefined,
+    uncertainEffect,
+    observedForContinuation,
+    loaded,
+    freeLoadRound: true,
+    maxRounds,
+    progressSignatures: [],
+    attempted: 0,
+  };
+}
+
+/** One round's tool calls: what the model asked for and what the round has started. */
+export interface RoundState {
+  reply: LLMReply;
+  /** Signatures of this round's successful calls (budget extension reads them). */
+  successful: string[];
+  /** Start only contiguous, validated independent reads. A write is always a barrier. */
+  startedReads: Map<number, Promise<ToolResult>>;
+  activities: Map<number, ActivityEntry>;
+  /** The palette the round's read batches are validated against, fixed at its start. */
+  authorized: ToolDeclaration[];
+}
+
+export function newRound(turn: TurnState, reply: LLMReply): RoundState {
+  return {
+    reply,
+    successful: [],
+    startedReads: new Map<number, Promise<ToolResult>>(),
+    activities: new Map<number, ActivityEntry>(),
+    authorized: [
+      ...(turn.fullTools ?? turn.tools),
+      ...turn.tools.filter((tool) => tool.name === LOAD_TOOLS),
+    ],
+  };
+}
+
+/** Coarse signature for a tool call — same shape twice in a row is the stuck signal. */
+export function callSig(name: string, args: Record<string, unknown>): string {
+  return `${name}:${JSON.stringify(canonical(args))}`;
+}
+
+/** True when the last recorded call had the exact same call + result as this one. */
+export function stuckOnRepeat(history: CallRecord[], sig: string, resultSig: string): boolean {
+  const last = history[history.length - 1];
+  return last !== undefined && last.sig === sig && last.resultSig === resultSig;
+}
+
+/** A phone task that went through with at least one action on the phone and then failed.
+ *  Running another — reworded or not — repeats what it already did. Live 2026-10-19, "click
+ *  a photo": the first task stopped after 4 shutter taps, and the chat model re-ran it with
+ *  a new goal 6 s later, which took 4 more. */
+export function actedAndFailed(r: ToolResult): boolean {
+  return !r.ok && (r.data as { acted?: boolean } | undefined)?.acted === true;
+}
+
+/** Whether an effect this request already ran is still unverified. */
+export function unverifiedEffect(run: Workflow): boolean {
+  return Boolean(
+    run.operations?.some(
+      (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
+    ),
+  );
+}
