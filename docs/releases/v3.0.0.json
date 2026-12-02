@@ -1,5 +1,5 @@
 {
-  "versionName": "3.0.0-rc.1",
+  "versionName": "3.0.0",
   "title": "Faster answers, a new home and chat, and JARVIS over any app",
   "features": [
     { "id": "faster-answers", "title": "Faster answers", "description": "Everyday requests think only as much as they need, the model's connection opens while you speak or type, web search skips extended thinking, and less work happens between the answer and speech." },

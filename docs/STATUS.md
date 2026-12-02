@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **3.0.0-rc.1** (Android build 3000001, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.0.0** (Android build 3000001, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08). History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -14,8 +14,13 @@ Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Son
 `2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
 conversation context and for repeated phone tasks / the vanishing STOP.
 
-**JS checks, run 2026-12-02:** `npm test` 1214 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Rust core, run 2026-12-02:** `cargo test` 261 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**Device check before 3.0.0, 2026-12-02:** the developer tested the features on the test phone with the release
+dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) and went ahead with the release. No
+per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
+Keenable backup itself has not run on a device.
+
+**JS checks, run 2026-12-02:** `npm test` 1220 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-02:** `cargo test` 262 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -371,7 +376,7 @@ reboot recovery, data retention, Android 7/8) is pending.
 
 **Open**
 - The v2.5.6-RC3 release was made by hand (the workflow rejected the tag): it has no `android-update.json`, and
-  already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later tag such as `v3.0.0-rc.1` sorts
+  already-installed RC2 builds sort "RC3" below "rc.2" and are not offered it. A later tag such as `v3.0.0` sorts
   correctly everywhere.
 - A stable release has no automated device check. Since 2026-12-02 the release workflow no longer runs the foundation
   gate on plain tags, so a stable tag reaches every user after the workflow's source checks and whatever was checked by
