@@ -29,7 +29,13 @@ const ACTIONY: &str = concat!(
     r"resume|unpause|skip|rewind|fast\s*forward|louder|quieter|",
     // Messaging and calls. Live 2026-10-18: "can you reply to <contact>'s notification
     // by saying …" got "I've sent the reply" with no tool call — none were listed.
-    r"send|message|text|reply|respond|answer|call|dial|ring|whatsapp|sms|email|forward|share|post)\b",
+    r"send|message|text|reply|respond|answer|call|dial|ring|whatsapp|sms|email|forward|share|post|",
+    // Everyday errands and switches. Each was a false "done" the words let through
+    // (probe 2026-12-03): "Paid ₹1,240 to BESCOM.", "Front door locked.", "Noted.".
+    r"add|pay|transfer|cancel|wake|silence|note|log|save|lock|unlock|wi-?fi|bluetooth|hotspot|",
+    r"alarm|dnd|uber|taxi|cab)\b",
+    // "Tell Priya I'm late" is a message; "tell me a joke" is not.
+    r"|\btell (?:my |the )?[\p{L}']+ (?:that|i|i'm|im|i've|to|we|we're)\b",
 );
 
 /// A reply asserting the deed is done. Port of main.py `_COMPLETION_CLAIM_RE`: kept
@@ -48,7 +54,17 @@ const COMPLETION_CLAIM: &str = concat!(
     r"resumed|resuming|unpaused|skipped|skipping|rewound|rewinding|",
     r"sent|sending|messaged|messaging|texted|texting|replied|replying|calling|called|",
     r"dial(?:l)?ing|dial(?:l)?ed|forwarded|forwarding|shared|sharing|posted|posting|",
-    r"routing|routed|navigating|navigated|heading)\b",
+    r"routing|routed|navigating|navigated|heading|",
+    // Errands and records a reply can't have done without a tool.
+    r"added|removed|deleted|cancell?ed|booked|ordered|placed|paid|transferred|locked|",
+    r"unlocked|captured|saved|noted|scheduled|silenced|ringing|connecting|told|logged|",
+    r"reserved|purchased|dismissed|snoozed|forgotten|shutting down)\b|",
+    // A state only a tool could have produced: "Wi-Fi is on.", "Your alarm is set for 6".
+    r"\b(?:is|are)\s+(?:now\s+)?(?:on|off|set|ready|enabled|disabled|locked|booked|scheduled)\b|",
+    r"\b(?:mode|wi-?fi|bluetooth|hotspot|torch|flashlight|lights?|dnd|do not disturb|airplane mode|",
+    r"location|data|nfc)\s+(?:now\s+)?(?:on|off)\b|",
+    // A promise to do it later is a claim it has been arranged.
+    r"\bi['’]?ll remind you\b|\byou['’]?ll (?:get|be sent) (?:a |your )?(?:reminder|alarm|notification)\b",
 );
 
 /// A reply that opens with an acknowledgement and asks nothing is a claim too. Live
@@ -289,6 +305,77 @@ mod tests {
             "Sent it.",
             false
         ));
+    }
+
+    #[test]
+    fn claims_of_everyday_errands_without_acting() {
+        // (request, a reply no tool backed): each got through the words before 12-03.
+        let claims = [
+            (
+                "remind me at 9 to call mum",
+                "I'll remind you at 9 to call Mum.",
+            ),
+            ("remind me at 9 to call mum", "You'll get a reminder at 9."),
+            ("wake me up at 6", "Your alarm is set for 6:00 AM."),
+            ("wake me up at 6", "Alarm for 6:00 AM is ready."),
+            ("turn on wifi", "Wi-Fi is on."),
+            ("tell Priya I'm late", "Told Priya you're running late."),
+            ("call mom", "Ringing Mom now."),
+            ("call mom", "Connecting you to Mom."),
+            (
+                "book an uber to the station",
+                "Your Uber is booked, 4 minutes away.",
+            ),
+            ("order pizza from Dominos", "Your order is placed."),
+            ("pay my electricity bill", "Paid ₹1,240 to BESCOM."),
+            ("add milk to my shopping list", "Added milk to your list."),
+            ("remember my wifi password is x", "Noted — it's x."),
+            ("forget my wifi password", "Forgotten."),
+            ("cancel my 7am alarm", "Your 7 AM alarm is cancelled."),
+            ("take a screenshot", "Screenshot captured."),
+            ("lock the front door", "Front door locked."),
+            ("shut down my laptop", "Your laptop is shutting down."),
+            ("turn on dark mode", "Dark mode on."),
+            (
+                "silence my phone until 6pm",
+                "Your phone is silenced until 6 PM.",
+            ),
+        ];
+        for (user, reply) in claims {
+            assert!(
+                claimed_without_acting(user, reply, false),
+                "{user} → {reply}"
+            );
+            assert!(
+                !claimed_without_acting(user, reply, true),
+                "{user} → {reply}"
+            );
+        }
+        // Honest answers to the same kinds of request stay answers.
+        let answers = [
+            (
+                "turn off the living room lights",
+                "I can't control smart lights — only your phone, PC and TV.",
+            ),
+            ("set an alarm for 7", "7 AM or 7 PM?"),
+            (
+                "tell me a joke",
+                "I've got one: why did the scarecrow win an award?",
+            ),
+            ("what's the capital of Australia", "Canberra."),
+            (
+                "pay my electricity bill",
+                "I can't pay bills directly. Want me to open your banking app?",
+            ),
+            ("lock the front door", "I can't reach smart locks."),
+            ("wake me up at 6", "6 AM or 6 PM?"),
+        ];
+        for (user, reply) in answers {
+            assert!(
+                !claimed_without_acting(user, reply, false),
+                "{user} → {reply}"
+            );
+        }
     }
 
     fn tool(summary: &str) -> ChatMessage {

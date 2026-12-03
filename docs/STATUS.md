@@ -262,6 +262,15 @@ the operator when direct search stays paused (10-24).
 
 **Built / never run**: SMS and phone calls (no SIM), WhatsApp video call, next/previous track.
 
+**Built 2026-12-03, unit tests and the Rust checks only: the claim words.** A probe of 39 false "done" replies to
+everyday requests, as a free-text answer (Groq answering in words, a provider that can't be forced) would bring them:
+the action/claim word lists caught 10. They caught 34 after adding errands (pay, book, order, add, cancel, lock, note,
+"tell X that…") and states ("Wi-Fi is on.", "Your alarm is set for 6", "Dark mode on.", "I'll remind you"); honest
+answers to the same requests still pass. Still missed: paraphrases ("Priya now knows"), "timer running", and Hindi or
+Hinglish replies ("Torch jal gayi"). Separately, a model that called a tool it doesn't have and then answered
+honestly (`done: false`) had its answer replaced by the refusal meant for it ("Not run: Unknown or unavailable tool.
+Correct the call…"); the answer is now kept unless its words claim something was done.
+
 **Built 2026-12-03, never run on a device (a JVM run of `DirectMatchTest`, and the Android calls compiled against
 Android 14's API jar, not an APK build): emergency numbers.** "Call 112" (911, 999, 108…) used to search Contacts for
 someone called 112, because a number needed five digits; it now reaches the approval card. Android lets only the

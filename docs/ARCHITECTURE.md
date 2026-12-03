@@ -342,7 +342,12 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   `done` label says something was done; a reply containing an earlier turn's tool result
   (compared with the replayed results, not a word list); a stated phone or TV fact. Only a
   free-text answer (a provider that can't be forced) falls back to the action-verb and
-  claim-word lists. A turn that runs out of rounds answers from the results it has.
+  claim-word lists. When both a repeated result and a claim match, the model is told about
+  the repeat. A turn that runs out of rounds answers from the results it has.
+- When nothing ran and a call was refused (invalid, out of scope, a refused retry), the
+  refusal is the answer, so a "Done." can't follow it. An answer the model marked
+  `done: false` whose words claim nothing either is kept: the refusal's text is written for
+  the model ("Correct the call using…"), not the user.
 - A `phone_task` that acted and then failed, or one that already succeeded, refuses another
   phone handoff in the same request, so a reworded goal can't repeat the side effect.
 

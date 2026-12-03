@@ -53,12 +53,14 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
     reply.saysDone === undefined
       ? claimedWithoutActing(userText, reply.text, ranTools)
       : reply.saysDone && !ranTools;
+  // A copy of an earlier tool result is the more specific diagnosis (it is checked
+  // against real results), so it goes first when a reply is both.
   const note = turn.claimChecked
     ? null
-    : claimed
-      ? CLAIM_CHECK_NOTE
-      : restatesPastResult(reply.text, past, ranTools)
-        ? NO_ATTEMPT_NOTE
+    : restatesPastResult(reply.text, past, ranTools)
+      ? NO_ATTEMPT_NOTE
+      : claimed
+        ? CLAIM_CHECK_NOTE
         : answeredPhoneWithoutLooking(userText, ranTools)
           ? PHONE_CHECK_NOTE
           : tvOffered && answeredTvWithoutLooking(userText, ranTools)
@@ -86,8 +88,17 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
       calledTools,
     };
   }
+  // Nothing ran and a call was refused: a "Done." would be false, so the refusal is the
+  // answer. An answer the model marked as claiming nothing, whose words claim nothing
+  // either ("I can't order food, but I can open Swiggy"), is still its answer: the
+  // refusal's own words are for the model ("Correct the call using…").
+  const answersWithoutClaiming =
+    reply.saysDone === false && !claimedWithoutActing(userText, reply.text, false);
   return {
-    reply: !ranTools && turn.lastRefusal ? turn.lastRefusal.summary : reply.text,
+    reply:
+      !ranTools && turn.lastRefusal && !answersWithoutClaiming
+        ? turn.lastRefusal.summary
+        : reply.text,
     toolResults,
     calledTools,
   };

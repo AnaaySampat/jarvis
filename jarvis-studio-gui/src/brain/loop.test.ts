@@ -499,6 +499,25 @@ describe("validated and deduplicated execution", () => {
     expect(out.reply).toContain("Not run:");
   });
 
+  it("keeps an honest answer after a refused call, but never a claim", async () => {
+    // Probe 2026-12-03: a model that called a tool it doesn't have, then said so plainly,
+    // was replaced by "Not run: Unknown or unavailable tool. Correct the call using…".
+    const honest = "I can't order food myself, but I can open Swiggy for you.";
+    replies.push(
+      { text: "", toolCalls: [call("x", "order_food", { item: "pizza" })] },
+      { text: "", toolCalls: [call("r", "reply", { text: honest, done: false })] },
+    );
+    expect((await ask("order a pizza")).reply).toBe(honest);
+    expect(dispatched).toEqual([]);
+
+    // Labelled "not done", but the words say it was: the refusal stands.
+    replies.push(
+      { text: "", toolCalls: [call("x", "order_food", { item: "pizza" })] },
+      { text: "", toolCalls: [call("r", "reply", { text: "Your order is placed.", done: false })] },
+    );
+    expect((await ask("order a pizza")).reply).toContain("Not run:");
+  });
+
   it("reviews a simple wrong-tool success against the actual objective", async () => {
     results.push({ ok: true, summary: "Opened Clock." });
     replies.push(
