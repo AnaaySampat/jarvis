@@ -3,6 +3,13 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Reminders and emergency numbers (added 2026-12-03)
+
+- [ ] **Emergency number.** "Call 112" (and "call 911"): the approval card shows 112; after Approve the dialer opens
+  with 112 typed and nothing rings, and the reply says to tap Call (not "Calling 112"). Don't press Call. Then
+  "call <a contact>" still places a normal call. With no SIM too (the test phone).
+- [ ] **Reminders on another day**: see the Reminders item under *The Rust core* below.
+
 ## Faster answers, and the chat and GUI restyle (added 2026-12-02)
 
 Nothing here has run against a live model or on a phone. Compare Tasks ▸ Tool performance's "model X.Xs" before and

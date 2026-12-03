@@ -180,6 +180,25 @@ internal object DirectMatch {
     }
 
     /**
+     * Emergency numbers that are too short for [looksLikeNumber] and mean the same thing
+     * on any phone that dials them: 112 (every GSM phone, and India, the EU), 911, 999,
+     * 000, 110/119/118, India's 100/101/102/108, France's 15/17/18. A backstop for
+     * Android's own check, which needs telephony (no SIM, a tablet: it can't answer).
+     * Treating one as an emergency only ever opens the dialer instead of calling.
+     */
+    private val WELL_KNOWN_EMERGENCY = setOf(
+        "112", "911", "999", "000", "110", "118", "119", "100", "101", "102", "108", "15", "17", "18",
+    )
+
+    /** A short code ("112", "1 1 2") that is a well-known emergency number. */
+    fun isWellKnownEmergencyNumber(s: String): Boolean =
+        s.filterNot { it == ' ' || it == '-' }.let { it.all(Char::isDigit) && it in WELL_KNOWN_EMERGENCY }
+
+    /** Only digits (and the spaces or dashes people put in them): a number, however short. */
+    fun isDigitsOnly(s: String): Boolean =
+        s.filterNot { it == ' ' || it == '-' }.let { it.isNotEmpty() && it.all(Char::isDigit) }
+
+    /**
      * Is this notification title the person (or group)? Apps decorate it: "Mom (2
      * messages)", "Mom:". Exact after stripping that, never a substring — "Al" must not
      * reply to "Alice", and "Mom @ Family" is the Family group, not a chat with Mom.

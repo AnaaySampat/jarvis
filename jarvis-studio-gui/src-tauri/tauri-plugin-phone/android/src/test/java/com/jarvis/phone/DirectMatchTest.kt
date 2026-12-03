@@ -106,6 +106,20 @@ class DirectMatchTest {
     }
 
     @Test
+    fun shortEmergencyNumbersAreRecognisedButNotOrdinaryShortNumbers() {
+        // "call 112" used to search Contacts for someone called 112 (too short for a number).
+        for (n in listOf("112", "911", "999", "000", "108", "1 1 2", "15")) {
+            assertTrue(n, DirectMatch.isWellKnownEmergencyNumber(n))
+        }
+        for (n in listOf("113", "1234", "Mom", "", "+112", "11 2a")) {
+            assertFalse(n, DirectMatch.isWellKnownEmergencyNumber(n))
+        }
+        assertTrue(DirectMatch.isDigitsOnly("1 0 8"))
+        assertFalse(DirectMatch.isDigitsOnly("Dr 108"))
+        assertFalse(DirectMatch.isDigitsOnly(""))
+    }
+
+    @Test
     fun notificationTitlesMatchThePersonExactly() {
         assertTrue(DirectMatch.titleMatches("Mom", "mom"))
         assertTrue(DirectMatch.titleMatches("Mom (2 messages)", "Mom"))

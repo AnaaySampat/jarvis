@@ -557,6 +557,11 @@ internal object DirectActions {
             }
         }
         if (DirectMatch.looksLikeNumber(who)) return candidate(who, who, route(who), app)
+        // "Call 112": too short for a number, and nobody's name. Searching Contacts for it
+        // answered an emergency with "no contact called 112".
+        if (app == "phone" && DirectMatch.isDigitsOnly(who) && isEmergencyNumber(act, who)) {
+            return candidate(who, who, "call", app)
+        }
         if (!granted(act, android.Manifest.permission.READ_CONTACTS)) {
             if (!askOnce(act, android.Manifest.permission.READ_CONTACTS, 110)) openAppSettings(act)
             return res(
@@ -642,6 +647,22 @@ internal object DirectActions {
         "whatsapp" -> "WhatsApp"
         "sms" -> "SMS"
         else -> app.replaceFirstChar { it.titlecase(Locale.ROOT) }
+    }
+
+    /** Android's own check (it knows the SIM's and the country's numbers), backed by the
+     *  well-known list where telephony can't answer: no SIM, a tablet, the service down. */
+    private fun isEmergencyNumber(ctx: Context, number: String): Boolean {
+        if (DirectMatch.isWellKnownEmergencyNumber(number)) return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ctx.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) == true
+            } else {
+                @Suppress("DEPRECATION")
+                PhoneNumberUtils.isEmergencyNumber(number)
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** The number as WhatsApp's click-to-chat wants it: country code + digits, no "+". */
@@ -737,6 +758,16 @@ internal object DirectActions {
     private fun call(act: Activity, name: String, number: String): JSObject {
         if (number.isBlank()) return res(false, "I don't have a phone number for $name.", "not_found")
         val tel = Uri.fromParts("tel", number, null)
+        // Android lets only the person start an emergency call: ACTION_CALL from an app is
+        // turned into the dialer with the number typed, and nothing rings. Saying "Calling"
+        // then would be false exactly when it matters most, so open the dialer and say so.
+        if (isEmergencyNumber(act, number)) {
+            return if (open(act, Intent(Intent.ACTION_DIAL, tel))) {
+                res(false, "I've opened the dialer with $number. Tap Call to connect: Android only lets you start an emergency call yourself.", "dial_only")
+            } else {
+                res(false, "No phone app would open $number. Dial it yourself now.", "unsupported")
+            }
+        }
         if (granted(act, android.Manifest.permission.CALL_PHONE)) {
             return if (open(act, Intent(Intent.ACTION_CALL, tel))) res(true, "Calling $name.")
             else res(false, "The phone app wouldn't start the call.")

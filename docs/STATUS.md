@@ -262,6 +262,13 @@ the operator when direct search stays paused (10-24).
 
 **Built / never run**: SMS and phone calls (no SIM), WhatsApp video call, next/previous track.
 
+**Built 2026-12-03, never run on a device (a JVM run of `DirectMatchTest`, and the Android calls compiled against
+Android 14's API jar, not an APK build): emergency numbers.** "Call 112" (911, 999, 108…) used to search Contacts for
+someone called 112, because a number needed five digits; it now reaches the approval card. Android lets only the
+person start an emergency call (an app's `ACTION_CALL` becomes the dialer with the number typed), so instead of
+saying "Calling 112" while nothing rang, JARVIS opens the dialer and says to tap Call. Android's own emergency check
+is used, backed by a short well-known list for phones where telephony can't answer (no SIM).
+
 **Built 2026-12-03, never run on a device (unit tests and the Rust checks only): reminders on the right day.** A
 reminder's "when" used to be read as a time of day only, so "remind me tomorrow at 9am" said at 8 rang an hour
 later, "on Friday at 5pm" rang today, "tonight at 8" rang at 08:00 the next morning and "in 1.5 hours" was 5 hours.
