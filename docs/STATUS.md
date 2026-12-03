@@ -284,6 +284,10 @@ later, "on Friday at 5pm" rang today, "tonight at 8" rang at 08:00 the next morn
 The parser now reads the day (tomorrow, the day after, a weekday, "25 December", "in 3 days", an ISO date),
 "tonight"/"this evening" for a bare hour, noon, midnight, "7.30pm", "p.m.", decimals, "half an hour", "an hour" and
 spoken numbers; a day it can't place ("next week", "15/01") reads as no time at all instead of the next occurrence.
+A fuzz of 200,000 generated phrases then found minutes dropped: "half past 7 pm" rang at 19:00, "quarter to 8" at
+8:00, "10 minutes before 5pm" at 17:00, and "twenty five minutes" counted 5. Minutes past and to the hour, offsets
+before and after a time, spoken tens ("twenty-one", "seven thirty pm") and spoken days of the month ("the
+twenty-first of March") are now read.
 The Clock alarm intent only takes HH:MM and rings at the next one, so a reminder for a later day sets no alarm: it
 goes on that day's agenda when it's within the week, and the result says nothing will ring. A time that has passed
 today is filed under tomorrow on the agenda, where its alarm rings.

@@ -78,73 +78,200 @@ const WEEKDAYS: [&str; 7] = [
     "saturday",
 ];
 
-/// Spoken numbers in front of a unit ("ten minutes"), as digits.
-const NUMBER_WORDS: [(&str, &str); 21] = [
-    ("one", "1"),
-    ("two", "2"),
-    ("three", "3"),
-    ("four", "4"),
-    ("five", "5"),
-    ("six", "6"),
-    ("seven", "7"),
-    ("eight", "8"),
-    ("nine", "9"),
-    ("ten", "10"),
-    ("eleven", "11"),
-    ("twelve", "12"),
-    ("fifteen", "15"),
-    ("twenty", "20"),
-    ("thirty", "30"),
-    ("forty-five", "45"),
-    ("forty five", "45"),
-    ("forty", "40"),
-    ("fifty", "50"),
-    ("sixty", "60"),
-    ("ninety", "90"),
+/// Spoken numbers one to nineteen, in order.
+const UNITS: [&str; 19] = [
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
 ];
+
+/// Spoken tens, twenty to ninety, in order.
+const TENS: [&str; 8] = [
+    "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+];
+
+/// Spoken ordinals first to nineteenth, in order ("twentieth" and "thirtieth" are
+/// read with the tens).
+const ORDINALS: [&str; 19] = [
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "fourteenth",
+    "fifteenth",
+    "sixteenth",
+    "seventeenth",
+    "eighteenth",
+    "nineteenth",
+];
+
+fn position(words: &[&str], said: &str) -> u32 {
+    words
+        .iter()
+        .position(|w| *w == said)
+        .and_then(|i| u32::try_from(i + 1).ok())
+        .unwrap_or(0)
+}
+
+/// Spoken numbers as digits: "twenty-five" → "25", "seven" → "7", and a spoken day of
+/// the month next to its month ("the twenty-first of March", "March first") → "21st".
+/// "Twenty five minutes" was read as 5 minutes, and "twenty one hours" as one.
+fn spoken_numbers(s: &str) -> String {
+    let tens = TENS.join("|");
+    let ones = UNITS[..9].join("|");
+    let ordinals = ORDINALS.join("|");
+    let ordinal = |m: &regex::Captures, tens_at: usize, unit_at: usize| -> String {
+        let ten = m
+            .get(tens_at)
+            .map_or(0, |t| 10 * (position(&TENS, t.as_str()) + 1));
+        let unit = m.get(unit_at).map_or(0, |u| match u.as_str() {
+            "twentieth" => 20,
+            "thirtieth" => 30,
+            said => position(&ORDINALS, said),
+        });
+        format!("{}th", ten + unit)
+    };
+    let ordinal_word = format!(r"(?:({tens})[- ])?({ordinals}|twentieth|thirtieth)");
+    let out = js::re(&format!(r"\b{ordinal_word}( (?:of )?{MONTH})\b"), "g")
+        .replace_all(s, |m: &regex::Captures| {
+            format!(
+                "{}{}",
+                ordinal(m, 1, 2),
+                m.get(3).map_or("", |r| r.as_str())
+            )
+        })
+        .into_owned();
+    let out = js::re(&format!(r"\b{MONTH} (the )?{ordinal_word}\b"), "g")
+        .replace_all(&out, |m: &regex::Captures| {
+            format!(
+                "{} {}{}",
+                m.get(1).map_or("", |r| r.as_str()),
+                m.get(2).map_or("", |r| r.as_str()),
+                ordinal(m, 3, 4)
+            )
+        })
+        .into_owned();
+    let out = js::re(&format!(r"\b({tens})(?:[- ]({ones}))?\b"), "g")
+        .replace_all(&out, |m: &regex::Captures| {
+            let ten = m
+                .get(1)
+                .map_or(0, |t| 10 * (position(&TENS, t.as_str()) + 1));
+            let unit = m.get(2).map_or(0, |u| position(&UNITS, u.as_str()));
+            (ten + unit).to_string()
+        })
+        .into_owned();
+    js::re(&format!(r"\b({})\b", UNITS.join("|")), "g")
+        .replace_all(&out, |m: &regex::Captures| {
+            position(&UNITS, m.get(1).map_or("", |u| u.as_str())).to_string()
+        })
+        .into_owned()
+}
+
+/// "half past 7 pm" → "7:30 pm", "quarter to 8" → "7:45", "10 minutes before 5pm" →
+/// "4:50 pm". Each used to lose its minutes and ring at the hour named. A count of
+/// something else ("5 to 10 minutes") is left alone.
+fn past_and_to(s: &str) -> String {
+    js::re(
+        r"\b(half|quarter|\d{1,2})( (?:minutes?|mins?|hours?|hrs?))? (past|after|to|till|before) (\d{1,2})(?:\s*(am|pm))?\b( (?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?)\b)?",
+        "g",
+    )
+    .replace_all(s, |m: &regex::Captures| {
+        let said = m.get(0).map_or("", |w| w.as_str()).to_owned();
+        if m.get(6).is_some() {
+            return said;
+        }
+        let count = |i: usize| -> u32 { m.get(i).and_then(|d| d.as_str().parse().ok()).unwrap_or(0) };
+        let hours = m.get(2).is_some_and(|u| u.as_str().trim_start().starts_with('h'));
+        let offset = match m.get(1).map_or("", |n| n.as_str()) {
+            "half" => 30,
+            "quarter" => 15,
+            _ if hours => count(1) * 60,
+            _ => count(1),
+        };
+        let hour = count(4);
+        let meridiem = m.get(5).map(|ap| ap.as_str());
+        if offset == 0 || offset >= 24 * 60 || (!hours && offset >= 60) || hour > 23 {
+            return said;
+        }
+        if meridiem.is_some() && !(1..=12).contains(&hour) {
+            return said;
+        }
+        let hour24 = match meridiem {
+            Some("pm") if hour < 12 => hour + 12,
+            Some("am") if hour == 12 => 0,
+            _ => hour,
+        };
+        let later = matches!(m.get(3).map(|w| w.as_str()), Some("past" | "after"));
+        let at = i64::from(hour24 * 60) + if later { 1 } else { -1 } * i64::from(offset);
+        let mut at = u32::try_from(at.rem_euclid(24 * 60)).unwrap_or(0);
+        if meridiem.is_some() {
+            let (h, mm) = (at / 60, at % 60);
+            let twelve = if h % 12 == 0 { 12 } else { h % 12 };
+            return format!("{twelve}:{mm:02} {}", if h >= 12 { "pm" } else { "am" });
+        }
+        // Said without am/pm, "quarter to 1" is 12:45, not 00:45.
+        if (1..=12).contains(&hour) && at < 60 {
+            at += 12 * 60;
+        }
+        format!("{}:{:02}", at / 60, at % 60)
+    })
+    .into_owned()
+}
 
 /// The phrasings people say and models pass, in the shapes the tiers below read:
 /// "p.m." → "pm", "half an hour" → "30 minutes", "an hour" → "1 hour", "ten minutes"
-/// → "10 minutes", "2 and a half hours" → "2.5 hours", ISO "…T09:00" → "… 09:00".
+/// → "10 minutes", "2 and a half hours" → "2.5 hours", ISO "…T09:00" → "… 09:00",
+/// "half past 7" → "7:30", "seven thirty pm" → "7:30 pm".
 fn normalise(s: &str) -> String {
-    let steps: [(&str, &str); 8] = [
+    let steps: [(&str, &str); 11] = [
         (r"\b([ap])\.\s?m\b\.?", "${1}m"),
         (r"(\d{4}-\d{1,2}-\d{1,2})t(\d)", "${1} ${2}"),
         (
-            r"\b(?:an|one|1) hour and a half\b|\b(?:one|1) and a half hours?\b",
+            r"\b(?:an|1) hour and a half\b|\b1 and a half hours?\b",
             "90 minutes",
         ),
         (r"\b(\d+) and a half (hours?|minutes?)\b", "${1}.5 ${2}"),
         (r"\b(?:a )?half (?:an )?hour\b", "30 minutes"),
-        (r"\b(?:a )?quarter (?:of an )?hour\b", "15 minutes"),
+        (r"\b3 quarters (?:of )?(?:an )?hour\b", "45 minutes"),
+        (r"\b(?:a )?quarter (?:of )?(?:an )?hour\b", "15 minutes"),
         (
             r"\b(?:an|a) (hours?|minutes?|seconds?|days?|weeks?)\b",
             "1 ${1}",
         ),
+        (r"\b(\d{1,2}) ([0-5]\d)\s*(am|pm)\b", "${1}:${2} ${3}"),
+        (r"\bat (\d{1,2}) ([0-5]\d)\b", "at ${1}:${2}"),
         (r"\s+", " "),
     ];
-    let mut out = s.to_owned();
+    let mut out = spoken_numbers(s);
     for (pattern, with) in steps {
         out = js::re(pattern, "g").replace_all(&out, with).into_owned();
     }
-    let words = NUMBER_WORDS
-        .iter()
-        .map(|(w, _)| *w)
-        .collect::<Vec<_>>()
-        .join("|");
-    js::re(
-        &format!(r"\b({words}) (hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?)\b"),
-        "g",
-    )
-    .replace_all(&out, |m: &regex::Captures| {
-        let said = m.get(1).map_or("", |w| w.as_str());
-        let digits = NUMBER_WORDS
-            .iter()
-            .find(|(w, _)| *w == said)
-            .map_or(said, |(_, d)| *d);
-        format!("{digits} {}", m.get(2).map_or("", |u| u.as_str()))
-    })
-    .into_owned()
+    past_and_to(&out)
 }
 
 /// The sum of every "N hours/minutes/seconds" in `s` (N may be a decimal: "1.5
@@ -289,6 +416,13 @@ fn day_of(s: &str) -> DayWords {
     }
     if js::test(
         r"\bnext (?:week|month|year)\b|\bweekend\b|\bin (?:\d+ )?(?:months?|years?)\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\b\d{1,2}(?:st|nd|rd|th)\b",
+        "",
+        s,
+    ) || js::test(
+        &format!(
+            r"\bthe (?:(?:twenty|thirty)[- ])?(?:{}|twentieth|thirtieth)\b",
+            ORDINALS.join("|")
+        ),
         "",
         s,
     ) {
@@ -469,6 +603,72 @@ mod tests {
         assert_eq!(reminder_when("tomorrow"), None);
         assert_eq!(reminder_when("on friday"), None);
         assert_eq!(reminder_when("in 2 days"), None);
+    }
+
+    #[test]
+    fn reads_spoken_numbers_with_tens() {
+        // "Twenty five minutes" was 5 minutes and "twenty one hours" one hour.
+        assert_eq!(reminder_when("in twenty five minutes"), relative(1500.0));
+        assert_eq!(reminder_when("in twenty-five minutes"), relative(1500.0));
+        assert_eq!(reminder_when("in fifty nine seconds"), relative(59.0));
+        assert_eq!(reminder_when("in twenty one hours"), relative(75600.0));
+        assert_eq!(
+            reminder_when("in three quarters of an hour"),
+            relative(2700.0)
+        );
+        assert_eq!(reminder_when("at seven pm"), clock(19, 0));
+        assert_eq!(reminder_when("at seven thirty pm"), clock(19, 30));
+        assert_eq!(reminder_when("at one thirty"), clock(1, 30));
+    }
+
+    #[test]
+    fn reads_minutes_past_and_to_the_hour() {
+        // Each used to drop its minutes and ring at the hour it named.
+        assert_eq!(reminder_when("half past 7 pm"), clock(19, 30));
+        assert_eq!(reminder_when("at quarter past seven"), clock(7, 15));
+        assert_eq!(reminder_when("quarter to 8 pm"), clock(19, 45));
+        assert_eq!(reminder_when("at twenty past 6pm"), clock(18, 20));
+        assert_eq!(reminder_when("at 5 to 6 pm"), clock(17, 55));
+        assert_eq!(reminder_when("at ten past six"), clock(6, 10));
+        assert_eq!(reminder_when("10 minutes before 5pm"), clock(16, 50));
+        assert_eq!(reminder_when("2 hours before 5pm"), clock(15, 0));
+        assert_eq!(reminder_when("30 minutes after 6pm"), clock(18, 30));
+        // Said without am/pm, "quarter to 1" is 12:45.
+        assert_eq!(reminder_when("quarter to 1"), clock(12, 45));
+        assert_eq!(reminder_when("quarter to 1 am"), clock(0, 45));
+        assert_eq!(
+            reminder_when("on friday at half past six in the evening"),
+            on(18, 30, ReminderDay::Weekday { weekday: 5 })
+        );
+        assert_eq!(
+            reminder_when("tomorrow at quarter past nine"),
+            on(9, 15, ahead(1))
+        );
+        // A count of something else is left alone.
+        assert_eq!(reminder_when("in 5 to 10 minutes"), relative(600.0));
+    }
+
+    #[test]
+    fn reads_a_spoken_day_of_the_month() {
+        assert_eq!(
+            reminder_when("on the twenty-first of march at 9am"),
+            on(9, 0, date(3, 21, None))
+        );
+        assert_eq!(
+            reminder_when("march first at 9am"),
+            on(9, 0, date(3, 1, None))
+        );
+        assert_eq!(
+            reminder_when("on the second of january at 10am"),
+            on(10, 0, date(1, 2, None))
+        );
+        assert_eq!(
+            reminder_when("on the thirtieth of june at 8pm"),
+            on(20, 0, date(6, 30, None))
+        );
+        // With no month it can't be placed, like "the 5th".
+        assert_eq!(reminder_when("on the fifth at 9"), None);
+        assert_eq!(reminder_when("in a second"), relative(1.0));
     }
 
     #[test]

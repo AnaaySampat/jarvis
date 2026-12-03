@@ -204,12 +204,24 @@ describe("reminders", () => {
     expect(clock.setAlarm).toHaveBeenCalledWith(20, 0, "medicine");
   });
 
+  it("keeps the minutes of 'half past' and 'quarter to'", async () => {
+    // Both rang at the hour they named: half an hour late, a quarter of an hour late.
+    at(10);
+    const { clock, deps } = makeDeps();
+    await dispatch({ type: "reminder", when: "half past 7 pm", text: "call" }, deps);
+    await dispatch({ type: "reminder", when: "quarter to eight tonight", text: "bins" }, deps);
+    expect(clock.setAlarm).toHaveBeenNthCalledWith(1, 19, 30, "call");
+    expect(clock.setAlarm).toHaveBeenNthCalledWith(2, 19, 45, "bins");
+  });
+
   it("counts down a fractional or spoken length to the right second", async () => {
     const { clock, deps } = makeDeps();
     await dispatch({ type: "reminder", when: "in 1.5 hours", text: "leave" }, deps);
     await dispatch({ type: "reminder", when: "in half an hour", text: "oven" }, deps);
+    await dispatch({ type: "reminder", when: "in twenty five minutes", text: "tea" }, deps);
     expect(clock.setTimer).toHaveBeenNthCalledWith(1, 5400, "leave");
     expect(clock.setTimer).toHaveBeenNthCalledWith(2, 1800, "oven");
+    expect(clock.setTimer).toHaveBeenNthCalledWith(3, 1500, "tea");
   });
 
   it("uses a TIMER for a countdown, never an alarm", async () => {
