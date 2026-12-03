@@ -243,6 +243,13 @@ describe("tool groups", () => {
   it("the request's words preload their group", () => {
     expect(names(turnPalette(full, groupsFor("make the theme red")))).toContain("customize_screen");
     expect(names(turnPalette(full, groupsFor("what's on my agenda")))).toContain("manage_schedule");
+    // Each needed a load_tools round first (sweep 2026-12-03).
+    for (const said of ["stop the timer", "snooze", "how much time left on my timer"])
+      expect(names(turnPalette(full, groupsFor(said))), said).toContain("manage_clock");
+    for (const said of ["am I free on Saturday afternoon", "what do I have this week"])
+      expect(names(turnPalette(full, groupsFor(said))), said).toContain("manage_schedule");
+    // Setting one stays on the core palette alone.
+    expect(groupsFor("set a timer for 10 minutes").has("planner")).toBe(false);
     expect(names(turnPalette(full, new Set(Object.keys(TOOL_GROUPS))))).not.toContain(LOAD_TOOLS);
   });
 
