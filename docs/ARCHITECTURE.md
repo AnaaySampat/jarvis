@@ -370,7 +370,8 @@ and "open X" for a fixed list of common apps. Polite wrapping ("please", "can yo
 while no TV is paired (with one they may mean the TV). They run through the same
 validation, dispatcher and journal without a model; a call still asks first.
 Plain local weather and notification-read requests likewise go straight through dispatch,
-so no model can answer them without running the reader. Compound, relative, quoted, remote
+so no model can answer them without running the reader; neither asks a model, so both run
+before the "set up an AI provider" check (picture requests, which need the image model, after it). Compound, relative, quoted, remote
 or scoped requests use the normal loop.
 
 ### Saved-task recovery

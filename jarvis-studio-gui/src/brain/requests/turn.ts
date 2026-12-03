@@ -10,7 +10,7 @@ import { traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
-import { directCommandTurn, directReadTurn } from "./directPaths";
+import { directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
 import { buildTurnRequest } from "./turnContext";
 import type { BrainContext, TurnOutput, TurnScope } from "./context";
 
@@ -36,6 +36,10 @@ export async function turn(
     if (done) return done;
   }
 
+  // Local weather and a notification read need no model, so they don't wait on a key.
+  const read = !scope && !attached ? directReadTurn(ctx, deps, text, display, request) : undefined;
+  if (read) return await read;
+
   if (!configReady(config)) {
     if (scope?.resumeRun) {
       scope.resumeRun.state = "suspended";
@@ -49,8 +53,9 @@ export async function turn(
     };
   }
 
-  const read = !scope && !attached ? directReadTurn(ctx, deps, text, display, request) : undefined;
-  if (read) return await read;
+  const image =
+    !scope && !attached ? directImageTurn(ctx, deps, text, display, request) : undefined;
+  if (image) return await image;
 
   const { messages, tools, fullTools } = await buildTurnRequest(
     ctx,

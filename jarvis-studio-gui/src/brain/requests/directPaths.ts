@@ -48,8 +48,8 @@ export async function directCommandTurn(
   return undefined;
 }
 
-/** A plain notification read, local weather or picture request, answered by its tool
- *  alone; undefined for anything else. */
+/** A plain notification read or local weather, answered by its tool alone; undefined for
+ *  anything else. Neither asks a model, so it runs with no AI key set up too. */
 export function directReadTurn(
   ctx: BrainContext,
   deps: DispatchDeps,
@@ -67,7 +67,17 @@ export function directReadTurn(
   // to restate it and another to review that wording delayed chat by 30s after
   // the action log had the answer. Keep the same dispatcher/journal/memory path.
   if (isDirectWeatherRequest(text)) return weatherTurn(ctx, deps, text, display, request);
+  return undefined;
+}
 
+/** A picture request, answered by the image model alone; undefined for anything else. */
+export function directImageTurn(
+  ctx: BrainContext,
+  deps: DispatchDeps,
+  text: string,
+  display: string | undefined,
+  request: ChatRequestContext | undefined,
+): Promise<TurnOutput> | undefined {
   // Image creation never needs a text model to deliberate about a tool call.
   // Route it directly to the image-only path, which also ensures an image
   // request cannot accidentally consume a dumb/smart/very-smart chat route.

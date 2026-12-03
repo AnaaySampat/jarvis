@@ -531,6 +531,23 @@ describe("direct weather response latency", () => {
     },
   );
 
+  it("answers with no AI key set up, since no model is asked", async () => {
+    runTurn.mockClear();
+    const summary = "Right now it's 30°C and clear.";
+    const weather = vi.spyOn(httpTools, "getWeather").mockResolvedValue({ ok: true, summary });
+    try {
+      const brain = createBrain({
+        getConfig: () => ({ tier: "gemini", model: "m", keys: {} }),
+        memory: new PersistentStore(),
+      });
+      expect(await brain.ask("What is the weather here?")).toBe(summary);
+      expect(await brain.ask("tell me a joke")).toMatch(/^Set up an AI provider/);
+      expect(runTurn).not.toHaveBeenCalled();
+    } finally {
+      weather.mockRestore();
+    }
+  });
+
   it("retains the full tool-and-verification path for combined work and specialist research", async () => {
     runTurn.mockClear();
     const brain = createBrain({ getConfig: () => cfg, memory: new PersistentStore() });

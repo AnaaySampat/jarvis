@@ -288,6 +288,10 @@ The Clock alarm intent only takes HH:MM and rings at the next one, so a reminder
 goes on that day's agenda when it's within the week, and the result says nothing will ring. A time that has passed
 today is filed under tomorrow on the agenda, where its alarm rings.
 
+**Built 2026-12-03, unit tests only: weather with no AI key.** "What's the weather?" and "read my notifications"
+answered "Set up an AI provider" when no key was set up, though neither asks a model (the weather source needs no
+key). Both now run before that check, as the flashlight, timers and alarms already did.
+
 **Open / limits**
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.
