@@ -76,7 +76,10 @@ phone yet; the Vitest suites ran against it.
 - [ ] **Quota survives a relaunch.** After a 429 benches a route (Settings ▸ diagnostics shows it), relaunch the app
   (`adb install -r` or `am start`, not force-stop): the bench is still there (`jarvis.quota.v1` is read back).
 - [ ] **Reminders.** "Remind me at 7:30 tomorrow to call mum" and "remind me in 20 minutes": both land at the right
-  local time (Rust parses the words, TS does the `Date`).
+  local time (Rust parses the words, TS does the `Date`). Since 12-03: before 9am, "remind me tomorrow at 9am to pay
+  rent" sets no Clock alarm (check the Clock app: none for today at 09:00), puts it on tomorrow's agenda, and the reply
+  says nothing will ring; "remind me tonight at 8 to take my medicine" sets a 20:00 alarm; "remind me in half an hour"
+  starts a 30-minute timer. Note what words the model passed as `when` (Tasks ▸ the request's trail).
 - [ ] **TV.** Pair the TV and "pause the TV" / share a YouTube link: commands still reach it (`shellQuote` and the
   address parsing are Rust now).
 - [ ] **Settings ▸ Models.** The Gemini and Groq model lists and the Re-rank result look as before.

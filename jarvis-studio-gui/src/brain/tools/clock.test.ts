@@ -7,7 +7,7 @@
  * reminder still lands on the agenda alongside its alarm.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dispatch, type DispatchDeps } from "./dispatch";
 import { toSpec } from "./registry";
 import { runSchedule } from "../schedule/store";
@@ -115,14 +115,101 @@ describe("clock dispatch", () => {
 });
 
 describe("reminders", () => {
+  // Thursday 3 December 2026, at the hour each test needs. Only Date is faked: the
+  // handler awaits real promises.
+  const at = (hour: number) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 3, hour, 0, 0));
+    const week = ["thursday", "friday", "saturday", "sunday", "monday", "tuesday", "wednesday"];
+    for (const day of week) runSchedule({ do: "clear", day });
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("sets a real Clock alarm and puts it on the agenda", async () => {
+    at(10);
     const { clock, deps } = makeDeps();
-    runSchedule({ do: "clear", day: "today" });
     const r = await dispatch({ type: "reminder", when: "at 3pm", text: "call mum" }, deps);
     expect(r.ok).toBe(true);
     // 15:00 — the resolved wall-clock time, not the raw phrase.
     expect(clock.setAlarm).toHaveBeenCalledWith(15, 0, "call mum");
     expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/1 item/);
+  });
+
+  it("files a time that has passed today under tomorrow, where its alarm rings", async () => {
+    at(18);
+    const { clock, deps } = makeDeps();
+    await dispatch({ type: "reminder", when: "at 9am", text: "standup" }, deps);
+    expect(clock.setAlarm).toHaveBeenCalledWith(9, 0, "standup");
+    expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/Nothing/);
+    expect(runSchedule({ do: "get", day: "tomorrow" }).summary).toMatch(/1 item/);
+  });
+
+  it("never sets an alarm that would ring a day early", async () => {
+    // "Tomorrow at 9" said at 8: an HH:MM alarm would ring in an hour. Live-shaped:
+    // the TESTS-NEEDED "remind me at 7:30 tomorrow" check.
+    at(8);
+    const { clock, deps } = makeDeps();
+    const r = await dispatch({ type: "reminder", when: "tomorrow at 9am", text: "pay rent" }, deps);
+    expect(clock.setAlarm).not.toHaveBeenCalled();
+    expect(clock.setTimer).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ ok: false, error: "unverified_reminder" });
+    expect(r.summary).toMatch(/Nothing will ring/);
+    expect(r.summary).toMatch(/Friday 4 December at 09:00/);
+    expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
+    expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/Nothing/);
+  });
+
+  it("puts a weekday reminder on that day's agenda", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    const r = await dispatch(
+      { type: "reminder", when: "on Monday at 5pm", text: "submit the report" },
+      deps,
+    );
+    expect(clock.setAlarm).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false);
+    expect(r.summary).toMatch(/Monday 7 December at 17:00/);
+    expect(runSchedule({ do: "get", day: "monday" }).summary).toMatch(/1 item/);
+  });
+
+  it("sets the alarm when tomorrow's time is the next one round", async () => {
+    at(22);
+    const { clock, deps } = makeDeps();
+    const r = await dispatch({ type: "reminder", when: "at 7am tomorrow", text: "gym" }, deps);
+    expect(clock.setAlarm).toHaveBeenCalledWith(7, 0, "gym");
+    expect(r.ok).toBe(true);
+    expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
+  });
+
+  it("says plainly that a date weeks away gets no alarm and no agenda slot", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    const r = await dispatch(
+      { type: "reminder", when: "25 December at 9am", text: "call grandma" },
+      deps,
+    );
+    expect(clock.setAlarm).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false);
+    expect(r.summary).toMatch(/^I haven't set a Clock alarm/);
+    expect(r.summary).toMatch(/Friday 25 December at 09:00/);
+  });
+
+  it("takes an evening hour said with 'tonight' as the evening", async () => {
+    // "remind me tonight at 8 to take my medicine" rang at 08:00 the next morning.
+    at(10);
+    const { clock, deps } = makeDeps();
+    await dispatch({ type: "reminder", when: "tonight at 8", text: "medicine" }, deps);
+    expect(clock.setAlarm).toHaveBeenCalledWith(20, 0, "medicine");
+  });
+
+  it("counts down a fractional or spoken length to the right second", async () => {
+    const { clock, deps } = makeDeps();
+    await dispatch({ type: "reminder", when: "in 1.5 hours", text: "leave" }, deps);
+    await dispatch({ type: "reminder", when: "in half an hour", text: "oven" }, deps);
+    expect(clock.setTimer).toHaveBeenNthCalledWith(1, 5400, "leave");
+    expect(clock.setTimer).toHaveBeenNthCalledWith(2, 1800, "oven");
   });
 
   it("uses a TIMER for a countdown, never an alarm", async () => {

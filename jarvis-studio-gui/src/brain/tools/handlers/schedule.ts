@@ -13,6 +13,7 @@ import {
   timedRoutineNote,
 } from "../../schedule/routines";
 import { agentResult } from "../../results";
+import type { ToolResult } from "../../types";
 import type { Handler } from "./shared";
 
 // ── Schedule / agenda (local store, mirrored to the system calendar) ──
@@ -132,15 +133,18 @@ export const reminder: Handler = async (spec, { platform }) => {
   const text = String(spec.text ?? "").trim();
   const when = String(spec.when ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };
-  const parsed = parseReminderDetail(when);
+  const now = new Date();
+  const parsed = parseReminderDetail(when, now);
   // Store the RESOLVED clock time on the agenda, not the raw phrase — "in 2
   // minutes" left verbatim is meaningless once that moment has passed, and the
   // Agenda panel sorts/compares this field as an HH:MM clock time anyway.
   const at = parsed ? new Date(parsed.atMillis) : null;
+  const hhmm = at ? at.toTimeString().slice(0, 5) : when;
+  if (parsed && at && !parsed.alarmRings) return laterDayReminder(text, at, hhmm, now);
   const agenda = runSchedule({
     do: "add",
-    day: "today",
-    time: at ? at.toTimeString().slice(0, 5) : when,
+    day: at ? (agendaDay(at, now) ?? "today") : "today",
+    time: hhmm,
     task: `Reminder: ${text}`,
   });
   if (!parsed || !at) {
@@ -193,6 +197,54 @@ export const reminder: Handler = async (spec, { platform }) => {
         data: { completed: agenda.ok ? [agenda.summary] : [], remaining: [`Confirm the ${kind}`] },
       };
 };
+
+/** The agenda's name for `at`'s day: today, tomorrow, or the weekday within the coming
+ *  week (the agenda files items by weekday, so nothing further off fits). */
+function agendaDay(at: Date, now: Date): string | null {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(at) - midnight(now)) / 86_400_000);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  return days > 1 && days < 7 ? WEEKDAY_NAMES[at.getDay()]! : null;
+}
+
+const WEEKDAY_NAMES = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+/**
+ * A reminder for a later day than the next time its clock time comes round ("tomorrow
+ * at 9" said at 8, "Friday at 5pm"). The Clock app's alarm intent takes only an hour
+ * and minute and rings at the next one, so setting it would ring on the wrong day: the
+ * old behaviour, which said "set" while the alarm went off today. It goes on the
+ * agenda for that day when the agenda can hold it, and the result says nothing will
+ * ring.
+ */
+function laterDayReminder(text: string, at: Date, hhmm: string, now: Date): ToolResult {
+  const day = agendaDay(at, now);
+  const agenda = day
+    ? runSchedule({ do: "add", day, time: hhmm, task: `Reminder: ${text}` })
+    : null;
+  const label = `${at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${hhmm}`;
+  const noted = agenda?.ok ? `${agenda.summary} ` : "";
+  return {
+    ok: false,
+    error: "unverified_reminder",
+    summary:
+      `${noted}I haven't set a Clock alarm for it: an alarm only takes a time of day and ` +
+      `would ring at the next ${hhmm}, not on ${label}. Nothing will ring for this reminder.`,
+    data: {
+      completed: agenda?.ok ? [agenda.summary] : [],
+      remaining: [`Set an alarm for ${label}`],
+    },
+  };
+}
 
 // ── Routines — saved steps, run as an ordinary brain turn (see schedule/routines.ts).
 // "run" doesn't execute anything here: it returns the steps for the model to carry

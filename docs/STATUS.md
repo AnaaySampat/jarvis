@@ -262,6 +262,16 @@ the operator when direct search stays paused (10-24).
 
 **Built / never run**: SMS and phone calls (no SIM), WhatsApp video call, next/previous track.
 
+**Built 2026-12-03, never run on a device (unit tests and the Rust checks only): reminders on the right day.** A
+reminder's "when" used to be read as a time of day only, so "remind me tomorrow at 9am" said at 8 rang an hour
+later, "on Friday at 5pm" rang today, "tonight at 8" rang at 08:00 the next morning and "in 1.5 hours" was 5 hours.
+The parser now reads the day (tomorrow, the day after, a weekday, "25 December", "in 3 days", an ISO date),
+"tonight"/"this evening" for a bare hour, noon, midnight, "7.30pm", "p.m.", decimals, "half an hour", "an hour" and
+spoken numbers; a day it can't place ("next week", "15/01") reads as no time at all instead of the next occurrence.
+The Clock alarm intent only takes HH:MM and rings at the next one, so a reminder for a later day sets no alarm: it
+goes on that day's agenda when it's within the week, and the result says nothing will ring. A time that has passed
+today is filed under tomorrow on the agenda, where its alarm rings.
+
 **Open / limits**
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.

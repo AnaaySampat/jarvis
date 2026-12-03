@@ -12,9 +12,16 @@
 
 import { coreCall } from "../core";
 
+/** The day a clock time is for (core/src/language/reminder_time.rs `ReminderDay`). */
+type ReminderDay =
+  | { kind: "ahead"; days: number }
+  | { kind: "weekday"; weekday: number }
+  | { kind: "date"; month: number; day: number; year?: number };
+
 /** What the words of a "when" say (core/src/language/reminder_time.rs `ReminderWhen`). */
 type WhenWords =
-  { kind: "relative"; seconds: number } | { kind: "clock"; hour: number; minute: number };
+  | { kind: "relative"; seconds: number }
+  | { kind: "clock"; hour: number; minute: number; day?: ReminderDay };
 
 /**
  * A parsed "when", including WHICH kind it was.
@@ -32,6 +39,13 @@ export interface ParsedWhen {
   relative: boolean;
   /** Seconds from `now` to the target — the timer length, for relative input. */
   seconds: number;
+  /**
+   * An alarm set for this time of day would ring at exactly this moment: its next
+   * occurrence. False when the words put the time on a later day ("tomorrow at 9"
+   * said at 8, "on Friday"), where a Clock alarm, which only takes HH:MM, would ring
+   * early. Always true for a countdown.
+   */
+  alarmRings: boolean;
 }
 
 export function parseReminderDetail(when: string, now: Date = new Date()): ParsedWhen | null {
@@ -42,17 +56,53 @@ export function parseReminderDetail(when: string, now: Date = new Date()): Parse
       atMillis: now.getTime() + words.seconds * 1000,
       relative: true,
       seconds: words.seconds,
+      alarmRings: true,
     };
   // Today at that time, or tomorrow once it has passed — with Date's own setters, so a
   // DST change (a skipped or repeated hour) resolves exactly as it always has.
-  const target = new Date(now);
-  target.setHours(words.hour, words.minute, 0, 0);
-  if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
+  const next = new Date(now);
+  next.setHours(words.hour, words.minute, 0, 0);
+  if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+  const target = words.day ? onDay(words.day, words.hour, words.minute, now) : next;
+  if (!target) return null;
   return {
     atMillis: target.getTime(),
     relative: false,
     seconds: Math.round((target.getTime() - now.getTime()) / 1000),
+    alarmRings: target.getTime() === next.getTime(),
   };
+}
+
+/** The moment `hour:minute` on the day the words named, or null for a date that doesn't
+ *  exist (30 February) or a dated year already gone. */
+function onDay(day: ReminderDay, hour: number, minute: number, now: Date): Date | null {
+  if (day.kind === "date") {
+    const at = (year: number): Date | null => {
+      const t = new Date(year, day.month - 1, day.day, hour, minute, 0, 0);
+      return t.getMonth() === day.month - 1 && t.getDate() === day.day ? t : null;
+    };
+    const year = day.year ?? now.getFullYear();
+    const t = at(year);
+    if (t && t.getTime() > now.getTime()) return t;
+    // A date without a year that has passed this year is next year's ("25 December"
+    // said on the 26th); one with a year is simply gone. 29 February skips to a leap
+    // year at most four years on.
+    if (day.year !== undefined) return null;
+    for (let y = year + 1; y <= year + 4; y++) {
+      const later = at(y);
+      if (later) return later;
+    }
+    return null;
+  }
+  const t = new Date(now);
+  t.setHours(hour, minute, 0, 0);
+  if (day.kind === "ahead") {
+    t.setDate(t.getDate() + day.days);
+    return t;
+  }
+  t.setDate(t.getDate() + ((day.weekday - now.getDay() + 7) % 7));
+  if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 7);
+  return t;
 }
 
 /** Epoch-ms target only — the original signature, kept for callers that don't care
