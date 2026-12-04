@@ -4,7 +4,7 @@
  */
 
 import { chatOverLadder } from "../../ask";
-import { makeArtifact } from "../../artifacts";
+import { editArtifact, makeArtifact } from "../../artifacts";
 import type { Handler } from "./shared";
 
 export const checkActionOutcome: Handler = (spec, deps) =>
@@ -61,3 +61,12 @@ export const artifact: Handler = (spec, deps) =>
       return r.text ?? "";
     },
   );
+
+export const editArtifactTool: Handler = (spec) =>
+  editArtifact({
+    action: String(spec.do ?? ""),
+    id: String(spec.id ?? ""),
+    find: String(spec.find ?? ""),
+    text: String(spec.text ?? ""),
+    from: Number(spec.from ?? 0),
+  });

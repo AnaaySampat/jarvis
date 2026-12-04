@@ -85,9 +85,14 @@ async function inStore<T>(
   });
 }
 
+/** Fired on `globalThis` with the id whenever one is saved, so an open editor shows a
+ *  change JARVIS just made. */
+export const ARTIFACT_SAVED = "jarvis-artifact-saved";
+
 export async function saveArtifact(artifact: Artifact): Promise<void> {
   if (!openDb()) memoryStore.set(artifact.id, artifact);
   else await inStore("readwrite", (s) => s.put(artifact));
+  globalThis.dispatchEvent?.(new CustomEvent(ARTIFACT_SAVED, { detail: artifact.id }));
 }
 
 export async function getArtifact(id: string): Promise<Artifact | undefined> {
@@ -229,6 +234,116 @@ export async function makeArtifact(
     summary: receipt(artifact, Boolean(old)),
     data: { artifact: { id: artifact.id, title, kind } },
   };
+}
+
+// ── The editor: changing one in place, by the user (ArtifactSheet) or by JARVIS ──
+
+/** The one open on screen (ArtifactSheet): what edit_artifact changes when given no id. */
+let onScreen: string | null = null;
+
+/** Mark `id` as open on screen; the returned function un-marks it (a useEffect cleanup). */
+export function showOnScreen(id: string): () => void {
+  onScreen = id;
+  return () => {
+    if (onScreen === id) onScreen = null;
+  };
+}
+
+/** `a` with new content, saved as a new version: the one it replaces joins the history. */
+async function saveContent(a: Artifact, content: string, now: number): Promise<ToolResult> {
+  if (content === a.content)
+    return { ok: false, error: "no_change", summary: "That leaves it as it was: nothing changed." };
+  if (!content.trim())
+    return {
+      ok: false,
+      error: "empty_output",
+      summary: "That would leave it empty, so nothing was saved.",
+    };
+  if (content.length > MAX_CONTENT)
+    return {
+      ok: false,
+      error: "too_long",
+      summary: "That makes it too long to keep, so nothing was saved.",
+    };
+  const next: Artifact = { ...a, content, updated: now, versions: withPast(a) };
+  try {
+    await saveArtifact(next);
+  } catch {
+    return { ok: false, error: "storage_failed", summary: "It couldn't be saved on this phone." };
+  }
+  return {
+    ok: true,
+    summary: receipt(next, true),
+    data: { artifact: { id: a.id, title: a.title, kind: a.kind } },
+  };
+}
+
+/** The user's own edit (ArtifactSheet's Save). Read fresh, so a change JARVIS made while
+ *  they typed becomes the version theirs replaces, kept in the history, not lost. */
+export async function saveDraft(
+  id: string,
+  content: string,
+  now = Date.now(),
+): Promise<ToolResult> {
+  const a = await getArtifact(id);
+  if (!a) return { ok: false, error: "not_found", summary: "It was deleted." };
+  return saveContent(a, content, now);
+}
+
+/** How much of one a read hands the model: ~3k tokens, against free-tier per-minute caps. */
+export const READ_CAP = 12_000;
+
+export interface EditRequest {
+  action: string;
+  id: string;
+  find: string;
+  text: string;
+  from: number;
+}
+
+/** The edit_artifact tool: the editor JARVIS drives. It reads one (the chat model never
+ *  saw the text: a writer call made it), or changes one exact part of it in place. No
+ *  writer call, so it's quick and the rest stays word for word. */
+export async function editArtifact(ask: EditRequest, now = Date.now()): Promise<ToolResult> {
+  const id = ask.id.trim().replace(/^artifact\s+/i, "") || onScreen;
+  if (!id) {
+    return {
+      ok: false,
+      error: "invalid_args",
+      summary: "Which one? Give its id from when it was made, or ask the user to open it.",
+    };
+  }
+  const a = await getArtifact(id);
+  if (!a) {
+    return {
+      ok: false,
+      error: "not_found",
+      summary: `There's no artifact ${id} on this phone any more: it may have been deleted.`,
+    };
+  }
+  if (ask.action === "read") {
+    const from = Math.min(Math.max(0, Math.floor(Number(ask.from) || 0)), a.content.length);
+    const part = a.content.slice(from, from + READ_CAP);
+    const end = from + part.length;
+    return {
+      ok: true,
+      summary:
+        `The ${NOUN[a.kind]} "${a.title}" (id ${a.id}): characters ${from}-${end} of ${a.content.length}.` +
+        (end < a.content.length ? ` To read on, call again with from=${end}.` : ""),
+      data: { content: part },
+    };
+  }
+  if (ask.action !== "change")
+    return { ok: false, error: "invalid_args", summary: "Say read or change." };
+  const edited = coreCall<{ Ok?: string; Err?: string }>(
+    "content.apply_edit",
+    a.content,
+    ask.find,
+    ask.text,
+  );
+  if (edited.Ok === undefined)
+    return { ok: false, error: "no_match", summary: edited.Err ?? "That change couldn't be made." };
+  return saveContent(a, edited.Ok, now);
 }
 
 /** Make an earlier version current again. The one it replaces joins the history, so

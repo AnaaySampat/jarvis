@@ -13,13 +13,18 @@ export function publicChatError(error) {
   return "The request ended without a confirmed result. Check its saved activity before retrying.";
 }
 
+const CARD_TOOLS = new Set(["make_artifact", "edit_artifact"]);
+
 /** A restored answer's artifact cards, from the calls saved with it (ChatMessage.trace).
  *  Other cards (images) aren't kept, but an artifact still is (brain/artifacts.ts). */
 function artifactCards(trace) {
-  return (trace ?? []).flatMap((t) => {
-    const made = t.name === "make_artifact" && t.ok ? receiptOf(t.summary) : undefined;
-    return made ? [{ type: "artifact", ...made, kind: t.args?.kind }] : [];
-  });
+  const cards = [];
+  for (const t of trace ?? []) {
+    const made = CARD_TOOLS.has(t.name) && t.ok ? receiptOf(t.summary) : undefined;
+    if (made && !cards.some((c) => c.id === made.id))
+      cards.push({ type: "artifact", ...made, kind: t.args?.kind });
+  }
+  return cards;
 }
 
 /** Per-request observers own their reply; no ambient "current tool" or result buffer. */
@@ -86,7 +91,13 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
         },
         onDispatched: (spec, result) => {
           const made = result?.ok && result.data?.artifact;
-          if (spec.type === "artifact" && made) cards.push({ type: "artifact", ...made });
+          // One card per artifact, however many changes the editor made to it.
+          if (
+            ["artifact", "edit_artifact"].includes(spec.type) &&
+            made &&
+            !cards.some((c) => c.id === made.id)
+          )
+            cards.push({ type: "artifact", ...made });
           const image = result?.data?.imageUrl;
           if (image && ["generate_image", "qr_code"].includes(spec.type))
             cards.push({

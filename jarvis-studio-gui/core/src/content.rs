@@ -1,7 +1,8 @@
 //! The `content` domain: artifacts, attached files and the TV's pure text helpers.
 //! Operations are called as `"content.<name>"` (see `bridge::call`).
 //!
-//! * [`artifacts`] — writer prompts, reply clean-up, receipts, file names, the error bar
+//! * [`artifacts`] — writer prompts, reply clean-up, the editor's edits, receipts, file
+//!   names, the error bar
 //! * [`attachments`] — which files can be attached, and the note the model gets
 //! * [`tv`] — shell quoting, saved addresses, MACs, installed packages
 //!
@@ -47,6 +48,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 bool,
             )| { artifacts::receipt(kind, &language, &title, &id, changed) },
         ),
+        "apply_edit" => run(args, |(content, find, text): (String, String, String)| {
+            artifacts::apply_edit(&content, &find, &text)
+        }),
         "receipt_of" => run(args, |(summary,): (String,)| {
             artifacts::receipt_of(&summary)
         }),

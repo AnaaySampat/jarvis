@@ -36,7 +36,7 @@ const STATES: [&str; 8] = [
     "not_run",
 ];
 
-const TITLES: [(&str, &str); 50] = [
+const TITLES: [(&str, &str); 51] = [
     ("web_search", "Search the web"),
     ("read_webpage", "Read a web page"),
     ("get_weather", "Check weather"),
@@ -69,6 +69,7 @@ const TITLES: [(&str, &str); 50] = [
     ("generate_image", "Generate an image"),
     ("make_qr_code", "Create a QR code"),
     ("make_artifact", "Make a page, document or code"),
+    ("edit_artifact", "Edit a page, document or code"),
     ("take_screenshot", "Take a screenshot"),
     ("customize_screen", "Customize JARVIS"),
     ("control_interface", "Control JARVIS"),

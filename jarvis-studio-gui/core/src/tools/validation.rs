@@ -225,10 +225,10 @@ fn has_declared_type(schema: &Param, value: &Val) -> bool {
 /// `need(...keys)`: each must be a non-blank string.
 fn need(args: &Args, keys: &[&str], errors: &mut Vec<String>) {
     for key in keys {
-        if !args
+        if args
             .get(key)
             .and_then(Val::as_str)
-            .is_some_and(|s| !js::trim(s).is_empty())
+            .is_none_or(|s| js::trim(s).is_empty())
         {
             errors.push(format!("{key} is required for this action."));
         }

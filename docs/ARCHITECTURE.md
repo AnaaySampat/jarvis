@@ -309,7 +309,8 @@ The whole palette costs thousands of input tokens on every call, against per-min
 whose cue words match the request or that the last two answers used (read from their saved calls, so it
 survives a restart); `load_tools` brings in any
 other group (handled in the loop, dispatches nothing). This decides what is advertised,
-never how a call runs.
+never how a call runs. The `editor` group has a cue that never matches: only `load_tools`
+brings it in (the user's choice: its tools aren't offered until JARVIS asks for them).
 
 Every round that offers tools also offers `reply` and forces a function call (Gemini
 `toolConfig.functionCallingConfig.mode: "ANY"`; `tool_choice` "required" on Groq and
@@ -523,6 +524,15 @@ replaces it in place; what it replaced goes to the artifact's `versions` (the la
 view steps through them, and Restore makes one current again, putting the version it
 replaces into the history too, so nothing is lost. The model only ever edits the current
 version: "undo that" by voice isn't wired up.
+
+The editor changes one in place without a writer call. The user's Edit (in the full-screen
+view) is a text box over the raw text (Markdown for a document), saved as a new version
+(`saveDraft`, read fresh, so a change JARVIS made meanwhile is kept in the history).
+JARVIS's side is `edit_artifact` (group `editor`, loaded only by `load_tools`): `read` hands
+the model the text, `READ_CAP` characters at a time; `change` replaces one exact `find`
+(it must occur once, `content.apply_edit` in Rust) or appends, each change one version.
+With no id it edits the artifact open on screen (`showOnScreen`). Every save fires
+`ARTIFACT_SAVED` on `globalThis`, so the open view shows JARVIS's change as it lands.
 
 Artifacts live in IndexedDB (`jarvis-artifacts`), not localStorage, whose ~5 MB the chats
 already use. `components/Artifacts.jsx` draws the chat card, the full-screen view (a

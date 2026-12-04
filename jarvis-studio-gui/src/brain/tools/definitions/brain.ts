@@ -39,7 +39,8 @@ export const BRAIN_TOOLS: ToolDef[] = [
       "to change one made earlier (pass its edit_id). Short answers (a poem, a paragraph, a " +
       "one-line command) go in reply instead. A separate writer makes it from your request " +
       "alone, so put everything it needs there. Don't repeat the content in reply afterwards: " +
-      "the card shows it.",
+      "the card shows it. For a small change to one made earlier (a word, a line, a section), " +
+      "the editor's edit_artifact is quicker and keeps the rest as it is.",
     params: {
       kind: str("What to make.", ["page", "doc", "code"]),
       title: str("A short name, e.g. 'Tip calculator'."),
@@ -62,6 +63,36 @@ export const BRAIN_TOOLS: ToolDef[] = [
       request: a.request ?? "",
       language: a.language ?? "",
       edit_id: a.edit_id ?? "",
+    }),
+  },
+  {
+    name: "edit_artifact",
+    description:
+      "The editor for an artifact made earlier (document, web page or code): read its text, " +
+      "or change one exact part of it in place. Quicker than make_artifact's full rewrite, " +
+      "and everything else stays word for word. You haven't seen its text: read it first. " +
+      "Each change is a new version the user can step back from. Several changes: one call " +
+      "each.",
+    params: {
+      action: str("read: get its text. change: replace find with text.", ["read", "change"]),
+      id: str("Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one open on the screen."),
+      find: str(
+        "For change: the exact text to replace, copied from what you read, with enough " +
+          "words around it to occur only once. Empty: add text at the end.",
+      ),
+      text: str("For change: what replaces find (Markdown in a document). Empty deletes find."),
+      from: int("For read: the character to start from, to read on in a long one.", 0),
+    },
+    required: ["action"],
+    // Never preloaded by the request's words: only load_tools brings the editor in.
+    group: "editor",
+    lower: (a) => ({
+      type: "edit_artifact",
+      do: a.action ?? "read",
+      id: a.id ?? "",
+      find: a.find ?? "",
+      text: a.text ?? "",
+      from: Number(a.from ?? 0),
     }),
   },
   {

@@ -154,6 +154,32 @@
 .artifact-code pre {
   padding-top: 46px;
 }
+.artifact-editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60vh;
+  field-sizing: content;
+  padding: 14px;
+  background: var(--sp-field, #0a0c10);
+  border: 1px solid var(--sp-line, var(--border));
+  border-radius: 12px;
+  color: var(--text-pri);
+  font:
+    15px/1.6 "Inter",
+    system-ui,
+    sans-serif;
+  resize: vertical;
+}
+.artifact-editor--code {
+  font: 12.5px/1.55 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.artifact-editor:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
 .artifact-delete {
   margin-left: auto;
   padding: 9px 14px;

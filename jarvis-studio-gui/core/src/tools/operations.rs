@@ -24,6 +24,10 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
     if spec_type == "tv_control" {
         return !matches!(do_text, "status" | "look");
     }
+    // A read again after a change must run again, not come back as the earlier one.
+    if spec_type == "edit_artifact" {
+        return do_text != "read";
+    }
     !matches!(
         spec_type,
         "read_agent_result"
@@ -288,6 +292,8 @@ mod tests {
         assert!(has_side_effect("tv_control", "null", true));
         assert!(!has_side_effect("tv_control", "look", false));
         assert!(has_side_effect("tv_control", "key", false));
+        assert!(!has_side_effect("edit_artifact", "read", false));
+        assert!(has_side_effect("edit_artifact", "change", false));
     }
 
     #[test]

@@ -143,6 +143,34 @@ pub fn receipt(kind: Kind, language: &str, title: &str, id: &str, changed: bool)
     )
 }
 
+/// One change the editor tool (`edit_artifact`) makes to an artifact's text: `find`
+/// becomes `text`. `find` must occur exactly once, so a change never lands in the wrong
+/// place or in several; an empty `find` adds `text` at the end. `Err` says why not.
+pub fn apply_edit(content: &str, find: &str, text: &str) -> Result<String, String> {
+    if find.is_empty() {
+        if text.trim().is_empty() {
+            return Err(
+                "Say what to change: the exact text to replace, and what replaces it.".into(),
+            );
+        }
+        let kept = content.trim_end();
+        return Ok(if kept.is_empty() {
+            text.to_owned()
+        } else {
+            format!("{kept}\n\n{text}")
+        });
+    }
+    match content.matches(find).count() {
+        0 => Err(
+            "That text isn't in it, word for word: read it again and copy the exact words.".into(),
+        ),
+        1 => Ok(content.replacen(find, text, 1)),
+        n => Err(format!(
+            "That text is in it {n} times: include more of the words around it so it matches once."
+        )),
+    }
+}
+
 /// The artifact a receipt names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Receipt {
@@ -242,6 +270,30 @@ pub fn runnable_page(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_changes_exactly_one_place() {
+        assert_eq!(
+            apply_edit("a cat. a dog.", "a dog", "a fox"),
+            Ok("a cat. a fox.".into())
+        );
+        assert_eq!(
+            apply_edit("keep this. cut this.", " cut this.", ""),
+            Ok("keep this.".into())
+        );
+        assert!(apply_edit("a cat. a cat.", "a cat", "x")
+            .unwrap_err()
+            .contains("2 times"));
+        assert!(apply_edit("a cat.", "a dog", "x")
+            .unwrap_err()
+            .contains("isn't in it"));
+        assert_eq!(
+            apply_edit("# Notes\n", "", "More."),
+            Ok("# Notes\n\nMore.".into())
+        );
+        assert_eq!(apply_edit("", "", "First."), Ok("First.".into()));
+        assert!(apply_edit("x", "", "  ").is_err());
+    }
 
     #[test]
     fn the_writer_is_told_what_to_write() {

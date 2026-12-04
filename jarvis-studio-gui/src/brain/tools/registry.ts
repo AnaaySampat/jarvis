@@ -261,6 +261,13 @@ export const TOOL_GROUPS = {
       "making a web page that runs (an app, game, calculator), a document or code, to open and share",
     cue: /\b(apps?|web ?pages?|websites?|html|css|javascript|code|scripts?|programs?|games?|calculators?|quiz(?:zes)?|documents?|docs?|essays?|reports?|letters?|notes|study (?:sheet|guide)|cheat ?sheet|artifacts?|python|java|c\+\+)\b/i,
   },
+  // Never preloaded by the request's words, only by load_tools: the user wants the
+  // editor's tools offered when JARVIS asks for them, not resent on every turn.
+  editor: {
+    blurb:
+      "the editor: read a document, page or code made earlier, and change exact parts of it in place",
+    cue: /(?!)/,
+  },
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,

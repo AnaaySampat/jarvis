@@ -24,5 +24,7 @@ describe("startup order", () => {
       reload();
       vi.resetModules();
     }
-  });
+    // Re-importing the whole app takes ~3 s alone and passed Vitest's 5 s default in a
+    // full parallel run on a laptop.
+  }, 30_000);
 });

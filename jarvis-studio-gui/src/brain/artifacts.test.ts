@@ -3,13 +3,17 @@ import {
   artifactIdIn,
   cleanOutput,
   deleteArtifact,
+  editArtifact,
   fileName,
   getArtifact,
   listArtifacts,
   makeArtifact,
   MAX_VERSIONS,
   receiptOf,
+  READ_CAP,
   restoreVersion,
+  saveDraft,
+  showOnScreen,
   documentHtml,
   runnablePage,
 } from "./artifacts";
@@ -118,6 +122,76 @@ describe("versions", () => {
     expect(a.content).toBe(`v${MAX_VERSIONS + 2}`);
     expect(a.versions).toHaveLength(MAX_VERSIONS);
     expect(a.versions![0]!.content).toBe("v2");
+  });
+});
+
+describe("the editor (edit_artifact)", () => {
+  const edit = (over: Partial<Parameters<typeof editArtifact>[0]> = {}) => ({
+    action: "change",
+    id: "",
+    find: "",
+    text: "",
+    from: 0,
+    ...over,
+  });
+  const doc = async (content: string) => {
+    const r = await makeArtifact(ask({ kind: "doc", title: "Notes" }), async () => content, 1000);
+    return artifactIdIn(r.summary)!;
+  };
+
+  it("reads the text, a capped part at a time", async () => {
+    const id = await doc("# Notes\n\n" + "x".repeat(READ_CAP + 50));
+    const first = await editArtifact(edit({ action: "read", id }));
+    expect(first.ok).toBe(true);
+    expect((first.data as { content: string }).content).toHaveLength(READ_CAP);
+    expect(first.summary).toContain(`from=${READ_CAP}`);
+    // A read isn't a receipt: no card for it.
+    expect(receiptOf(first.summary)).toBeUndefined();
+    const rest = await editArtifact(edit({ action: "read", id, from: READ_CAP }));
+    expect((rest.data as { content: string }).content).toHaveLength(59);
+    expect(rest.summary).not.toContain("from=");
+  });
+
+  it("changes one exact part as a new version and claims nothing it didn't do", async () => {
+    const id = await doc("# Notes\n\nCells make food.\nCells use light.");
+    const changed = await editArtifact(
+      edit({ id: `artifact ${id}`, find: "make food", text: "make sugar" }),
+      2000,
+    );
+    expect(changed.ok).toBe(true);
+    expect(receiptOf(changed.summary)).toEqual({ id, title: "Notes" });
+    expect(await getArtifact(id)).toMatchObject({
+      content: "# Notes\n\nCells make sugar.\nCells use light.",
+      updated: 2000,
+      versions: [{ content: "# Notes\n\nCells make food.\nCells use light." }],
+    });
+    for (const find of ["Cells", "make food"]) {
+      const r = await editArtifact(edit({ id, find, text: "x" }));
+      expect(r.ok).toBe(false);
+    }
+    expect((await getArtifact(id))?.versions).toHaveLength(1);
+    expect((await editArtifact(edit({ id: "gone123", find: "a", text: "b" }))).ok).toBe(false);
+  });
+
+  it("works on the one open on screen when given no id", async () => {
+    expect((await editArtifact(edit({ text: "More." }))).error).toBe("invalid_args");
+    const id = await doc("# Notes");
+    const hide = showOnScreen(id);
+    expect((await editArtifact(edit({ text: "More." }))).ok).toBe(true);
+    expect((await getArtifact(id))?.content).toBe("# Notes\n\nMore.");
+    hide();
+    expect((await editArtifact(edit({ text: "More." }))).ok).toBe(false);
+  });
+
+  it("saves the user's own edit over the latest version, keeping that one", async () => {
+    const id = await doc("one");
+    await editArtifact(edit({ id, find: "one", text: "two" }), 2000); // JARVIS, meanwhile
+    expect((await saveDraft(id, "mine", 3000)).ok).toBe(true);
+    const a = await getArtifact(id);
+    expect(a?.content).toBe("mine");
+    expect(a?.versions?.map((v) => v.content)).toEqual(["one", "two"]);
+    expect((await saveDraft(id, "mine")).ok).toBe(false); // nothing changed
+    expect((await saveDraft(id, "  ")).ok).toBe(false);
   });
 });
 

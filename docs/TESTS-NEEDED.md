@@ -118,6 +118,19 @@ Build: a release APK of the commit that adds this section. "No model" as above.
   "call <a contact>" still places a normal call. With no SIM too (the test phone).
 - [ ] **Reminders on another day**: see the Reminders item under *The Rust core* below.
 
+## The editor, and the wake word when JARVIS is closed (added 2026-12-02)
+
+- [ ] **Closed means not listening.** With "Hey Jarvis" on, swipe JARVIS out of Recents: the "JARVIS is listening"
+  notification goes, and `adb shell dumpsys activity services com.jarvis.app` lists no `WakeWordService`. Open it
+  again: it listens. Press Home instead (minimized): it still answers "Hey Jarvis", over another app too.
+- [ ] **Edit by hand.** Open a document ▸ Edit: change a line ▸ Done shows it, Version 2 of 2; Save as PDF has the
+  change. Back with unsaved typing saves it; Discard changes doesn't.
+- [ ] **JARVIS edits.** "Change the title of my notes to X": JARVIS loads the editor (`load_tools` editor), reads,
+  changes only that line (one new version), and the card says Updated. With the document open on screen, "fix the
+  spelling here" edits that one, and the open view updates.
+- [ ] **No editor tools until asked.** A turn's tools (a saved trace) don't include `edit_artifact` unless that turn
+  loaded it.
+
 ## Faster answers, and the chat and GUI restyle (added 2026-12-02)
 
 Nothing here has run against a live model or on a phone. Compare Tasks ▸ Tool performance's "model X.Xs" before and

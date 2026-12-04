@@ -134,6 +134,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["read_agent_result", agents.readAgentResult],
   ["consult_agent", agents.consultAgent],
   ["artifact", agents.artifact],
+  ["edit_artifact", agents.editArtifactTool],
   // HTTP info-tools (port from Python, pure network)
   ["weather", info.weather],
   ["news", info.news],

@@ -260,6 +260,18 @@ describe("tool groups", () => {
     expect(names(turnPalette(full, new Set(Object.keys(TOOL_GROUPS))))).not.toContain(LOAD_TOOLS);
   });
 
+  it("offers the editor only through load_tools, never from the request's words", () => {
+    expect(groupsFor("edit my document, change the second line of the essay")).not.toContain(
+      "editor",
+    );
+    const turn = turnPalette(full, groupsFor("edit my notes"));
+    expect(names(turn)).not.toContain("edit_artifact");
+    expect(JSON.stringify(turn)).toContain("editor = the editor");
+    expect(names(turnPalette(full, new Set(requestedGroups({ groups: "editor" }))))).toContain(
+      "edit_artifact",
+    );
+  });
+
   it("reads groups from a list or a comma string", () => {
     expect(requestedGroups({ groups: "files, hud" })).toEqual(["files", "hud"]);
     expect(requestedGroups({ groups: ["places", "bogus"] })).toEqual(["places"]);

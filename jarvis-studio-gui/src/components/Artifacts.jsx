@@ -2,12 +2,14 @@
 // brain/artifacts.ts): the card in the chat, the artifact opened full screen, and the
 // Artifacts page in the ☰ menu. A page never runs here: Run (and Preview, for HTML or SVG
 // code) hands it to the native viewer (ArtifactViewer.kt), a WebView with no way back into
-// JARVIS.
+// JARVIS. Edit opens the text in the editor; JARVIS edits the same text with edit_artifact
+// (loaded only when it asks for the editor tools), and the open sheet shows its change.
 import { useEffect, useState } from "react";
 import Sheet, { ActionRow, Group, HeaderButton } from "./Sheet";
 import Icon from "./Icon";
 import { DocumentView } from "./Markdown";
 import {
+  ARTIFACT_SAVED,
   deleteArtifact,
   documentHtml,
   fileName,
@@ -15,6 +17,8 @@ import {
   listArtifacts,
   restoreVersion,
   runnablePage,
+  saveDraft,
+  showOnScreen,
 } from "../brain/artifacts";
 import { artifactAction } from "../brain/platform";
 import { isPreviewableCode } from "../brain/formatting";
@@ -34,23 +38,33 @@ function describe(a) {
   return `${kind} · ${day}${versions}`;
 }
 
-/** One artifact, full screen: run, read or copy it, step back through its versions and
- *  restore one, share it, save a document as PDF, delete it. */
+/** One artifact, full screen: run, read or copy it, edit it, step back through its versions
+ *  and restore one, share it, save a document as PDF, delete it. */
 function ArtifactSheet({ id, onClose, onBack }) {
   const [artifact, setArtifact] = useState(undefined); // undefined: loading, null: gone
   const [at, setAt] = useState(null); // the earlier version on screen; null: the current one
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // In the editor: the text as typed, the text it started from, and the version that was.
+  const [editing, setEditing] = useState(null);
   useEffect(() => {
     let live = true;
-    getArtifact(id).then(
-      (a) => live && setArtifact(a ?? null),
-      () => live && setArtifact(null),
-    );
+    const load = () =>
+      getArtifact(id).then(
+        (a) => live && setArtifact(a ?? null),
+        () => live && setArtifact(null),
+      );
+    load();
+    // A change JARVIS makes (edit_artifact) shows here as it lands.
+    const onSaved = (e) => e.detail === id && load();
+    globalThis.addEventListener(ARTIFACT_SAVED, onSaved);
     return () => {
       live = false;
+      globalThis.removeEventListener(ARTIFACT_SAVED, onSaved);
     };
   }, [id]);
+  // What JARVIS's editor changes when the user says "fix this" without naming one.
+  useEffect(() => showOnScreen(id), [id]);
 
   // Everything below acts on the version on screen.
   const shown = artifact && at !== null ? artifact.versions[at] : artifact;
@@ -87,6 +101,23 @@ function ArtifactSheet({ id, onClose, onBack }) {
     );
     if (!r.ok) setNote(r.summary || "That didn't work.");
   };
+  const edit = () => {
+    setNote("");
+    setEditing({ text: artifact.content, start: artifact.content, base: artifact.updated });
+  };
+  /** Leave the editor, saving what was typed; false (with the reason shown) if it couldn't. */
+  const finishEdit = async () => {
+    if (editing.text !== editing.start) {
+      const r = await saveDraft(id, editing.text);
+      if (!r.ok) {
+        setNote(r.summary);
+        return false;
+      }
+      setNote("Saved. The version before it is kept: step back to see it.");
+    }
+    setEditing(null);
+    return true;
+  };
   const copy = () =>
     navigator.clipboard
       ?.writeText(shown.content)
@@ -107,82 +138,126 @@ function ArtifactSheet({ id, onClose, onBack }) {
       open
       title={artifact?.title || "Artifact"}
       sub={artifact ? describe(artifact) : undefined}
-      onClose={onClose}
-      onBack={onBack}
+      // Leaving with unsaved typing saves it first: Back leaves the editor, × the artifact.
+      onClose={editing ? () => finishEdit().then((ok) => ok && onClose()) : onClose}
+      onBack={editing ? finishEdit : onBack}
       backLabel={artifact?.title}
       className="artifact-sheet"
-      actions={artifact && <HeaderButton icon="share" label="Share" onClick={() => act("share")} />}
+      actions={
+        artifact &&
+        !editing && <HeaderButton icon="share" label="Share" onClick={() => act("share")} />
+      }
       footer={
-        artifact && (
+        artifact &&
+        (editing ? (
+          <button type="button" className="artifact-delete" onClick={() => setEditing(null)}>
+            Discard changes
+          </button>
+        ) : (
           <button type="button" className="artifact-delete" onClick={remove}>
             {confirming ? "Tap again to delete" : "Delete"}
           </button>
-        )
+        ))
       }
     >
-      <div className="sp-page">
-        {artifact === null && <p className="artifact-note">This artifact was deleted.</p>}
-        {count > 1 && (
-          <div className="artifact-versions">
-            <button
-              type="button"
-              aria-label="Older version"
-              disabled={position === 1}
-              onClick={() => step(-1)}
-            >
-              <Icon name="chevronLeft" size={18} />
-            </button>
-            <span>
-              Version {position} of {count}
-              {at === null ? " · current" : ""}
-            </span>
-            <button
-              type="button"
-              aria-label="Newer version"
-              disabled={at === null}
-              onClick={() => step(1)}
-            >
-              <Icon name="chevronRight" size={18} />
-            </button>
-          </div>
-        )}
-        {at !== null && (
-          <button type="button" className="artifact-second" onClick={restore}>
-            <Icon name="undo" size={17} />
-            Restore this version
+      {editing ? (
+        <div className="sp-page">
+          <button type="button" className="artifact-run" onClick={finishEdit}>
+            <Icon name="check" size={18} />
+            Done
           </button>
-        )}
-        {(shown?.kind === "page" ||
-          (shown?.kind === "code" && isPreviewableCode(shown.language ?? "", shown.content))) && (
-          <button type="button" className="artifact-run" onClick={() => act("open")}>
-            <Icon name="play" size={18} />
-            {shown.kind === "page" ? "Run" : "Preview"}
-          </button>
-        )}
-        {shown?.kind === "doc" && (
-          <button type="button" className="artifact-second" onClick={() => act("print")}>
-            <Icon name="download" size={17} />
-            Save as PDF
-          </button>
-        )}
-        {note && (
-          <p className="artifact-note" role="status">
-            {note}
-          </p>
-        )}
-        {shown?.kind === "doc" && <DocumentView text={shown.content} />}
-        {shown && shown.kind !== "doc" && (
-          <div className="artifact-code">
-            <button type="button" className="artifact-copy" onClick={copy}>
-              <Icon name="copy" size={15} />
-              Copy
+          {artifact && artifact.updated !== editing.base && (
+            <p className="artifact-note" role="status">
+              JARVIS changed this while you were editing. Saving keeps its version in the history.
+            </p>
+          )}
+          {note && (
+            <p className="artifact-note" role="status">
+              {note}
+            </p>
+          )}
+          <textarea
+            className={`artifact-editor${artifact?.kind === "doc" ? "" : " artifact-editor--code"}`}
+            aria-label={`Edit ${artifact?.title ?? "artifact"}`}
+            value={editing.text}
+            onChange={(e) => {
+              const text = e.target.value;
+              setEditing((ed) => ({ ...ed, text }));
+            }}
+            spellCheck={artifact?.kind === "doc"}
+          />
+        </div>
+      ) : (
+        <div className="sp-page">
+          {artifact === null && <p className="artifact-note">This artifact was deleted.</p>}
+          {count > 1 && (
+            <div className="artifact-versions">
+              <button
+                type="button"
+                aria-label="Older version"
+                disabled={position === 1}
+                onClick={() => step(-1)}
+              >
+                <Icon name="chevronLeft" size={18} />
+              </button>
+              <span>
+                Version {position} of {count}
+                {at === null ? " · current" : ""}
+              </span>
+              <button
+                type="button"
+                aria-label="Newer version"
+                disabled={at === null}
+                onClick={() => step(1)}
+              >
+                <Icon name="chevronRight" size={18} />
+              </button>
+            </div>
+          )}
+          {at !== null && (
+            <button type="button" className="artifact-second" onClick={restore}>
+              <Icon name="undo" size={17} />
+              Restore this version
             </button>
-            <pre>
-              <code>{shown.content}</code>
-            </pre>
-          </div>
-        )}
-      </div>
+          )}
+          {(shown?.kind === "page" ||
+            (shown?.kind === "code" && isPreviewableCode(shown.language ?? "", shown.content))) && (
+            <button type="button" className="artifact-run" onClick={() => act("open")}>
+              <Icon name="play" size={18} />
+              {shown.kind === "page" ? "Run" : "Preview"}
+            </button>
+          )}
+          {shown?.kind === "doc" && (
+            <button type="button" className="artifact-second" onClick={() => act("print")}>
+              <Icon name="download" size={17} />
+              Save as PDF
+            </button>
+          )}
+          {artifact && at === null && (
+            <button type="button" className="artifact-second" onClick={edit}>
+              <Icon name="pencil" size={17} />
+              Edit
+            </button>
+          )}
+          {note && (
+            <p className="artifact-note" role="status">
+              {note}
+            </p>
+          )}
+          {shown?.kind === "doc" && <DocumentView text={shown.content} />}
+          {shown && shown.kind !== "doc" && (
+            <div className="artifact-code">
+              <button type="button" className="artifact-copy" onClick={copy}>
+                <Icon name="copy" size={15} />
+                Copy
+              </button>
+              <pre>
+                <code>{shown.content}</code>
+              </pre>
+            </div>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

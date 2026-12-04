@@ -1,5 +1,5 @@
 import { act, create } from "react-test-renderer";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
 const opened = [];
 vi.mock("../brain/platform", () => ({
@@ -11,6 +11,10 @@ vi.mock("../brain/platform", () => ({
 vi.mock("katex/dist/katex.min.css", () => ({}));
 
 import ResponseRenderer from "./ResponseRenderer";
+
+// Markdown.jsx loads KaTeX lazily. Load it here first: in a full parallel run the first
+// load of its ~270 kB took longer than the math tests' 50 ms wait, and they saw the raw TeX.
+beforeAll(() => import("./MathTex"));
 
 const words = (node) =>
   typeof node === "string"

@@ -157,6 +157,12 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   button blue" could make a new artifact instead of editing). A writer reply that stopped at the model's output limit
   (Gemini `MAX_TOKENS`, OpenAI-style `length`) is refused, not saved as made (12-01, unit tests). Device checks in
   [TESTS-NEEDED.md](TESTS-NEEDED.md).
+- The editor (12-02): Edit on an artifact (a text box over its Markdown or code, saved as a version) and
+  `edit_artifact` for JARVIS (read; change one exact part; group `editor`, loaded only by `load_tools`). Unit-tested;
+  no model has used it yet.
+- "Hey Jarvis" stops when JARVIS is swiped out of Recents (12-02): `WakeWordService` is `stopWithTask` and no longer
+  sticky. It used to stay up with its "listening" notification and no working mic (user report, 12-02). Not yet
+  checked on a device.
 - The multi-day bench ladder has not been watched through a real quota exhaustion. The search-grounded Re-rank estimate
   has never succeeded on a phone.
 
