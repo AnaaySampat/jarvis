@@ -287,9 +287,11 @@ Every round that offers tools also offers `reply` and forces a function call (Ge
 OpenRouter, "any" on Mistral; NVIDIA NIM documents neither and stays on auto). The model
 must choose to act or to answer: free text let it copy an earlier answer without acting.
 `reply` is handled in the loop like `load_tools` and dispatches nothing; one sent alongside
-actions is answered as "not shown" and never reaches the user. An empty forced response is
-asked once more unforced (`turn/model.ts`); neither client returns one any more (an empty
-reply is a provider failure, §2), so the ladder's next model answers instead.
+actions is answered as "not shown" and never reaches the user. An empty or malformed forced
+response is a provider failure (§2): a 400 moves the ladder to its next model. When the ladder
+runs out on such a 400 (every model left answered the forced call badly, not a quota), the
+round is asked once more unforced (`turn/model.ts` `answeredBadly`) rather than ending on
+"I've used up the free quota".
 
 A forced call answered in words is that answer, not a failure: Groq returns it as a 400
 `tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),

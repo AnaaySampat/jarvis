@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LLMReply } from "./providers";
+import { ProviderError } from "./errorClass";
 
 const replies: LLMReply[] = [];
+// The error the ladder throws on its next call instead of replying, once.
+let ladderError: Error | undefined;
 const seen: string[][] = [];
 const seenTools: string[][] = [];
 const seenForce: Array<boolean | undefined> = [];
 let onReply: (() => void) | undefined;
-vi.mock("./ask", () => ({
+vi.mock("./ask", async (importOriginal) => ({
+  ExhaustedError: (await importOriginal<typeof import("./ask")>()).ExhaustedError,
   chatOverLadder: async (
     convo: Array<{ content: string }>,
     tools?: Array<{ name: string }>,
@@ -20,6 +24,9 @@ vi.mock("./ask", () => ({
     onReply?.();
     // The real ladder rejects as soon as the request's signal aborts.
     if (opts?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const error = ladderError;
+    ladderError = undefined;
+    if (error) throw error;
     return replies.shift() ?? { text: "(script exhausted)", toolCalls: [] };
   },
 }));
@@ -76,6 +83,7 @@ const ask = (text: string) => runTurn([{ role: "user", content: text }], full, d
 
 beforeEach(() => {
   replies.length = 0;
+  ladderError = undefined;
   seen.length = 0;
   seenTools.length = 0;
   seenForce.length = 0;
@@ -803,11 +811,22 @@ describe("forced function calls (act or reply)", () => {
     expect(out.reply).not.toContain("Started!");
   });
 
-  it("asks once more unforced when a forced call comes back empty", async () => {
-    replies.push({ text: "", toolCalls: [] }, { text: "Hello.", toolCalls: [] });
+  it("asks once more unforced when every model answered the forced call badly", async () => {
+    const { ExhaustedError } = await import("./ask");
+    const malformed = new ProviderError("Gemini returned no answer", { status: 400 });
+    ladderError = new ExhaustedError("I've used up the free quota.", malformed);
+    replies.push({ text: "Hello.", toolCalls: [] });
     const out = await ask("hi there");
     expect(seenForce).toEqual([true, undefined]);
     expect(out.reply).toBe("Hello.");
+  });
+
+  it("doesn't retry a ladder that ran out of quota", async () => {
+    const { ExhaustedError } = await import("./ask");
+    const limited = new ProviderError("rate limited", { status: 429 });
+    ladderError = new ExhaustedError("I've used up the free quota.", limited);
+    await expect(ask("hi there")).rejects.toThrow("free quota");
+    expect(seenForce).toEqual([true]);
   });
 });
 
