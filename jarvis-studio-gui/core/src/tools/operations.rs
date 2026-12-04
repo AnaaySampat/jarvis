@@ -10,6 +10,7 @@
 //! stringification), plus whether `spec.do` was null/undefined, since the two callers
 //! below treat that differently.
 
+use crate::js;
 use serde_json::Value;
 
 /// Unknown action types are conservatively treated as effects. Reads may repeat.
@@ -131,14 +132,114 @@ fn effect_target(spec: &Value) -> Option<String> {
 /// not run. Independent steps of the same request still may: an accepted Clock intent
 /// is never confirmed on Android, and "set an alarm for 7 and turn on do not disturb"
 /// lost its second half to that (2026-12-04).
+///
+/// A phone or PC task can do anything, so it may run only when every unconfirmed effect
+/// is one this request can describe and its goal names none of them: "set an alarm for
+/// 6 and turn on Bluetooth" lost Bluetooth to the alarm (2026-12-04), while "open Clock
+/// and set the alarm again" is still a retry. Nothing runs after an unconfirmed task.
 pub fn repeats_uncertain(uncertain: &[Option<Value>], next: &Value) -> bool {
-    let Some(next) = effect_target(next) else {
-        return true;
+    let Some(target) = effect_target(next) else {
+        let Some(goal) = task_goal(next) else {
+            return true;
+        };
+        return uncertain.iter().any(|spec| {
+            spec.as_ref()
+                .is_none_or(|spec| goal_may_repeat(&goal, spec))
+        });
     };
     uncertain.iter().any(|spec| {
         spec.as_ref()
             .and_then(effect_target)
-            .is_none_or(|t| t == next)
+            .is_none_or(|t| t == target)
+    })
+}
+
+/// Does an unconfirmed effect leave the rest of the request unknowable? Only one this
+/// request can't describe does: a phone or PC task, or an unknown action. After an
+/// unconfirmed alarm the round budget still grows while steps succeed; it stopped at
+/// three rounds, and a chain done one step a round lost its fourth step (2026-12-04).
+pub fn blocks_progress(uncertain: &[Option<Value>]) -> bool {
+    uncertain
+        .iter()
+        .any(|spec| spec.as_ref().and_then(effect_target).is_none())
+}
+
+/// A relative step the user may ask for more than once in one request ("volume up
+/// twice", "skip two songs"). Its repeat is another step, not a retry, once the earlier
+/// one is known to have worked; the duplicate guard answered "Already completed once"
+/// and then the repeat check ended the turn (2026-12-04).
+pub fn repeatable_step(spec_type: &str, do_text: &str) -> bool {
+    spec_type == "device"
+        && matches!(
+            do_text,
+            "volume_up" | "volume_down" | "media_next" | "media_previous"
+        )
+}
+
+/// The goal of a phone or PC task, lowercased; `None` for anything else.
+fn task_goal(spec: &Value) -> Option<String> {
+    let ty = spec.get("type")?.as_str()?;
+    if !matches!(ty, "phone_task" | "pc_task") {
+        return None;
+    }
+    let goal = spec.get("goal")?.as_str()?;
+    Some(format!(" {} ", goal.to_lowercase()))
+}
+
+/// Could a task with this `goal` repeat the unconfirmed effect `spec`? It could when the
+/// goal names that effect's kind (an alarm, a message) or its person, or when the
+/// effect is one this can't tell about.
+fn goal_may_repeat(goal: &str, spec: &Value) -> bool {
+    let Some(ty) = spec.get("type").and_then(Value::as_str) else {
+        return true;
+    };
+    let action = spec.get("do").and_then(Value::as_str).unwrap_or_default();
+    let words = match (ty, action) {
+        ("clock", "alarm") => r"\b(alarms?|wake (me|up)|clock)\b",
+        ("clock", "timer") => r"\b(timers?|countdown|clock)\b",
+        ("clock", _) => r"\b(alarms?|timers?|clock)\b",
+        ("reminder", _) => r"\b(remind|reminders?|clock|calendar|agenda)\b",
+        ("message", _) => r"\b(messag\w*|text\w*|sms|whatsapp|send|sent|chat|reply)\b",
+        ("call", _) => r"\b(call\w*|dial\w*|ring)\b",
+        ("set_volume", _) => r"\b(volume|louder|quieter|mute)\b",
+        ("play_media", _) => r"\b(play\w*|music|songs?|video|spotify|youtube|listen\w*|podcast)\b",
+        ("navigate", _) => r"\b(navigat\w*|directions?|maps?|route|drive)\b",
+        ("device", action) => match device_words(action) {
+            Some(words) => words,
+            None => return true,
+        },
+        _ => return true,
+    };
+    if js::test(words, "", goal) {
+        return true;
+    }
+    // The person a message or call went to.
+    matches!(ty, "message" | "call")
+        && spec
+            .get("to")
+            .and_then(Value::as_str)
+            .map(|to| to.trim().to_lowercase())
+            .is_some_and(|to| to.is_empty() || goal.contains(&format!(" {to}")))
+}
+
+/// The words a goal would use for a device switch, so a task that mentions it counts as
+/// a possible repeat.
+fn device_words(action: &str) -> Option<&'static str> {
+    let subject = action
+        .trim_end_matches("_on")
+        .trim_end_matches("_off")
+        .trim_end_matches("_up")
+        .trim_end_matches("_down");
+    Some(match subject {
+        "flashlight" => r"\b(torch|flash ?light)\b",
+        "dnd" => r"\b(do not disturb|dnd|zen|focus)\b",
+        "auto_rotate" => r"\b(rotat\w*)\b",
+        "volume" => r"\b(volume|louder|quieter|mute)\b",
+        "brightness" => r"\b(bright\w*|dim)\b",
+        "lock_screen" => r"\b(lock\w*)\b",
+        _ if subject.starts_with("ringer") => r"\b(ring\w*|silent|vibrat\w*|sound)\b",
+        _ if subject.starts_with("media") => r"\b(play\w*|pause|music|songs?|tracks?|skip|media)\b",
+        _ => return None,
     })
 }
 
@@ -215,5 +316,65 @@ mod tests {
             &[],
             &json!({"type": "device", "do": "dnd_on"})
         ));
+    }
+
+    #[test]
+    fn a_task_after_an_unconfirmed_step_runs_unless_its_goal_names_it() {
+        use serde_json::json;
+        let alarm = json!({"type": "clock", "do": "alarm", "hour": 6, "minute": 0, "label": "", "days": ""});
+        let text_priya =
+            json!({"type": "message", "to": "Priya", "text": "late", "app": "whatsapp"});
+        let ran = [Some(alarm), Some(text_priya)];
+        let task = |goal: &str| json!({"type": "phone_task", "goal": goal});
+        for goal in [
+            "Turn on Bluetooth",
+            "Open YouTube and search for lofi beats",
+            "Turn on Wi-Fi",
+        ] {
+            assert!(!repeats_uncertain(&ran, &task(goal)), "{goal}");
+            assert!(
+                !repeats_uncertain(
+                    &ran,
+                    &json!({"type": "pc_task", "goal": goal, "kind": "desktop"})
+                ),
+                "{goal}"
+            );
+        }
+        for goal in [
+            "Open Clock and set a 6am alarm",
+            "Make sure an alarm wakes me at 6",
+            "Open WhatsApp and send it again",
+            "Open Priya's chat",
+        ] {
+            assert!(repeats_uncertain(&ran, &task(goal)), "{goal}");
+        }
+        // Still nothing after an unconfirmed task, or an effect this can't describe.
+        let after_task = [Some(task("send the photo"))];
+        assert!(repeats_uncertain(&after_task, &task("Turn on Bluetooth")));
+        assert!(repeats_uncertain(&[None], &task("Turn on Bluetooth")));
+        // A task with no goal could be anything.
+        assert!(repeats_uncertain(&ran, &json!({"type": "phone_task"})));
+        assert!(repeats_uncertain(&ran, &json!({"type": "pc_screenshot"})));
+    }
+
+    #[test]
+    fn progress_stops_only_behind_an_effect_this_cant_describe() {
+        use serde_json::json;
+        let alarm = json!({"type": "clock", "do": "alarm", "hour": 6, "minute": 0});
+        assert!(!blocks_progress(&[]));
+        assert!(!blocks_progress(&[Some(alarm.clone())]));
+        assert!(blocks_progress(&[
+            Some(alarm),
+            Some(json!({"type": "phone_task", "goal": "x"}))
+        ]));
+        assert!(blocks_progress(&[None]));
+    }
+
+    #[test]
+    fn relative_steps_may_repeat() {
+        assert!(repeatable_step("device", "volume_up"));
+        assert!(repeatable_step("device", "media_next"));
+        assert!(!repeatable_step("device", "flashlight_on"));
+        assert!(!repeatable_step("message", "undefined"));
     }
 }

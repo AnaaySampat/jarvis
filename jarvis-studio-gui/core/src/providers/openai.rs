@@ -87,12 +87,19 @@ pub fn chat_reasoning_effort(
     }
 }
 
+/// What a call written out as text looks like, rather than words for the user.
+const CALL_MARKUP: &str = r#"<function|<tool_call|</?tool_calls?>|<\|[a-z_]+\|>|\bto=functions\.|^[\[{]|```(?:json)?\s*[\[{]|"name"\s*:\s*"[^"]*"\s*,\s*"(?:arguments|parameters|args)"|\b[a-z]+_[a-z_]+\s*\(\s*\{"#;
+
 /// A forced call (tool_choice "required") that the model answered in words: Groq returns
 /// 400 `tool_use_failed` with those words in `failed_generation` (Groq community reports,
 /// 2025; not in its API reference). That text is the answer, so it is returned as a
 /// free-text reply, which the loop checks like any unforced one. The ladder used to throw
 /// it away and ask the next model, then the next: a plain question cost several calls.
-/// A malformed call (`<function=…>`, raw JSON) stays an error: the answer is "".
+/// A malformed call stays an error: the answer is "" and the ladder asks the next model.
+/// That covers `<function=…>` and raw JSON, and also Qwen 3's own `<tool_call>{…}</tool_call>`,
+/// gpt-oss's raw `<|channel|>… to=functions.x`, `name({…})`, and prose wrapped around a
+/// `"name"`/`"arguments"` object: spoken as the answer, the user heard the markup, and
+/// mid-chain the rest of the request never ran (2026-12-04).
 pub fn words_instead_of_call(detail: &str) -> String {
     let Some(error) = json::parse(detail).and_then(|d| d.prop("error").cloned()) else {
         return String::new();
@@ -104,7 +111,7 @@ pub fn words_instead_of_call(detail: &str) -> String {
         Some(Value::String(s)) => js::trim(s),
         _ => "",
     };
-    if js::test(r"<function|^[[{]", "", said) {
+    if js::test(CALL_MARKUP, "", said) {
         String::new()
     } else {
         said.to_owned()
@@ -141,6 +148,23 @@ mod tests {
             ""
         );
         assert_eq!(words_instead_of_call(&failed(r#"{"name":"reply"}"#)), "");
+        for markup in [
+            r#"<tool_call>{"name": "device_control", "arguments": {"action": "dnd_on"}}</tool_call>"#,
+            r#"<|channel|>commentary to=functions.set_alarm <|constrain|>json<|message|>{"hour":7}"#,
+            r#"Sure. device_control({"action": "flashlight_on"})"#,
+            r#"I'll do that: {"name": "set_alarm", "arguments": {"hour": 7}}"#,
+            "```json\n{\"name\": \"set_timer\"}\n```",
+        ] {
+            assert_eq!(words_instead_of_call(&failed(markup)), "", "{markup}");
+        }
+        // Words stay words, a snake_case word or a brace in them included.
+        for words in [
+            "The torch is a device_control thing, sir.",
+            "Set it for 7 {am}? Tell me which day.",
+            "Your name is Sam.",
+        ] {
+            assert_eq!(words_instead_of_call(&failed(words)), words, "{words}");
+        }
         assert_eq!(
             words_instead_of_call(r#"{"error":{"code":"model_not_found"}}"#),
             ""

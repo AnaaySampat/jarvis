@@ -307,19 +307,27 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   Malformed provider JSON is never replaced with defaults.
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
-  reads can repeat. After an uncertain effect, a change that could repeat it is refused
-  (`tools.repeats_uncertain`: the same alarm time, timer, reminder time or person, a phone
-  or PC task, or anything after an uncertain phone or PC task); other steps of the request
-  still run. A step refused as part of the request (not offered, or after an uncertain
-  task) makes the reply say the rest didn't run.
+  reads can repeat, and so can a relative step that worked ("volume up twice", "skip two
+  songs": `tools.repeatable_step`, volume and track steps only). After an uncertain effect,
+  a change that could repeat it is refused (`tools.repeats_uncertain`: the same alarm time,
+  timer, reminder time or person, a phone or PC task whose goal names that kind of effect
+  or person, or anything after an uncertain phone or PC task); other steps of the request
+  still run ("set an alarm for 6 and turn on Bluetooth" runs the task). A step refused as
+  part of the request (not offered, a second phone task in a request that asked for more,
+  a call still wanted when the rounds ran out) makes the reply say the rest didn't run;
+  such a call is tracked by its own arguments (`turn/state.ts` `NotRun`), so a different
+  call to the same tool doesn't stand in for it.
   A turn saves its run several times, so a save re-serialises only that run (the others
   keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
   record checks while storage holds exactly what this process last checked or wrote. A new
   run is begun with its scope in one save. The Tasks sheet's journal listener runs once per
   burst of saves (`hooks/brain/shared.js` `coalesced`), not inside each one.
-- Budgets: three tool rounds, extended one at a time up to six only after new successful
-  steps (explicit budgets such as Research's ten stay exact), and 24 proposed calls per
-  turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
+- Budgets: three tool rounds, extended one at a time up to six while the request moves:
+  a new step succeeded, or a new step was tried after earlier ones worked (one failed step
+  doesn't cost the ones after it). An unconfirmed alarm or timer doesn't stop the growth;
+  an unconfirmed phone or PC task does (`tools.blocks_progress`), since nothing may run
+  after one. Up to three rounds spent only on `load_tools` don't count. Explicit budgets
+  such as Research's ten stay exact, and there are 24 proposed calls per turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
   touching phone, PC or TV stays sequential. STOP drains started reads and runs no change.
 - **STOP is per request.** Each chat turn carries its own `AbortSignal`
   (`ChatRequestContext.signal`, set in `useChatTurns`, fired by `useTaskStops.stopAllTasks`).
@@ -330,15 +338,25 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   one. The chat lets go of a stopped turn after at most 1.5 s (`settleOrStop`) and doesn't
   read its answer out.
 - Model-routed tool turns get an objective completion review (`completion.ts`) on top of
-  tool receipts: opening Clock is not evidence an alarm was saved. Result and review
-  contracts: [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
+  tool receipts: opening Clock is not evidence an alarm was saved. A turn with an
+  unverified receipt (every Clock intent) is reviewed too, so a step the model claimed but
+  never ran is named, and so is one unconfirmed step of a request that asked for more; the
+  verdict can't promote an unverified or blocked receipt, nor pass a request with a refused
+  step that never ran (`finish.ts` `capVerdict`). A blocked receipt skips the review. With no
+  verdict (a reviewer outage, prose) each step's receipt says where it stands ("Here's where
+  that stands") instead of "couldn't finish". Result and review contracts:
+  [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
   words name that action the same way round and ask for nothing else (`oneStep.ts`), the
   turn ends on the receipt: no second model round, no review. Anything vaguer ("turn it
   off"), mismatched (asked Do Not Disturb, the model switched the flashlight — live
-  2026-11-29) or with a second request joined on ("torch on and volume up") keeps the review.
+  2026-11-29), with a second request joined on ("torch on and volume up", "torch on with
+  dnd", "torch on dnd on": another subject anywhere, `policy::named_subjects`) or asked more
+  than once ("volume up twice") keeps the review. `policy::is_complex_task`, which also
+  keeps a picture request with another command off the image-only path, uses the same
+  subjects and counts.
 - A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
   chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
   under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView
@@ -354,7 +372,10 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   `done: false` whose words claim nothing either is kept: the refusal's text is written for
   the model ("Correct the call using…"), not the user.
 - A `phone_task` that acted and then failed, or one that already succeeded, refuses another
-  phone handoff in the same request, so a reworded goal can't repeat the side effect.
+  phone handoff in the same request, so a reworded goal can't repeat the side effect. The
+  tool's description and the system prompt say a request gets one phone task holding every
+  phone part in order, and `stay_in_app` only when nothing comes after it; a refused second
+  task is reported as not done.
 
 ### Uncertain native outcomes
 

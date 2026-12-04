@@ -12,9 +12,31 @@ describe("completion evaluations", () => {
     const accepted = agentResult({ ok: true, summary: "Alarm request sent; check Clock.", verification: {
       status: "unverified", method: "android_clock_intent_accepted", expected: { hour: 7, minute: 0 },
     } }, "Set an alarm for seven", "set_alarm");
-    expect((await reviewCompletion("Set an alarm for seven", [accepted], {} as BrainConfig, "Alarm saved!")).status)
-      .toBe("unverified");
-    expect(model).not.toHaveBeenCalled();
+    // The reviewer is asked (for the steps around it), but its "succeeded" can't promote it.
+    model.mockResolvedValue({
+      text: JSON.stringify({ status: "succeeded", completed: ["Alarm at seven"], remaining: [] }),
+      toolCalls: [],
+    });
+    expect(
+      await reviewCompletion("Set an alarm for seven", [accepted], {} as BrainConfig, "Alarm saved!"),
+    ).toMatchObject({ status: "unverified", remaining: [] });
+    // And it still names a step the model claimed but never ran (2026-12-04).
+    model.mockResolvedValue({
+      text: JSON.stringify({
+        status: "partial",
+        completed: ["Alarm at seven"],
+        remaining: ["Turn on Do Not Disturb"],
+      }),
+      toolCalls: [],
+    });
+    expect(
+      await reviewCompletion(
+        "Set an alarm for seven and turn on DND",
+        [accepted],
+        {} as BrainConfig,
+        "Alarm set and DND is on.",
+      ),
+    ).toMatchObject({ status: "partial", remaining: ["Turn on Do Not Disturb"] });
   });
   const opened = () =>
     agentResult({ ok: true, summary: "Opened Notepad" }, "Open Notepad", "open_application");

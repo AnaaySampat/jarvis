@@ -9,41 +9,80 @@ import { LOAD_TOOLS } from "../tools/registry";
 import type { Workflow } from "../workflow";
 import type { RouteEvent } from "../ask";
 import type { CompletionVerdict } from "../completion";
+import { isComplexTask } from "../modelPolicy";
 import { count } from "../toolMetrics";
 import { claimedWithoutActing, partialReply } from "../replyChecks";
 import type { TurnResult } from "../loop";
 import type { ScopedDeps } from "./setup";
+import type { NotRun } from "./state";
 
 /** Whether the turn's work gets a completion review: it wasn't settled by its own
- *  receipt, wasn't stopped, and ran something that succeeded and isn't pending. */
-export function needsReview(output: TurnResult, run: Workflow, scopedDeps: ScopedDeps): boolean {
+ *  receipt, wasn't stopped, and ran something that succeeded and isn't pending, or one
+ *  unconfirmed step of a request that asked for more ("set a timer and turn on DND" that
+ *  ran the timer and claimed both, 2026-12-04). */
+export function needsReview(
+  output: TurnResult,
+  run: Workflow,
+  scopedDeps: ScopedDeps,
+  ending: TurnEnding,
+): boolean {
+  const first = run.results[0];
   return (
     !output.settled &&
     !scopedDeps.shouldStopPhoneTask() &&
     run.state !== "suspended" &&
-    !!run.results.length &&
-    (run.results.length > 1 || run.results[0]!.ok) &&
+    !!first &&
+    (run.results.length > 1 ||
+      first.ok ||
+      (first.status === "unverified" &&
+        isComplexTask(run.objective) &&
+        !unfinished(output, ending))) &&
     !run.pending &&
     !output.toolResults.some((r) => r.error === "cancelled")
   );
 }
 
-/** The verdict's one remaining item when an action is unverified or blocked and no review
- *  model is asked: the reply then marks each such step itself. */
-export const EARLIER_UNVERIFIED = "An earlier action could not be verified";
+/** How the rounds ended, for the reply: refused steps, and whether the rounds ran out. */
+export interface TurnEnding {
+  notRun: NotRun;
+  ranOut: boolean;
+}
 
 /** Steps of the request that were refused and never ran later in the turn. */
-function neverRan(output: TurnResult, notRun: Set<string>): string[] {
-  return [...notRun].filter(
-    (name) => !output.toolResults.some((result) => result.call?.name === name),
+function neverRan(output: TurnResult, ending: TurnEnding): string[] {
+  return ending.notRun.neverRan(
+    output.toolResults.flatMap((result) => (result.call ? [result.call] : [])),
   );
 }
 
-/** Starts the review; true when an earlier action is unverified (then no model is asked). */
+/** Whether the request isn't done whatever the receipts say: a step never ran. */
+function unfinished(output: TurnResult, ending: TurnEnding): boolean {
+  return ending.ranOut || neverRan(output, ending).length > 0;
+}
+
+/** Starts the review; true when a step is blocked (then no model is asked: the receipt
+ *  already says it needs the user). An unverified step is still reviewed, for the steps
+ *  around it; the verdict can't promote it (completion.ts). */
 export function beginReview(run: Workflow, deps: DispatchDeps): boolean {
-  const uncertain = run.results.some((r) => r.status === "unverified" || r.status === "blocked");
-  if (run.metrics && deps.verifyCompletion && !uncertain) run.metrics.model_decisions++;
-  return uncertain;
+  const blocked = run.results.some((r) => r.status === "blocked");
+  if (run.metrics && deps.verifyCompletion && !blocked) run.metrics.model_decisions++;
+  return blocked;
+}
+
+/** Rule 3: no verdict promotes a step whose own receipt is unverified or blocked. The
+ *  reviewer is asked anyway, for the steps around it; a "succeeded" becomes "unverified"
+ *  with nothing left to do, and each step's receipt then says where it stands. Nor can it
+ *  pass a request with a step that was refused and never ran (a second phone task). */
+export function capVerdict(
+  verdict: CompletionVerdict,
+  run: Workflow,
+  output: TurnResult,
+  ending: TurnEnding,
+): CompletionVerdict {
+  if (verdict.status !== "succeeded") return verdict;
+  if (unfinished(output, ending)) return { ...verdict, status: "partial", remaining: [] };
+  const unconfirmed = run.results.some((r) => r.status === "unverified" || r.status === "blocked");
+  return unconfirmed ? { ...verdict, status: "unverified", remaining: [] } : verdict;
 }
 
 /** Counts the review model's requests, fallbacks and hedges against the workflow. */
@@ -63,7 +102,7 @@ export function applyVerdict(
   objective: string,
   verdict: CompletionVerdict,
   verificationStarted: number,
-  notRun: Set<string>,
+  ending: TurnEnding,
 ): void {
   count(run.metrics, "verifying_ms", Date.now() - verificationStarted);
   run.completion = verdict;
@@ -88,18 +127,16 @@ export function applyVerdict(
         objective,
       );
     const ownWords = readOnly && !!output.reply.trim();
-    // No review ran: every step's own receipt says what's unconfirmed.
-    const marked =
-      !ownWords && verdict.remaining.length === 1 && verdict.remaining[0] === EARLIER_UNVERIFIED;
+    // Nothing named as left to do (an unconfirmed step, or no verdict at all): each step's
+    // own receipt says where it stands, and the request counts as unfinished only if a step
+    // never ran. A review that couldn't answer used to turn three steps that all worked into
+    // "I couldn't finish all of that … Still unconfirmed: <the whole request>" (2026-12-04).
+    const nothingLeft = !verdict.remaining.length;
     output.reply =
       (ownWords
         ? output.reply
-        : partialReply(output.toolResults, !marked || neverRan(output, notRun).length > 0)) +
-      (marked
-        ? ""
-        : verdict.remaining.length
-          ? ` Still unconfirmed: ${verdict.remaining.join("; ")}`
-          : " Completion could not be verified.");
+        : partialReply(output.toolResults, !nothingLeft || unfinished(output, ending))) +
+      (nothingLeft ? "" : ` Still unconfirmed: ${verdict.remaining.join("; ")}`);
   }
 }
 
@@ -110,7 +147,7 @@ export function settleTurn(
   run: Workflow,
   objective: string,
   scopedDeps: ScopedDeps,
-  notRun: Set<string>,
+  ending: TurnEnding,
 ): void {
   if (output.calledTools.length && !run.results.length) {
     run.state = "suspended";
@@ -131,8 +168,7 @@ export function settleTurn(
   // WhatsApp, which can't send messages, answered with the alarm alone (2026-12-04).
   if (!run.completion && single && !single.ok)
     output.reply =
-      single.summary +
-      (neverRan(output, notRun).length ? " The rest of that request didn't run." : "");
+      single.summary + (unfinished(output, ending) ? " The rest of that request didn't run." : "");
   output.status =
     run.completion?.status ??
     (single && (run.state === "succeeded" || !single.ok)

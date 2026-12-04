@@ -32,11 +32,12 @@ import { answerFromResults, extendBudget, settledByReceipt } from "./turn/roundE
 import {
   applyVerdict,
   beginReview,
-  EARLIER_UNVERIFIED,
+  capVerdict,
   needsReview,
   reviewObserver,
   settleTurn,
 } from "./turn/finish";
+import { NOT_REVIEWED } from "./completion";
 
 // The reply checks moved to replyChecks.ts (their logic is Rust); importers keep this path.
 export {
@@ -104,25 +105,21 @@ export async function runTurn(
       resultActivities,
     );
     const output = await runTurnSteps(turn);
-    if (needsReview(output, run, scopedDeps)) {
-      const uncertain = beginReview(run, deps);
+    if (needsReview(output, run, scopedDeps, turn)) {
+      const blocked = beginReview(run, deps);
       const verificationStarted = Date.now();
-      const verdict = uncertain
-        ? {
-            status: "unverified" as const,
-            completed: [],
-            remaining: [EARLIER_UNVERIFIED],
-          }
-        : deps.verifyCompletion
+      // Blocked, or no reviewer: each step's own receipt says where it stands.
+      const verdict = capVerdict(
+        !blocked && deps.verifyCompletion
           ? await deps.verifyCompletion(objective, run.results, output.reply, reviewObserver(run))
-          : {
-              status: "unverified" as const,
-              completed: [],
-              remaining: ["Objective completion review is unavailable"],
-            };
-      applyVerdict(output, run, objective, verdict, verificationStarted, turn.notRun);
+          : NOT_REVIEWED,
+        run,
+        output,
+        turn,
+      );
+      applyVerdict(output, run, objective, verdict, verificationStarted, turn);
     }
-    settleTurn(output, run, objective, scopedDeps, turn.notRun);
+    settleTurn(output, run, objective, scopedDeps, turn);
     return output;
   } catch (error) {
     run.reason = "Execution interrupted. Inspect completed and pending work before retrying.";

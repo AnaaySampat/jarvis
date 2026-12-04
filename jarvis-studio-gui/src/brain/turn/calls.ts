@@ -14,12 +14,13 @@ import {
   turnPalette,
 } from "../tools/registry";
 import { validateToolCall } from "../tools/validation";
-import { hasSideEffect, repeatsUncertain } from "../tools/operations";
+import { hasSideEffect, repeatableStep, repeatsUncertain } from "../tools/operations";
 import type { LLMReply } from "../providers";
 import { modelToolResult } from "../results";
 import { count } from "../toolMetrics";
 import { TOOL_CALL_LIMIT } from "../orchestration";
 import { partialReply } from "../replyChecks";
+import { isComplexTask } from "../modelPolicy";
 import { finishToolActivity } from "../toolActivity";
 import type { TurnResult } from "../loop";
 import { announce, executeCall } from "./execute";
@@ -49,8 +50,8 @@ const PHONE_RETRY_REFUSED: ToolResult = {
   summary:
     "Not run. The phone task before this one already acted on the phone and then failed, so " +
     "another one now (even reworded) could repeat what it did — another photo, another message. " +
-    "Tell the user what that task did and that it couldn't be confirmed, and ask them to check " +
-    "the phone before you try again.",
+    "Tell the user what that task did and that it couldn't be confirmed, that this part was NOT " +
+    "done, and ask them to check the phone before you try again.",
 };
 
 /** Tools that can do anything on a device: one after an unconfirmed effect is a retry. */
@@ -61,7 +62,8 @@ const EARLY_REPLY =
   "reply on its own once they are in.";
 
 /** Start a round of tool calls: the model's calls go into the conversation. `free` is a
- *  round spent only on load_tools (and reply), which doesn't count against the cap, once. */
+ *  round spent only on load_tools (and reply), which doesn't count against the cap (up to
+ *  `FREE_LOAD_ROUNDS` times a turn). */
 export function startToolRound(
   turn: TurnState,
   reply: LLMReply,
@@ -69,10 +71,10 @@ export function startToolRound(
   turn.convo.push({ role: "assistant", content: reply.text, toolCalls: reply.toolCalls });
   let free = false;
   if (
-    turn.freeLoadRound &&
+    turn.freeLoadRounds > 0 &&
     reply.toolCalls.every((c) => c.name === LOAD_TOOLS || c.name === REPLY)
   ) {
-    turn.freeLoadRound = false;
+    turn.freeLoadRounds--;
     free = true;
   }
   return { round: newRound(turn, reply), free };
@@ -147,12 +149,12 @@ function screenCall(
     count(run.metrics, "scope_rejections");
     result = NOT_OFFERED;
     turn.lastRefusal = result;
-    turn.notRun.add(call.name);
+    turn.notRun.addTool(call.name);
   } else if (invalid) {
     count(run.metrics, "invalid_calls");
     result = invalid;
     turn.lastRefusal = result;
-    if (call.name !== LOAD_TOOLS) turn.notRun.add(call.name);
+    if (call.name !== LOAD_TOOLS) turn.notRun.addTool(call.name);
   } else if (call.name === LOAD_TOOLS && fullTools) {
     // Not an action: nothing is dispatched and it isn't one of toolResults.
     const groups = requestedGroups(call.args);
@@ -166,19 +168,24 @@ function screenCall(
   } else if (isPhoneTask && turn.completedPhoneTask) {
     // phone_task owns the whole phone goal. A reworded handoff must not
     // drive the phone again after its verified success (IMEI lookup, 2026-11-08).
+    // When the request had another phone part, that part didn't run, and the reply says
+    // so: "Bluetooth" after a Wi-Fi task was reported unconfirmed, or as done (2026-12-04).
     count(run.metrics, "duplicates_prevented");
     result = {
       ok: false,
       error: "phone_task_already_completed",
       summary:
-        "Not run. The whole phone task already completed in this request. " +
-        "Use its saved answer and findings; do not reopen apps or repeat it with another goal. " +
-        `Existing result: ${turn.completedPhoneTask.summary}`,
+        "Not run: one phone task per request, and one already completed. If this goal repeats " +
+        "it, use its saved answer and findings; do not reopen apps. If it is another part of " +
+        "the request, that part was NOT done: tell the user it didn't run and that they can " +
+        `ask for it on its own. Existing result: ${turn.completedPhoneTask.summary}`,
     };
     turn.lastRefusal = result;
+    if (isComplexTask(turn.userText)) turn.notRun.addCall(call.name, call.args);
   } else if (isPhoneTask && turn.phoneActedAndFailed) {
     result = PHONE_RETRY_REFUSED; // nothing ran, so it isn't one of toolResults
     turn.lastRefusal = result;
+    if (isComplexTask(turn.userText)) turn.notRun.addCall(call.name, call.args);
   } else if (!turn.observedForContinuation && hasSideEffect(toSpec(call.name, call.args))) {
     result = {
       ok: false,
@@ -186,7 +193,7 @@ function screenCall(
       summary: "Not run. Inspect current state with a read-only tool before continuing saved work.",
     };
     turn.lastRefusal = result;
-    turn.notRun.add(call.name);
+    turn.notRun.addTool(call.name);
   } else if (turn.uncertainEffect && repeatsUnconfirmed(turn, call)) {
     result = {
       ok: false,
@@ -197,7 +204,7 @@ function screenCall(
     turn.lastRefusal = result;
     // Refused because a phone or PC task's outcome is unknown, not as a retry of its own.
     if (!GENERAL.has(call.name) && !unverifiedOperations(run).some((op) => op.tool === call.name))
-      turn.notRun.add(call.name);
+      turn.notRun.addTool(call.name);
   } else return undefined;
   return result;
 }
@@ -244,7 +251,10 @@ function recordCall(
 
   const sig = callSig(call.name, call.args);
   const resultSig = `${result.ok}:${result.summary}`;
-  if (stuckOnRepeat(turn.callHistory, sig, resultSig)) {
+  // "Skip three songs" is the same call with the same "sent" receipt three times over, on
+  // purpose: a relative step that worked isn't a loop. The budgets still bound it.
+  const repeatable = didDispatch && result.ok && repeatableStep(toSpec(call.name, call.args));
+  if (!repeatable && stuckOnRepeat(turn.callHistory, sig, resultSig)) {
     // Identical call, identical result, back to back — another round won't
     // change the outcome. Degrade gracefully instead of burning the budget.
     return {

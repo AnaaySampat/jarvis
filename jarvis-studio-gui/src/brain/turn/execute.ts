@@ -4,10 +4,15 @@
  * any side effect, and the receipt recorded before anything else consumes it.
  */
 
-import type { ToolResult } from "../types";
+import type { ActionSpec, ToolResult } from "../types";
 import { toSpec } from "../tools/registry";
 import { validateToolCall } from "../tools/validation";
-import { hasSideEffect, operationKey, setsAbsoluteState } from "../tools/operations";
+import {
+  hasSideEffect,
+  operationKey,
+  repeatableStep,
+  setsAbsoluteState,
+} from "../tools/operations";
 import { dispatch } from "../tools/dispatch";
 import { agentResult } from "../results";
 import type { Workflow } from "../workflow";
@@ -57,13 +62,7 @@ export async function executeCall(
     run.state = "suspended";
     return { end: { reply: "Stopped.", toolResults, calledTools } };
   }
-  const previous =
-    key &&
-    (setsAbsoluteState(spec)
-      ? run.operations?.at(-1)?.key === key
-        ? run.operations.at(-1)
-        : undefined
-      : run.operations?.find((op) => op.key === key));
+  const previous = key && earlierOperation(run, spec, key);
   if (previous) {
     count(run.metrics, "duplicates_prevented");
     const original = run.results.find((r) => r.result_id === previous.resultId);
@@ -141,6 +140,7 @@ export async function executeCall(
     result.call = { name: call.name, args: call.args ?? {} };
     toolResults.push(result);
   }
+  round.attempted.push(callSig(call.name, call.args));
   if (result.ok) round.successful.push(callSig(call.name, call.args));
   if (result.ok && !hasSideEffect(spec)) turn.observedForContinuation = true;
   if (result.nativeOutcomeId) {
@@ -169,6 +169,22 @@ export async function executeCall(
   if (result.error === "cancelled")
     return { end: { reply: result.summary, toolResults, calledTools } };
   return { result, dispatched: true };
+}
+
+/** The effect this call would repeat, if it may not run again: an absolute state only right
+ *  after itself; a relative step ("volume up", "next track") only while the last one's
+ *  outcome isn't known to be good ("volume up twice" ran once, 2026-12-04); anything else
+ *  once per request. */
+function earlierOperation(run: Workflow, spec: ActionSpec, key: string): Operation | undefined {
+  const operations = run.operations ?? [];
+  if (setsAbsoluteState(spec))
+    return operations.at(-1)?.key === key ? operations.at(-1) : undefined;
+  if (repeatableStep(spec)) {
+    const last = [...operations].reverse().find((op) => op.key === key);
+    const worked = run.results.find((r) => r.result_id === last?.resultId)?.ok === true;
+    return last && !worked ? last : undefined;
+  }
+  return operations.find((op) => op.key === key);
 }
 
 /** Start this call and the contiguous, validated, distinct independent reads after it

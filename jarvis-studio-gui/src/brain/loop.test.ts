@@ -58,6 +58,7 @@ import type { DispatchDeps } from "./tools/dispatch";
 import { toolPalette, turnPalette } from "./tools/registry";
 import type { ChatMessage, ToolResult } from "./types";
 import { WorkflowJournal } from "./workflow";
+import { NOT_REVIEWED } from "./completion";
 
 const full = toolPalette(
   { tier: "gemini", model: "m", keys: { gemini: ["k"] } },
@@ -673,7 +674,9 @@ describe("runTurn — a successful whole phone task is not handed off again", ()
     const out = await ask("Check my phone's IMEI number");
     expect(dispatched).toEqual(["phone_task"]);
     expect(out.toolResults).toHaveLength(1);
-    expect(seen[2]!.at(-1)).toContain("Not run. The whole phone task already completed");
+    expect(seen[2]!.at(-1)).toContain(
+      "Not run: one phone task per request, and one already completed",
+    );
     expect(seen[2]!.at(-1)).toContain(
       "Existing result: IMEI 1: 111111111111111; IMEI 2: 222222222222222.",
     );
@@ -1337,34 +1340,66 @@ describe("runTurn — out of tool rounds", () => {
     expect(dispatched).toHaveLength(3); // the fourth call was never run
   });
 
-  it("says what didn't run when a chain runs out of rounds after an unconfirmed step", async () => {
-    const step = (id: string, name: string, args: Record<string, unknown>) => ({
-      text: "",
-      toolCalls: [{ id, name, args }],
-    });
+  const step = (id: string, name: string, args: Record<string, unknown>) => ({
+    text: "",
+    toolCalls: [{ id, name, args }],
+  });
+  const timerSent: ToolResult = {
+    ok: true,
+    summary: "Sent the 5 minute timer request to your Clock app.",
+    verification: { status: "unverified", method: "android_clock_intent_accepted" },
+  };
+
+  it("keeps going after an unconfirmed step while the chain progresses", async () => {
+    // The timer used to stop the budget growing, so "play lofi" never ran (2026-12-04).
     results.push(
       { ok: true, summary: "Do Not Disturb on." },
       { ok: true, summary: "Flashlight on." },
       { ok: true, summary: "Volume at 30%." },
-      {
-        ok: true,
-        summary: "Sent the 5 minute timer request to your Clock app.",
-        verification: { status: "unverified", method: "android_clock_intent_accepted" },
-      },
+      timerSent,
+      { ok: true, summary: "Playing lofi." },
     );
     replies.push(
       step("a", "device_control", { action: "dnd_on" }),
       step("b", "device_control", { action: "flashlight_on" }),
       step("c", "set_volume", { level: 30 }),
       step("d", "set_timer", { seconds: 300 }),
-      // Out of rounds: the music is still to do.
       step("e", "play_media", { query: "lofi" }),
+      { text: "All done.", toolCalls: [] },
     );
     const out = await ask("dnd on, torch on, volume to 30, a 5 minute timer and play lofi");
-    expect(dispatched).toEqual(["device", "device", "set_volume", "clock"]);
+    expect(dispatched).toEqual(["device", "device", "set_volume", "clock", "play_media"]);
     expect(out.reply).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: Do Not Disturb on. — Flashlight on. — Volume at 30%. — (unconfirmed) Sent the 5 minute timer request to your Clock app.",
+      "Here's where that stands, sir: Do Not Disturb on. — Flashlight on. — Volume at 30%. — (unconfirmed) Sent the 5 minute timer request to your Clock app. — Playing lofi.",
     );
+    expect(out.status).toBe("unverified");
+  });
+
+  it("says what didn't run when a chain runs out of rounds", async () => {
+    results.push(
+      { ok: true, summary: "Do Not Disturb on." },
+      { ok: true, summary: "Flashlight on." },
+      { ok: true, summary: "Volume at 30%." },
+      timerSent,
+      { ok: true, summary: "Playing lofi." },
+      { ok: true, summary: "Brightness 40%." },
+    );
+    replies.push(
+      step("a", "device_control", { action: "dnd_on" }),
+      step("b", "device_control", { action: "flashlight_on" }),
+      step("c", "set_volume", { level: 30 }),
+      step("d", "set_timer", { seconds: 300 }),
+      step("e", "play_media", { query: "lofi" }),
+      step("f", "device_control", { action: "brightness", value: 40 }),
+      // Six rounds is the most a turn gets: the lock is still to do.
+      step("g", "device_control", { action: "lock_screen" }),
+    );
+    const out = await ask(
+      "dnd on, torch on, volume to 30, a 5 minute timer, play lofi, brightness 40 and lock the phone",
+    );
+    expect(dispatched).toHaveLength(6);
+    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. Here's what I did get: /);
+    expect(out.reply).toContain("Brightness 40%.");
   });
 });
 
@@ -1549,5 +1584,179 @@ describe("STOP during a model call", () => {
     };
     await expect(ask("What's the time?")).rejects.toThrow("provider down");
     onReply = undefined;
+  });
+});
+
+describe("runTurn — several commands in one request", () => {
+  const step = (id: string, name: string, args: Record<string, unknown>) => ({
+    text: "",
+    toolCalls: [{ id, name, args }],
+  });
+  const alarmSent: ToolResult = {
+    ok: true,
+    summary: "Sent the 06:00 alarm request to your Clock app.",
+    verification: { status: "unverified", method: "android_clock_intent_accepted" },
+  };
+  const done = { text: "All done, sir.", toolCalls: [] };
+
+  it("runs a relative step as often as it was asked", async () => {
+    // "Already completed once", then "caught myself repeating" (2026-12-04).
+    results.push(
+      { ok: true, summary: "Sent 'next track' to the media player." },
+      { ok: true, summary: "Sent 'next track' to the media player." },
+      { ok: true, summary: "Sent 'next track' to the media player." },
+    );
+    replies.push(
+      step("a", "device_control", { action: "media_next" }),
+      step("b", "device_control", { action: "media_next" }),
+      step("c", "device_control", { action: "media_next" }),
+      done,
+    );
+    const out = await ask("skip three songs");
+    expect(dispatched).toEqual(["device", "device", "device"]);
+    expect(out.reply).not.toContain("repeating");
+  });
+
+  it("still won't repeat a relative step whose outcome is unknown", async () => {
+    results.push({ ok: false, summary: "Native response lost.", error: "plugin_error" });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          { id: "a", name: "device_control", args: { action: "volume_up" } },
+          { id: "b", name: "device_control", args: { action: "volume_up" } },
+        ],
+      },
+      done,
+    );
+    await ask("volume up twice");
+    expect(dispatched).toEqual(["device"]);
+  });
+
+  it("runs a phone task after an unconfirmed alarm when it's another step", async () => {
+    // Bluetooth was refused as a possible repeat of the alarm (2026-12-04).
+    results.push(alarmSent, {
+      ok: true,
+      summary: "Bluetooth is on.",
+      data: { verificationReceipt: `aura.verify.v1:model:${"b".repeat(64)}` },
+    });
+    replies.push(
+      step("a", "set_alarm", { hour: 6, minute: 0 }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth" }),
+      done,
+    );
+    const out = await ask("set an alarm for 6am and turn on bluetooth");
+    expect(dispatched).toEqual(["clock", "phone_task"]);
+    expect(out.reply).toBe(
+      "Here's where that stands, sir: (unconfirmed) Sent the 06:00 alarm request to your Clock app. — Bluetooth is on.",
+    );
+  });
+
+  it("says a second phone task in a chain didn't run", async () => {
+    results.push({
+      ok: true,
+      summary: "Wi-Fi is on.",
+      data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` },
+    });
+    replies.push(
+      step("a", "phone_task", { goal: "Turn on Wi-Fi" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth" }),
+      { text: "Wi-Fi and Bluetooth are on.", toolCalls: [] },
+    );
+    const out = await ask("turn on wifi and bluetooth");
+    expect(dispatched).toEqual(["phone_task"]);
+    expect(out.reply).toBe(
+      "I couldn't finish all of that, sir. Here's what I did get: Wi-Fi is on.",
+    );
+    expect(out.status).not.toBe("succeeded");
+  });
+
+  it("reviews one unconfirmed step when the request asked for more", async () => {
+    // The timer ran, the reply claimed DND too, and nothing said DND never ran (2026-12-04).
+    results.push({ ...alarmSent, summary: "Sent the 10 minute timer request to your Clock app." });
+    replies.push(step("a", "set_timer", { seconds: 600 }), {
+      text: "Timer set and Do Not Disturb is on.",
+      toolCalls: [],
+    });
+    const verifyCompletion = vi.fn(async () => ({
+      status: "partial" as const,
+      completed: ["10 minute timer"],
+      remaining: ["Turn on Do Not Disturb"],
+    }));
+    const out = await runTurn(
+      [{ role: "user", content: "set a timer for 10 minutes and turn on do not disturb" }],
+      full,
+      { ...deps, verifyCompletion },
+    );
+    expect(verifyCompletion).toHaveBeenCalledOnce();
+    expect(out.reply).toBe(
+      "I couldn't finish all of that, sir. Here's what I did get: (unconfirmed) Sent the 10 minute timer request to your Clock app. Still unconfirmed: Turn on Do Not Disturb",
+    );
+  });
+
+  it("says where things stand when the review can't answer", async () => {
+    // A reviewer outage turned three steps that all worked into "couldn't finish" (2026-12-04).
+    results.push(
+      { ok: true, summary: "Do Not Disturb on." },
+      { ok: true, summary: "Flashlight on." },
+    );
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          { id: "a", name: "device_control", args: { action: "dnd_on" } },
+          { id: "b", name: "device_control", args: { action: "flashlight_on" } },
+        ],
+      },
+      done,
+    );
+    const out = await runTurn([{ role: "user", content: "turn on dnd and the torch" }], full, {
+      ...deps,
+      verifyCompletion: async () => NOT_REVIEWED,
+    });
+    expect(out.reply).toBe("Here's where that stands, sir: Do Not Disturb on. — Flashlight on.");
+    expect(out.status).toBe("unverified");
+  });
+
+  it("doesn't let one failed step cost the steps after it", async () => {
+    results.push(
+      { ok: true, summary: "Flashlight on." },
+      { ok: true, summary: "Volume at 30%." },
+      { ok: false, summary: "Android refused Do Not Disturb.", error: "denied" },
+      { ok: true, summary: "Playing lofi." },
+    );
+    replies.push(
+      step("a", "device_control", { action: "flashlight_on" }),
+      step("b", "set_volume", { level: 30 }),
+      step("c", "device_control", { action: "dnd_on" }),
+      step("d", "play_media", { query: "lofi" }),
+      done,
+    );
+    await ask("torch on, volume to 30, dnd on and play lofi");
+    expect(dispatched).toEqual(["device", "set_volume", "device", "play_media"]);
+  });
+
+  it("doesn't count more than one round spent loading tools", async () => {
+    results.push(
+      { ok: true, summary: "Do Not Disturb on." },
+      { ok: true, summary: "Top stories: …" },
+      { ok: true, summary: "Timer cancelled." },
+    );
+    replies.push(
+      step("a", "device_control", { action: "dnd_on" }),
+      step("l1", "load_tools", { groups: "system" }),
+      step("b", "get_news", {}),
+      step("l2", "load_tools", { groups: "planner" }),
+      step("c", "manage_clock", { action: "dismiss_timer" }),
+      done,
+    );
+    await runTurn(
+      [{ role: "user", content: "turn on dnd, read me the top stories and kill the timer" }],
+      turnPalette(full, new Set()),
+      deps,
+      undefined,
+      full,
+    );
+    expect(dispatched).toHaveLength(3);
   });
 });

@@ -24,6 +24,18 @@ export function repeatsUncertain(uncertain: (ActionSpec | null)[], next: ActionS
   return coreCall("tools.repeats_uncertain", uncertain, next);
 }
 
+/** Does an unconfirmed effect leave the rest of the request unknowable (a phone or PC task,
+ *  or one this request can't describe)? Only then does the round budget stop growing. */
+export function blocksProgress(uncertain: (ActionSpec | null)[]): boolean {
+  return coreCall("tools.blocks_progress", uncertain);
+}
+
+/** A relative step ("volume up", "next track") whose repeat is another step once the
+ *  earlier one worked. */
+export function repeatableStep(spec: ActionSpec): boolean {
+  return coreCall("tools.repeatable_step", String(spec.type), String(spec.do));
+}
+
 export function canonical(value: unknown): unknown {
   if (typeof value === "string") return value.normalize("NFC").trim();
   if (Array.isArray(value)) return value.map(canonical);

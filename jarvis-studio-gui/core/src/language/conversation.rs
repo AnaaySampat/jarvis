@@ -99,9 +99,10 @@ fn clip_args(args: &Args) -> Args {
         .collect()
 }
 
-/// The calls behind an answer, to save with it: the last `keep` (three for a model
-/// turn; every step of a direct chain, whose reply quotes each one's result), each
-/// result clipped. `None` when no result came from a call.
+/// The calls behind an answer, to save with it: the last `keep` (a chat turn and a direct
+/// chain keep six, every step of the longest chain, whose reply quotes each one's result;
+/// three lost the first steps of a five-step chain from the next turn's history,
+/// 2026-12-04), each result clipped. `None` when no result came from a call.
 pub fn trace_of(results: &[TracedResult], keep: usize) -> Option<Vec<ToolTrace>> {
     let called: Vec<(&TracedResult, &TracedCall)> = results
         .iter()

@@ -267,11 +267,13 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
             )
         })
         .collect();
+    // Every step worked or is merely unconfirmed, and none is missing: that's where things
+    // stand, not a failure. With no review verdict to go on, three steps that all worked
+    // read "I couldn't finish all of that" (2026-12-04).
     let settled = !unfinished
         && results
             .iter()
-            .all(|r| r.ok == Some(true) || r.unconfirmed())
-        && results.iter().any(Outcome::unconfirmed);
+            .all(|r| r.ok == Some(true) || r.unconfirmed());
     if quoted.is_empty() {
         "I worked on that but couldn't fully finish it.".to_owned()
     } else if settled {
