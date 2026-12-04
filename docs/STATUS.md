@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **3.0.0** (Android build 3000001, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.1.0** (Android build 3010001, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08). History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -10,9 +10,10 @@ code 2026-11-28 (last code commit 2026-11-08). History is in git.
 
 Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Sony KD-55X8500D (Android TV 8.0).
 
-**The published APK is behind the source.** GitHub release v2.5.6-RC3 carries `JARVIS-v2.5.6-rc.3-arm64.apk` (SHA-256
-`2187a20bc480085ccedeadbf2306813bfc6cbd8d3b9e0450aacaa5b5d3afce03`). It was built before the 2026-11-08 fixes for
-conversation context and for repeated phone tasks / the vanishing STOP.
+**Published: v3.1.0 (2026-12-04)**, built and signed by the release workflow from its tag. The v3.0.0 GitHub release
+is no longer up, so 2.5.6-RC3 installs update straight to 3.1.0. 3.1.0 was tagged at the developer's call with nothing
+added since 3.0.0 run on a device (chained commands, direct commands from words, learned phrasings, the editor, the
+wake word stopping on swipe, reminder days, emergency numbers): those checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 **Device check before 3.0.0, 2026-12-02:** the developer tested the features on the test phone with the release
 dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) and went ahead with the release. No

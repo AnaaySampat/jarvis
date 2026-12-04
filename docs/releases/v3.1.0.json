@@ -1,0 +1,27 @@
+{
+  "versionName": "3.1.0",
+  "title": "A brand-new look, way faster answers and a bunch of new tricks",
+  "features": [
+    { "id": "faster-answers", "title": "Way faster answers", "description": "In our testing, most replies went from about 7 seconds to about 3." },
+    { "id": "new-look", "title": "A whole new look", "description": "New home screen, new chat and a 3D background. One bar at the bottom for typing or talking." },
+    { "id": "chained-commands", "title": "Say a bunch of stuff at once", "description": "\"Turn on the torch, set an alarm for 7 and turn on do not disturb.\" JARVIS does every part and tells you how each one went." },
+    { "id": "plain-words", "title": "Just talk normally", "description": "\"Could you put the flashlight on please\" or \"volume to forty percent\" works instantly, no AI needed." },
+    { "id": "learned-phrasings", "title": "It learns how you talk", "description": "Say the same simple thing twice and after that it just does it, without asking the AI. They're listed under Memory ▸ Learned phrasings." },
+    { "id": "artifacts", "title": "It makes stuff for you", "description": "Ask for a web page, a game, notes, an essay or some code. Docs can be saved as a PDF." },
+    { "id": "artifact-editor", "title": "And you can edit it", "description": "Tap Edit to fix things yourself, or tell JARVIS what to change and it changes just that bit. Old versions stick around." },
+    { "id": "assistant-sheet", "title": "JARVIS over any app", "description": "Set it as your phone's assistant and pull it up on top of whatever you're doing." },
+    { "id": "attachments", "title": "Send it files", "description": "Attach a PDF or a text file and ask about it." },
+    { "id": "stop-that-stops", "title": "STOP actually stops", "description": "Hit STOP and whatever it was doing gets cancelled." },
+    { "id": "contact-matching", "title": "Finds the right contact", "description": "Nicknames, typos, emoji, whatever. It asks \"Did you mean…?\" if it's not sure." },
+    { "id": "no-key-basics", "title": "Weather without an AI key", "description": "Weather and reading your notifications work even before you add an AI key." }
+  ],
+  "fixes": [
+    { "id": "reminder-days", "title": "Reminders ring on the right day", "description": "\"Tomorrow at 9\", \"on Friday\" and \"half past 7\" all land where they should." },
+    { "id": "emergency-numbers", "title": "Emergency numbers", "description": "\"Call 112\" opens your dialer with the number ready. Android makes you tap Call yourself." },
+    { "id": "wake-when-closed", "title": "Swipe away means off", "description": "Swipe JARVIS away and \"Hey Jarvis\" actually stops listening." },
+    { "id": "long-voice", "title": "Pauses don't cut you off", "description": "Long voice requests don't get cut off when you pause for a sec." },
+    { "id": "model-failover", "title": "Busy models get skipped", "description": "If one AI model is busy or out of quota, the next one jumps in right away." },
+    { "id": "honest-done", "title": "Fewer fake \"done\"s", "description": "JARVIS catches itself more often before saying \"done\" for something that didn't happen." },
+    { "id": "crashes-and-back", "title": "Fewer crashes", "description": "Back doesn't close the app anymore, and no more getting stuck on \"Working on it\"." }
+  ]
+}

@@ -5,13 +5,13 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, build you pages and documents, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pull it up over whatever app you're in. Your call.
 
-**New in 3.0:** faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching.
+**New in 3.1:** say several things in one go, everyday wording runs instantly, JARVIS learns how you phrase things, and you (or JARVIS) can edit the pages and documents it makes. Plus everything from 3.0: faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching.
 
 There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
 · [Get started](#get-started)
-· [What's new in 3.0](https://github.com/AnaaySampat/jarvis/releases/tag/v3.0.0)
+· [What's new in 3.1](https://github.com/AnaaySampat/jarvis/releases/tag/v3.1.0)
 · [Windows companion](https://github.com/AnaaySampat/jarvis-windows)
 
 <p align="center"><img src="screenshot-home.png" width="340" alt="JARVIS for Android - home screen" /></p>
@@ -22,7 +22,7 @@ There's an ecosystem foundation preview that adds Health and private diagnostics
 
 Tell JARVIS to open an app, play a song, snap a photo or change a setting. It looks at your screen, works through the task one step at a time, and double-checks that it actually worked. It runs natively on Android, so it keeps going even when another app is in front. And if it starts doing something weird, there's a floating **STOP** button you can smash from anywhere. STOP cancels the request in flight, phone tasks included, and a stopped answer isn't read out.
 
-The everyday stuff (flashlight, volume, brightness, timers, opening an app) skips all that and runs instantly, even before you've added an AI key. Messages and calls find the right contact even with a nickname like "Mom", accents or emoji, the words in a different order or a typo or two, and JARVIS asks "Did you mean …?" when it isn't sure. You always get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
+The everyday stuff (flashlight, volume, brightness, timers, opening an app) skips all that and runs instantly, even before you've added an AI key. Say several in one go ("torch on and set an alarm for 7") and it runs each step and tells you how each went. Say something your own way twice and it learns it, so next time it skips the AI (**Memory ▸ Learned phrasings**). Messages and calls find the right contact even with a nickname like "Mom", accents or emoji, the words in a different order or a typo or two, and JARVIS asks "Did you mean …?" when it isn't sure. You always get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
 
 ### A home that gets out of the way
 
@@ -34,7 +34,7 @@ Replies come as cards with a thinking indicator while JARVIS works. Code blocks 
 
 ### Pages, documents and code
 
-Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Ask for changes and it edits the same one, keeping earlier versions you can step back through and restore. **☰ ▸ Artifacts** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
+Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Tap **Edit** to change the text yourself, or ask JARVIS to change one line and it edits just that bit. Bigger changes rewrite the same one, keeping earlier versions you can step back through and restore. **☰ ▸ Artifacts** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
 
 ### Specialist agents (research runs right on your phone)
 
@@ -108,7 +108,7 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 
 ## Get started
 
-**Android 7.0+ · 64-bit ARM · Current release: v3.0.0**
+**Android 7.0+ · 64-bit ARM · Current release: v3.1.0**
 
 1. **[Grab the latest APK](https://github.com/AnaaySampat/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.
