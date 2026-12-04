@@ -10,6 +10,7 @@ JARVIS is a voice assistant for Android that can open your apps, handle stuff on
 There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
+· [Website](https://anaaysampat.github.io/jarvis/)
 · [Get started](#get-started)
 · [What's new in 3.1](https://github.com/AnaaySampat/jarvis/releases/tag/v3.1.0)
 · [Windows companion](https://github.com/AnaaySampat/jarvis-windows)

@@ -1,0 +1,581 @@
+:root {
+  --void: #04070b;
+  --line: rgba(150, 230, 245, 0.14);
+  --text: #e4f4f8;
+  --soft: #bfd0d8;
+  --steel: #8d9cad;
+  --arc: #00e5ff;
+  --ice: #c9f7ff;
+  --stop: #ff4757;
+  --gutter: clamp(1.25rem, 6vw, 6rem);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--void);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: "Saira", system-ui, sans-serif;
+  font-stretch: 100%;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--text);
+  background: transparent;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+h1 {
+  font-stretch: 125%;
+  font-weight: 700;
+  font-size: clamp(3.5rem, 8.4vw, 8.25rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  color: #f2fcff;
+}
+
+h2 {
+  font-stretch: 118%;
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 1.5rem;
+}
+
+h3 {
+  font-stretch: 112%;
+  font-size: 1.3125rem;
+  line-height: 1.25;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin: 0 0 1rem;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--ice);
+  text-decoration-color: rgba(0, 229, 255, 0.5);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-color: var(--ice);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--ice);
+  color: var(--void);
+  border-radius: 999px;
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* ---------- the 3D stage ---------- */
+
+.stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh; /* doesn't resize as a phone's URL bar slides away */
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 60% at 72% 45%, #08202a 0%, transparent 70%);
+}
+
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.no-gl .stage {
+  background:
+    radial-gradient(circle at 72% 45%, rgba(0, 229, 255, 0.28) 0, rgba(0, 229, 255, 0.06) 14rem, transparent 22rem),
+    radial-gradient(ellipse 70% 60% at 72% 45%, #08202a 0%, transparent 70%);
+}
+
+.top,
+main,
+.foot {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- header ---------- */
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem var(--gutter);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  text-decoration: none;
+  font-stretch: 125%;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  font-size: 0.9375rem;
+}
+
+.top nav a {
+  color: var(--steel);
+  text-decoration: none;
+}
+
+.top nav a:hover {
+  color: var(--text);
+}
+
+/* ---------- full-height sections beside the 3D object ---------- */
+
+.hero,
+.chapter,
+.say {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding: 7rem var(--gutter);
+}
+
+.copy {
+  max-width: 34rem;
+}
+
+.hero .copy {
+  max-width: 42rem;
+}
+
+.listen {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+  margin-bottom: 1.75rem;
+}
+
+.listen i {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--arc);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  transform-origin: bottom;
+  transform: scaleY(var(--h));
+  transition: transform 0.3s;
+}
+
+.listen i:nth-child(1) { --h: 0.3; }
+.listen i:nth-child(2) { --h: 0.65; }
+.listen i:nth-child(3) { --h: 1; }
+.listen i:nth-child(4) { --h: 0.5; }
+.listen i:nth-child(5) { --h: 0.25; }
+
+/* It listens while the pointer is on Download. */
+.hero:has(.btn--go:hover, .btn--go:focus-visible) .listen i {
+  animation: level 0.9s ease-in-out infinite;
+}
+
+.listen i:nth-child(2) { animation-delay: -0.3s; }
+.listen i:nth-child(3) { animation-delay: -0.6s; }
+.listen i:nth-child(4) { animation-delay: -0.15s; }
+.listen i:nth-child(5) { animation-delay: -0.45s; }
+
+@keyframes level {
+  0%, 100% { transform: scaleY(0.2); }
+  50% { transform: scaleY(1); }
+}
+
+.lede {
+  margin: 1.75rem 0 2.25rem;
+  max-width: 32rem;
+  font-size: clamp(1.2rem, 1.6vw, 1.45rem);
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 1px solid rgba(201, 247, 255, 0.28);
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  font-stretch: 110%;
+  text-decoration: none;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.btn:hover {
+  border-color: var(--ice);
+  background: rgba(201, 247, 255, 0.06);
+}
+
+.btn--go {
+  background: var(--arc);
+  border-color: var(--arc);
+  color: #021216;
+  box-shadow: 0 12px 40px -12px rgba(0, 229, 255, 0.75);
+}
+
+.btn--go:hover {
+  background: var(--ice);
+  border-color: var(--ice);
+}
+
+.fine {
+  margin-top: 2rem;
+  max-width: 30rem;
+  font-size: 0.9375rem;
+  color: var(--steel);
+}
+
+.chapter p,
+.say p {
+  color: var(--soft);
+}
+
+.stop {
+  display: inline-block;
+  padding: 0 0.55em;
+  border-radius: 999px;
+  background: var(--stop);
+  color: #fff;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+}
+
+.aside {
+  font-size: 1rem;
+  color: var(--steel) !important;
+}
+
+/* Things you'd say out loud: pills with a voice level, like the app's bar. */
+.said {
+  list-style: none;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.said li {
+  position: relative;
+  padding: 0.55rem 1.1rem 0.55rem 2.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.05);
+  color: var(--ice);
+  font-stretch: 106%;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.said li::before {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  translate: 0 -50%;
+  background: var(--arc);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M1 5h2v4H1zM5 2h2v10H5zM9 4h2v6H9zM12.5 6h1.5v2h-1.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M1 5h2v4H1zM5 2h2v10H5zM9 4h2v6H9zM12.5 6h1.5v2h-1.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.lines {
+  margin: 2rem 0 0;
+}
+
+.lines div {
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.lines dt {
+  font-size: 1.375rem;
+  font-stretch: 108%;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ice);
+  transition: color 0.2s;
+}
+
+.lines div:hover dt {
+  color: var(--arc);
+}
+
+.lines dd {
+  margin: 0.3rem 0 0;
+  color: var(--steel);
+}
+
+/* ---------- full-width sections (the 3D object dims behind them) ---------- */
+
+.agents,
+.home,
+.more,
+.start {
+  padding: clamp(5rem, 12vh, 9rem) 0;
+}
+
+.wrap {
+  max-width: calc(76rem + 2 * var(--gutter));
+  padding: 0 var(--gutter);
+}
+
+.intro {
+  max-width: 36rem;
+  color: var(--soft);
+}
+
+.handles {
+  list-style: none;
+  margin: 3rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5rem;
+  color: var(--steel);
+}
+
+.handles li::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 3px;
+  margin-bottom: 1rem;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 12px var(--c);
+}
+
+.handles b {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--c);
+  font-size: 1.375rem;
+  font-stretch: 115%;
+  font-weight: 600;
+}
+
+.home .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+
+.home p {
+  color: var(--soft);
+}
+
+.device {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  perspective: 1400px;
+}
+
+.device img {
+  display: block;
+  width: min(300px, 68vw);
+  height: auto;
+  border: 9px solid #0c1218;
+  border-radius: 2.4rem;
+  box-shadow:
+    0 0 0 1px rgba(150, 230, 245, 0.22),
+    0 50px 90px -30px rgba(0, 0, 0, 0.9),
+    0 0 90px rgba(0, 229, 255, 0.12);
+  transform: rotateY(var(--ry, -14deg)) rotateX(var(--rx, 4deg));
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 3rem;
+  margin-top: 3rem;
+}
+
+.grid p {
+  color: var(--steel);
+}
+
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 3rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2.5rem;
+}
+
+.steps li {
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 3.5rem;
+  font-stretch: 125%;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--arc);
+}
+
+.steps p {
+  color: var(--steel);
+}
+
+.steps b {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.foot {
+  border-top: 1px solid var(--line);
+  padding: 3rem 0 4rem;
+  font-size: 0.9375rem;
+  color: var(--steel);
+  background: rgba(4, 7, 11, 0.8);
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1rem;
+}
+
+.foot nav a {
+  color: var(--soft);
+}
+
+/* ---------- small screens: the object sits up top, text below on a scrim ---------- */
+
+@media (max-width: 1099px) {
+  .handles,
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .handles,
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 899px) {
+  .top nav a:not(:nth-last-child(-n + 2)) {
+    display: none;
+  }
+
+  .hero,
+  .chapter,
+  .say {
+    align-items: flex-end;
+    padding-top: 62svh;
+    padding-bottom: 3rem;
+  }
+
+  .hero {
+    padding-top: 54svh;
+  }
+
+  .chapter .copy,
+  .say .copy {
+    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: rgba(4, 7, 11, 0.86);
+  }
+
+  .home .wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .device {
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
