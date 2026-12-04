@@ -323,19 +323,28 @@ main,
   justify-items: start;
 }
 
-.said li {
+.said button {
   position: relative;
   padding: 0.55rem 1.1rem 0.55rem 2.6rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(0, 229, 255, 0.05);
   color: var(--ice);
+  font: inherit;
   font-stretch: 106%;
   font-weight: 500;
   line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
 }
 
-.said li::before {
+.said button:hover {
+  border-color: rgba(0, 229, 255, 0.6);
+  background: rgba(0, 229, 255, 0.1);
+}
+
+.said button::before {
   content: "";
   position: absolute;
   left: 1rem;
@@ -442,7 +451,15 @@ main,
   perspective: 1400px;
 }
 
-.device img {
+.phone3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(-14deg + var(--px, 0) * 18deg)) rotateX(calc(4deg - var(--py, 0) * 12deg));
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.phone3d img {
+  position: relative;
   display: block;
   width: min(300px, 68vw);
   height: auto;
@@ -450,17 +467,53 @@ main,
   border-radius: 2.4rem;
   box-shadow:
     0 0 0 1px rgba(150, 230, 245, 0.22),
-    0 50px 90px -30px rgba(0, 0, 0, 0.9),
     0 0 90px rgba(0, 229, 255, 0.12);
-  transform: rotateY(var(--ry, -14deg)) rotateX(var(--rx, 4deg));
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform: translateZ(1px);
+}
+
+.phone3d i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(150, 230, 245, 0.13);
+  border-radius: 2.4rem;
+  background: #091016;
+  transform: translateZ(calc(var(--k) * -2.6px));
+}
+
+.phone3d i:first-child {
+  box-shadow: 0 50px 90px -30px rgba(0, 0, 0, 0.9);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 3rem;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1.25rem;
   margin-top: 3rem;
+}
+
+.grid article {
+  padding: 1.6rem 1.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(circle at calc(50% + var(--px, 0) * 100%) calc(50% + var(--py, 0) * 100%), rgba(0, 229, 255, calc(0.16 * var(--on, 0))), transparent 60%),
+    rgba(6, 12, 17, 0.6);
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--py, 0) * -12deg)) rotateY(calc(var(--px, 0) * 14deg));
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.3s;
+}
+
+.grid article:hover {
+  --on: 1;
+  border-color: rgba(0, 229, 255, 0.35);
+}
+
+.grid h3 {
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.grid article:hover h3 {
+  transform: translateZ(30px);
 }
 
 .grid p {
@@ -504,7 +557,7 @@ main,
 
 .foot {
   border-top: 1px solid var(--line);
-  padding: 3rem 0 4rem;
+  padding: 3rem 0 8rem; /* clear of the talk bar */
   font-size: 0.9375rem;
   color: var(--steel);
   background: rgba(4, 7, 11, 0.8);
@@ -519,6 +572,251 @@ main,
 
 .foot nav a {
   color: var(--soft);
+}
+
+/* ---------- the talk bar: type or say something to the page (talk.js) ---------- */
+
+.bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 5;
+  width: min(34rem, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  translate: -50% 0;
+  transition: translate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.3rem 0.3rem 1.3rem;
+  border: 1px solid rgba(150, 230, 245, 0.22);
+  border-radius: 999px;
+  background: rgba(6, 12, 17, 0.84);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9);
+  transition: border-color 0.2s;
+}
+
+.pill:focus-within {
+  border-color: var(--arc);
+}
+
+.pill input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  outline: none; /* the pill's border shows focus */
+}
+
+.pill input::placeholder {
+  color: var(--steel);
+}
+
+/* The orb is the talk button, as in the app; with text in the box it sends. */
+.orb {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #d8faff, var(--arc) 38%, #00707f 72%, #02262c);
+  box-shadow: 0 0 calc(10px + var(--lvl, 0) * 34px) rgba(0, 229, 255, 0.55);
+  scale: calc(1 + var(--lvl, 0) * 0.22);
+  transition: scale 0.08s, box-shadow 0.08s;
+}
+
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #02262c;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5l-6 6h4v8h4v-8h4z'/%3E%3C/svg%3E") center / 1.2rem no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5l-6 6h4v8h4v-8h4z'/%3E%3C/svg%3E") center / 1.2rem no-repeat;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.typing .orb::after {
+  opacity: 1;
+}
+
+.listening .orb {
+  animation: ping 1.4s ease-out infinite;
+}
+
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.6), 0 0 calc(10px + var(--lvl, 0) * 34px) rgba(0, 229, 255, 0.55); }
+  100% { box-shadow: 0 0 0 16px rgba(0, 229, 255, 0), 0 0 calc(10px + var(--lvl, 0) * 34px) rgba(0, 229, 255, 0.55); }
+}
+
+.bubble {
+  align-self: center;
+  max-width: 100%;
+  padding: 0.9rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: rgba(6, 12, 17, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+  translate: 0 0.5rem;
+  pointer-events: none;
+  transition: opacity 0.3s, translate 0.3s;
+}
+
+.open .bubble {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.heard {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  color: var(--steel);
+}
+
+.heard:empty {
+  display: none;
+}
+
+.answer {
+  margin: 0;
+  font-size: 1.2rem;
+  font-stretch: 106%;
+  line-height: 1.35;
+}
+
+.answer small {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--steel);
+}
+
+/* Shown while the bar has focus; they hide a beat late so a tap on one still lands. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s, visibility 0s 0.3s;
+}
+
+.bar:focus-within .chips {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+.chips button {
+  min-height: 2.25rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(6, 12, 17, 0.84);
+  color: var(--ice);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.chips button:hover {
+  border-color: var(--arc);
+}
+
+/* "Turn on the flashlight": one slow flash, never a strobe; none at all with reduced motion. */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 40%, #fff, #e6fcff 45%, rgba(201, 247, 255, 0.55));
+  opacity: 0;
+}
+
+.flash.on {
+  animation: flash 1.8s ease-out;
+}
+
+@keyframes flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* Where the bar would cover the hero's Download button (phones, short windows), it waits
+   until that button has scrolled away. */
+@media (max-width: 899px), (max-height: 760px) {
+  .cta-in .bar:not(:focus-within) {
+    translate: -50% calc(100% + 2rem);
+    opacity: 0;
+  }
+}
+
+/* ---------- things rise into place in 3D as they scroll in ---------- */
+
+.copy,
+.wrap,
+.handles,
+.steps {
+  perspective: 1200px;
+}
+
+.grid {
+  perspective: 1000px;
+}
+
+/* The hidden start lives only in the keyframes, so without scroll timelines (or with
+   reduced motion) everything simply shows. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .chapter .copy > *,
+    .say .copy > *,
+    .home .copy > *,
+    .wrap > h2,
+    .intro,
+    .handles li,
+    .grid article,
+    .steps li {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+
+    .phone3d {
+      animation: turn linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 4rem -220px;
+    rotate: x 24deg;
+  }
+}
+
+@keyframes turn {
+  from { rotate: y 30deg; }
+  to { rotate: y -16deg; }
 }
 
 /* ---------- small screens: the object sits up top, text below on a scrim ---------- */
@@ -547,11 +845,13 @@ main,
   .say {
     align-items: flex-end;
     padding-top: 62svh;
-    padding-bottom: 3rem;
+    padding-bottom: 6.5rem; /* clear of the talk bar */
   }
+
 
   .hero {
     padding-top: 54svh;
+    padding-bottom: 3rem;
   }
 
   .chapter .copy,

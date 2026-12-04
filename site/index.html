@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,100..900&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="scene.js"></script>
+<script type="module" src="talk.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -57,10 +58,10 @@
       <div class="copy">
         <h2 id="phone-h">It uses your phone the way you would.</h2>
         <p>Tell it to open an app, play a song, snap a photo or change a setting. It reads the screen, works through the task a step at a time and checks the result before it tells you it’s done. It runs natively, so it keeps going while another app is in front.</p>
-        <p>Flashlight, volume, timers and opening apps happen instantly. Messages and calls find “Mom” even through a typo, and nothing goes out until you confirm it on screen. If it starts doing something odd, a floating <strong class="stop">STOP</strong> button cancels it from any app.</p>
-        <ul class="said">
-          <li>Open Spotify and play lofi.</li>
-          <li>Message Mom on WhatsApp: on my way.</li>
+        <p>Flashlight, volume, timers and opening apps happen instantly. Messages and calls find “Mom” even through a typo, and nothing goes out until you confirm it on screen. If it starts doing something odd, a floating <strong class="stop" data-mood="stop" data-tint="#ff4757">STOP</strong> button cancels it from any app.</p>
+        <ul class="said" aria-label="Try saying">
+          <li><button type="button">Open Spotify and play lofi.</button></li>
+          <li><button type="button">Message Mom on WhatsApp: on my way.</button></li>
         </ul>
       </div>
     </section>
@@ -70,9 +71,9 @@
         <h2 id="pc-h">Your PC, from the couch.</h2>
         <p>Pair the <a href="https://github.com/AnaaySampat/jarvis-windows">Windows app</a> by scanning a QR code. Then hand it whole tasks, watch its screen live and control it by touch, on the same Wi-Fi or from anywhere through Tailscale. Wake-on-LAN can switch it on from your home network.</p>
         <p>It works the other way too. Ask your PC to set an alarm on your phone, and the phone sets it and reports back. Facts and routines you teach one device sync to the other while they’re connected.</p>
-        <ul class="said">
-          <li>Set an alarm on my phone for 7.</li>
-          <li>Remember that I prefer short answers.</li>
+        <ul class="said" aria-label="Try saying">
+          <li><button type="button">Set an alarm on my phone for 7.</button></li>
+          <li><button type="button">Remember that I prefer short answers.</button></li>
         </ul>
       </div>
     </section>
@@ -82,9 +83,9 @@
         <h2 id="tv-h">Your TV takes orders.</h2>
         <p>Play a Netflix episode, search YouTube, pause, change the volume or open an app on an Android TV. Ask what’s on and it looks at the screen, clicks through menus and checks each step. Nothing gets installed on the TV: JARVIS uses its network debugging connection.</p>
         <p class="aside">Protected screens like Netflix’s player block screenshots, so JARVIS can’t see those.</p>
-        <ul class="said">
-          <li>Play Stranger Things season 1 episode 1 on the TV.</li>
-          <li>What’s on my TV?</li>
+        <ul class="said" aria-label="Try saying">
+          <li><button type="button">Play Stranger Things season 1 episode 1 on the TV.</button></li>
+          <li><button type="button">What’s on my TV?</button></li>
         </ul>
       </div>
     </section>
@@ -95,36 +96,39 @@
       <h2 id="say-h">Things to say</h2>
       <p>Talk to it like a person. Say “Hey Jarvis”, tap the orb, or type.</p>
       <dl class="lines">
-        <div data-mood="speaking"><dt>@research compare three note-taking apps and cite your sources.</dt><dd>Searches the web and reads the pages right on your phone, then answers with links.</dd></div>
-        <div data-mood="speaking"><dt>Make me a tip calculator.</dt><dd>Builds a working page you can run, change and keep.</dd></div>
-        <div data-mood="speaking"><dt>When I get home, turn on the TV and play lofi.</dt><dd>Sets up an arrival routine: when your phone joins your home Wi-Fi, a notification offers to run it.</dd></div>
-        <div data-mood="speaking"><dt>Turn on the torch and set an alarm for 7.</dt><dd>Does both, one after the other, and tells you how each one went.</dd></div>
-        <div data-mood="speaking"><dt>Turn on the flashlight.</dt><dd>Done instantly, even before you’ve added an AI key.</dd></div>
+        <div data-mood="speaking" data-glyph="search"><dt>@research compare three note-taking apps and cite your sources.</dt><dd>Searches the web and reads the pages right on your phone, then answers with links.</dd></div>
+        <div data-mood="speaking" data-glyph="calc"><dt>Make me a tip calculator.</dt><dd>Builds a working page you can run, change and keep.</dd></div>
+        <div data-mood="speaking" data-glyph="home"><dt>When I get home, turn on the TV and play lofi.</dt><dd>Sets up an arrival routine: when your phone joins your home Wi-Fi, a notification offers to run it.</dd></div>
+        <div data-mood="speaking" data-glyph="clock"><dt>Turn on the torch and set an alarm for 7.</dt><dd>Does both, one after the other, and tells you how each one went.</dd></div>
+        <div data-mood="speaking" data-glyph="torch"><dt>Turn on the flashlight.</dt><dd>Done instantly, even before you’ve added an AI key.</dd></div>
       </dl>
     </div>
   </section>
 
-  <section class="agents" data-shape="4" data-dim="0.3" aria-labelledby="agents-h">
+  <section class="agents" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="agents-h">
     <div class="wrap">
       <h2 id="agents-h">Or hand it to a specialist.</h2>
       <p class="intro">Pick an agent in chat, type its handle, or say “Tell the research agent to…”. Handoffs and findings show up right in the conversation.</p>
       <ul class="handles">
-        <li style="--c:#00e5ff"><b>@auto</b>Picks the tools for each request, so you don’t have to.</li>
-        <li style="--c:#ffd166"><b>@phone</b>This phone’s apps, switches, messages and calls.</li>
-        <li style="--c:#a07cff"><b>@research</b>Searches, reads several sources and reports with links. Runs on the phone.</li>
-        <li style="--c:#3ecf8e"><b>@files</b>Lists, reads and summarises files in a folder you give it.</li>
-        <li style="--c:#ff6fa8"><b>@scheduler</b>Alarms, timers, reminders, your agenda and routines.</li>
-        <li style="--c:#ff8f4c"><b>@content</b>Writes posts, messages and documents, and makes images.</li>
-        <li style="--c:#f5a524"><b>@desktop</b>Windows apps on your paired PC.</li>
-        <li style="--c:#5b8cff"><b>@browser</b>Websites in your PC’s Chrome, where you’re already signed in.</li>
+        <li style="--c:#00e5ff" data-tint="#00e5ff"><b>@auto</b>Picks the tools for each request, so you don’t have to.</li>
+        <li style="--c:#ffd166" data-tint="#ffd166"><b>@phone</b>This phone’s apps, switches, messages and calls.</li>
+        <li style="--c:#a07cff" data-tint="#a07cff"><b>@research</b>Searches, reads several sources and reports with links. Runs on the phone.</li>
+        <li style="--c:#3ecf8e" data-tint="#3ecf8e"><b>@files</b>Lists, reads and summarises files in a folder you give it.</li>
+        <li style="--c:#ff6fa8" data-tint="#ff6fa8"><b>@scheduler</b>Alarms, timers, reminders, your agenda and routines.</li>
+        <li style="--c:#ff8f4c" data-tint="#ff8f4c"><b>@content</b>Writes posts, messages and documents, and makes images.</li>
+        <li style="--c:#f5a524" data-tint="#f5a524"><b>@desktop</b>Windows apps on your paired PC.</li>
+        <li style="--c:#5b8cff" data-tint="#5b8cff"><b>@browser</b>Websites in your PC’s Chrome, where you’re already signed in.</li>
       </ul>
     </div>
   </section>
 
-  <section class="home" data-shape="4" data-dim="0.3" aria-labelledby="home-h">
+  <section class="home" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="home-h">
     <div class="wrap">
       <figure class="device" id="device">
-        <img src="img/home.webp" width="600" height="1261" alt="The JARVIS home screen: a sphere of points, “Good evening. It’s 56° in London, with rain.”, three suggestions and a bar that says “Ask, or say Hey Jarvis”.">
+        <div class="phone3d">
+          <i style="--k:10"></i><i style="--k:9"></i><i style="--k:8"></i><i style="--k:7"></i><i style="--k:6"></i><i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i>
+          <img src="img/home.webp" width="600" height="1261" alt="The JARVIS home screen: a sphere of points, “Good evening. It’s 56° in London, with rain.”, three suggestions and a bar that says “Ask, or say Hey Jarvis”.">
+        </div>
       </figure>
       <div class="copy">
         <h2 id="home-h">A home that talks in sentences.</h2>
@@ -135,7 +139,7 @@
     </div>
   </section>
 
-  <section class="more" data-shape="4" data-dim="0.3" aria-labelledby="more-h">
+  <section class="more" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="more-h">
     <div class="wrap">
       <h2 id="more-h">Also in the box</h2>
       <div class="grid">
@@ -167,7 +171,7 @@
     </div>
   </section>
 
-  <section class="start" id="start" data-shape="4" data-dim="0.3" aria-labelledby="start-h">
+  <section class="start" id="start" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="start-h">
     <div class="wrap">
       <h2 id="start-h">Up and running in four steps</h2>
       <ol class="steps">
@@ -209,5 +213,23 @@
     </nav>
   </div>
 </footer>
+
+<div class="flash" aria-hidden="true"></div>
+<form class="bar" id="bar" aria-label="Talk to this page">
+  <div class="bubble">
+    <p class="heard" id="heard"></p>
+    <p class="answer" id="reply" role="status"></p>
+  </div>
+  <div class="chips" role="group" aria-label="Things to try">
+    <button type="button">Show me the TV</button>
+    <button type="button">Play some music</button>
+    <button type="button">Turn on the flashlight</button>
+    <button type="button">Make it purple</button>
+  </div>
+  <div class="pill">
+    <input id="ask" name="ask" type="text" autocomplete="off" enterkeyhint="send" placeholder="Ask this page something" aria-label="Ask this page">
+    <button type="button" class="orb" id="orb" aria-label="Send"></button>
+  </div>
+</form>
 </body>
 </html>
