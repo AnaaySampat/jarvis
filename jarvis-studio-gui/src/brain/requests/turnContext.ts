@@ -16,7 +16,8 @@
 import type { BrainConfig } from "../config";
 import type { ChatMessage, ToolDeclaration } from "../types";
 import { groupsFor, recentToolGroups, toolPalette, turnPalette, toSpec } from "../tools/registry";
-import { informationOnly, type DispatchDeps } from "../tools/dispatch";
+import type { DispatchDeps } from "../tools/dispatch";
+import { informationOnly } from "../tools/operations";
 import { routesFor } from "../routes";
 import { isCompatProvider } from "../providers/openaiCompat";
 import { taskGuidanceFor } from "../taskGuidance";

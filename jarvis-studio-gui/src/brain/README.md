@@ -19,7 +19,7 @@ Diff against these when phone and PC behave differently. A read-only copy may be
 | `routes.ts` | `llm/groq_bridge.py` `_model_ladder` |
 | `modelCatalog.ts`, `modelRanker.ts` | `llm/model_catalog.py`, `llm/model_ranker.py`; keep the score tables identical |
 | `quota.ts` | `llm/quota.py`; the phone currently leads |
-| `tools/registry.ts` (+ `tools/declarations/`), `tools/dispatch.ts` (+ `tools/handlers/`) | `llm/live_tools.py`, `actions/__init__.py` |
+| `tools/registry.ts` (+ `tools/definitions/`), `tools/dispatch.ts` (+ `tools/handlers/`) | `llm/live_tools.py`, `actions/__init__.py` |
 | `tools/http.ts`, `tools/location.ts` | `weather.py`, `places.py`, `news.py`, web search |
 | `agents.ts`, `results.ts` | `agents.py`, `agent_results.py` |
 | `memory/store.ts`, `memory/digest.ts`, `memory/sync.ts` | `memory_store.py`, `memory_digest.py`, `memory_sync.py` |
@@ -127,7 +127,7 @@ ARCHITECTURE §10 has the rules. On top of them:
 | `directCommands.ts`, `learnedPhrasings.ts`, `agents.ts`, `conversation.ts` | Routing before and around a model turn |
 | `workflow.ts`, `recovery.ts`, `completion.ts`, `orchestration.ts`, `results.ts` | Turn checkpoints, recovery, completion review, budgets ([docs/AGENT_WORKFLOWS.md](../../../docs/AGENT_WORKFLOWS.md)) |
 | `toolActivity.ts`, `toolMetrics.ts`, `chatActivityStore.ts`, `formatting.ts` | What the chat shows and speaks |
-| `tools/availability.ts`, `tools/validation.ts`, `tools/operations.ts`, `tools/httpClient.ts`, `providers/preconnect.ts` | Palette availability, argument checks, effect classification, transport, opening a model host's connection ahead of the call |
+| `tools/availability.ts`, `tools/validation.ts`, `tools/operations.ts`, `tools/httpClient.ts`, `providers/preconnect.ts` | Palette availability, argument checks, effect classification (read or effect, information-only, repeats), transport, opening a model host's connection ahead of the call |
 | `configSecrets.ts`, `modelPolicy.ts`, `modelRemap.ts`, `errorClass.ts` | Keystore credentials, Auto-mode classing, retired models, provider errors |
 | `memory/vectorStore.ts`, `memory/proceduralLearning.ts` | Embedding recall and verified workflows; separate from keyword recall |
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
@@ -138,7 +138,9 @@ ARCHITECTURE §10 has the rules. On top of them:
 
 ## Phone tools versus desktop
 
-- The palette is declared in `tools/registry.ts` (`toolPalette`).
+- Each tool is defined once in `tools/definitions/` (declaration, lowering, group, native,
+  when it's offered); `tools/registry.ts` assembles the palette (`toolPalette`). Adding one:
+  ARCHITECTURE §3, "The advertised palette and the implementation must agree".
 - Phone-native tools go through the Kotlin plugin: apps, URLs, volume, screenshot,
   clipboard, files (Storage Access Framework), and the one-step actions `device_control`,
   `send_message`, `call_contact`, `navigate_to`, `play_media`, `read_notifications`.

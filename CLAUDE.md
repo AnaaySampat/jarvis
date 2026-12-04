@@ -87,7 +87,8 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
 
 1. **One dispatch chokepoint.** `tools/registry.ts` advertises; `tools/dispatch.ts`
    executes. Native function calls lower to an action-spec and hit one
-   dispatcher (there is no text-tag parser). **Never add a second execution path.** (§3)
+   dispatcher (there is no text-tag parser). **Never add a second execution path.** A tool
+   is defined once, in `tools/definitions/`; §3 lists what else a new one needs. (§3)
 
 2. **One native bridge.** Kotlin `PhonePlugin.kt` → Rust `#[command]` → `invoke(
    "plugin:phone|<name>")` in `platform/index.ts`. New capability = a new command here,

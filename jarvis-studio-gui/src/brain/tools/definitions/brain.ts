@@ -1,0 +1,279 @@
+/**
+ * The brain-local tools: memory, time, artifacts, reminders, clock, routines, playbooks,
+ * the agenda, and JARVIS's own HUD / interface.
+ */
+
+import { int, str, type ToolDef } from "./define";
+
+export const BRAIN_TOOLS: ToolDef[] = [
+  // ── Brain-local tools (memory, schedule, time, chat) ──
+  {
+    name: "remember_fact",
+    description: "Remember a durable fact about the user (third person).",
+    params: { text: str("The fact to remember.") },
+    required: ["text"],
+    lower: (a) => ({ type: "remember", text: a.text ?? "" }),
+  },
+  {
+    name: "forget_fact",
+    description: "Forget facts matching text, or 'everything'.",
+    params: { text: str("Text to match, or 'everything'.") },
+    required: ["text"],
+    group: "system",
+    lower: (a) => ({ type: "forget", text: a.text ?? "" }),
+  },
+  {
+    name: "clear_conversation",
+    description: "Clear the chat log and start fresh.",
+    group: "hud",
+    lower: () => ({ type: "ui", do: "clear_chat" }),
+  },
+  {
+    name: "make_artifact",
+    description:
+      "Make something the user can open, keep and share, shown as a card in the chat: a web " +
+      "page that runs (an app, game, calculator, quiz, chart, landing page: HTML/CSS/JS; " +
+      "'HTML code for X' is a page too, so it can be run), a document (notes, an essay, a " +
+      "report, a letter, a study sheet) or code in any language (shown, not run; HTML or " +
+      "SVG code also gets a Preview). Use it when the user asks for one of these to be made or written, or " +
+      "to change one made earlier (pass its edit_id). Short answers (a poem, a paragraph, a " +
+      "one-line command) go in reply instead. A separate writer makes it from your request " +
+      "alone, so put everything it needs there. Don't repeat the content in reply afterwards: " +
+      "the card shows it.",
+    params: {
+      kind: str("What to make.", ["page", "doc", "code"]),
+      title: str("A short name, e.g. 'Tip calculator'."),
+      request: str(
+        "Everything the writer needs: what it is, what it must do or say, and any facts, " +
+          "text, numbers or style from the conversation. For a change: what to change.",
+      ),
+      language: str("For code: the programming language, e.g. 'python'."),
+      edit_id: str(
+        "To change an artifact made earlier: the id from its result, e.g. 'lq3x9a2b'. Omit to " +
+          "make a new one.",
+      ),
+    },
+    required: ["kind", "title", "request"],
+    group: "create",
+    lower: (a) => ({
+      type: "artifact",
+      kind: a.kind ?? "",
+      title: a.title ?? "",
+      request: a.request ?? "",
+      language: a.language ?? "",
+      edit_id: a.edit_id ?? "",
+    }),
+  },
+  {
+    name: "get_time",
+    description: "Tell the user the current time.",
+    group: "system",
+    lower: () => ({ type: "time" }),
+  },
+  {
+    name: "get_day",
+    description: "Tell the user today's date / day of week.",
+    group: "system",
+    lower: () => ({ type: "day" }),
+  },
+  {
+    name: "set_reminder",
+    description:
+      "Remind the user of something at a wall-clock time. Adds it to the agenda AND " +
+      "sets a matching alarm in the phone's Clock app. For a plain countdown " +
+      "('5 minute timer') use set_timer instead.",
+    params: {
+      when: str("When to fire, e.g. 'in 10 minutes', 'at 3pm'."),
+      text: str("What to remind the user about."),
+    },
+    required: ["when", "text"],
+    native: true,
+    lower: (a) => ({ type: "reminder", when: a.when ?? "", text: a.text ?? "" }),
+  },
+  {
+    name: "set_timer",
+    description: "Start a countdown timer in the phone's Clock app.",
+    params: {
+      seconds: int("Length of the timer in seconds.", 1),
+      label: str("What the timer is for (optional)."),
+    },
+    required: ["seconds"],
+    native: true,
+    lower: (a) => ({
+      type: "clock",
+      do: "timer",
+      seconds: Number(a.seconds ?? 0),
+      label: a.label ?? "",
+    }),
+  },
+  {
+    name: "set_alarm",
+    description: "Set an alarm in the phone's Clock app at a time of day.",
+    params: {
+      hour: int("Hour of day, 0-23.", 0, 23),
+      minute: int("Minute, 0-59.", 0, 59),
+      label: str("What the alarm is for (optional)."),
+      days: str("Repeat: 'daily', 'weekdays', 'weekends', or 'mon,wed,fri'. Omit for one-off."),
+    },
+    required: ["hour", "minute"],
+    native: true,
+    lower: (a) => ({
+      type: "clock",
+      do: "alarm",
+      hour: Number(a.hour ?? -1),
+      minute: Number(a.minute ?? 0),
+      label: a.label ?? "",
+      days: a.days ?? "",
+    }),
+  },
+  {
+    name: "manage_clock",
+    description: "Open the Clock app's alarm or timer list, or stop a running timer.",
+    params: { action: str("What to do.", ["show_alarms", "show_timers", "dismiss_timer"]) },
+    required: ["action"],
+    group: "planner",
+    native: true,
+    lower: (a) => ({ type: "clock", do: a.action ?? "show_alarms" }),
+  },
+  {
+    name: "manage_routine",
+    description:
+      'Save, run, list or remove a named routine: steps JARVIS actually carries out ("my bedtime routine", "morning briefing"), optionally at a set time. Use this, not manage_playbook, when the steps should be DONE. For \'run\', do each returned step with your tools and report the real results.',
+    params: {
+      action: str("What to do.", ["add", "run", "list", "remove"]),
+      name: str("The routine's name."),
+      prompt: str(
+        "For 'add': the steps in plain English, e.g. 'give me the weather, today's agenda and top news'.",
+      ),
+      time: str(
+        "For 'add': time of day to run it automatically, or 'home' to run it when the user gets home. Omit for a routine that only runs when asked.",
+      ),
+      days: str("For 'add' with a time: 'daily', 'weekdays', 'weekends', or 'mon,wed,fri'."),
+    },
+    required: ["action"],
+    group: "planner",
+    lower: (a) => ({
+      type: "routine",
+      do: a.action ?? "list",
+      time: a.time ?? "",
+      days: a.days ?? "daily",
+      name: a.name ?? "",
+      prompt: a.prompt ?? "",
+      match: a.name ?? a.prompt ?? "",
+    }),
+  },
+  {
+    name: "manage_playbook",
+    description:
+      "Save a named prose reference draft, or list/remove playbooks. Prose drafts are disabled and never executable.",
+    params: {
+      action: str("What to do.", ["add", "list", "remove"]),
+      name: str("The playbook's name."),
+      steps: str("Reference notes in plain English (for 'add'); never replayed as actions."),
+      triggers: str("Comma-separated trigger phrases (optional)."),
+    },
+    required: ["action"],
+    group: "planner",
+    lower: (a) => ({
+      type: "playbook",
+      do: a.action ?? "list",
+      name: a.name ?? "",
+      steps: a.steps ?? "",
+      triggers: a.triggers ?? "",
+      query: a.name ?? "",
+    }),
+  },
+  {
+    name: "manage_schedule",
+    description: "Get/add/edit/remove items in the user's daily agenda.",
+    params: {
+      action: str("What to do.", ["get", "add", "edit", "remove", "clear"]),
+      day: str("Which day (defaults to today)."),
+      time: str("Time of the item (for add/edit)."),
+      task: str("The task text (add; or match for edit/remove)."),
+      new_time: str("New time when editing."),
+      new_task: str("New task text when editing."),
+    },
+    required: ["action"],
+    group: "planner",
+    lower: (a) => ({
+      type: "schedule",
+      do: a.action ?? "get",
+      day: a.day ?? "",
+      time: a.time ?? "",
+      task: a.task ?? "",
+      match: a.task ?? "",
+      new_time: a.new_time ?? "",
+      new_task: a.new_task ?? "",
+    }),
+  },
+  {
+    name: "customize_screen",
+    description: "Restyle/rearrange the HUD on request.",
+    params: {
+      action: str("What to change.", [
+        "set_theme",
+        "set_style",
+        "set_background",
+        "set_density",
+        "show_panel",
+        "hide_panel",
+        "show_all",
+        "hide_all",
+        "toggle_panel",
+        "move_panel",
+        "reset",
+      ]),
+      value: str(
+        "New value: a colour, background (grid/solid/aurora/minimal/3d), density, or " +
+          "style (modern / Iron Man / a saved theme's name).",
+      ),
+      panel: str("Panel name for show/hide/toggle/move."),
+      direction: str("up/down/left/right for move_panel."),
+    },
+    required: ["action"],
+    group: "hud",
+    lower: (a) => ({
+      type: "screen",
+      do: a.action ?? "",
+      value: a.value ?? "",
+      panel: a.panel ?? "",
+      direction: a.direction ?? "",
+    }),
+  },
+  {
+    name: "control_interface",
+    description:
+      "Operate JARVIS's OWN app screen — open/close its panels and toggle its " +
+      "controls. Use THIS (not phone_task) for anything inside the JARVIS app.",
+    params: {
+      action: str("What to do in the JARVIS interface.", [
+        "open_chat",
+        "close_chat",
+        "open_settings",
+        "close_settings",
+        "open_memory",
+        "close_memory",
+        "open_activity",
+        "close_activity",
+        "open_customize",
+        "close_customize",
+        "open_remote",
+        "close_remote",
+        "listen",
+        "stop_speaking",
+        "mute",
+        "unmute",
+        "conversation_mode_on",
+        "conversation_mode_off",
+        "new_conversation",
+        "clear_chat",
+        "expand_all",
+        "collapse_all",
+      ]),
+    },
+    required: ["action"],
+    group: "hud",
+    lower: (a) => ({ type: "ui", do: a.action ?? "" }),
+  },
+];

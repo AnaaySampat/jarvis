@@ -3,6 +3,20 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## One definition per tool (added 2026-12-04)
+
+Build: a release APK of the commit that moved each tool into one definition (`tools/definitions/`). Nothing should
+look different: the palette sent to the model is byte-identical and every call lowers to the same action, so these
+are smoke checks of the paths the change touched (the call screening in `turn/calls.ts`, the availability lookup).
+
+- [ ] **A tool through the model.** "Turn the torch on, it's dark in here": the torch comes on and the chat row reads
+  "Control the phone".
+- [ ] **A group loaded on demand.** "Set my home location to Pune" (no cue word preloads the places group): Tasks ▸
+  Tool performance shows a `load_tools` round, then `set_my_location` runs and the pin is set.
+- [ ] **Permission gate.** With JARVIS's Accessibility service off, "open Settings and tell me the Android version":
+  JARVIS asks for Accessibility (`request_tool_access`) and never says the task ran.
+- [ ] **Direct command.** "Torch off": no model call, the torch goes off.
+
 ## Several commands in one request (added 2026-12-04)
 
 Build: a release APK of the commit that narrowed `uncertain_previous_effect`. Check each step against Android (Clock's

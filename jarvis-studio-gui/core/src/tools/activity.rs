@@ -89,8 +89,10 @@ const TITLES: [(&str, &str); 50] = [
     ("load_tools", "Load tool group"),
 ];
 
-/// Action-spec `type` → the tool name the model knows it by.
-const NAMES: [(&str, &str); 27] = [
+/// Action-spec `type` → the tool name the model knows it by: the one reverse of each tool's
+/// lowering (`ToolDef.lower`), also used for the availability gate (`availabilityForSpec`).
+/// A type missing here is shown, and gated, under its own name.
+const NAMES: [(&str, &str); 31] = [
     ("search_web", "web_search"),
     ("weather", "get_weather"),
     ("news", "get_news"),
@@ -118,6 +120,10 @@ const NAMES: [(&str, &str); 27] = [
     ("artifact", "make_artifact"),
     ("screen", "customize_screen"),
     ("ui", "control_interface"),
+    ("open_a11y_settings", "enable_phone_control"),
+    ("set_location", "set_my_location"),
+    ("places", "find_places"),
+    ("directions", "get_directions"),
 ];
 
 fn lookup(table: &[(&'static str, &'static str)], key: &str) -> Option<&'static str> {
@@ -531,6 +537,12 @@ mod tests {
         assert_eq!(activity_tool_name("clock", "alarm"), "set_alarm");
         assert_eq!(activity_tool_name("clock", "other"), "manage_clock");
         assert_eq!(activity_tool_name("phone_task", "undefined"), "phone_task");
+        // Run directly (a HUD button, a direct command), not only as a model's call.
+        assert_eq!(
+            activity_tool_name("open_a11y_settings", "undefined"),
+            "enable_phone_control"
+        );
+        assert_eq!(activity_tool_name("set_location", "set"), "set_my_location");
     }
 
     #[test]

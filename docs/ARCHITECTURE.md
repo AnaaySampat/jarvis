@@ -249,14 +249,28 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
 
 ## 3. Tools: one advertisement point, one execution point
 
-- `tools/registry.ts` decides **which tools the model is told about**
-  (`capabilitiesFor()` depends on provider and keys).
+- **A tool is defined once**, in `tools/definitions/` (one file per area: workflow, phone,
+  info, brain, remote). Its `ToolDef` holds what the model is told (name, description,
+  parameters), `lower` (the call → the one action-spec the dispatcher runs, with the
+  defaults for missing arguments), its `group` (§3, What a turn advertises), `native` (needs
+  the Android app: a browser preview marks it unavailable) and `offered` (when it's on
+  offer: a key, a paired PC or TV, a route that sees pictures). A description may be a
+  function of the install, as `web_search`'s is.
+- `tools/registry.ts` decides **which tools the model is told about**: `TOOLS` lists every
+  definition in the order providers see; `toolPalette()` keeps those offered here
+  (`capabilitiesFor()` reads the keys) and not marked unavailable; `toSpec` lowers a call.
 - `tools/dispatch.ts` is **the only place a tool runs**. Every call lowers to one
   action-spec (`toSpec`) and hits this dispatcher, which routes the spec type through its
   `ROUTES` table to a handler in `tools/handlers/` (one file per domain: device, comms,
   phone task, PC, TV, info, schedule, memory, files, agents, interface). Handlers are
   imported only by `dispatch.ts` and never exported as another way to run a tool. The
-  advertised declarations live in `tools/declarations/`, assembled in order by `registry.ts`.
+  HUD's own buttons dispatch spec types directly (`system`, `power`, `agenda`, `record`
+  have no tool), which is why routes are keyed by spec type, not tool name.
+- **How a spec is classified is the Rust core's** (`core/src/tools/`, §10), keyed by spec
+  type: a read or an effect, information-only, an absolute state, a repeatable step, what
+  a retry would act on (`operations.rs`), which reads overlap (`orchestration.rs`), and the
+  one spec → tool table (`activity.rs` `NAMES`) that both the chat's activity rows and the
+  availability gate read.
 
 **Never add a second execution path.** Native function calling is the only way in: this
 fork has no text `[ACTION]` parser, and comments that mention one are stale.
@@ -273,10 +287,25 @@ same change, and don't advertise what the device can't do.** Colocated tests wal
 palette (`brain/mobile/screenConfig.test.ts`, `registry.test.ts` against Kotlin's
 `DEVICE_ACTIONS` branches).
 
+Nor does anything type a definition against its handler or the core's tables, so
+`registry.test.ts` ("every tool definition") checks each tool: its spec type has a route,
+the core reads it back as that tool (two presets excepted: `clear_conversation`,
+`pc_screenshot`), it has an activity title, and the core can classify it. The core treats
+an unknown spec type as an effect it can't describe, refused after any unconfirmed step.
+
+**Adding a tool:** its `ToolDef` in `tools/definitions/` (in palette order; a `group` unless
+every turn needs it); a handler in `tools/handlers/` and its `ROUTES` line, unless its spec
+type already has one; in `core/src/tools/`, its title (`activity.rs` `TITLES`), its spec
+type in `NAMES` when that differs from the tool's name, and either its place among the reads
+(`has_side_effect`, plus `information_only` or `parallel_read` if it qualifies) or its
+`effect_target`. A permission it needs goes in `platform.toolAvailability`. Then dump
+`toolPalette()` before and after for the key and pairing configs: only the new tool may
+differ.
+
 ### What a turn advertises
 
 The whole palette costs thousands of input tokens on every call, against per-minute caps.
-`turnPalette()` sends the core tools (everything no group lists) plus the `TOOL_GROUPS`
+`turnPalette()` sends the core tools (every tool whose definition names no `group`) plus the `TOOL_GROUPS`
 whose cue words match the request or that the last two answers used (read from their saved calls, so it
 survives a restart); `load_tools` brings in any
 other group (handled in the loop, dispatches nothing). This decides what is advertised,
@@ -328,7 +357,11 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
 
 - Names and arguments are validated against the authorized palette before execution;
   unknown tools, undeclared or wrong-typed arguments return a correctable error.
-  Malformed provider JSON is never replaced with defaults.
+  Malformed provider JSON is never replaced with defaults. A call is screened in two steps
+  (`turn/calls.ts`): by name (scope, validity; `load_tools` is answered there), then, lowered
+  once to its action-spec, by effect (one phone task, a read before continuing saved work,
+  no repeat of an unconfirmed effect). That one spec is what the journal hashes and the
+  dispatcher runs.
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
   reads can repeat, and so can a relative step that worked ("volume up twice", "skip two

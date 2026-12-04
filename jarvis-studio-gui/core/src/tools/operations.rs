@@ -45,6 +45,31 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
     )
 }
 
+/// May an information-only turn (a consultation, `deps.informationOnly`) run this? Only
+/// reads of the web, the clock and what the user stored or granted: never a change, a
+/// device read (the screen, notifications, the clipboard), a location lookup or another
+/// consultation. Stricter than `!has_side_effect`.
+///
+/// `do_text` is `String(spec.do)`; `do_nullish` is `spec.do == null` (an agenda read).
+pub fn information_only(spec_type: &str, do_text: &str, do_nullish: bool) -> bool {
+    if spec_type == "schedule" {
+        let verb = if do_nullish { "get" } else { do_text };
+        return matches!(verb, "get" | "list" | "show");
+    }
+    matches!(
+        spec_type,
+        "read_agent_result"
+            | "weather"
+            | "news"
+            | "search_web"
+            | "read_webpage"
+            | "time"
+            | "day"
+            | "read_file"
+            | "list_dir"
+    )
+}
+
 /// Re-applying an absolute state after a later mutation is a new operation.
 pub fn sets_absolute_state(spec_type: &str, do_text: &str) -> bool {
     matches!(
@@ -263,6 +288,36 @@ mod tests {
         assert!(has_side_effect("tv_control", "null", true));
         assert!(!has_side_effect("tv_control", "look", false));
         assert!(has_side_effect("tv_control", "key", false));
+    }
+
+    #[test]
+    fn information_only_turns_get_reads_of_the_web_and_stores_alone() {
+        for ty in [
+            "search_web",
+            "read_webpage",
+            "weather",
+            "news",
+            "time",
+            "day",
+        ] {
+            assert!(information_only(ty, "undefined", true), "{ty}");
+        }
+        assert!(information_only("schedule", "undefined", true));
+        assert!(information_only("schedule", "list", false));
+        assert!(!information_only("schedule", "add", false));
+        // Reads, but not for a helper: the device, the user's place, another helper.
+        for ty in [
+            "notifications",
+            "clipboard",
+            "screenshot",
+            "places",
+            "consult_agent",
+        ] {
+            assert!(!has_side_effect(ty, "undefined", true), "{ty}");
+            assert!(!information_only(ty, "undefined", true), "{ty}");
+        }
+        assert!(!information_only("agenda", "get", false));
+        assert!(!information_only("something_new", "undefined", true));
     }
 
     #[test]
