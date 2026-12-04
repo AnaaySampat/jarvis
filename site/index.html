@@ -5,142 +5,182 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JARVIS for Android: the voice assistant that runs your phone, PC and TV</title>
 <meta name="description" content="Open-source voice assistant for Android. Say “Hey Jarvis” and it operates your apps, works your paired Windows PC and plays things on your TV. No server to run.">
-<meta name="theme-color" content="#04070b">
+<meta name="theme-color" content="#efebe3">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JARVIS for Android">
 <meta property="og:title" content="JARVIS for Android">
 <meta property="og:description" content="Say “Hey Jarvis” and it operates your apps, works your Windows PC and plays things on your TV. Open source, no server to run.">
 <meta property="og:url" content="https://anaaysampat.github.io/jarvis/">
-<meta property="og:image" content="https://anaaysampat.github.io/jarvis/og.png">
+<meta property="og:image" content="https://anaaysampat.github.io/jarvis/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,100..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,100..900,0..100;1,9..144,100..900,0..100&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="scene.js"></script>
 <script type="module" src="talk.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="stage" aria-hidden="true"><canvas id="scene"></canvas></div>
 
 <header class="top">
-  <a class="brand" href="#top" aria-label="JARVIS, back to top">
-    <img src="favicon.svg" alt="" width="26" height="26">JARVIS
-  </a>
+  <a class="brand" href="#top" aria-label="JARVIS, back to top"><i aria-hidden="true"></i>JARVIS</a>
   <nav aria-label="Sections">
-    <a href="#devices">What it does</a>
-    <a href="#say">Things to say</a>
+    <a href="#phone-h">Phone</a>
+    <a href="#pc-h">PC</a>
+    <a href="#tv-h">TV</a>
     <a href="#start">Get started</a>
     <a href="https://github.com/AnaaySampat/jarvis">GitHub</a>
   </nav>
 </header>
 
 <main id="main">
-  <section class="hero" id="top" data-shape="0">
+<div class="tour">
+  <!-- The set: a phone, a PC and a TV in one room, drawn with WebGL (stage.js). Decorative:
+       each demo is also written out, step by step, in its chapter's log. -->
+  <div class="stage" aria-hidden="true"><canvas class="set"></canvas></div>
+
+  <section class="hero" id="top" data-cam="hero" data-demo="hero">
     <div class="copy">
-      <span class="listen" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <h1>Hey<br> Jarvis.</h1>
-      <p class="lede">An open-source voice assistant for Android that does the tapping for you. It operates your apps, works your Windows PC and runs your TV.</p>
+      <p class="kicker">Open-source voice assistant for Android</p>
+      <h1 class="wave" aria-label="Hey Jarvis."><span aria-hidden="true"><i>H</i><i>e</i><i>y</i></span> <em aria-hidden="true"><i>J</i><i>a</i><i>r</i><i>v</i><i>i</i><i>s</i><i class="dot">.</i></em></h1>
+      <p class="lede">The assistant that does the tapping for you. It operates your apps, works your Windows PC and runs your TV.</p>
       <div class="ctas">
-        <a class="btn btn--go" href="https://github.com/AnaaySampat/jarvis/releases/latest" data-mood="listening">Download for Android</a>
+        <a class="btn btn--go" href="https://github.com/AnaaySampat/jarvis/releases/latest">Download for Android</a>
         <a class="btn" href="https://github.com/AnaaySampat/jarvis">Source on GitHub</a>
       </div>
       <p class="fine">Free and MIT licensed. Android 7.0 and up, 64-bit ARM. No server to run: the assistant lives in the app and talks to the AI provider you pick.</p>
     </div>
   </section>
 
-  <div id="devices">
-    <section class="chapter" data-shape="1" aria-labelledby="phone-h">
-      <div class="copy">
-        <h2 id="phone-h">It uses your phone the way you would.</h2>
-        <p>Tell it to open an app, play a song, snap a photo or change a setting. It reads the screen, works through the task a step at a time and checks the result before it tells you it’s done. It runs natively, so it keeps going while another app is in front.</p>
-        <p>Flashlight, volume, timers and opening apps happen instantly. Messages and calls find “Mom” even through a typo, and nothing goes out until you confirm it on screen. If it starts doing something odd, a floating <strong class="stop" data-mood="stop" data-tint="#ff4757">STOP</strong> button cancels it from any app.</p>
-        <ul class="said" aria-label="Try saying">
-          <li><button type="button">Open Spotify and play lofi.</button></li>
-          <li><button type="button">Message Mom on WhatsApp: on my way.</button></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="chapter" data-shape="2" aria-labelledby="pc-h">
-      <div class="copy">
-        <h2 id="pc-h">Your PC, from the couch.</h2>
-        <p>Pair the <a href="https://github.com/AnaaySampat/jarvis-windows">Windows app</a> by scanning a QR code. Then hand it whole tasks, watch its screen live and control it by touch, on the same Wi-Fi or from anywhere through Tailscale. Wake-on-LAN can switch it on from your home network.</p>
-        <p>It works the other way too. Ask your PC to set an alarm on your phone, and the phone sets it and reports back. Facts and routines you teach one device sync to the other while they’re connected.</p>
-        <ul class="said" aria-label="Try saying">
-          <li><button type="button">Set an alarm on my phone for 7.</button></li>
-          <li><button type="button">Remember that I prefer short answers.</button></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="chapter" data-shape="3" aria-labelledby="tv-h">
-      <div class="copy">
-        <h2 id="tv-h">Your TV takes orders.</h2>
-        <p>Play a Netflix episode, search YouTube, pause, change the volume or open an app on an Android TV. Ask what’s on and it looks at the screen, clicks through menus and checks each step. Nothing gets installed on the TV: JARVIS uses its network debugging connection.</p>
-        <p class="aside">Protected screens like Netflix’s player block screenshots, so JARVIS can’t see those.</p>
-        <ul class="said" aria-label="Try saying">
-          <li><button type="button">Play Stranger Things season 1 episode 1 on the TV.</button></li>
-          <li><button type="button">What’s on my TV?</button></li>
-        </ul>
-      </div>
-    </section>
-  </div>
-
-  <section class="say" id="say" data-shape="4" aria-labelledby="say-h">
+  <section class="chapter" data-cam="phone" data-demo="lofi" aria-labelledby="phone-h">
     <div class="copy">
-      <h2 id="say-h">Things to say</h2>
-      <p>Talk to it like a person. Say “Hey Jarvis”, tap the orb, or type.</p>
-      <dl class="lines">
-        <div data-mood="speaking" data-glyph="search"><dt>@research compare three note-taking apps and cite your sources.</dt><dd>Searches the web and reads the pages right on your phone, then answers with links.</dd></div>
-        <div data-mood="speaking" data-glyph="calc"><dt>Make me a tip calculator.</dt><dd>Builds a working page you can run, change and keep.</dd></div>
-        <div data-mood="speaking" data-glyph="home"><dt>When I get home, turn on the TV and play lofi.</dt><dd>Sets up an arrival routine: when your phone joins your home Wi-Fi, a notification offers to run it.</dd></div>
-        <div data-mood="speaking" data-glyph="clock"><dt>Turn on the torch and set an alarm for 7.</dt><dd>Does both, one after the other, and tells you how each one went.</dd></div>
-        <div data-mood="speaking" data-glyph="torch"><dt>Turn on the flashlight.</dt><dd>Done instantly, even before you’ve added an AI key.</dd></div>
-      </dl>
-    </div>
-  </section>
-
-  <section class="agents" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="agents-h">
-    <div class="wrap">
-      <h2 id="agents-h">Or hand it to a specialist.</h2>
-      <p class="intro">Pick an agent in chat, type its handle, or say “Tell the research agent to…”. Handoffs and findings show up right in the conversation.</p>
-      <ul class="handles">
-        <li style="--c:#00e5ff" data-tint="#00e5ff"><b>@auto</b>Picks the tools for each request, so you don’t have to.</li>
-        <li style="--c:#ffd166" data-tint="#ffd166"><b>@phone</b>This phone’s apps, switches, messages and calls.</li>
-        <li style="--c:#a07cff" data-tint="#a07cff"><b>@research</b>Searches, reads several sources and reports with links. Runs on the phone.</li>
-        <li style="--c:#3ecf8e" data-tint="#3ecf8e"><b>@files</b>Lists, reads and summarises files in a folder you give it.</li>
-        <li style="--c:#ff6fa8" data-tint="#ff6fa8"><b>@scheduler</b>Alarms, timers, reminders, your agenda and routines.</li>
-        <li style="--c:#ff8f4c" data-tint="#ff8f4c"><b>@content</b>Writes posts, messages and documents, and makes images.</li>
-        <li style="--c:#f5a524" data-tint="#f5a524"><b>@desktop</b>Windows apps on your paired PC.</li>
-        <li style="--c:#5b8cff" data-tint="#5b8cff"><b>@browser</b>Websites in your PC’s Chrome, where you’re already signed in.</li>
+      <p class="num">01 · Phone</p>
+      <h2 id="phone-h">It uses your phone the way you would.</h2>
+      <p>Tell it to open an app, play a song, snap a photo or change a setting. It reads the screen, works through the task a step at a time and checks the result before it tells you it’s done. It runs natively, so it keeps going while another app is in front.</p>
+      <p>Flashlight, volume, timers and opening apps happen instantly. Messages and calls find “Mom” even through a typo, and nothing goes out until you confirm it on screen. If it starts doing something odd, a floating <strong class="stop">STOP</strong> button cancels it from any app.</p>
+      <div class="demo" data-for="lofi">
+        <p class="demo-h"><b>Step by step</b><span>Recreated, not recorded</span><button type="button" class="replay" data-replay="lofi">Replay</button></p>
+        <ol class="log">
+          <li>You: “Play some lofi.”</li>
+          <li>JARVIS plans the task and puts STOP over every app.</li>
+          <li>Opens Music.</li>
+          <li>Taps Search and types “lofi”.</li>
+          <li>Taps the top result, Lofi beats.</li>
+          <li>Checks the screen: Lofi beats is playing.</li>
+          <li>Says “Playing Lofi beats.” and takes STOP away.</li>
+        </ol>
+      </div>
+      <ul class="said" aria-label="Try saying">
+        <li><button type="button">Play some lofi.</button></li>
+        <li><button type="button">Message Mom: on my way.</button></li>
       </ul>
     </div>
   </section>
 
-  <section class="home" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="home-h">
+  <section class="chapter" data-cam="pc" data-demo="pc" aria-labelledby="pc-h">
+    <div class="copy">
+      <p class="num">02 · PC</p>
+      <h2 id="pc-h">Your PC, from the couch.</h2>
+      <p>Pair the <a href="https://github.com/AnaaySampat/jarvis-windows">Windows app</a> by scanning a QR code. Then hand it whole tasks, watch its screen live and control it by touch, on the same Wi-Fi or from anywhere through Tailscale. Wake-on-LAN can switch it on from your home network.</p>
+      <p>It works the other way too. Ask your PC to set an alarm on your phone, and the phone sets it and reports back. Facts and routines you teach one device sync to the other while they’re connected.</p>
+      <div class="demo" data-for="pc">
+        <p class="demo-h"><b>Step by step</b><span>Recreated, not recorded</span><button type="button" class="replay" data-replay="pc">Replay</button></p>
+        <ol class="log">
+          <li>You, on the phone: “On my PC, start a shopping list in Notes.”</li>
+          <li>The phone asks for your fingerprint before the PC task runs.</li>
+          <li>The PC opens search and types “Notes”.</li>
+          <li>Opens Notes and types the list.</li>
+          <li>Checks the PC’s screen: the list is there.</li>
+          <li>Replies on the phone: “Done. The list is open in Notes on your PC.”</li>
+        </ol>
+      </div>
+      <ul class="said" aria-label="Try saying">
+        <li><button type="button">On my PC, start a shopping list.</button></li>
+        <li><button type="button">Remember that I prefer short answers.</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="chapter flip" data-cam="tv" data-demo="tv" aria-labelledby="tv-h">
+    <div class="copy">
+      <p class="num">03 · TV</p>
+      <h2 id="tv-h">Your TV takes orders.</h2>
+      <p>Play a Netflix episode, search YouTube, pause, change the volume or open an app on an Android TV. Ask what’s on and it looks at the screen, clicks through menus and checks each step. Nothing gets installed on the TV: JARVIS uses its network debugging connection.</p>
+      <div class="demo" data-for="tv">
+        <p class="demo-h"><b>Step by step</b><span>Recreated, not recorded</span><button type="button" class="replay" data-replay="tv">Replay</button></p>
+        <ol class="log">
+          <li>You: “Play Starfall episode 1 on the TV.”</li>
+          <li>Connects to the TV over network debugging.</li>
+          <li>Opens Starfall in the streaming app.</li>
+          <li>Selects Season 1, Episode 1.</li>
+          <li>Checks that the TV reports playback. Players like this one block screenshots, so the screen isn’t the proof.</li>
+          <li>Replies: “Episode 1 of Starfall is playing on the TV.”</li>
+        </ol>
+      </div>
+      <ul class="said" aria-label="Try saying">
+        <li><button type="button">Play Starfall episode 1 on the TV.</button></li>
+        <li><button type="button">What’s on my TV?</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="say" id="say" data-cam="all" aria-labelledby="say-h">
+    <div class="copy">
+      <p class="num">04 · Talk</p>
+      <h2 id="say-h">Things to say</h2>
+      <p>Talk to it like a person. Say “Hey Jarvis”, tap the orb, or type.</p>
+      <dl class="lines">
+        <div><dt>@research compare three note-taking apps and cite your sources.</dt><dd>Searches the web and reads the pages right on your phone, then answers with links.</dd></div>
+        <div><dt>Make me a tip calculator.</dt><dd>Builds a working page you can run, change and keep.</dd></div>
+        <div><dt>When I get home, turn on the TV and play lofi.</dt><dd>Sets up an arrival routine: when your phone joins your home Wi-Fi, a notification offers to run it.</dd></div>
+        <div><dt>Turn on the torch and set an alarm for 7.</dt><dd>Does both, one after the other, and tells you how each one went.</dd></div>
+      </dl>
+    </div>
+  </section>
+</div>
+
+  <section class="agents" aria-labelledby="agents-h">
+    <div class="wrap">
+      <p class="num">05 · Agents</p>
+      <h2 id="agents-h">Or hand it to a specialist.</h2>
+      <p class="intro">Pick an agent in chat, type its handle, or say “Tell the research agent to…”. Handoffs and findings show up right in the conversation.</p>
+      <ul class="keys">
+        <li style="--c:var(--ink)"><kbd>@auto</kbd>Picks the tools for each request, so you don’t have to.</li>
+        <li style="--c:#e0a100"><kbd>@phone</kbd>This phone’s apps, switches, messages and calls.</li>
+        <li style="--c:#6d4dff"><kbd>@research</kbd>Searches, reads several sources and reports with links. Runs on the phone.</li>
+        <li style="--c:#2b8a3e"><kbd>@files</kbd>Lists, reads and summarises files in a folder you give it.</li>
+        <li style="--c:#d6336c"><kbd>@scheduler</kbd>Alarms, timers, reminders, your agenda and routines.</li>
+        <li style="--c:#ff4f12"><kbd>@content</kbd>Writes posts, messages and documents, and makes images.</li>
+        <li style="--c:#0b7285"><kbd>@desktop</kbd>Windows apps on your paired PC.</li>
+        <li style="--c:#2f5bea"><kbd>@browser</kbd>Websites in your PC’s Chrome, where you’re already signed in.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="home" aria-labelledby="home-h">
     <div class="wrap">
       <figure class="device" id="device">
         <div class="phone3d">
-          <i style="--k:10"></i><i style="--k:9"></i><i style="--k:8"></i><i style="--k:7"></i><i style="--k:6"></i><i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i>
-          <img src="img/home.webp" width="600" height="1261" alt="The JARVIS home screen: a sphere of points, “Good evening. It’s 56° in London, with rain.”, three suggestions and a bar that says “Ask, or say Hey Jarvis”.">
+          <i style="--k:8"></i><i style="--k:7"></i><i style="--k:6"></i><i style="--k:5"></i><i style="--k:4"></i><i style="--k:3"></i><i style="--k:2"></i><i style="--k:1"></i>
+          <img src="img/home.webp" width="600" height="1261" loading="lazy" alt="The JARVIS home screen: a sphere of points, “Good evening. It’s 56° in London, with rain.”, three suggestions and a bar that says “Ask, or say Hey Jarvis”.">
         </div>
+        <figcaption>The real home screen, captured from the app.</figcaption>
       </figure>
       <div class="copy">
+        <p class="num">06 · Home</p>
         <h2 id="home-h">A home that talks in sentences.</h2>
         <p>A greeting, the weather and a few things to try, then your answer in big type. One bar at the bottom does typing and talking, and the orb in it is the talk button, right under your thumb.</p>
         <p>Make JARVIS your phone’s assistant and the assistant gesture opens it as a card over whatever app you’re in, already listening.</p>
-        <p class="aside">The sphere behind this page is the one on its home screen.</p>
       </div>
     </div>
   </section>
 
-  <section class="more" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="more-h">
+  <section class="more" aria-labelledby="more-h">
     <div class="wrap">
+      <p class="num">07 · More</p>
       <h2 id="more-h">Also in the box</h2>
       <div class="grid">
         <article>
@@ -171,8 +211,9 @@
     </div>
   </section>
 
-  <section class="start" id="start" data-shape="5" data-dim="0.4" data-x="0" aria-labelledby="start-h">
+  <section class="start" id="start" aria-labelledby="start-h">
     <div class="wrap">
+      <p class="num">08 · Start</p>
       <h2 id="start-h">Up and running in four steps</h2>
       <ol class="steps">
         <li>
@@ -202,6 +243,7 @@
 
 <footer class="foot">
   <div class="wrap">
+    <p class="foot-word" aria-hidden="true">Hey <em>Jarvis.</em></p>
     <p>JARVIS is open source under the MIT license. Built with Tauri, React and TypeScript, a Rust core compiled to WebAssembly, and Kotlin.</p>
     <nav aria-label="Project links">
       <a href="https://github.com/AnaaySampat/jarvis">Source</a>
@@ -214,15 +256,15 @@
   </div>
 </footer>
 
-<div class="flash" aria-hidden="true"></div>
+<div class="torch" aria-hidden="true"></div>
 <form class="bar" id="bar" aria-label="Talk to this page">
   <div class="bubble">
     <p class="heard" id="heard"></p>
     <p class="answer" id="reply" role="status"></p>
   </div>
   <div class="chips" role="group" aria-label="Things to try">
+    <button type="button">Play some lofi</button>
     <button type="button">Show me the TV</button>
-    <button type="button">Play some music</button>
     <button type="button">Turn on the flashlight</button>
     <button type="button">Make it purple</button>
   </div>
