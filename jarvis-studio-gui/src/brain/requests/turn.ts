@@ -5,12 +5,13 @@
 
 import { configReady } from "../config";
 import { runTurn } from "../loop";
-import { directCommand } from "../directCommands";
-import { traceOf } from "../conversation";
+import { directChain, directCommand } from "../directCommands";
+import { confirmedPhrasings, learnFrom } from "../learnedPhrasings";
+import { conversationObjective, traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
-import { directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
+import { directChainTurn, directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
 import { buildTurnRequest } from "./turnContext";
 import type { BrainContext, TurnOutput, TurnScope } from "./context";
 
@@ -30,14 +31,25 @@ export async function turn(
   const file = request?.file;
   // With a photo or a file attached the request is about that, never an instant command.
   const attached = Boolean(images?.length || file);
-  const direct = !scope && !attached ? directCommand(text, { tv: deps.tv != null }) : undefined;
+  const instant = !scope && !attached;
+  const tv = deps.tv != null;
+  // Phrasings learned from the model's own answers (learnedPhrasings.ts): only the user's
+  // own requests on the phone use them, and teach them.
+  const learned = instant ? confirmedPhrasings() : [];
+  const direct = instant ? directCommand(text, { tv, learned }) : undefined;
   if (direct) {
     const done = await directCommandTurn(ctx, direct, config, deps, text, display, request);
     if (done) return done;
   }
+  // Only direct commands, joined ("turn on the torch and set volume to 40"): each in turn.
+  const chain = instant && !direct ? directChain(text, { tv, learned }) : undefined;
+  if (chain) {
+    const done = await directChainTurn(ctx, chain, config, deps, text, display, request);
+    if (done) return done;
+  }
 
   // Local weather and a notification read need no model, so they don't wait on a key.
-  const read = !scope && !attached ? directReadTurn(ctx, deps, text, display, request) : undefined;
+  const read = instant ? directReadTurn(ctx, deps, text, display, request) : undefined;
   if (read) return await read;
 
   if (!configReady(config)) {
@@ -53,8 +65,7 @@ export async function turn(
     };
   }
 
-  const image =
-    !scope && !attached ? directImageTurn(ctx, deps, text, display, request) : undefined;
+  const image = instant ? directImageTurn(ctx, deps, text, display, request) : undefined;
   if (image) return await image;
 
   const { messages, tools, fullTools } = await buildTurnRequest(
@@ -75,6 +86,11 @@ export async function turn(
     opts.onFallback,
     fullTools,
   );
+  // The request itself, not a "Done" that resumed an earlier one: a phrasing to learn?
+  if (instant && conversationObjective(messages) === text) {
+    const before = messages.filter((m) => m.role === "assistant" && m.content).at(-1);
+    learnFrom(text, toolResults, before?.content ?? "");
+  }
 
   // ponytail: the photo itself isn't kept (localStorage would fill in a few photos), so a
   // follow-up works from JARVIS's own description of it. Keep the last one in memory if

@@ -124,9 +124,72 @@ pub fn is_complex_task(text: &str) -> bool {
         return true;
     }
     let pattern = format!(
-        r"(?:\b(?:and(?:\s+then)?|then|also|afterwards|next)\s+|[;\n]\s*|[.!?]\s+)(?:please\s+)?{ACTION}\b|\b(?:first|second|finally)\s+{ACTION}\b"
+        r"(?:\b(?:and(?:\s+then)?|then|also|afterwards|next|aur|phir|fir|plus)\s+|[;&+\n]\s*|[.!?]\s+)(?:please\s+)?{ACTION}\b|\b(?:first|second|finally)\s+{ACTION}\b"
     );
+    // Two things to act on ("torch on & dnd", "a logo for my cafe, torch on") or one
+    // asked for more than once ("volume up twice") is more than one step, joined by a
+    // verb or not (2026-12-04).
     js::test(&pattern, "i", text)
+        || named_subjects(text).len() > 1
+        || joined_subject(text)
+        || asks_repeat(text)
+}
+
+/// A join followed by something to act on, with at most a few filler words between:
+/// "a logo for my cafe, torch on", "…and the torch". "Rock and roll music" isn't.
+fn joined_subject(text: &str) -> bool {
+    let said = text.to_lowercase();
+    let join = r"(?:[,;&+]|\b(?:and|then|also|aur|phir|fir|plus|with)\b)\s*(?:(?:please|turn|switch|put|set|start|the|my|a|an|on|off|up|down)\s+){0,3}";
+    SUBJECTS.iter().any(|(_, words)| {
+        let words = words.trim_start_matches(r"\b");
+        js::test(&format!("{join}{words}"), "", &said)
+    })
+}
+
+/// Things a request can act on, each with the words that name it. Two of them in one
+/// request make it more than one step.
+const SUBJECTS: [(&str, &str); 22] = [
+    ("torch", r"\b(flash ?light|torch)\b"),
+    ("dnd", r"\b(do not disturb|dnd)\b"),
+    ("ringer", r"\b(silent|vibrat\w*|ringer)\b"),
+    ("volume", r"\b(volume|louder|quieter)\b"),
+    ("media", r"\b(music|songs?|tracks?|playlist)\b"),
+    ("brightness", r"\b(brightness|brighter|dimmer)\b"),
+    ("rotate", r"\b(auto[- ]?rotat\w*|rotation)\b"),
+    ("lock", r"\block (?:the |my )?(?:phone|screen)\b"),
+    ("alarm", r"\b(alarms?|wake me)\b"),
+    ("timer", r"\b(timers?|countdown)\b"),
+    ("reminder", r"\bremind\w*"),
+    ("wifi", r"\bwi-?fi\b"),
+    ("bluetooth", r"\bbluetooth\b"),
+    ("hotspot", r"\bhotspot\b"),
+    ("data", r"\bmobile data\b"),
+    ("airplane", r"\b(airplane|aeroplane|flight) mode\b"),
+    ("weather", r"\b(weather|forecast)\b"),
+    ("news", r"\b(news|headlines)\b"),
+    ("navigate", r"\b(navigate|directions)\b"),
+    ("notifications", r"\bnotifications?\b"),
+    ("battery", r"\bbattery saver\b"),
+    ("dark", r"\bdark (mode|theme)\b"),
+];
+
+/// The subjects (`SUBJECTS` ids) a request names, in table order.
+pub(crate) fn named_subjects(text: &str) -> Vec<&'static str> {
+    let said = text.to_lowercase();
+    SUBJECTS
+        .iter()
+        .filter(|(_, words)| js::test(words, "", &said))
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// "Twice", "three times", "skip two songs": one thing asked for more than once.
+pub(crate) fn asks_repeat(text: &str) -> bool {
+    js::test(
+        r"\b(twice|thrice|(?:two|three|four|five|six|\d+) (?:more )?(?:times|songs|tracks|notches|steps|levels|clicks))\b",
+        "i",
+        text,
+    )
 }
 
 /// True only for a request to CREATE or show a new image. Questions about image
@@ -254,6 +317,32 @@ mod tests {
         assert!(is_complex_task("Open Settings and then turn on wifi"));
         assert!(is_complex_task("Open Settings. Turn on wifi"));
         assert!(!is_complex_task("Open Settings"));
+        // Chains with no verb after the join, or none at all (2026-12-04).
+        for chain in [
+            "turn on do not disturb, set an alarm for 7",
+            "torch on & dnd",
+            "turn on the torch with do not disturb",
+            "torch on dnd on",
+            "torch on karo aur dnd bhi",
+            "volume up twice",
+            "skip two songs",
+            "make me a logo for my cafe, torch on",
+            "generate a wallpaper of a sunset & turn on dnd",
+            "turn on wifi and bluetooth",
+        ] {
+            assert!(is_complex_task(chain), "{chain}");
+        }
+        for single in [
+            "turn on the torch",
+            "set a timer for two minutes",
+            "draw a cat and a dog",
+            "message mum saying I'm late and hungry",
+            "turn the torch off please, it's too bright",
+            "set an alarm for 7 to wake me up",
+            "I have a flight, make sure an alarm wakes me at 7",
+        ] {
+            assert!(!is_complex_task(single), "{single}");
+        }
     }
 
     #[test]

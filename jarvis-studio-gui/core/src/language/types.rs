@@ -75,6 +75,9 @@ pub struct ToolCall {
     pub argument_error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thought_signature: Option<String>,
+    /// The model that made the call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// One call a past turn made, kept with its answer (`ToolTrace`).

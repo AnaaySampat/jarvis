@@ -3,7 +3,8 @@
  */
 
 import { REPLY, REPLY_TOOL } from "../tools/registry";
-import { chatOverLadder, type RouteEvent } from "../ask";
+import { chatOverLadder, ExhaustedError, type RouteEvent } from "../ask";
+import { ProviderError } from "../errorClass";
 import type { LLMReply } from "../providers";
 import { count } from "../toolMetrics";
 import type { TurnState } from "./state";
@@ -33,12 +34,17 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
     const forced = tools.length > 0;
     // First in the list: models lean on whatever they read first when forced to call.
     const offered = forced ? [REPLY_TOOL, ...tools] : tools;
-    let out = await chatOverLadder(convo, offered, deps.config, onFallback, {
-      ...opts,
-      forceTool: forced,
-    });
-    // Nothing back at all (a malformed forced call): ask once more, unforced.
-    if (forced && !out.text.trim() && !out.toolCalls.length) {
+    let out: LLMReply;
+    try {
+      out = await chatOverLadder(convo, offered, deps.config, onFallback, {
+        ...opts,
+        forceTool: forced,
+      });
+    } catch (err) {
+      // Every model left answered the forced call badly (Gemini's malformed call or empty
+      // reply, Groq's tool_use_failed: a 400 that skips the model, unbenched): ask once
+      // more, unforced, rather than end on "I've used up the free quota".
+      if (!forced || !answeredBadly(err)) throw err;
       count(run.metrics, "empty_retries");
       out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
     }
@@ -46,6 +52,15 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
   } finally {
     count(run.metrics, "choosing_ms", Date.now() - started);
   }
+}
+
+/** The ladder ran out on a 400: the last model's reply to this request failed, not its quota. */
+function answeredBadly(err: unknown): boolean {
+  return (
+    err instanceof ExhaustedError &&
+    err.lastError instanceof ProviderError &&
+    err.lastError.status === 400
+  );
 }
 
 /** A forced round answers through `reply`; read that call as the plain answer it is.

@@ -20,11 +20,14 @@ proof. A plain boolean success claim is insufficient for these delegated tasks.
 
 The assistant reviews every successful model-routed tool turn against the original
 objective and the executed evidence, including a single tool: a successful open cannot
-prove a requested save. Missing requirements or an unavailable completion checker leave
-the workflow suspended and produce a partial or unverified reply. A claim repeated without
-any tool execution is replaced with an honest unconfirmed result. Failed, denied and
-unverified receipts cannot be promoted by the assistant's wording. Native operator
-verification and user approvals are independent of this review.
+prove a requested save. A turn with an unverified receipt (an accepted Clock intent) is
+reviewed too, so a requested step that never ran is named; the review lists an unverified
+step as completed but unconfirmed, and its "succeeded" is capped at unverified. Missing
+requirements leave the workflow suspended and produce a partial reply; an unavailable
+checker leaves it unverified, and the reply quotes each step's own receipt. A claim
+repeated without any tool execution is replaced with an honest unconfirmed result. Failed,
+denied and unverified receipts cannot be promoted by the assistant's wording. Native
+operator verification and user approvals are independent of this review.
 
 ## Direct paths (no model call)
 

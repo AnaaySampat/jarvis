@@ -3,7 +3,7 @@
 //!
 //! | Module | Ported from (`src/brain/`) |
 //! |---|---|
-//! | [`direct_commands`] | `directCommands.ts` — complete one-step commands |
+//! | [`direct_commands`] | `directCommands.ts` — complete one-step commands, and chains of them |
 //! | [`one_step`] | `oneStep.ts` — does the request name the action taken |
 //! | [`conversation`] | `conversation.ts` — objective, saved traces, replayed history |
 //! | [`reminder_time`] | `schedule/reminderTime.ts` — the words of a "when" |
@@ -23,23 +23,37 @@ pub mod types;
 
 use crate::bridge::{run, unknown, CoreError};
 use conversation::TracedResult;
+use direct_commands::{Learned, Step};
 use reply_checks::Outcome;
 use serde_json::Value;
 use types::{Args, ChatMessage};
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
-        "direct_command" => run(args, |(text, tv): (String, bool)| {
-            direct_commands::direct_command(&text, tv)
+        "direct_command" => run(args, |(text, tv, learned): (String, bool, Vec<Learned>)| {
+            direct_commands::direct_command(&text, tv, &learned)
         }),
+        "direct_chain" => run(args, |(text, tv, learned): (String, bool, Vec<Learned>)| {
+            direct_commands::direct_chain(&text, tv, &learned)
+        }),
+        "learnable" => run(
+            args,
+            |(text, name, a, after): (String, String, Args, String)| {
+                direct_commands::learnable(&text, &name, &a, &after)
+            },
+        ),
+        "direct_chain_reply" => run(args, |(ran, not_run): (Vec<Outcome>, Vec<Step>)| {
+            direct_commands::chain_reply(&ran, &not_run)
+        }),
+        "direct_step" => run(args, |(step,): (Step,)| direct_commands::describe(&step)),
         "names_action" => run(args, |(request, tool, a): (String, String, Args)| {
             one_step::names_action(&request, &tool, &a)
         }),
         "conversation_objective" => run(args, |(messages,): (Vec<ChatMessage>,)| {
             conversation::conversation_objective(&messages)
         }),
-        "trace_of" => run(args, |(results,): (Vec<TracedResult>,)| {
-            conversation::trace_of(&results)
+        "trace_of" => run(args, |(results, keep): (Vec<TracedResult>, usize)| {
+            conversation::trace_of(&results, keep)
         }),
         "reminder_when" => run(args, |(when,): (String,)| {
             reminder_time::reminder_when(&when)
@@ -81,14 +95,71 @@ mod tests {
     #[test]
     fn operations_answer_through_the_bridge() {
         assert_eq!(
-            call("language.direct_command", json!(["call Mum", false])),
+            call("language.direct_command", json!(["call Mum", false, []])),
             Ok(
                 json!({"id": "direct", "name": "call_contact", "args": {"to": "Mum", "app": "phone"}})
             )
         );
         assert_eq!(
-            call("language.direct_command", json!(["open it", false])),
+            call("language.direct_command", json!(["open it", false, []])),
             Ok(json!(null))
+        );
+        assert_eq!(
+            call(
+                "language.direct_chain",
+                json!(["turn on the torch and call Mum", false, []])
+            ),
+            Ok(json!([
+                {"id": "direct", "name": "device_control", "args": {"action": "flashlight_on"}},
+                {"id": "direct", "name": "call_contact", "args": {"to": "Mum", "app": "phone"}}
+            ]))
+        );
+        assert_eq!(
+            call(
+                "language.direct_chain",
+                json!(["turn on the torch", false, []])
+            ),
+            Ok(json!(null))
+        );
+        // A learned phrasing, and one to learn.
+        let kill = json!([{"phrase": "kill torch", "name": "device_control", "args": {"action": "flashlight_off"}}]);
+        assert_eq!(
+            call(
+                "language.direct_command",
+                json!(["kill the torch", false, kill])
+            ),
+            Ok(
+                json!({"id": "direct", "name": "device_control", "args": {"action": "flashlight_off"}})
+            )
+        );
+        assert_eq!(
+            call(
+                "language.learnable",
+                json!(["kill the torch please", "device_control", {"action": "flashlight_off"}, ""])
+            ),
+            Ok(
+                json!({"phrase": "kill torch", "name": "device_control", "args": {"action": "flashlight_off"}})
+            )
+        );
+        assert_eq!(
+            call(
+                "language.direct_step",
+                json!([{"name": "device_control", "args": {"action": "dnd_off"}}])
+            ),
+            Ok(json!("turn Do Not Disturb off"))
+        );
+        assert_eq!(
+            call(
+                "language.direct_chain_reply",
+                json!([
+                    [{"ok": true, "summary": "Flashlight on.", "status": "succeeded"}],
+                    [{"name": "set_alarm", "args": {"hour": 7, "minute": 0}}]
+                ])
+            ),
+            Ok(json!({
+                "reply": "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so this didn't run: set an alarm for 7:00 AM.",
+                "status": "partial"
+            }))
         );
         assert_eq!(
             call("language.reminder_when", json!(["at 3pm"])),
@@ -101,7 +172,7 @@ mod tests {
         assert_eq!(
             call(
                 "language.trace_of",
-                json!([[{"ok": true, "summary": "no call"}]])
+                json!([[{"ok": true, "summary": "no call"}], 3])
             ),
             Ok(json!(null))
         );

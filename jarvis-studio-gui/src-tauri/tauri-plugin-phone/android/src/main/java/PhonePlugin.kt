@@ -865,7 +865,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         res.put("seq", seq)
         res.put("listening", WakeWordService.isListening)
         // Once the command after the wake has ended, a poll also carries the clip (wake +
-        // command, up to ~13 s / ~550 KB, sent once) for wakeword.ts to transcribe.
+        // command, up to ~18 s / ~770 KB, sent once) for wakeword.ts to transcribe.
         WakeWordService.takePreRoll(seq)?.let {
             res.put("preRoll", it.wavBase64)
             res.put("speech", it.speech)

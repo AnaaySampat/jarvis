@@ -1,10 +1,11 @@
-//! Gemini / Vertex `generateContent` decisions: the `generationConfig` a model takes.
-//! Port of `genConfig` in `src/brain/providers/gemini.ts`.
+//! Gemini / Vertex `generateContent` decisions: the `generationConfig` a model takes
+//! (port of `genConfig` in `src/brain/providers/gemini.ts`), and which calls in a request
+//! need Google's signature bypass ([`unsigned_steps`]).
 //!
 //! The request body and the reply parsing stay in TypeScript: a body carries the whole
 //! tool palette and chat history (15–30 KB, growing with the chat), and building it here
 //! meant shipping that across the bridge on every model call — measured ~10× slower than
-//! building it in the WebView.
+//! building it in the WebView. [`unsigned_steps`] gets one small summary per message.
 
 use crate::js;
 use crate::policy::Thinking;
@@ -121,10 +122,106 @@ fn capped(model: &str, level: Thinking) -> Option<ThinkingConfig> {
     }
 }
 
+/// One message of a Gemini request, as far as thought signatures go (`buildRequest`
+/// sends one per message, in order; anything else is `{}`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignatureStep {
+    /// A user message with text. Google's current turn starts at the last one: a
+    /// function response doesn't start one, the loop's own notes (user text) do.
+    #[serde(default)]
+    pub user_text: bool,
+    /// A model step of function calls (one assistant message).
+    #[serde(default)]
+    pub calls: bool,
+    /// The model that made the step's calls (`ToolCall.model`), when known.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// The step's first call carries a thought signature.
+    #[serde(default)]
+    pub signed: bool,
+}
+
+/// The steps (message indexes) whose first function call must carry Google's bypass
+/// value instead of what it has, in a request to `model`.
+///
+/// Gemini 3 400s on a request whose current turn (everything after the last user message
+/// with text) has a step of calls whose first call lacks a thought signature, and a
+/// signature is only valid for the model that made it. A step answered by another route
+/// (Groq winning the 6 s hedge, a fallback Gemini model) has none, or a foreign one;
+/// Google documents `skip_thought_signature_validator` for calls it didn't generate. Every
+/// Gemini model gets it (2.5 accepts it too); Gemma isn't sent it. Earlier turns aren't
+/// validated, so their calls (history replayed unsigned) are left as they are.
+pub fn unsigned_steps(model: &str, steps: &[SignatureStep]) -> Vec<usize> {
+    if !js::test("^gemini", "i", model) {
+        return Vec::new();
+    }
+    let current = steps.iter().rposition(|s| s.user_text).map_or(0, |i| i + 1);
+    steps
+        .iter()
+        .enumerate()
+        .skip(current)
+        .filter(|(_, step)| {
+            let own = step.model.as_deref().is_none_or(|made_by| made_by == model);
+            step.calls && !(step.signed && own)
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_current_turn_calls_without_an_own_signature_get_the_bypass() {
+        let user = || SignatureStep {
+            user_text: true,
+            ..SignatureStep::default()
+        };
+        let other = SignatureStep::default;
+        let calls = |model: Option<&str>, signed: bool| SignatureStep {
+            calls: true,
+            model: model.map(str::to_owned),
+            signed,
+            ..SignatureStep::default()
+        };
+        let flash = "gemini-3.6-flash";
+        let steps = [
+            user(),
+            calls(None, false), // history replayed unsigned: an earlier turn
+            other(),
+            other(),
+            user(), // the request: the current turn starts after it
+            calls(Some("openai/gpt-oss-120b"), false), // Groq won the hedge
+            other(),
+            calls(Some("gemini-3.5-flash"), true), // another Gemini model's signature
+            other(),
+            calls(Some(flash), true), // this model's own
+            other(),
+            calls(Some(flash), false), // its own, but unsigned
+            other(),
+            calls(None, true), // made by an unknown model, signed: kept
+        ];
+        assert_eq!(unsigned_steps(flash, &steps), vec![5, 7, 11]);
+        // 2.5 accepts the bypass too; Gemma isn't sent it.
+        assert_eq!(
+            unsigned_steps("Gemini-2.5-flash", &steps),
+            vec![5, 7, 9, 11]
+        );
+        assert_eq!(
+            unsigned_steps("gemma-4-31b-it", &steps),
+            Vec::<usize>::new()
+        );
+        // The loop's own note is user text: the calls before it are an earlier turn.
+        let mut noted = steps.to_vec();
+        noted.push(user());
+        assert_eq!(unsigned_steps(flash, &noted), Vec::<usize>::new());
+        // No user text at all: the whole request is the current turn.
+        assert_eq!(unsigned_steps(flash, &[calls(None, false)]), vec![0]);
+        assert_eq!(unsigned_steps(flash, &[]), Vec::<usize>::new());
+    }
 
     #[test]
     fn thinking_off_per_generation_agrees_with_the_native_operator() {

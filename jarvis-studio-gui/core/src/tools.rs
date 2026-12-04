@@ -31,6 +31,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "repeats_uncertain" => run(args, |(uncertain, next): (Vec<Option<Value>>, Value)| {
             operations::repeats_uncertain(&uncertain, &next)
         }),
+        "blocks_progress" => run(args, |(uncertain,): (Vec<Option<Value>>,)| {
+            operations::blocks_progress(&uncertain)
+        }),
+        "repeatable_step" => run(args, |(ty, text): (String, String)| {
+            operations::repeatable_step(&ty, &text)
+        }),
         // results.ts
         "agent_result" => run(args, |(facts,): (results::ResultFacts,)| {
             results::agent_result(facts)

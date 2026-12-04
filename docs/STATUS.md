@@ -19,8 +19,8 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
-**JS checks, run 2026-12-04:** `npm test` 1240 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Rust core, run 2026-12-04:** `cargo test` 275 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**JS checks, run 2026-12-04:** `npm test` 1328 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -302,8 +302,9 @@ brain with only the model and the phone faked. Three faults, all fixed:
 - After an alarm, timer or reminder, the rest of the request never ran: a Clock intent is never confirmed on Android,
   and an unconfirmed effect refused every later change. "Set an alarm for 7am and turn on do not disturb" set the
   alarm only, and the reply didn't say DND was skipped. Now only a call that could repeat the unconfirmed effect is
-  refused: the same alarm time, timer length or reminder time, the same person, a phone or PC task, or anything at
-  all after an unconfirmed phone or PC task (`tools.repeats_uncertain`).
+  refused: the same alarm time, timer length or reminder time, the same person, a phone or PC task whose goal could
+  repeat it, or anything at all after an unconfirmed phone or PC task (`tools.repeats_uncertain`; the phone/PC part
+  was narrowed later the same day, below).
 - "Turn on the torch and do not disturb", "torch on and volume up", "torch on then off" and "dnd, set an alarm" ended
   on the first step's receipt when the model did one step per round. The one-step ending now also needs the request to
   ask for nothing else: a part joined on with and/then/a comma/&/aur that asks for something (a verb, a question, a
@@ -311,12 +312,70 @@ brain with only the model and the phone faked. Three faults, all fixed:
   ("…, it's too bright") don't.
 - When a step was unconfirmed the reply opened "I couldn't finish all of that", called the Clock step "(failed)",
   quoted only the last three steps and ended "Still unconfirmed: An earlier action could not be verified". Now it is
-  "Here's where that stands, sir:" with each step, up to five, and an unconfirmed one marked "(unconfirmed)"; "couldn't
+  "Here's where that stands, sir:" with each step, up to six (five at first), and an unconfirmed one marked "(unconfirmed)"; "couldn't
   finish" only when a step failed, wasn't approved or never ran. A step refused here (texting from WhatsApp) adds
   "The rest of that request didn't run."
 When the model does one step and claims both, or a step fails and the reply says it worked, only the completion
 review catches it (it did, with a reviewer that answers like a real one). Device checks in
 [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
+**Built 2026-12-04 (second pass), unit tests, scripted-model runs and JVM tests only: chained commands end to end.**
+Chains still mostly failed after the first pass. Audits of the turn loop, the providers, voice capture and the native
+operator found the faults below; each is fixed and pinned by a test. No real model was available (no keys here), so
+model behaviour is only what scripted replies stand in for.
+- **No model for a chain of direct commands.** "Torch on and dnd on", "turn on the torch, set an alarm for 7am and
+  pause the music", "volume up, volume up" (2–6 parts, every part a direct command; "call X" only last) run step by
+  step without a model (`language.direct_chain`). A failed step doesn't stop the next; STOP is checked between steps;
+  the reply lists each step's own result, and every step's call is saved for the next turn.
+- **Running out of rounds.** A chain of four or more steps stopped after three rounds. The budget now grows while each
+  round moves the request on (up to six rounds; `load_tools` rounds are free), also after an unconfirmed alarm, timer
+  or one-step action (`tools.blocks_progress`: only an unconfirmed phone/PC task, or one this request can't describe,
+  stops it). A request that runs out says "The rest of that request didn't run."
+- **Repeats.** "Volume up twice", "skip three songs": a second volume step or track skip after one that worked is the
+  next step, not a duplicate (`tools.repeatable_step`). Volume up after one whose outcome is unknown is still refused.
+- **Phone task after a one-step action.** "Set an alarm for 7 then open YouTube and play lofi": the phone task was
+  refused as a possible repeat of the alarm. Now only a goal that names the unconfirmed effect (an alarm word, the
+  person messaged, the device switched) is refused. A second phone task is still refused, and the reply says that
+  part was not done; the `phone_task` declaration asks for every phone part in one task.
+- **Ending too early.** One-step answers ended a chain whose second part was joined with "n", "with", "along with",
+  "twice", or named a second subject ("torch on dnd on"); those now go the long way (`one_step.asks_for_more`). The
+  complex-request check counts "aur/phir/plus/;/&/+", two named subjects and a joined subject.
+- **Honest endings.** The completion review now runs on a chain with an unconfirmed step (it used to be skipped), but
+  can only mark it unconfirmed, never succeeded; a reviewer "succeeded" over a step that never ran becomes partial; an
+  all-ok chain no longer opens "I couldn't finish".
+- **Providers.** Gemini 3 400'd when a later round of the same request came from another route (Groq winning the hedge,
+  a fallback Gemini model): such calls now carry Google's signature bypass. An empty or malformed Gemini reply is a
+  provider failure (the next model answers; if none can, the round is asked again unforced). Mistral's 9-character
+  call ids, duplicate Gemini call ids across rounds, and a saved trace replayed after a non-user message (a Gemini 400)
+  are fixed. Groq's call-shaped text ("<function=…>", "to=functions.") is no longer read as an answer.
+- **Voice.** The wake capture cut a chain at its first breath (1 s of quiet; the longest surviving pause was 880 ms) and
+  at 10 s. It now ends on 1.4 s of quiet, 2 s once the speaker has gone on after a pause, and at 15 s; tap-to-talk uses
+  the same rule. A request that a pause ended on "and"/"then"/"aur"/a comma reopens the mic and goes with the rest as
+  one request. A "Hey Jarvis" while busy is no longer dropped silently.
+- **Phone operator** (`OperatorCore.kt`). "Play lofi on YouTube, then message Priya" was rejected as "nothing is
+  playing" once WhatsApp opened; one text to two people was refused as a duplicate in the second chat; "turn on
+  Bluetooth and tell me my security patch level" suspended as R3; the app opened first was whichever app the goal
+  named, not the first part's; a chain that gave up halfway didn't say which parts landed. All fixed; a change part
+  that names a sensitive area, or points back at what a lookup found ("…and revoke it"), stays R3 (SECURITY ▸ accepted
+  risks). `stay_in_app` mid-chain is left to the brain's guidance.
+Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
+
+**Built 2026-12-04 (third pass), unit tests only: direct commands read from their words, and learned phrasings.**
+- **Words, not sentences.** A direct command is now read word by word (`core/src/language/direct_commands/words.rs`,
+  `intents.rs`): each command has its words ("torch", "flashlight", "do not disturb", on/off/enable/disable), its
+  values (a timer's length, an alarm's time, a volume level, number words included), and every other word must be
+  filler ("please", "the", "now", "can you", "on my phone"). One word that is neither sends the request to the model,
+  as before. "Could you put the flashlight on please", "volume to forty percent", "set a timer for 1 hour 20 minutes",
+  "wake me at seven thirty in the morning", "open up Spotify" now run directly; "turn on the torch so I can see",
+  "don't turn on the torch", "is the torch on?" and "set an alarm for 7:30" (no am/pm) still go to the model.
+- **Learned phrasings.** A request the matcher doesn't know that the model answers with one direct command (a switch,
+  the time or date, an app, a timer, an alarm, a volume level) is noted (`learnedPhrasings.ts`); after the model
+  answers the same words the same way twice, they run directly, in a chain too, and a timer/alarm/volume phrasing reads
+  its value from each new request. Never learned: calls, messages, phone tasks; PC or WhatsApp requests; a reply to
+  JARVIS's question; words that point elsewhere ("it", "when", "tomorrow", "don't", "and"). Memory ▸ Learned phrasings
+  lists them and forgets one. Phone only.
+- Not run on a device or with a live model. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands ▸
+  Third pass.
 
 **Open / limits**
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.

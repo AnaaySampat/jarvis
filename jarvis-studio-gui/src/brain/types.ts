@@ -49,12 +49,17 @@ export interface ToolCall {
   /** A malformed provider payload must reach validation, never become default arguments. */
   argumentError?: string;
   /**
-   * Gemini 2.5+ "thinking" models attach this to functionCall parts; it must be
-   * echoed back verbatim on the same part when the call is replayed in a later
-   * turn's history, or Vertex/Gemini reject the request with a 400 ("missing a
-   * thought_signature"). Absent for models that don't use extended thinking.
+   * Gemini's thought signature: 3.x (and 2.5 while thinking) puts one on the first
+   * functionCall part of each step. Within the current turn (everything after the last
+   * user message with text, so the later rounds of the same request) Gemini 3 400s on a
+   * step whose first call lacks one, and a signature is only valid for the model that made
+   * it: `gemini.ts` echoes it on the same part to that model, and sends Google's bypass
+   * value instead for a call another model made (`model`). Saved history keeps none.
    */
   thoughtSignature?: string;
+  /** The model that made this call (the route's model id), set by the provider that
+   *  parsed it: Gemini's body builder needs to know whose thought signature it holds. */
+  model?: string;
 }
 
 /**

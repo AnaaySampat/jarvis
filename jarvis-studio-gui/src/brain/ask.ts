@@ -35,9 +35,13 @@ import { coreCall } from "./core";
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
 export class ExhaustedError extends Error {
-  constructor(message: string) {
+  /** The last route's failure: a 400 there means the models answered this request badly
+   *  (a malformed forced call), not that quota ran out. */
+  readonly lastError: unknown;
+  constructor(message: string, lastError: unknown = null) {
     super(message);
     this.name = "ExhaustedError";
+    this.lastError = lastError;
   }
 }
 
@@ -152,7 +156,11 @@ function attemptError(err: unknown): string {
  * only reached for one. Name it, and point at the switch that changes it, so a
  * rate-limited turn doesn't look like a broken app.
  */
-function exhausted(cfg: BrainConfig, attemptedModel = cfg.model): ExhaustedError {
+function exhausted(
+  cfg: BrainConfig,
+  attemptedModel = cfg.model,
+  lastError: unknown = null,
+): ExhaustedError {
   // Leave a trace. "I've used up the free quota on every model I can reach" is the
   // single most common way a phone task dies, and until now it logged NOTHING —
   // the route that failed, why, and how long it is parked for were all invisible,
@@ -173,9 +181,10 @@ function exhausted(cfg: BrainConfig, attemptedModel = cfg.model): ExhaustedError
     return new ExhaustedError(
       `${quota.exhaustedMessage(attemptedModel)} Automatic model switching is off, so I didn't ` +
         `try any other model — turn it on in Settings if you'd rather I fall back.`,
+      lastError,
     );
   }
-  return new ExhaustedError(quota.exhaustedMessage());
+  return new ExhaustedError(quota.exhaustedMessage(), lastError);
 }
 
 export async function chatOverLadder(
@@ -235,7 +244,7 @@ export async function chatOverLadder(
     const reply = await tryRoutes(quota.tokensFirst(routes, promptChars));
     if (reply) return reply;
   }
-  throw exhausted(cfg, allRoutes[0]?.model);
+  throw exhausted(cfg, allRoutes[0]?.model, lastError);
 
   /**
    * Ask the routes in order, never waiting on one slow or failed request alone: when the

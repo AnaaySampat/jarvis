@@ -172,16 +172,23 @@ export function phoneControlTools(): ToolDeclaration[] {
       "Do a WHOLE task in a phone app via the silent on-phone operator (it can " +
         "open apps, read the screen, tap, type, scroll). Give the complete goal, including " +
         "every value the user wants reported. For a lookup, request the actual answer, " +
-        "not just opening its settings page. One successful phone_task completes the phone " +
-        "handoff for this request; use its answer and findings instead of launching it again.",
+        "not just opening its settings page. A request gets ONE phone_task: put every part " +
+        "of it that needs one into that goal, in the user's order ('turn on Wi-Fi, then " +
+        "Bluetooth'); a second is refused. Parts the one-step tools cover (torch, DND, " +
+        "volume, alarms, timers, messages) go to those tools, not into the goal. After it " +
+        "succeeds, use its answer and findings instead of launching it again.",
       {
-        goal: str("The whole task, e.g. 'open WhatsApp and message X'."),
+        goal: str(
+          "The whole task, every phone part of the request in order, e.g. 'open WhatsApp and " +
+            "message X'.",
+        ),
         stay_in_app: {
           type: "boolean" as const,
           description:
             "true when the user wants to END UP in that app — media playing, a chat or " +
-            "page left open to look at. Omit or false when they want something found, " +
-            "checked or done and reported back: JARVIS then returns to the front and " +
+            "page left open to look at — and nothing else in the request comes after it. " +
+            "Omit or false when they want something found, checked or done and reported " +
+            "back, or when another step follows: JARVIS then returns to the front and " +
             "tells them the result.",
         },
       },

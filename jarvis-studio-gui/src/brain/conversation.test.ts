@@ -98,16 +98,41 @@ describe("withToolTrace", () => {
     ]);
   });
 
-  it("keeps the last three calls with short results", () => {
+  it("replays a trace only right after a user message", () => {
+    // Seen live: the 12-turn window opened on a traced answer, so Gemini's contents began
+    // with a function call and it 400'd ("function call turn comes immediately after a
+    // user turn"). Two answers in a row (a pending turn left out between them) likewise.
+    const answer = history[1]!;
+    const replayedRoles = (h: ChatMessage[]) =>
+      withToolTrace(h, offered).map((m) => (m.toolCalls ? "call" : m.role));
+    expect(replayedRoles([answer, { role: "user", content: "thanks" }])).toEqual([
+      "assistant",
+      "user",
+    ]);
+    expect(replayedRoles([history[0]!, answer, answer])).toEqual([
+      "user",
+      "call",
+      "tool",
+      "assistant",
+      "assistant",
+    ]);
+    expect(withToolTrace([answer], offered)).toEqual([
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
+  it("keeps the last six calls with short results", () => {
     const long = "x".repeat(500);
-    const results = [1, 2, 3, 4].map((n) => ({
+    const results = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
       ok: true,
-      summary: n === 4 ? long : `r${n}`,
+      summary: n === 7 ? long : `r${n}`,
       call: { name: "get_time", args: { n } },
     }));
     const trace = traceOf([...results, { ok: true, summary: "no call" }])!;
-    expect(trace.map((t) => t.args.n)).toEqual([2, 3, 4]);
-    expect(trace[2]!.summary.length).toBe(200);
+    // Every step of a five- or six-step chain survives into the next turn's history.
+    expect(trace.map((t) => t.args.n)).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(trace[5]!.summary.length).toBe(200);
     expect(traceOf([{ ok: true, summary: "no call" }])).toBeUndefined();
+    expect(traceOf(results, 3)!.map((t) => t.args.n)).toEqual([5, 6, 7]);
   });
 });

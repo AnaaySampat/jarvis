@@ -99,16 +99,18 @@ fn clip_args(args: &Args) -> Args {
         .collect()
 }
 
-/// The calls behind an answer, to save with it: the last three, each result clipped.
-/// `None` when no result came from a call.
-pub fn trace_of(results: &[TracedResult]) -> Option<Vec<ToolTrace>> {
+/// The calls behind an answer, to save with it: the last `keep` (a chat turn and a direct
+/// chain keep six, every step of the longest chain, whose reply quotes each one's result;
+/// three lost the first steps of a five-step chain from the next turn's history,
+/// 2026-12-04), each result clipped. `None` when no result came from a call.
+pub fn trace_of(results: &[TracedResult], keep: usize) -> Option<Vec<ToolTrace>> {
     let called: Vec<(&TracedResult, &TracedCall)> = results
         .iter()
         .filter_map(|r| r.call.as_ref().map(|call| (r, call)))
         .collect();
     let trace: Vec<ToolTrace> = called
         .iter()
-        .skip(called.len().saturating_sub(3))
+        .skip(called.len().saturating_sub(keep))
         .map(|(r, call)| ToolTrace {
             name: call.name.clone(),
             args: clip_args(&call.args),
@@ -188,11 +190,13 @@ mod tests {
             summary: "no call".into(),
             ..TracedResult::default()
         });
-        let traced = trace_of(&results).unwrap();
+        let traced = trace_of(&results, 3).unwrap();
         let ns: Vec<_> = traced.iter().map(|t| t.args["n"].clone()).collect();
         assert_eq!(ns, [json!(2), json!(3), json!(4)]);
         assert_eq!(js::utf16_len(&traced[2].summary), 200);
         assert!(traced[2].summary.ends_with('…'));
-        assert_eq!(trace_of(&results[4..]), None);
+        assert_eq!(trace_of(&results[4..], 3), None);
+        // A direct chain keeps every step.
+        assert_eq!(trace_of(&results, 6).unwrap().len(), 4);
     }
 }

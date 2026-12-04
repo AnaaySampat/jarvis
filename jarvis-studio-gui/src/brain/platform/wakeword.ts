@@ -28,8 +28,8 @@ export function heardWakePhrase(text: string): boolean {
   return WAKE_PHRASE.test(text);
 }
 
-// How long to wait for the clip: the native capture's 10 s ceiling plus slack.
-const CLIP_WAIT_MS = 14000;
+// How long to wait for the clip: the native capture's 15 s ceiling plus slack.
+const CLIP_WAIT_MS = 19000;
 const POLL_MS = 140; // how often JS asks the native engine "any new detection?" — low
 // enough that a wake is picked up almost immediately (the poll is a cheap atomic read).
 const POLL_STUCK_MS = 3000; // a poll unanswered this long is presumed dropped
@@ -78,8 +78,14 @@ export interface WakeWordOpts {
   /** `prompt: ""` asks for no vocabulary prompt (the wake check needs an unbiased ear). */
   transcribe?: (blob: Blob, o?: { prompt?: string }) => Promise<string>;
   isBusy: () => boolean;
+  /** A wake heard while isBusy(): true once JARVIS is free to take it (a reply being read
+   *  out was cut short), false to drop it, having told the user why. Never queues. */
+  onBusy?: () => Promise<boolean>;
   onStatus?: (s: "listening" | "idle") => void;
-  onCommand: (text: string) => void;
+  /** The command, and when it was heard: the clip arrived (the native capture heard it
+   *  end) and its transcript came back. For the turn timings, and it marks the request as
+   *  said aloud. */
+  onCommand: (text: string, heard: { heardAt: number; transcribedAt: number }) => void;
   onError?: (msg: string) => void;
   onFatal?: (msg: string) => void;
 }
@@ -267,14 +273,20 @@ export class WakeWordListener {
   }
 
   private async onWake(clip?: Clip): Promise<void> {
-    if (!this.on || this.opts.isBusy() || this.handling) return;
+    if (!this.on || this.handling) return;
     this.handling = true;
     this.handlingSince = Date.now();
-    // Light the HUD "listening" state the INSTANT we pick up the wake — the command is
-    // still being recorded natively, and silence here would feel dead.
-    this.opts.onStatus?.("listening");
     try {
+      // Native has already beeped and buzzed, so a wake heard while JARVIS is busy can't
+      // just be dropped: that reads as "it heard me and ignored me" (2026-12-04). onBusy
+      // says why, or makes room by cutting a spoken reply short.
+      if (this.opts.isBusy() && !(await this.opts.onBusy?.())) return;
+      if (!this.on) return;
+      // Light the HUD "listening" state the INSTANT we pick up the wake — the command is
+      // still being recorded natively, and silence here would feel dead.
+      this.opts.onStatus?.("listening");
       const c = clip ?? (await this.fetchClip());
+      const heardAt = Date.now();
       this.opts.onStatus?.("idle");
       // No clip (a lost reply), or nothing said after the wake: don't pay the recogniser
       // to invent a phantom command.
@@ -303,7 +315,7 @@ export class WakeWordListener {
       // Drop empty commands and Whisper's stock silence hallucinations ("thank you",
       // "thanks for watching", …) so a wake with no real command doesn't fire a phantom turn.
       if (clean && !isNoiseTranscript(clean) && this.on) {
-        this.opts.onCommand(clean);
+        this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
         await this.settle();
       }
     } finally {

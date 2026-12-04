@@ -238,10 +238,11 @@ impl Outcome {
 const MAX_QUOTED: usize = 800;
 
 /// Results quoted: enough for every step of a spoken chain ("dnd, torch, volume, a
-/// timer and music"), from the end.
-const MAX_RESULTS: usize = 5;
+/// timer and music"), and of the longest chain run without a model
+/// ([`super::direct_commands::MAX_CHAIN`]), from the end.
+const MAX_RESULTS: usize = super::direct_commands::MAX_CHAIN;
 
-/// What the tools returned (the last five that said anything), when the model can't
+/// What the tools returned (the last six that said anything), when the model can't
 /// be asked to put it in words, or its words can't be trusted over them. `unfinished`:
 /// something the request asked for didn't run. Otherwise, when every step ran and none
 /// failed, it is where things stand, not a failure: an alarm whose Clock intent can't
@@ -266,11 +267,13 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
             )
         })
         .collect();
+    // Every step worked or is merely unconfirmed, and none is missing: that's where things
+    // stand, not a failure. With no review verdict to go on, three steps that all worked
+    // read "I couldn't finish all of that" (2026-12-04).
     let settled = !unfinished
         && results
             .iter()
-            .all(|r| r.ok == Some(true) || r.unconfirmed())
-        && results.iter().any(Outcome::unconfirmed);
+            .all(|r| r.ok == Some(true) || r.unconfirmed());
     if quoted.is_empty() {
         "I worked on that but couldn't fully finish it.".to_owned()
     } else if settled {
@@ -469,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn partial_reply_quotes_the_last_five_results() {
+    fn partial_reply_quotes_the_last_six_results() {
         let outcome = |ok, summary: &str| Outcome {
             ok: Some(ok),
             summary: Some(summary.into()),
@@ -482,6 +485,7 @@ mod tests {
         assert_eq!(
             partial_reply(
                 &[
+                    outcome(true, "0"),
                     outcome(true, "a"),
                     outcome(true, "  "),
                     outcome(false, " b "),
@@ -492,7 +496,7 @@ mod tests {
                 ],
                 true
             ),
-            "I couldn't finish all of that, sir. Here's what I did get: (failed) b — c — d — e — f"
+            "I couldn't finish all of that, sir. Here's what I did get: a — (failed) b — c — d — e — f"
         );
         let long = partial_reply(&[outcome(true, &"x".repeat(900))], true);
         assert!(long.ends_with(&format!("{}…", "x".repeat(800))));

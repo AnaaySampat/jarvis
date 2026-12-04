@@ -71,7 +71,7 @@ fn names_it(said: &str, tool: &str, args: &Args) -> bool {
 /// What joins two parts of a request: "torch on and do not disturb", "dnd, then an
 /// alarm", "torch on & volume up", "on then off", "alarm lagao aur torch on karo", two
 /// sentences.
-const JOIN: &str = r"[,;]|\s[&+]\s|\b(and|then|also|plus|as well as|after that|afterwards|aur|phir|fir)\b|[.!?]\s+";
+const JOIN: &str = r"[,;]|\s[&+]\s|\b(and|n|then|also|plus|with|as well as|along with|together with|after that|afterwards|aur|phir|fir)\b|[.!?]\s+";
 
 /// Words that make a joined part a request of its own: a verb, a question, a switch
 /// ("then off"). "Turn the torch off, it's too bright" is one request.
@@ -101,6 +101,16 @@ fn asks_for_more(said: &str, tool: &str, args: &Args) -> bool {
     .replace(&rest, "");
     let rest =
         js::re(r"([\s,.!?]|\b(please|thanks|thank you|sir|jarvis)\b)+$", "").replace(&rest, "");
+    // Something else to act on anywhere in it ("torch on dnd on"), or the action asked
+    // for more than once ("volume up twice", "skip two songs"), joined or not.
+    let own = own_subjects(tool, &js_string_or_empty(args.get("action")));
+    if crate::policy::asks_repeat(&rest)
+        || crate::policy::named_subjects(&rest)
+            .iter()
+            .any(|subject| !own.contains(subject))
+    {
+        return true;
+    }
     let anyone = contact_words(tool).is_some();
     js::re(JOIN, "")
         .split(&rest)
@@ -108,6 +118,30 @@ fn asks_for_more(said: &str, tool: &str, args: &Args) -> bool {
         .map(|part| format!(" {} ", js::trim(part)))
         .filter(|part| !js::trim(part).is_empty())
         .any(|part| anyone || asks_something(&part))
+}
+
+/// The `policy::named_subjects` ids that name the one action itself.
+fn own_subjects(tool: &str, action: &str) -> &'static [&'static str] {
+    match tool {
+        "device_control" => match action {
+            a if a.starts_with("flashlight_") => &["torch"],
+            a if a.starts_with("dnd_") => &["dnd"],
+            a if a.starts_with("ringer_") => &["ringer"],
+            a if a.starts_with("media_") || a.starts_with("volume_") || a == "mute" => {
+                &["volume", "media"]
+            }
+            "brightness" => &["brightness"],
+            a if a.starts_with("auto_rotate_") => &["rotate"],
+            "lock_screen" => &["lock"],
+            _ => &[],
+        },
+        "set_timer" => &["timer"],
+        "set_alarm" => &["alarm"],
+        "set_reminder" => &["reminder"],
+        "play_media" => &["media"],
+        "navigate_to" => &["navigate"],
+        _ => &[],
+    }
 }
 
 /// Does this part of a request ask for something: a verb, a question, or the words of
@@ -252,6 +286,11 @@ mod tests {
             "turn on the torch & mute",
             "turn on the torch. Then set a timer",
             "torch on karo aur dnd bhi",
+            // No verb after the join, or no join at all (2026-12-04).
+            "turn on torch n dnd",
+            "turn on the torch with do not disturb",
+            "turn on the torch along with dnd",
+            "torch on dnd on",
         ] {
             assert!(
                 !names(request, "device_control", torch.clone()),
@@ -267,6 +306,22 @@ mod tests {
             "set a timer for 10 minutes and an alarm for 6am",
             "set_timer",
             json!({"seconds": 600})
+        ));
+        // The same step, more than once.
+        assert!(!names(
+            "turn the volume up twice",
+            "device_control",
+            json!({"action": "volume_up"})
+        ));
+        assert!(!names(
+            "skip two songs",
+            "device_control",
+            json!({"action": "media_next"})
+        ));
+        assert!(!names(
+            "set an alarm for 7am and the torch",
+            "set_alarm",
+            json!({"hour": 7, "minute": 0})
         ));
         // One message, two people.
         assert!(!names(
@@ -288,6 +343,11 @@ mod tests {
         ] {
             assert!(names(request, "device_control", torch.clone()), "{request}");
         }
+        assert!(names(
+            "turn the torch off please, it's too bright",
+            "device_control",
+            json!({"action": "flashlight_off"})
+        ));
         // The call's own text may have joins in it.
         assert!(names(
             "message mum saying I'm late and hungry",

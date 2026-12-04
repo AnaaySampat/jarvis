@@ -10,14 +10,92 @@ alarm list, the torch, `adb shell settings get global zen_mode`), not JARVIS's r
 
 - [ ] **Alarm, then something else.** "Set an alarm for 7am and turn on do not disturb": both happen. The reply opens
   "Here's where that stands", marks the alarm "(unconfirmed)" and doesn't say "failed". Same for "set a timer for 10
-  minutes and an alarm for 6am" and "remind me to call mum at 6pm and dad at 7pm".
-- [ ] **Two switches, one per round.** "Turn on the torch and do not disturb", "torch on and volume up", "turn the
-  torch on then off": every step happens, whichever route answers (Groq tends to do one step per round).
+  minutes and an alarm for 6am" and "remind me to call mum at 6pm and dad at 7pm". (Since the second pass the first
+  two run as a direct chain with no model call; the reminder pair still goes to the model.)
+- [ ] **Two switches, one per round.** "Turn on the torch, check the weather and turn on do not disturb" (not a
+  direct chain): every step happens, whichever route answers (Groq tends to do one step per round).
 - [ ] **One command stays one model call.** "Turn the torch off please, it's too bright" and "message <contact>
   saying I'm late and hungry": Tasks ▸ Tool performance shows 1 model call, as before.
 - [ ] **No double alarm.** "I have a flight, make sure an alarm wakes me at 7": Clock gets exactly one 7:00 alarm.
 - [ ] **From WhatsApp.** "Set an alarm for 7am and text mum hi": the alarm is set, and the reply ends "The rest of that
   request didn't run."
+
+### Second pass (added 2026-12-04)
+
+Build: a release APK of the commit that adds this section. "No model" means Tasks ▸ Tool performance shows 0 model calls.
+
+Direct chains and the turn loop:
+- [ ] **Direct chain, no model.** "Torch on and dnd on", "turn on the torch, set an alarm for 7am and pause the music",
+  "volume up, volume up", "torch on then off": each step happens, in order, with no model call; the reply lists each
+  step's own result. A step that fails (pause with nothing playing) says so and the next still runs.
+- [ ] **STOP mid-chain.** Tap STOP during a five-step direct chain: the steps after it don't run.
+- [ ] **Long chain through the model.** "Set an alarm for 6am, turn on the torch, check the weather, turn on do not
+  disturb and tell me the time": all five run (more than three rounds), and the reply covers each.
+- [ ] **Bluetooth after an alarm.** "Set an alarm for 7 and turn on Bluetooth": both happen.
+- [ ] **Repeats.** "Volume up twice" (two steps up, read back with `adb shell dumpsys audio`), "skip three songs" in
+  Spotify (three tracks on).
+- [ ] **Alarm, then a phone task.** "Set an alarm for 7 then open YouTube and play lofi": the alarm is set and the
+  phone task runs.
+- [ ] **Second phone task.** "Open YouTube and play lofi, and separately open Settings and check the battery" when the
+  model splits it into two `phone_task` calls: the second is refused and the reply says that part wasn't done.
+- [ ] **One-step endings.** "Turn on torch n dnd", "torch on with do not disturb", "torch on dnd on": both switches.
+  "Turn the torch off please, it's too bright" stays one model call.
+- [ ] **Single command.** "I have a flight, make sure an alarm wakes me at 7": exactly one alarm, one model call.
+
+Voice (real phone mic; wake word and tap-to-talk):
+- [ ] **Pauses inside a chain.** "Hey Jarvis, turn on the torch … (1.2–1.8 s pause) … and set an alarm for 7": one
+  request with both parts. Same through tap-to-talk.
+- [ ] **One-breath latency.** "Hey Jarvis, torch on": the turn starts about 1.4 s after speech ends (turn timings),
+  not noticeably slower than before.
+- [ ] **Long chain.** A 12–15 s spoken chain arrives whole (not cut at 10 s).
+- [ ] **Soft speech.** Tap-to-talk with a quiet voice isn't cut mid-sentence.
+- [ ] **Joiner then pause.** "Turn on the torch and" (stop for 2 s) "set an alarm for 7": the mic reopens with the
+  listening state and one request goes with both parts. Saying nothing after "and": "turn on the torch" goes alone
+  after about 4 s.
+- [ ] **No false joins.** "Open Disney Plus" and Hinglish "thoda aur" go as said.
+- [ ] **Busy wake.** "Hey Jarvis" while a reply is read out stops it and listens; while a turn is still working it
+  says "Still working on your last request — STOP cancels it." No false wake from JARVIS's own voice.
+- [ ] **Mic sharing.** A wake capture and tap-to-talk right after each other both get the mic.
+
+Providers (needs the routes in the ladder; watch Tasks ▸ Tool performance attempts):
+- [ ] **Gemini 3 after another route.** A chain where round 1 comes from Groq (the hedge) or another Gemini model and
+  round 2 from Gemini 3: no 400 "missing a thought_signature". Gemini 2.5 and a `-latest` alias accept the bypass.
+- [ ] **Mistral mid-chain.** Mistral as a fallback in a chain (or after replayed history): no 400 about call ids.
+- [ ] **Malformed call.** A Gemini MALFORMED_FUNCTION_CALL shows `HTTP 400 (finishReason …)` and the next model
+  answers; with switching off and one model, the round is asked again unforced, not "used up the free quota".
+- [ ] **History window.** A chat whose 12-turn window opens on a tool-backed answer: no Gemini 400 "function call turn
+  comes immediately after a user turn".
+
+Phone operator (logcat `JarvisOperator`):
+- [ ] **Play, then another app.** "Open YouTube and play lofi, then open WhatsApp and message Priya hi" ends ok; the
+  checker is asked with `audio_played_earlier_in_task`, and the operator doesn't go back to YouTube.
+- [ ] **One text, two people.** "Message Priya and Rahul on WhatsApp: I'm running late" reaches both; a forced re-type
+  in Priya's chat is refused and the summary names Priya. Try Telegram and Google Messages too.
+- [ ] **Change plus lookup.** "Turn on Bluetooth and tell me my security patch level" runs with no R3 suspension.
+  "Find which apps have device administrator access and revoke it" still suspends.
+- [ ] **App opened first.** "app the goal's first part names" is YouTube for "Search YouTube for lofi and send the link
+  to Priya on WhatsApp", Gmail for "Copy the tracking number from Gmail and search it in Chrome", null for "Take a
+  selfie and send it to Priya on WhatsApp".
+- [ ] **Partial chain.** A chain that gives up halfway says "Done: …; not done: …" in the reply and the notification.
+- [ ] **Single playback still strict.** "Play Back in Black on Spotify" with the song left paused is rejected as
+  "nothing is playing".
+
+### Third pass: words and learned phrasings (added 2026-12-04)
+
+Build: a release APK of the commit that adds this section. "No model" as above.
+
+- [ ] **Said another way.** "Could you put the flashlight on please", "I want the torch on", "a bit louder please",
+  "volume to forty percent", "set a timer for half an hour", "wake me at seven thirty in the morning", "open up
+  Spotify" and, by voice, "hey Jarvis turn the torch off now": each runs with no model and does what it says.
+- [ ] **Still the model.** "Turn on the torch so I can see", "don't turn on the torch", "is the torch on?" and "set an
+  alarm for 7:30": each goes to the model (1 model call).
+- [ ] **Learned after two.** Type "kill the torch" twice (the model answers each, 1 model call; the torch goes off).
+  Memory ▸ Learned phrasings shows "kill the torch" → turn the torch off, "Learned". A third "kill the torch", and
+  "kill the torch and dnd on", run with no model. Forget it: the next one goes to the model again.
+- [ ] **Values.** "Pop a 5 min timer on" twice through the model, then "pop a 3 min timer on": a 3-minute timer, no model.
+- [ ] **Not learned.** The same words twice from the paired PC or WhatsApp, "done" or "yes" after a JARVIS question,
+  and "ring mum" twice: nothing new in Learned phrasings.
+- [ ] **TV paired.** With the TV paired, a learned volume or media phrasing goes to the model (it may mean the TV).
 
 ## Reminders and emergency numbers (added 2026-12-03)
 

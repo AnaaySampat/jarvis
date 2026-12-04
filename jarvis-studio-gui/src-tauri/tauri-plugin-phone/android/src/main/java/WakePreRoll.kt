@@ -45,16 +45,29 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
         /** Speech comes in runs; a lone loud chunk is a room blip (live 2026-10-11: scattered
          *  single blips added up to "speech" and kept a silent wake recording for 6–8 s). */
         const val MIN_RUN_CHUNKS = 2
-        const val SILENCE_MS = 1_000L
+        /** The pause that ends a command. At 1 s, "turn on the torch … and set an alarm"
+         *  was cut at its first breath (2026-12-04 audit: the longest pause that survived
+         *  was 880 ms, and 1.2 s between the parts of a chain always cut it). 1.4 s is
+         *  tap-to-talk's window (stt.ts). A one-breath command is sent 0.4 s later:
+         *  accepted, chained commands matter more. */
+        const val SILENCE_MS = 1_400L
+        /** Speech again after a pause this long: the speaker is going on to another part ... */
+        const val RESUME_GAP_MS = 400L
+        /** ... so from then on it takes this long a pause to end the command: the speaker
+         *  may stop to pick the next part again (2026-12-04). */
+        const val LONG_SILENCE_MS = 2_000L
         const val NO_SPEECH_MS = 4_000L
-        const val MAX_MS = 10_000L
+        /** 10 s cut a 12 s chain (2026-12-04); the pre-roll adds up to 3 s to the clip. */
+        const val MAX_MS = 15_000L
     }
 
     private val buf = ShortArray(seed.size + (sampleRate * MAX_MS / 1000).toInt()).also { seed.copyInto(it) }
     private var size = seed.size
     private var afterWake = 0L // samples since the wake
     private var run = 0 // consecutive loud chunks
+    private var runStartMs = 0L // where the current run of loud chunks began
     private var lastLoudMs = 0L
+    private var resumed = false // the speaker went on after a pause: LONG_SILENCE_MS ends it
 
     /** Whether anything past the wake word sounded like speech. */
     var speech = false
@@ -65,15 +78,20 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
         val n = minOf(chunk.size, buf.size - size)
         chunk.copyInto(buf, size, 0, n)
         size += n
+        val startMs = afterWake * 1000 / sampleRate
         afterWake += chunk.size
         val ms = afterWake * 1000 / sampleRate
+        if (loud && run == 0) runStartMs = startMs
         run = if (loud) run + 1 else 0
         if (run >= MIN_RUN_CHUNKS && ms > GRACE_MS) {
+            // The quiet before this run, measured from the last speech to its first chunk.
+            if (speech && runStartMs - lastLoudMs >= RESUME_GAP_MS) resumed = true
             lastLoudMs = ms
             speech = true
         }
+        val silence = if (resumed) LONG_SILENCE_MS else SILENCE_MS
         return ms >= MAX_MS || size == buf.size ||
-            if (speech) ms - lastLoudMs >= SILENCE_MS else ms >= NO_SPEECH_MS
+            if (speech) ms - lastLoudMs >= silence else ms >= NO_SPEECH_MS
     }
 
     fun audio(): ShortArray = buf.copyOf(size)

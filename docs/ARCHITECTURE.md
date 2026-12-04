@@ -182,6 +182,19 @@ bodiless HEAD with no key: no quota, no credential. Device only, once per host p
   `NativeOperator.kt` `thinkingOff` must agree.
 - **A native 400 skips that route for the task** instead of ending it (bodies are built per
   model). Chat likewise tries the next model, unbenched.
+- **Thought signatures go back only to the model that made them.** Gemini 3 400s when a
+  step of calls in the current turn (everything after the last user message with text, so
+  the loop's own notes start a new one) has no signature on its first call, and a signature
+  is valid only for its own model. A round another route answered (Groq winning the 6 s
+  hedge, a fallback Gemini model) has none or a foreign one, and that 400 used to skip
+  every Gemini 3 model for the rest of the request. Each call remembers its model
+  (`ToolCall.model`, set by the provider); `buildRequest` sends Google's documented
+  `skip_thought_signature_validator` on such a step's first call, to any Gemini model
+  (Gemma isn't sent it). Rust `providers::gemini::unsigned_steps` picks the steps.
+- **A 200 with no answer is a failure** (as in Pooled free providers below): a finish
+  reason other than STOP (a malformed or unexpected call, a safety or recitation block) or
+  a blocked prompt is a 400, so chat asks the next model without benching this one or asking
+  it again for the same request; an empty STOP is a retryable 502.
 - **Keys go in the `x-goog-api-key` header**, never in the URL, which ends up in logs.
   `ya29.` OAuth tokens use `Authorization: Bearer`.
 
@@ -222,7 +235,15 @@ model, so a pooled 404 marks that model dead for 7 days and the next candidate t
 place. Groq limits are per organization, so extra Groq keys from one account add nothing.
 
 **An empty 200 is a failure.** OpenRouter reports upstream errors as HTTP 200 with no
-content. Both ladders turn a reply with no text and no tool calls into a retryable 502.
+content. Both ladders turn a reply with no text and no tool calls into a retryable 502;
+in chat, a Gemini one whose finish reason names the problem is a 400 instead (Gemini request
+details above).
+
+**Mistral takes only nine-character call ids** (`^[a-zA-Z0-9]{9}$`), and a request carries
+other routes' ids (`gemini-3`, Groq's `call_…`, a replayed `h1_0`). Its preset
+(`nineCharCallIds`) renames every id `call00000`, `call00001`, … in order of appearance,
+the same for a call and its result. Calls a provider returns without an id are numbered per
+process (`gemini-7`, `mistral-12`), so two rounds of one request never share one.
 
 ---
 
@@ -266,8 +287,11 @@ Every round that offers tools also offers `reply` and forces a function call (Ge
 OpenRouter, "any" on Mistral; NVIDIA NIM documents neither and stays on auto). The model
 must choose to act or to answer: free text let it copy an earlier answer without acting.
 `reply` is handled in the loop like `load_tools` and dispatches nothing; one sent alongside
-actions is answered as "not shown" and never reaches the user. An empty forced response is
-asked once more unforced.
+actions is answered as "not shown" and never reaches the user. An empty or malformed forced
+response is a provider failure (§2): a 400 moves the ladder to its next model. When the ladder
+runs out on such a 400 (every model left answered the forced call badly, not a quota), the
+round is asked once more unforced (`turn/model.ts` `answeredBadly`) rather than ending on
+"I've used up the free quota".
 
 A forced call answered in words is that answer, not a failure: Groq returns it as a 400
 `tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),
@@ -307,19 +331,27 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   Malformed provider JSON is never replaced with defaults.
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
-  reads can repeat. After an uncertain effect, a change that could repeat it is refused
-  (`tools.repeats_uncertain`: the same alarm time, timer, reminder time or person, a phone
-  or PC task, or anything after an uncertain phone or PC task); other steps of the request
-  still run. A step refused as part of the request (not offered, or after an uncertain
-  task) makes the reply say the rest didn't run.
+  reads can repeat, and so can a relative step that worked ("volume up twice", "skip two
+  songs": `tools.repeatable_step`, volume and track steps only). After an uncertain effect,
+  a change that could repeat it is refused (`tools.repeats_uncertain`: the same alarm time,
+  timer, reminder time or person, a phone or PC task whose goal names that kind of effect
+  or person, or anything after an uncertain phone or PC task); other steps of the request
+  still run ("set an alarm for 6 and turn on Bluetooth" runs the task). A step refused as
+  part of the request (not offered, a second phone task in a request that asked for more,
+  a call still wanted when the rounds ran out) makes the reply say the rest didn't run;
+  such a call is tracked by its own arguments (`turn/state.ts` `NotRun`), so a different
+  call to the same tool doesn't stand in for it.
   A turn saves its run several times, so a save re-serialises only that run (the others
   keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
   record checks while storage holds exactly what this process last checked or wrote. A new
   run is begun with its scope in one save. The Tasks sheet's journal listener runs once per
   burst of saves (`hooks/brain/shared.js` `coalesced`), not inside each one.
-- Budgets: three tool rounds, extended one at a time up to six only after new successful
-  steps (explicit budgets such as Research's ten stay exact), and 24 proposed calls per
-  turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
+- Budgets: three tool rounds, extended one at a time up to six while the request moves:
+  a new step succeeded, or a new step was tried after earlier ones worked (one failed step
+  doesn't cost the ones after it). An unconfirmed alarm or timer doesn't stop the growth;
+  an unconfirmed phone or PC task does (`tools.blocks_progress`), since nothing may run
+  after one. Up to three rounds spent only on `load_tools` don't count. Explicit budgets
+  such as Research's ten stay exact, and there are 24 proposed calls per turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
   touching phone, PC or TV stays sequential. STOP drains started reads and runs no change.
 - **STOP is per request.** Each chat turn carries its own `AbortSignal`
   (`ChatRequestContext.signal`, set in `useChatTurns`, fired by `useTaskStops.stopAllTasks`).
@@ -330,15 +362,25 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   one. The chat lets go of a stopped turn after at most 1.5 s (`settleOrStop`) and doesn't
   read its answer out.
 - Model-routed tool turns get an objective completion review (`completion.ts`) on top of
-  tool receipts: opening Clock is not evidence an alarm was saved. Result and review
-  contracts: [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
+  tool receipts: opening Clock is not evidence an alarm was saved. A turn with an
+  unverified receipt (every Clock intent) is reviewed too, so a step the model claimed but
+  never ran is named, and so is one unconfirmed step of a request that asked for more; the
+  verdict can't promote an unverified or blocked receipt, nor pass a request with a refused
+  step that never ran (`finish.ts` `capVerdict`). A blocked receipt skips the review. With no
+  verdict (a reviewer outage, prose) each step's receipt says where it stands ("Here's where
+  that stands") instead of "couldn't finish". Result and review contracts:
+  [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
   words name that action the same way round and ask for nothing else (`oneStep.ts`), the
   turn ends on the receipt: no second model round, no review. Anything vaguer ("turn it
   off"), mismatched (asked Do Not Disturb, the model switched the flashlight — live
-  2026-11-29) or with a second request joined on ("torch on and volume up") keeps the review.
+  2026-11-29), with a second request joined on ("torch on and volume up", "torch on with
+  dnd", "torch on dnd on": another subject anywhere, `policy::named_subjects`) or asked more
+  than once ("volume up twice") keeps the review. `policy::is_complex_task`, which also
+  keeps a picture request with another command off the image-only path, uses the same
+  subjects and counts.
 - A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
   chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
   under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView
@@ -354,7 +396,10 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   `done: false` whose words claim nothing either is kept: the refusal's text is written for
   the model ("Correct the call using…"), not the user.
 - A `phone_task` that acted and then failed, or one that already succeeded, refuses another
-  phone handoff in the same request, so a reworded goal can't repeat the side effect.
+  phone handoff in the same request, so a reworded goal can't repeat the side effect. The
+  tool's description and the system prompt say a request gets one phone task holding every
+  phone part in order, and `stay_in_app` only when nothing comes after it; a refused second
+  task is reported as not done.
 
 ### Uncertain native outcomes
 
@@ -367,17 +412,50 @@ the real stream index; an accepted Clock intent is explicitly **unverified**.
 
 ### Direct paths
 
-`directCommands.ts` matches only complete commands: absolute media volume, single-unit
-timers, flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes,
-lock screen, alarms with an explicit am/pm, the time and date, "call <one to three words>",
-and "open X" for a fixed list of common apps. Polite wrapping ("please", "can you …?",
-"… for me") is stripped first. Music and volume-step words go direct only
-while no TV is paired (with one they may mean the TV). They run through the same
-validation, dispatcher and journal without a model; a call still asks first.
+`directCommands.ts` runs complete commands without a model: absolute media volume, timers,
+flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes, lock
+screen, alarms with an explicit am/pm (or written 24-hour, noon, midnight), the time and
+date, "call <one to three words>", and "open X" for a fixed list of common apps. They run
+through the same validation, dispatcher and journal; a call still asks first. Music and
+volume-step words go direct only while no TV is paired (with one they may mean the TV).
+
+The matcher reads words, not sentences (`core/src/language/direct_commands/`). `words.rs`
+lowercases, drops punctuation, turns number words into digits ("twenty five" → 25) and
+knows the filler that never changes a command ("please", "the", "can you", "now", "for
+me", "I want", "on my phone"). `intents.rs` gives each kind of command its own words (a
+switch: a subject and on/off; a timer: "timer" and one length; an alarm: "alarm"/"wake"
+and one time of day) and value readers (lengths like "an hour and a half", times like
+"seven thirty pm", levels). A request is a command when every word is one of that
+command's words, its value, or filler, in any order; two kinds that both read it must
+agree. Any other word ("when I get home", "don't", "in 5 minutes", "on the TV") sends it to
+the model, so the matcher fails safe: a miss costs a model call, never a wrong action. A
+new way of saying a command is a word in a list, not a new sentence; and a question ("is
+the torch on?") is never a command, except the time and the date.
+
+Learned phrasings (`learnedPhrasings.ts`, Rust `direct_commands/learned.rs`) fill the gaps
+without anyone adding words. After a model turn on the user's own request (not a PC,
+WhatsApp or scoped one, and not a "Done" that resumed an earlier request), if the turn ran
+exactly one call, a direct command's kind, that worked or was sent unconfirmed,
+`language.learnable` decides whether the request's words are a phrasing: its words without
+filler, numbers and am/pm as `#` ("pop # min timer on"). It refuses words that lean on the
+conversation ("it", "that", "again"), an answer to JARVIS's question, a second part, a
+condition, negation or later time, a value the command dropped ("torch on for 5 minutes"),
+a value it can't read back exactly as the model called it, and calls. Once the model has
+answered the same phrasing the same way twice it runs directly (and as a chain step), a
+value kind reading its value from the new words. A different answer starts it over.
+Memory ▸ Learned phrasings lists them and forgets one. At most 200, on the phone only.
+A request made only of such commands (`directChain`, `language.direct_chain`: two to six
+joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
+last; a part that is only filler, "…, thanks", isn't a step) runs the same way, step by step in order, each step its own `standalone` run; a
+switch may lean on the part before ("turn on the torch and do not disturb", "torch on then
+off"). Every step must validate or the whole request goes to the model. A failed step
+doesn't stop the next; STOP does, and the reply names what never ran. The reply is the
+receipts' own words, or, when one isn't `succeeded`, the model path's labelled list
+(`partial_reply`: "(unconfirmed)", "(failed)"); the history trace keeps every step.
 Plain local weather and notification-read requests likewise go straight through dispatch,
 so no model can answer them without running the reader; neither asks a model, so both run
-before the "set up an AI provider" check (picture requests, which need the image model, after it). Compound, relative, quoted, remote
-or scoped requests use the normal loop.
+before the "set up an AI provider" check (picture requests, which need the image model, after it). Other compound requests, and relative, quoted, remote
+or scoped ones, use the normal loop.
 
 ### Saved-task recovery
 
@@ -438,11 +516,17 @@ fenced code (`splitCodeFences`) is left out. The system prompt tells the model b
 ### Which requests see the conversation, and which tools
 
 The model gets the last 12 stored turns. An answer saved from a turn that ran tools keeps
-its last three calls (`trace`: name, arguments, ok, a 200-character result), and
+its last three calls (a direct chain keeps all of its up to six, since its reply quotes each
+result; `trace`: name, arguments, ok, a 200-character result), and
 `withToolTrace()` replays them as real calls and results before that answer, for the tools
 offered this turn. Saved as text alone, "torch off" → "Flashlight off." looked like a plain
 answer and the model copied it without acting (live 2026-11-29). Replayed calls carry no
-thought signature; Gemini validates those only within the current turn. Auto and user-picked agents share the visible
+thought signature and need none: they all come before the request's own words, and Gemini
+checks signatures only after the last user message with text (the current turn; its later
+rounds are handled in §2, Gemini request details). A trace is replayed only right after a
+user message: Gemini 400s on a function call after anything else, and the window can open
+on an answer, or hold two in a row once pending and external turns are left out; such an
+answer keeps its words alone. Auto and user-picked agents share the visible
 chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
 WhatsApp requests and their replies are also saved with `external: true`: the chat shows
 them, but `recentTurns()` and the nightly digest never return them, so someone else's words
@@ -535,15 +619,21 @@ or add a mid-task step that needs the WebView awake.
   body, the prompt says it wasn't sent.
 - **Guards.** Adaptive step and time budget (20 steps / 3 min, extended only while
   progressing, capped at 44 / 7 min), cycle and no-progress detectors, duplicate-message
-  guard, and a STOP check before every action. A model call in flight is cut off by STOP
-  (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so STOP never waits out
-  a step's model call.
+  guard, and a STOP check before every action. The duplicate guard keys a typed text by its
+  chat (a chat-title view, or a toolbar title naming someone the goal names): the same text
+  to a second person is allowed; a retype into a chat that already got it, or one the screen
+  doesn't name, is refused, and the stop says what was sent to whom. A model call in flight
+  is cut off by STOP (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so
+  STOP never waits out a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
   JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
   step without consent, suspends the task. `enter` is R2 in any messaging goal. A lookup
-  goal may walk through sensitive areas (security, permissions) without becoming R3;
-  critical acts (delete, uninstall, pay, sign in, passwords) are R3 in every goal.
+  goal may walk through sensitive areas (security, permissions) without becoming R3. That
+  is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my
+  security patch level" stays R1, but a part that changes something in a sensitive area
+  (or changes what a reading part found: "…and revoke it") keeps it R3, and critical acts
+  (delete, uninstall, pay, sign in, passwords) are R3 in every goal.
 - **Coordinates.** `tap_point` (thousandths of the screenshot), `tap_xy` and `drag`
   (pixels) share `classifyPoint`: R1 only in a low-risk goal, with a label that passes the
   word checks and no risky element under the point, re-checked just before acting. Pixel
@@ -555,15 +645,22 @@ or add a mid-task step that needs the WebView awake.
   and answers with `checks` first; a "pass" listing an unmet check is refused. A "done"
   that narrates non-completion goes back to work. A second rejection with nothing done in
   between ends as `unverified`. Before any give-up the checker looks once, since the goal
-  may already be met. Running out of quota after acting says what was last done.
-- **Evidence the system records.** Playback goals use `AudioManager.isMusicActive` as
-  ground truth. Capture goals use `MediaSaves` (new MediaStore photo/video rows, no
-  storage permission). After each action `screenChange` diffs the tree (toggles, selected
-  tab, tile state, renamed control, typed text, new and gone words); real state flips
-  reach the checker as `changes_made`, and `claim_evidence` shows where each number or
-  name in the answer was seen (typed fields don't count). A rejection read off the list
-  after a flip gets one screenshot recheck. The user hears the checker's account; a
-  verified lookup keeps the executor's answer.
+  may already be met. The checker makes one check per part of the goal; give-up and
+  `unverified` endings name the parts it saw met ("Done: …; not done: …"). It sees the last
+  20 steps plus a one-line digest of earlier moves, so a long chain's first app isn't lost.
+  Running out of quota after acting says what was last done.
+- **Evidence the system records.** A goal that ends on playback uses
+  `AudioManager.isMusicActive` as ground truth: silence rejects a `done` without asking the
+  checker. When another part follows the play part ("play lofi, then message Priya"), the
+  next app may pause it (YouTube does in the background), so the checker gets
+  `audio_playing_now` and `audio_played_earlier_in_task` as evidence instead, and the step
+  prompt stops reporting the expected silence. Capture goals use `MediaSaves` (new
+  MediaStore photo/video rows, no storage permission). After each action `screenChange`
+  diffs the tree (toggles, selected tab, tile state, renamed control, typed text, new and
+  gone words); real state flips reach the checker as `changes_made`, and `claim_evidence`
+  shows where each number or name in the answer was seen (typed fields don't count). A
+  rejection read off the list after a flip gets one screenshot recheck. The user hears the
+  checker's account; a verified lookup keeps the executor's answer.
 - **Doing exactly the goal.** Find/open/show goals are done when the thing is on screen;
   never toggle beyond the goal. The checker fails an unrequested change and ignores the
   route taken.
@@ -577,9 +674,11 @@ or add a mid-task step that needs the WebView awake.
 - **Progress means new information**, not a changed screen: five stale moves warn and stop
   budget extensions, nine end the task.
 - `quick_settings` reaches switches kept out of Settings; the panel is dismissed at the end.
-- Model calls are the cost, so the loop avoids them: JARVIS's screen is never walked, an
-  app named in the goal is opened with no call (`appNamedIn`), splash screens are
-  re-looked at, and a chained `then` (text entry, Enter or done, never a tap) runs free.
+- Model calls are the cost, so the loop avoids them: JARVIS's screen is never walked, the
+  app the goal's first part names is opened with no call (`appNamedIn` → `appToOpenFirst`;
+  none when that part names no app, or several without saying which to open), splash
+  screens are re-looked at, and a chained `then` (text entry, Enter or done, never a tap)
+  runs free.
 - The native ladder hedges after 5s (10s with an image) and asks the hedge winner first
   afterwards.
 - A tap whose screen never settles is reported done with a note, not failed (a repeat tap
@@ -590,7 +689,9 @@ or add a mid-task step that needs the WebView awake.
   the control instead of the generation, for screens that redraw constantly.
 - The parser accepts common schema drift in model replies.
 - When a task ends, native brings JARVIS forward so it can speak the summary; not after
-  STOP or a `stay_in_app` success (media, an open chat).
+  STOP or a `stay_in_app` success (media, an open chat). Native can't tell whether the brain
+  has more steps after a `stay_in_app` task, so a chain should set it only on its last part:
+  otherwise the rest waits on a hidden WebView.
 
 ### Reading the screen
 
@@ -605,7 +706,8 @@ with `clearCache()` on API 33+ (labels otherwise go stale).
 One step is one model call carrying the whole node tree, so **the operator, not chat, is
 what exhausts the ladder**. Anything added to a node's rendered line (`renderObs`) is paid
 for up to 80 nodes on every step: no `selector` (the model targets by index), toggle state
-only on checkable nodes. A test caps a full screen's size.
+only on checkable nodes. A test caps a full screen's size. The step log keeps its last 12
+lines; older ones shrink to a count and the apps they opened.
 
 ---
 
@@ -669,12 +771,17 @@ sheet over the chat close the chat too. The updater's `app-update` listener is o
 openWakeWord (ONNX) runs in a foreground service on our own mic loop
 (`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. After a
 detection `CommandCapture` (`WakePreRoll.kt`, energy VAD) records the command from the
-same stream: ends after 1s of silence, 4s with no speech, or 10s. A later poll returns one
-WAV of pre-roll plus command and a `speech` flag, so "Hey Jarvis, open X" in one breath
-keeps its first words. JS transcribes it once, hinting only the name (a full wake phrase
-as prompt can be echoed back), and that transcript is also the wake check: a greeting must
-precede the name (`heardWakePhrase`, `commandAfterWake`). A failed transcription drops the
-command. Sensitivity (Settings → Voice, 0–100, saved natively by
+same stream: ends after 1.4 s of silence (2 s once the speaker has gone on after a pause of
+400 ms or more, so the parts of a chain stay together), 4 s with no speech, or 15 s. A
+later poll returns one WAV of pre-roll plus command (up to ~18 s) and a `speech` flag, so
+"Hey Jarvis, open X" in one breath keeps its first words. JS transcribes it once, hinting
+only the name (a full wake phrase as prompt can be echoed back), and that transcript is
+also the wake check: a greeting must precede the name (`heardWakePhrase`,
+`commandAfterWake`). A failed transcription drops the command. The command goes out as a
+spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
+while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
+a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
+working on your last request — STOP cancels it." Nothing is queued. Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
 
@@ -740,8 +847,21 @@ returns: a STOP that lands while that call is in flight would otherwise find not
 short and leave the turn "speaking" until the length ceiling.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
-(`speechEnded` in `stt.ts`: 1.4 s of quiet, or 8 s with nothing said); a second tap still
-sends at once. Hold-to-talk callers (`pttStart`) send on release only.
+(`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:
+1.4 s of quiet, 2 s once the speaker has gone on after a pause of 400 ms or more, or 8 s
+with nothing said); a second tap still sends at once. Hold-to-talk callers (`pttStart`)
+send on release only. The silence shown in the turn timings is the window actually used.
+
+A spoken request that ended on a pause (tap-to-talk, assistant button, "Hey Jarvis") and
+stops on a joiner ("and", "then", "also", "plus", "aur", "phir", a trailing comma;
+`endsOnJoiner` in `stt.ts`) was cut mid-chain, so it isn't run yet: `useVoice.js`
+(`sendHeard`) opens the mic again at once with the normal listening state and endpointing
+(4 s if nothing is said), and sends the first part and the rest as one request
+(`joinChain`); if nothing more is said, the first part goes alone without its joiner. The
+wake engine never gives up the mic for this: its own `AudioRecord` and the WebView's
+`getUserMedia` record side by side, as they do for the assistant button, and a wake heard
+while the mic is open is ignored (it is already being recorded). A second tap or a released
+hold is the user's own end and is sent as it is.
 
 The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
 second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
@@ -863,8 +983,11 @@ Check which one a feature reads.
    candidate API after **three independent deterministic success receipts**. Not exposed
    as model tools.
 
-The **Memory view** shows stores 1 and 3 plus saved chats on a timeline. Its Forget is
-exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
+Not memory, though the Memory view lists them on the phone: **learned phrasings**
+(`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
+
+The **Memory view** shows stores 1 and 3 plus saved chats (and, on the phone, learned
+phrasings) on a timeline. Its Forget is exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
 separate map so the fact list stays `string[]`; undated facts aren't on the timeline.
 
 **One memory with the PC.** Facts and routines (not playbooks, whose shapes differ) merge
