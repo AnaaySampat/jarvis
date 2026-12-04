@@ -109,5 +109,7 @@ describe("withToolTrace", () => {
     expect(trace.map((t) => t.args.n)).toEqual([2, 3, 4]);
     expect(trace[2]!.summary.length).toBe(200);
     expect(traceOf([{ ok: true, summary: "no call" }])).toBeUndefined();
+    // A direct chain keeps every step it ran.
+    expect(traceOf(results, 6)!.map((t) => t.args.n)).toEqual([1, 2, 3, 4]);
   });
 });

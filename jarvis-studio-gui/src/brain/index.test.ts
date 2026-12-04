@@ -276,7 +276,8 @@ describe("deterministic device commands", () => {
   it("routes compound requests and incoming PC requests through their model/scoped path", async () => {
     const brain = createBrain({ getConfig: () => cfg, platform: nativePlatform });
     runTurn.mockClear();
-    await brain.ask("Set volume to 40 and call Mom");
+    // "Message Mom" is no direct command, so the whole request is the model's.
+    await brain.ask("Set volume to 40 and message Mom");
     expect(runTurn).toHaveBeenCalledTimes(1);
     await brain.askFromPc("Set volume to 40");
     expect(runTurn).toHaveBeenCalledTimes(2);
@@ -342,6 +343,194 @@ describe("deterministic device commands", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("chained direct commands", () => {
+  const SAID: Record<string, string> = {
+    flashlight_on: "Flashlight on.",
+    flashlight_off: "Flashlight off.",
+    dnd_on: "Do Not Disturb on.",
+    volume_up: "Volume up.",
+  };
+  const ALARM =
+    "Sent the 07:00 alarm request to your Clock app. Check there to confirm it was saved.";
+  /** A phone whose switches answer from SAID, in the order they were asked. */
+  const phone = (overrides: Partial<typeof nativePlatform> = {}) => {
+    const steps: string[] = [];
+    const device = vi.fn(async ({ action }: { action: string }) => {
+      steps.push(action);
+      return { ok: true, summary: SAID[action] ?? `${action} done.` };
+    });
+    const setVolume = vi.fn(async (level: number) => {
+      steps.push(`volume ${level}`);
+      return {
+        ok: true,
+        summary: `Volume ${level}% confirmed.`,
+        verification: {
+          status: "verified" as const,
+          method: "readback",
+          expected: { level },
+          observed: { level },
+        },
+      };
+    });
+    const setAlarm = vi.fn(async (hour: number, minute: number) => {
+      steps.push(`alarm ${hour}:${minute}`);
+      return {
+        ok: true,
+        summary: ALARM,
+        verification: { status: "unverified" as const, method: "android_clock_intent_accepted" },
+      };
+    });
+    const platform = {
+      ...nativePlatform,
+      direct: { ...nativePlatform.direct, device },
+      system: { ...nativePlatform.system, setVolume },
+      clock: { ...nativePlatform.clock, setAlarm },
+      ...overrides,
+    };
+    return { steps, device, platform };
+  };
+
+  it("runs every step in order through the dispatcher, with no model or AI key", async () => {
+    runTurn.mockClear();
+    const memory = new PersistentStore();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => ({ ...cfg, keys: {} }), memory, platform });
+    expect(await brain.ask("Turn on the torch and set volume to 40, please")).toBe(
+      "Flashlight on. Volume 40% confirmed.",
+    );
+    expect(steps).toEqual(["flashlight_on", "volume 40"]);
+    expect(runTurn).not.toHaveBeenCalled();
+    // Saved like a direct command: the user's words, then the reply after both calls.
+    const saved = await memory.recentChatTurns();
+    expect(saved.at(-2)).toMatchObject({
+      role: "user",
+      content: "Turn on the torch and set volume to 40, please",
+    });
+    expect(saved.at(-1)).toMatchObject({
+      role: "assistant",
+      content: "Flashlight on. Volume 40% confirmed.",
+      trace: [
+        { name: "device_control", args: { action: "flashlight_on" }, ok: true },
+        { name: "set_volume", args: { level: 40 }, ok: true },
+      ],
+    });
+  });
+
+  it("runs a repeated step twice and leans a bare switch on the step before", async () => {
+    runTurn.mockClear();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => cfg, platform });
+    expect(await brain.ask("volume up and volume up")).toBe("Volume up. Volume up.");
+    expect(await brain.ask("turn on the torch and do not disturb")).toBe(
+      "Flashlight on. Do Not Disturb on.",
+    );
+    expect(await brain.ask("turn the torch on then off")).toBe("Flashlight on. Flashlight off.");
+    expect(steps).toEqual([
+      "volume_up",
+      "volume_up",
+      "flashlight_on",
+      "dnd_on",
+      "flashlight_on",
+      "flashlight_off",
+    ]);
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+
+  it("reports an unconfirmed alarm as unconfirmed, never as done", async () => {
+    runTurn.mockClear();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => cfg, platform });
+    const reply = await brain.ask("set an alarm for 7am and turn on do not disturb");
+    expect(steps).toEqual(["alarm 7:0", "dnd_on"]);
+    expect(reply).toBe(
+      `Here's where that stands, sir: (unconfirmed) ${ALARM} — Do Not Disturb on.`,
+    );
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+
+  it("goes on after a failed step and says plainly which one failed", async () => {
+    runTurn.mockClear();
+    const { steps, device, platform } = phone();
+    device.mockImplementationOnce(async ({ action }) => {
+      steps.push(action);
+      return { ok: false, summary: "This phone has no flashlight." };
+    });
+    const brain = createBrain({ getConfig: () => cfg, platform });
+    expect(await brain.ask("turn on the torch and set volume to 40")).toBe(
+      "I couldn't finish all of that, sir. Here's what I did get: (failed) This phone has no flashlight. — Volume 40% confirmed.",
+    );
+    expect(steps).toEqual(["flashlight_on", "volume 40"]);
+  });
+
+  it("stops between steps on STOP and names the steps that never ran", async () => {
+    runTurn.mockClear();
+    let stop = false;
+    const { steps, device, platform } = phone();
+    device.mockImplementationOnce(async ({ action }) => {
+      steps.push(action);
+      stop = true; // pressed while the first step ran
+      return { ok: true, summary: "Flashlight on." };
+    });
+    const brain = createBrain({ getConfig: () => cfg, shouldStopPhoneTask: () => stop, platform });
+    expect(
+      await brain.ask("turn on the torch, set volume to 40 and then set an alarm for 7:30 am"),
+    ).toBe(
+      "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so these didn't run: set the volume to 40%, set an alarm for 7:30 AM.",
+    );
+    expect(steps).toEqual(["flashlight_on"]);
+    expect(runTurn).not.toHaveBeenCalled();
+    // Already stopped: nothing runs at all.
+    expect(await brain.ask("volume up and volume up")).toBe("Stopped. None of that ran.");
+    expect(steps).toEqual(["flashlight_on"]);
+  });
+
+  it("journals each step as its own run, for that step alone", async () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    });
+    try {
+      const { platform } = phone();
+      await createBrain({ getConfig: () => cfg, platform }).ask(
+        "turn on the torch and set an alarm for 7am",
+      );
+      const runs = new WorkflowJournal().list();
+      expect(runs.map((r) => [r.objective, r.outcome]).sort()).toEqual([
+        ["set an alarm for 7:00 AM", "unverified"],
+        ["turn the flashlight on", "succeeded"],
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("leaves the whole request to the model when any part isn't a direct command or can't run", async () => {
+    const { steps, platform } = phone();
+    runTurn.mockClear();
+    await createBrain({ getConfig: () => cfg, platform }).ask(
+      "turn on the torch and play some lofi",
+    );
+    expect(runTurn).toHaveBeenCalledTimes(1);
+    // A step this phone can't take fails the palette check: no step runs here.
+    runTurn.mockClear();
+    await createBrain({
+      getConfig: () => cfg,
+      platform: {
+        ...platform,
+        toolAvailability: async () => ({ set_alarm: { state: "unavailable" as const } }),
+      },
+    }).ask("turn on the torch and set an alarm for 7am");
+    expect(runTurn).toHaveBeenCalledTimes(1);
+    expect(steps).toEqual([]);
   });
 });
 

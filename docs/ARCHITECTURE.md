@@ -374,10 +374,18 @@ and "open X" for a fixed list of common apps. Polite wrapping ("please", "can yo
 "… for me") is stripped first. Music and volume-step words go direct only
 while no TV is paired (with one they may mean the TV). They run through the same
 validation, dispatcher and journal without a model; a call still asks first.
+A request made only of such commands (`directChain`, `language.direct_chain`: two to six
+joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
+last) runs the same way, step by step in order, each step its own `standalone` run; a
+switch may lean on the part before ("turn on the torch and do not disturb", "torch on then
+off"). Every step must validate or the whole request goes to the model. A failed step
+doesn't stop the next; STOP does, and the reply names what never ran. The reply is the
+receipts' own words, or, when one isn't `succeeded`, the model path's labelled list
+(`partial_reply`: "(unconfirmed)", "(failed)"); the history trace keeps every step.
 Plain local weather and notification-read requests likewise go straight through dispatch,
 so no model can answer them without running the reader; neither asks a model, so both run
-before the "set up an AI provider" check (picture requests, which need the image model, after it). Compound, relative, quoted, remote
-or scoped requests use the normal loop.
+before the "set up an AI provider" check (picture requests, which need the image model, after it). Other compound requests, and relative, quoted, remote
+or scoped ones, use the normal loop.
 
 ### Saved-task recovery
 
@@ -438,7 +446,8 @@ fenced code (`splitCodeFences`) is left out. The system prompt tells the model b
 ### Which requests see the conversation, and which tools
 
 The model gets the last 12 stored turns. An answer saved from a turn that ran tools keeps
-its last three calls (`trace`: name, arguments, ok, a 200-character result), and
+its last three calls (a direct chain keeps all of its up to six, since its reply quotes each
+result; `trace`: name, arguments, ok, a 200-character result), and
 `withToolTrace()` replays them as real calls and results before that answer, for the tools
 offered this turn. Saved as text alone, "torch off" → "Flashlight off." looked like a plain
 answer and the model copied it without acting (live 2026-11-29). Replayed calls carry no

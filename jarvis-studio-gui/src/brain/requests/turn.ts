@@ -5,12 +5,12 @@
 
 import { configReady } from "../config";
 import { runTurn } from "../loop";
-import { directCommand } from "../directCommands";
+import { directChain, directCommand } from "../directCommands";
 import { traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
-import { directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
+import { directChainTurn, directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
 import { buildTurnRequest } from "./turnContext";
 import type { BrainContext, TurnOutput, TurnScope } from "./context";
 
@@ -30,14 +30,22 @@ export async function turn(
   const file = request?.file;
   // With a photo or a file attached the request is about that, never an instant command.
   const attached = Boolean(images?.length || file);
-  const direct = !scope && !attached ? directCommand(text, { tv: deps.tv != null }) : undefined;
+  const instant = !scope && !attached;
+  const tv = deps.tv != null;
+  const direct = instant ? directCommand(text, { tv }) : undefined;
   if (direct) {
     const done = await directCommandTurn(ctx, direct, config, deps, text, display, request);
     if (done) return done;
   }
+  // Only direct commands, joined ("turn on the torch and set volume to 40"): each in turn.
+  const chain = instant && !direct ? directChain(text, { tv }) : undefined;
+  if (chain) {
+    const done = await directChainTurn(ctx, chain, config, deps, text, display, request);
+    if (done) return done;
+  }
 
   // Local weather and a notification read need no model, so they don't wait on a key.
-  const read = !scope && !attached ? directReadTurn(ctx, deps, text, display, request) : undefined;
+  const read = instant ? directReadTurn(ctx, deps, text, display, request) : undefined;
   if (read) return await read;
 
   if (!configReady(config)) {
@@ -53,8 +61,7 @@ export async function turn(
     };
   }
 
-  const image =
-    !scope && !attached ? directImageTurn(ctx, deps, text, display, request) : undefined;
+  const image = instant ? directImageTurn(ctx, deps, text, display, request) : undefined;
   if (image) return await image;
 
   const { messages, tools, fullTools } = await buildTurnRequest(

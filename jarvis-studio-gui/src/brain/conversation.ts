@@ -18,10 +18,12 @@ export function conversationObjective(messages: ChatMessage[]): string {
   return coreCall("language.conversation_objective", turns);
 }
 
-/** The calls behind an answer, to save with it: the last three, each result clipped. */
-export function traceOf(results: ToolResult[]): ToolTrace[] | undefined {
+/** The calls behind an answer, to save with it: the last `keep` (three for a model turn;
+ *  every step of a direct chain, whose reply quotes each one's result), each result
+ *  clipped. */
+export function traceOf(results: ToolResult[], keep = 3): ToolTrace[] | undefined {
   const outcomes = results.map(({ call, ok, summary }) => ({ call, ok, summary }));
-  return coreCall<ToolTrace[] | null>("language.trace_of", outcomes) ?? undefined;
+  return coreCall<ToolTrace[] | null>("language.trace_of", outcomes, keep) ?? undefined;
 }
 
 /**

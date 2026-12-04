@@ -1,12 +1,13 @@
 /**
  * Requests that run without a model turn (ARCHITECTURE §3 "Direct paths"): complete
- * direct commands, plain notification reads, local weather and image creation. Each still
- * goes through validation, the single dispatcher and the journal (`standalone`), and is
- * saved to the history like any turn.
+ * direct commands and chains of them, plain notification reads, local weather and image
+ * creation. Each still goes through validation, the single dispatcher and the journal
+ * (`standalone`), and is saved to the history like any turn.
  */
 
 import type { BrainConfig } from "../config";
-import type { ToolCall } from "../types";
+import type { ToolCall, ToolResult } from "../types";
+import { directChainReply, directStep } from "../directCommands";
 import { toolPalette, toSpec } from "../tools/registry";
 import type { DispatchDeps } from "../tools/dispatch";
 import { validateToolCall } from "../tools/validation";
@@ -46,6 +47,48 @@ export async function directCommandTurn(
     return { reply: result.summary, toolResults: [result], status: result.result?.status };
   }
   return undefined;
+}
+
+/**
+ * A matched chain of direct commands (directCommands.ts `directChain`), each step run in
+ * order through `standalone` like a lone direct command. Undefined when any step doesn't
+ * validate: then the whole request goes on to a model turn. The steps are independent, so
+ * a failed one doesn't stop the next; STOP does, and the reply names what never ran. The
+ * reply and status come from the receipts alone (rule 3).
+ */
+export async function directChainTurn(
+  ctx: BrainContext,
+  calls: ToolCall[],
+  config: BrainConfig,
+  deps: DispatchDeps,
+  text: string,
+  display: string | undefined,
+  request: ChatRequestContext | undefined,
+): Promise<TurnOutput | undefined> {
+  const available = toolPalette(config, { availability: await ctx.platform.toolAvailability?.() });
+  if (calls.some((call) => validateToolCall(call, available))) return undefined;
+  const ran: ToolResult[] = [];
+  for (const call of calls) {
+    if (deps.shouldStopPhoneTask?.()) break;
+    // Each step is its own journaled run (so "volume up and volume up" runs twice), for
+    // that step alone: Tasks must not show the whole request completed after its first step.
+    const spec = toSpec(call.name, call.args);
+    const result = await standalone(ctx, spec, deps, directStep(call), call.name);
+    // Stopped before it started (standalone's own STOP check): it didn't run.
+    if (result.error === "cancelled") break;
+    result.call = { name: call.name, args: call.args ?? {} };
+    ran.push(result);
+  }
+  const { reply, status } = directChainReply(ran, calls.slice(ran.length));
+  await rememberTurn(ctx, { role: "user", content: text, display }, request);
+  // Every step: the reply quotes each one's result, and a result saved without its call
+  // reads to a later model as an answer to copy (withToolTrace).
+  await rememberTurn(
+    ctx,
+    { role: "assistant", content: reply, trace: traceOf(ran, calls.length) },
+    request,
+  );
+  return { reply, toolResults: ran, status };
 }
 
 /** A plain notification read or local weather, answered by its tool alone; undefined for
