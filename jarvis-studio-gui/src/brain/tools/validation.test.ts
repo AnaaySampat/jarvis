@@ -69,6 +69,13 @@ describe("tool boundary validation", () => {
     ).toMatchObject({ ok: false });
   });
 
+  it.each(["", "  \n"])("reads empty arguments %j as a call with none", (raw) => {
+    expect(parseToolArguments(raw)).toEqual({ args: {} });
+    expect(
+      validateToolCall({ id: "x", name: "get_time", ...parseToolArguments(raw) }, full),
+    ).toBeNull();
+  });
+
   it.each(["{", "null", "[]", "42", '"text"', undefined])(
     "does not silently turn malformed arguments %j into defaults",
     (raw) => {

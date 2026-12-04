@@ -10,9 +10,15 @@ vi.mock("../tools/httpClient", () => ({
   },
 }));
 
-import { OpenAICompatProvider, leadingSystem, wordsInsteadOfCall } from "./openaiCompat";
+import {
+  OpenAICompatProvider,
+  leadingSystem,
+  toOpenAIMessages,
+  wordsInsteadOfCall,
+} from "./openaiCompat";
 import { isRetryable, ProviderError } from "../errorClass";
 import type { BrainConfig } from "../config";
+import type { ChatMessage } from "../types";
 
 const cfg = { keys: { openrouter: ["k"] } } as unknown as BrainConfig;
 const ask = () =>
@@ -201,5 +207,92 @@ describe("OpenAICompatProvider — a request's late system note", () => {
     // Nothing to fold: the same array back.
     const plain = [convo[0]!, convo[4]!];
     expect(leadingSystem(plain)).toBe(plain);
+  });
+});
+
+describe("OpenAICompatProvider — tool-call ids in a chained request", () => {
+  const keys = { keys: { groq: ["k"], mistral: ["k"] } } as unknown as BrainConfig;
+  const result = (toolCallId: string): ChatMessage => ({
+    role: "tool",
+    toolCallId,
+    toolName: "get_time",
+    content: '{"ok":true}',
+  });
+  const call = (id: string) => ({ id, name: "get_time", args: {} });
+  // A request's rounds as different routes answered them: a replayed history call, a round
+  // with a Gemini and a Groq id, and a round that reused a Gemini number (as each once did).
+  const convo: ChatMessage[] = [
+    { role: "user", content: "what time is it" },
+    { role: "assistant", content: "", toolCalls: [call("h1_0")] },
+    result("h1_0"),
+    { role: "assistant", content: "It's noon." },
+    { role: "user", content: "and now?" },
+    { role: "assistant", content: "", toolCalls: [call("gemini-0"), call("call_k3jx8")] },
+    result("gemini-0"),
+    result("call_k3jx8"),
+    { role: "assistant", content: "", toolCalls: [call("gemini-0")] },
+    result("gemini-0"),
+  ];
+  const ids = (messages: Array<Record<string, unknown>>) =>
+    messages.flatMap((m) =>
+      m.role === "tool"
+        ? [`result:${m.tool_call_id as string}`]
+        : ((m.tool_calls as Array<{ id: string }> | undefined) ?? []).map((c) => `call:${c.id}`),
+    );
+
+  it("gives Mistral nine letters and digits: a call and its result alike, each call its own", async () => {
+    const renamed = ids(toOpenAIMessages(convo, true));
+    expect(renamed).toEqual([
+      "call:call00000",
+      "result:call00000",
+      "call:call00001",
+      "call:call00002",
+      "result:call00001",
+      "result:call00002",
+      "call:call00003",
+      "result:call00003",
+    ]);
+    expect(renamed.every((s) => /^[a-zA-Z0-9]{9}$/.test(s.split(":")[1]!))).toBe(true);
+    // The same names every time the conversation is sent.
+    expect(ids(toOpenAIMessages(convo, true))).toEqual(renamed);
+    // Only Mistral's preset renames them.
+    body = { choices: [{ message: { content: "ok" } }] };
+    status = 200;
+    await new OpenAICompatProvider(keys, "mistral").chat(convo, [], {
+      model: "mistral-small-latest",
+    });
+    expect(ids(sent.messages as Array<Record<string, unknown>>)).toEqual(renamed);
+    await new OpenAICompatProvider(keys, "groq").chat(convo, [], { model: "m" });
+    expect(ids(sent.messages as Array<Record<string, unknown>>)).toContain("call:h1_0");
+  });
+
+  it("names a call sent back with no id (or an empty one) uniquely, and empty arguments as none", async () => {
+    body = {
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              { id: "", function: { name: "get_time", arguments: "" } },
+              { function: { name: "get_weather", arguments: " " } },
+            ],
+          },
+        },
+      ],
+    };
+    status = 200;
+    const reply = () =>
+      new OpenAICompatProvider(keys, "mistral").chat([{ role: "user", content: "time?" }], [], {
+        model: "mistral-small-latest",
+      });
+    const calls = [...(await reply()).toolCalls, ...(await reply()).toolCalls];
+    expect(calls.every((c) => c.id.startsWith("mistral-"))).toBe(true);
+    expect(new Set(calls.map((c) => c.id)).size).toBe(4);
+    expect(calls[0]).toEqual({
+      id: calls[0]!.id,
+      name: "get_time",
+      args: {},
+      model: "mistral-small-latest",
+    });
+    expect(calls[1]!.argumentError).toBeUndefined();
   });
 });

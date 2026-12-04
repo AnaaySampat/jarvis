@@ -11,8 +11,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   !Array.isArray(value) &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-/** Keep malformed wire arguments distinguishable from a valid empty object. */
+/** Keep malformed wire arguments distinguishable from a valid empty object. An empty
+ *  arguments string is how some OpenAI-style providers send a call with no arguments. */
 export function parseToolArguments(raw: unknown): Pick<ToolCall, "args" | "argumentError"> {
+  if (typeof raw === "string" && !raw.trim()) return { args: {} };
   try {
     const args: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (!isObject(args)) throw new Error("not an object");

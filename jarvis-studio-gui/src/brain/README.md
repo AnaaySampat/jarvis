@@ -43,7 +43,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
 | `artifacts.ts` (writer prompt, reply clean-up, receipts, file names, the viewer's error bar), `attachments.ts` (`fileKind`, `fileNote`), `remote/tv.ts` (`shellQuote`, saved addresses, MACs, picking an installed package) | `content/` |
-| `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig`, `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
+| `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig` and which calls get the thought-signature bypass (`unsignedSteps`), `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
 
 The route ladder runs every turn, so its facades cache: `ladder` keeps the core's order
 per ranking (a counter bumped on every save) and per question (tier, tools, which

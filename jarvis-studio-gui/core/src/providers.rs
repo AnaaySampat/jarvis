@@ -3,7 +3,8 @@
 //!
 //! * [`catalog`] — which listed models are usable chat models (the extra providers'
 //!   pickers, the Gemini and Groq Settings lists);
-//! * [`gemini`] — the `generationConfig` a Gemini/Gemma model takes;
+//! * [`gemini`] — the `generationConfig` a Gemini/Gemma model takes, and which calls in a
+//!   request carry Google's thought-signature bypass;
 //! * [`openai`] — where `reasoning_effort` is accepted, and when a rejected forced call
 //!   is really an answer;
 //! * [`json`] — JavaScript reads (`?.`, truthiness, `JSON.parse`) on untyped replies.
@@ -30,6 +31,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "gemini_generation_config" => run(args, |(model, knobs): (String, ChatKnobs)| {
             gemini::generation_config(&model, &knobs)
         }),
+        "gemini_unsigned_steps" => run(
+            args,
+            |(model, steps): (String, Vec<gemini::SignatureStep>)| {
+                gemini::unsigned_steps(&model, &steps)
+            },
+        ),
         "openai_reasoning_effort" => run(args, |(preset, model): (CompatShape, String)| {
             openai::reasoning_effort(&preset, &model)
         }),
@@ -102,6 +109,16 @@ mod tests {
                 json!(["gemini-3.6-flash", {"thinking": "minimal"}])
             ),
             Ok(json!({"thinkingConfig": {"thinkingLevel": "minimal"}}))
+        );
+        assert_eq!(
+            call(
+                "providers.gemini_unsigned_steps",
+                json!([
+                    "gemini-3.6-flash",
+                    [{"userText": true}, {"calls": true, "model": "openai/gpt-oss-120b"}, {}]
+                ])
+            ),
+            Ok(json!([1]))
         );
         assert!(call("providers.pick_openrouter", json!([{"data": 5}])).is_err());
     }

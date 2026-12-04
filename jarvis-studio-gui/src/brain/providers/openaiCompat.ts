@@ -37,6 +37,10 @@ export interface CompatPreset {
    *  Without it every system message is folded into the leading one, the only place every
    *  model's chat template is sure to accept one. Groq: its prompt cache reuses the prefix. */
   lateSystem?: boolean;
+  /** Takes only tool-call ids of exactly nine letters and digits (`^[a-zA-Z0-9]{9}$`):
+   *  Mistral 400s on any other, and a request carries others' ids (`gemini-3`, Groq's
+   *  `call_…`, a replayed history call's `h1_0`). `toOpenAIMessages` renames them. */
+  nineCharCallIds?: boolean;
 }
 
 export const OPENAI_COMPAT = {
@@ -62,6 +66,7 @@ export const OPENAI_COMPAT = {
     modelsUrl: "https://api.mistral.ai/v1/models",
     maxTokensField: "max_tokens",
     forceChoice: "any",
+    nineCharCallIds: true,
   },
   nvidia: {
     label: "NVIDIA NIM",
@@ -81,6 +86,9 @@ export type ExtraProviderId = (typeof EXTRA_PROVIDERS)[number];
 export function isCompatProvider(id: string): id is CompatId {
   return Object.prototype.hasOwnProperty.call(OPENAI_COMPAT, id);
 }
+
+/** Numbers this process's calls that came back without an id. */
+let callSeq = 0;
 
 export class OpenAICompatProvider implements LLMProvider {
   readonly name: CompatId;
@@ -140,7 +148,10 @@ export class OpenAICompatProvider implements LLMProvider {
 
     const body = {
       model,
-      messages: toOpenAIMessages(this.preset.lateSystem ? messages : leadingSystem(messages)),
+      messages: toOpenAIMessages(
+        this.preset.lateSystem ? messages : leadingSystem(messages),
+        this.preset.nineCharCallIds,
+      ),
       ...(tools.length
         ? {
             tools: toOpenAITools(tools),
@@ -194,10 +205,13 @@ export class OpenAICompatProvider implements LLMProvider {
       }>;
     } | null;
     const msg = json?.choices?.[0]?.message ?? {};
-    const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc, i) => ({
-      id: tc.id ?? `${this.name}-${i}`,
+    const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc) => ({
+      // An empty id is no id. Numbered per process, not per reply: every round's own
+      // `mistral-0` collided once a request's rounds were replayed together.
+      id: tc.id || `${this.name}-${callSeq++}`,
       name: tc.function?.name ?? "",
       ...parseToolArguments(tc.function?.arguments),
+      model,
     }));
     const text = (msg.content ?? "").trim();
     // A 200 with nothing in it is a failed call, not an answer: OpenRouter's free
@@ -265,7 +279,21 @@ export function leadingSystem(messages: ChatMessage[]): ChatMessage[] {
   ];
 }
 
-function toOpenAIMessages(messages: ChatMessage[]) {
+/** The messages in the chat-completions shape. With `nineCharCallIds` (Mistral) every
+ *  call id is renamed `call00000`, `call00001`, … in order of appearance: the same name for
+ *  a call and its result, a new one for each call (so a repeated id can't pair a result
+ *  with the wrong call), and the same names each time the conversation is sent. Exported
+ *  for tests. */
+export function toOpenAIMessages(messages: ChatMessage[], nineCharCallIds = false) {
+  const renamed = new Map<string, string>();
+  let next = 0;
+  const fresh = (id: string): string => {
+    if (!nineCharCallIds) return id;
+    const short = `call${String(next++).padStart(5, "0")}`;
+    renamed.set(id, short);
+    return short;
+  };
+  const resultId = (id: string): string => renamed.get(id) ?? fresh(id);
   const out: Array<Record<string, unknown>> = [];
   for (const m of messages) {
     if (m.role === "system") {
@@ -275,7 +303,7 @@ function toOpenAIMessages(messages: ChatMessage[]) {
     if (m.role === "tool") {
       out.push({
         role: "tool",
-        tool_call_id: m.toolCallId ?? "call_0",
+        tool_call_id: resultId(m.toolCallId || "call_0"),
         content: m.content,
       });
       continue;
@@ -285,7 +313,7 @@ function toOpenAIMessages(messages: ChatMessage[]) {
         role: "assistant",
         content: m.content || null,
         tool_calls: m.toolCalls.map((tc, i) => ({
-          id: tc.id ?? `call_${i}`,
+          id: fresh(tc.id || `call_${i}`),
           type: "function",
           function: { name: tc.name, arguments: JSON.stringify(tc.args ?? {}) },
         })),

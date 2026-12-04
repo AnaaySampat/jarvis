@@ -72,7 +72,7 @@ export class GeminiProvider implements LLMProvider {
     const keyIndex = opts?.keyIndex ?? 0;
     const t = await this.target(opts?.model ?? this.cfg.model, keyIndex);
     const body = JSON.stringify(
-      buildRequest(messages, tools, genConfig(t.model, opts), opts?.forceTool),
+      buildRequest(messages, tools, genConfig(t.model, opts), opts?.forceTool, t.model),
     );
     const res = await platformFetch(opts?.timeoutMs)(t.url, {
       method: "POST",
@@ -114,7 +114,11 @@ export class GeminiProvider implements LLMProvider {
    *
    *  Google publishes no x-ratelimit-* headers, so unlike Groq there is nothing to
    *  read on a success — this route's ceilings are learned from its failures. The
-   *  noteResponse call still runs so a Retry-After on a 429 is captured. */
+   *  noteResponse call still runs so a Retry-After on a 429 is captured.
+   *
+   *  A 200 with no answer in it is a failed call (`noAnswer`), as in openaiCompat. It
+   *  used to come back as an empty answer: the ladder took it, and the loop asked the
+   *  same model again. */
   private async finalize(
     res: Response,
     providerLabel: string,
@@ -131,8 +135,11 @@ export class GeminiProvider implements LLMProvider {
         detail: detail.slice(0, 2_000),
       });
     }
+    const json = (await res.json()) as GeminiResponse | null;
+    const reply = parseResponse(json, route.model);
+    if (!reply.text && !reply.toolCalls.length) throw noAnswer(json, providerLabel);
     quota.onSuccess(route);
-    return parseResponse(await res.json());
+    return reply;
   }
 
   private endpoint(model: string, action: string): string {
@@ -192,11 +199,36 @@ export class GeminiProvider implements LLMProvider {
   }
 }
 
+/** Google's documented `thoughtSignature` for a function call the model didn't make
+ *  (history from another model): that part's signature check is skipped. */
+export const SKIP_SIGNATURE = "skip_thought_signature_validator";
+
+/**
+ * The messages whose first call must carry SKIP_SIGNATURE in a request to `model`: steps
+ * of the current turn (after the last user message with text) that another route answered
+ * (Groq winning the hedge, a fallback Gemini model), or that came back unsigned. Gemini 3
+ * 400s on those, and then the ladder skipped every Gemini 3 model for the rest of the
+ * request. Rust: `providers::gemini::unsigned_steps`, fed one small summary per message.
+ */
+function unsignedSteps(messages: ChatMessage[], model?: string): Set<number> {
+  if (!model || !messages.some((m) => m.role === "assistant" && m.toolCalls?.length))
+    return new Set();
+  const steps = messages.map((m) => {
+    if (m.role === "user" && m.content) return { userText: true };
+    const first = m.role === "assistant" ? m.toolCalls?.[0] : undefined;
+    return first ? { calls: true, model: first.model, signed: !!first.thoughtSignature } : {};
+  });
+  return new Set(coreCall<number[]>("providers.gemini_unsigned_steps", model, steps));
+}
+
+/** The generateContent body. `model` is the one it goes to: a thought signature is only
+ *  sent back to the model that made it (`unsignedSteps`); without it they go as they are. */
 export function buildRequest(
   messages: ChatMessage[],
   tools: ToolDeclaration[],
   generationConfig?: Record<string, unknown>,
   forceTool?: boolean,
+  model?: string,
 ) {
   const systemParts: string[] = [];
   const contents: Array<{ role: string; parts: unknown[] }> = [];
@@ -210,8 +242,9 @@ export function buildRequest(
   // of function response parts is equal to the number of function call parts"
   // error on any reply that used more than one tool at once.
   let toolGroup: { role: string; parts: unknown[] } | null = null;
+  const unsigned = unsignedSteps(messages, model);
 
-  for (const m of messages) {
+  for (const [i, m] of messages.entries()) {
     if (m.role === "system") {
       systemParts.push(m.content);
       toolGroup = null;
@@ -235,14 +268,16 @@ export function buildRequest(
     if (m.role === "assistant" && m.toolCalls?.length) {
       const parts: unknown[] = [];
       if (m.content) parts.push({ text: m.content });
-      for (const tc of m.toolCalls) {
+      const skip = unsigned.has(i);
+      m.toolCalls.forEach((tc, j) => {
+        // Round-tripped verbatim on the same part, or Gemini 3 400s from the 2nd round on
+        // ("missing a thought_signature"); only the first call of a step carries one.
+        const signature = skip ? (j === 0 ? SKIP_SIGNATURE : undefined) : tc.thoughtSignature;
         parts.push({
           functionCall: { name: tc.name, args: tc.args ?? {} },
-          // Must round-trip verbatim on replay or Gemini/Vertex 2.5+ "thinking"
-          // models 400 with "missing a thought_signature" from the 2nd+ tool round.
-          ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
+          ...(signature ? { thoughtSignature: signature } : {}),
         });
-      }
+      });
       contents.push({ role: "model", parts });
       continue;
     }
@@ -297,11 +332,19 @@ interface GeminiPart {
   thoughtSignature?: unknown;
 }
 
-export function parseResponse(
-  json: {
-    candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>;
-  } | null,
-): LLMReply {
+interface GeminiResponse {
+  candidates?: Array<{ content?: { parts?: GeminiPart[] }; finishReason?: string }>;
+  promptFeedback?: { blockReason?: string };
+}
+
+/** Numbers this process's Gemini calls. Gemini sends no call ids, and one counting from 0
+ *  each reply gave every round a `gemini-0`: duplicate ids once a later round of the same
+ *  request went to an OpenAI-style provider, which pairs results with calls by id. */
+let callSeq = 0;
+
+/** The reply's text and calls. `model` (the one that answered) goes on each call, so a
+ *  later round knows whose thought signature it carries. */
+export function parseResponse(json: GeminiResponse | null, model?: string): LLMReply {
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
   let text = "";
   const toolCalls: ToolCall[] = [];
@@ -310,13 +353,36 @@ export function parseResponse(
     if (typeof p.text === "string" && p.thought !== true) text += p.text;
     if (p.functionCall) {
       toolCalls.push({
-        id: `gemini-${toolCalls.length}`,
+        id: `gemini-${callSeq++}`,
         name: p.functionCall.name ?? "",
         ...parseToolArguments(Object.hasOwn(p.functionCall, "args") ? p.functionCall.args : {}),
         ...(typeof p.thoughtSignature === "string" ? { thoughtSignature: p.thoughtSignature } : {}),
+        ...(model ? { model } : {}),
       });
     }
   }
   const cutOff = json?.candidates?.[0]?.finishReason === "MAX_TOKENS";
   return { text: text.trim(), toolCalls, ...(cutOff ? { cutOff } : {}) };
+}
+
+/**
+ * The error for a 200 with no text and no call. A finish reason other than STOP (a
+ * malformed or unexpected call, a safety or recitation block, the output limit spent on
+ * thinking) or a blocked prompt is about this request on this model: a 400, which the
+ * ladder answers by asking the next model without benching this one, so the same block
+ * is never asked again in a loop. A plain empty reply is a 502: the route is benched
+ * briefly, as an empty OpenAI-style 200 is.
+ */
+function noAnswer(json: GeminiResponse | null, label: string): ProviderError {
+  const reason = json?.candidates?.[0]?.finishReason;
+  const blocked = json?.promptFeedback?.blockReason;
+  const why = blocked
+    ? `blockReason ${blocked}`
+    : reason && reason !== "STOP" && reason !== "FINISH_REASON_UNSPECIFIED"
+      ? `finishReason ${reason}`
+      : "";
+  return new ProviderError(`${label} returned no answer${why ? ` (${why})` : ""}`, {
+    status: why ? 400 : 502,
+    detail: why || JSON.stringify(json ?? null).slice(0, 2_000),
+  });
 }

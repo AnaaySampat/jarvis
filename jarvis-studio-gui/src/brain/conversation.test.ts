@@ -98,6 +98,29 @@ describe("withToolTrace", () => {
     ]);
   });
 
+  it("replays a trace only right after a user message", () => {
+    // Seen live: the 12-turn window opened on a traced answer, so Gemini's contents began
+    // with a function call and it 400'd ("function call turn comes immediately after a
+    // user turn"). Two answers in a row (a pending turn left out between them) likewise.
+    const answer = history[1]!;
+    const replayedRoles = (h: ChatMessage[]) =>
+      withToolTrace(h, offered).map((m) => (m.toolCalls ? "call" : m.role));
+    expect(replayedRoles([answer, { role: "user", content: "thanks" }])).toEqual([
+      "assistant",
+      "user",
+    ]);
+    expect(replayedRoles([history[0]!, answer, answer])).toEqual([
+      "user",
+      "call",
+      "tool",
+      "assistant",
+      "assistant",
+    ]);
+    expect(withToolTrace([answer], offered)).toEqual([
+      { role: "assistant", content: "Flashlight on." },
+    ]);
+  });
+
   it("keeps the last six calls with short results", () => {
     const long = "x".repeat(500);
     const results = [1, 2, 3, 4, 5, 6, 7].map((n) => ({

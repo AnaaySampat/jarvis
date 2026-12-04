@@ -182,6 +182,19 @@ bodiless HEAD with no key: no quota, no credential. Device only, once per host p
   `NativeOperator.kt` `thinkingOff` must agree.
 - **A native 400 skips that route for the task** instead of ending it (bodies are built per
   model). Chat likewise tries the next model, unbenched.
+- **Thought signatures go back only to the model that made them.** Gemini 3 400s when a
+  step of calls in the current turn (everything after the last user message with text, so
+  the loop's own notes start a new one) has no signature on its first call, and a signature
+  is valid only for its own model. A round another route answered (Groq winning the 6 s
+  hedge, a fallback Gemini model) has none or a foreign one, and that 400 used to skip
+  every Gemini 3 model for the rest of the request. Each call remembers its model
+  (`ToolCall.model`, set by the provider); `buildRequest` sends Google's documented
+  `skip_thought_signature_validator` on such a step's first call, to any Gemini model
+  (Gemma isn't sent it). Rust `providers::gemini::unsigned_steps` picks the steps.
+- **A 200 with no answer is a failure** (as in Pooled free providers below): a finish
+  reason other than STOP (a malformed or unexpected call, a safety or recitation block) or
+  a blocked prompt is a 400, so chat asks the next model without benching this one or asking
+  it again for the same request; an empty STOP is a retryable 502.
 - **Keys go in the `x-goog-api-key` header**, never in the URL, which ends up in logs.
   `ya29.` OAuth tokens use `Authorization: Bearer`.
 
@@ -222,7 +235,15 @@ model, so a pooled 404 marks that model dead for 7 days and the next candidate t
 place. Groq limits are per organization, so extra Groq keys from one account add nothing.
 
 **An empty 200 is a failure.** OpenRouter reports upstream errors as HTTP 200 with no
-content. Both ladders turn a reply with no text and no tool calls into a retryable 502.
+content. Both ladders turn a reply with no text and no tool calls into a retryable 502;
+in chat, a Gemini one whose finish reason names the problem is a 400 instead (Gemini request
+details above).
+
+**Mistral takes only nine-character call ids** (`^[a-zA-Z0-9]{9}$`), and a request carries
+other routes' ids (`gemini-3`, Groq's `call_…`, a replayed `h1_0`). Its preset
+(`nineCharCallIds`) renames every id `call00000`, `call00001`, … in order of appearance,
+the same for a call and its result. Calls a provider returns without an id are numbered per
+process (`gemini-7`, `mistral-12`), so two rounds of one request never share one.
 
 ---
 
@@ -267,7 +288,8 @@ OpenRouter, "any" on Mistral; NVIDIA NIM documents neither and stays on auto). T
 must choose to act or to answer: free text let it copy an earlier answer without acting.
 `reply` is handled in the loop like `load_tools` and dispatches nothing; one sent alongside
 actions is answered as "not shown" and never reaches the user. An empty forced response is
-asked once more unforced.
+asked once more unforced (`turn/model.ts`); neither client returns one any more (an empty
+reply is a provider failure, §2), so the ladder's next model answers instead.
 
 A forced call answered in words is that answer, not a failure: Groq returns it as a 400
 `tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),
@@ -472,7 +494,12 @@ result; `trace`: name, arguments, ok, a 200-character result), and
 `withToolTrace()` replays them as real calls and results before that answer, for the tools
 offered this turn. Saved as text alone, "torch off" → "Flashlight off." looked like a plain
 answer and the model copied it without acting (live 2026-11-29). Replayed calls carry no
-thought signature; Gemini validates those only within the current turn. Auto and user-picked agents share the visible
+thought signature and need none: they all come before the request's own words, and Gemini
+checks signatures only after the last user message with text (the current turn; its later
+rounds are handled in §2, Gemini request details). A trace is replayed only right after a
+user message: Gemini 400s on a function call after anything else, and the window can open
+on an answer, or hold two in a row once pending and external turns are left out; such an
+answer keeps its words alone. Auto and user-picked agents share the visible
 chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
 WhatsApp requests and their replies are also saved with `external: true`: the chat shows
 them, but `recentTurns()` and the nightly digest never return them, so someone else's words
