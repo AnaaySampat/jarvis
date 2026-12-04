@@ -7,6 +7,7 @@ import { parseSkillFile, saveSkills } from "./skillStore";
 import { WorkflowJournal } from "./workflow";
 import { agentResult } from "./results";
 import { toolActivity } from "./toolActivity";
+import { forgetAllPhrasings } from "./learnedPhrasings";
 import type { DispatchDeps } from "./tools/dispatch";
 
 const runTurn = vi.fn(
@@ -417,6 +418,40 @@ describe("chained direct commands", () => {
         { name: "set_volume", args: { level: 40 }, ok: true },
       ],
     });
+  });
+
+  it("runs a phrasing the model answered the same way twice without a model from then on", async () => {
+    forgetAllPhrasings();
+    runTurn.mockClear();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => cfg, memory: new PersistentStore(), platform });
+    const answered = {
+      status: "succeeded",
+      reply: "Flashlight off.",
+      toolResults: [
+        {
+          ok: true,
+          summary: "Flashlight off.",
+          call: { name: "device_control", args: { action: "flashlight_off" } },
+        },
+      ],
+      calledTools: ["device_control"],
+    };
+    runTurn.mockResolvedValueOnce(answered).mockResolvedValueOnce(answered);
+    // Words the matcher doesn't know: the model answers, twice.
+    await brain.ask("kill the torch");
+    await brain.ask("kill the torch please");
+    expect(runTurn).toHaveBeenCalledTimes(2);
+    expect(await brain.ask("Kill the torch now")).toBe("Flashlight off.");
+    expect(await brain.ask("kill the torch and turn on do not disturb")).toBe(
+      "Flashlight off. Do Not Disturb on.",
+    );
+    expect(runTurn).toHaveBeenCalledTimes(2);
+    expect(steps).toEqual(["flashlight_off", "flashlight_off", "dnd_on"]);
+    // Someone else's request never uses one.
+    await brain.askFromPc("kill the torch");
+    expect(runTurn).toHaveBeenCalledTimes(3);
+    forgetAllPhrasings();
   });
 
   it("runs a repeated step twice and leans a bare switch on the step before", async () => {
@@ -912,8 +947,9 @@ describe("ask with a picked agent (agents.ts)", () => {
       );
       await brain.ask(text, undefined, undefined, "auto", { userId: `u${n}`, replyId: `r${n}` });
     };
-    await ask("I need the torch on", 1);
-    await ask("I need the torch off now", 2);
+    // Words no direct command has, so each goes to the model.
+    await ask("it's too dark in here, torch please", 1);
+    await ask("it's bright again, so the torch can go", 2);
     const sent = runTurn.mock.calls[1]![0];
     const call = sent.findIndex((m) => m.toolCalls?.[0]?.name === "device_control");
     expect(call).toBeGreaterThan(0);

@@ -6,7 +6,8 @@
 import { configReady } from "../config";
 import { runTurn } from "../loop";
 import { directChain, directCommand } from "../directCommands";
-import { traceOf } from "../conversation";
+import { confirmedPhrasings, learnFrom } from "../learnedPhrasings";
+import { conversationObjective, traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
@@ -32,13 +33,16 @@ export async function turn(
   const attached = Boolean(images?.length || file);
   const instant = !scope && !attached;
   const tv = deps.tv != null;
-  const direct = instant ? directCommand(text, { tv }) : undefined;
+  // Phrasings learned from the model's own answers (learnedPhrasings.ts): only the user's
+  // own requests on the phone use them, and teach them.
+  const learned = instant ? confirmedPhrasings() : [];
+  const direct = instant ? directCommand(text, { tv, learned }) : undefined;
   if (direct) {
     const done = await directCommandTurn(ctx, direct, config, deps, text, display, request);
     if (done) return done;
   }
   // Only direct commands, joined ("turn on the torch and set volume to 40"): each in turn.
-  const chain = instant && !direct ? directChain(text, { tv }) : undefined;
+  const chain = instant && !direct ? directChain(text, { tv, learned }) : undefined;
   if (chain) {
     const done = await directChainTurn(ctx, chain, config, deps, text, display, request);
     if (done) return done;
@@ -82,6 +86,11 @@ export async function turn(
     opts.onFallback,
     fullTools,
   );
+  // The request itself, not a "Done" that resumed an earlier one: a phrasing to learn?
+  if (instant && conversationObjective(messages) === text) {
+    const before = messages.filter((m) => m.role === "assistant" && m.content).at(-1);
+    learnFrom(text, toolResults, before?.content ?? "");
+  }
 
   // ponytail: the photo itself isn't kept (localStorage would fill in a few photos), so a
   // follow-up works from JARVIS's own description of it. Keep the last one in memory if

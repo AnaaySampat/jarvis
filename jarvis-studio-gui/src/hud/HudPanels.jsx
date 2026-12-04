@@ -59,9 +59,33 @@ export function SkillsOverlay({
     >
       <div className="sp-sheet">
         <Group title="Activities">
-          <ActionRow icon="skills" title="Read text" desc="Read and save bookmarks without an AI key." onClick={() => { onClose(); onOpenHandsFree?.("reading"); }} />
-          <ActionRow icon="skills" title="Follow steps" desc="Keep your place in a recipe or instructions." onClick={() => { onClose(); onOpenHandsFree?.("cooking"); }} />
-          <ActionRow icon="hand" title="All activities & gestures" desc="Music, setup, practice and your own poses." onClick={() => { onClose(); onOpenHandsFree?.(); }} />
+          <ActionRow
+            icon="skills"
+            title="Read text"
+            desc="Read and save bookmarks without an AI key."
+            onClick={() => {
+              onClose();
+              onOpenHandsFree?.("reading");
+            }}
+          />
+          <ActionRow
+            icon="skills"
+            title="Follow steps"
+            desc="Keep your place in a recipe or instructions."
+            onClick={() => {
+              onClose();
+              onOpenHandsFree?.("cooking");
+            }}
+          />
+          <ActionRow
+            icon="hand"
+            title="All activities & gestures"
+            desc="Music, setup, practice and your own poses."
+            onClick={() => {
+              onClose();
+              onOpenHandsFree?.();
+            }}
+          />
         </Group>
         <Group title="QR code">
           <Field hint="Anyone who scans it gets this link or text.">
@@ -470,6 +494,18 @@ const MEM_KINDS = [
     color: "#8fa9bd",
     note: "Past conversations. Open one to pick up where you left off.",
   },
+  // Phone only: the phone's brain learns them (learnedPhrasings.ts).
+  ...(IS_MOBILE
+    ? [
+        {
+          key: "phrasings",
+          kind: "phrasing",
+          label: "Learned phrasings",
+          color: "#e8b86e",
+          note: "Ways you say a quick command that JARVIS learned from its AI model's answers. Once the model has answered one the same way twice, it runs instantly with no model. Forget one if it does the wrong thing.",
+        },
+      ]
+    : []),
 ];
 const PLAYBOOK_STATUS = {
   draft: "Reference",
@@ -479,7 +515,13 @@ const PLAYBOOK_STATUS = {
 };
 
 const memTitle = (key, x) =>
-  key === "facts" ? x.text : key === "conversations" ? x.title : x.name;
+  key === "facts"
+    ? x.text
+    : key === "conversations"
+      ? x.title
+      : key === "phrasings"
+        ? x.said
+        : x.name;
 
 function memDate(ts) {
   if (!ts) return "";
@@ -514,6 +556,7 @@ export function MemoryOverlay({
     facts: [...(m.facts || [])].reverse(),
     playbooks: m.playbooks || [],
     conversations: m.conversations || [],
+    phrasings: m.phrasings || [],
   };
 
   useEffect(() => {
@@ -574,7 +617,10 @@ export function MemoryOverlay({
   const cur = MEM_KINDS.find((k) => k.key === tab);
   const q = query.trim().toLowerCase();
   const memText = (key, x) =>
-    [memTitle(key, x), x.steps, ...(x.triggers || [])].filter(Boolean).join(" ").toLowerCase();
+    [memTitle(key, x), x.steps, x.does, ...(x.triggers || [])]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
   const list = q ? lists[tab].filter((x) => memText(tab, x).includes(q)) : lists[tab];
   const hits = q
     ? Object.fromEntries(
@@ -740,6 +786,8 @@ export function MemoryOverlay({
                     playbooks: "No playbooks. Teach one by saying “learn a playbook called…”.",
                     conversations:
                       "No saved chats. Starting a new chat saves the current one here.",
+                    phrasings:
+                      "Nothing learned yet. When the AI model answers a quick command said your own way, JARVIS notes it here.",
                   }[tab]
                 }
               </p>
@@ -776,6 +824,20 @@ export function MemoryOverlay({
                         </div>
                       )}
                       {p.steps && <p className="memx-steps">{p.steps}</p>}
+                    </div>
+                  </li>
+                ))}
+
+              {tab === "phrasings" &&
+                list.map((p) => (
+                  <li key={p.id} {...row(p.id)}>
+                    <div className="memx-row">
+                      <span className="memx-text">
+                        “{p.said}” → {p.does}
+                      </span>
+                      <span className="memx-badge">{p.learned ? "Learned" : "Seen once"}</span>
+                      <span className="memx-meta">{memDate(p.ts)}</span>
+                      {forgetBtn("phrasing", p.id)}
                     </div>
                   </li>
                 ))}
@@ -983,7 +1045,15 @@ function AgentMessage({ m }) {
   );
 }
 
-const ChatMessage = memo(function ChatMessage({ m, pos = "start", runAction, onCopy, onSetupProvider, onOpenTasks, onStopTask }) {
+const ChatMessage = memo(function ChatMessage({
+  m,
+  pos = "start",
+  runAction,
+  onCopy,
+  onSetupProvider,
+  onOpenTasks,
+  onStopTask,
+}) {
   if (m.role === "agents") return <AgentMessage m={m} />;
   if (m.streaming && !m.text && !m.toolActivity?.length) return null;
   const user = m.role === "user";
@@ -1004,16 +1074,27 @@ const ChatMessage = memo(function ChatMessage({ m, pos = "start", runAction, onC
           </>
         ) : (
           <>
-            <ChatToolActivity rows={m.toolActivity} finished={m.finalized === true} onOpenTasks={onOpenTasks} onStopTask={onStopTask} />
-            {m.activityUnavailable && <p className="chat-tools-overview">Saved tool activity is no longer available.</p>}
+            <ChatToolActivity
+              rows={m.toolActivity}
+              finished={m.finalized === true}
+              onOpenTasks={onOpenTasks}
+              onStopTask={onStopTask}
+            />
+            {m.activityUnavailable && (
+              <p className="chat-tools-overview">Saved tool activity is no longer available.</p>
+            )}
             <ResponseRenderer text={m.text} actions={m.actions} runAction={runAction} />
           </>
         )}
       </div>
-      {!user && onSetupProvider && <div className="cv-provider-setup">
-        <button type="button" className="sp-btn sp-btn--primary" onClick={onSetupProvider}>Set up an AI provider</button>
-        <p>Your conversation stays here. Close Settings to return, then resend your request.</p>
-      </div>}
+      {!user && onSetupProvider && (
+        <div className="cv-provider-setup">
+          <button type="button" className="sp-btn sp-btn--primary" onClick={onSetupProvider}>
+            Set up an AI provider
+          </button>
+          <p>Your conversation stays here. Close Settings to return, then resend your request.</p>
+        </div>
+      )}
       {!user && !m.streaming && m.text && onCopy && (
         <button
           type="button"
@@ -1444,8 +1525,22 @@ export function ChatOverlay({
     >
       <div className="cv" aria-live="polite">
         {messages.map((m, i) => (
-          <ChatMessage key={m.id} m={m} pos={chatPos(messages, i)} runAction={runAction} onCopy={copy} onOpenTasks={onOpenTasks} onStopTask={onStopTask}
-            onSetupProvider={providerRequired && m === messages.at(-1) && messages.some((item) => item.role === "user") ? onSetupProvider : undefined} />
+          <ChatMessage
+            key={m.id}
+            m={m}
+            pos={chatPos(messages, i)}
+            runAction={runAction}
+            onCopy={copy}
+            onOpenTasks={onOpenTasks}
+            onStopTask={onStopTask}
+            onSetupProvider={
+              providerRequired &&
+              m === messages.at(-1) &&
+              messages.some((item) => item.role === "user")
+                ? onSetupProvider
+                : undefined
+            }
+          />
         ))}
         {/* Until you've said something — the launch greeting alone used to hide these. */}
         {!messages.some((m) => m.role === "user") && (

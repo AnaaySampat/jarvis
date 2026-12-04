@@ -412,16 +412,41 @@ the real stream index; an accepted Clock intent is explicitly **unverified**.
 
 ### Direct paths
 
-`directCommands.ts` matches only complete commands: absolute media volume, single-unit
-timers, flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes,
-lock screen, alarms with an explicit am/pm, the time and date, "call <one to three words>",
-and "open X" for a fixed list of common apps. Polite wrapping ("please", "can you …?",
-"… for me") is stripped first. Music and volume-step words go direct only
-while no TV is paired (with one they may mean the TV). They run through the same
-validation, dispatcher and journal without a model; a call still asks first.
+`directCommands.ts` runs complete commands without a model: absolute media volume, timers,
+flashlight / Do Not Disturb / auto-rotate / silent and vibrate mode, ringer modes, lock
+screen, alarms with an explicit am/pm (or written 24-hour, noon, midnight), the time and
+date, "call <one to three words>", and "open X" for a fixed list of common apps. They run
+through the same validation, dispatcher and journal; a call still asks first. Music and
+volume-step words go direct only while no TV is paired (with one they may mean the TV).
+
+The matcher reads words, not sentences (`core/src/language/direct_commands/`). `words.rs`
+lowercases, drops punctuation, turns number words into digits ("twenty five" → 25) and
+knows the filler that never changes a command ("please", "the", "can you", "now", "for
+me", "I want", "on my phone"). `intents.rs` gives each kind of command its own words (a
+switch: a subject and on/off; a timer: "timer" and one length; an alarm: "alarm"/"wake"
+and one time of day) and value readers (lengths like "an hour and a half", times like
+"seven thirty pm", levels). A request is a command when every word is one of that
+command's words, its value, or filler, in any order; two kinds that both read it must
+agree. Any other word ("when I get home", "don't", "in 5 minutes", "on the TV") sends it to
+the model, so the matcher fails safe: a miss costs a model call, never a wrong action. A
+new way of saying a command is a word in a list, not a new sentence; and a question ("is
+the torch on?") is never a command, except the time and the date.
+
+Learned phrasings (`learnedPhrasings.ts`, Rust `direct_commands/learned.rs`) fill the gaps
+without anyone adding words. After a model turn on the user's own request (not a PC,
+WhatsApp or scoped one, and not a "Done" that resumed an earlier request), if the turn ran
+exactly one call, a direct command's kind, that worked or was sent unconfirmed,
+`language.learnable` decides whether the request's words are a phrasing: its words without
+filler, numbers and am/pm as `#` ("pop # min timer on"). It refuses words that lean on the
+conversation ("it", "that", "again"), an answer to JARVIS's question, a second part, a
+condition, negation or later time, a value the command dropped ("torch on for 5 minutes"),
+a value it can't read back exactly as the model called it, and calls. Once the model has
+answered the same phrasing the same way twice it runs directly (and as a chain step), a
+value kind reading its value from the new words. A different answer starts it over.
+Memory ▸ Learned phrasings lists them and forgets one. At most 200, on the phone only.
 A request made only of such commands (`directChain`, `language.direct_chain`: two to six
 joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
-last) runs the same way, step by step in order, each step its own `standalone` run; a
+last; a part that is only filler, "…, thanks", isn't a step) runs the same way, step by step in order, each step its own `standalone` run; a
 switch may lean on the part before ("turn on the torch and do not disturb", "torch on then
 off"). Every step must validate or the whole request goes to the model. A failed step
 doesn't stop the next; STOP does, and the reply names what never ran. The reply is the
@@ -958,8 +983,11 @@ Check which one a feature reads.
    candidate API after **three independent deterministic success receipts**. Not exposed
    as model tools.
 
-The **Memory view** shows stores 1 and 3 plus saved chats on a timeline. Its Forget is
-exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
+Not memory, though the Memory view lists them on the phone: **learned phrasings**
+(`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
+
+The **Memory view** shows stores 1 and 3 plus saved chats (and, on the phone, learned
+phrasings) on a timeline. Its Forget is exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
 separate map so the fact list stays `string[]`; undated facts aren't on the timeline.
 
 **One memory with the PC.** Facts and routines (not playbooks, whose shapes differ) merge

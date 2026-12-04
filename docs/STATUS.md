@@ -19,8 +19,8 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
-**JS checks, run 2026-12-04:** `npm test` 1306 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Rust core, run 2026-12-04:** `cargo test` 288 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
+**JS checks, run 2026-12-04:** `npm test` 1328 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -359,6 +359,23 @@ model behaviour is only what scripted replies stand in for.
   that names a sensitive area, or points back at what a lookup found ("…and revoke it"), stays R3 (SECURITY ▸ accepted
   risks). `stay_in_app` mid-chain is left to the brain's guidance.
 Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
+
+**Built 2026-12-04 (third pass), unit tests only: direct commands read from their words, and learned phrasings.**
+- **Words, not sentences.** A direct command is now read word by word (`core/src/language/direct_commands/words.rs`,
+  `intents.rs`): each command has its words ("torch", "flashlight", "do not disturb", on/off/enable/disable), its
+  values (a timer's length, an alarm's time, a volume level, number words included), and every other word must be
+  filler ("please", "the", "now", "can you", "on my phone"). One word that is neither sends the request to the model,
+  as before. "Could you put the flashlight on please", "volume to forty percent", "set a timer for 1 hour 20 minutes",
+  "wake me at seven thirty in the morning", "open up Spotify" now run directly; "turn on the torch so I can see",
+  "don't turn on the torch", "is the torch on?" and "set an alarm for 7:30" (no am/pm) still go to the model.
+- **Learned phrasings.** A request the matcher doesn't know that the model answers with one direct command (a switch,
+  the time or date, an app, a timer, an alarm, a volume level) is noted (`learnedPhrasings.ts`); after the model
+  answers the same words the same way twice, they run directly, in a chain too, and a timer/alarm/volume phrasing reads
+  its value from each new request. Never learned: calls, messages, phone tasks; PC or WhatsApp requests; a reply to
+  JARVIS's question; words that point elsewhere ("it", "when", "tomorrow", "don't", "and"). Memory ▸ Learned phrasings
+  lists them and forgets one. Phone only.
+- Not run on a device or with a live model. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands ▸
+  Third pass.
 
 **Open / limits**
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.

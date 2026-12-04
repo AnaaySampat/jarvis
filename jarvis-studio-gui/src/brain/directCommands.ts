@@ -7,18 +7,29 @@
  */
 
 import { coreCall } from "./core";
+import type { Phrasing } from "./learnedPhrasings";
 import type { ResultStatus } from "./results";
 import type { ToolCall, ToolResult } from "./types";
 
+/** `tv`: a TV is paired, so music and volume steps are left to the model (they may mean
+ *  the TV). `learned`: the confirmed phrasings (learnedPhrasings.ts). */
+export interface DirectOptions {
+  tv?: boolean;
+  learned?: Phrasing[];
+}
+
 /**
- * Anchored whole-command grammar. Ambiguous, relative and compound requests use the model.
- * `tv`: a TV is paired, so media words are left to the model (they may mean the TV).
+ * The command a request is, read from its words: each kind of command has its own words
+ * (a switch: a subject and on/off; a timer: "timer" and a length), and the request is
+ * that command when every other word is filler ("please", "the", "can you", "now"). Any
+ * other word ("when I get home", "don't", "in 5 minutes") leaves it to the model. Then a
+ * learned phrasing, if one is the request's.
  */
 export function directCommand(
   text: string,
-  { tv = false }: { tv?: boolean } = {},
+  { tv = false, learned = [] }: DirectOptions = {},
 ): ToolCall | undefined {
-  return coreCall<ToolCall | null>("language.direct_command", text, tv) ?? undefined;
+  return coreCall<ToolCall | null>("language.direct_command", text, tv, learned) ?? undefined;
 }
 
 /**
@@ -26,13 +37,13 @@ export function directCommand(
  * "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"… Undefined when any
  * part isn't one, for a lone command (that is `directCommand`'s) and when "call X" isn't
  * the last step. A switch may lean on the part before it ("turn on the torch and do not
- * disturb", "turn the torch on then off"). `tv` as for `directCommand`.
+ * disturb", "turn the torch on then off"). Options as for `directCommand`.
  */
 export function directChain(
   text: string,
-  { tv = false }: { tv?: boolean } = {},
+  { tv = false, learned = [] }: DirectOptions = {},
 ): ToolCall[] | undefined {
-  return coreCall<ToolCall[] | null>("language.direct_chain", text, tv) ?? undefined;
+  return coreCall<ToolCall[] | null>("language.direct_chain", text, tv, learned) ?? undefined;
 }
 
 /** One step of a chain in words ("turn Do Not Disturb on", "set an alarm for 7:30 AM"):

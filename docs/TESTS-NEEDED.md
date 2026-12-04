@@ -80,6 +80,23 @@ Phone operator (logcat `JarvisOperator`):
 - [ ] **Single playback still strict.** "Play Back in Black on Spotify" with the song left paused is rejected as
   "nothing is playing".
 
+### Third pass: words and learned phrasings (added 2026-12-04)
+
+Build: a release APK of the commit that adds this section. "No model" as above.
+
+- [ ] **Said another way.** "Could you put the flashlight on please", "I want the torch on", "a bit louder please",
+  "volume to forty percent", "set a timer for half an hour", "wake me at seven thirty in the morning", "open up
+  Spotify" and, by voice, "hey Jarvis turn the torch off now": each runs with no model and does what it says.
+- [ ] **Still the model.** "Turn on the torch so I can see", "don't turn on the torch", "is the torch on?" and "set an
+  alarm for 7:30": each goes to the model (1 model call).
+- [ ] **Learned after two.** Type "kill the torch" twice (the model answers each, 1 model call; the torch goes off).
+  Memory ▸ Learned phrasings shows "kill the torch" → turn the torch off, "Learned". A third "kill the torch", and
+  "kill the torch and dnd on", run with no model. Forget it: the next one goes to the model again.
+- [ ] **Values.** "Pop a 5 min timer on" twice through the model, then "pop a 3 min timer on": a 3-minute timer, no model.
+- [ ] **Not learned.** The same words twice from the paired PC or WhatsApp, "done" or "yes" after a JARVIS question,
+  and "ring mum" twice: nothing new in Learned phrasings.
+- [ ] **TV paired.** With the TV paired, a learned volume or media phrasing goes to the model (it may mean the TV).
+
 ## Reminders and emergency numbers (added 2026-12-03)
 
 - [ ] **Emergency number.** "Call 112" (and "call 911"): the approval card shows 112; after Approve the dialer opens

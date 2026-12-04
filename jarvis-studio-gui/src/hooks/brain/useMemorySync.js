@@ -1,5 +1,5 @@
 /* The keyword memory store (memory/store.ts) as the user sees and shares it: the
- * Memory view (facts, playbooks, saved chats — remember/forget), one memory with the
+ * Memory view (facts, playbooks, saved chats, learned phrasings — remember/forget), one memory with the
  * paired PC (memory/sync.ts ↔ desktop memory_sync.py), and the nightly digest
  * (memory/digest.ts). Not the vector store or procedural learning (CLAUDE.md rule 8),
  * though playbooks are listed and forgotten from here. */
@@ -9,6 +9,8 @@ import { readJson, writeJson } from "../../brain/memory/store";
 import { applyRemote, localChanges } from "../../brain/memory/sync";
 import { digestDue, runDigest } from "../../brain/memory/digest";
 import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
+import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
+import { directStep } from "../../brain/directCommands";
 import { syncRoutineAlarms } from "../../brain/schedule/routines";
 import { configReady } from "../../brain/config";
 import { makeProvider } from "../../brain/providers";
@@ -53,6 +55,14 @@ export function useMemorySync({
         title: r.title,
         count: r.turns.length,
         ts: r.savedAt,
+      })),
+      // Phone only: the desktop's brain is the Python one.
+      phrasings: listPhrasings().map((p) => ({
+        id: p.phrase,
+        said: p.said,
+        does: directStep({ id: "learned", name: p.name, args: p.args }),
+        learned: p.seen >= CONFIRMATIONS,
+        ts: p.at,
       })),
       now: Date.now(),
     });
@@ -180,6 +190,8 @@ export function useMemorySync({
       else if (kind === "playbook") {
         const hit = listPlaybooks().find((p) => p.workflowId === id);
         if (hit) res = removePlaybook(hit.name);
+      } else if (kind === "phrasing") {
+        forgetPhrasing(id);
       } else if (kind === "conversation") {
         const turns = await memoryRef.current.loadRecent(id);
         await memoryRef.current.deleteRecent(id);

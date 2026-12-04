@@ -1,11 +1,20 @@
 //! Complete one-step commands, run without asking a model.
 //! Port of `src/brain/directCommands.ts` (its tests run against this module).
 //!
-//! An anchored whole-command grammar: ambiguous, relative and compound requests
-//! ("open it", "set a timer for 5 minutes and call Mom") are left to the model.
-//! [`direct_chain`] is the one way round that for a compound request: two to six of
-//! these commands joined by "and", "then", a comma… ("turn on the torch and set volume
-//! to 40") run in order, still without a model, when every part is one.
+//! A request is read as words ([`words`]), not matched against whole sentences: each kind
+//! of command has its own words, and a request is that command when every word is one of
+//! them, its value, or filler ([`intents`]). Any other word leaves it to the model, so a
+//! loose match can't run the wrong thing. [`learned`] phrasings fill the gaps: a request
+//! the model answered twice the same way with one of these commands runs directly after.
+//! [`direct_chain`] is the way round a compound request: two to six of these commands
+//! joined by "and", "then", a comma… ("turn on the torch and set volume to 40") run in
+//! order, still without a model, when every part is one.
+
+mod intents;
+mod learned;
+mod words;
+
+pub use learned::Learned;
 
 use super::jsval::js_string_or_empty;
 use super::reply_checks::{partial_reply, Outcome};
@@ -36,79 +45,6 @@ pub enum DirectCommand {
     CallContact { to: String, app: &'static str },
 }
 
-/// Only names that are an app on practically every phone: anything else ("open it",
-/// "open my emails", "open youtube.com") needs the model.
-/// A fixed list — match Android's installed app labels if people want every app.
-const OPEN_APP: &str = r"^(?:open|launch) (?:the )?(whatsapp|youtube music|youtube|spotify|instagram|facebook|snapchat|telegram|discord|reddit|netflix|chrome|gmail|google maps|maps|photos|gallery|camera|settings|clock|calendar|calculator|contacts|phone|messages|play store)(?: app)?$";
-
-/// `(subject pattern, action when on, action when off)`.
-type Switch = (&'static str, &'static str, &'static str);
-
-const SWITCHES: [Switch; 5] = [
-    ("(?:flash ?light|torch)", "flashlight_on", "flashlight_off"),
-    ("(?:do not disturb|dnd)(?: mode)?", "dnd_on", "dnd_off"),
-    (
-        "(?:auto[- ]?rotat(?:e|ion)|screen rotation)",
-        "auto_rotate_on",
-        "auto_rotate_off",
-    ),
-    ("silent mode", "ringer_silent", "ringer_normal"),
-    (
-        "(?:vibrate|vibration) mode",
-        "ringer_vibrate",
-        "ringer_normal",
-    ),
-];
-
-/// One-step phone actions with no on/off.
-const ACTIONS: [(&str, &str); 4] = [
-    (
-        r"^lock (?:my |the )?(?:phone|screen|device)$",
-        "lock_screen",
-    ),
-    (
-        r"^(?:put|set|switch) (?:my |the )?phone (?:on|to|in)(?:to)? silent(?: mode)?$",
-        "ringer_silent",
-    ),
-    (
-        r"^(?:put|set|switch) (?:my |the )?phone (?:on|to|in)(?:to)? vibrat(?:e|ion)(?: mode)?$",
-        "ringer_vibrate",
-    ),
-    (
-        r"^(?:put|set|switch) (?:my |the )?phone (?:back )?(?:on|to)(?: normal| ring| sound)(?: mode)?$",
-        "ringer_normal",
-    ),
-];
-
-/// Media actions: skipped while a TV is paired, when "pause" and "next" are about
-/// the TV (index.ts PAIRED TV).
-const MEDIA: [(&str, &str); 6] = [
-    (
-        r"^(?:pause|stop) (?:the |my )?(?:music|song|playback)$",
-        "media_pause",
-    ),
-    (
-        r"^(?:resume|unpause|continue) (?:the |my )?(?:music|song|playback)$",
-        "media_play",
-    ),
-    (
-        r"^(?:(?:play|go to) (?:the )?next|next|skip(?: the| this)?) (?:song|track)$",
-        "media_next",
-    ),
-    (
-        r"^(?:(?:play|go (?:back )?to) (?:the )?previous|previous|go back a) (?:song|track)$",
-        "media_previous",
-    ),
-    (
-        r"^(?:turn (?:the )?volume up|turn up the volume|volume up)$",
-        "volume_up",
-    ),
-    (
-        r"^(?:turn (?:the )?volume down|turn down the volume|volume down)$",
-        "volume_down",
-    ),
-];
-
 /// "Call …" words that are not someone to call, or that make it a request for later.
 const NOT_A_NAME: &str = r"^(?:it|me|us|them|him|her|back|off|that|this|the|a|an|someone|somebody|anyone)$|^(?:later|tomorrow|tonight|when|after|before|at|in|and|then|about|if|of|for)$";
 
@@ -116,12 +52,21 @@ const NOT_A_NAME: &str = r"^(?:it|me|us|them|him|her|back|off|that|this|the|a|an
 const MAX_TIMER_SECONDS: u64 = 2_147_483_647;
 
 /// The command a whole request is, or `None` for the model. `tv`: a TV is paired,
-/// so media words are left to the model (they may mean the TV).
-pub fn direct_command(text: &str, tv: bool) -> Option<DirectCall> {
-    command(text, tv).map(|command| DirectCall {
+/// so media words are left to the model (they may mean the TV). `learned`: the phrasings
+/// confirmed so far.
+pub fn direct_command(text: &str, tv: bool, learned: &[Learned]) -> Option<DirectCall> {
+    command(text, tv, learned).map(|command| DirectCall {
         id: "direct",
         command,
     })
+}
+
+/// The phrasing to learn from `text`, which the model answered with the one direct command
+/// `name(args)` after JARVIS said `after`, or `None` ([`learned::learnable`]). Nothing the
+/// matcher already reads.
+pub fn learnable(text: &str, name: &str, args: &Args, after: &str) -> Option<Learned> {
+    let known = direct_command(text, false, &[]).is_some();
+    learned::learnable(text, name, args, after, known)
 }
 
 /// The most steps one chained request runs without a model.
@@ -137,10 +82,6 @@ const CHAIN_JOIN: &str =
 /// Joining words and a "please" at the start of a part: "and then", "also", "please".
 const CHAIN_LEAD: &str = r"^(?:(?:and|then|also|after that|aur|phir|fir|please),?(?:\s+|$))+";
 
-/// A bare "on" or "off" that means the previous part's switch: "turn the torch on then
-/// off", "… and back on", "… then off again", "… then turn it off".
-const BARE_STATE: &str = r"^(?:(?:turn|switch) it )?(?:back )?(on|off)(?: again)?$";
-
 /// The commands a request chains, in order, or `None` for the model: two to
 /// [`MAX_CHAIN`] parts joined by [`CHAIN_JOIN`], each one whole direct command
 /// ("open Spotify and turn the volume up"). A lone command is [`direct_command`]'s, and
@@ -149,7 +90,7 @@ const BARE_STATE: &str = r"^(?:(?:turn|switch) it )?(?:back )?(on|off)(?: again)
 /// that switched something: "turn on the torch and do not disturb", "turn off dnd and the
 /// flashlight", "turn the torch on then off". A call opens the dialer and waits for
 /// approval, so it may only come last.
-pub fn direct_chain(text: &str, tv: bool) -> Option<Vec<DirectCall>> {
+pub fn direct_chain(text: &str, tv: bool, learned: &[Learned]) -> Option<Vec<DirectCall>> {
     let said = unwrap_politeness(text);
     let parts: Vec<String> = js::re(CHAIN_JOIN, "i")
         .split(&said)
@@ -158,20 +99,26 @@ pub fn direct_chain(text: &str, tv: bool) -> Option<Vec<DirectCall>> {
                 .replace(js::trim(part), "")
                 .into_owned()
         })
-        .filter(|part| !js::trim(part).is_empty())
+        // A part that asks nothing ("…, thanks") isn't a step.
+        .filter(|part| words::said(part).is_some_and(|w| !w.only_filler()))
         .collect();
     if !(2..=MAX_CHAIN).contains(&parts.len()) {
         return None;
     }
     let mut calls = Vec::with_capacity(parts.len());
     // The switch the part before turned on or off.
-    let mut previous: Option<(Switch, bool)> = None;
+    let mut previous: Option<(usize, bool)> = None;
     for part in &parts {
-        let input = unwrap_politeness(part).to_lowercase();
-        let flipped = switch(&input).or_else(|| carried(&input, previous?));
+        let said = words::said(part)?;
+        let w = said.texts();
+        let flipped = if said.asks() {
+            None
+        } else {
+            intents::switch_of(&w).or_else(|| intents::carried(&w, previous?))
+        };
         let command = match flipped {
-            Some((switch, state)) => switched(switch, state),
-            None => command(part, tv)?,
+            Some((subject, on)) => intents::switched(subject, on),
+            None => command(part, tv, learned)?,
         };
         previous = flipped;
         calls.push(DirectCall {
@@ -185,24 +132,6 @@ pub fn direct_chain(text: &str, tv: bool) -> Option<Vec<DirectCall>> {
         .skip(1)
         .any(|c| matches!(c.command, DirectCommand::CallContact { .. }));
     (!call_before_the_end).then_some(calls)
-}
-
-/// A part that says only half of a switch, completed from the part before: its switch
-/// for a bare "on"/"off", its on or off for a bare switch ("… and the flashlight").
-fn carried(input: &str, (switch, state): (Switch, bool)) -> Option<(Switch, bool)> {
-    if let Some(m) = js::re(BARE_STATE, "").captures(input) {
-        return Some((switch, m.get(1)?.as_str() == "on"));
-    }
-    SWITCHES
-        .into_iter()
-        .find(|(subject, _, _)| {
-            js::test(
-                &format!("^(?:the |my )?{subject}(?: too| as well| bhi)?$"),
-                "",
-                input,
-            )
-        })
-        .map(|other| (other, state))
 }
 
 /// A step of a chain: its call's `name` and `args`.
@@ -363,44 +292,11 @@ fn clock_time(hour: u64, minute: u64) -> String {
     format!("{twelve}:{minute:02} {half}")
 }
 
-fn command(text: &str, tv: bool) -> Option<DirectCommand> {
-    let said = unwrap_politeness(text);
-    let input = said.to_lowercase();
-    if let Some(volume) = set_volume(&input) {
-        return Some(volume);
-    }
-    if let Some(timer) = set_timer(&input) {
-        return Some(timer);
-    }
-    if let Some((subject, state)) = switch(&input) {
-        return Some(switched(subject, state));
-    }
-    let media: &[(&str, &str)] = if tv { &[] } else { &MEDIA };
-    for (pattern, action) in ACTIONS.iter().chain(media) {
-        if js::test(pattern, "", &input) {
-            return Some(DirectCommand::DeviceControl { action });
-        }
-    }
-    if js::test(
-        r"^(?:what's the time|what is the time|what time is it)(?: now| right now)?\??$",
-        "",
-        &input,
-    ) {
-        return Some(DirectCommand::GetTime {});
-    }
-    if js::test(
-        r"^(?:what's|what is) (?:the date|today's date)(?: today)?\??$|^what day is (?:it|today)(?: today)?\??$",
-        "",
-        &input,
-    ) {
-        return Some(DirectCommand::GetDay {});
-    }
-    if let Some(app) = js::re(OPEN_APP, "i").captures(&said).and_then(|m| m.get(1)) {
-        return Some(DirectCommand::OpenApplication {
-            name: app.as_str().to_owned(),
-        });
-    }
-    alarm(&input).or_else(|| call(&said))
+fn command(text: &str, tv: bool, learned: &[Learned]) -> Option<DirectCommand> {
+    let said = words::said(text)?;
+    intents::command(&said, tv)
+        .or_else(|| call(&unwrap_politeness(text)))
+        .or_else(|| learned::recall(&said, tv, learned))
 }
 
 /// The request without "hey Jarvis", "please", "for me" and a polite "can you …?"
@@ -423,83 +319,6 @@ fn unwrap_politeness(text: &str) -> String {
         said = js::re(pattern, flags).replace(&said, with).into_owned();
     }
     said
-}
-
-fn set_volume(input: &str) -> Option<DirectCommand> {
-    let m = js::re(
-        r"^(?:set|change) (?:the |my )?(?:media )?volume to (\d{1,3})(?:%| percent)?$",
-        "",
-    )
-    .captures(input)?;
-    let level: u32 = m.get(1)?.as_str().parse().ok()?;
-    (level <= 100).then_some(DirectCommand::SetVolume { level })
-}
-
-fn set_timer(input: &str) -> Option<DirectCommand> {
-    let m = js::re(
-        r"^(?:set|start) (?:a |the )?timer for ([1-9]\d{0,6}) (seconds?|minutes?|hours?)$",
-        "",
-    )
-    .captures(input)?;
-    let count: u64 = m.get(1)?.as_str().parse().ok()?;
-    let unit = m.get(2)?.as_str();
-    let per = if unit.starts_with("hour") {
-        3600
-    } else if unit.starts_with("minute") {
-        60
-    } else {
-        1
-    };
-    let seconds = count * per;
-    (seconds <= MAX_TIMER_SECONDS).then_some(DirectCommand::SetTimer { seconds })
-}
-
-/// Which of [`SWITCHES`] `input` turns on or off, and `true` for on.
-fn switch(input: &str) -> Option<(Switch, bool)> {
-    SWITCHES
-        .into_iter()
-        .find_map(|switch| on_off(input, switch.0).map(|state| (switch, state)))
-}
-
-/// The command that turns `switch` on or off.
-fn switched((_, on, off): Switch, state: bool) -> DirectCommand {
-    DirectCommand::DeviceControl {
-        action: if state { on } else { off },
-    }
-}
-
-/// "turn on X", "turn X off", "X on", "enable X" → `Some(true)` for on, `Some(false)`
-/// for off. `subject` is a pattern, composed into the grammar (and cached by it).
-fn on_off(input: &str, subject: &str) -> Option<bool> {
-    let grammar = format!(
-        "^(?:(?:turn|switch) (on|off) (?:the |my )?{subject}|(?:turn|switch) (?:the |my )?{subject} (on|off)|{subject} (on|off)|(enable|disable) (?:the |my )?{subject})$"
-    );
-    let m = js::re(&grammar, "").captures(input)?;
-    Some(match m.get(1).or(m.get(2)).or(m.get(3)) {
-        Some(word) => word.as_str() == "on",
-        None => m.get(4).is_some_and(|w| w.as_str() == "enable"),
-    })
-}
-
-fn alarm(input: &str) -> Option<DirectCommand> {
-    let m = js::re(
-        r"^(?:(?:set|create|make) (?:an |my |the )?alarm (?:for|at)|wake me(?: up)? at) (\d{1,2})(?:[:.](\d{2}))? ?([ap])\.?m\.?$",
-        "",
-    )
-    .captures(input)?;
-    let hour: u32 = m.get(1)?.as_str().parse().ok()?;
-    let minute: u32 = match m.get(2) {
-        Some(min) => min.as_str().parse().ok()?,
-        None => 0,
-    };
-    if !(1..=12).contains(&hour) || minute > 59 {
-        return None;
-    }
-    let pm = m.get(3).is_some_and(|ap| ap.as_str() == "p");
-    Some(DirectCommand::SetAlarm {
-        hour: hour % 12 + if pm { 12 } else { 0 },
-        minute,
-    })
 }
 
 /// "call Mum", "dial my mom on WhatsApp": up to three words that make a name.
@@ -529,7 +348,7 @@ mod tests {
     use serde_json::json;
 
     fn parsed(text: &str) -> Option<serde_json::Value> {
-        direct_command(text, false).map(|c| serde_json::to_value(c).unwrap())
+        direct_command(text, false, &[]).map(|c| serde_json::to_value(c).unwrap())
     }
 
     #[test]
@@ -647,9 +466,9 @@ mod tests {
 
     #[test]
     fn leaves_media_words_to_the_model_while_a_tv_is_paired() {
-        assert_eq!(direct_command("pause the music", true), None);
+        assert_eq!(direct_command("pause the music", true, &[]), None);
         assert_eq!(
-            direct_command("lock my phone", true).map(|c| c.command),
+            direct_command("lock my phone", true, &[]).map(|c| c.command),
             Some(DirectCommand::DeviceControl {
                 action: "lock_screen"
             })
@@ -658,7 +477,7 @@ mod tests {
 
     /// A chain as `[name, args]` pairs, every call's id checked on the way.
     fn chain(text: &str, tv: bool) -> Option<Vec<serde_json::Value>> {
-        direct_chain(text, tv).map(|calls| {
+        direct_chain(text, tv, &[]).map(|calls| {
             calls
                 .into_iter()
                 .map(|call| {

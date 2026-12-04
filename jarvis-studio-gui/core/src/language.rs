@@ -23,19 +23,25 @@ pub mod types;
 
 use crate::bridge::{run, unknown, CoreError};
 use conversation::TracedResult;
-use direct_commands::Step;
+use direct_commands::{Learned, Step};
 use reply_checks::Outcome;
 use serde_json::Value;
 use types::{Args, ChatMessage};
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
-        "direct_command" => run(args, |(text, tv): (String, bool)| {
-            direct_commands::direct_command(&text, tv)
+        "direct_command" => run(args, |(text, tv, learned): (String, bool, Vec<Learned>)| {
+            direct_commands::direct_command(&text, tv, &learned)
         }),
-        "direct_chain" => run(args, |(text, tv): (String, bool)| {
-            direct_commands::direct_chain(&text, tv)
+        "direct_chain" => run(args, |(text, tv, learned): (String, bool, Vec<Learned>)| {
+            direct_commands::direct_chain(&text, tv, &learned)
         }),
+        "learnable" => run(
+            args,
+            |(text, name, a, after): (String, String, Args, String)| {
+                direct_commands::learnable(&text, &name, &a, &after)
+            },
+        ),
         "direct_chain_reply" => run(args, |(ran, not_run): (Vec<Outcome>, Vec<Step>)| {
             direct_commands::chain_reply(&ran, &not_run)
         }),
@@ -89,19 +95,19 @@ mod tests {
     #[test]
     fn operations_answer_through_the_bridge() {
         assert_eq!(
-            call("language.direct_command", json!(["call Mum", false])),
+            call("language.direct_command", json!(["call Mum", false, []])),
             Ok(
                 json!({"id": "direct", "name": "call_contact", "args": {"to": "Mum", "app": "phone"}})
             )
         );
         assert_eq!(
-            call("language.direct_command", json!(["open it", false])),
+            call("language.direct_command", json!(["open it", false, []])),
             Ok(json!(null))
         );
         assert_eq!(
             call(
                 "language.direct_chain",
-                json!(["turn on the torch and call Mum", false])
+                json!(["turn on the torch and call Mum", false, []])
             ),
             Ok(json!([
                 {"id": "direct", "name": "device_control", "args": {"action": "flashlight_on"}},
@@ -109,8 +115,31 @@ mod tests {
             ]))
         );
         assert_eq!(
-            call("language.direct_chain", json!(["turn on the torch", false])),
+            call(
+                "language.direct_chain",
+                json!(["turn on the torch", false, []])
+            ),
             Ok(json!(null))
+        );
+        // A learned phrasing, and one to learn.
+        let kill = json!([{"phrase": "kill torch", "name": "device_control", "args": {"action": "flashlight_off"}}]);
+        assert_eq!(
+            call(
+                "language.direct_command",
+                json!(["kill the torch", false, kill])
+            ),
+            Ok(
+                json!({"id": "direct", "name": "device_control", "args": {"action": "flashlight_off"}})
+            )
+        );
+        assert_eq!(
+            call(
+                "language.learnable",
+                json!(["kill the torch please", "device_control", {"action": "flashlight_off"}, ""])
+            ),
+            Ok(
+                json!({"phrase": "kill torch", "name": "device_control", "args": {"action": "flashlight_off"}})
+            )
         );
         assert_eq!(
             call(
