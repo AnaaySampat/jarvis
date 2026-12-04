@@ -109,11 +109,15 @@
         </service>
 
         <!-- Keeps "Hey Jarvis" listening while backgrounded/screen-locked. Shows an
-             ongoing notification while active — required by Android, not optional. -->
+             ongoing notification while active — required by Android, not optional.
+             stopWithTask: swiping JARVIS out of Recents ends it. It used to outlive the
+             swipe (or come back sticky after the process died) with its notification
+             up and no working mic: Android gives a background-started mic service none. -->
         <service
             android:name="com.jarvis.phone.WakeWordService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="true" />
 
         <!-- Native task identity/checkpoints and an always-visible emergency STOP.
              It never bypasses the keyguard or blindly repeats an uncertain action. -->
