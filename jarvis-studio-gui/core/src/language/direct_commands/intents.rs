@@ -336,7 +336,8 @@ fn volume_step(words: &[&str]) -> Option<DirectCommand> {
         _ => None,
     }))?;
     let comparative = has(Vs::Louder) || has(Vs::Softer);
-    if !(has(Vs::Volume) || comparative) || (has(Vs::It) && !comparative) {
+    // "Louder" or "softer" is enough on its own; "up" or "down" needs "volume" and no "it".
+    if !comparative && (has(Vs::It) || !has(Vs::Volume)) {
         return None;
     }
     Some(DirectCommand::DeviceControl {
