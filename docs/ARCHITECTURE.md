@@ -699,12 +699,17 @@ sheet over the chat close the chat too. The updater's `app-update` listener is o
 openWakeWord (ONNX) runs in a foreground service on our own mic loop
 (`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. After a
 detection `CommandCapture` (`WakePreRoll.kt`, energy VAD) records the command from the
-same stream: ends after 1s of silence, 4s with no speech, or 10s. A later poll returns one
-WAV of pre-roll plus command and a `speech` flag, so "Hey Jarvis, open X" in one breath
-keeps its first words. JS transcribes it once, hinting only the name (a full wake phrase
-as prompt can be echoed back), and that transcript is also the wake check: a greeting must
-precede the name (`heardWakePhrase`, `commandAfterWake`). A failed transcription drops the
-command. Sensitivity (Settings → Voice, 0–100, saved natively by
+same stream: ends after 1.4 s of silence (2 s once the speaker has gone on after a pause of
+400 ms or more, so the parts of a chain stay together), 4 s with no speech, or 15 s. A
+later poll returns one WAV of pre-roll plus command (up to ~18 s) and a `speech` flag, so
+"Hey Jarvis, open X" in one breath keeps its first words. JS transcribes it once, hinting
+only the name (a full wake phrase as prompt can be echoed back), and that transcript is
+also the wake check: a greeting must precede the name (`heardWakePhrase`,
+`commandAfterWake`). A failed transcription drops the command. The command goes out as a
+spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
+while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
+a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
+working on your last request — STOP cancels it." Nothing is queued. Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
 
@@ -770,8 +775,21 @@ returns: a STOP that lands while that call is in flight would otherwise find not
 short and leave the turn "speaking" until the length ceiling.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
-(`speechEnded` in `stt.ts`: 1.4 s of quiet, or 8 s with nothing said); a second tap still
-sends at once. Hold-to-talk callers (`pttStart`) send on release only.
+(`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:
+1.4 s of quiet, 2 s once the speaker has gone on after a pause of 400 ms or more, or 8 s
+with nothing said); a second tap still sends at once. Hold-to-talk callers (`pttStart`)
+send on release only. The silence shown in the turn timings is the window actually used.
+
+A spoken request that ended on a pause (tap-to-talk, assistant button, "Hey Jarvis") and
+stops on a joiner ("and", "then", "also", "plus", "aur", "phir", a trailing comma;
+`endsOnJoiner` in `stt.ts`) was cut mid-chain, so it isn't run yet: `useVoice.js`
+(`sendHeard`) opens the mic again at once with the normal listening state and endpointing
+(4 s if nothing is said), and sends the first part and the rest as one request
+(`joinChain`); if nothing more is said, the first part goes alone without its joiner. The
+wake engine never gives up the mic for this: its own `AudioRecord` and the WebView's
+`getUserMedia` record side by side, as they do for the assistant button, and a wake heard
+while the mic is open is ignored (it is already being recorded). A second tap or a released
+hold is the user's own end and is sent as it is.
 
 The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
 second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
