@@ -19,8 +19,8 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
-**JS checks, run 2026-12-03:** `npm test` 1233 passed, 11 skipped (live-model tests); typecheck, lint and web build
-clean. **Rust core, run 2026-12-03:** `cargo test` 271 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
+**JS checks, run 2026-12-04:** `npm test` 1240 passed, 11 skipped (live-model tests); typecheck, lint and web build
+clean. **Rust core, run 2026-12-04:** `cargo test` 275 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed.
 
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
@@ -295,6 +295,28 @@ today is filed under tomorrow on the agenda, where its alarm rings.
 **Built 2026-12-03, unit tests only: weather with no AI key.** "What's the weather?" and "read my notifications"
 answered "Set up an AI provider" when no key was set up, though neither asks a model (the weather source needs no
 key). Both now run before that check, as the flashlight, timers and alarms already did.
+
+**Built 2026-12-04, unit tests and a scripted-model run only: several commands in one request.** 32 chained
+requests (two to five steps, run one per round and all at once, from chat, WhatsApp and the PC) went through the whole
+brain with only the model and the phone faked. Three faults, all fixed:
+- After an alarm, timer or reminder, the rest of the request never ran: a Clock intent is never confirmed on Android,
+  and an unconfirmed effect refused every later change. "Set an alarm for 7am and turn on do not disturb" set the
+  alarm only, and the reply didn't say DND was skipped. Now only a call that could repeat the unconfirmed effect is
+  refused: the same alarm time, timer length or reminder time, the same person, a phone or PC task, or anything at
+  all after an unconfirmed phone or PC task (`tools.repeats_uncertain`).
+- "Turn on the torch and do not disturb", "torch on and volume up", "torch on then off" and "dnd, set an alarm" ended
+  on the first step's receipt when the model did one step per round. The one-step ending now also needs the request to
+  ask for nothing else: a part joined on with and/then/a comma/&/aur that asks for something (a verb, a question, a
+  switch, an action's words) sends it the long way. The call's own text, a greeting or "please", and a reason
+  ("…, it's too bright") don't.
+- When a step was unconfirmed the reply opened "I couldn't finish all of that", called the Clock step "(failed)",
+  quoted only the last three steps and ended "Still unconfirmed: An earlier action could not be verified". Now it is
+  "Here's where that stands, sir:" with each step, up to five, and an unconfirmed one marked "(unconfirmed)"; "couldn't
+  finish" only when a step failed, wasn't approved or never ran. A step refused here (texting from WhatsApp) adds
+  "The rest of that request didn't run."
+When the model does one step and claims both, or a step fails and the reply says it worked, only the completion
+review catches it (it did, with a reviewer that answers like a real one). Device checks in
+[TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 **Open / limits**
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.

@@ -3,6 +3,22 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Several commands in one request (added 2026-12-04)
+
+Build: a release APK of the commit that narrowed `uncertain_previous_effect`. Check each step against Android (Clock's
+alarm list, the torch, `adb shell settings get global zen_mode`), not JARVIS's reply.
+
+- [ ] **Alarm, then something else.** "Set an alarm for 7am and turn on do not disturb": both happen. The reply opens
+  "Here's where that stands", marks the alarm "(unconfirmed)" and doesn't say "failed". Same for "set a timer for 10
+  minutes and an alarm for 6am" and "remind me to call mum at 6pm and dad at 7pm".
+- [ ] **Two switches, one per round.** "Turn on the torch and do not disturb", "torch on and volume up", "turn the
+  torch on then off": every step happens, whichever route answers (Groq tends to do one step per round).
+- [ ] **One command stays one model call.** "Turn the torch off please, it's too bright" and "message <contact>
+  saying I'm late and hungry": Tasks ▸ Tool performance shows 1 model call, as before.
+- [ ] **No double alarm.** "I have a flight, make sure an alarm wakes me at 7": Clock gets exactly one 7:00 alarm.
+- [ ] **From WhatsApp.** "Set an alarm for 7am and text mum hi": the alarm is set, and the reply ends "The rest of that
+  request didn't run."
+
 ## Reminders and emergency numbers (added 2026-12-03)
 
 - [ ] **Emergency number.** "Call 112" (and "call 911"): the approval card shows 112; after Approve the dialer opens

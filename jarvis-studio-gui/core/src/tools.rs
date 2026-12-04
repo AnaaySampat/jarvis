@@ -28,6 +28,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "sets_absolute_state" => run(args, |(ty, text): (String, String)| {
             operations::sets_absolute_state(&ty, &text)
         }),
+        "repeats_uncertain" => run(args, |(uncertain, next): (Vec<Option<Value>>, Value)| {
+            operations::repeats_uncertain(&uncertain, &next)
+        }),
         // results.ts
         "agent_result" => run(args, |(facts,): (results::ResultFacts,)| {
             results::agent_result(facts)

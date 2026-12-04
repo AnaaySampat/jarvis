@@ -8,7 +8,8 @@
 
 import { coreCall } from "./core";
 
-/** Does the user's own `request` name the one action (`tool` with `args`) the model chose? */
+/** Does the user's own `request` name the one action (`tool` with `args`) the model chose, and
+ *  ask for nothing besides it ("torch on and volume up" asks for more)? */
 export function namesAction(request: string, tool: string, args: Record<string, unknown>): boolean {
   return coreCall("language.names_action", request, tool, args);
 }

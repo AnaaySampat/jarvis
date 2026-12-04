@@ -14,7 +14,7 @@ import {
   turnPalette,
 } from "../tools/registry";
 import { validateToolCall } from "../tools/validation";
-import { hasSideEffect } from "../tools/operations";
+import { hasSideEffect, repeatsUncertain } from "../tools/operations";
 import type { LLMReply } from "../providers";
 import { modelToolResult } from "../results";
 import { count } from "../toolMetrics";
@@ -27,6 +27,7 @@ import {
   callSig,
   newRound,
   stuckOnRepeat,
+  unverifiedOperations,
   type ActivityEntry,
   type RoundState,
   type TurnState,
@@ -51,6 +52,9 @@ const PHONE_RETRY_REFUSED: ToolResult = {
     "Tell the user what that task did and that it couldn't be confirmed, and ask them to check " +
     "the phone before you try again.",
 };
+
+/** Tools that can do anything on a device: one after an unconfirmed effect is a retry. */
+const GENERAL = new Set(["phone_task", "pc_task", "pc_screenshot"]);
 
 const EARLY_REPLY =
   "Not shown to the user: it was written before the other calls' results. Answer with " +
@@ -103,7 +107,7 @@ export async function runToolCalls(
     if (++turn.attempted > TOOL_CALL_LIMIT) {
       run.state = "suspended";
       run.reason = "Tool-call budget reached. Review saved work before continuing.";
-      return { reply: partialReply(toolResults), toolResults, calledTools };
+      return { reply: partialReply(toolResults, true), toolResults, calledTools };
     }
     count(run.metrics, "proposed_calls");
     const activity = announce(turn, round, callIndex);
@@ -143,10 +147,12 @@ function screenCall(
     count(run.metrics, "scope_rejections");
     result = NOT_OFFERED;
     turn.lastRefusal = result;
+    turn.notRun.add(call.name);
   } else if (invalid) {
     count(run.metrics, "invalid_calls");
     result = invalid;
     turn.lastRefusal = result;
+    if (call.name !== LOAD_TOOLS) turn.notRun.add(call.name);
   } else if (call.name === LOAD_TOOLS && fullTools) {
     // Not an action: nothing is dispatched and it isn't one of toolResults.
     const groups = requestedGroups(call.args);
@@ -180,22 +186,36 @@ function screenCall(
       summary: "Not run. Inspect current state with a read-only tool before continuing saved work.",
     };
     turn.lastRefusal = result;
-  } else if (
-    turn.uncertainEffect &&
-    run.operations?.some(
-      (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
-    ) &&
-    hasSideEffect(toSpec(call.name, call.args))
-  ) {
+    turn.notRun.add(call.name);
+  } else if (turn.uncertainEffect && repeatsUnconfirmed(turn, call)) {
     result = {
       ok: false,
       error: "uncertain_previous_effect",
       summary:
-        "Not run. An earlier action in this request may already have taken effect. Do not retry it through another tool or run further changes. Report the existing results and ask the user to check before starting a new request. Read-only checks remain available.",
+        "Not run. An earlier action in this request may already have taken effect, and this could repeat it. Do not retry it through another tool. Report the existing results and ask the user to check before starting a new request. Read-only checks remain available.",
     };
     turn.lastRefusal = result;
+    // Refused because a phone or PC task's outcome is unknown, not as a retry of its own.
+    if (!GENERAL.has(call.name) && !unverifiedOperations(run).some((op) => op.tool === call.name))
+      turn.notRun.add(call.name);
   } else return undefined;
   return result;
+}
+
+/** An effect that could repeat one this request ran whose outcome is unknown: the same
+ *  alarm, a message to the same person, anything after a phone or PC task. Another step
+ *  of the request (do not disturb after the alarm) still runs. */
+function repeatsUnconfirmed(turn: TurnState, call: ToolCall): boolean {
+  const unconfirmed = unverifiedOperations(turn.run);
+  const spec = toSpec(call.name, call.args);
+  return (
+    unconfirmed.length > 0 &&
+    hasSideEffect(spec) &&
+    repeatsUncertain(
+      unconfirmed.map((op) => turn.effectSpecs.get(op.id) ?? null),
+      spec,
+    )
+  );
 }
 
 /** After a call: close its chat row, give the model its result, and stop on a repeat. */

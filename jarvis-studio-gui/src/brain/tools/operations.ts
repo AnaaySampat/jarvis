@@ -18,6 +18,12 @@ export function setsAbsoluteState(spec: ActionSpec): boolean {
   return coreCall("tools.sets_absolute_state", String(spec.type), String(spec.do));
 }
 
+/** Could `next` repeat one of the effects this request ran whose outcome is unknown? `null`
+ *  stands for one this request can't describe (it came from a resumed run). */
+export function repeatsUncertain(uncertain: (ActionSpec | null)[], next: ActionSpec): boolean {
+  return coreCall("tools.repeats_uncertain", uncertain, next);
+}
+
 export function canonical(value: unknown): unknown {
   if (typeof value === "string") return value.normalize("NFC").trim();
   if (Array.isArray(value)) return value.map(canonical);

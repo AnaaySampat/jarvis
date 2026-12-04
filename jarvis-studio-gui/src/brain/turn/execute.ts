@@ -88,7 +88,10 @@ export async function executeCall(
   const operation: Operation | undefined = key
     ? { id: `${run.id}:${key}:${run.operations?.length ?? 0}`, key, tool: call.name }
     : undefined;
-  if (operation) (run.operations ??= []).push(operation);
+  if (operation) {
+    (run.operations ??= []).push(operation);
+    turn.effectSpecs.set(operation.id, spec);
+  }
   if (!startedReads.has(callIndex) && parallelRead(call.name)) {
     const { batch, reads } = startReadBatch(turn, round, callIndex);
     // Drain the bounded batch even after STOP so every started read keeps its receipt.

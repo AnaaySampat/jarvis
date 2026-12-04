@@ -4,7 +4,9 @@
 //! no completion review) only when the user's own words name what was done:
 //! "please turn do not disturb off again" once made the model switch the flashlight
 //! off, and only the review caught it (live 2026-11-29). Anything vaguer
-//! ("turn it off") keeps the review.
+//! ("turn it off") keeps the review. So does a request that asks for more than that one
+//! action: "turn on the torch and do not disturb" ended on the torch's receipt with do
+//! not disturb never run (2026-12-04).
 
 use super::jsval::js_string_or_empty;
 use super::types::Args;
@@ -49,17 +51,98 @@ fn contact_words(tool: &str) -> Option<&'static str> {
 }
 
 /// Does the user's own `request` name the one action (`tool` with `args`) the model
-/// chose?
+/// chose, and ask for nothing besides it?
 pub fn names_action(request: &str, tool: &str, args: &Args) -> bool {
     let said = format!(" {} ", request.to_lowercase());
+    names_it(&said, tool, args) && !asks_for_more(&said, tool, args)
+}
+
+fn names_it(said: &str, tool: &str, args: &Args) -> bool {
     if tool == "device_control" {
-        return names_device_action(&said, &js_string_or_empty(args.get("action")));
+        return names_device_action(said, &js_string_or_empty(args.get("action")));
     }
     if let Some(verb) = contact_words(tool) {
         let who = js::trim(&js_string_or_empty(args.get("to")).to_lowercase()).to_owned();
-        return !who.is_empty() && names_contact(&said, &who) && js::test(verb, "", &said);
+        return !who.is_empty() && names_contact(said, &who) && js::test(verb, "", said);
     }
-    tool_words(tool).is_some_and(|words| js::test(words, "", &said))
+    tool_words(tool).is_some_and(|words| js::test(words, "", said))
+}
+
+/// What joins two parts of a request: "torch on and do not disturb", "dnd, then an
+/// alarm", "torch on & volume up", "on then off", "alarm lagao aur torch on karo", two
+/// sentences.
+const JOIN: &str = r"[,;]|\s[&+]\s|\b(and|then|also|plus|as well as|after that|afterwards|aur|phir|fir)\b|[.!?]\s+";
+
+/// Words that make a joined part a request of its own: a verb, a question, a switch
+/// ("then off"). "Turn the torch off, it's too bright" is one request.
+const REQUEST: &str = r"\b(open|close|launch|start|stop|play|pause|resume|set|turn|switch|put|mute|unmute|search|find|look|read|check|go|send|email|share|forward|save|write|create|make|delete|move|copy|download|upload|install|summari[sz]e|translate|remind|schedule|call|text|message|tell|show|add|remove|what|what's|whats|how|when|where|who|which|why|on|off|up|down|karo|lagao|bhejo|chalao|jalao|bujhao|band|chalu)\b";
+
+/// Is there more to the request than one action? The call's own text (the message, the
+/// song, the place) comes out first, then a greeting or "please" at either end. A part
+/// joined on after that which asks for something may be a second request (for a message
+/// or call, so may a bare name: "message Priya and Rahul"), and the turn goes the long
+/// way. A false alarm only costs that (another model round and the review); a miss
+/// drops a step.
+fn asks_for_more(said: &str, tool: &str, args: &Args) -> bool {
+    let mut rest = said.to_owned();
+    for value in args.values() {
+        if let Some(part) = value.as_str() {
+            let part = js::trim(&part.to_lowercase()).to_owned();
+            if js::utf16_len(&part) > 1 {
+                rest = without(&rest, &part);
+            }
+        }
+    }
+    let rest = js::re(r"\b([ap])\.m\.", "").replace_all(&rest, "${1}m");
+    let rest = js::re(
+        r"^[\s,.!?]*((hey|hi|ok|okay|so|and|also|then|now|please|jarvis)\b[\s,.!?]*)*",
+        "",
+    )
+    .replace(&rest, "");
+    let rest =
+        js::re(r"([\s,.!?]|\b(please|thanks|thank you|sir|jarvis)\b)+$", "").replace(&rest, "");
+    let anyone = contact_words(tool).is_some();
+    js::re(JOIN, "")
+        .split(&rest)
+        .skip(1)
+        .map(|part| format!(" {} ", js::trim(part)))
+        .filter(|part| !js::trim(part).is_empty())
+        .any(|part| anyone || asks_something(&part))
+}
+
+/// Does this part of a request ask for something: a verb, a question, or the words of
+/// any action this module knows?
+fn asks_something(part: &str) -> bool {
+    js::test(REQUEST, "", part)
+        || DEVICE.iter().any(|(_, words)| js::test(words, "", part))
+        || [
+            "set_timer",
+            "set_alarm",
+            "set_reminder",
+            "play_media",
+            "navigate_to",
+        ]
+        .into_iter()
+        .chain(["send_message", "call_contact"])
+        .filter_map(|tool| tool_words(tool).or_else(|| contact_words(tool)))
+        .any(|words| js::test(words, "", part))
+}
+
+/// `text` with each whole-word `part` taken out (a contact "Al" stays inside "call").
+fn without(text: &str, part: &str) -> String {
+    let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    let mut out = String::new();
+    let mut from = 0;
+    for (at, _) in text.match_indices(part) {
+        let end = at + part.len();
+        if at >= from && edge(text[..at].chars().next_back()) && edge(text[end..].chars().next()) {
+            out.push_str(&text[from..at]);
+            out.push(' ');
+            from = end;
+        }
+    }
+    out.push_str(&text[from..]);
+    out
 }
 
 fn names_device_action(said: &str, action: &str) -> bool {
@@ -155,6 +238,76 @@ mod tests {
             "open the clock",
             "open_application",
             json!({"name": "Clock"})
+        ));
+    }
+
+    #[test]
+    fn a_request_with_more_in_it_is_not_one_action() {
+        let torch = json!({"action": "flashlight_on"});
+        for request in [
+            "turn on the torch and do not disturb",
+            "torch on and volume up",
+            "turn the torch on then off",
+            "turn on the torch, set an alarm for 7am",
+            "turn on the torch & mute",
+            "turn on the torch. Then set a timer",
+            "torch on karo aur dnd bhi",
+        ] {
+            assert!(
+                !names(request, "device_control", torch.clone()),
+                "{request}"
+            );
+        }
+        assert!(!names(
+            "set a timer for 10 minutes and message mum I'm late",
+            "set_timer",
+            json!({"seconds": 600})
+        ));
+        assert!(!names(
+            "set a timer for 10 minutes and an alarm for 6am",
+            "set_timer",
+            json!({"seconds": 600})
+        ));
+        // One message, two people.
+        assert!(!names(
+            "message Priya and Rahul that dinner is at 8",
+            "send_message",
+            json!({"to": "Priya", "text": "dinner is at 8"})
+        ));
+    }
+
+    #[test]
+    fn a_single_request_keeps_its_shortcut() {
+        let torch = json!({"action": "flashlight_on"});
+        for request in [
+            "Jarvis, turn on the torch",
+            "hey jarvis turn on the torch, please",
+            "turn on the torch!",
+            "Turn on the torch. Thanks!",
+            "turn the torch on please, it's too dark",
+        ] {
+            assert!(names(request, "device_control", torch.clone()), "{request}");
+        }
+        // The call's own text may have joins in it.
+        assert!(names(
+            "message mum saying I'm late and hungry",
+            "send_message",
+            json!({"to": "Mum", "text": "I'm late and hungry"})
+        ));
+        assert!(names(
+            "play rock and roll",
+            "play_media",
+            json!({"query": "rock and roll"})
+        ));
+        assert!(names(
+            "set an alarm for 7 a.m. tomorrow",
+            "set_alarm",
+            json!({"hour": 7, "minute": 0})
+        ));
+        assert!(names(
+            "call +44 7700 900123",
+            "call_contact",
+            json!({"to": "+447700900123"})
         ));
     }
 }

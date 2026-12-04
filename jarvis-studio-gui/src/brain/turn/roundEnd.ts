@@ -75,8 +75,10 @@ export async function answerFromResults(turn: TurnState): Promise<TurnResult> {
     const last = await askModel(turn);
     if (!last.toolCalls.length && last.text.trim())
       return { reply: last.text, toolResults, calledTools };
+    // Still reaching for a step: that one didn't run.
+    for (const call of last.toolCalls) if (call.name !== REPLY) turn.notRun.add(call.name);
   } catch {
     // Fall through to the tools' own words.
   }
-  return { reply: partialReply(toolResults), toolResults, calledTools };
+  return { reply: partialReply(toolResults, true), toolResults, calledTools };
 }

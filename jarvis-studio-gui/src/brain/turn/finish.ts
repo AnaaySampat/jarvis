@@ -28,6 +28,17 @@ export function needsReview(output: TurnResult, run: Workflow, scopedDeps: Scope
   );
 }
 
+/** The verdict's one remaining item when an action is unverified or blocked and no review
+ *  model is asked: the reply then marks each such step itself. */
+export const EARLIER_UNVERIFIED = "An earlier action could not be verified";
+
+/** Steps of the request that were refused and never ran later in the turn. */
+function neverRan(output: TurnResult, notRun: Set<string>): string[] {
+  return [...notRun].filter(
+    (name) => !output.toolResults.some((result) => result.call?.name === name),
+  );
+}
+
 /** Starts the review; true when an earlier action is unverified (then no model is asked). */
 export function beginReview(run: Workflow, deps: DispatchDeps): boolean {
   const uncertain = run.results.some((r) => r.status === "unverified" || r.status === "blocked");
@@ -52,6 +63,7 @@ export function applyVerdict(
   objective: string,
   verdict: CompletionVerdict,
   verificationStarted: number,
+  notRun: Set<string>,
 ): void {
   count(run.metrics, "verifying_ms", Date.now() - verificationStarted);
   run.completion = verdict;
@@ -75,11 +87,19 @@ export function applyVerdict(
       !/\b(send|save|publish|post|email|share|forward|call|dial|open|close|launch|delete|remember|forget|remind|alarm|timer|calendar|install|download|upload)\b|\b(create|make|write|edit|update)\s+(?:(a|an|the|my|this)\s+)?(file|folder|document|workbook)\b/i.test(
         objective,
       );
+    const ownWords = readOnly && !!output.reply.trim();
+    // No review ran: every step's own receipt says what's unconfirmed.
+    const marked =
+      !ownWords && verdict.remaining.length === 1 && verdict.remaining[0] === EARLIER_UNVERIFIED;
     output.reply =
-      (readOnly && output.reply.trim() ? output.reply : partialReply(output.toolResults)) +
-      (verdict.remaining.length
-        ? ` Still unconfirmed: ${verdict.remaining.join("; ")}`
-        : " Completion could not be verified.");
+      (ownWords
+        ? output.reply
+        : partialReply(output.toolResults, !marked || neverRan(output, notRun).length > 0)) +
+      (marked
+        ? ""
+        : verdict.remaining.length
+          ? ` Still unconfirmed: ${verdict.remaining.join("; ")}`
+          : " Completion could not be verified.");
   }
 }
 
@@ -90,6 +110,7 @@ export function settleTurn(
   run: Workflow,
   objective: string,
   scopedDeps: ScopedDeps,
+  notRun: Set<string>,
 ): void {
   if (output.calledTools.length && !run.results.length) {
     run.state = "suspended";
@@ -106,7 +127,12 @@ export function settleTurn(
   // A tool receipt proves its own action. Objective review proves the user's task.
   // Never let final model wording promote a failed or denied action.
   const single = run.results.length === 1 ? run.results[0] : undefined;
-  if (!run.completion && single && !single.ok) output.reply = single.summary;
+  // Its own words, and that the rest didn't run: "set an alarm and text Mum" from
+  // WhatsApp, which can't send messages, answered with the alarm alone (2026-12-04).
+  if (!run.completion && single && !single.ok)
+    output.reply =
+      single.summary +
+      (neverRan(output, notRun).length ? " The rest of that request didn't run." : "");
   output.status =
     run.completion?.status ??
     (single && (run.state === "succeeded" || !single.ok)

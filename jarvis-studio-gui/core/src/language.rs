@@ -59,8 +59,8 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "answered_tv_without_looking" => run(args, |(user, ran): (String, bool)| {
             reply_checks::answered_tv_without_looking(&user, ran)
         }),
-        "partial_reply" => run(args, |(results,): (Vec<Outcome>,)| {
-            reply_checks::partial_reply(&results)
+        "partial_reply" => run(args, |(results, unfinished): (Vec<Outcome>, bool)| {
+            reply_checks::partial_reply(&results, unfinished)
         }),
         "task_guidance_kind" => run(args, |(text,): (String,)| {
             task_guidance::task_guidance_kind(&text)
@@ -124,7 +124,7 @@ mod tests {
         assert_eq!(
             call(
                 "language.partial_reply",
-                json!([[{"ok": null, "summary": null}, {"summary": "x"}, {"ok": true}]])
+                json!([[{"ok": null, "summary": null}, {"summary": "x"}, {"ok": true}], true])
             ),
             Ok(json!(
                 "I couldn't finish all of that, sir. Here's what I did get: (failed) x"

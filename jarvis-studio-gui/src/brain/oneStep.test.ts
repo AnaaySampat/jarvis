@@ -41,4 +41,23 @@ describe("namesAction", () => {
     expect(namesAction("call mal", "call_contact", { to: "Al" })).toBe(false);
     expect(namesAction("open the clock", "open_application", { name: "Clock" })).toBe(false);
   });
+
+  it("is false when the request asks for more than that one action", () => {
+    const torch = { action: "flashlight_on" };
+    expect(namesAction("turn on the torch and do not disturb", "device_control", torch)).toBe(
+      false,
+    );
+    expect(namesAction("torch on, set an alarm for 7am", "device_control", torch)).toBe(false);
+    expect(namesAction("turn the torch on then off", "device_control", torch)).toBe(false);
+    // A greeting, "please" or a reason isn't a second request.
+    expect(namesAction("Jarvis, turn on the torch please", "device_control", torch)).toBe(true);
+    expect(namesAction("turn on the torch, it's too dark", "device_control", torch)).toBe(true);
+    // Nor are joins inside the message itself.
+    expect(
+      namesAction("message mum saying I'm late and hungry", "send_message", {
+        to: "Mum",
+        text: "I'm late and hungry",
+      }),
+    ).toBe(true);
+  });
 });

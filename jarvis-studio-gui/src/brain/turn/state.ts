@@ -4,7 +4,7 @@
  * phase, so two turns running at once never share any of it.
  */
 
-import type { ChatMessage, ToolDeclaration, ToolResult } from "../types";
+import type { ActionSpec, ChatMessage, ToolDeclaration, ToolResult } from "../types";
 import type { DispatchDeps } from "../tools/dispatch";
 import type { Workflow, WorkflowJournal } from "../workflow";
 import type { LLMReply } from "../providers";
@@ -52,6 +52,13 @@ export interface TurnState {
   phoneActedAndFailed: boolean;
   completedPhoneTask: ToolResult | undefined;
   uncertainEffect: boolean;
+  /** The action each effect of this turn ran, by operation id: what a later call is
+   *  compared with when its outcome is unknown. Memory only (message bodies). */
+  effectSpecs: Map<string, ActionSpec>;
+  /** Tools whose calls were refused as a step of the request, not as a repeat (not
+   *  offered here; after an unconfirmed phone task). If none of them ran later, the
+   *  request isn't done, whatever the model says. */
+  notRun: Set<string>;
   observedForContinuation: boolean;
   /** Loaded groups widen the palette for the rest of the turn. */
   loaded: Set<string>;
@@ -112,6 +119,8 @@ export function newTurnState(
     phoneActedAndFailed: false,
     completedPhoneTask: undefined,
     uncertainEffect,
+    effectSpecs: new Map(),
+    notRun: new Set(),
     observedForContinuation,
     loaded,
     freeLoadRound: true,
@@ -167,9 +176,12 @@ export function actedAndFailed(r: ToolResult): boolean {
 
 /** Whether an effect this request already ran is still unverified. */
 export function unverifiedEffect(run: Workflow): boolean {
-  return Boolean(
-    run.operations?.some(
-      (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
-    ),
+  return unverifiedOperations(run).length > 0;
+}
+
+/** The effects this request already ran whose receipts are still unverified. */
+export function unverifiedOperations(run: Workflow): NonNullable<Workflow["operations"]> {
+  return (run.operations ?? []).filter(
+    (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
   );
 }

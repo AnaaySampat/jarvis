@@ -21,16 +21,22 @@
 import type { ChatMessage, ToolResult } from "./types";
 import type { ToolDeclaration } from "./types";
 import type { DispatchDeps } from "./tools/dispatch";
-import type { WorkflowJournal, Workflow } from "./workflow";
 import type { ResultStatus } from "./results";
 import { registerRecovery } from "./recovery";
-import { newTurnState, type ActivityEntry } from "./turn/state";
+import { newTurnState, type ActivityEntry, type TurnState } from "./turn/state";
 import { beginWorkflow, scopeDeps } from "./turn/setup";
 import { askModel } from "./turn/model";
 import { answerWithoutTools } from "./turn/answerChecks";
 import { runToolCalls, startToolRound } from "./turn/calls";
 import { answerFromResults, extendBudget, settledByReceipt } from "./turn/roundEnd";
-import { applyVerdict, beginReview, needsReview, reviewObserver, settleTurn } from "./turn/finish";
+import {
+  applyVerdict,
+  beginReview,
+  EARLIER_UNVERIFIED,
+  needsReview,
+  reviewObserver,
+  settleTurn,
+} from "./turn/finish";
 
 // The reply checks moved to replyChecks.ts (their logic is Rust); importers keep this path.
 export {
@@ -86,7 +92,7 @@ export async function runTurn(
   );
   registerRecovery(run.id, scopedDeps.reconcileActionOutcome);
   try {
-    const output = await runTurnSteps(
+    const turn = newTurnState(
       messages,
       tools,
       scopedDeps,
@@ -97,6 +103,7 @@ export async function runTurn(
       executionResults,
       resultActivities,
     );
+    const output = await runTurnSteps(turn);
     if (needsReview(output, run, scopedDeps)) {
       const uncertain = beginReview(run, deps);
       const verificationStarted = Date.now();
@@ -104,7 +111,7 @@ export async function runTurn(
         ? {
             status: "unverified" as const,
             completed: [],
-            remaining: ["An earlier action could not be verified"],
+            remaining: [EARLIER_UNVERIFIED],
           }
         : deps.verifyCompletion
           ? await deps.verifyCompletion(objective, run.results, output.reply, reviewObserver(run))
@@ -113,9 +120,9 @@ export async function runTurn(
               completed: [],
               remaining: ["Objective completion review is unavailable"],
             };
-      applyVerdict(output, run, objective, verdict, verificationStarted);
+      applyVerdict(output, run, objective, verdict, verificationStarted, turn.notRun);
     }
-    settleTurn(output, run, objective, scopedDeps);
+    settleTurn(output, run, objective, scopedDeps, turn.notRun);
     return output;
   } catch (error) {
     run.reason = "Execution interrupted. Inspect completed and pending work before retrying.";
@@ -129,29 +136,8 @@ export async function runTurn(
 
 /** The rounds of one turn: ask the model; check an answer with no tool call; otherwise
  *  screen and run its calls, then settle, extend or go on to the next round. */
-async function runTurnSteps(
-  messages: ChatMessage[],
-  tools: ToolDeclaration[],
-  deps: DispatchDeps,
-  onFallback: ((msg: string) => void) | undefined,
-  fullTools: ToolDeclaration[] | undefined,
-  journal: WorkflowJournal,
-  run: Workflow,
-  toolResults: ToolResult[],
-  resultActivities: Map<string, ActivityEntry>,
-): Promise<TurnResult> {
-  const turn = newTurnState(
-    messages,
-    tools,
-    deps,
-    onFallback,
-    fullTools,
-    journal,
-    run,
-    toolResults,
-    resultActivities,
-  );
-  const { calledTools } = turn;
+async function runTurnSteps(turn: TurnState): Promise<TurnResult> {
+  const { deps, run, toolResults, calledTools } = turn;
 
   for (let round = 0; round < turn.maxRounds; round++) {
     if (deps.shouldStopPhoneTask?.()) {

@@ -198,7 +198,7 @@ pub fn answered_tv_without_looking(user_text: &str, ran_tools: bool) -> bool {
     !ran_tools && js::test(TV_REF, "i", user_text)
 }
 
-/// What [`partial_reply`] reads from a `ToolResult`. Both may be missing or `null`
+/// What [`partial_reply`] reads from a `ToolResult`. Each may be missing or `null`
 /// (JavaScript reads those as not ok, and as nothing said).
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct Outcome {
@@ -206,29 +206,57 @@ pub struct Outcome {
     pub ok: Option<bool>,
     #[serde(default)]
     pub summary: Option<String>,
+    /// The receipt's status (`result.status`), when it has one.
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 impl Outcome {
     fn said(&self) -> &str {
         js::trim(self.summary.as_deref().unwrap_or_default())
     }
+
+    /// Ran, but nothing can tell whether it took effect: an accepted Clock intent.
+    fn unconfirmed(&self) -> bool {
+        self.ok != Some(true) && self.status.as_deref() == Some("unverified")
+    }
+
+    fn label(&self) -> &'static str {
+        if self.ok == Some(true) {
+            ""
+        } else if self.unconfirmed() {
+            "(unconfirmed) "
+        } else if self.status.as_deref() == Some("blocked") {
+            "(not done) "
+        } else {
+            "(failed) "
+        }
+    }
 }
 
 /// Longest part of one result quoted, in UTF-16 units.
 const MAX_QUOTED: usize = 800;
 
-/// What the tools returned (the last three that said anything), when the model can't
-/// be asked to put it in words.
-pub fn partial_reply(results: &[Outcome]) -> String {
+/// Results quoted: enough for every step of a spoken chain ("dnd, torch, volume, a
+/// timer and music"), from the end.
+const MAX_RESULTS: usize = 5;
+
+/// What the tools returned (the last five that said anything), when the model can't
+/// be asked to put it in words, or its words can't be trusted over them. `unfinished`:
+/// something the request asked for didn't run. Otherwise, when every step ran and none
+/// failed, it is where things stand, not a failure: an alarm whose Clock intent can't
+/// be confirmed made "alarm and do not disturb" open with "I couldn't finish" and call
+/// the alarm failed (2026-12-04).
+pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
     let said: Vec<&Outcome> = results.iter().filter(|r| !r.said().is_empty()).collect();
     let quoted: Vec<String> = said
         .iter()
-        .skip(said.len().saturating_sub(3))
+        .skip(said.len().saturating_sub(MAX_RESULTS))
         .map(|r| {
             let summary = r.said();
             format!(
                 "{}{}{}",
-                if r.ok == Some(true) { "" } else { "(failed) " },
+                r.label(),
                 js::utf16_slice(summary, 0, MAX_QUOTED),
                 if js::utf16_len(summary) > MAX_QUOTED {
                     "…"
@@ -238,8 +266,15 @@ pub fn partial_reply(results: &[Outcome]) -> String {
             )
         })
         .collect();
+    let settled = !unfinished
+        && results
+            .iter()
+            .all(|r| r.ok == Some(true) || r.unconfirmed())
+        && results.iter().any(Outcome::unconfirmed);
     if quoted.is_empty() {
         "I worked on that but couldn't fully finish it.".to_owned()
+    } else if settled {
+        format!("Here's where that stands, sir: {}", quoted.join(" — "))
     } else {
         format!(
             "I couldn't finish all of that, sir. Here's what I did get: {}",
@@ -434,26 +469,62 @@ mod tests {
     }
 
     #[test]
-    fn partial_reply_quotes_the_last_three_results() {
+    fn partial_reply_quotes_the_last_five_results() {
         let outcome = |ok, summary: &str| Outcome {
             ok: Some(ok),
             summary: Some(summary.into()),
+            status: None,
         };
         assert_eq!(
-            partial_reply(&[]),
+            partial_reply(&[], true),
             "I worked on that but couldn't fully finish it."
         );
         assert_eq!(
-            partial_reply(&[
-                outcome(true, "a"),
-                outcome(true, "  "),
-                outcome(false, " b "),
-                outcome(true, "c"),
-                outcome(true, "d"),
-            ]),
-            "I couldn't finish all of that, sir. Here's what I did get: (failed) b — c — d"
+            partial_reply(
+                &[
+                    outcome(true, "a"),
+                    outcome(true, "  "),
+                    outcome(false, " b "),
+                    outcome(true, "c"),
+                    outcome(true, "d"),
+                    outcome(true, "e"),
+                    outcome(true, "f"),
+                ],
+                true
+            ),
+            "I couldn't finish all of that, sir. Here's what I did get: (failed) b — c — d — e — f"
         );
-        let long = partial_reply(&[outcome(true, &"x".repeat(900))]);
+        let long = partial_reply(&[outcome(true, &"x".repeat(900))], true);
         assert!(long.ends_with(&format!("{}…", "x".repeat(800))));
+    }
+
+    #[test]
+    fn partial_reply_tells_unconfirmed_from_failed() {
+        let outcome = |ok, summary: &str, status: &str| Outcome {
+            ok: Some(ok),
+            summary: Some(summary.into()),
+            status: Some(status.into()),
+        };
+        let alarm = outcome(
+            false,
+            "Sent the 07:00 alarm request to your Clock app.",
+            "unverified",
+        );
+        let dnd = outcome(true, "Do Not Disturb on.", "succeeded");
+        // Everything ran: where it stands, not a failure.
+        assert_eq!(
+            partial_reply(&[alarm.clone(), dnd.clone()], false),
+            "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on."
+        );
+        // A step that didn't run, failed or was refused still opens with that.
+        assert!(partial_reply(&[alarm.clone(), dnd.clone()], true).starts_with("I couldn't finish"));
+        let denied = outcome(false, "You didn't approve it.", "blocked");
+        assert_eq!(
+            partial_reply(&[denied, dnd.clone()], false),
+            "I couldn't finish all of that, sir. Here's what I did get: (not done) You didn't approve it. — Do Not Disturb on."
+        );
+        let broken = outcome(false, "No torch on this phone.", "failed");
+        assert!(partial_reply(&[alarm, broken], false)
+            .ends_with("(unconfirmed) Sent the 07:00 alarm request to your Clock app. — (failed) No torch on this phone."));
     }
 }

@@ -52,8 +52,13 @@ export function answeredTvWithoutLooking(userText: string, ranTools: boolean): b
   return coreCall("language.answered_tv_without_looking", userText, ranTools);
 }
 
-/** What the tools returned, when the model can't be asked to put it in words. */
-export function partialReply(results: ToolResult[]): string {
-  const outcomes = results.map(({ ok, summary }) => ({ ok, summary }));
-  return coreCall("language.partial_reply", outcomes);
+/** What the tools returned, when the model can't be asked to put it in words (or its words
+ *  can't be trusted over them). `unfinished`: something the request asked for didn't run. */
+export function partialReply(results: ToolResult[], unfinished: boolean): string {
+  const outcomes = results.map(({ ok, summary, result }) => ({
+    ok,
+    summary,
+    status: result?.status,
+  }));
+  return coreCall("language.partial_reply", outcomes, unfinished);
 }

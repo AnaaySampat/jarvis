@@ -307,7 +307,11 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   Malformed provider JSON is never replaced with defaults.
 - Effects are journaled before dispatch as hashes of the lowered action
   (`workflow.ts`). A repeated effect reuses its result or refuses an uncertain retry;
-  reads can repeat. An uncertain effect blocks further changes in that request.
+  reads can repeat. After an uncertain effect, a change that could repeat it is refused
+  (`tools.repeats_uncertain`: the same alarm time, timer, reminder time or person, a phone
+  or PC task, or anything after an uncertain phone or PC task); other steps of the request
+  still run. A step refused as part of the request (not offered, or after an uncertain
+  task) makes the reply say the rest didn't run.
   A turn saves its run several times, so a save re-serialises only that run (the others
   keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
   record checks while storage holds exactly what this process last checked or wrote. A new
@@ -331,9 +335,10 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
-  words name that action the same way round (`oneStep.ts`), the turn ends on the receipt:
-  no second model round, no review. Anything vaguer ("turn it off") or mismatched (asked
-  Do Not Disturb, the model switched the flashlight — live 2026-11-29) keeps the review.
+  words name that action the same way round and ask for nothing else (`oneStep.ts`), the
+  turn ends on the receipt: no second model round, no review. Anything vaguer ("turn it
+  off"), mismatched (asked Do Not Disturb, the model switched the flashlight — live
+  2026-11-29) or with a second request joined on ("torch on and volume up") keeps the review.
 - A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
   chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
   under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView

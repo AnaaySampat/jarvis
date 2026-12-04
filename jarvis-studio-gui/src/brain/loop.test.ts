@@ -407,6 +407,78 @@ describe("validated and deduplicated execution", () => {
     expect(dispatched).toEqual(["clock", "time"]);
   });
 
+  // An accepted Clock intent: Android can't read alarms back, so it is never confirmed.
+  const clockIntent = (summary: string): ToolResult => ({
+    ok: true,
+    summary,
+    verification: {
+      status: "unverified",
+      method: "android_clock_intent_accepted",
+      expected: { hour: 7, minute: 0 },
+    },
+  });
+
+  it("runs the rest of a chain after an alarm Clock can't confirm, and says where it stands", async () => {
+    results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."), {
+      ok: true,
+      summary: "Do Not Disturb on.",
+    });
+    replies.push(
+      { text: "", toolCalls: [call("a", "set_alarm", { hour: 7, minute: 0 })] },
+      { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
+      { text: "Alarm set for 7 and Do Not Disturb is on.", toolCalls: [] },
+    );
+    const out = await ask("set an alarm for 7am and turn on do not disturb");
+    expect(dispatched).toEqual(["clock", "device"]);
+    // Not "couldn't finish", and the alarm isn't called failed: it ran, unconfirmed.
+    expect(out.reply).toBe(
+      "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on.",
+    );
+  });
+
+  it("still refuses a repeat of that alarm, through a phone task or with a label", async () => {
+    results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."));
+    replies.push(
+      { text: "", toolCalls: [call("a", "set_alarm", { hour: 7, minute: 0 })] },
+      { text: "", toolCalls: [call("b", "phone_task", { goal: "open Clock, set a 7am alarm" })] },
+      { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
+      answer,
+    );
+    const out = await ask("I have a flight, make sure an alarm wakes me at 7");
+    expect(dispatched).toEqual(["clock"]);
+    expect(seen[2]!.join(" ")).toContain("could repeat it");
+    expect(seen[3]!.join(" ")).toContain("could repeat it");
+    // The refused repeats weren't steps of the request.
+    expect(out.reply).toBe("Sent the 07:00 alarm request to your Clock app.");
+  });
+
+  it("runs no other change after a phone task with an unknown outcome, and says so", async () => {
+    results.push({ ok: false, summary: "Lost the phone task mid-way.", error: "operator_lost" });
+    replies.push(
+      { text: "", toolCalls: [call("a", "phone_task", { goal: "order my usual on Swiggy" })] },
+      { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
+      { text: "Ordered, and Do Not Disturb is on.", toolCalls: [] },
+    );
+    const out = await ask("order my usual on Swiggy and turn on do not disturb");
+    expect(dispatched).toEqual(["phone_task"]);
+    expect(out.reply).toBe("Lost the phone task mid-way. The rest of that request didn't run.");
+  });
+
+  it("doesn't end a chain on the receipt of its first step", async () => {
+    results.push(
+      { ok: true, summary: "Flashlight on." },
+      { ok: true, summary: "Do Not Disturb on." },
+    );
+    replies.push(
+      { text: "", toolCalls: [call("a", "device_control", { action: "flashlight_on" })] },
+      { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
+      { text: "Torch and Do Not Disturb are on.", toolCalls: [] },
+    );
+    const out = await ask("turn on the torch and do not disturb");
+    expect(dispatched).toEqual(["device", "device"]);
+    expect(out.reply).toBe("Torch and Do Not Disturb are on.");
+  });
+
   it("does not retry an effect with an unknown outcome, but permits a fresh user request", async () => {
     results.push({ ok: false, summary: "Native response lost.", error: "plugin_error" });
     const timer = call("a", "set_timer", { seconds: 60 });
@@ -1264,6 +1336,36 @@ describe("runTurn — out of tool rounds", () => {
     );
     expect(dispatched).toHaveLength(3); // the fourth call was never run
   });
+
+  it("says what didn't run when a chain runs out of rounds after an unconfirmed step", async () => {
+    const step = (id: string, name: string, args: Record<string, unknown>) => ({
+      text: "",
+      toolCalls: [{ id, name, args }],
+    });
+    results.push(
+      { ok: true, summary: "Do Not Disturb on." },
+      { ok: true, summary: "Flashlight on." },
+      { ok: true, summary: "Volume at 30%." },
+      {
+        ok: true,
+        summary: "Sent the 5 minute timer request to your Clock app.",
+        verification: { status: "unverified", method: "android_clock_intent_accepted" },
+      },
+    );
+    replies.push(
+      step("a", "device_control", { action: "dnd_on" }),
+      step("b", "device_control", { action: "flashlight_on" }),
+      step("c", "set_volume", { level: 30 }),
+      step("d", "set_timer", { seconds: 300 }),
+      // Out of rounds: the music is still to do.
+      step("e", "play_media", { query: "lofi" }),
+    );
+    const out = await ask("dnd on, torch on, volume to 30, a 5 minute timer and play lofi");
+    expect(dispatched).toEqual(["device", "device", "set_volume", "clock"]);
+    expect(out.reply).toBe(
+      "I couldn't finish all of that, sir. Here's what I did get: Do Not Disturb on. — Flashlight on. — Volume at 30%. — (unconfirmed) Sent the 5 minute timer request to your Clock app.",
+    );
+  });
 });
 
 describe("runTurn — answered about the phone without looking", () => {
@@ -1393,6 +1495,30 @@ describe("runTurn — a turn limited to some tools (a command from the PC)", () 
     expect(dispatched).toEqual(["clock"]);
     expect(out.toolResults).toHaveLength(1);
     expect(seen[1]!.some((c) => /Not run: that tool isn't available/.test(c))).toBe(true);
+  });
+
+  it("says the step it couldn't offer didn't run, whatever the model says", async () => {
+    const scoped = { config: {}, onlyTools: new Set(["set_alarm"]) } as unknown as DispatchDeps;
+    results.push({
+      ok: true,
+      summary: "Sent the 07:00 alarm request to your Clock app.",
+      verification: { status: "unverified", method: "android_clock_intent_accepted" },
+    });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          { id: "c1", name: "set_alarm", args: { hour: 7, minute: 0 } },
+          { id: "c2", name: "send_message", args: { to: "Mom", text: "hi" } },
+        ],
+      },
+      { text: "Alarm set and Mom texted.", toolCalls: [] },
+    );
+    const out = await runTurn([{ role: "user", content: "alarm at 7 and text mom" }], full, scoped);
+    expect(dispatched).toEqual(["clock"]);
+    expect(out.reply).toBe(
+      "Sent the 07:00 alarm request to your Clock app. The rest of that request didn't run.",
+    );
   });
 });
 
