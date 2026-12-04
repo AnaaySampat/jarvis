@@ -594,15 +594,21 @@ or add a mid-task step that needs the WebView awake.
   body, the prompt says it wasn't sent.
 - **Guards.** Adaptive step and time budget (20 steps / 3 min, extended only while
   progressing, capped at 44 / 7 min), cycle and no-progress detectors, duplicate-message
-  guard, and a STOP check before every action. A model call in flight is cut off by STOP
-  (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so STOP never waits out
-  a step's model call.
+  guard, and a STOP check before every action. The duplicate guard keys a typed text by its
+  chat (a chat-title view, or a toolbar title naming someone the goal names): the same text
+  to a second person is allowed; a retype into a chat that already got it, or one the screen
+  doesn't name, is refused, and the stop says what was sent to whom. A model call in flight
+  is cut off by STOP (`HttpLadderModel.hedged` polls it every 250 ms and disconnects), so
+  STOP never waits out a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
   JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
   step without consent, suspends the task. `enter` is R2 in any messaging goal. A lookup
-  goal may walk through sensitive areas (security, permissions) without becoming R3;
-  critical acts (delete, uninstall, pay, sign in, passwords) are R3 in every goal.
+  goal may walk through sensitive areas (security, permissions) without becoming R3. That
+  is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my
+  security patch level" stays R1, but a part that changes something in a sensitive area
+  (or changes what a reading part found: "…and revoke it") keeps it R3, and critical acts
+  (delete, uninstall, pay, sign in, passwords) are R3 in every goal.
 - **Coordinates.** `tap_point` (thousandths of the screenshot), `tap_xy` and `drag`
   (pixels) share `classifyPoint`: R1 only in a low-risk goal, with a label that passes the
   word checks and no risky element under the point, re-checked just before acting. Pixel
@@ -614,15 +620,22 @@ or add a mid-task step that needs the WebView awake.
   and answers with `checks` first; a "pass" listing an unmet check is refused. A "done"
   that narrates non-completion goes back to work. A second rejection with nothing done in
   between ends as `unverified`. Before any give-up the checker looks once, since the goal
-  may already be met. Running out of quota after acting says what was last done.
-- **Evidence the system records.** Playback goals use `AudioManager.isMusicActive` as
-  ground truth. Capture goals use `MediaSaves` (new MediaStore photo/video rows, no
-  storage permission). After each action `screenChange` diffs the tree (toggles, selected
-  tab, tile state, renamed control, typed text, new and gone words); real state flips
-  reach the checker as `changes_made`, and `claim_evidence` shows where each number or
-  name in the answer was seen (typed fields don't count). A rejection read off the list
-  after a flip gets one screenshot recheck. The user hears the checker's account; a
-  verified lookup keeps the executor's answer.
+  may already be met. The checker makes one check per part of the goal; give-up and
+  `unverified` endings name the parts it saw met ("Done: …; not done: …"). It sees the last
+  20 steps plus a one-line digest of earlier moves, so a long chain's first app isn't lost.
+  Running out of quota after acting says what was last done.
+- **Evidence the system records.** A goal that ends on playback uses
+  `AudioManager.isMusicActive` as ground truth: silence rejects a `done` without asking the
+  checker. When another part follows the play part ("play lofi, then message Priya"), the
+  next app may pause it (YouTube does in the background), so the checker gets
+  `audio_playing_now` and `audio_played_earlier_in_task` as evidence instead, and the step
+  prompt stops reporting the expected silence. Capture goals use `MediaSaves` (new
+  MediaStore photo/video rows, no storage permission). After each action `screenChange`
+  diffs the tree (toggles, selected tab, tile state, renamed control, typed text, new and
+  gone words); real state flips reach the checker as `changes_made`, and `claim_evidence`
+  shows where each number or name in the answer was seen (typed fields don't count). A
+  rejection read off the list after a flip gets one screenshot recheck. The user hears the
+  checker's account; a verified lookup keeps the executor's answer.
 - **Doing exactly the goal.** Find/open/show goals are done when the thing is on screen;
   never toggle beyond the goal. The checker fails an unrequested change and ignores the
   route taken.
@@ -636,9 +649,11 @@ or add a mid-task step that needs the WebView awake.
 - **Progress means new information**, not a changed screen: five stale moves warn and stop
   budget extensions, nine end the task.
 - `quick_settings` reaches switches kept out of Settings; the panel is dismissed at the end.
-- Model calls are the cost, so the loop avoids them: JARVIS's screen is never walked, an
-  app named in the goal is opened with no call (`appNamedIn`), splash screens are
-  re-looked at, and a chained `then` (text entry, Enter or done, never a tap) runs free.
+- Model calls are the cost, so the loop avoids them: JARVIS's screen is never walked, the
+  app the goal's first part names is opened with no call (`appNamedIn` → `appToOpenFirst`;
+  none when that part names no app, or several without saying which to open), splash
+  screens are re-looked at, and a chained `then` (text entry, Enter or done, never a tap)
+  runs free.
 - The native ladder hedges after 5s (10s with an image) and asks the hedge winner first
   afterwards.
 - A tap whose screen never settles is reported done with a note, not failed (a repeat tap
@@ -649,7 +664,9 @@ or add a mid-task step that needs the WebView awake.
   the control instead of the generation, for screens that redraw constantly.
 - The parser accepts common schema drift in model replies.
 - When a task ends, native brings JARVIS forward so it can speak the summary; not after
-  STOP or a `stay_in_app` success (media, an open chat).
+  STOP or a `stay_in_app` success (media, an open chat). Native can't tell whether the brain
+  has more steps after a `stay_in_app` task, so a chain should set it only on its last part:
+  otherwise the rest waits on a hidden WebView.
 
 ### Reading the screen
 
@@ -664,7 +681,8 @@ with `clearCache()` on API 33+ (labels otherwise go stale).
 One step is one model call carrying the whole node tree, so **the operator, not chat, is
 what exhausts the ladder**. Anything added to a node's rendered line (`renderObs`) is paid
 for up to 80 nodes on every step: no `selector` (the model targets by index), toggle state
-only on checkable nodes. A test caps a full screen's size.
+only on checkable nodes. A test caps a full screen's size. The step log keeps its last 12
+lines; older ones shrink to a count and the apps they opened.
 
 ---
 

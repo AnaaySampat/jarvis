@@ -131,8 +131,10 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   point looks risky. In an app that hides its controls from accessibility, a mis-tap can land
   on a control JARVIS cannot read.
 - **Lookups may pass through sensitive areas.** A goal that only reads may open security or
-  permission pages. A wrong toggle there would be caught by the completion checker only after
-  the fact.
+  permission pages, and so may a chained goal with a reading part ("turn on Bluetooth and
+  tell me my security patch level") when no part that changes something names a sensitive
+  area. A wrong toggle there would be caught by the completion checker only after the fact.
+  Critical acts (delete, uninstall, pay, sign in, passwords) stay R3 in every goal.
 - **PC and WhatsApp requests run without a phone prompt**, limited to the tool lists
   `FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` (`brain/tools/registry.ts`). See below for
   what a listed contact can still do.
