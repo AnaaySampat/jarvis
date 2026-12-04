@@ -25,6 +25,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "has_side_effect" => run(args, |(ty, text, nullish): (String, String, bool)| {
             operations::has_side_effect(&ty, &text, nullish)
         }),
+        "information_only" => run(args, |(ty, text, nullish): (String, String, bool)| {
+            operations::information_only(&ty, &text, nullish)
+        }),
         "sets_absolute_state" => run(args, |(ty, text): (String, String)| {
             operations::sets_absolute_state(&ty, &text)
         }),

@@ -1,31 +1,58 @@
 /**
- * Tool registry — the palette advertised to the model, and the lowering of a tool
- * call to one internal ActionSpec.
+ * Tool registry — every tool JARVIS has, the palette advertised to the model, and the
+ * lowering of a tool call to the one ActionSpec the dispatcher runs.
  *
- * Direct port of `reference/python-backend-spec/llm/live_tools.py`:
+ * Each tool is defined once, in ./definitions/ (`ToolDef`: declaration, lowering, group,
+ * whether it needs the Android app, when it is offered); `TOOLS` lists them in the order
+ * providers see. What a tool does is its spec type's handler (dispatch.ts); how its effect
+ * is classified is the Rust core's (core/src/tools/). registry.test.ts holds the three together.
+ *
+ * Port of `reference/python-backend-spec/llm/live_tools.py`:
  *   - `toolPalette()`      ← `function_declarations()`
  *   - `toSpec()`           ← `to_spec()` / `_SPEC`
  *   - `capabilitiesFor()`  ← `_capabilities()`
  *   - `toGeminiTools()`    ← the native Gemini `functionDeclarations` shape
  *   - `toOpenAITools()`    ← `openai_tools()` (lower-cased JSON-Schema types)
  *
- * Android changes vs desktop (see ../README.md "Tool dispositions"):
- *   - desktop automation tools (browser and computer control) are dropped on-device;
- *     they return only via the Phase-3 remote-PC path.
- *   - on-phone control (tap/type/scroll/read_screen) is added in Phase 2.
+ * Android changes vs desktop (see ../README.md "Phone tools versus desktop"): desktop
+ * automation tools (browser and computer control) are dropped on-device and return only
+ * through `pc_task`; on-phone control is `phone_task`.
  */
 
 import type { ActionSpec, Capabilities, ChatMessage, ToolDeclaration } from "../types";
 import type { BrainConfig as Cfg } from "../config";
 import type { AvailabilityMap } from "./availability";
-import { fn, str } from "./declarations/helpers";
-import { workflowTools } from "./declarations/workflow";
-import { DEVICE_ACTIONS, nativeTools, phoneControlTools } from "./declarations/phone";
-import { infoTools } from "./declarations/info";
-import { brainTools } from "./declarations/brain";
-import { pcTools, TV_ACTIONS, tvTools } from "./declarations/remote";
+import {
+  bool,
+  declare,
+  fn,
+  str,
+  type PaletteFacts,
+  type ToolArgs,
+  type ToolDef,
+} from "./definitions/define";
+import { WORKFLOW_TOOLS } from "./definitions/workflow";
+import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/phone";
+import { INFO_TOOLS } from "./definitions/info";
+import { BRAIN_TOOLS } from "./definitions/brain";
+import { PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
 
 export { DEVICE_ACTIONS, TV_ACTIONS };
+export type { ToolDef };
+
+/** Every tool, in the order providers see them. */
+export const TOOLS: readonly ToolDef[] = [
+  ...WORKFLOW_TOOLS,
+  ...PHONE_TOOLS,
+  ...INFO_TOOLS,
+  ...BRAIN_TOOLS,
+  ...PHONE_CONTROL_TOOLS,
+  ...PC_TOOLS,
+  ...TV_TOOLS,
+];
+
+/** Looked up with `.get`, so a name like "constructor" can't reach a prototype key. */
+const BY_NAME: ReadonlyMap<string, ToolDef> = new Map(TOOLS.map((tool) => [tool.name, tool]));
 
 /**
  * What this install can actually DO — derived from the credentials present, not
@@ -64,180 +91,40 @@ export interface PaletteOpts {
 }
 
 /**
- * The full tool palette for the active config. A fresh array each call (callers
- * must not mutate a shared object) — mirrors `function_declarations()`. The order is
- * the order providers see; the per-group declarations live in ./declarations/.
+ * The full tool palette for the active config: every tool its definition offers here and
+ * the platform hasn't marked unavailable, with a missing permission stated on the tool.
+ * Fresh objects each call (callers must not mutate a shared object) — mirrors
+ * `function_declarations()`. The order is `TOOLS`' order.
  */
 export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[] {
-  const cap = capabilitiesFor(cfg);
-  return [
-    ...workflowTools(),
-    ...nativeTools(),
-    ...infoTools(cap),
-    ...brainTools(),
-    ...phoneControlTools(),
-    // Only offered when a PC is actually paired, so the model never reaches for a
-    // tool that can only answer "no PC is paired yet".
-    ...(opts.pcPaired ? pcTools() : []),
-    // The user's TV — only when one is set up.
-    ...(opts.tvPaired ? tvTools() : []),
-  ]
-    .filter(
-      (tool) =>
-        opts.availability?.[tool.name]?.state !== "unavailable" &&
-        (tool.name !== "take_screenshot" || opts.imagesAvailable !== false) &&
-        (tool.name !== "generate_image" || Boolean(cfg.keys.gemini?.length)),
-    )
-    .map((tool) => {
-      const access = opts.availability?.[tool.name];
-      return access?.state === "permission_required"
-        ? {
-            ...tool,
-            description: `${tool.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."}`,
-          }
-        : tool;
-    });
+  const facts: PaletteFacts = {
+    cap: capabilitiesFor(cfg),
+    geminiKey: Boolean(cfg.keys?.gemini?.length),
+    imagesAvailable: opts.imagesAvailable !== false,
+    pcPaired: !!opts.pcPaired,
+    tvPaired: !!opts.tvPaired,
+  };
+  return TOOLS.filter(
+    (tool) =>
+      (tool.offered?.(facts) ?? true) && opts.availability?.[tool.name]?.state !== "unavailable",
+  ).map((tool) => {
+    const declaration = declare(tool, facts);
+    const access = opts.availability?.[tool.name];
+    return access?.state === "permission_required"
+      ? {
+          ...declaration,
+          description: `${declaration.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."}`,
+        }
+      : declaration;
+  });
 }
 
-// function name → ActionSpec builder. Port of `live_tools.py:_SPEC`.
-const SPEC: Record<string, (a: Record<string, unknown>) => ActionSpec> = {
-  check_action_outcome: (a) => ({ type: "check_action_outcome", result_id: a.result_id ?? "" }),
-  request_tool_access: (a) => ({ type: "request_tool_access", tool: a.tool ?? "" }),
-  read_agent_result: (a) => ({ type: "read_agent_result", result_id: a.result_id ?? "" }),
-  consult_agent: (a) => ({
-    type: "consult_agent",
-    agent: a.agent ?? "",
-    question: a.question ?? "",
-  }),
-  take_screenshot: () => ({ type: "screenshot" }),
-  open_application: (a) => ({ type: "open_app", target: a.name ?? "" }),
-  close_application: (a) => ({ type: "close_app", target: a.name ?? "" }),
-  open_website: (a) => ({ type: "open_url", url: a.url ?? "" }),
-  web_search: (a) => ({ type: "search_web", query: a.query ?? "" }),
-  read_webpage: (a) => ({ type: "read_webpage", url: a.url ?? "" }),
-  set_volume: (a) => ({ type: "set_volume", level: a.level }),
-  device_control: (a) => ({ type: "device", do: a.action ?? "", value: a.value }),
-  send_message: (a) => ({
-    type: "message",
-    to: a.to ?? "",
-    text: a.text ?? "",
-    app: a.app ?? "whatsapp",
-  }),
-  call_contact: (a) => ({
-    type: "call",
-    to: a.to ?? "",
-    app: a.app === "whatsapp" ? "whatsapp" : "phone",
-    video: a.video === true,
-  }),
-  navigate_to: (a) => ({ type: "navigate", destination: a.destination ?? "", mode: a.mode ?? "" }),
-  play_media: (a) => ({ type: "play_media", query: a.query ?? "", app: a.app ?? "" }),
-  read_notifications: (a) => ({ type: "notifications", app: a.app ?? "", from: a.from ?? "" }),
-  open_saved_file: (a) => ({ type: "open_file", target: a.name ?? "" }),
-  make_qr_code: (a) => ({ type: "qr_code", text: a.text ?? "" }),
-  generate_image: (a) => ({ type: "generate_image", prompt: a.prompt ?? "" }),
-  record: (a) => ({ type: "record", media: a.media ?? "screen", do: a.action ?? "start" }),
-  control_interface: (a) => ({ type: "ui", do: a.action ?? "" }),
-  clear_conversation: () => ({ type: "ui", do: "clear_chat" }),
-  make_artifact: (a) => ({
-    type: "artifact",
-    kind: a.kind ?? "",
-    title: a.title ?? "",
-    request: a.request ?? "",
-    language: a.language ?? "",
-    edit_id: a.edit_id ?? "",
-  }),
-  read_file: (a) => ({ type: "read_file", path: a.path ?? "" }),
-  list_directory: (a) => ({ type: "list_dir", path: a.path ?? "" }),
-  remember_fact: (a) => ({ type: "remember", text: a.text ?? "" }),
-  forget_fact: (a) => ({ type: "forget", text: a.text ?? "" }),
-  read_clipboard: () => ({ type: "clipboard" }),
-  manage_routine: (a) => ({
-    type: "routine",
-    do: a.action ?? "list",
-    time: a.time ?? "",
-    days: a.days ?? "daily",
-    name: a.name ?? "",
-    prompt: a.prompt ?? "",
-    match: a.name ?? a.prompt ?? "",
-  }),
-  get_weather: () => ({ type: "weather" }),
-  find_places: (a) => ({ type: "places", query: a.query ?? "" }),
-  get_directions: (a) => ({ type: "directions", destination: a.destination ?? "" }),
-  set_my_location: (a) => ({ type: "set_location", do: a.action ?? "set", place: a.place ?? "" }),
-  get_news: (a) => ({ type: "news", topic: a.topic ?? "" }),
-  set_reminder: (a) => ({ type: "reminder", when: a.when ?? "", text: a.text ?? "" }),
-  set_timer: (a) => ({
-    type: "clock",
-    do: "timer",
-    seconds: Number(a.seconds ?? 0),
-    label: a.label ?? "",
-  }),
-  set_alarm: (a) => ({
-    type: "clock",
-    do: "alarm",
-    hour: Number(a.hour ?? -1),
-    minute: Number(a.minute ?? 0),
-    label: a.label ?? "",
-    days: a.days ?? "",
-  }),
-  manage_clock: (a) => ({ type: "clock", do: a.action ?? "show_alarms" }),
-  manage_playbook: (a) => ({
-    type: "playbook",
-    do: a.action ?? "list",
-    name: a.name ?? "",
-    steps: a.steps ?? "",
-    triggers: a.triggers ?? "",
-    query: a.name ?? "",
-  }),
-  customize_screen: (a) => ({
-    type: "screen",
-    do: a.action ?? "",
-    value: a.value ?? "",
-    panel: a.panel ?? "",
-    direction: a.direction ?? "",
-  }),
-  manage_schedule: (a) => ({
-    type: "schedule",
-    do: a.action ?? "get",
-    day: a.day ?? "",
-    time: a.time ?? "",
-    task: a.task ?? "",
-    match: a.task ?? "",
-    new_time: a.new_time ?? "",
-    new_task: a.new_task ?? "",
-  }),
-  get_time: () => ({ type: "time" }),
-  get_day: () => ({ type: "day" }),
-  // Android-specific
-  phone_task: (a) => ({
-    type: "phone_task",
-    goal: a.goal ?? "",
-    stayInApp: a.stay_in_app === true,
-  }),
-  enable_phone_control: () => ({ type: "open_a11y_settings" }),
-  pc_task: (a) => ({
-    type: "pc_task",
-    goal: a.goal ?? "",
-    kind: a.kind === "computer" ? "computer" : "browser",
-  }),
-  pc_screenshot: () => ({ type: "pc_task", goal: "take a screenshot", kind: "computer" }),
-  wake_pc: () => ({ type: "wake_pc" }),
-  tv_control: (a) => ({
-    type: "tv_control",
-    do: a.action ?? "",
-    // Live (desktop, then replay.test.ts): a model names the app to open in "app".
-    target: a.target || (a.action === "open_app" ? (a.app ?? "") : ""),
-    app: a.app ?? "netflix",
-    season: Number(a.season ?? 0),
-    episode: Number(a.episode ?? 0),
-  }),
-};
-
-/** Lower a tool call to one internal ActionSpec. Port of `to_spec()`. */
-export function toSpec(name: string, args?: Record<string, unknown>): ActionSpec {
-  const a = args ?? {};
-  if (!Object.hasOwn(SPEC, name)) throw new Error("Unknown tool name.");
-  return SPEC[name]!(a);
+/** Lower a tool call to its one internal ActionSpec. Port of `to_spec()`. Throws for a
+ *  name no tool has: validate the call against the palette first. */
+export function toSpec(name: string, args?: ToolArgs): ActionSpec {
+  const tool = BY_NAME.get(name);
+  if (!tool) throw new Error("Unknown tool name.");
+  return tool.lower(args ?? {});
 }
 
 // ── Wire-shape converters (single source of truth = `toolPalette`) ──
@@ -283,7 +170,8 @@ function upperTypes(schema: unknown): unknown {
 // characters (~4k tokens), resent on each tool round, against free-tier per-minute
 // token caps. A turn carries CORE (every tool no group lists), plus any group its
 // words or the last two turns point at; load_tools pulls in the rest for one extra
-// round trip. Mirrors the desktop's llm/live_tools.py GROUPS (2026-10-19).
+// round trip. A tool's group is on its definition (ToolDef.group). Mirrors the desktop's
+// llm/live_tools.py GROUPS (2026-10-19).
 
 export const LOAD_TOOLS = "load_tools";
 
@@ -304,12 +192,10 @@ export const REPLY_TOOL = fn(
     "Call it alone, not alongside other tools.",
   {
     text: str("What to tell the user."),
-    done: {
-      type: "boolean",
-      description:
-        "True if the text says something was done or changed (sent, set, switched, opened, " +
+    done: bool(
+      "True if the text says something was done or changed (sent, set, switched, opened, " +
         "turned on or off…); false for answers, questions and refusals.",
-    },
+    ),
   },
   ["text", "done"],
 );
@@ -348,62 +234,59 @@ export const FROM_WHATSAPP_TOOLS: ReadonlySet<string> = new Set([
   "get_directions",
 ]);
 
-export const TOOL_GROUPS: Record<string, { blurb: string; tools: string[]; cue: RegExp }> = {
+/** The groups a turn can load: a blurb for load_tools, and the cue words that preload one. */
+export const TOOL_GROUPS = {
   files: {
     blurb: "files and the clipboard: read a file, list a folder, open a saved file",
-    tools: ["read_file", "list_directory", "open_saved_file", "read_clipboard"],
     cue: /\b(files?|folders?|director(?:y|ies)|documents?|downloads|clipboard|copied|paste|saved|read (?:the|my|this|that))\b/i,
   },
   places: {
     blurb: "nearby places, directions and distances, pinning the user's location",
-    tools: ["find_places", "get_directions", "set_my_location"],
     cue: /\b(near(?:by|est)?|closest|around here|directions?|how far|distance|route|restaurants?|caf[eé]s?|coffee|bakery|pharmacy|atm|hotels?|petrol|fuel|mall|airport|station|where am i|my location|i'?m (?:in|at|near)|i am (?:in|at|near)|pin)\b/i,
   },
   media: {
     blurb: "screenshots, QR codes, generating images",
-    tools: ["take_screenshot", "make_qr_code", "generate_image"],
     cue: /\b(record(?:ing)?|screenshot|screen ?shot|qr|image|picture|draw(?:ing)?|logo|wallpaper|illustration|generate)\b/i,
   },
   planner: {
     blurb: "the agenda, routines, playbooks, and listing or cancelling alarms and timers",
-    tools: ["manage_schedule", "manage_routine", "manage_playbook", "manage_clock"],
     cue: /\b(schedule|agenda|calendar|meeting|appointment|routines?|playbooks?|every (?:day|morning|evening|night|week|weekday)|each (?:day|morning)|daily|weekdays?|weekends?|teach|recipe|alarms|timers|cancel|delete|dismiss|snooze|(?:stop|end|turn off|silence) (?:the |my |that )?(?:timer|alarm)|time left|how long left|(?:am i|are we) (?:free|busy)|what do i have|(?:get|come|arrive|i'?m) home|whenever i)\b/i,
   },
   hud: {
     blurb: "JARVIS's own screen: theme, background, panels, opening its views, clearing the chat",
-    tools: ["customize_screen", "control_interface", "clear_conversation"],
     cue: /\b(theme|colou?r|background|panels?|hud|layout|density|compact|interface|clear|reset|minimi[sz]e|expand|collapse|settings|memory|customi[sz]e|conversation mode|mute|unmute|new chat)\b/i,
   },
   create: {
     blurb:
       "making a web page that runs (an app, game, calculator), a document or code, to open and share",
-    tools: ["make_artifact"],
     cue: /\b(apps?|web ?pages?|websites?|html|css|javascript|code|scripts?|programs?|games?|calculators?|quiz(?:zes)?|documents?|docs?|essays?|reports?|letters?|notes|study (?:sheet|guide)|cheat ?sheet|artifacts?|python|java|c\+\+)\b/i,
   },
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",
-    tools: ["read_webpage"],
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
   },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",
-    tools: ["get_news", "get_time", "get_day", "forget_fact"],
     cue: /\b(news|headlines|time|date|what day|forget)\b/i,
   },
-};
+} satisfies Record<string, { blurb: string; cue: RegExp }>;
 
-const GROUP_OF = new Map(
-  Object.entries(TOOL_GROUPS).flatMap(([g, { tools }]) => tools.map((t) => [t, g] as const)),
+export type ToolGroup = keyof typeof TOOL_GROUPS;
+const GROUPS = Object.keys(TOOL_GROUPS) as ToolGroup[];
+const isGroup = (name: string): name is ToolGroup => Object.hasOwn(TOOL_GROUPS, name);
+
+const GROUP_OF: ReadonlyMap<string, ToolGroup> = new Map(
+  TOOLS.flatMap((tool) => (tool.group ? [[tool.name, tool.group] as const] : [])),
 );
 
 /** The group a tool belongs to; undefined for a CORE tool. */
-export function groupOf(tool: string): string | undefined {
+export function groupOf(tool: string): ToolGroup | undefined {
   return GROUP_OF.get(tool);
 }
 
 /** The groups a request's own words point at. */
 export function groupsFor(text: string): Set<string> {
-  return new Set(Object.keys(TOOL_GROUPS).filter((g) => TOOL_GROUPS[g]!.cue.test(text ?? "")));
+  return new Set(GROUPS.filter((g) => TOOL_GROUPS[g].cue.test(text ?? "")));
 }
 
 /** The groups the last two answers called tools from, read from their saved traces, so a
@@ -412,15 +295,14 @@ export function recentToolGroups(history: ChatMessage[]): string[] {
   return history
     .filter((m) => m.role === "assistant")
     .slice(-2)
-    .flatMap((m) => (m.trace ?? []).map((t) => groupOf(t.name)))
-    .filter((g): g is string => Boolean(g));
+    .flatMap((m) => (m.trace ?? []).flatMap((t) => groupOf(t.name) ?? []));
 }
 
 /** Group names out of a load_tools call: a list, or one name / a comma list. */
 export function requestedGroups(args: Record<string, unknown> | undefined): string[] {
   const raw = args?.groups ?? args?.group;
   const items = Array.isArray(raw) ? raw : String(raw ?? "").split(",");
-  return items.map((g) => String(g).trim().toLowerCase()).filter((g) => g in TOOL_GROUPS);
+  return items.map((g) => String(g).trim().toLowerCase()).filter(isGroup);
 }
 
 /** This turn's palette: CORE, the active groups, and load_tools for what's left out. */
@@ -429,16 +311,14 @@ export function turnPalette(full: ToolDeclaration[], active: Set<string>): ToolD
     const g = groupOf(d.name);
     return !g || active.has(g);
   });
-  const missing = Object.keys(TOOL_GROUPS).filter(
-    (g) => !active.has(g) && full.some((d) => groupOf(d.name) === g),
-  );
+  const missing = GROUPS.filter((g) => !active.has(g) && full.some((d) => groupOf(d.name) === g));
   if (missing.length) {
     out.push(
       fn(
         LOAD_TOOLS,
         "Some of your tools aren't loaded this turn. If the request needs one, call this FIRST " +
           "with its group, then use the tool. Groups: " +
-          missing.map((g) => `${g} = ${TOOL_GROUPS[g]!.blurb}`).join("; ") +
+          missing.map((g) => `${g} = ${TOOL_GROUPS[g].blurb}`).join("; ") +
           ".",
         { groups: str("The group name(s), comma-separated: " + missing.join(", ") + ".") },
         ["groups"],

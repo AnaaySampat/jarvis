@@ -26,7 +26,7 @@ import {
   finishToolActivity,
   taskProgress,
 } from "../toolActivity";
-import { hasSideEffect } from "./operations";
+import { hasSideEffect, informationOnly } from "./operations";
 import { type DispatchDeps, type Handler, notReady } from "./handlers/shared";
 import * as agents from "./handlers/agents";
 import * as comms from "./handlers/comms";
@@ -42,27 +42,12 @@ import * as tv from "./handlers/tv";
 
 export type { DispatchDeps };
 
-export function informationOnly(spec: ActionSpec): boolean {
-  if (spec.type === "schedule") return ["get", "list", "show"].includes(String(spec.do ?? "get"));
-  return [
-    "read_agent_result",
-    "weather",
-    "news",
-    "search_web",
-    "read_webpage",
-    "time",
-    "day",
-    "read_file",
-    "list_dir",
-  ].includes(spec.type);
-}
-
 /**
  * Run one action and tell anyone who's listening that it happened.
  *
- * A thin wrapper rather than a notify call in each branch: dispatchInner returns
- * from ~40 places, and the whole point of `onDispatched` is that nobody has to
- * remember to wire a new one up.
+ * A thin wrapper rather than a notify call in each handler: there are ~50 of them,
+ * and the whole point of `onDispatched` is that nobody has to remember to wire a new
+ * one up.
  */
 export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<ToolResult> {
   const activity = deps.toolActivity ?? toolActivity(activityToolName(spec), spec);
@@ -140,7 +125,9 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
   }
 }
 
-/** Tool name → handler. Looked up with `.get` so a spec type like "constructor" can't hit a prototype key. */
+/** Spec type → handler. A tool's call lowers to its spec type (registry.toSpec); the HUD's
+ *  own buttons dispatch spec types directly (`system`, `power`, `agenda`, `record`). Looked
+ *  up with `.get` so a spec type like "constructor" can't hit a prototype key. */
 const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["check_action_outcome", agents.checkActionOutcome],
   ["request_tool_access", agents.requestToolAccess],
@@ -202,6 +189,10 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   // The user's TV (network ADB)
   ["tv_control", tv.tvControl],
 ]);
+
+/** The spec types that have a handler: names only, never another way to run one
+ *  (registry.test.ts checks every tool lowers to one). */
+export const ROUTED_TYPES: ReadonlySet<string> = new Set(ROUTES.keys());
 
 /**
  * Run one action. Anything not routed returns ok:false with a clear message rather

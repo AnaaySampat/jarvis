@@ -4,7 +4,7 @@
  * dispatcher (execute.ts), and feed the REAL results back so the model speaks from truth.
  */
 
-import type { ToolCall, ToolDeclaration, ToolResult } from "../types";
+import type { ActionSpec, ToolCall, ToolDeclaration, ToolResult } from "../types";
 import {
   groupOf,
   LOAD_TOOLS,
@@ -115,35 +115,36 @@ export async function runToolCalls(
     const activity = announce(turn, round, callIndex);
     let didDispatch = round.startedReads.has(callIndex);
     calledTools.push(call.name);
-    const isPhoneTask = call.name === "phone_task";
     let result: ToolResult;
+    let spec: ActionSpec | undefined;
     const invalid = validateToolCall(call, [
       ...(turn.fullTools ?? turn.tools),
       ...turn.tools.filter((tool) => tool.name === LOAD_TOOLS),
     ]);
-    const screened = screenCall(turn, call, isPhoneTask, invalid);
-    if (screened) result = screened;
+    const screened = screenCall(turn, call, invalid);
+    if ("answer" in screened) result = screened.answer;
     else {
-      const executed = await executeCall(turn, round, callIndex, activity);
+      spec = screened.spec;
+      const executed = await executeCall(turn, round, callIndex, spec, activity);
       if ("end" in executed) return executed.end;
       result = executed.result;
       didDispatch = executed.dispatched ?? didDispatch;
     }
-    const end = recordCall(turn, call, result, activity, didDispatch);
+    const end = recordCall(turn, call, spec, result, activity, didDispatch);
     if (end) return end;
   }
   return undefined;
 }
 
-/** The guards before anything runs: a refusal (never run), or load_tools' own answer.
- *  Undefined means the call goes to the dispatcher. */
+/** The guards before anything runs. A call that passes them is lowered, once, to the spec
+ *  the effect guards, the journal and the dispatcher all read. One that doesn't gets its
+ *  answer here instead: a refusal (never run), or load_tools' own answer. */
 function screenCall(
   turn: TurnState,
   call: ToolCall,
-  isPhoneTask: boolean,
   invalid: ToolResult | null,
-): ToolResult | undefined {
-  const { deps, run, fullTools } = turn;
+): { answer: ToolResult } | { spec: ActionSpec } {
+  const { deps, run } = turn;
   let result: ToolResult;
   if (deps.onlyTools && call.name !== LOAD_TOOLS && !deps.onlyTools.has(call.name)) {
     count(run.metrics, "scope_rejections");
@@ -155,17 +156,40 @@ function screenCall(
     result = invalid;
     turn.lastRefusal = result;
     if (call.name !== LOAD_TOOLS) turn.notRun.addTool(call.name);
-  } else if (call.name === LOAD_TOOLS && fullTools) {
-    // Not an action: nothing is dispatched and it isn't one of toolResults.
-    const groups = requestedGroups(call.args);
-    groups.forEach((g) => turn.loaded.add(g));
-    const before = new Set(turn.tools.map((t) => t.name));
-    turn.tools = turnPalette(fullTools, new Set([...activeGroups(turn.tools), ...turn.loaded]));
-    const added = turn.tools.filter((t) => !before.has(t.name)).map((t) => t.name);
-    result = groups.length
-      ? { ok: true, summary: `Now available: ${added.join(", ") || "already loaded"}.` }
-      : { ok: false, summary: "No such group." };
-  } else if (isPhoneTask && turn.completedPhoneTask) {
+  } else if (call.name === LOAD_TOOLS) {
+    result = loadTools(turn, call);
+  } else {
+    const spec = toSpec(call.name, call.args);
+    const refused = refuseEffect(turn, call, spec);
+    return refused ? { answer: refused } : { spec };
+  }
+  return { answer: result };
+}
+
+/** load_tools' own answer: the groups it names join this turn's palette. Not an action:
+ *  nothing is dispatched and it isn't one of toolResults. */
+function loadTools(turn: TurnState, call: ToolCall): ToolResult {
+  const { fullTools } = turn;
+  const groups = requestedGroups(call.args);
+  // Without the whole palette, this turn's palette is already all there is.
+  if (!fullTools) return { ok: false, summary: "No such group." };
+  groups.forEach((g) => turn.loaded.add(g));
+  const before = new Set(turn.tools.map((t) => t.name));
+  turn.tools = turnPalette(fullTools, new Set([...activeGroups(turn.tools), ...turn.loaded]));
+  const added = turn.tools.filter((t) => !before.has(t.name)).map((t) => t.name);
+  return groups.length
+    ? { ok: true, summary: `Now available: ${added.join(", ") || "already loaded"}.` }
+    : { ok: false, summary: "No such group." };
+}
+
+/** The guards on what a valid call would do: one phone task per request, a read before
+ *  continuing saved work, and no repeat of an effect whose outcome is unknown. Undefined
+ *  means it goes to the dispatcher. */
+function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolResult | undefined {
+  const { run } = turn;
+  const isPhoneTask = call.name === "phone_task";
+  let result: ToolResult;
+  if (isPhoneTask && turn.completedPhoneTask) {
     // phone_task owns the whole phone goal. A reworded handoff must not
     // drive the phone again after its verified success (IMEI lookup, 2026-11-08).
     // When the request had another phone part, that part didn't run, and the reply says
@@ -186,7 +210,7 @@ function screenCall(
     result = PHONE_RETRY_REFUSED; // nothing ran, so it isn't one of toolResults
     turn.lastRefusal = result;
     if (isComplexTask(turn.userText)) turn.notRun.addCall(call.name, call.args);
-  } else if (!turn.observedForContinuation && hasSideEffect(toSpec(call.name, call.args))) {
+  } else if (!turn.observedForContinuation && hasSideEffect(spec)) {
     result = {
       ok: false,
       error: "observe_before_continue",
@@ -194,7 +218,7 @@ function screenCall(
     };
     turn.lastRefusal = result;
     turn.notRun.addTool(call.name);
-  } else if (turn.uncertainEffect && repeatsUnconfirmed(turn, call)) {
+  } else if (turn.uncertainEffect && repeatsUnconfirmed(turn, spec)) {
     result = {
       ok: false,
       error: "uncertain_previous_effect",
@@ -212,9 +236,8 @@ function screenCall(
 /** An effect that could repeat one this request ran whose outcome is unknown: the same
  *  alarm, a message to the same person, anything after a phone or PC task. Another step
  *  of the request (do not disturb after the alarm) still runs. */
-function repeatsUnconfirmed(turn: TurnState, call: ToolCall): boolean {
+function repeatsUnconfirmed(turn: TurnState, spec: ActionSpec): boolean {
   const unconfirmed = unverifiedOperations(turn.run);
-  const spec = toSpec(call.name, call.args);
   return (
     unconfirmed.length > 0 &&
     hasSideEffect(spec) &&
@@ -229,6 +252,7 @@ function repeatsUnconfirmed(turn: TurnState, call: ToolCall): boolean {
 function recordCall(
   turn: TurnState,
   call: ToolCall,
+  spec: ActionSpec | undefined,
   result: ToolResult,
   activity: ActivityEntry,
   didDispatch: boolean,
@@ -253,7 +277,7 @@ function recordCall(
   const resultSig = `${result.ok}:${result.summary}`;
   // "Skip three songs" is the same call with the same "sent" receipt three times over, on
   // purpose: a relative step that worked isn't a loop. The budgets still bound it.
-  const repeatable = didDispatch && result.ok && repeatableStep(toSpec(call.name, call.args));
+  const repeatable = didDispatch && result.ok && !!spec && repeatableStep(spec);
   if (!repeatable && stuckOnRepeat(turn.callHistory, sig, resultSig)) {
     // Identical call, identical result, back to back — another round won't
     // change the outcome. Degrade gracefully instead of burning the budget.
@@ -270,5 +294,5 @@ function recordCall(
 
 /** The groups whose tools a palette already carries. */
 function activeGroups(tools: ToolDeclaration[]): string[] {
-  return tools.map((t) => groupOf(t.name)).filter((g): g is string => Boolean(g));
+  return tools.flatMap((t) => groupOf(t.name) ?? []);
 }

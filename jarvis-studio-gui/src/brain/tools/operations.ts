@@ -1,6 +1,8 @@
 /**
- * Operation identity. `hasSideEffect` and `setsAbsoluteState` are decisions and live in
- * Rust (`core/src/tools/operations.rs`). `canonical` and `operationKey` stay here: the
+ * How an action is classified, and its identity. The classifications (`hasSideEffect`,
+ * `informationOnly`, `setsAbsoluteState`, `repeatsUncertain`, `blocksProgress`,
+ * `repeatableStep`) are decisions and live in Rust (`core/src/tools/operations.rs`), keyed by
+ * the spec type a tool lowers to. `canonical` and `operationKey` stay here: the
  * key is persisted in workflow journals on phones and depends on ICU `localeCompare`
  * key ordering, NFC normalisation and JS number formatting, so it must be computed by
  * the engine that wrote the stored ones.
@@ -11,6 +13,12 @@ import { coreCall } from "../core";
 /** Unknown action types are conservatively treated as effects. Reads may repeat. */
 export function hasSideEffect(spec: ActionSpec): boolean {
   return coreCall("tools.has_side_effect", String(spec.type), String(spec.do), spec.do == null);
+}
+
+/** May an information-only turn (a consultation) run this? Reads of the web, the clock and
+ *  the user's own stores only: stricter than `!hasSideEffect`. */
+export function informationOnly(spec: ActionSpec): boolean {
+  return coreCall("tools.information_only", String(spec.type), String(spec.do), spec.do == null);
 }
 
 /** Re-applying an absolute state after a later mutation is a new operation. */

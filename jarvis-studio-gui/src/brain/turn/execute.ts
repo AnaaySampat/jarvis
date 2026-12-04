@@ -43,12 +43,14 @@ export function announce(turn: TurnState, round: RoundState, index: number): Act
   return entry;
 }
 
-/** The call's receipt (`dispatched` when this call awaited the dispatcher), or the turn's
- *  end (STOP before the effect, or the task cancelled by STOP). */
+/** Run a screened call, as the spec it was lowered to (calls.ts `screenCall`). The call's
+ *  receipt (`dispatched` when this call awaited the dispatcher), or the turn's end (STOP
+ *  before the effect, or the task cancelled by STOP). */
 export async function executeCall(
   turn: TurnState,
   round: RoundState,
   callIndex: number,
+  spec: ActionSpec,
   activity: ActivityEntry,
 ): Promise<{ result: ToolResult; dispatched?: true } | { end: TurnResult }> {
   const { deps, run, journal, toolResults, calledTools } = turn;
@@ -56,7 +58,6 @@ export async function executeCall(
   const call = reply.toolCalls[callIndex];
   const isPhoneTask = call.name === "phone_task";
   let result: ToolResult;
-  const spec = toSpec(call.name, call.args);
   const key = hasSideEffect(spec) ? await operationKey(spec) : undefined;
   if (deps.shouldStopPhoneTask?.()) {
     run.state = "suspended";
