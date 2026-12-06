@@ -77,29 +77,71 @@ export async function runRoutine(runAction, onSend, name) {
   return res;
 }
 
-export function greeting(h) {
+export function greeting(h, language = "en") {
+  const it = language === "it";
   return h < 5
-    ? "Good evening"
+    ? it
+      ? "Buonasera"
+      : "Good evening"
     : h < 12
-      ? "Good morning"
+      ? it
+        ? "Buongiorno"
+        : "Good morning"
       : h < 17
-        ? "Good afternoon"
-        : "Good evening";
+        ? it
+          ? "Buon pomeriggio"
+          : "Good afternoon"
+        : it
+          ? "Buonasera"
+          : "Good evening";
 }
 
 // The weather's conditions (wmoCodes.ts) are either a description or a thing that's falling.
 const DESCRIBES = /^(clear|mainly clear|partly cloudy|overcast)$/;
 
-/** The weather as one sentence: "It's 25° and overcast in Mumbai." */
-export function weatherLine(w) {
+// The same twenty descriptions wmoCodes.ts can produce, in Italian. A phrase missing
+// here keeps its English word rather than dropping the condition from the sentence.
+const WMO_IT = {
+  clear: "sereno",
+  "mainly clear": "poco nuvoloso",
+  "partly cloudy": "parzialmente nuvoloso",
+  overcast: "coperto",
+  fog: "nebbia",
+  "rime fog": "nebbia con brina",
+  "light drizzle": "pioviggine leggera",
+  drizzle: "pioviggine",
+  "dense drizzle": "pioviggine intensa",
+  "light rain": "pioggia leggera",
+  rain: "pioggia",
+  "heavy rain": "pioggia forte",
+  "freezing rain": "pioggia gelata",
+  "light snow": "neve leggera",
+  snow: "neve",
+  "heavy snow": "neve abbondante",
+  "snow grains": "neve granulosa",
+  showers: "rovesci",
+  "violent showers": "rovesci violenti",
+  "snow showers": "rovesci di neve",
+  thunderstorm: "temporale",
+};
+const DESCRIBES_IT =
+  /^(sereno|poco nuvoloso|parzialmente nuvoloso|coperto|nebbia|nebbia con brina)$/;
+
+/** The weather as one sentence: "It's 25° and overcast in Mumbai." (Italian when asked.) */
+export function weatherLine(w, language = "en") {
   if (w?.temp == null || !Number.isFinite(Number(w.temp))) return "";
   const t = `${Math.round(Number(w.temp))}°`;
   const city = w.location && w.location !== "—" ? w.location.split(",")[0].trim() : "";
-  const where = city ? ` in ${city}` : "";
-  const c = String(w.condition || "")
+  const italian = language === "it";
+  const where = city ? (italian ? ` a ${city}` : ` in ${city}`) : "";
+  const english = String(w.condition || "")
     .trim()
     .toLowerCase();
-  if (!c || c === "—") return `It's ${t}${where}.`;
+  if (!english || english === "—") return italian ? `Sono ${t}${where}.` : `It's ${t}${where}.`;
+  const c = italian ? WMO_IT[english] || english : english;
+  if (italian) {
+    return DESCRIBES_IT.test(c) ? `Sono ${t} e ${c}${where}.` : `Sono ${t}${where}, con ${c}.`;
+  }
   if (DESCRIBES.test(c)) return `It's ${t} and ${c}${where}.`;
   return `It's ${t}${where}, with ${c === "thunderstorm" ? "thunderstorms" : c}.`;
 }

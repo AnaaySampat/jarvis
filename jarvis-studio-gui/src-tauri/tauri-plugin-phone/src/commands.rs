@@ -118,7 +118,7 @@ phone_command!(set_wake_sensitivity(level: i32) -> ActionResponse, VolumeRequest
 phone_command!(read_clipboard() -> ActionResponse);
 phone_command!(open_system_settings(target: String) -> ActionResponse, SystemSettingsRequest);
 phone_command!(open_accessibility_settings() -> ActionResponse);
-phone_command!(speak(text: String) -> ActionResponse, SpeakRequest);
+phone_command!(speak(text: String, language: Option<String>) -> ActionResponse, SpeakRequest);
 phone_command!(stop_speaking() -> ActionResponse);
 phone_command!(poll_speaking() -> crate::models::SpeakingStateResponse);
 phone_command!(start_wake_word() -> ActionResponse);

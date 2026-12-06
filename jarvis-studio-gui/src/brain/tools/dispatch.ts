@@ -38,6 +38,7 @@ import * as memory from "./handlers/memory";
 import * as pc from "./handlers/pc";
 import * as phone from "./handlers/phone";
 import * as schedule from "./handlers/schedule";
+import * as smartHome from "./handlers/smarthome";
 import * as tv from "./handlers/tv";
 
 export type { DispatchDeps };
@@ -146,6 +147,8 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["generate_image", info.generateImage],
   ["time", info.time],
   ["day", info.day],
+  // The user's own Wi-Fi devices (lights, plugs, robot vacuum)
+  ["smart_home", smartHome.smartHome],
   // Location pin, HUD self-control and screen customisation
   ["set_location", iface.setLocationTool],
   ["ui", iface.ui],

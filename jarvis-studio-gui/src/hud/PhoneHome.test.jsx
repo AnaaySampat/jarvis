@@ -6,7 +6,7 @@ vi.mock("../components/Sheet", () => ({
   default: ({ open, children }) => (open ? <section>{children}</section> : null),
 }));
 import PhoneHome, { Composer } from "./PhoneHome";
-import { weatherLine } from "./homeData";
+import { greeting, weatherLine } from "./homeData";
 
 const text = (view) => JSON.stringify(view.toJSON());
 function FakeOrb({ onClick, label }) {
@@ -21,6 +21,22 @@ it("says the weather as a sentence that reads right for every kind of condition"
   expect(weatherLine({ temp: 3, condition: "—", location: "—" })).toBe("It's 3°.");
   expect(weatherLine({ temp: null })).toBe("");
   expect(weatherLine(undefined)).toBe("");
+});
+
+it("says the same weather in Italian, with the conditions translated", () => {
+  const w = (condition) =>
+    weatherLine({ temp: 24.6, condition, location: "Milano, Lombardia" }, "it");
+  expect(w("overcast")).toBe("Sono 25° e coperto a Milano.");
+  expect(w("light rain")).toBe("Sono 25° a Milano, con pioggia leggera.");
+  expect(w("thunderstorm")).toBe("Sono 25° a Milano, con temporale.");
+  expect(weatherLine({ temp: 3, condition: "—", location: "—" }, "it")).toBe("Sono 3°.");
+});
+
+it("greets in the language asked for, and in English by default", () => {
+  expect(greeting(9, "it")).toBe("Buongiorno");
+  expect(greeting(14, "it")).toBe("Buon pomeriggio");
+  expect(greeting(21, "it")).toBe("Buonasera");
+  expect(greeting(9)).toBe("Good morning");
 });
 
 // Focusing the box means a request is coming: the brain opens the model's connection then.
@@ -67,6 +83,30 @@ it("talks with the orb, sends what's typed, and stops while busy", async () => {
   await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
   expect(fns.onSend).toHaveBeenCalledWith("hi");
   await act(async () => view.unmount());
+});
+
+it("opens in Italian once Italian is the chosen language", async () => {
+  const store = new Map([["jarvis.android.language.v1", "it"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
+  });
+  let view;
+  try {
+    await act(async () => {
+      view = create(<PhoneHome status="idle" messages={[]} onAsk={vi.fn()} runAction={vi.fn()} />);
+    });
+    const said = text(view);
+    expect(said).toMatch(/Buongiorno|Buon pomeriggio|Buonasera/);
+    // The default appellativo is Italian too, and the suggestions are the Italian ones.
+    expect(said).toContain("signore");
+    expect(said).toContain("Cosa posso fare per te?");
+    expect(said).toContain("Accendi la torcia");
+  } finally {
+    await act(async () => view?.unmount());
+    vi.unstubAllGlobals();
+  }
 });
 
 it("opens on the greeting, then shows what was asked here and the answers", async () => {

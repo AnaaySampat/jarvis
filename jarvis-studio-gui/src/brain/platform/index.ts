@@ -34,7 +34,8 @@ export const artifactAction = (action: "open" | "share" | "print", name: string,
   phoneInvoke("artifact_action", { action, name, content });
 
 export interface TextToSpeech {
-  speak(text: string): Promise<void>;
+  /** `language` is a BCP-47 tag ("it-IT"); omitted, the phone's language setting decides. */
+  speak(text: string, language?: string): Promise<void>;
   stop(): Promise<void>;
 }
 

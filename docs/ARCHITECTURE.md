@@ -250,7 +250,7 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
 ## 3. Tools: one advertisement point, one execution point
 
 - **A tool is defined once**, in `tools/definitions/` (one file per area: workflow, phone,
-  info, brain, remote). Its `ToolDef` holds what the model is told (name, description,
+  smart home, info, brain, remote). Its `ToolDef` holds what the model is told (name, description,
   parameters), `lower` (the call → the one action-spec the dispatcher runs, with the
   defaults for missing arguments), its `group` (§3, What a turn advertises), `native` (needs
   the Android app: a browser preview marks it unavailable) and `offered` (when it's on
@@ -271,6 +271,16 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   a retry would act on (`operations.rs`), which reads overlap (`orchestration.rs`), and the
   one spec → tool table (`activity.rs` `NAMES`) that both the chat's activity rows and the
   availability gate read.
+
+**Smart-home control** (`smartHome/`) is the one network path that is not the internet:
+`smart_home` resolves a saved device (`store.ts`, the single validation point), lowers it
+to a protocol request (`adapters.ts`: Shelly, Tasmota, ESPHome, Hue, Home Assistant), sends
+it through `resilientFetch` (so the phone's WebView has no CORS problem) and reads the
+state back. `verification` is attached only when that read-back matches the command, so an
+unconfirmed switch is reported as sent, never as done. A public IP literal is refused, so a
+saved device can only be on the user's own LAN. The saved names are also appended to the
+system prompt (`smartHomePromptSection`): a device name the model invents is a device that
+does not exist. Discovery (`discovery.ts`) only reads each address's home page.
 
 **Never add a second execution path.** Native function calling is the only way in: this
 fork has no text `[ACTION]` parser, and comments that mention one are stale.
@@ -888,6 +898,18 @@ talking as a remote-controlled device.
 `webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
 returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
 short and leave the turn "speaking" until the length ceiling.
+
+The language setting (`brain/mobile/language.ts`, Settings ▸ Interface ▸ Language) reaches
+all three layers. `speak(text, language)` sends the BCP-47 tag with the native `speak`
+command; `SpeakRequest.language` carries it to `PhonePlugin.kt`, which re-configures the
+shared `TextToSpeech` engine for Italian (`it-IT`, falling back to the default JARVIS voice
+when the phone has no Italian data) before speaking. The browser path sets
+`SpeechSynthesisUtterance.lang` and prefers a matching installed voice. `transcribe` passes
+the same tag to Groq (`language=it`) and Chirp (`languageCodes: ["it-IT"]`), with an Italian
+Whisper hint and the matching prompt-echo screen. The wake check deliberately stays English:
+"Hey Jarvis" is an English on-device model and its short recording must not be bent toward
+another language. The prompt names the answer language (`languageSection` in
+`systemPrompt.ts`), and the phone home's own words live in `brain/mobile/phoneCopy.ts`.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
 (`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:

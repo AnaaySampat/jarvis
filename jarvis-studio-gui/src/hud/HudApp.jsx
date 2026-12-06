@@ -42,6 +42,7 @@ import {
 import { agentById } from "../brain/agents";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { DEFAULT_LOOK, panelShown } from "../brain/mobile/screenConfig";
+import { loadIdentity } from "../brain/mobile/identity";
 import AppControlGuide from "../components/AppControlGuide";
 
 const STATUS_TEXT = {
@@ -89,7 +90,7 @@ function HeroClock() {
 }
 
 /* The ask box: a message goes straight to JARVIS and the reply appears above it. */
-function AskBar({ onSend, onWarm, onListen, status, placeholder }) {
+function AskBar({ onSend, onWarm, onListen, status, placeholder, name = "JARVIS" }) {
   const [text, setText] = useState("");
   const submit = (e) => {
     e.preventDefault();
@@ -105,7 +106,7 @@ function AskBar({ onSend, onWarm, onListen, status, placeholder }) {
         onChange={(e) => setText(e.target.value)}
         onFocus={onWarm}
         placeholder={placeholder}
-        aria-label="Ask JARVIS"
+        aria-label={`Ask ${name}`}
         enterKeyHint="send"
       />
       <button
@@ -229,6 +230,9 @@ export function JarvisHUD({
 
   // Screen config: the look, then the layout (visibility + order + density).
   const sc = screen || {};
+  // What the user calls their assistant (Settings ▸ Interface); the wake word stays
+  // "Hey Jarvis" because it is the on-device model's, not a label.
+  const { assistantName } = loadIdentity();
   const vis = sc.panels || {};
   const order = sc.order || {
     left: ["system", "power", "agenda"],
@@ -368,7 +372,7 @@ export function JarvisHUD({
         )}
         <div className="home-brand">
           <span className="home-logo" aria-hidden />
-          <span className="home-name">JARVIS</span>
+          <span className="home-name">{assistantName}</span>
           {!IS_MOBILE && (
             <button
               type="button"
@@ -488,7 +492,8 @@ export function JarvisHUD({
                 onWarm={onWarm}
                 onListen={onListen}
                 status={status}
-                placeholder={agentPlaceholder || "Ask JARVIS anything…"}
+                placeholder={agentPlaceholder || `Ask ${assistantName} anything…`}
+                name={assistantName}
               />
               {!messages.some((m) => m.role === "user") && (
                 <div className="hero-starters">

@@ -84,6 +84,18 @@ Got stuff you ask for all the time? Make it a named routine like **"movie night"
 
 Settings, memory and recent chats are all searchable, so nothing's hard to find.
 
+### Your name, your wallpaper
+
+**☰ ▸ Settings ▸ Interface** sets what your assistant is called and how it speaks to you ("sir", or your own name). The same page opens **Customize**, where the home screen gets one of five backgrounds or your own picture, plus your colours and layout. The wake word stays **“Hey Jarvis”** — it belongs to the on-device speech model, not to the label.
+
+### In Italian, too
+
+**Settings ▸ Interface ▸ Language** offers **Automatic** (follows the phone), **English** and **Italiano**. Picking Italian changes all of it together: JARVIS answers in Italian, the speech recogniser is told to listen for Italian, and the phone speaks with an Italian TTS voice instead of the British JARVIS one — the home screen's greeting, suggestions and composer are in Italian as well. The wake word stays **“Hey Jarvis”**, since it is an English on-device model; say it and then ask in Italian. The deeper Settings pages are still English.
+
+### The lights and the robot vacuum, over your own Wi-Fi
+
+Add a device under **Settings ▸ Devices ▸ Smart home** — or scan your Wi-Fi and pick what answered — then just say **"turn on the kitchen lamp"**, **"spegni la luce del soggiorno"** or **"start the vacuum"**. JARVIS talks to it on the local network and reads its state back, so "it's on" means the device said so. It speaks Shelly, Tasmota, ESPHome, Philips Hue and Home Assistant. Robot vacuums go through Home Assistant, because Roborock, Dreame and iRobot keep their local protocols encrypted or tied to their cloud.
+
 ### Pick your AI (with backups if one flakes out)
 
 Use **Gemini, Groq or Vertex AI**, and toss in optional OpenRouter, NVIDIA and Mistral keys if you want. Pick a provider and model yourself, or let **Auto** route requests across whatever models your keys can reach. Smart routing looks at how hard the task is and how the models rank, and if a model is overloaded or out of quota, the next one starts straight away.

@@ -165,6 +165,9 @@ internal class CloseAppArgs {
 @InvokeArg
 internal class SpeakArgs {
     var text: String = ""
+
+    // BCP-47 tag from Settings ("it-IT"); null keeps the default JARVIS voice.
+    var language: String? = null
 }
 
 @InvokeArg
@@ -583,6 +586,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeak: String? = null
+    // Which voice the engine is configured for, so a repeated reply doesn't re-set it.
+    private var ttsLocale: String? = null
 
     // True while an utterance is actually sounding. The engine has no
     // language-agnostic "duration" API, so JS previously held its "speaking" HUD
@@ -635,9 +640,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         })
     }
 
-    /** Calmer, lower-pitched British male voice — closer to desktop JARVIS. */
-    private fun configureTtsVoice() {
+    /** The Italian voice when Italian is selected, else the calmer British JARVIS one. */
+    private fun configureTtsVoice(language: String? = ttsLocale) {
         val engine = tts ?: return
+        if (language?.lowercase()?.startsWith("it") == true && configureItalianVoice(engine)) return
         try {
             engine.language = Locale.UK
             engine.setSpeechRate(0.92f)
@@ -665,6 +671,38 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * An Italian voice for Italian replies. Without it the British JARVIS voice reads
+     * Italian words with English phonetics. Returns false when this phone has no Italian
+     * TTS data, so the caller falls back to the default voice instead of going silent.
+     */
+    private fun configureItalianVoice(engine: TextToSpeech): Boolean {
+        return try {
+            val status = engine.setLanguage(Locale.ITALY)
+            if (status == TextToSpeech.LANG_MISSING_DATA || status == TextToSpeech.LANG_NOT_SUPPORTED) {
+                false
+            } else {
+                engine.setSpeechRate(1.0f)
+                engine.setPitch(1.0f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    val italian = engine.voices?.filter { v ->
+                        v.locale?.language?.startsWith("it") == true
+                    }
+                    val picked = italian?.firstOrNull { v ->
+                        val n = v.name.lowercase()
+                        n.contains("network") || n.contains("neural") || n.contains("enhanced")
+                    } ?: italian?.firstOrNull { v ->
+                        (v.locale?.country ?: "").equals("IT", ignoreCase = true)
+                    } ?: italian?.firstOrNull()
+                    if (picked != null) engine.voice = picked
+                }
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun speakNow(text: String) {
         // QUEUE_FLUSH so a fresh reply (or a rapid double-greeting) replaces the last.
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
@@ -677,6 +715,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         if (text.isEmpty()) {
             invoke.resolve(result(true, "nothing to say"))
             return
+        }
+        // The setting travels with every utterance: the engine is shared, and a reply in
+        // another language must not inherit the previous voice.
+        val requested = args.language?.trim().orEmpty()
+        if (requested.isNotEmpty() && requested != ttsLocale) {
+            ttsLocale = requested
+            if (ttsReady) configureTtsVoice(requested)
         }
         ensureTts()
         if (ttsReady) speakNow(text) else pendingSpeak = text

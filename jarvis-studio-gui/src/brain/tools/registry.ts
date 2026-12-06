@@ -36,6 +36,7 @@ import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/
 import { INFO_TOOLS } from "./definitions/info";
 import { BRAIN_TOOLS } from "./definitions/brain";
 import { PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
+import { SMART_HOME_TOOLS } from "./definitions/smarthome";
 
 export { DEVICE_ACTIONS, TV_ACTIONS };
 export type { ToolDef };
@@ -44,6 +45,7 @@ export type { ToolDef };
 export const TOOLS: readonly ToolDef[] = [
   ...WORKFLOW_TOOLS,
   ...PHONE_TOOLS,
+  ...SMART_HOME_TOOLS,
   ...INFO_TOOLS,
   ...BRAIN_TOOLS,
   ...PHONE_CONTROL_TOOLS,
@@ -271,6 +273,14 @@ export const TOOL_GROUPS = {
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
+  },
+  // The devices on the user's own Wi-Fi (smart_home). Italian words are here because the
+  // user's own request is Italian ("accendi la lampada", "aspirapolvere") and the group
+  // has to preload from their words, not the model's.
+  home: {
+    blurb:
+      "the lights, plugs and robot vacuum on this Wi-Fi: turn them on or off, check them, send the vacuum home",
+    cue: /\b(lights?|lamps?|bulbs?|luci|lampad[ae]|plugs?|sockets?|prese?|switch(?:es)?|interruttor[ei]|vacuums?|robots?|aspirapolvere|roomba|roborock|dreame|hue|shelly|tasmota|esphome|home assistant|accendi|accendere|spegni|spegnere|smart home)\b/i,
   },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",

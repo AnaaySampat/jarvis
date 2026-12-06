@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildSystemPrompt } from "./systemPrompt";
 import type { BrainConfig } from "../config";
 
@@ -16,6 +16,21 @@ describe("buildSystemPrompt", () => {
     );
     // The day is part of the shared prefix, before the facts.
     expect(none).toMatch(/TODAY\n[^\n]+\.$/);
+  });
+
+  it("tells the model to answer in the language chosen, not the language of the request", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => (key === "jarvis.android.language.v1" ? "it" : null),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    try {
+      const italian = buildSystemPrompt(cfg, [], false, false, true);
+      expect(italian).toContain("Write and speak in Italian");
+      expect(italian).toContain("Keep exactly as they are: tool names and arguments");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("states what is paired before anything that changes per request", () => {

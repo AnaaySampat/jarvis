@@ -17,6 +17,7 @@ import {
   transcribe,
 } from "../../brain/platform/stt";
 import { syncWakeWord } from "../../brain/platform/wakeword";
+import { speechLocale } from "../../brain/mobile/language";
 import { saveStored } from "./storage";
 
 // Longest a single push-to-talk recording may run before it sends itself. Without
@@ -214,6 +215,8 @@ export function useVoice({
           text = await transcribe(blob, {
             groqKey: stored.groqKey,
             vertexSaJson: stored.vertexSaJson,
+            // The request is in the user's language; only the wake check above stays English.
+            language: speechLocale(),
           });
         } catch (e) {
           pushWarning("Transcription failed: " + (e?.message || e));
