@@ -1106,6 +1106,7 @@ export default function App() {
             memory={memory}
             onRemember={rememberFact}
             onForget={forgetMemory}
+            onMemoryChanged={listMemory}
             onSend={sendMessage}
             onWarm={warmUp}
             onStop={() => {

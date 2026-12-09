@@ -47,7 +47,13 @@ export function useMemorySync({
         name: p.name,
         triggers: p.triggers,
         status: p.status,
-        steps: p.steps,
+        // A recorded workflow keeps no prose; say how far along it is instead.
+        steps:
+          p.steps ||
+          (p.procedure.length ? `${p.procedure.length} steps in ${p.app?.packageName}` : ""),
+        parameters: p.parameters,
+        verified: p.successHistory.length,
+        runnable: Boolean(p.app && p.procedure.length),
         ts: p.savedAt,
       })),
       conversations: recents.map((r) => ({

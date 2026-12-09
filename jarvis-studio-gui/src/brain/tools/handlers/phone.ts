@@ -12,9 +12,35 @@ import type { NativeRoute } from "../../operator/controller";
 import { providerFor } from "../../providers";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
+import { replayWorkflow } from "../../memory/demonstration";
 
 export const phoneTask: Handler = (spec, deps) =>
   runPhone(deps, String(spec.goal ?? ""), spec.stayInApp === true);
+
+/** A workflow the user taught by demonstration, promoted after three verified replays
+ *  (memory/demonstration.ts). Success here means every recorded postcondition held. */
+export const runWorkflow: Handler = async (spec, deps) => {
+  let params: Record<string, string>;
+  try {
+    const parsed: unknown = JSON.parse(String(spec.parameters ?? "{}") || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      throw new Error("not an object");
+    params = Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
+  } catch {
+    return { ok: false, summary: "The parameters must be a JSON object of name → value." };
+  }
+  const out = await replayWorkflow(String(spec.workflow_id ?? ""), params, {
+    mode: "promoted",
+    shouldStop: () => deps.signal?.aborted === true,
+  });
+  return {
+    ok: out.ok,
+    summary: out.summary,
+    ...(out.ok
+      ? { verification: { status: "verified" as const, method: "workflow_postconditions" } }
+      : {}),
+  };
+};
 
 export const openA11ySettings: Handler = (_spec, deps) => deps.platform.openAccessibilitySettings();
 

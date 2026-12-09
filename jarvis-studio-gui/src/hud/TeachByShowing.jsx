@@ -1,0 +1,242 @@
+/* TeachByShowing.jsx — the Playbooks tab's phone-only controls for learning a task by
+   demonstration (brain/memory/demonstration.ts): record it once, review and save it,
+   then test-run it until three verified runs promote it. Recording starts only here,
+   from the user's tap: no voice command, model tool or remote request can start one. */
+
+import { useEffect, useState } from "react";
+import {
+  cancelRecording,
+  compileDemonstration,
+  listRecordableApps,
+  recordingStatus,
+  replayWorkflow,
+  saveDemonstration,
+  startRecording,
+  takeRecording,
+} from "../brain/memory/demonstration";
+
+const splitTriggers = (text) =>
+  text
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+export function RecordDemonstration({ onSaved }) {
+  // idle → picking → recording → review
+  const [phase, setPhase] = useState("idle");
+  const [apps, setApps] = useState([]);
+  const [pkg, setPkg] = useState("");
+  const [recording, setRecording] = useState(null);
+  const [name, setName] = useState("");
+  const [triggers, setTriggers] = useState("");
+  const [note, setNote] = useState("");
+
+  // The WebView is paused while the user works in the other app; polling picks up
+  // again when Finish brings JARVIS back.
+  useEffect(() => {
+    if (phase !== "recording") return undefined;
+    let alive = true;
+    const tick = async () => {
+      const status = await recordingStatus();
+      if (!alive || !status) return;
+      if (status.finished) {
+        const rec = await takeRecording();
+        if (!alive) return;
+        if (!rec) {
+          setNote("The recording was lost; try again.");
+          setPhase("idle");
+          return;
+        }
+        setRecording(rec);
+        setName(rec.appLabel);
+        setPhase("review");
+      } else if (!status.recording) {
+        setNote("Recording stopped.");
+        setPhase("idle");
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [phase]);
+
+  const pickApp = async () => {
+    setNote("");
+    setPhase("picking");
+    const list = await listRecordableApps();
+    setApps(list);
+    setPkg(list[0]?.packageName ?? "");
+  };
+  const start = async () => {
+    const out = await startRecording(pkg);
+    if (out.ok) setPhase("recording");
+    else setNote(out.summary || "Recording couldn't start.");
+  };
+  const cancel = async () => {
+    await cancelRecording();
+    setPhase("idle");
+  };
+  const save = () => {
+    const out = saveDemonstration(recording, name.trim(), splitTriggers(triggers));
+    if (!out.ok) return setNote(out.summary);
+    setNote(`Saved “${name.trim()}”. Test-run it three times to let it run on its own.`);
+    setRecording(null);
+    setTriggers("");
+    setPhase("idle");
+    onSaved?.();
+  };
+
+  const compiled =
+    phase === "review" && recording
+      ? compileDemonstration(recording, name.trim() || "Untitled", splitTriggers(triggers))
+      : null;
+
+  return (
+    <div className="memx-teach">
+      {phase === "idle" && (
+        <button type="button" className="memx-open" onClick={pickApp}>
+          Record a demonstration
+        </button>
+      )}
+      {phase === "picking" && (
+        <div className="memx-add">
+          <select value={pkg} onChange={(e) => setPkg(e.target.value)} aria-label="App to record">
+            {apps.map((a) => (
+              <option key={a.packageName} value={a.packageName}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+          <button type="button" disabled={!pkg} onClick={start}>
+            Start
+          </button>
+          <button type="button" className="memx-open" onClick={() => setPhase("idle")}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {phase === "recording" && (
+        <div className="memx-row">
+          <span className="memx-text">
+            Recording. Do the task in the app, then tap Finish on the red pill. Typed text and
+            password fields are never kept.
+          </span>
+          <button type="button" className="memx-open" onClick={cancel}>
+            Discard
+          </button>
+        </div>
+      )}
+      {phase === "review" && compiled && (
+        <div className="memx-card">
+          <ol className="memx-steps">
+            {compiled.steps.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ol>
+          {compiled.problems.length > 0 && (
+            <ul className="memx-steps memx-problems">
+              {compiled.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+          <div className="memx-add">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-label="Name"
+              placeholder="Name, e.g. label tomorrow's alarm"
+              maxLength={80}
+            />
+          </div>
+          <div className="memx-add">
+            <input
+              value={triggers}
+              onChange={(e) => setTriggers(e.target.value)}
+              aria-label="Trigger phrases"
+              placeholder="When you say… (comma-separated, optional)"
+              maxLength={200}
+            />
+            <button type="button" disabled={!compiled.ok || !name.trim()} onClick={save}>
+              Save
+            </button>
+            <button type="button" className="memx-open" onClick={() => setPhase("idle")}>
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+      {note && <p className="memx-steps">{note}</p>}
+    </div>
+  );
+}
+
+/** A candidate's (or verified workflow's) test run, with values for its parameters. */
+export function TestRun({ playbook, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState({});
+  const [running, setRunning] = useState(false);
+  const [lines, setLines] = useState([]);
+  const [note, setNote] = useState("");
+  const params = playbook.parameters || [];
+  const ready = params.every((p) => !p.required || (values[p.name] || "").trim());
+
+  const run = async () => {
+    setRunning(true);
+    setLines([]);
+    setNote("");
+    const out = await replayWorkflow(playbook.id, values, {
+      mode: "trial",
+      onStep: (line, ok) => setLines((l) => [...l, `${ok ? "✓" : "✗"} ${line}`]),
+    });
+    setRunning(false);
+    setNote(out.summary);
+    onDone?.();
+  };
+
+  if (!open) {
+    return (
+      <button type="button" className="memx-open" onClick={() => setOpen(true)}>
+        {playbook.status === "promoted" ? "Run" : `Test run (${playbook.verified}/3)`}
+      </button>
+    );
+  }
+  return (
+    <div className="memx-card">
+      {params.map((p) => (
+        <div className="memx-add" key={p.name}>
+          <input
+            value={values[p.name] || ""}
+            onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+            aria-label={p.name}
+            placeholder={p.name.replace(/_/g, " ")}
+            maxLength={200}
+          />
+        </div>
+      ))}
+      <div className="memx-add">
+        <button type="button" disabled={running || !ready} onClick={run}>
+          {running ? "Running…" : "Run"}
+        </button>
+        <button
+          type="button"
+          className="memx-open"
+          disabled={running}
+          onClick={() => setOpen(false)}
+        >
+          Close
+        </button>
+      </div>
+      {lines.length > 0 && (
+        <ol className="memx-steps">
+          {lines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ol>
+      )}
+      {note && <p className="memx-steps">{note}</p>}
+    </div>
+  );
+}
