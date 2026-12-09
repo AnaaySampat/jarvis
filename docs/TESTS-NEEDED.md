@@ -3,6 +3,22 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Teach by showing (added 2026-12-09)
+
+Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use Clock (privacy choice: Settings/Clock only).
+
+- [ ] **Record.** Memory ▸ Playbooks ▸ Record a demonstration ▸ Clock ▸ Start: Clock opens fresh with a red
+  "Recording · Finish" pill. Add an alarm, type a label, tap Finish: JARVIS comes back with the steps listed, the
+  typed label shown as a parameter, no problems. Save.
+- [ ] **Refusals.** Record a tap on a plain-text control (no id/description), and a password field anywhere: the
+  review names each problem and Save stays off.
+- [ ] **Test runs.** Test run (0/3) with a label: Clock opens, the steps run under the STOP overlay, JARVIS returns
+  with ✓ per step and "1/3". After the third, the badge reads Verified. Check Clock's alarm list each time.
+- [ ] **STOP mid-replay.** Tap STOP during a test run: it stops, the reply says "Stopped.", the count doesn't move.
+- [ ] **Drift.** Change Clock's screen (e.g. different tab open) so a recorded control is missing: the run fails
+  honestly and the workflow shows Disabled.
+- [ ] **Model.** After promotion, say the trigger phrase: the chat row reads "Run a learned task", never phone_task.
+
 ## One definition per tool (added 2026-12-04)
 
 Build: a release APK of the commit that moved each tool into one definition (`tools/definitions/`). Nothing should

@@ -184,6 +184,21 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 
 ## Newer surfaces
 
+### Teach by showing (recording a demonstration)
+
+- While a recording runs, `DemoRecorder.kt` reads accessibility events from the one app the
+  user picked: each touched control's resource id and content description, and the ids and
+  descriptions on the screen after it. Typed text is never read; password fields are
+  refused, not recorded. Descriptions can still hold personal words (a contact's name on a
+  button); they stay on the phone in the procedural store, which is not synced to the PC.
+- A recording starts only from the Memory view's button: no tool, voice command, PC
+  request or WhatsApp command reaches `demonstration start`. The bridge itself trusts the
+  WebView (N4), as every command does.
+- A replay acts like the operator (same accessibility service) but with no model: fixed
+  selectors, one app, its own STOP overlay. Workflows with consequential words (send,
+  delete, pay, install, login…) are refused at compile time; the model can run only a
+  promoted one, by id, with parameters that fill typed fields.
+
 ### TV control (network ADB)
 
 - Enabling USB debugging makes the TV listen on port 5555. A key the TV has accepted gets a

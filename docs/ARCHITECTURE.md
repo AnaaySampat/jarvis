@@ -851,6 +851,7 @@ working on your last request — STOP cancels it." Nothing is queued. Sensitivit
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
+| `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
 | `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
 `build.rs` `COMMANDS` is the full command list. Besides what the table covers it includes
@@ -1023,8 +1024,20 @@ Check which one a feature reads.
    cached per stored string.
 3. **`memory/proceduralLearning.ts`** (fronted by `playbooks.ts`): verified procedures.
    Typed prose is reference only; a workflow becomes executable only through the typed
-   candidate API after **three independent deterministic success receipts**. Not exposed
-   as model tools.
+   candidate API after **three independent deterministic success receipts**. Its one
+   producer is **teach by showing** (`memory/demonstration.ts`): Memory ▸ Playbooks ▸ Record
+   (phone only, and the only way a recording starts) has `DemoRecorder.kt` note each tap,
+   long press, text entry and scroll in one app as stable anchors (resource id, content
+   description; never typed text, never a password field). The core's
+   `memory.compile_demonstration` turns that into a candidate: typed text becomes a
+   parameter, each step's postconditions are what appeared on the next screen, and a
+   recording it can't make deterministic (a control without an id or description, several
+   look-alikes, another app, a consequential word) is refused with the reasons.
+   `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model: each
+   selector must match exactly one node, every postcondition is polled, and only then is a
+   receipt issued, which the store re-validates in the core. Test runs from the Memory view
+   count toward promotion; drift or a failed postcondition disables the workflow. A promoted
+   workflow is offered to the model as `run_workflow` (offered only while one exists).
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
