@@ -82,6 +82,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
+- `allow-demonstration`
+- `allow-workflow-run`
 
 ## Permission Table
 
@@ -426,6 +428,32 @@ Enables the config_secret_set command without any pre-configured scope.
 <td>
 
 Denies the config_secret_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-demonstration`
+
+</td>
+<td>
+
+Enables the demonstration command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-demonstration`
+
+</td>
+<td>
+
+Denies the demonstration command without any pre-configured scope.
 
 </td>
 </tr>
@@ -2116,6 +2144,32 @@ Enables the wol_send command without any pre-configured scope.
 <td>
 
 Denies the wol_send command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-workflow-run`
+
+</td>
+<td>
+
+Enables the workflow_run command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-workflow-run`
+
+</td>
+<td>
+
+Denies the workflow_run command without any pre-configured scope.
 
 </td>
 </tr>

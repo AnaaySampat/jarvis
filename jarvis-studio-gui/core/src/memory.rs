@@ -8,12 +8,15 @@
 //!   facts (`memory/digest.ts`),
 //! * [`procedural`] — the fail-closed validation of verified procedural workflows
 //!   (`memory/proceduralValidation.ts`),
+//! * [`demonstration`] — turning a recorded demonstration into a workflow candidate
+//!   (`memory/demonstration.ts`),
 //!
 //! plus [`skills`], the user-imported skill files (`skillStore.ts`). Semantic
 //! (embedding) recall, `memory/vectorStore.ts`, deliberately stays in TypeScript:
 //! cosine similarity over 768-float vectors would mean shipping megabytes of JSON
 //! across the bridge per search.
 
+pub mod demonstration;
 pub mod digest;
 pub mod keyword;
 pub mod procedural;
@@ -91,6 +94,14 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "qualifying_successes" => run(args, |(workflow, patterns): (Value, Vec<bool>)| {
             procedural::qualifying_successes(&workflow, &patterns)
         }),
+
+        // Recorded demonstrations (demonstration.ts)
+        "compile_demonstration" => run(
+            args,
+            |(recording, name, triggers): (demonstration::Recording, String, Vec<String>)| {
+                demonstration::compile_demonstration(&recording, &name, &triggers)
+            },
+        ),
 
         // User skills (skillStore.ts)
         "parse_skill_file" => run(args, |(file_name, raw): (String, String)| {

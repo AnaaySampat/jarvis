@@ -1,0 +1,303 @@
+package com.jarvis.phone
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Records the user doing a task once, so it can become a typed workflow
+ * (`core/src/memory/demonstration.rs` compiles the recording; WorkflowRunner replays it).
+ *
+ * WHAT IT KEEPS. Only stable anchors: the resource id and content description of each
+ * control the user acted on, and of the controls on screen at that moment (for
+ * postconditions). Never visible text, never what was typed, never coordinates, and
+ * nothing at all from password fields beyond the fact that one was used (so the compile
+ * step can refuse it). The recording lives in memory until JS takes it; nothing is
+ * written to disk here.
+ *
+ * WHO CAN START IT. Only the `demonstration start` command, which the Memory view's
+ * Record button calls. It is not a model tool, and no remote path (PC link, WhatsApp,
+ * wake word) reaches it. A red "Recording · Finish" pill stays on screen the whole time,
+ * and recording ends by itself after [MAX_MS] or [MAX_EVENTS].
+ *
+ * Events arrive on the main thread from JarvisAccessibilityService.onAccessibilityEvent.
+ */
+internal object DemoRecorder {
+    private const val TAG = "JarvisDemo"
+    private const val MAX_EVENTS = 40
+    private const val MAX_MS = 5 * 60_000L
+    private const val MAX_ANCHORS = 120
+    /** A list that moves right after a tap was moved by the app, not by a finger. */
+    private const val SCROLL_AFTER_ACTION_MS = 800L
+
+    @Volatile var active = false
+        private set
+    private var pkg = ""
+    private var label = ""
+    private var versionCode = 0L
+    private var startedAt = 0L
+    private var lastActionAt = 0L
+    private var truncated = false
+    private val events = ArrayList<JSONObject>()
+    private var finished: JSONObject? = null
+    private var pill: TextView? = null
+    private var imePackages: Set<String> = emptySet()
+    private val main = Handler(Looper.getMainLooper())
+    private val timeLimit = Runnable { if (active) { truncated = true; finish() } }
+
+    /** Starts recording [packageName], opened fresh. Returns null, or why it can't start. */
+    fun start(context: Context, packageName: String): String? {
+        val service = JarvisAccessibilityService.instance
+            ?: return "The JARVIS accessibility service isn't enabled."
+        if (active) return "Already recording."
+        if (NativeOperator.isRunning() || WorkflowRunner.isRunning()) return "A phone task is running; wait for it to finish."
+        if (packageName == context.packageName) return "Pick another app; JARVIS can't record itself."
+        val pm = context.packageManager
+        val info = try {
+            pm.getPackageInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return "That app isn't installed."
+        }
+        pkg = packageName
+        label = info.applicationInfo?.loadLabel(pm)?.toString().orEmpty()
+        versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        imePackages = try {
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .enabledInputMethodList.map { it.packageName }.toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+        events.clear()
+        finished = null
+        truncated = false
+        startedAt = SystemClock.elapsedRealtime()
+        lastActionAt = 0L
+        active = true
+        main.post {
+            // Fresh, like the replay will: the demonstration starts where a replay starts.
+            if (!launchApp(context, packageName, fresh = true)) {
+                active = false
+                Log.w(TAG, "couldn't open $packageName")
+                return@post
+            }
+            showPill(service)
+            main.postDelayed(timeLimit, MAX_MS)
+        }
+        Log.i(TAG, "recording $packageName")
+        return null
+    }
+
+    /** Ends the recording and keeps it for JS ([take]); brings JARVIS back. */
+    fun finish() {
+        if (!active) return
+        active = false
+        main.removeCallbacks(timeLimit)
+        val service = JarvisAccessibilityService.instance
+        val end = service?.let { anchors(it) } ?: JSONArray()
+        finished = JSONObject()
+            .put("package", pkg)
+            .put("appLabel", label)
+            .put("versionCode", versionCode)
+            .put("events", JSONArray(events))
+            .put("end", end)
+            .put("truncated", truncated)
+        events.clear()
+        hidePill()
+        Log.i(TAG, "recording finished: ${finished?.optJSONArray("events")?.length()} events")
+        service?.let { s ->
+            s.packageManager.getLaunchIntentForPackage(s.packageName)?.let { intent ->
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                try { s.startActivity(intent) } catch (e: RuntimeException) { Log.w(TAG, "couldn't return: ${e.message}") }
+            }
+        }
+    }
+
+    fun cancel() {
+        active = false
+        main.removeCallbacks(timeLimit)
+        events.clear()
+        finished = null
+        main.post { hidePill() }
+    }
+
+    fun status(): JSONObject = JSONObject()
+        .put("ok", true)
+        .put("recording", active)
+        .put("package", pkg)
+        .put("appLabel", label)
+        .put("steps", events.size)
+        .put("finished", finished != null)
+
+    /** Hands the finished recording to JS once, then forgets it. */
+    fun take(): JSONObject {
+        val out = finished ?: return JSONObject().put("ok", false).put("summary", "No finished recording.")
+        finished = null
+        return JSONObject().put("ok", true).put("recording", out)
+    }
+
+    fun onEvent(service: JarvisAccessibilityService, event: AccessibilityEvent) {
+        if (!active) return
+        val eventPkg = event.packageName?.toString().orEmpty()
+        if (eventPkg.isEmpty() || eventPkg == service.packageName || eventPkg in imePackages || eventPkg == "com.android.systemui") return
+        val kind = when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> "tap"
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> "long_press"
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> "set_text"
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> "scroll"
+            else -> return
+        }
+        val now = SystemClock.elapsedRealtime()
+        var direction = ""
+        if (kind == "scroll") {
+            if (now - lastActionAt < SCROLL_AFTER_ACTION_MS || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+            direction = when {
+                event.scrollDeltaY > 0 -> "down"
+                event.scrollDeltaY < 0 -> "up"
+                event.scrollDeltaX > 0 -> "right"
+                event.scrollDeltaX < 0 -> "left"
+                else -> return
+            }
+        }
+        val source = event.source
+        val password = source?.isPassword == true || event.isPassword
+        val target = source?.let(::anchorOf)
+        val last = events.lastOrNull()
+        // Typing sends an event per keystroke; one field is one step.
+        if (last != null && last.optString("kind") == kind && (kind == "set_text" || kind == "scroll") &&
+            last.optJSONObject("target")?.toString() == target?.toString() && last.optString("direction") == direction
+        ) return
+        if (kind != "scroll") lastActionAt = now
+        if (events.size >= MAX_EVENTS) {
+            truncated = true
+            finish()
+            return
+        }
+        val before = anchors(service)
+        if (target != null) target.put("count", countMatching(service, target))
+        events += JSONObject()
+            .put("kind", kind)
+            .put("package", eventPkg)
+            .put("target", target ?: JSONObject.NULL)
+            .put("password", password)
+            .put("direction", direction)
+            .put("before", before)
+        updatePill()
+    }
+
+    /** The node's own stable anchor, or (for an icon button whose label sits on a child
+     *  image) the first descendant's within two levels. Text is never an anchor. */
+    private fun anchorOf(node: AccessibilityNodeInfo): JSONObject? {
+        fun own(n: AccessibilityNodeInfo): JSONObject? {
+            val id = n.viewIdResourceName.orEmpty()
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            return if (id.isEmpty() && desc.isEmpty()) null
+            else JSONObject().put("resourceId", id).put("contentDescription", desc.take(128))
+        }
+        own(node)?.let { return it }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            own(child)?.let { return it }
+            for (j in 0 until child.childCount) child.getChild(j)?.let(::own)?.let { return it }
+        }
+        return null
+    }
+
+    /** Nodes in the recorded app's own windows (not the status bar, keyboard or JARVIS). */
+    private fun appNodes(service: JarvisAccessibilityService): List<JarvisAccessibilityService.NodeRef> {
+        val snap = service.snapshot()
+        val appWindows = try {
+            service.windows.filter { it.root?.packageName?.toString() == pkg }.map { it.id }.toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+        return snap.nodes.filter { it.windowId in appWindows || (appWindows.isEmpty() && snap.app == pkg) }
+    }
+
+    /** How many on-screen controls a selector with these fields would match (the replay's rule). */
+    private fun countMatching(service: JarvisAccessibilityService, anchor: JSONObject): Int {
+        val id = anchor.optString("resourceId")
+        val desc = anchor.optString("contentDescription")
+        return appNodes(service).count { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description == desc.take(128)) }
+    }
+
+    private fun anchors(service: JarvisAccessibilityService): JSONArray {
+        val nodes = appNodes(service)
+        val out = JSONArray()
+        val seen = HashSet<Pair<String, String>>()
+        for (n in nodes) {
+            if (out.length() >= MAX_ANCHORS) break
+            if (n.password) continue
+            val key = n.id to n.description.take(128)
+            if ((key.first.isEmpty() && key.second.isEmpty()) || !seen.add(key)) continue
+            val count = nodes.count {
+                (key.first.isEmpty() || it.id == key.first) && (key.second.isEmpty() || it.description.take(128) == key.second)
+            }
+            out.put(JSONObject().put("resourceId", key.first).put("contentDescription", key.second).put("count", count))
+        }
+        return out
+    }
+
+    // ── The always-visible recording pill ──
+
+    private fun showPill(service: JarvisAccessibilityService) {
+        if (pill != null) return
+        try {
+            val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), service.resources.displayMetrics).toInt() }
+            val view = TextView(service).apply {
+                text = "● Recording · Finish"
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Color.parseColor("#E5384D"))
+                }
+                elevation = dp(6).toFloat()
+                contentDescription = "Finish recording"
+                setOnClickListener { finish() }
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = dp(36)
+            }
+            (service.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(view, params)
+            pill = view
+        } catch (e: Exception) {
+            Log.w(TAG, "recording pill failed: ${e.message}")
+        }
+    }
+
+    private fun updatePill() {
+        pill?.text = "● Recording · ${events.size} step${if (events.size == 1) "" else "s"} · Finish"
+    }
+
+    private fun hidePill() {
+        val view = pill ?: return
+        pill = null
+        try {
+            (view.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(view)
+        } catch (_: Exception) {}
+    }
+}

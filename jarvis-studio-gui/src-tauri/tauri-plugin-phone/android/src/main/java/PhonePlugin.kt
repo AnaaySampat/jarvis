@@ -152,6 +152,12 @@ internal class ArtifactArgs {
 }
 
 @InvokeArg
+internal class ActionOptionsArgs {
+    var action: String = "status"
+    var options: String = "{}"
+}
+
+@InvokeArg
 internal class AppUpdateArgs {
     var action: String = "status"
     var options: String = "{}"
@@ -978,7 +984,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun hideStopOverlay(invoke: Invoke) {
         // A delayed WebView update must not remove a native run's emergency stop.
-        if (NativeOperator.isRunning()) {
+        if (NativeOperator.isRunning() || WorkflowRunner.isRunning()) {
             invoke.resolve(result(true, "overlay retained for the active phone task"))
             return
         }
@@ -1660,6 +1666,74 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    // ── Recorded demonstrations and their replays ──────────────────────────────────
+    // DemoRecorder records the user doing a task once (stable anchors only); the core's
+    // memory.compile_demonstration turns it into a typed workflow; WorkflowRunner replays
+    // it natively and reports a receipt only when every postcondition held.
+
+    @Command
+    fun demonstration(invoke: Invoke) {
+        val args = invoke.parseArgs(ActionOptionsArgs::class.java)
+        val options = try { JSONObject(args.options) } catch (_: Exception) { JSONObject() }
+        val ctx = activity.applicationContext
+        when (args.action) {
+            // LauncherApps' first scan takes seconds, so off the main thread.
+            "apps" -> autonomyScope.launch {
+                val apps = LauncherApps.all(ctx).filter { it.packageName != ctx.packageName }
+                    .distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+                invoke.resolve(JSObject().apply {
+                    put("ok", true)
+                    put("apps", JSArray().apply {
+                        apps.forEach { put(JSObject().apply { put("label", it.label); put("packageName", it.packageName) }) }
+                    })
+                })
+            }
+            "start" -> {
+                val error = DemoRecorder.start(ctx, options.optString("packageName"))
+                invoke.resolve(if (error == null) result(true, "Recording.") else result(false, error))
+            }
+            "finish" -> {
+                activity.runOnUiThread { DemoRecorder.finish() }
+                invoke.resolve(result(true, "Finishing."))
+            }
+            "cancel" -> {
+                DemoRecorder.cancel()
+                invoke.resolve(result(true, "Recording discarded."))
+            }
+            "take" -> invoke.resolve(JSObject(DemoRecorder.take().toString()))
+            else -> invoke.resolve(JSObject(DemoRecorder.status().toString()))
+        }
+    }
+
+    @Command
+    fun workflowRun(invoke: Invoke) {
+        val args = invoke.parseArgs(ActionOptionsArgs::class.java)
+        val options = try { JSONObject(args.options) } catch (_: Exception) { JSONObject() }
+        val ctx = activity.applicationContext
+        when (args.action) {
+            "env" -> invoke.resolve(JSObject(WorkflowRunner.environment(ctx, options.optString("packageName")).toString()))
+            "start" -> {
+                val runId = TaskJournalPayloadPolicy.safeId(options.optString("runId"))
+                if (runId == null) {
+                    invoke.resolve(result(false, "A run id is required."))
+                    return
+                }
+                val error = WorkflowRunner.start(
+                    ctx,
+                    options.optJSONObject("workflow")?.toString() ?: "{}",
+                    options.optJSONObject("params")?.toString() ?: "{}",
+                    runId,
+                )
+                invoke.resolve(if (error == null) result(true, "Replay started.") else result(false, error).apply { put("error", "busy_or_invalid") })
+            }
+            "cancel" -> {
+                WorkflowRunner.cancel()
+                invoke.resolve(result(true, "Stopping."))
+            }
+            else -> invoke.resolve(JSObject(WorkflowRunner.status(options.optString("runId"), options.optInt("since")).toString()))
+        }
+    }
+
     // ── Native operator ──────────────────────────────────────────────────────────
     // The whole phone_task loop runs natively (NativeOperator / OperatorCore) because
     // a hidden WebView is paused ~60s after JARVIS leaves the foreground. JS starts a
@@ -1678,6 +1752,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "The JARVIS accessibility service isn't enabled.").apply {
                 put("error", "accessibility_disabled")
             })
+            return
+        }
+        if (WorkflowRunner.isRunning() || DemoRecorder.active) {
+            invoke.resolve(result(false, "A learned task or a recording is using the screen.").apply { put("error", "operator_busy") })
             return
         }
         // Consent for an external side effect (send, share, post, call) has to be taken

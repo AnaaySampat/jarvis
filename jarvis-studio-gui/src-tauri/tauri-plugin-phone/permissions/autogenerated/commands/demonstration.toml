@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-demonstration"
+description = "Enables the demonstration command without any pre-configured scope."
+commands.allow = ["demonstration"]
+
+[[permission]]
+identifier = "deny-demonstration"
+description = "Denies the demonstration command without any pre-configured scope."
+commands.deny = ["demonstration"]

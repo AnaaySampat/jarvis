@@ -344,7 +344,8 @@ object NativeOperator {
 
     // ── Device ──
 
-    private class AccessibilityDevice(private val context: Context) : OperatorDevice {
+    /** Also drives learned-workflow replays (WorkflowRunner.kt). */
+    internal class AccessibilityDevice(private val context: Context) : OperatorDevice {
         private fun svc() = JarvisAccessibilityService.instance
 
         /** The whole display (status and nav bars included) — the area a screenshot covers. */
