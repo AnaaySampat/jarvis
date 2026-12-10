@@ -9,6 +9,7 @@ import { readJson, writeJson } from "../../brain/memory/store";
 import { applyRemote, localChanges } from "../../brain/memory/sync";
 import { digestDue, runDigest } from "../../brain/memory/digest";
 import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
+import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
 import { directStep } from "../../brain/directCommands";
 import { syncRoutineAlarms } from "../../brain/schedule/routines";
@@ -52,7 +53,8 @@ export function useMemorySync({
           p.steps ||
           (p.procedure.length ? `${p.procedure.length} steps in ${p.app?.packageName}` : ""),
         parameters: p.parameters,
-        verified: p.successHistory.length,
+        // What promotion counts: this revision, this app version range.
+        verified: p.app ? qualifyingSuccesses(p).length : 0,
         runnable: Boolean(p.app && p.procedure.length),
         ts: p.savedAt,
       })),

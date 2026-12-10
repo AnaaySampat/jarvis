@@ -15,6 +15,7 @@ import {
   type Recording,
 } from "./demonstration";
 import { listPlaybooks, playbooksPromptHint } from "./proceduralLearning";
+import { qualifyingSuccesses } from "./proceduralValidation";
 
 const PKG = "com.google.android.deskclock";
 const id = (name: string) => `${PKG}:id/${name}`;
@@ -171,6 +172,29 @@ describe("teaching by demonstration", () => {
     expect(out.ok).toBe(false);
     expect(out.summary).toContain("record it again");
     expect(listPlaybooks().find((p) => p.workflowId === wf.workflowId)?.status).toBe("disabled");
+  });
+
+  it("recording a disabled workflow again starts it over as a fresh candidate", async () => {
+    const wf = save();
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    }));
+    await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    scriptNative(() => ({ ok: false, kind: "drift", driftReason: "ui_drift", summary: "changed" }));
+    await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(listPlaybooks().find((p) => p.workflowId === wf.workflowId)?.status).toBe("disabled");
+
+    const again = saveDemonstration(recording(), wf.name, []);
+    expect(again.ok).toBe(true);
+    const same = listPlaybooks().filter((p) => p.name === wf.name);
+    expect(same).toHaveLength(1);
+    expect(same[0]!.status).toBe("candidate");
+    expect(same[0]!.revision).toBe(wf.revision + 1);
+    // The old revision's run doesn't count toward the new one.
+    expect(qualifyingSuccesses(same[0]!)).toHaveLength(0);
   });
 
   it("an app older than the recording is refused before anything runs", async () => {

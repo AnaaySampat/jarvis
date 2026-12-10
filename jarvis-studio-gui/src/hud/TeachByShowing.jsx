@@ -21,15 +21,36 @@ const splitTriggers = (text) =>
     .map((t) => t.trim())
     .filter(Boolean);
 
+// A recording taken from native but not yet saved or discarded. Native hands it over
+// once, so it lives here, not in the component: switching tabs or closing Memory
+// during review unmounts the component and would lose it.
+let pending = null;
+
 export function RecordDemonstration({ onSaved }) {
   // idle → picking → recording → review
-  const [phase, setPhase] = useState("idle");
+  const [phase, setPhase] = useState(pending ? "review" : "idle");
   const [apps, setApps] = useState([]);
   const [pkg, setPkg] = useState("");
-  const [recording, setRecording] = useState(null);
-  const [name, setName] = useState("");
+  const [recording, setRecordingState] = useState(pending);
+  const setRecording = (rec) => {
+    pending = rec;
+    setRecordingState(rec);
+  };
+  const [name, setName] = useState(pending?.appLabel ?? "");
   const [triggers, setTriggers] = useState("");
   const [note, setNote] = useState("");
+
+  // A WebView reload or closing Memory mid-recording loses this state, not the
+  // native recording: pick it back up (finished ones go to review via the poll).
+  // ponytail: found only when Memory ▸ Playbooks is opened again; a home-screen nudge if that bites.
+  useEffect(() => {
+    let alive = true;
+    if (pending) return undefined;
+    recordingStatus().then((s) => alive && (s?.recording || s?.finished) && setPhase("recording"));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // The WebView is paused while the user works in the other app; polling picks up
   // again when Finish brings JARVIS back.
@@ -162,7 +183,14 @@ export function RecordDemonstration({ onSaved }) {
             <button type="button" disabled={!compiled.ok || !name.trim()} onClick={save}>
               Save
             </button>
-            <button type="button" className="memx-open" onClick={() => setPhase("idle")}>
+            <button
+              type="button"
+              className="memx-open"
+              onClick={() => {
+                setRecording(null);
+                setPhase("idle");
+              }}
+            >
               Discard
             </button>
           </div>

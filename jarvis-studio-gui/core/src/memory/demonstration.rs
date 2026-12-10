@@ -323,6 +323,12 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             ));
             continue;
         }
+        if target.count == 0 {
+            problems.push(format!(
+                "Step {n}: “{shown}” had already left the screen when JARVIS looked, so it can't be checked on a replay."
+            ));
+            continue;
+        }
         if target.count != 1 {
             problems.push(format!(
                 "Step {n}: {} controls on that screen look like “{shown}”, so JARVIS couldn't tell which one you meant.",

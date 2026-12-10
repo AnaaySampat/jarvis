@@ -44,7 +44,9 @@ internal object DemoRecorder {
     private const val MAX_MS = 5 * 60_000L
     private const val MAX_ANCHORS = 120
     /** A list that moves right after a tap was moved by the app, not by a finger. */
-    private const val SCROLL_AFTER_ACTION_MS = 800L
+    // A tap that switches a tab or page scrolls its pager for a while afterwards (the
+    // emulator's Clock: well past 800 ms once the tap's own snapshot was counted).
+    private const val SCROLL_AFTER_ACTION_MS = 1500L
 
     @Volatile var active = false
         private set
@@ -60,6 +62,15 @@ internal object DemoRecorder {
     private var imePackages: Set<String> = emptySet()
     private val main = Handler(Looper.getMainLooper())
     private val timeLimit = Runnable { if (active) { truncated = true; finish() } }
+
+    // The screen a step acts on is the one the user saw, taken once the previous step
+    // settled. An event's own moment is too late: TYPE_VIEW_CLICKED arrives after the
+    // click has run, so Stopwatch's "Start" was once recorded as Timer's result.
+    private const val SETTLE_MS = 1000L
+    private var settled = JSONArray()
+    private val settle = Runnable {
+        JarvisAccessibilityService.instance?.let { if (active) settled = anchors(it) }
+    }
 
     /** Starts recording [packageName], opened fresh. Returns null, or why it can't start. */
     fun start(context: Context, packageName: String): String? {
@@ -88,6 +99,7 @@ internal object DemoRecorder {
         truncated = false
         startedAt = SystemClock.elapsedRealtime()
         lastActionAt = 0L
+        settled = JSONArray()
         active = true
         main.post {
             // Fresh, like the replay will: the demonstration starts where a replay starts.
@@ -98,6 +110,7 @@ internal object DemoRecorder {
             }
             showPill(service)
             main.postDelayed(timeLimit, MAX_MS)
+            main.postDelayed(settle, SETTLE_MS * 2)   // the freshly opened app's first screen
         }
         Log.i(TAG, "recording $packageName")
         return null
@@ -108,6 +121,7 @@ internal object DemoRecorder {
         if (!active) return
         active = false
         main.removeCallbacks(timeLimit)
+        main.removeCallbacks(settle)
         val service = JarvisAccessibilityService.instance
         val end = service?.let { anchors(it) } ?: JSONArray()
         finished = JSONObject()
@@ -131,6 +145,7 @@ internal object DemoRecorder {
     fun cancel() {
         active = false
         main.removeCallbacks(timeLimit)
+        main.removeCallbacks(settle)
         events.clear()
         finished = null
         main.post { hidePill() }
@@ -162,7 +177,8 @@ internal object DemoRecorder {
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> "scroll"
             else -> return
         }
-        val now = SystemClock.elapsedRealtime()
+        // When it happened, not when it reached us: this handler's own snapshots delay the next event.
+        val now = event.eventTime
         var direction = ""
         if (kind == "scroll") {
             if (now - lastActionAt < SCROLL_AFTER_ACTION_MS || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
@@ -188,8 +204,18 @@ internal object DemoRecorder {
             finish()
             return
         }
-        val before = anchors(service)
-        if (target != null) target.put("count", countMatching(service, target))
+        // A step taken before the last one settled keeps the last settled screen: older,
+        // so less looks new, but never the effect of this step.
+        main.removeCallbacks(settle)
+        val before = settled
+        main.postDelayed(settle, SETTLE_MS)
+        if (target != null) {
+            val seen = (0 until before.length()).map { before.getJSONObject(it) }.firstOrNull {
+                it.optString("resourceId") == target.optString("resourceId") &&
+                    it.optString("contentDescription") == target.optString("contentDescription")
+            }
+            target.put("count", seen?.optInt("count") ?: countMatching(service, target))
+        }
         events += JSONObject()
             .put("kind", kind)
             .put("package", eventPkg)
