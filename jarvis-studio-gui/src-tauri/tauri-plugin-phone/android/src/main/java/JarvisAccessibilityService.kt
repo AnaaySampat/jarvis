@@ -127,6 +127,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        DemoRecorder.cancel()
         cancelAllActions()
         hideStopOverlay()
         instance = null
@@ -143,6 +144,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         markScreenChanged()
+        if (DemoRecorder.active) DemoRecorder.onEvent(this, event)
     }
 
     override fun onInterrupt() {

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-workflow-run"
+description = "Enables the workflow_run command without any pre-configured scope."
+commands.allow = ["workflow_run"]
+
+[[permission]]
+identifier = "deny-workflow-run"
+description = "Denies the workflow_run command without any pre-configured scope."
+commands.deny = ["workflow_run"]

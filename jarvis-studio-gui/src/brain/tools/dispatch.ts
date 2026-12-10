@@ -183,6 +183,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["call", comms.comm],
   // On-phone control (AccessibilityService operator)
   ["phone_task", phone.phoneTask],
+  ["run_workflow", phone.runWorkflow],
   ["open_a11y_settings", phone.openA11ySettings],
   // Remote-control the PC
   ["pc_task", pc.pcTask],

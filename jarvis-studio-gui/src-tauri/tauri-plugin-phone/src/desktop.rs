@@ -275,6 +275,12 @@ impl<R: Runtime> Phone<R> {
     pub fn notification_action(&self, _p: NotificationActionRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "On-phone control is only available on Android.", "code": "not_on_device" }))
     }
+    pub fn demonstration(&self, _p: ActionOptionsRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Recording a demonstration is only available on Android.", "code": "not_on_device" }))
+    }
+    pub fn workflow_run(&self, _p: ActionOptionsRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Replaying a learned task is only available on Android.", "code": "not_on_device" }))
+    }
     pub fn identity_info(&self) -> crate::Result<IdentityInfoResponse> {
         Ok(IdentityInfoResponse {
             ok: false,

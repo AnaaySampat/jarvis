@@ -791,3 +791,30 @@ html.app-mobile--overlay-open body {
 .home--phone .memx-search input {
   font-size: 16px;
 }
+
+/* Teach by showing (TeachByShowing.jsx) */
+.memx-teach {
+  margin-top: 14px;
+}
+.memx-teach select {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in oklab, var(--ac) 18%, transparent);
+  color: var(--txt);
+  font-family: var(--body);
+  font-size: 14.5px;
+}
+.memx-teach .memx-open,
+.memx-card > .memx-open {
+  margin: 8px 6px 0;
+}
+ol.memx-steps,
+ul.memx-steps {
+  padding-left: 26px;
+}
+.memx-problems {
+  color: #ffb3bd;
+}

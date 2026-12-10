@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The native side (DemoRecorder.kt / WorkflowRunner.kt), scripted per test.
+const workflowRun = vi.hoisted(() => vi.fn());
+const demonstration = vi.hoisted(() => vi.fn());
+vi.mock("../platform", () => ({
+  workflowRunCommand: workflowRun,
+  demonstrationCommand: demonstration,
+}));
+
+import {
+  compileDemonstration,
+  replayWorkflow,
+  saveDemonstration,
+  type Recording,
+} from "./demonstration";
+import { listPlaybooks, playbooksPromptHint } from "./proceduralLearning";
+import { qualifyingSuccesses } from "./proceduralValidation";
+
+const PKG = "com.google.android.deskclock";
+const id = (name: string) => `${PKG}:id/${name}`;
+let n = 0;
+
+/** Clock: tap +, tap OK on the picker, type a label. */
+function recording(): Recording {
+  const fab = { resourceId: id("fab"), contentDescription: "Add alarm", count: 1 };
+  const ok = { resourceId: id("ok"), contentDescription: "", count: 1 };
+  const label = { resourceId: id("edit_label"), contentDescription: "Alarm label", count: 1 };
+  return {
+    package: PKG,
+    appLabel: "Clock",
+    versionCode: 100,
+    truncated: false,
+    events: [
+      { kind: "tap", package: PKG, target: fab, before: [fab] },
+      { kind: "tap", package: PKG, target: ok, before: [ok] },
+      { kind: "set_text", package: PKG, target: label, before: [label] },
+    ],
+    end: [label],
+  };
+}
+
+function receipt(runId: string, revision: number) {
+  return {
+    runId,
+    workflowRevision: revision,
+    proofDigest: `proof_${runId}_0123456789abcdef`,
+    independentlyVerified: true,
+    deterministic: true,
+    verifier: "native_accessibility",
+    executorId: "native_workflow_executor",
+    verifierId: "native_postcondition_checker",
+    packageName: PKG,
+    versionCode: 100,
+    versionName: "7.0",
+    checkedPostconditions: 99,
+  };
+}
+
+/** The native replay: env, start, then one status poll with `result`. */
+function scriptNative(result: (runId: string, revision: number) => object) {
+  let runId = "";
+  let revision = 0;
+  workflowRun.mockImplementation(async (action: string, options: Record<string, unknown>) => {
+    if (action === "env")
+      return { ok: true, packageName: PKG, versionCode: 100, versionName: "7.0" };
+    if (action === "start") {
+      runId = options.runId as string;
+      revision = (options.workflow as { revision: number }).revision;
+      return { ok: true, summary: "Replay started." };
+    }
+    if (action === "status") {
+      return {
+        ok: true,
+        done: true,
+        steps: [{ line: "Open Clock", ok: true }],
+        result: result(runId, revision),
+      };
+    }
+    return { ok: true };
+  });
+}
+
+const save = () => {
+  const name = `Label alarm ${++n} ${Date.now()}`;
+  const saved = saveDemonstration(recording(), name, [`label alarm ${n}`]);
+  expect(saved.problems).toEqual([]);
+  expect(saved.ok).toBe(true);
+  return saved.workflow!;
+};
+
+describe("teaching by demonstration", () => {
+  beforeEach(() => workflowRun.mockReset());
+
+  it("compiles a recording to a candidate that can't run on its own yet", () => {
+    const compiled = compileDemonstration(recording(), "Label an alarm", []);
+    expect(compiled.ok).toBe(true);
+    expect(compiled.steps).toEqual([
+      "Open Clock",
+      "Tap “Add alarm”",
+      "Tap “ok”",
+      "Type into “Alarm label”",
+    ]);
+    const wf = save();
+    expect(wf.status).toBe("candidate");
+    expect(wf.enabled).toBe(false);
+    expect(wf.parameters).toEqual([{ name: "alarm_label", type: "text", required: true }]);
+    // Nothing about a candidate reaches the model.
+    expect(playbooksPromptHint()).not.toContain(wf.workflowId);
+  });
+
+  it("refuses an unlearnable recording with the reasons", () => {
+    const r = recording();
+    (r.events[1] as { password: boolean }).password = true;
+    const saved = saveDemonstration(r, "Label an alarm", []);
+    expect(saved.ok).toBe(false);
+    expect(saved.summary).toContain("password field");
+  });
+
+  it("promotes only after three verified replays, and only then offers it to the model", async () => {
+    const wf = save();
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    }));
+    // Not promoted yet: the model's path refuses without touching the phone's screen.
+    const early = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "promoted" });
+    expect(early.ok).toBe(false);
+    expect(workflowRun).not.toHaveBeenCalledWith("start", expect.anything());
+
+    const steps: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const out = await replayWorkflow(
+        wf.workflowId,
+        { alarm_label: "Gym" },
+        { mode: "trial", onStep: (l) => steps.push(l) },
+      );
+      expect(out.ok).toBe(true);
+      expect(out.promoted).toBe(i === 2);
+    }
+    expect(steps).toEqual(["Open Clock", "Open Clock", "Open Clock"]);
+    expect(listPlaybooks().find((p) => p.workflowId === wf.workflowId)?.status).toBe("promoted");
+    expect(playbooksPromptHint()).toContain(wf.workflowId);
+    const run = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "promoted" });
+    expect(run.ok).toBe(true);
+  });
+
+  it("a receipt that checked too few postconditions doesn't count", async () => {
+    const wf = save();
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: { ...receipt(runId, revision), checkedPostconditions: 1 },
+    }));
+    const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(out.ok).toBe(false);
+    expect(out.summary).toContain("doesn't count");
+  });
+
+  it("drift turns the workflow off", async () => {
+    const wf = save();
+    scriptNative(() => ({
+      ok: false,
+      kind: "drift",
+      driftReason: "selector_missing",
+      summary: "Tap “Add alarm”: it isn't on screen any more",
+    }));
+    const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(out.ok).toBe(false);
+    expect(out.summary).toContain("record it again");
+    expect(listPlaybooks().find((p) => p.workflowId === wf.workflowId)?.status).toBe("disabled");
+  });
+
+  it("recording a disabled workflow again starts it over as a fresh candidate", async () => {
+    const wf = save();
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    }));
+    await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    scriptNative(() => ({ ok: false, kind: "drift", driftReason: "ui_drift", summary: "changed" }));
+    await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(listPlaybooks().find((p) => p.workflowId === wf.workflowId)?.status).toBe("disabled");
+
+    const again = saveDemonstration(recording(), wf.name, []);
+    expect(again.ok).toBe(true);
+    const same = listPlaybooks().filter((p) => p.name === wf.name);
+    expect(same).toHaveLength(1);
+    expect(same[0]!.status).toBe("candidate");
+    expect(same[0]!.revision).toBe(wf.revision + 1);
+    // The old revision's run doesn't count toward the new one.
+    expect(qualifyingSuccesses(same[0]!)).toHaveLength(0);
+  });
+
+  it("an app older than the recording is refused before anything runs", async () => {
+    const wf = save();
+    workflowRun.mockImplementation(async (action: string) =>
+      action === "env"
+        ? { ok: true, packageName: PKG, versionCode: 99, versionName: "6.9" }
+        : { ok: true },
+    );
+    const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(out.ok).toBe(false);
+    expect(workflowRun).not.toHaveBeenCalledWith("start", expect.anything());
+  });
+});

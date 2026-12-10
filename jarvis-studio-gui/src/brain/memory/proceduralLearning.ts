@@ -48,12 +48,7 @@ function newWorkflowId(): string {
     .slice(2, 8)}`;
 }
 
-function makeDraft(
-  name: string,
-  steps: string,
-  triggers: string[],
-  existing?: Playbook,
-): Playbook {
+function makeDraft(name: string, steps: string, triggers: string[], existing?: Playbook): Playbook {
   const timestamp = Date.now();
   const reference = safeReference(steps);
   return {
@@ -73,8 +68,7 @@ function makeDraft(
     successHistory: existing?.successHistory || [],
     failureHistory: existing?.failureHistory || [],
     driftHistory: existing?.driftHistory || [],
-    disabledReason:
-      "Raw prose is reference-only; a typed workflow needs three verified successes.",
+    disabledReason: "Raw prose is reference-only; a typed workflow needs three verified successes.",
     savedAt: existing?.savedAt || timestamp,
     updatedAt: timestamp,
     steps: reference,
@@ -99,12 +93,8 @@ function normalizeV2(value: unknown): Playbook | null {
   workflow.parameters = Array.isArray(workflow.parameters) ? workflow.parameters : [];
   workflow.preconditions = Array.isArray(workflow.preconditions) ? workflow.preconditions : [];
   workflow.procedure = Array.isArray(workflow.procedure) ? workflow.procedure : [];
-  workflow.successHistory = Array.isArray(workflow.successHistory)
-    ? workflow.successHistory
-    : [];
-  workflow.failureHistory = Array.isArray(workflow.failureHistory)
-    ? workflow.failureHistory
-    : [];
+  workflow.successHistory = Array.isArray(workflow.successHistory) ? workflow.successHistory : [];
+  workflow.failureHistory = Array.isArray(workflow.failureHistory) ? workflow.failureHistory : [];
   workflow.driftHistory = Array.isArray(workflow.driftHistory) ? workflow.driftHistory : [];
 
   if (workflow.status === "draft" && workflow.reference?.format === "legacy_prose") {
@@ -136,8 +126,7 @@ function normalizeV2(value: unknown): Playbook | null {
     workflow.disabledReason = `Schema validation failed: ${validation.errors.join("; ")}`;
     return workflow;
   }
-  const enoughEvidence =
-    qualifyingSuccesses(workflow).length >= REQUIRED_VERIFIED_SUCCESSES;
+  const enoughEvidence = qualifyingSuccesses(workflow).length >= REQUIRED_VERIFIED_SUCCESSES;
   if (workflow.status === "promoted" && enoughEvidence) {
     workflow.enabled = true;
   } else if (workflow.status !== "disabled") {
@@ -210,14 +199,11 @@ export function addPlaybook(
     return { ok: false, summary: "I need both a name and the steps to save a playbook." };
   }
   const playbooks = load();
-  const existing = playbooks.find(
-    (item) => item.name.toLowerCase() === cleanName.toLowerCase(),
-  );
+  const existing = playbooks.find((item) => item.name.toLowerCase() === cleanName.toLowerCase());
   if (existing && existing.status !== "draft") {
     return {
       ok: false,
-      summary:
-        "A typed workflow already uses that name; remove it explicitly before replacing it.",
+      summary: "A typed workflow already uses that name; remove it explicitly before replacing it.",
     };
   }
   const draft = makeDraft(
@@ -238,14 +224,10 @@ export function addPlaybook(
   };
 }
 
-export function registerWorkflowCandidate(
-  candidate: WorkflowCandidate,
-): WorkflowMutationResult {
+export function registerWorkflowCandidate(candidate: WorkflowCandidate): WorkflowMutationResult {
   const playbooks = load();
   const cleanName = String(candidate?.name || "").trim();
-  const existing = playbooks.find(
-    (item) => item.name.toLowerCase() === cleanName.toLowerCase(),
-  );
+  const existing = playbooks.find((item) => item.name.toLowerCase() === cleanName.toLowerCase());
   const timestamp = Date.now();
   const workflow: Playbook = {
     schemaVersion: PLAYBOOK_SCHEMA_VERSION,
@@ -257,9 +239,7 @@ export function registerWorkflowCandidate(
     enabled: false,
     app: candidate?.app ? clone(candidate.app) : null,
     parameters: Array.isArray(candidate?.parameters) ? clone(candidate.parameters) : [],
-    preconditions: Array.isArray(candidate?.preconditions)
-      ? clone(candidate.preconditions)
-      : [],
+    preconditions: Array.isArray(candidate?.preconditions) ? clone(candidate.preconditions) : [],
     procedure: Array.isArray(candidate?.procedure) ? clone(candidate.procedure) : [],
     risk: candidate?.risk,
     idempotency: candidate?.idempotency,
@@ -277,10 +257,7 @@ export function registerWorkflowCandidate(
       summary: `Workflow rejected: ${validation.errors.join("; ")}`,
     };
   }
-  save([
-    ...playbooks.filter((item) => item.workflowId !== workflow.workflowId),
-    workflow,
-  ]);
+  save([...playbooks.filter((item) => item.workflowId !== workflow.workflowId), workflow]);
   return {
     ok: true,
     summary: `Registered “${workflow.name}” as candidate revision ${workflow.revision}.`,
@@ -455,7 +432,9 @@ export function removePlaybook(nameOrQuery: string): WorkflowMutationResult {
   // meeting notes" — including a promoted workflow whose verified receipts cannot
   // be recovered.
   const exact = playbooks.filter((item) => item.name.toLowerCase() === query);
-  const matches = exact.length ? exact : playbooks.filter((i) => i.name.toLowerCase().includes(query));
+  const matches = exact.length
+    ? exact
+    : playbooks.filter((i) => i.name.toLowerCase().includes(query));
 
   if (!matches.length) {
     return {
@@ -466,10 +445,9 @@ export function removePlaybook(nameOrQuery: string): WorkflowMutationResult {
   if (matches.length > 1) {
     return {
       ok: false,
-      summary:
-        `“${nameOrQuery}” matches ${matches.length} playbooks (${matches
-          .map((i) => `“${i.name}”`)
-          .join(", ")}). Tell me the exact name and I'll forget that one.`,
+      summary: `“${nameOrQuery}” matches ${matches.length} playbooks (${matches
+        .map((i) => `“${i.name}”`)
+        .join(", ")}). Tell me the exact name and I'll forget that one.`,
     };
   }
 
@@ -486,21 +464,16 @@ export function describePlaybooks(): WorkflowMutationResult {
   const lines = playbooks.map((item) => {
     const verified = qualifyingSuccesses(item).length;
     const progress =
-      item.status === "candidate"
-        ? ` ${verified}/${REQUIRED_VERIFIED_SUCCESSES}`
-        : "";
+      item.status === "candidate" ? ` ${verified}/${REQUIRED_VERIFIED_SUCCESSES}` : "";
     const triggers = item.triggers.length ? ` (${item.triggers.join(", ")})` : "";
     return `${item.name} [${item.status}${progress}]${triggers}`;
   });
   return { ok: true, summary: `Your playbooks: ${lines.join("; ")}.` };
 }
 
-/**
- * Metadata-only prompt exposure. Procedure bodies, selectors, prose references,
- * and history details never enter model context.
- */
-export function playbooksPromptHint(): string {
-  const promoted = load().filter(
+/** Promoted, enabled, valid and verified enough to run: what `run_workflow` may run. */
+const runnableWorkflows = () =>
+  load().filter(
     (item) =>
       item.status === "promoted" &&
       item.enabled &&
@@ -508,14 +481,21 @@ export function playbooksPromptHint(): string {
       validateWorkflow(item).ok &&
       qualifyingSuccesses(item).length >= REQUIRED_VERIFIED_SUCCESSES,
   );
+
+/** Is any workflow runnable? Decides whether `run_workflow` is offered. */
+export const hasPromotedWorkflows = (): boolean => runnableWorkflows().length > 0;
+
+/**
+ * Metadata-only prompt exposure. Procedure bodies, selectors, prose references,
+ * and history details never enter model context.
+ */
+export function playbooksPromptHint(): string {
+  const promoted = runnableWorkflows();
   if (!promoted.length) return "";
   const lines = promoted.map((item) => {
     const parameters =
       item.parameters
-        .map(
-          (parameter) =>
-            `${parameter.name}:${parameter.type}${parameter.required ? "!" : "?"}`,
-        )
+        .map((parameter) => `${parameter.name}:${parameter.type}${parameter.required ? "!" : "?"}`)
         .join(",") || "none";
     const versions = `${item.app!.minVersionCode}-${item.app!.maxVersionCode ?? "latest"}`;
     return (
@@ -526,9 +506,10 @@ export function playbooksPromptHint(): string {
     );
   });
   return (
-    "\nPromoted safe workflow metadata (suggest IDs only; never reconstruct steps, " +
-    "copy metadata into phone_task, or infer commit actions). A trusted executor " +
-    "must resolve fresh selectors, enforce parameters/policy, and verify every postcondition:\n" +
+    "\nPromoted workflows the user taught by demonstration. Run one only with run_workflow " +
+    "and its workflow_id when the request is that task; never reconstruct its steps or copy " +
+    "this metadata into phone_task. The native executor resolves fresh selectors and " +
+    "verifies every postcondition:\n" +
     lines.join("\n")
   );
 }

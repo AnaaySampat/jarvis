@@ -33,6 +33,13 @@ export const exportDiagnostics = (diagnosticsJson: string) =>
 export const artifactAction = (action: "open" | "share" | "print", name: string, content: string) =>
   phoneInvoke("artifact_action", { action, name, content });
 
+/** Recording a demonstration (DemoRecorder.kt) and replaying a learned workflow
+ *  (WorkflowRunner.kt). Both reply quickly and leave the long work native; JS polls. */
+export const demonstrationCommand = <T>(action: string, options: Record<string, unknown> = {}) =>
+  phoneJson<T>("demonstration", { action, options: JSON.stringify(options) });
+export const workflowRunCommand = <T>(action: string, options: Record<string, unknown> = {}) =>
+  phoneJson<T>("workflow_run", { action, options: JSON.stringify(options) });
+
 export interface TextToSpeech {
   speak(text: string): Promise<void>;
   stop(): Promise<void>;
@@ -662,7 +669,7 @@ export const androidPlatform: Platform = {
     };
     if (health?.ok && health.permissions.accessibility === false)
       needs(
-        ["phone_task", "take_screenshot"],
+        ["phone_task", "run_workflow", "take_screenshot"],
         "Call request_tool_access for this tool, then enable JARVIS in Android Accessibility settings.",
       );
     if (health?.ok && health.permissions.notificationAccess === false)
@@ -683,7 +690,7 @@ export const androidPlatform: Platform = {
     return availability;
   },
   async requestToolAccess(tool) {
-    if (tool === "phone_task" || tool === "take_screenshot")
+    if (tool === "phone_task" || tool === "run_workflow" || tool === "take_screenshot")
       return androidPlatform.openAccessibilitySettings();
     if (tool === "read_notifications") return requestNotificationAccess();
     if (tool === "read_file" || tool === "list_directory") return pickGrantedFolder();

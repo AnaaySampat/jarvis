@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppUpdateRequest { pub action: String, pub options: String }
 
+/// A command with a verb and JSON options (`demonstration`, `workflow_run`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActionOptionsRequest { pub action: String, pub options: String }
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct HealthStatusResponse {

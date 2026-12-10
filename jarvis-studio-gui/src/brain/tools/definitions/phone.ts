@@ -5,6 +5,7 @@
  */
 
 import { bool, int, str, type ToolDef } from "./define";
+import { hasPromotedWorkflows } from "../../memory/proceduralLearning";
 
 /** Every `device_control` action; each has its branch in DirectActions.device
  *  (Kotlin) — registry.test.ts reads that file and fails on any that's missing. */
@@ -250,6 +251,28 @@ export const PHONE_CONTROL_TOOLS: ToolDef[] = [
     required: ["goal"],
     native: true,
     lower: (a) => ({ type: "phone_task", goal: a.goal ?? "", stayInApp: a.stay_in_app === true }),
+  },
+  {
+    name: "run_workflow",
+    description:
+      "Run a task the user taught JARVIS by showing it, by its workflow_id from the promoted " +
+      "workflow list. It replays the recorded steps with no guessing and checks each one, so " +
+      "prefer it to phone_task for that exact task. Only for an id in that list.",
+    params: {
+      workflow_id: str("The workflow_id from the promoted workflow list."),
+      parameters: str(
+        'The listed parameters as a JSON object, values taken from the user\'s request, e.g. {"alarm_label":"Gym"}; {} when it has none.',
+      ),
+    },
+    required: ["workflow_id"],
+    native: true,
+    // Offered only once something is promoted: no tokens spent for everyone else.
+    offered: () => hasPromotedWorkflows(),
+    lower: (a) => ({
+      type: "run_workflow",
+      workflow_id: a.workflow_id ?? "",
+      parameters: a.parameters ?? "{}",
+    }),
   },
   {
     name: "enable_phone_control",

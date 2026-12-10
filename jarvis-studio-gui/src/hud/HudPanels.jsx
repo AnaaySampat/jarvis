@@ -13,6 +13,7 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import { RoutinesWidget } from "./widgets";
+import { RecordDemonstration, TestRun } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -543,6 +544,7 @@ export function MemoryOverlay({
   onForget,
   onOpenConversation,
   onOpenChat,
+  onMemoryChanged,
 }) {
   const [tab, setTab] = useState("facts");
   const [draft, setDraft] = useState("");
@@ -752,6 +754,10 @@ export function MemoryOverlay({
               </label>
             )}
 
+            {tab === "playbooks" && IS_MOBILE && !q && (
+              <RecordDemonstration onSaved={onMemoryChanged} />
+            )}
+
             {tab === "conversations" && currentCount > 0 && !q && (
               <div className="memx-row memx-row--current">
                 <span className="memx-text">This conversation</span>
@@ -783,7 +789,9 @@ export function MemoryOverlay({
                 {
                   {
                     facts: "Nothing yet. Tell JARVIS “remember that…”, or add something above.",
-                    playbooks: "No playbooks. Teach one by saying “learn a playbook called…”.",
+                    playbooks: IS_MOBILE
+                      ? "No playbooks. Record one above: do a task once and JARVIS learns it."
+                      : "No playbooks. Teach one by saying “learn a playbook called…”.",
                     conversations:
                       "No saved chats. Starting a new chat saves the current one here.",
                     phrasings:
@@ -824,6 +832,11 @@ export function MemoryOverlay({
                         </div>
                       )}
                       {p.steps && <p className="memx-steps">{p.steps}</p>}
+                      {IS_MOBILE &&
+                        p.runnable &&
+                        (p.status === "candidate" || p.status === "promoted") && (
+                          <TestRun playbook={p} onDone={onMemoryChanged} />
+                        )}
                     </div>
                   </li>
                 ))}

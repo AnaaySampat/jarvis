@@ -408,6 +408,11 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
 - Nightly memory digest: first real run (10-19) saved a guess and a later one re-learned a forgotten fact. Both fixed;
   no overnight run or switch-off test since.
 - Memory view (facts, timeline, saved chats). Learned-playbook promotion not verified live.
+- Teach by showing (12-09/10): record a task in Memory ▸ Playbooks, review, test-run 3×, then `run_workflow`.
+  Emulator-verified (12-10, Clock: record Timer → Stopwatch, review survives a tab switch, re-recording a disabled one,
+  three test runs with every step checked → Verified). Not run on a phone; `run_workflow` from the model untested. Known limits: controls with only visible text (no id or
+  description) can't be learned; a scroll replays as a whole-screen swipe, not on the recorded list; a tapped
+  control whose description changes (a count, a time) drifts and turns the workflow off.
 - "bedtime" starter never run.
 - Fixed 12-01 (unit tests only): a home routine that already ran today isn't announced again on a second arrival (the
   watcher now gets each routine's last-run day). Built 12-01, no test: a timed routine (or a tapped one) waits for a

@@ -170,6 +170,7 @@ export function JarvisHUD({
   memory,
   onRemember,
   onForget,
+  onMemoryChanged,
   // handlers
   onSend,
   onWarm,
@@ -577,6 +578,7 @@ export function JarvisHUD({
         currentCount={messages.length}
         onRemember={onRemember}
         onForget={onForget}
+        onMemoryChanged={onMemoryChanged}
         onOpenChat={() => {
           closeMemory();
           setChatOpen(true);

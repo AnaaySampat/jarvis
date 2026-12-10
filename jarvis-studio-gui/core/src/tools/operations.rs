@@ -129,6 +129,8 @@ fn effect_target(spec: &Value) -> Option<String> {
             _ => format!("clock:{action}"),
         },
         "reminder" => format!("reminder:{}", text("when")),
+        // A learned task is one fixed procedure in one app: running it again is the retry.
+        "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
         "message" | "call" => format!("{ty}:{}", text("to")),
         "set_volume" | "play_media" | "navigate" => ty.to_owned(),
         "device"
@@ -415,6 +417,10 @@ mod tests {
         assert!(repeats_uncertain(&[None], &task("Turn on Bluetooth")));
         // A task with no goal could be anything.
         assert!(repeats_uncertain(&ran, &json!({"type": "phone_task"})));
+        let replay = |id: &str| json!({"type": "run_workflow", "workflow_id": id});
+        assert!(!repeats_uncertain(&[], &replay("wf_a")));
+        assert!(repeats_uncertain(&[Some(replay("wf_a"))], &replay("wf_a")));
+        assert!(!repeats_uncertain(&[Some(replay("wf_a"))], &replay("wf_b")));
         assert!(repeats_uncertain(&ran, &json!({"type": "pc_screenshot"})));
     }
 

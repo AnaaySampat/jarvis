@@ -36,7 +36,7 @@ const STATES: [&str; 8] = [
     "not_run",
 ];
 
-const TITLES: [(&str, &str); 51] = [
+const TITLES: [(&str, &str); 52] = [
     ("web_search", "Search the web"),
     ("read_webpage", "Read a web page"),
     ("get_weather", "Check weather"),
@@ -75,6 +75,7 @@ const TITLES: [(&str, &str); 51] = [
     ("control_interface", "Control JARVIS"),
     ("clear_conversation", "Clear the chat"),
     ("phone_task", "Run a phone task"),
+    ("run_workflow", "Run a learned task"),
     ("pc_task", "Run a PC task"),
     ("pc_screenshot", "Check the PC screen"),
     ("tv_control", "Control the TV"),

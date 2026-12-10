@@ -81,6 +81,8 @@ const COMMANDS: &[&str] = &[
     "device_action",
     "comm_action",
     "notification_action",
+    "demonstration",
+    "workflow_run",
 ];
 
 fn main() {
