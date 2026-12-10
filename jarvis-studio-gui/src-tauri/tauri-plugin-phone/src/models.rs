@@ -691,6 +691,10 @@ pub struct SystemSettingsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpeakRequest {
     pub text: String,
+    /// BCP-47 tag for the voice ("it-IT"). None keeps the default JARVIS voice, so an
+    /// older caller that only sends `text` still works.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// Live HUD telemetry from the native Android layer.

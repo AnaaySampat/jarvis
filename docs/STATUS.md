@@ -27,6 +27,16 @@ clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and c
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
 press on a Netflix show page that doesn't autoplay.
 
+**Built 2026-12-06, never run on a device (typecheck, lint, web build, `cargo test`, clippy and the JS suite):** a
+custom assistant name and form of address (Settings ▸ Interface), used by the home screen and the system prompt;
+`smart_home`, which controls lights, plugs and robot vacuums saved under Settings ▸ Devices on the user's own Wi-Fi
+(Shelly Gen1/Gen2, Tasmota, ESPHome, Philips Hue, Home Assistant) and attaches `verification` only when the device's
+own read-back matches the command; and a /24 scan that only reads each address's home page. **Open:** no real device
+has answered it yet; the scan needs the phone's subnet typed once (Android exposes no LAN IP to the WebView, and a
+subnet can be changed in the field); a Hue toggle costs one extra state read; robot vacuums work only through Home
+Assistant, because Roborock, Dreame and iRobot keep their local protocols encrypted or cloud-bound. The plain-HTTP
+capability scope is now any host and port (see SECURITY.md) — narrow it before a release if that is too wide.
+
 **Built 2026-12-01, never run on a device (unit tests and a compile only):** a background native command that
 throws is logged instead of killing the app; a phone task whose journal write fails still ends (it used to block
 every later task); two `operator_start` calls can't both start; a WhatsApp send counts only when the message box is
@@ -195,7 +205,7 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - One-breath commands recorded from the wake engine's own mic stream, including the user's own voice (10-11).
   End-of-speech detection.
 
-**Built**: wake sensitivity slider; Vertex Chirp as speech-to-text fallback.
+**Built**: wake sensitivity slider; Vertex Chirp as speech-to-text fallback; Italian (Settings ▸ Interface ▸ Language, Automatic/English/Italiano) — answer language in the prompt, Groq `language=it` and Chirp `it-IT`, an Italian TTS voice selected by the native plugin, and an Italian home screen. The Kotlin side is written but was not compiled here (no Android SDK/NDK in this environment).
 
 **Live 2026-11-29 (SM-E156B, Android 16)**
 - JARVIS holds the assistant role; the assist key over Settings opens the see-through sheet already listening

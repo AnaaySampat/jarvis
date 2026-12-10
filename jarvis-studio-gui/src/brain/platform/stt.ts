@@ -15,6 +15,9 @@ const WHISPER_MODEL = "whisper-large-v3";
 // Biases spelling/vocabulary toward assistant commands. Whisper can echo its prompt
 // on near-silence, so isNoiseTranscript() screens an exact echo.
 const WHISPER_PROMPT = "Hey JARVIS, a voice command for a phone assistant.";
+// The same hint for the Italian setting, so the decoder expects Italian words instead of
+// bending an Italian sentence into English-looking text.
+const ITALIAN_PROMPT = "Un comando vocale per un assistente sul telefono, in italiano.";
 
 /** The first recording container the WebView supports (Whisper accepts all). */
 function pickRecordMime(): string {
@@ -194,6 +197,7 @@ export async function transcribeWithGroq(
   blob: Blob,
   groqKey: string,
   prompt = WHISPER_PROMPT,
+  language = "en-US",
 ): Promise<string> {
   const type = blob.type || "";
   const ext = type.includes("wav") ? "wav" : type.includes("mp4") ? "m4a" : "webm";
@@ -201,7 +205,8 @@ export async function transcribeWithGroq(
   form.append("file", blob, `speech.${ext}`);
   form.append("model", WHISPER_MODEL);
   form.append("response_format", "json");
-  form.append("language", "en");
+  // Whisper wants the ISO-639-1 code; the callers pass a BCP-47 tag ("it-IT").
+  form.append("language", language.split(/[-_]/)[0].toLowerCase());
   form.append("temperature", "0");
   if (prompt) form.append("prompt", prompt);
 
@@ -224,6 +229,7 @@ export async function transcribeWithVertex(
   blob: Blob,
   saJson: string,
   region = "us-central1",
+  language = "en-US",
 ): Promise<string> {
   // Import dynamically to avoid circular deps at module load time
   const { getAccessToken, extractProjectId } = await import("../providers/vertexAuth");
@@ -238,7 +244,7 @@ export async function transcribeWithVertex(
     config: {
       autoDecodingConfig: {},
       model: "chirp_2",
-      languageCodes: ["en-US"],
+      languageCodes: [language],
       features: { enableAutomaticPunctuation: true },
     },
     content: audioBase64,
@@ -288,8 +294,17 @@ export async function transcribeWithVertex(
  */
 export async function transcribe(
   blob: Blob,
-  keys: { groqKey?: string; vertexSaJson?: string; prompt?: string },
+  keys: { groqKey?: string; vertexSaJson?: string; prompt?: string; language?: string },
 ): Promise<string> {
+  // English stays the default: the wake-word check listens for "Hey Jarvis" and must not
+  // be nudged toward another language by the user's UI setting.
+  const language = keys.language || "en-US";
+  // Whisper/Chirp decode better with a hint in the same language. `prompt: ""` (the wake
+  // check) still means none.
+  const prompt =
+    keys.prompt === undefined && language.toLowerCase().startsWith("it")
+      ? ITALIAN_PROMPT
+      : keys.prompt;
   // The Groq field may hold several keys, one per line; the whole string in the
   // Bearer header broke voice for anyone who pasted more than one.
   const [groqKey] = splitKeys(keys.groqKey);
@@ -301,13 +316,13 @@ export async function transcribe(
   }
   if (groqKey) {
     try {
-      return await transcribeWithGroq(blob, groqKey, keys.prompt);
+      return await transcribeWithGroq(blob, groqKey, prompt, language);
     } catch (err) {
       if (!saJson) throw err;
       console.warn("Groq STT failed, falling back to Vertex Chirp:", err);
     }
   }
-  return transcribeWithVertex(blob, saJson);
+  return transcribeWithVertex(blob, saJson, undefined, language);
 }
 
 /**
@@ -349,10 +364,20 @@ const HALLUCINATION_PHRASES = new Set([
   "[applause]",
   "you're welcome",
   "see you next time",
+  // The same artefacts in Italian (Whisper's training data is multilingual).
+  "grazie",
+  "grazie mille",
+  "grazie per aver guardato",
+  "grazie per la visione",
+  "iscriviti al canale",
+  "ci vediamo alla prossima",
+  "sottotitoli e revisione a cura di",
 ]);
 
-// The wake word may already be stripped, so match the prompt's tail.
-const PROMPT_ECHO = /^(hey jarvis )?a voice command for a phone assistant$/;
+// The wake word may already be stripped, so match the prompt's tail — in either language's
+// prompt, since switching the setting changes which one the decoder was given.
+const PROMPT_ECHO =
+  /^(hey jarvis )?(a voice command for a phone assistant|un comando vocale per un assistente sul telefono in italiano)$/;
 
 export function isNoiseTranscript(text: string): boolean {
   const norm = (text || "")

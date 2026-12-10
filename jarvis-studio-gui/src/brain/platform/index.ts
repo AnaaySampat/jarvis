@@ -41,7 +41,8 @@ export const workflowRunCommand = <T>(action: string, options: Record<string, un
   phoneJson<T>("workflow_run", { action, options: JSON.stringify(options) });
 
 export interface TextToSpeech {
-  speak(text: string): Promise<void>;
+  /** `language` is a BCP-47 tag ("it-IT"); omitted, the phone's language setting decides. */
+  speak(text: string, language?: string): Promise<void>;
   stop(): Promise<void>;
 }
 

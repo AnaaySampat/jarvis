@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Default capability for JARVIS. windows includes a '*' wildcard so it binds on Android — Tauri-mobile's single WebView can report a label other than 'main', which would otherwise leave http permissions unbound and make every network call CORS-fail ('Failed to fetch'). The native device-control command set (phone:default) is NOT granted here — see phone-main-only.json — since overlay/browser-panel/control-overlay never call it and don't need it.",
+  "description": "Default capability for JARVIS. windows includes a '*' wildcard so it binds on Android — Tauri-mobile's single WebView can report a label other than 'main', which would otherwise leave http permissions unbound and make every network call CORS-fail ('Failed to fetch'). The native device-control command set (phone:default) is NOT granted here — see phone-main-only.json — since overlay/browser-panel/control-overlay never call it and don't need it. Plain HTTP is allowed for every host and port because smart-home devices live at addresses the user adds on their own LAN (http://192.168.1.42, http://ha.local:8123), which a fixed allowlist cannot name; HTTPS stays on the explicit list. Device addresses are validated as private by brain/smartHome/adapters.ts, and the public page reader still refuses private hosts.",
   "windows": ["main", "overlay", "browser-panel", "control-overlay", "*"],
   "permissions": [
     "core:default",
@@ -40,7 +40,11 @@
         { "url": "https://*.speech.googleapis.com/*" },
         { "url": "https://*.googleapis.com/*" },
         { "url": "https://www.netflix.com/*" },
-        { "url": "https://www.youtube.com/oembed*" }
+        { "url": "https://www.youtube.com/oembed*" },
+        { "url": "http://*:*/*" },
+        { "url": "http://*:*" },
+        { "url": "http://*/*" },
+        { "url": "http://*" }
       ]
     }
   ]

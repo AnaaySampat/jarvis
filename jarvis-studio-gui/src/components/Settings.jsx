@@ -8,6 +8,14 @@ import {
   requestNotificationAccess,
 } from "../brain/platform";
 import { modelClassFor } from "../brain/modelPolicy";
+import { loadIdentity, saveIdentity } from "../brain/mobile/identity";
+import {
+  LANGUAGE_CHOICES,
+  LANGUAGE_LABELS,
+  loadLanguageChoice,
+  saveLanguageChoice,
+} from "../brain/mobile/language";
+import { loadDevices } from "../brain/smartHome/store";
 import * as quota from "../brain/quota";
 import { normalizeWakeSensitivity } from "../brain/platform/wakeword";
 import {
@@ -22,6 +30,7 @@ import EcosystemHealth from "./EcosystemHealth";
 import UpdateSettings from "./UpdateSettings";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
+import SmartHome from "./SmartHome";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 
@@ -331,6 +340,13 @@ export default function Settings({
   const [advancedOpen, setAdvancedOpen] = useState(
     () => IS_MOBILE && ADVANCED_IDS.includes(initialPage),
   );
+  // The user's own names (Settings ▸ Interface). Saved as they type: they are not part
+  // of the brain config this panel saves on close.
+  const [identity, setIdentity] = useState(() => loadIdentity());
+  const saveIdentityField = (key, value) => setIdentity(saveIdentity({ [key]: value }));
+  // The language it answers and speaks in (prompt, voice and recogniser together).
+  const [languageChoice, setLanguageChoice] = useState(() => loadLanguageChoice());
+  const chooseLanguage = (value) => setLanguageChoice(saveLanguageChoice(value));
 
   // Android back: leave the page first, then close Settings.
   useAndroidBack(true, () => (!wide && page ? setPage(null) : onClose()));
@@ -1554,6 +1570,7 @@ export default function Settings({
   const keyCount = keyFlags.filter((k) => sysInfo[`has_${k}`]).length;
   const rankedCount = sysInfo.routing?.models?.length ?? 0;
   const restingCount = quota.snapshot().benched?.length ?? 0;
+  const smartDevices = loadDevices();
 
   // tone: "on" = configured/active, "off" = inactive, "warn" = needs attention.
   // Every page; the nav groups them below.
@@ -1640,15 +1657,67 @@ export default function Settings({
         value: "",
         tone: null,
         body: (
-          <Group title="Home screen">
-            <ActionRow
-              icon="palette"
-              title="Customize the home screen"
-              desc="Theme, colours, Modern or Iron Man, background, and which cards show."
-              onClick={onOpenCustomize}
-            />
-            {IS_MOBILE && <ActionRow icon="layout" title="Edit top bar" desc="Choose buttons, their order, status and labels." onClick={onOpenCustomize} />}
-          </Group>
+          <>
+            <Group title="Your assistant">
+              <Field
+                label="Assistant name"
+                hint="Its name on the home screen and in every reply. The wake word stays “Hey Jarvis” — it belongs to the on-device speech model."
+              >
+                <input
+                  className="sp-input"
+                  value={identity.assistantName}
+                  onChange={(e) => saveIdentityField("assistantName", e.target.value)}
+                  placeholder="JARVIS"
+                  aria-label="Assistant name"
+                />
+              </Field>
+              <Field label="What it calls you" hint="Used now and then, not in every sentence.">
+                <input
+                  className="sp-input"
+                  value={identity.addressAs}
+                  onChange={(e) => saveIdentityField("addressAs", e.target.value)}
+                  placeholder="sir"
+                  aria-label="What the assistant calls you"
+                />
+              </Field>
+              <Field
+                label="Language"
+                hint="It answers, listens and speaks in this language. Italian uses an Italian voice, so install one under Android Settings ▸ Text-to-speech if the phone has none. Automatic follows the phone."
+              >
+                <select
+                  className="sp-input"
+                  value={languageChoice}
+                  onChange={(e) => chooseLanguage(e.target.value)}
+                  aria-label="Language"
+                >
+                  {LANGUAGE_CHOICES.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {LANGUAGE_LABELS[choice]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="sp-desc">
+                Saved as you type. Clear a field to go back to the default.
+              </div>
+            </Group>
+            <Group title="Home screen">
+              <ActionRow
+                icon="palette"
+                title="Customize the home screen"
+                desc="Theme, colours, Modern or Iron Man, background picture, and which cards show."
+                onClick={onOpenCustomize}
+              />
+              {IS_MOBILE && (
+                <ActionRow
+                  icon="layout"
+                  title="Edit top bar"
+                  desc="Choose buttons, their order, status and labels."
+                  onClick={onOpenCustomize}
+                />
+              )}
+            </Group>
+          </>
         ),
       },
       !IS_MOBILE && {
@@ -1685,14 +1754,23 @@ export default function Settings({
         id: "linked",
         title: "Devices",
         icon: "phone",
-        desc: "Your PC, your TV, and WhatsApp.",
-        words: "pc windows whatsapp paired remote tv television pair",
-        value: waMode !== "off" ? "WhatsApp on" : pcCommands ? "PC can ask" : "Off",
-        tone: pcCommands || waMode !== "off" ? "on" : "off",
+        desc: "Your PC, your TV, WhatsApp, and the smart devices on your Wi-Fi.",
+        words:
+          "pc windows whatsapp paired remote tv television pair smart home lamp light bulb plug socket switch vacuum robot wifi lan shelly tasmota esphome hue home assistant",
+        value:
+          waMode !== "off"
+            ? "WhatsApp on"
+            : smartDevices.length
+              ? `${smartDevices.length} smart device${smartDevices.length === 1 ? "" : "s"}`
+              : pcCommands
+                ? "PC can ask"
+                : "Off",
+        tone: pcCommands || waMode !== "off" || smartDevices.length ? "on" : "off",
         body: (
           <>
             {linkedPage}
             {whatsappGroup}
+            <SmartHome />
           </>
         ),
       },

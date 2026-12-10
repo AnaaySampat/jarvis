@@ -3,6 +3,8 @@
  * clear, reset). Clearing a chat also removes its saved tool activity. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadIdentity } from "../../brain/mobile/identity";
+import { resolvedLanguage } from "../../brain/mobile/language";
 import { uid } from "./shared";
 
 export function useConversations({
@@ -106,8 +108,23 @@ export function useConversations({
     if (greetedRef.current || !hasKey || !conversationHydrated) return;
     greetedRef.current = true;
     const hour = new Date().getHours();
-    const part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-    const text = `${part}, sir. JARVIS online and at your service. How can I help?`;
+    const italian = resolvedLanguage() === "it";
+    const { assistantName, addressAs } = loadIdentity();
+    const addressee = italian && addressAs === "sir" ? "signore" : addressAs;
+    const part = italian
+      ? hour < 12
+        ? "Buongiorno"
+        : hour < 18
+          ? "Buon pomeriggio"
+          : "Buonasera"
+      : hour < 12
+        ? "Good morning"
+        : hour < 18
+          ? "Good afternoon"
+          : "Good evening";
+    const text = italian
+      ? `${part}, ${addressee}. ${assistantName} è online e al tuo servizio. Come posso aiutarti?`
+      : `${part}, ${addressee}. ${assistantName} online and at your service. How can I help?`;
     setMessages((prev) =>
       prev.length ? prev : [{ role: "jarvis", text, actions: [], finalized: true, id: uid() }],
     );

@@ -133,6 +133,9 @@ fn effect_target(spec: &Value) -> Option<String> {
         "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
         "message" | "call" => format!("{ty}:{}", text("to")),
         "set_volume" | "play_media" | "navigate" => ty.to_owned(),
+        // One device and one action: switching a different lamp, or the same lamp off
+        // after it was turned on, is another step; the same one again is a retry.
+        "smart_home" => format!("smart_home:{action}:{}", text("device")),
         "device"
         | "open_app"
         | "close_app"

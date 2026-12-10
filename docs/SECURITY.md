@@ -17,6 +17,12 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   findings are closed.
 - Provider secrets are encrypted under an Android Keystore key. Release builds are not
   debuggable and have backups off.
+- Smart-home control (2026-12-06) widened the HTTP capability to plain HTTP on any host
+  and port, because LAN device addresses are the user's (`192.168.1.42`, `ha.local:8123`)
+  and cannot be named by a fixed allowlist. HTTPS stays on the explicit list. A saved
+  device's address is validated as private (`brain/smartHome/adapters.ts`), and the public
+  page reader still refuses private hosts; the capability itself is not scoped, so this is
+  a review item before a release, not a closed trade-off.
 - The main remaining weaknesses: approvals and risk checks that trust the WebView or match
   English words, and untrusted text that can still reach a turn with the full tool set (M1).
 - Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app

@@ -9,6 +9,9 @@ import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
+import { loadIdentity } from "../brain/mobile/identity";
+import { resolvedLanguage } from "../brain/mobile/language";
+import { phoneCopy } from "../brain/mobile/phoneCopy";
 import "../components/mobile-app-bar.css";
 import "./phone-home.css";
 
@@ -16,21 +19,6 @@ const plain = (text) =>
   stripMarkdownForSpeech(text || "")
     .replace(/\s+/g, " ")
     .trim();
-
-// Ones that run at once with no AI model, no key and no app control (directCommands.ts),
-// so a first tap works on a fresh install.
-const STARTERS = [
-  { text: "Turn on the flashlight", icon: "sun" },
-  { text: "Set a timer for 5 minutes", icon: "hourglass" },
-  { text: "Open YouTube", icon: "video" },
-];
-
-const BUSY_LINE = {
-  listening: "Listening…",
-  thinking: "Thinking…",
-  working: "Working on it…",
-  speaking: "Speaking…",
-};
 
 /** What was asked here since this screen opened (or since Clear), each request with its
  *  answer once there is one. Only the latest used to show, so a follow-up made the photo
@@ -73,6 +61,18 @@ export default function PhoneHome({
   activeGoal,
 }) {
   const { thread, clear } = useThread(messages);
+  const { assistantName, addressAs } = loadIdentity();
+  const language = resolvedLanguage();
+  const copy = phoneCopy(language);
+  // An Italian screen should not call the user "sir": the default appellativo becomes
+  // "signore" there, while a name the user typed is kept as it is.
+  const addressee = language === "it" && addressAs === "sir" ? "signore" : addressAs;
+  const busyLine = {
+    listening: copy.listening,
+    thinking: copy.thinking,
+    working: copy.working,
+    speaking: copy.speaking,
+  };
   const listening = status === "listening";
   const end = useRef(null);
   const latest = thread[thread.length - 1];
@@ -104,16 +104,16 @@ export default function PhoneHome({
           </div>
         ) : (
           <p className="ph-wait" role="status">
-            {(status === "working" && activeGoal) || BUSY_LINE[status] || "Thinking…"}
+            {(status === "working" && activeGoal) || busyLine[status] || copy.thinking}
           </p>
         )}
         {answer && status === "idle" && (
           <div className="ph-after">
             <button type="button" onClick={onOpenChat}>
-              Open chat
+              {copy.openChat}
             </button>
             <button type="button" onClick={clear}>
-              Clear
+              {copy.clear}
             </button>
           </div>
         )}
@@ -129,14 +129,14 @@ export default function PhoneHome({
       icon: "play",
       run: () => runRoutine(runAction, onSend, r.name),
     })),
-    ...STARTERS.map((s) => ({ ...s, run: () => onAsk(s.text) })),
+    ...copy.starters.map((s) => ({ ...s, run: () => onAsk(s.text) })),
   ].slice(0, 3);
 
   return (
-    <section className={`ph${listening ? " ph--hushed" : ""}`} aria-label="JARVIS">
+    <section className={`ph${listening ? " ph--hushed" : ""}`} aria-label={assistantName}>
       <h1 className="ph-hello">
-        {greeting(new Date().getHours())}.
-        <span className="ph-brief">{weatherLine(weather) || "What can I do for you?"}</span>
+        {greeting(new Date().getHours(), language)}, {addressee}.
+        <span className="ph-brief">{weatherLine(weather, language) || copy.brief}</span>
       </h1>
       {(toFix.length > 0 || next) && (
         <div className="ph-notes">
@@ -164,7 +164,7 @@ export default function PhoneHome({
         </div>
       )}
       {agentRow}
-      <ul className="ph-try" aria-label="Things to try">
+      <ul className="ph-try" aria-label={copy.thingsToTry}>
         {tries.map((t) => (
           <li key={t.text}>
             <button type="button" onClick={t.run}>
@@ -195,6 +195,8 @@ export function Composer({
   onStop,
   more,
 }) {
+  const { assistantName } = loadIdentity();
+  const copy = phoneCopy(resolvedLanguage());
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState(null); // null: the menu itself; "routines"
@@ -229,12 +231,12 @@ export function Composer({
   // Thinking… for a request asked here; a phone task started elsewhere has no such line.
   const hint =
     status === "listening"
-      ? BUSY_LINE.listening
+      ? copy.listening
       : busy && status === "idle"
-        ? BUSY_LINE.working
+        ? copy.working
         : more?.searchNext
-          ? "Search the web for…"
-          : placeholder || (wakeOn ? "Ask, or say “Hey Jarvis”" : "Ask JARVIS");
+          ? copy.searchWebFor
+          : placeholder || (wakeOn ? copy.wakeHint : copy.askName(assistantName));
   return (
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
       <span className="ph-glow" aria-hidden="true" />
@@ -243,7 +245,7 @@ export function Composer({
           <button
             type="button"
             className="ph-more"
-            aria-label="More: photo or file, web search, routines"
+            aria-label={copy.moreTitle}
             aria-haspopup="dialog"
             aria-expanded={menu}
             onClick={() => setMenu(true)}
@@ -255,7 +257,7 @@ export function Composer({
           <button
             type="button"
             className="ph-chip"
-            aria-label="Web search on for the next request. Turn it off"
+            aria-label={copy.webChipAria}
             onClick={() => more.onSearchNext(false)}
           >
             <Icon name="globe" size={15} />
@@ -268,15 +270,20 @@ export function Composer({
           onChange={(e) => setText(e.target.value)}
           onFocus={onWarm}
           placeholder={hint}
-          aria-label="Ask JARVIS"
+          aria-label={copy.askName(assistantName)}
           enterKeyHint="send"
         />
         {typed ? (
-          <button type="submit" className="ph-go ph-go--send" aria-label="Send">
+          <button type="submit" className="ph-go ph-go--send" aria-label={copy.send}>
             <Icon name="arrowUp" size={22} strokeWidth={2} />
           </button>
         ) : busy ? (
-          <button type="button" className="ph-go ph-go--stop" onClick={onStop} aria-label="Stop">
+          <button
+            type="button"
+            className="ph-go ph-go--stop"
+            onClick={onStop}
+            aria-label={copy.stop}
+          >
             <Icon name="stop" size={18} strokeWidth={2} />
           </button>
         ) : (
@@ -286,7 +293,7 @@ export function Composer({
               rgb={rgb}
               paused={paused}
               onClick={onListen}
-              label={status === "listening" ? "Send now" : "Talk"}
+              label={status === "listening" ? copy.sendNow : copy.talk}
             />
           </span>
         )}
@@ -297,14 +304,14 @@ export function Composer({
           <input ref={fileRef} type="file" onChange={pickPhoto} hidden />
           <Sheet
             open={menu}
-            title="More"
+            title={copy.moreTitle}
             onClose={closeMenu}
             onBack={page ? () => setPage(null) : undefined}
-            backLabel="Routines"
+            backLabel={copy.backLabel}
             className="mobile-tools-sheet"
           >
             {page === "routines" ? (
-              <nav className="mobile-tools-list" aria-label="Run a routine">
+              <nav className="mobile-tools-list" aria-label={copy.runRoutineAria}>
                 {more.routines.map((r) => (
                   <button
                     key={r.name}
@@ -316,7 +323,7 @@ export function Composer({
                     <Icon name="play" size={20} />
                     <span className="mobile-tools-item__text">
                       <span>{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</span>
-                      <small>Run it now</small>
+                      <small>{copy.runNow}</small>
                     </span>
                   </button>
                 ))}
@@ -327,14 +334,14 @@ export function Composer({
                 >
                   <Icon name={more.routines.length ? "edit" : "plus"} size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>{more.routines.length ? "Edit routines" : "Make a routine"}</span>
-                    <small>In Ideas</small>
+                    <span>{more.routines.length ? copy.editRoutines : copy.makeRoutine}</span>
+                    <small>{copy.inIdeas}</small>
                   </span>
                   <Icon name="chevronRight" size={15} />
                 </button>
               </nav>
             ) : (
-              <nav className="mobile-tools-list" aria-label="More for this request">
+              <nav className="mobile-tools-list" aria-label={copy.moreForRequestAria}>
                 <button
                   type="button"
                   className="mobile-tools-item"
@@ -343,10 +350,8 @@ export function Composer({
                 >
                   <Icon name="image" size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>Ask about a photo or file</span>
-                    <small>
-                      {typed ? `With “${text.trim()}”` : "A photo, a PDF, or a text file"}
-                    </small>
+                    <span>{copy.photoTitle}</span>
+                    <small>{typed ? copy.withText(text.trim()) : copy.photoSub}</small>
                   </span>
                   <Icon name="chevronRight" size={15} />
                 </button>
@@ -359,8 +364,8 @@ export function Composer({
                 >
                   <Icon name="globe" size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>Search the web</span>
-                    <small>For your next request, then it turns off</small>
+                    <span>{copy.searchWeb}</span>
+                    <small>{copy.searchWebSub}</small>
                   </span>
                   <span className="mobile-tools-switch" aria-hidden="true" />
                 </button>
@@ -371,11 +376,11 @@ export function Composer({
                 >
                   <Icon name="play" size={20} />
                   <span className="mobile-tools-item__text">
-                    <span>Routines</span>
+                    <span>{copy.routines}</span>
                     <small>
                       {more.routines.length
-                        ? `${more.routines.length} saved, one tap to run`
-                        : "None yet"}
+                        ? copy.savedRoutines(more.routines.length)
+                        : copy.noneYet}
                     </small>
                   </span>
                   <Icon name="chevronRight" size={15} />

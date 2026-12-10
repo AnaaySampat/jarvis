@@ -141,3 +141,28 @@ it("transcribes with the first of several pasted Groq keys", async () => {
   );
   expect(auth).toEqual(["Bearer gsk_first"]);
 });
+
+it("asks the recogniser for the chosen language, with a matching hint", async () => {
+  let form: FormData | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      form = init?.body as FormData;
+      return new Response(JSON.stringify({ text: "accendi la torcia" }));
+    }),
+  );
+  expect(await transcribe(new Blob(["x"]), { groqKey: "gsk", language: "it-IT" })).toBe(
+    "accendi la torcia",
+  );
+  // Whisper wants the bare code; the prompt is the Italian hint, not the English one.
+  expect(form?.get("language")).toBe("it");
+  expect(String(form?.get("prompt"))).toContain("italiano");
+});
+
+it("screens an echo of the Italian prompt, so silence stays silence", () => {
+  expect(isNoiseTranscript("Un comando vocale per un assistente sul telefono, in italiano.")).toBe(
+    true,
+  );
+  expect(isNoiseTranscript("Grazie per aver guardato!")).toBe(true);
+  expect(isNoiseTranscript("accendi la torcia")).toBe(false);
+});
