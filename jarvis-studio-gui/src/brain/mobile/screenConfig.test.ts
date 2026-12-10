@@ -1,5 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { applyScreenAction, cleanLook, moveInColumn, patchScreenConfig, loadScreenConfig, panelShown } from "./screenConfig";
+import {
+  applyScreenAction,
+  cleanLook,
+  matchTheme,
+  moveInColumn,
+  patchScreenConfig,
+  loadScreenConfig,
+  panelShown,
+  SCREEN_PRESETS,
+  THEMES,
+} from "./screenConfig";
 import { cleanTopBar, DEFAULT_TOP_BAR, TOP_BAR_ACTIONS } from "./topBarConfig";
 import { toolPalette } from "../tools/registry";
 
@@ -275,3 +285,29 @@ describe("saved Android top bar", () => {
     expect(loadScreenConfig()?.topBar?.buttons).toEqual(buttons);
   });
 });
+
+describe("the tables Customize renders from", () => {
+  beforeEach(() => Object.defineProperty(globalThis, "localStorage", { configurable: true, value: new TestStorage() }));
+
+  // THEMES and SCREEN_PRESETS are drawn in Customize; the core (hud.rs) applies its own
+  // copy. They must agree, or a swatch would set a colour other than the one it shows.
+  it("every swatch sets the colours it shows", () => {
+    for (const [name, pair] of Object.entries(THEMES)) expect(matchTheme(name)).toEqual(pair);
+  });
+
+  it("every built-in style sets the look Customize previews", () => {
+    for (const [style, look] of Object.entries(SCREEN_PRESETS)) {
+      localStorage.clear();
+      expect(patchScreenConfig({ style })).toEqual(look);
+    }
+  });
+
+  it("the monitor cards start off in the core too", () => {
+    for (const card of ["system", "power", "network", "terminal", "weather"]) {
+      localStorage.clear();
+      const shownAfterToggle = patchScreenConfig({ panels: { [card]: "toggle" } }).panels?.[card];
+      expect(shownAfterToggle).toBe(!panelShown(undefined, card));
+    }
+  });
+});
+

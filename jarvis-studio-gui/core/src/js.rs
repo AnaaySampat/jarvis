@@ -249,6 +249,188 @@ pub fn test(src: &str, flags: &str, s: &str) -> bool {
     with_re(src, flags, |re| re.is_match(s))
 }
 
+/// `String(value)` for a value that crossed the JSON bridge (`null` is `"null"`; an
+/// array joins its elements with `,`, `null` ones empty; an object is
+/// `"[object Object]"`). Domains ported earlier keep private copies of this; new code
+/// uses this one.
+pub fn string_of(value: &serde_json::Value) -> String {
+    use serde_json::Value;
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.as_f64().map(number_text).unwrap_or_default(),
+        Value::String(s) => s.clone(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Null => String::new(),
+                other => string_of(other),
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".to_owned(),
+    }
+}
+
+/// `String(value ?? "")`: a missing or `null` value is the empty string.
+pub fn string_or_empty(value: Option<&serde_json::Value>) -> String {
+    match value {
+        None | Some(serde_json::Value::Null) => String::new(),
+        Some(v) => string_of(v),
+    }
+}
+
+/// `Number.prototype.toString()` (radix 10): the shortest round-tripping digits,
+/// written plainly from 1e-7 up to 1e21 and with an exponent outside that range.
+pub fn number_text(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".to_owned();
+    }
+    if f == 0.0 {
+        return "0".to_owned(); // -0 too
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    let sign = if f < 0.0 { "-" } else { "" };
+    let sci = format!("{:e}", f.abs());
+    let Some((mantissa, exp)) = sci.split_once('e') else {
+        return format!("{sign}{}", f.abs());
+    };
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let Ok(exp) = exp.parse::<i64>() else {
+        return format!("{sign}{}", f.abs());
+    };
+    let k = i64::try_from(digits.len()).unwrap_or(i64::MAX);
+    let n = exp + 1;
+    let zeros = |count: i64| "0".repeat(usize::try_from(count).unwrap_or(0));
+    let body = if k <= n && n <= 21 {
+        format!("{digits}{}", zeros(n - k))
+    } else if 0 < n && n <= 21 {
+        let at = usize::try_from(n).unwrap_or(0);
+        let (int, frac) = digits.split_at(at.min(digits.len()));
+        format!("{int}.{frac}")
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", zeros(-n))
+    } else {
+        let e = n - 1;
+        let e = if e >= 0 {
+            format!("+{e}")
+        } else {
+            e.to_string()
+        };
+        match digits.split_at(1.min(digits.len())) {
+            (first, "") => format!("{first}e{e}"),
+            (first, rest) => format!("{first}.{rest}e{e}"),
+        }
+    };
+    format!("{sign}{body}")
+}
+
+/// `Number(value)` for a value that crossed the JSON bridge, with JavaScript's string
+/// grammar: surrounding JS whitespace ignored, `""` is 0, `Infinity` with an optional
+/// sign, decimal literals, and unsigned `0x`/`0o`/`0b` integers. Anything else (Rust's
+/// own `"inf"`, `"nan"`, `"1_000"`) is NaN. An array converts through its string, so
+/// `[5]` is 5 and `[]` is 0; an object is NaN.
+pub fn number_of(value: &serde_json::Value) -> f64 {
+    use serde_json::Value;
+    match value {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => string_to_number(s),
+        Value::Array(_) => string_to_number(&string_of(value)),
+        Value::Object(_) => f64::NAN,
+    }
+}
+
+/// ECMAScript StringToNumber.
+pub fn string_to_number(s: &str) -> f64 {
+    let t = trim(s);
+    if t.is_empty() {
+        return 0.0;
+    }
+    let (sign, unsigned) = match t.as_bytes().first() {
+        Some(b'+') => (1.0, &t[1..]),
+        Some(b'-') => (-1.0, &t[1..]),
+        _ => (1.0, t),
+    };
+    if unsigned == "Infinity" {
+        return sign * f64::INFINITY;
+    }
+    let radix = match unsigned.get(..2) {
+        Some("0x" | "0X") => Some(16),
+        Some("0o" | "0O") => Some(8),
+        Some("0b" | "0B") => Some(2),
+        _ => None,
+    };
+    if let Some(radix) = radix {
+        // A sign is not allowed before a radix prefix.
+        if unsigned.len() != t.len() {
+            return f64::NAN;
+        }
+        let digits = &unsigned[2..];
+        if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+            return f64::NAN;
+        }
+        return digits.chars().fold(0.0, |acc, c| {
+            acc * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0))
+        });
+    }
+    if !is_decimal_literal(unsigned) {
+        return f64::NAN;
+    }
+    unsigned.parse::<f64>().map_or(f64::NAN, |f| sign * f)
+}
+
+/// StrUnsignedDecimalLiteral: `digits[.digits][e±digits]` or `.digits[e±digits]`.
+fn is_decimal_literal(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let digits_from = |at: usize| {
+        bytes.get(at..).map_or(0, |rest| {
+            rest.iter().take_while(|b| b.is_ascii_digit()).count()
+        })
+    };
+    let mut i = 0;
+    let int_digits = digits_from(0);
+    i += int_digits;
+    let mut frac_digits = 0;
+    if bytes.get(i) == Some(&b'.') {
+        i += 1;
+        frac_digits = digits_from(i);
+        i += frac_digits;
+    }
+    if int_digits == 0 && frac_digits == 0 {
+        return false;
+    }
+    if matches!(bytes.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(bytes.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        let exp_digits = digits_from(i);
+        if exp_digits == 0 {
+            return false;
+        }
+        i += exp_digits;
+    }
+    i == bytes.len()
+}
+
+/// `Math.round(x)`: the nearest integer, ties toward +∞ (Rust's `round` goes away
+/// from zero, so `-2.5` would differ).
+pub fn math_round(x: f64) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    let floor = x.floor();
+    if x - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,6 +476,42 @@ mod tests {
         assert!(test(r"[a\-z]", "", "-"));
         assert!(test(r"[[]", "", "["));
         assert!(test(r"[&&]", "", "&"));
+    }
+
+    #[test]
+    fn number_of_follows_javascripts_number() {
+        use serde_json::json;
+        assert_eq!(number_of(&json!(null)), 0.0);
+        assert_eq!(number_of(&json!(true)), 1.0);
+        assert_eq!(number_of(&json!(" 12 ")), 12.0);
+        assert_eq!(number_of(&json!("")), 0.0);
+        assert_eq!(number_of(&json!("0x10")), 16.0);
+        assert_eq!(number_of(&json!("1e3")), 1000.0);
+        assert_eq!(number_of(&json!(".5")), 0.5);
+        assert_eq!(number_of(&json!("5.")), 5.0);
+        assert_eq!(number_of(&json!("-Infinity")), f64::NEG_INFINITY);
+        assert_eq!(number_of(&json!([7])), 7.0);
+        assert_eq!(number_of(&json!([])), 0.0);
+        for nan in [
+            "inf", "nan", "infinity", "1_000", "-0x10", "0x", "e5", "1e", "abc",
+        ] {
+            assert!(number_of(&json!(nan)).is_nan(), "{nan}");
+        }
+        assert!(number_of(&json!([1, 2])).is_nan());
+        assert!(number_of(&json!({})).is_nan());
+    }
+
+    #[test]
+    fn string_of_and_math_round_follow_javascript() {
+        use serde_json::json;
+        assert_eq!(string_of(&json!([1, null, "a"])), "1,,a");
+        assert_eq!(string_of(&json!(1.5)), "1.5");
+        assert_eq!(string_of(&json!(1e21)), "1e+21");
+        assert_eq!(string_of(&json!({"a": 1})), "[object Object]");
+        assert_eq!(string_or_empty(None), "");
+        assert_eq!(math_round(2.5), 3.0);
+        assert_eq!(math_round(-2.5), -2.0);
+        assert_eq!(math_round(-0.4), 0.0);
     }
 
     #[test]

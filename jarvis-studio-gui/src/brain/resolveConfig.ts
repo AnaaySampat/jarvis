@@ -2,10 +2,11 @@
  * Map stored onboarding/settings → BrainConfig.
  * Picks provider tier from explicit provider_mode or the selected model.
  * Tiers on mobile: Vertex AI (Service Account JSON), Gemini Developer API, Groq.
+ * The choice itself is the Rust core's (core/src/routing/tier.rs).
  */
 
 import type { BrainConfig } from "./config";
-import { modelClassFor } from "./modelPolicy";
+import { coreCall } from "./core";
 
 export const GROQ_DEFAULT = "openai/gpt-oss-120b";
 // Confirmed live on this account 2026-09-22 (Settings model discovery). Google
@@ -40,38 +41,6 @@ export interface StoredKeys {
   vertexSaJson?: string;
 }
 
-function isGeminiModel(id: string): boolean {
-  return /^(gemini|gemma)/i.test(id);
-}
-
-/** Image models are reserved for the image-generation route; they can never be
- * selected as a conversational model, even through the free-form override. */
-function isGeminiChatModel(id: string): boolean {
-  return isGeminiModel(id) && modelClassFor(id) !== "image";
-}
-
-function isGroqModel(id: string): boolean {
-  if (!id || isGeminiModel(id)) return false;
-  return id.includes("/") || /^llama|^mixtral|^gemma|^qwen|^deepseek|^openai\/gpt-oss/i.test(id);
-}
-
-/** Every provider the user can pick in Settings ▸ Models, besides "auto". */
-export const SCOPE_PROVIDERS = [
-  "vertex",
-  "gemini",
-  "groq",
-  "openrouter",
-  "nvidia",
-  "mistral",
-] as const;
-
-/** The stored provider choice: a provider id, "auto", or "" (never chosen — older
- *  installs, which inferred the provider from the picked model instead). */
-function normalizeMode(raw?: string): string {
-  const m = (raw || "").trim().toLowerCase();
-  return m === "auto" || (SCOPE_PROVIDERS as readonly string[]).includes(m) ? m : "";
-}
-
 /**
  * Split one stored secret into the several credentials it may hold, newline- or
  * comma-separated. Free-tier quota is metered per key, so pasting three Groq keys
@@ -89,7 +58,29 @@ export function splitKeys(raw?: string): string[] {
   return out;
 }
 
-/** Resolve tier + a concrete model id the chosen provider can actually serve. */
+/** The decided part of a BrainConfig (core/src/routing/tier.rs TierChoice). */
+interface TierChoice {
+  tier: BrainConfig["tier"];
+  model: string;
+  autoModel: boolean;
+  providerScope: string;
+}
+
+/** The project a Vertex service account belongs to, "" when it can't be read. */
+function vertexProject(saJson?: string): string {
+  try {
+    const parsed = JSON.parse(saJson || "{}");
+    return parsed.project_id || "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Resolve tier + a concrete model id the chosen provider can actually serve. The
+ * choice is the Rust core's (`routing.resolve_tier`): it gets which credentials exist,
+ * never the keys. The keys are split and attached here.
+ */
 export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
   const keys: BrainConfig["keys"] = {};
   const geminiKeys = splitKeys(stored.geminiKey);
@@ -108,109 +99,34 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
     const split = splitKeys(raw);
     if (split.length) keys[id] = split;
   }
-  const pinnedLocation = stored.pinnedLocation || "";
-  const picked = (stored.model || "").trim();
-  const auto = !picked || picked.toLowerCase() === "auto";
-  const mode = normalizeMode(stored.providerMode);
-
-  const geminiCfg = (model: string): BrainConfig => ({
-    tier: "gemini",
-    model,
-    autoModel: auto,
+  const choice = coreCall<TierChoice>("routing.resolve_tier", {
+    model: stored.model || "",
+    providerMode: stored.providerMode || "",
+    has: {
+      vertex: Boolean(stored.vertexSaJson),
+      gemini: Boolean(keys.gemini),
+      groq: Boolean(keys.groq),
+      openrouter: Boolean(keys.openrouter),
+      nvidia: Boolean(keys.nvidia),
+      mistral: Boolean(keys.mistral),
+    },
+    defaults: { gemini: GEMINI_DEFAULT, groq: GROQ_DEFAULT, vertex: VERTEX_DEFAULT },
+  });
+  const cfg: BrainConfig = {
+    tier: choice.tier,
+    model: choice.model,
+    autoModel: choice.autoModel,
     keys,
-    pinnedLocation,
-  });
-
-  const groqCfg = (model: string): BrainConfig => ({
-    tier: "groq",
-    model,
-    autoModel: auto,
-    keys,
-    pinnedLocation,
-  });
-
-  const vertexCfg = (model: string): BrainConfig => {
-    let project = "";
-    try {
-      const parsed = JSON.parse(stored.vertexSaJson || "{}");
-      project = parsed.project_id || "";
-    } catch {
-      /* ignore */
-    }
-    return {
-      tier: "vertex",
-      model,
-      autoModel: auto,
-      keys,
-      pinnedLocation,
-      vertexProject: project,
-      // "global" (not a region-pinned subdomain) is the broadest endpoint — it serves
-      // both the established Gemini generations and new releases (Gemini 3 series
-      // launched global-only) without a per-model region map to keep in sync.
-      vertexRegion: "global",
-      vertexServiceAccountJson: stored.vertexSaJson,
-    };
+    pinnedLocation: stored.pinnedLocation || "",
   };
-
-  // The provider the user scoped routing to. One whose key has since been removed
-  // falls back to auto rather than leaving the user with no routes at all.
-  const hasKeyFor: Record<string, boolean> = {
-    vertex: Boolean(stored.vertexSaJson),
-    gemini: Boolean(keys.gemini),
-    groq: Boolean(keys.groq),
-    openrouter: Boolean(keys.openrouter),
-    nvidia: Boolean(keys.nvidia),
-    mistral: Boolean(keys.mistral),
-  };
-  const scope = mode && mode !== "auto" && hasKeyFor[mode] ? mode : "auto";
-  const scoped = (c: BrainConfig, providerScope: string): BrainConfig => ({
-    ...c,
-    providerScope,
-  });
-
-  if (scope === "vertex") {
-    // Honor the user's picked model when it's one the Gemini family can serve;
-    // only fall back to the default on "auto" or a foreign (Groq) model id.
-    const model = !auto && isGeminiChatModel(picked) ? picked : VERTEX_DEFAULT;
-    return scoped(vertexCfg(model), scope);
+  if (choice.tier === "vertex") {
+    cfg.vertexProject = vertexProject(stored.vertexSaJson);
+    // "global" (not a region-pinned subdomain) is the broadest endpoint — it serves
+    // both the established Gemini generations and new releases (Gemini 3 series
+    // launched global-only) without a per-model region map to keep in sync.
+    cfg.vertexRegion = "global";
+    cfg.vertexServiceAccountJson = stored.vertexSaJson;
   }
-  if (scope === "gemini") {
-    const model = !auto && isGeminiChatModel(picked) ? picked : GEMINI_DEFAULT;
-    return scoped(geminiCfg(model), scope);
-  }
-  if (scope === "groq") {
-    // Anything but a Google id: the picker only offers what Groq's own listing
-    // returned, and ids like "allam-2-7b" match no family pattern.
-    const model = !auto && picked && !isGeminiModel(picked) ? picked : GROQ_DEFAULT;
-    return scoped(groqCfg(model), scope);
-  }
-
-  // Google surface + tier for everything the route ladder doesn't choose (and for
-  // the ladder's head before the first ranking). Vertex only when it's the one
-  // Google credential: GeminiProvider picks its endpoint from the tier, so the
-  // tier has to BE vertex for a Vertex route to reach Vertex.
-  const autoCfg = (): BrainConfig => {
-    if (keys.gemini) return keys.groq ? groqCfg(GROQ_DEFAULT) : geminiCfg(GEMINI_DEFAULT);
-    if (stored.vertexSaJson) return vertexCfg(VERTEX_DEFAULT);
-    if (keys.groq) return groqCfg(GROQ_DEFAULT);
-    return geminiCfg(GEMINI_DEFAULT);
-  };
-
-  if (scope !== "auto") {
-    // A pooled provider (OpenRouter / NVIDIA / Mistral): its routes come from the
-    // ladder; the tier stays a keyed Google/Groq one for everything else.
-    return scoped({ ...autoCfg(), model: auto ? "" : picked, autoModel: auto }, scope);
-  }
-
-  // No provider chosen but a model is (installs from before the provider choice):
-  // the model's family decides.
-  if (!auto) {
-    if (isGeminiChatModel(picked) && keys.gemini) return scoped(geminiCfg(picked), "gemini");
-    if (isGroqModel(picked) && keys.groq) return scoped(groqCfg(picked), "groq");
-    if (keys.groq) return scoped(groqCfg(isGroqModel(picked) ? picked : GROQ_DEFAULT), "groq");
-    if (keys.gemini)
-      return scoped(geminiCfg(isGeminiChatModel(picked) ? picked : GEMINI_DEFAULT), "gemini");
-  }
-
-  return scoped({ ...autoCfg(), autoModel: true }, "auto");
+  cfg.providerScope = choice.providerScope;
+  return cfg;
 }
