@@ -20,6 +20,10 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Checks, run 2026-12-10** (home-screen look, provider choice and Blip in the Rust core; boot screen): `npm test`
+1357 passed, 11 skipped; typecheck, lint, web build, 10 contract fixtures clean; `cargo test` 340 passed, `cargo fmt`
+and clippy (host and wasm32) clean; `npm run dev` and `vite preview` booted in Chromium with the `.wasm` loaded.
+
 **JS checks, run 2026-12-04:** `npm test` 1328 passed, 11 skipped (live-model tests); typecheck, lint and web build
 clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
 
@@ -109,6 +113,14 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   context out (Chrome keeps ~16).
 - Live tool-call rows in chat and saved tool history (11-08).
 - Agenda add/edit form, Customize move/reset, weather-card icon fix.
+- Boot screen (12-10, browser and tests only): `index.html` draws the boot ring before the bundle loads, then
+  `BootOverlay` shows a systems check (core with its load time, interface, secure keys, assistant) that only ticks
+  what happened, holds the finished check 280 ms and fades over a live home. Recovery buttons now wait 8 s.
+  Unchecked on a phone: how long the Keystore read keeps it up, and the hand-over from the splash on a cold start.
+- Blip, the home companion (12-10, browser and tests only): a small drone on the home bar, drawn per install from a
+  seed, whose mood follows the status, the connection and how the last reply went (pleased only on a reported
+  success). Tap, hold to pet; Customize ▸ Companion turns it off. Also on the boot screen and in onboarding.
+  Unchecked on a phone: frame rate on the bar next to the 3D background, TalkBack, long-press feel.
 
 **Open**
 - A config change used to kill the app. Fixed by the manifest's `configChanges` list, checked on the emulator only (try

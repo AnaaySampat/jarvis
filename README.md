@@ -29,6 +29,8 @@ The everyday stuff (flashlight, volume, brightness, timers, opening an app) skip
 
 The phone home talks in sentences instead of widgets: a greeting, the weather, a few things to try, and your answer right there in big type. One bar at the bottom does typing and talking, and the orb in it is the talk button, right under your thumb. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs fixing (say, app control is off), a banner tells you. All of it sits on a 3D background.
 
+Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. Tap it, or hold to pet it. Don't want it? **☰ ▸ Appearance ▸ Companion**.
+
 ### Watch it work in chat
 
 Replies come as cards with a thinking indicator while JARVIS works. Code blocks get **Copy** (HTML also gets **Preview**), tables and inline code render properly, math is drawn as real notation and spoken as words, and a button takes you back to the latest message. Tool calls show up live inside each reply. Tap a row to peek at its safe inputs, outcome and timing. Longer phone/PC tasks stack their progress underneath, with links to Tasks and STOP. Activity sticks around with your saved chats, and if something gets interrupted, it comes back marked as unconfirmed so you can check on it.

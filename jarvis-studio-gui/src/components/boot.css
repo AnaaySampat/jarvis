@@ -1,0 +1,320 @@
+/* boot.css — the boot screen (BootOverlay.jsx). index.html repeats the backdrop and
+   the ring inline, so its first frame, drawn before any of this has loaded, matches;
+   change one, change the other. */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 45% at 50% 36%, rgba(0, 229, 255, 0.09), transparent 70%),
+    linear-gradient(rgba(0, 229, 255, 0.025) 1px, transparent 1px) 0 0 / 100% 34px,
+    linear-gradient(90deg, rgba(0, 229, 255, 0.025) 1px, transparent 1px) 0 0 / 34px 100%,
+    #04070d;
+  color: #dff6ff;
+}
+.boot-ring {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 168px;
+  height: 168px;
+  margin: -84px 0 0 -84px;
+}
+.boot-ring svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.boot-ring .r-base {
+  fill: none;
+  stroke: rgba(0, 229, 255, 0.16);
+  stroke-width: 1;
+}
+.boot-ring .r-ticks {
+  fill: none;
+  stroke: rgba(0, 229, 255, 0.32);
+  stroke-width: 3;
+  stroke-dasharray: 1 7.1;
+}
+.boot-ring .r-arc {
+  fill: none;
+  stroke: #00e5ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 70 370;
+  transform-origin: 50% 50%;
+  animation: boot-spin 2.4s linear infinite;
+}
+.boot-ring .r-arc2 {
+  fill: none;
+  stroke: rgba(0, 229, 255, 0.55);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 40 262;
+  transform-origin: 50% 50%;
+  animation: boot-spin 3.6s linear infinite reverse;
+}
+.boot-ring .r-core {
+  fill: #00e5ff;
+  opacity: 0.85;
+  transform-origin: 50% 50%;
+  animation: boot-breathe 1.6s ease-in-out infinite;
+}
+@keyframes boot-breathe {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.boot--live {
+  --boot-ac: var(--ac, var(--accent, #00e5ff));
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  transition:
+    opacity 380ms ease,
+    transform 380ms ease;
+}
+.boot--live.is-leaving {
+  opacity: 0;
+  transform: scale(1.015);
+  pointer-events: none;
+}
+
+.boot-pet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -46%;
+}
+
+/* Finished: the arcs close into full rings for a beat. */
+.boot--live.is-complete .r-arc,
+.boot--live.is-complete .r-arc2 {
+  animation: none;
+  stroke-dasharray: 440 0;
+  transition: stroke-dasharray 260ms ease-out;
+}
+.boot--live.is-complete .r-ticks {
+  stroke: color-mix(in oklab, var(--boot-ac) 60%, transparent);
+}
+
+.boot-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(36% + 98px);
+  text-align: center;
+}
+.boot-title {
+  margin: 0;
+  font-family: "Orbitron", "Share Tech Mono", sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em; /* the spacing after the last letter, so it centres */
+  color: #e9fbff;
+  text-shadow: 0 0 18px color-mix(in oklab, var(--boot-ac) 45%, transparent);
+  animation: boot-title-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.boot-kicker {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--boot-ac) 75%, #9fb3bf);
+  animation: boot-fade-in 500ms 150ms ease-out both;
+}
+
+.boot-list {
+  position: absolute;
+  left: 50%;
+  top: calc(36% + 168px);
+  width: min(300px, 78vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50% 0;
+}
+.boot-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f8794;
+  animation: boot-row-in 380ms calc(180ms + var(--i, 0) * 70ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.boot-row-mark {
+  position: relative;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  translate: 0 1px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  opacity: 0.6;
+}
+.boot-row-name {
+  color: #b9ccd5;
+}
+.boot-row-fill {
+  flex: 1;
+  min-width: 12px;
+  border-bottom: 1px dotted color-mix(in oklab, #b9ccd5 30%, transparent);
+  translate: 0 -3px;
+}
+.boot-row-state {
+  flex: none;
+}
+.boot-row-detail {
+  color: #6f8794;
+  text-transform: none;
+}
+
+.boot-row.is-work {
+  color: color-mix(in oklab, var(--boot-ac) 80%, #b9ccd5);
+}
+.boot-row.is-work .boot-row-mark {
+  opacity: 1;
+  border-color: color-mix(in oklab, var(--boot-ac) 25%, transparent);
+  border-top-color: var(--boot-ac);
+  animation: boot-spin 0.8s linear infinite;
+}
+.boot-row-state {
+  position: relative;
+}
+/* The dots hang off the end, so the word stays aligned with the rows below. */
+.boot-row.is-work .boot-row-state::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  animation: boot-dots 1.2s steps(4, end) infinite;
+}
+.boot-row.is-done {
+  color: var(--boot-ac);
+}
+.boot-row.is-done .boot-row-mark {
+  opacity: 1;
+  border-color: var(--boot-ac);
+  background: var(--boot-ac);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--boot-ac) 60%, transparent);
+  animation: boot-tick 300ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.boot-row.is-fail {
+  color: #ffb648;
+}
+.boot-row.is-fail .boot-row-mark {
+  opacity: 1;
+  background: #ffb648;
+  border-color: #ffb648;
+}
+
+.boot-help {
+  position: absolute;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  width: min(380px, 88vw);
+  translate: -50% 0;
+  text-align: center;
+  animation: boot-fade-in 400ms ease-out both;
+}
+.boot-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #a9bcc6;
+}
+.boot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.boot-actions .setup-retry {
+  margin: 0;
+}
+
+/* Short screens (a phone on its side): a smaller ring, everything higher. */
+@media (max-height: 560px) {
+  .boot .boot-ring {
+    top: 26%;
+    transform: scale(0.72);
+  }
+  .boot-head {
+    top: calc(26% + 66px);
+  }
+  .boot-list {
+    top: calc(26% + 128px);
+  }
+}
+
+@keyframes boot-title-in {
+  from {
+    opacity: 0;
+    letter-spacing: 0.8em;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.42em;
+    filter: blur(0);
+  }
+}
+@keyframes boot-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes boot-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes boot-dots {
+  0% {
+    content: "";
+  }
+  25% {
+    content: ".";
+  }
+  50% {
+    content: "..";
+  }
+  75% {
+    content: "...";
+  }
+}
+@keyframes boot-tick {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot--live,
+  .boot--live * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

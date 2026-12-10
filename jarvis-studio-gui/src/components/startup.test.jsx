@@ -38,10 +38,17 @@ it("allows continuing after an optional component fails and offers retry", async
 });
 it("offers startup recovery before a backend connection exists", async () => {
   vi.stubGlobal("window", {});
+  vi.useFakeTimers();
   const proceed = vi.fn();
   await act(async () => {
     renderer = create(<BootOverlay connected={false} onContinue={proceed} />);
   });
+  // The first seconds are the systems check alone; recovery follows if it stalls.
+  expect(renderer.root.findAllByType("button")).toHaveLength(0);
+  await act(async () => {
+    vi.advanceTimersByTime(9000);
+  });
+  vi.useRealTimers();
   const buttons = renderer.root.findAllByType("button");
   expect(buttons.map((button) => button.children.join(""))).toContain(
     "Retry startup",
@@ -50,6 +57,29 @@ it("offers startup recovery before a backend connection exists", async () => {
     buttons[0].props.onClick();
   });
   expect(proceed).toHaveBeenCalledOnce();
+});
+it("reports only the startup steps that have happened, then leaves", async () => {
+  vi.stubGlobal("window", {});
+  vi.useFakeTimers();
+  const text = () => JSON.stringify(renderer.toJSON());
+  await act(async () => {
+    renderer = create(<BootOverlay connected={false} configured={false} localAssistant />);
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(10);
+  });
+  // The core and the interface are up; the keys aren't, so nothing claims the assistant.
+  expect(text()).toContain("Unlocking");
+  expect(text()).not.toContain("All systems online");
+  await act(async () => {
+    renderer.update(<BootOverlay connected configured localAssistant />);
+  });
+  expect(text()).toContain("All systems online");
+  await act(async () => {
+    vi.advanceTimersByTime(1000);
+  });
+  vi.useRealTimers();
+  expect(renderer.toJSON()).toBeNull();
 });
 it("remembers an explicit key-free exploration choice across remount", async () => {
   const saved = new Map();

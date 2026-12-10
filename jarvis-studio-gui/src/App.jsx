@@ -1364,6 +1364,8 @@ export default function App() {
           <BootOverlay
             localAssistant={IS_MOBILE}
             connected={(isConnected && typeof sysInfo.needs_setup === "boolean") || exploring}
+            linked={isConnected}
+            configured={typeof sysInfo.needs_setup === "boolean"}
             onContinue={exploreLocal}
           />
         )}

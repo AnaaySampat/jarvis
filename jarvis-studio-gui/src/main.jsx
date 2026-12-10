@@ -23,6 +23,7 @@ import ControlOverlay from "./components/ControlOverlay";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
 import { initCore } from "./brain/core";
+import { bootTimes } from "./boot/bootTimes";
 import "./index.css";
 import "./hud/chat.css";
 import "./ui.css";
@@ -63,8 +64,13 @@ const root =
 
 // The brain's decisions run in the Rust core (WebAssembly, src/brain/core.ts), which
 // has to be loaded before anything renders and calls into it. Should it ever fail, the
-// app still renders and each brain call reports the failure.
+// app still renders and each brain call reports the failure. The load time is shown on
+// the boot screen (BootOverlay); index.html's splash covers the wait until then.
+const coreStart = performance.now();
 initCore()
+  .then(() => {
+    bootTimes.coreMs = Math.round(performance.now() - coreStart);
+  })
   .catch((err) => console.error("[jarvis-core] failed to load", err))
   .finally(() => {
     ReactDOM.createRoot(document.getElementById("root")).render(

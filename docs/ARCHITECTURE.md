@@ -1112,6 +1112,32 @@ reference text that never executes. PC, WhatsApp and consultation turns get none
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
 fixes over Customize's accent and corner variables.
 
+### Startup screen and Blip
+
+**Startup** has two halves that look like one. `index.html` draws the boot ring with
+inline CSS (the CSP forbids inline scripts) inside `#root`, so the first frame, before the
+bundle and the `.wasm` arrive, is already the boot screen. React's first render replaces it
+with `BootOverlay.jsx`, which draws the same ring in the same place and adds the systems
+check: one row per milestone that really happened (the core loaded, with the load time
+`main.jsx` measured into `boot/bootTimes.js`; the interface mounted; the keys or the backend;
+the assistant). It never delays the app: once `connected`, it shows the finished check for
+280 ms and fades over a home screen that is already live. A stalled start gets the recovery
+buttons after 8 s and the "needs attention" text after 40 s, as before. A launch that is
+ready on its first frame (the browser preview) never shows it. The ring's styles live in
+both `index.html` and `boot.css`; change one, change the other.
+
+**Blip** (`src/pet/`) is the companion on the phone home's bar: a small drone, its own look
+per install (shell, antenna, accessory, personality, a rare shiny one, seasonal hats).
+Every decision is the core's `pet` domain: the look from a stored seed, the mood from
+facts (status, `navigator.onLine`, how the last reply went and how long ago, idle time, the
+hour), the next idle act from a mulberry32 state passed in and out, and the answer to a tap
+or a long press. It follows rule 3: a reply is celebrated only when a tool row says
+`completed` (or a card says `ok: true`) and nothing `failed` or went `unconfirmed`; a
+failure gets sympathy, an unconfirmed result a question mark. `usePet.js` keeps the
+clocks; its timers stop while the home is covered and under reduced motion, where the CSS
+drops all movement too. Customize ▸ Companion switches it off (`jarvis.pet.v1`, local only);
+it also appears on the boot screen and in onboarding, its mood following the step.
+
 ### Ecosystem foundation preview
 
 Off by default (Settings → Advanced → Ecosystem Health). It adds conversation task cards to Tasks,
@@ -1182,7 +1208,7 @@ together. ("Functional core, imperative shell.")
  …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
 ```
 
-**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~1.5 MB) and
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~1.9 MB) and
 `src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
 the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
 are then synchronous, so ported functions kept their signatures, and the browser preview,
@@ -1204,8 +1230,8 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   that domain's `dispatch`. Arguments are a JSON array decoded into a typed tuple; the
   answer is JSON. Don't add a second way in.
 - **Pure means pure.** No I/O, no clock (`std::time` panics on wasm32; pass `now` in), no
-  randomness, and no state kept between calls: state a decision needs (the quota book) is
-  passed in and the new state returned. A Rust panic traps the instance; `core.ts`
+  randomness, and no state kept between calls: state a decision needs (the quota book, the
+  pet's mulberry32 generator) is passed in and the new state returned. A Rust panic traps the instance; `core.ts`
   replaces it, which loses nothing *because* nothing lives there. Production code may not
   `unwrap`, `expect`, `panic!` or index unchecked (clippy denies them).
 - **Facades keep their exports.** A ported module keeps every export, type and doc
@@ -1226,7 +1252,10 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
 **What moved.** `policy`, `tools`, `memory`, `schedule`, `info`, `routing` (including the
 route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs`, with the
 facades caching the answer per ranking and config so a normal turn makes no core call for
-them) and `language` are ported; `content` and `providers` in part. Provider request bodies and reply parsing
+them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s choice of provider
+and model, told which keys exist but never given one) and `hud` (the home screen's look,
+`mobile/screenConfig.ts`); `content` and `providers` in part. One domain was born here
+rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, below). Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map
@@ -1238,6 +1267,20 @@ Speed was never the reason to port: model calls take seconds and the brain's own
 microseconds in either language. The reasons are a typed, unit-tested, panic-free core that
 can't touch the network or storage by construction, and one implementation the Tauri shell
 can link natively later.
+
+**Where the line sits now.** An audit of what is left found little pure logic still in
+TypeScript: `ecosystemHealth.ts`, `remote/pc/taskResult.ts` (its results carry screenshots,
+which would have to be stripped before crossing), the small helpers in `turn/state.ts`, and
+the gesture engine `gestures/engine.ts` (pure but stateful per camera frame, shared with
+Windows). Those are the next candidates, in that order. What stays: the turn loop, providers,
+storage and the native bridge (effects), and the React UI. Rewriting the UI in a Rust
+framework would replace ~25,000 lines and lose React, KaTeX and the WebGL views for no gain
+the user would notice. The larger prize is the **Kotlin** side, which mirrors decisions the
+core now owns: `RoutePacer.kt` restates the bench windows of `routing/quota.rs` and
+`errors.rs`, and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
+`rlib` into the Android process over JNI would remove those copies, at the cost of `unsafe`
+FFI, a panic that kills the process instead of a WASM instance `core.ts` can replace, and a
+harder JVM test setup. That wants a measured spike, not a rewrite.
 
 Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy
 --all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown -- -D

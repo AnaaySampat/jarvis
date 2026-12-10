@@ -3,6 +3,29 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)
+
+Build: a release APK from `claude/wonderful-babbage-e1myq7`.
+
+- [ ] **Cold start.** Close JARVIS from Recents (not force-stop), open it: the ring shows at once (no blank frame),
+  then the systems check in the same place with "Core · Online · N ms". Write down N and how long "Secure keys ·
+  Unlocking" stays before everything ticks and the screen fades. Nothing on the home is held back afterwards.
+- [ ] **Stalled start.** Hard to force; if a start ever hangs, check that the buttons appear after ~8 s and "Connection
+  needs attention" after 40 s.
+- [ ] **Blip on home.** It sits on the bar's top-left edge without covering the last suggestion. Say "Hey Jarvis":
+  it leans in (listening), shows dots while thinking, an orbit while working, a mouth while speaking.
+- [ ] **Honest reactions.** "Turn on the flashlight" (succeeds): sparkles for a few seconds. Ask for something that
+  fails (e.g. open an app that isn't installed): a sweat drop, no sparkles. A plain question: a nod only.
+- [ ] **Touch.** Tap: a reaction per personality; five quick taps: dizzy; hold: a heart. Nothing else on the bar
+  (+, the text field, the orb) is triggered by touching Blip.
+- [ ] **Off, offline, asleep.** Customize ▸ Companion off: gone from home, boot and onboarding; on again: back, same
+  look. Airplane mode: it paces with a sweat drop. Left alone 5 minutes (1 at night): it dozes with z's.
+- [ ] **Reduced motion and TalkBack.** With Remove animations on, Blip and the boot screen are still. TalkBack reads
+  "Blip, your JARVIS companion…" and nothing else of it.
+- [ ] **Smoothness.** With the 3D background on, scroll the home and talk: no visible stutter from Blip.
+- [ ] **Customize still works** (now decided in Rust): pick a colour, a style (Iron Man / modern), a saved theme,
+  move and hide cards, reset; and say "make the accent amber", "switch to Iron Man mode", "hide the weather card".
+
 ## Teach by showing (added 2026-12-09)
 
 Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use Clock (privacy choice: Settings/Clock only).
