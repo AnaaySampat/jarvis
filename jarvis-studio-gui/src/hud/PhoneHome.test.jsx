@@ -75,6 +75,28 @@ it("talks with the orb, sends what's typed, and stops while busy", async () => {
   await act(async () => view.unmount());
 });
 
+// A request JARVIS can't take yet (still working on the last) isn't sent, and a warning
+// says so; it used to vanish from the bar as well (2026-12-11).
+it("gives the words back when the request wasn't sent, and only then", async () => {
+  const onSend = vi.fn(async () => false);
+  let view;
+  await act(async () => {
+    view = create(<Composer Core={FakeOrb} status="thinking" busy onSend={onSend} />);
+  });
+  const input = () => view.root.findByType("input");
+  const submit = () => view.root.findByType("form").props.onSubmit({ preventDefault() {} });
+  await act(async () => input().props.onChange({ target: { value: "  and the weather " } }));
+  await act(async () => submit());
+  expect(onSend).toHaveBeenCalledWith("and the weather");
+  expect(input().props.value).toBe("and the weather");
+
+  // Sent (the reading it cut short stopped): the bar stays clear.
+  onSend.mockResolvedValueOnce(true);
+  await act(async () => submit());
+  expect(input().props.value).toBe("");
+  await act(async () => view.unmount());
+});
+
 it("opens on the greeting, then shows what was asked here and the answers", async () => {
   const restored = [
     { role: "user", text: "yesterday's question" },

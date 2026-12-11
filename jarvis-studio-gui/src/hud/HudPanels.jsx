@@ -1309,19 +1309,21 @@ export function ChatOverlay({
     if (el?.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   };
 
-  // Mid-reply (thinking/working, speaking it, or a message still streaming): Stop
-  // replaces Send. The brain drops a message sent mid-reply, so the draft stays put.
-  const busy =
-    status === "thinking" ||
-    status === "working" ||
-    status === "speaking" ||
-    messages.some((m) => m.streaming);
+  // Mid-request (thinking/working, or a message still streaming): Stop replaces Send and
+  // the draft stays put, since the brain takes no new message then. While the reply is
+  // only being read out, a typed message goes: sending stops the reading (useChatTurns).
+  const working =
+    status === "thinking" || status === "working" || messages.some((m) => m.streaming);
+  const busy = working || status === "speaking";
 
   const send = (text = draft) => {
     const t = text.trim();
-    if (!t || busy) return;
-    onSend(t);
+    if (!t || working) return;
     setDraft("");
+    // Not sent after all (the reading wouldn't stop in time): the draft comes back.
+    void Promise.resolve(onSend(t)).then((sent) => {
+      if (sent === false) setDraft((now) => now || t);
+    });
   };
   const copy = useCallback(
     (text) => {
@@ -1503,7 +1505,7 @@ export function ChatOverlay({
               }
               aria-label="Message JARVIS"
             />
-            {busy && onStop ? (
+            {busy && onStop && (working || !draft.trim()) ? (
               <button
                 type="button"
                 className="cv-send cv-send--stop"

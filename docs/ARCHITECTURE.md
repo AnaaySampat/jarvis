@@ -875,7 +875,12 @@ also the wake check: a greeting must precede the name (`heardWakePhrase`,
 spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
 while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
 a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
-working on your last request — STOP cancels it." Nothing is queued. Sensitivity (Settings → Voice, 0–100, saved natively by
+working on your last request — STOP cancels it." Nothing is queued. A typed request is
+handled the same way, in `useChatTurns.sendMessage` itself: over a reply being read it
+stops the reading, waits up to 1.5 s (`SPEECH_STOP_WAIT_MS`) for that turn to end and goes;
+otherwise it gets the warning and `sendMessage` resolves false, which the home bar, the chat
+box and the routine gesture read to keep the typed text or report the routine as not run.
+Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
 

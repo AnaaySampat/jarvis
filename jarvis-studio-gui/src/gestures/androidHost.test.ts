@@ -96,3 +96,40 @@ describe("tv gesture actions", () => {
     });
   });
 });
+
+describe("routine gesture", () => {
+  // The chat can turn a request away (JARVIS still on the last one); the gesture said the
+  // routine finished all the same.
+  it.each([true, false])("says ok: %s exactly when the routine's turn was sent", async (sent) => {
+    const { listRoutines, routineTurn } = await import("../brain/schedule/routines");
+    vi.mocked(listRoutines).mockReturnValue([{ name: "Morning" }] as never);
+    vi.mocked(routineTurn).mockReturnValue("Run my morning routine.");
+    const sendMessage = vi.fn(async () => sent);
+    const host = androidGestureHost({
+      listen: vi.fn(),
+      pttStart: vi.fn(),
+      finishListen: vi.fn(),
+      cancelListen: vi.fn(),
+      stopSpeech: vi.fn(),
+      runAction: vi.fn(),
+      pcAction: vi.fn(),
+      sendMessage,
+      isReady: () => true,
+      order: {},
+      sendScreen: vi.fn(),
+    });
+    const result = await host.perform(
+      "routine.run",
+      { ...defaults(), routineName: "Morning" },
+      { photo: vi.fn() },
+    );
+    expect(sendMessage).toHaveBeenCalledWith(
+      "Run my morning routine.",
+      "Run Morning",
+      undefined,
+      false,
+      { routine: "Morning" },
+    );
+    expect(result).toEqual(expect.objectContaining({ ok: sent }));
+  });
+});

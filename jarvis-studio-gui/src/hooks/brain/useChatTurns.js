@@ -11,7 +11,7 @@ import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
 import { publicChatError } from "../useChatActivity";
 import { fileBase64, shrinkToJpeg } from "./media";
-import { PC_COMMAND_WAIT_MS, settleOrStop } from "./shared";
+import { BUSY_WARNING, PC_COMMAND_WAIT_MS, SPEECH_STOP_WAIT_MS, settleOrStop } from "./shared";
 
 export function useChatTurns({
   brainRef,
@@ -62,15 +62,34 @@ export function useChatTurns({
     searchNextRef.current = Boolean(on);
     setSearchNextState(Boolean(on));
   }, []);
+  // True while a turn's reply is being read out: the one part of a busy turn a new request
+  // may cut short, as a spoken one does (useVoice freeToListen). Typed on the home bar it
+  // used to be dropped without a word, and a long reply is read for minutes.
+  const replySpeakingRef = useRef(false);
+
   /** `options`: `action` (a spec to run instead of asking), `file` (an attachment),
-   *  `routine` (the name of the saved routine this turn runs). */
+   *  `routine` (the name of the saved routine this turn runs). Resolves false at once when
+   *  nothing was sent (empty, or JARVIS is still working on the last request, which a
+   *  warning says), else true once the turn is over. */
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, options = {}) => {
       const { action, file, routine } = options;
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
-      if (!t || busyRef.current || !brainRef.current) return;
+      if (!t || !brainRef.current) return false;
+      if (busyRef.current && replySpeakingRef.current) {
+        // Only reading its reply: stop, and go once that turn lets go.
+        void webSpeechTTS.stop();
+        const until = Date.now() + SPEECH_STOP_WAIT_MS;
+        while (busyRef.current && Date.now() < until) {
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      }
+      if (busyRef.current) {
+        pushWarning(BUSY_WARNING);
+        return false;
+      }
       // Only a plain request: a routine run, a photo or a shared link has its own display.
       if (searchNextRef.current && !display && !action) {
         display = t;
@@ -130,6 +149,7 @@ export function useChatTurns({
         let speech;
         if (speaks) {
           setStatus("speaking");
+          replySpeakingRef.current = true;
           speech = webSpeechTTS.speak(spoken);
         }
         try {
@@ -148,13 +168,16 @@ export function useChatTurns({
         }
         await speech;
       } finally {
+        replySpeakingRef.current = false;
         busyRef.current = false;
         setStatus("idle");
       }
+      return true;
     },
     [
       beginChat,
       setSearchNext,
+      pushWarning,
       voiceMarksRef,
       busyRef,
       brainRef,

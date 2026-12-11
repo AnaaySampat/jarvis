@@ -7,6 +7,15 @@ export const uid = () => `${Date.now()}_${Math.floor(performance.now() * 1000) %
 // WhatsApp commands on the phone wait the same.
 export const PC_COMMAND_WAIT_MS = 30_000;
 
+// What a request that comes while JARVIS is still working on the last one is told, typed
+// or spoken: it is dropped, never queued.
+export const BUSY_WARNING = "Still working on your last request — STOP cancels it.";
+
+// How long a new request waits for the turn whose reply it cut short (by stopping the
+// reading of it) to let go. Stopping speech resolves at once; this only bounds a native
+// call still out.
+export const SPEECH_STOP_WAIT_MS = 1_500;
+
 // How long STOP waits for a stopped turn to wind down before the chat lets go of it.
 // STOP aborts the model call in flight, so this is only reached when a native call or a
 // tool's own request is still out; that turn can't start anything new (its signal stays

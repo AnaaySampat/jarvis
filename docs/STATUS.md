@@ -36,7 +36,12 @@ from 3 to 20 minutes, since 3 let go mid-reply from about 2,200 characters. Chec
 the edited `PhonePlugin.kt` lines compiled against stub TTS classes and run through 6 engine scenarios, on a plain JVM;
 `PhonePlugin.kt` itself is uncompiled (no Android SDK). `npm test` 1399 passed, 11 skipped; typecheck and lint clean.
 
-**Open**: a request typed on the home bar while JARVIS is busy, speaking included, is dropped without a word.
+**Built 2026-12-11, never run on a device: a request typed while JARVIS is busy is never dropped silently.** Typed
+while the reply is being read (on the home bar or in the chat), it stops the reading and goes, as a spoken one did
+already. Typed while JARVIS is still working on the last request, it isn't sent: "Still working on your last request
+— STOP cancels it." shows, the words go back into the box, and a routine started by gesture says it didn't start.
+In the chat, Send replaces Stop while the reply is read and something is typed. Checks: `npm test` 1406 passed,
+11 skipped; typecheck and lint clean.
 
 **Checks, run 2026-12-11** (one copy of each word list): `npm test` 1392 passed, 11 skipped; typecheck, lint, web
 build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host and wasm32) clean; Kotlin on a
@@ -132,7 +137,8 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Settings index and pages, HUD sheets, Android Back stepping out of them (09-25); home Status panel, cards and sheets
   (10-18); command palette, style/colour/background/density and card visibility changes (10-23).
 - Chat: photo upload, Markdown tables (10-19); saved chats archive/restore/delete, copy (10-23); tables, charts and
-  flowcharts render (10-24); a message typed while speaking is kept (10-18).
+  flowcharts render (10-24); a message typed while speaking is kept (10-18; since 12-11 it is sent and stops the
+  reading, not yet run on a device).
 
 **Built**
 - Two-step first-run setup with live key checks: logic and screens checked on the emulator and in a browser (10-17); on
