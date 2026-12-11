@@ -21,7 +21,8 @@ import { appLabel, Tv, TvUnreachable, type TvShell } from "./tv";
 export interface Sight {
   /** One vision call → the model's reply, "" when no vision model answered. */
   see(system: string, prompt: string, image: string): Promise<string>;
-  onStep?(line: string, ok: boolean): void;
+  /** `kind`: the command that ran ("keys", "open_app"…), or "power" for waking the TV. */
+  onStep?(line: string, ok: boolean, kind: string): void;
   onShot?(image: string): void;
   shouldStop?(): boolean;
   wait(ms: number): Promise<void>;
@@ -220,13 +221,13 @@ export async function runTvTask(shell: TvShell, goal: string, sight: Sight): Pro
   const steps: string[] = [];
   const fail = (summary: string): ToolResult => ({ ok: false, summary });
   const stopped = (): ToolResult => ({ ok: false, summary: "Stopped.", error: "cancelled" });
-  const log = (line: string, ok = true) => sight.onStep?.(line, ok);
+  const log = (line: string, ok: boolean, kind: string) => sight.onStep?.(line, ok, kind);
 
   try {
     if ((await tv.wakefulness()) !== "Awake") {
       const r = await tv.power(true);
       steps.push(`wake the TV → ${r.ok ? "ok" : "FAILED"}: ${r.summary}`);
-      log(r.summary, r.ok);
+      log(r.summary, r.ok, "power");
       if (!r.ok) return fail(r.summary);
     }
     const deadline = now() + DEADLINE_MS;
@@ -285,15 +286,13 @@ export async function runTvTask(shell: TvShell, goal: string, sight: Sight): Pro
         .trim()
         .toLowerCase();
 
-      if (["done", "finished", "complete"].includes(doing)) {
+      if (doing === "done") {
         const summary = String(cmd.summary ?? "").trim() || "Done on the TV.";
-        log(summary);
+        log(summary, true, "done");
         return { ok: true, summary };
       }
-      if (doing === "fail" || doing === "ask") {
-        return fail(
-          String(cmd.reason ?? cmd.question ?? "").trim() || "I couldn't do that on the TV.",
-        );
+      if (doing === "fail") {
+        return fail(String(cmd.reason ?? "").trim() || "I couldn't do that on the TV.");
       }
       let ok = true;
       let msg = "";
@@ -331,7 +330,7 @@ export async function runTvTask(shell: TvShell, goal: string, sight: Sight): Pro
         continue;
       }
       steps.push(`${doing} → ${ok ? "ok" : "FAILED"}: ${msg}`);
-      log(msg, ok);
+      log(msg, ok, doing);
       if (settle) await sight.wait(settle);
     }
     return fail("I ran out of steps on the TV before finishing that.");

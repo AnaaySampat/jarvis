@@ -40,7 +40,8 @@ describe("toSpec", () => {
       do: "remove",
       name: "bedtime",
       time: "",
-      days: "daily",
+      at_home: false,
+      days: [],
       prompt: "",
       match: "bedtime",
     });
@@ -55,7 +56,7 @@ describe("toSpec", () => {
       do: "add",
       name: "morning routine",
       steps: "",
-      triggers: "",
+      triggers: [],
       query: "morning routine",
     });
   });

@@ -258,6 +258,10 @@ pub struct TaskBeginRequest {
     #[serde(rename = "deadlineAtMs")]
     pub deadline_at_ms: i64,
     pub risk: String,
+    /// phone_task's declared consequence (look, change, external, critical), read when
+    /// `risk` is blank.
+    #[serde(default)]
+    pub consequence: String,
     #[serde(default, rename = "sourceDeviceId")]
     pub source_device_id: String,
     #[serde(default, rename = "capabilityProfileJson")]
@@ -335,6 +339,9 @@ pub struct OperatorStartRequest {
     pub goal: String,
     #[serde(default)]
     pub consent: bool,
+    /// phone_task's declared consequence (look, change, external, critical); "" asks first.
+    #[serde(default)]
+    pub consequence: String,
     /// Resolved model routes (url + auth headers + wire format); memory-only natively.
     #[serde(rename = "routesJson")]
     pub routes_json: String,
@@ -741,6 +748,9 @@ pub struct SystemSettingsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpeakRequest {
     pub text: String,
+    /// An installed voice's exact name (from `list_voices`); none = the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
 }
 
 /// Live HUD telemetry from the native Android layer.

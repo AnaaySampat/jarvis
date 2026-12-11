@@ -5,6 +5,7 @@
  */
 
 import { configReady } from "../config";
+import { StoppedError } from "../errorClass";
 import {
   FROM_PC_TOOLS,
   FROM_TELEGRAM_TOOLS,
@@ -134,7 +135,8 @@ export async function resumeWorkflow(
   request?: ChatRequestContext,
 ): Promise<string> {
   const { opts, getConfig, journal, recovery } = ctx;
-  if (!configReady(getConfig())) throw new Error("Set up an AI provider before continuing.");
+  if (!configReady(getConfig()))
+    throw new StoppedError("no_provider", "Set up an AI provider before continuing.");
   const run = recovery.claim(id, token);
   try {
     // Keep completed effects out of a continuation, including broad operators

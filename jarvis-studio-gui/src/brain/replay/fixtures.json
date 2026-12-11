@@ -121,7 +121,8 @@
           {
             "name": "phone_task",
             "args": {
-              "goal": "click a photo"
+              "goal": "click a photo",
+              "consequence": "change"
             }
           }
         ]
@@ -131,7 +132,8 @@
           {
             "name": "phone_task",
             "args": {
-              "goal": "open the Camera app and press the shutter button once"
+              "goal": "open the Camera app and press the shutter button once",
+              "consequence": "change"
             }
           }
         ]
@@ -348,7 +350,7 @@
               "name": "morning",
               "prompt": "give me the weather",
               "time": "07:00",
-              "days": "weekdays"
+              "days": ["mon", "tue", "wed", "thu", "fri"]
             }
           }
         ]
@@ -369,7 +371,7 @@
           "type": "routine",
           "do": "add",
           "time": "07:00",
-          "days": "weekdays"
+          "days": ["mon", "tue", "wed", "thu", "fri"]
         }
       ],
       "offered": ["manage_routine"]

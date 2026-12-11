@@ -107,6 +107,12 @@ class OperatorChainTest {
         assertEquals(1, goalClauses("Message Priya and Rahul on WhatsApp: I'm running late").size)
         assertEquals(1, goalClauses("play rock and roll").size)
         assertEquals(1, goalClauses("check which apps have camera and microphone permission").size)
+        // Every joiner the core splits on: Hinglish ones and "also" too.
+        assertEquals(
+            listOf("open YouTube", "message Priya hi"),
+            goalClauses("open YouTube aur message Priya hi"),
+        )
+        assertEquals(listOf("turn on wifi", "open Maps"), goalClauses("turn on wifi also open Maps"))
         // A lead-in that asks nothing belongs to the part after it.
         assertEquals(
             listOf("on my phone, check in Settings what the security patch level is"),

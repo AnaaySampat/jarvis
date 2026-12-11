@@ -264,6 +264,23 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   correct. The model does the language work once, in the call; a handler takes the values
   as given and never re-reads a sentence for an event, a count or a list. A field that
   needs a word list or a keyword sniff to interpret should be an enum, a number or a list.
+  Times are 24-hour `HH:MM` and dates real `YYYY-MM-DD` (the validator's `clock` and `date`
+  formats; the prompt's TODAY line carries the ISO date), weekdays a list from `WEEKDAYS`,
+  and a list's items can have their own enum. So `set_reminder` takes `in_seconds`, or
+  `time` with an optional `date` (`schedule.clock_time`/`iso_date` check them; there is no
+  English date parser), `manage_routine` an `at_home` flag and a day list that
+  `schedule.days_spec` turns into the stored spec ("weekdays", "mon,wed"), and
+  `customize_screen` names its setting (`colour`, `hex`, `style`, `background`, `density`,
+  `panel`, `direction`) from the choices `screenConfig.ts` lists, matched exactly by
+  `hud.screen_action`.
+- **What the app tells itself goes as a code, never as its own English read back.** An
+  operator step carries a `kind` (`StepKind` in `OperatorCore.kt`: the command, or plan,
+  look, note, wait, check, warn) that picks its activity icon (`STEP_ICONS` in
+  `agentActivity.js`) and decides whether it acted; a stop the chat may show is a
+  `StoppedError` with a code; the weather line reads the WMO code; gesture hints and a plain
+  camera-off are flags (`messageIsHint`, `idle`); settings screens, the power sheet and the
+  local-model group are chosen by exact code or `kind`. A new status text needs no matching
+  change anywhere else.
 - `tools/registry.ts` decides **which tools the model is told about**: `TOOLS` lists every
   definition in the order providers see; `toolPalette()` keeps those offered here
   (`capabilitiesFor()` reads the keys) and not marked unavailable; `toSpec` lowers a call.
@@ -437,9 +454,10 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   console out of logcat.
 - With no tool run this turn, these get one silent recheck round: a `reply` whose own
   `done` label says something was done; a reply containing an earlier turn's tool result
-  (compared with the replayed results, not a word list); a stated phone or TV fact. Only a
-  free-text answer (a provider that can't be forced) falls back to the action-verb and
-  claim-word lists. When both a repeated result and a claim match, the model is told about
+  (compared with the replayed results, not a word list); a stated phone, PC or TV fact (the
+  reply's optional `about_device` label, in any language, or English words about the
+  device in the request). Only a free-text answer (a provider that can't be forced) falls
+  back to the action-verb and claim-word lists. When both a repeated result and a claim match, the model is told about
   the repeat. A turn that runs out of rounds answers from the results it has.
 - When nothing ran and a call was refused (invalid, out of scope, a refused retry), the
   refusal is the answer, so a "Done." can't follow it. An answer the model marked
@@ -690,7 +708,12 @@ or add a mid-task step that needs the WebView awake.
   STOP never waits out a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
-  JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
+  JARVIS is on screen. The task's risk (`taskRisk`) is the higher of `phone_task`'s typed
+  `consequence` (the brain's model judges the request in any language: look, change,
+  external, critical) and the goal's English words; it fails closed, so a missing
+  consequence asks first, and so does every task but a lookup on a phone whose language
+  isn't English (the label checks can't read it). A step is rated by its label's words,
+  and at least R2 when the executor marks the command `"commits": true`. There is no mid-task approval or question, so an R3 step, or an R2
   step without consent, suspends the task. `enter` is R2 in any messaging goal. A lookup
   goal may walk through sensitive areas (security, permissions) without becoming R3. That
   is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my
@@ -705,7 +728,9 @@ or add a mid-task step that needs the WebView awake.
   screenshots and refuses gestures, so the operator can't cancel itself.
 - **Truthful completion.** `done` is reported only after the checker passes it, with a
   receipt the journal's compare-and-set accepts. The checker judges a fresh observation
-  and answers with `checks` first; a "pass" listing an unmet check is refused. A "done"
+  and answers with `checks` first; a "pass" listing an unmet check is refused. Its verdict
+  is read only from the declared fields (`verdict` "pass"/"fail", or `met` as a JSON
+  boolean); anything else is no verdict, not a word to interpret. A "done"
   that narrates non-completion goes back to work. A second rejection with nothing done in
   between ends as `unverified`. Before any give-up the checker looks once, since the goal
   may already be met. The checker makes one check per part of the goal; give-up and
@@ -727,6 +752,9 @@ or add a mid-task step that needs the WebView awake.
 - **Doing exactly the goal.** Find/open/show goals are done when the thing is on screen;
   never toggle beyond the goal. The checker fails an unrequested change and ignores the
   route taken.
+- **Declared commands only.** The executor's commands are the ones its prompt lists
+  (`OPERATOR_COMMANDS`); there are no aliases ("click", "launch", "finished"). Anything
+  else is sent back as a bad reply naming the rule, and nothing runs.
 - **Hardware facts** (model, manufacturer, Android version, SDK) come with observations,
   so those queries need no taps; a device name can't substitute for a model code.
 
@@ -911,6 +939,12 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 (`MediaRecorder` → Groq Whisper, falling back to Vertex Chirp) for listening. **Don't add a
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
+
+Android's WebView has no `speechSynthesis`, so replies are spoken through the native
+`speak` command. Its voice is the one chosen in Settings ▸ Voice (`tts_voice`, an exact
+name from `list_voices`); with none chosen, the best installed voice for the phone's
+language, British English when that is English, picked by Android's own voice fields
+(locale, quality, offline), never by guessing at voice names.
 
 `webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
 returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
@@ -1322,6 +1356,14 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   already store.
 - **Nothing calls the core at import time.** Modules are evaluated before `initCore()`
   runs; `src/main.test.js` fails if any brain or hook module calls in while loading.
+- **One list, and pinned copies.** A word list or pattern lives once in the core
+  (`language::joiners!`/`next_words!`, `schedule::WEEKDAYS`/`DAY_NAMES`, `intents::unit`,
+  `memory::CONSEQUENCE`, the provider-limit patterns in `routing/errors.rs`); each user
+  adds only what it alone needs. Where something can't call the core (the native operator
+  while the WebView sleeps, the speech screen, tool definitions built at import time) it
+  keeps a copy, and a test pins the copy to the core's: `providerLimits.test.ts`
+  (`RoutePacer.kt`), `joiners.test.ts` (`OperatorCore.kt`, `stt.ts`),
+  `schedule/weekdays.test.ts` (tool enums, the HUD). Don't add a third copy without one.
 - **Don't port what the bridge makes slower.** Every call serialises its arguments as JSON.
   Small inputs (a sentence, a route, a tool call) cost microseconds; shipping big arrays per
   call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
@@ -1358,7 +1400,7 @@ storage and the native bridge (effects), and the React UI. Rewriting the UI in a
 framework would replace ~25,000 lines and lose React, KaTeX and the WebGL views for no gain
 the user would notice. The larger prize is the **Kotlin** side, which mirrors decisions the
 core now owns: `RoutePacer.kt` restates the bench windows of `routing/quota.rs` and
-`errors.rs`, and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
+`errors.rs` (its limit patterns pinned by `providerLimits.test.ts`), and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
 `rlib` into the Android process over JNI would remove those copies, at the cost of `unsafe`
 FFI, a panic that kills the process instead of a WASM instance `core.ts` can replace, and a
 harder JVM test setup. That wants a measured spike, not a rewrite.

@@ -114,6 +114,17 @@ fn effect_target(spec: &Value) -> Option<String> {
             Some(Value::String(s)) => s.to_lowercase(),
             Some(Value::Number(n)) => n.to_string(),
             Some(Value::Bool(b)) => b.to_string(),
+            // A typed list (an alarm's days): the same days in any order are the same.
+            Some(Value::Array(items)) => {
+                let mut parts: Vec<String> = items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_lowercase)
+                    .collect();
+                parts.sort();
+                parts.dedup();
+                parts.join(",")
+            }
             _ => String::new(),
         };
         raw.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -131,7 +142,12 @@ fn effect_target(spec: &Value) -> Option<String> {
             "timer" => format!("clock:timer:{}", text("seconds")),
             _ => format!("clock:{action}"),
         },
-        "reminder" => format!("reminder:{}", text("when")),
+        "reminder" => format!(
+            "reminder:{}:{}:{}",
+            text("in_seconds"),
+            text("time"),
+            text("date")
+        ),
         // A learned task is one fixed procedure in one app: running it again is the retry.
         "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
         "message" | "call" => format!("{ty}:{}", text("to")),
@@ -343,13 +359,14 @@ mod tests {
     #[test]
     fn an_unconfirmed_effect_blocks_only_its_repeats() {
         use serde_json::json;
-        let alarm = json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 0, "label": "", "days": ""});
+        let alarm = json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 0, "label": "", "days": ["mon", "fri"]});
         let text_mum = json!({"type": "message", "to": "Mum", "text": "late", "app": "whatsapp"});
         let ran = [Some(alarm.clone()), Some(text_mum)];
         // Other steps of the same request.
         for next in [
             json!({"type": "device", "do": "dnd_on"}),
-            json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 30, "label": "", "days": ""}),
+            json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 30, "label": "", "days": ["mon", "fri"]}),
+            json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 0, "label": "", "days": []}),
             json!({"type": "clock", "do": "timer", "seconds": 300, "label": ""}),
             json!({"type": "message", "to": "Dad", "text": "late", "app": "whatsapp"}),
             json!({"type": "call", "to": "Mum", "app": "phone", "video": false}),
@@ -358,7 +375,7 @@ mod tests {
         }
         // The same effect again, however it is worded or routed.
         for next in [
-            json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 0, "label": "wake up", "days": ""}),
+            json!({"type": "clock", "do": "alarm", "hour": 7, "minute": 0, "label": "wake up", "days": ["fri", "mon"]}),
             json!({"type": "message", "to": " mum ", "text": "running late", "app": "sms"}),
             json!({"type": "phone_task", "goal": "open Clock and set a 7am alarm"}),
             json!({"type": "pc_task", "goal": "message mum", "kind": "browser"}),

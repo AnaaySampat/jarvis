@@ -68,6 +68,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::speak,
             commands::stop_speaking,
             commands::poll_speaking,
+            commands::list_voices,
             commands::start_gesture_recognition,
             commands::stop_gesture_recognition,
             commands::poll_gesture_recognition,

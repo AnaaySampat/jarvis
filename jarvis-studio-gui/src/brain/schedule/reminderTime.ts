@@ -1,30 +1,24 @@
 /**
- * Parse a natural-language "when" string into a concrete future time. Port of
- * `reference/python-backend-spec/reminders.py`'s `_parse_when`/`_relative_seconds` —
- * same three-tier strategy: an explicit "in N ..." relative time first (so a stray
- * clock token elsewhere can't hijack it), then an absolute clock time (12h or 24h),
- * then a bare relative duration anywhere in the string.
+ * When a reminder fires, from set_reminder's typed arguments: a countdown
+ * (`in_seconds`), or a time of day (`time`, HH:MM) with an optional later `date`
+ * (YYYY-MM-DD). The model reads the user's words; nothing here parses a sentence.
  *
- * The words are parsed in Rust (`core/src/language/reminder_time.rs`). Turning a clock
- * time into a moment stays here: it needs the local time zone and its DST rules, which
- * the WebAssembly core has no database for.
+ * The core checks the parts (`schedule.clock_time`, `schedule.iso_date`). Turning them
+ * into a moment stays here: it needs the local time zone and its DST rules, which the
+ * WebAssembly core has no database for.
  */
 
 import { coreCall } from "../core";
 
-/** The day a clock time is for (core/src/language/reminder_time.rs `ReminderDay`). */
-type ReminderDay =
-  | { kind: "ahead"; days: number }
-  | { kind: "weekday"; weekday: number }
-  | { kind: "date"; month: number; day: number; year?: number };
-
-/** What the words of a "when" say (core/src/language/reminder_time.rs `ReminderWhen`). */
-type WhenWords =
-  | { kind: "relative"; seconds: number }
-  | { kind: "clock"; hour: number; minute: number; day?: ReminderDay };
+/** set_reminder's arguments that say when. */
+export interface ReminderWhen {
+  in_seconds?: unknown;
+  time?: unknown;
+  date?: unknown;
+}
 
 /**
- * A parsed "when", including WHICH kind it was.
+ * A resolved "when", including WHICH kind it was.
  *
  * The kind matters because the two map to different Clock primitives. An absolute
  * time is an alarm. A relative one is a countdown, and forcing it through an alarm
@@ -35,78 +29,53 @@ type WhenWords =
 export interface ParsedWhen {
   /** Epoch ms of the target moment. */
   atMillis: number;
-  /** True for "in N minutes" style input, false for "at 3pm". */
+  /** True for a countdown (`in_seconds`), false for a time of day. */
   relative: boolean;
-  /** Seconds from `now` to the target — the timer length, for relative input. */
+  /** Seconds from `now` to the target — the timer length, for a countdown. */
   seconds: number;
   /**
    * An alarm set for this time of day would ring at exactly this moment: its next
-   * occurrence. False when the words put the time on a later day ("tomorrow at 9"
-   * said at 8, "on Friday"), where a Clock alarm, which only takes HH:MM, would ring
-   * early. Always true for a countdown.
+   * occurrence. False when the date puts the time on a later day, where a Clock alarm,
+   * which only takes HH:MM, would ring early. Always true for a countdown.
    */
   alarmRings: boolean;
 }
 
-export function parseReminderDetail(when: string, now: Date = new Date()): ParsedWhen | null {
-  const words = coreCall<WhenWords | null>("language.reminder_when", when || "");
-  if (!words) return null;
-  if (words.kind === "relative")
-    return {
-      atMillis: now.getTime() + words.seconds * 1000,
-      relative: true,
-      seconds: words.seconds,
-      alarmRings: true,
-    };
-  // Today at that time, or tomorrow once it has passed — with Date's own setters, so a
-  // DST change (a skipped or repeated hour) resolves exactly as it always has.
+/** Why a "when" didn't resolve: nothing usable was given, or the moment has passed. */
+export type WhenProblem = "missing" | "past";
+
+export function resolveReminderWhen(
+  when: ReminderWhen,
+  now: Date = new Date(),
+): ParsedWhen | WhenProblem {
+  const seconds = when.in_seconds;
+  if (typeof seconds === "number" && Number.isInteger(seconds) && seconds > 0)
+    return { atMillis: now.getTime() + seconds * 1000, relative: true, seconds, alarmRings: true };
+  const clock =
+    typeof when.time === "string"
+      ? coreCall<{ hour: number; minute: number } | null>("schedule.clock_time", when.time)
+      : null;
+  if (!clock) return "missing";
+  // The next time the clock shows it: today, or tomorrow once it has passed — with
+  // Date's own setters, so a DST change (a skipped or repeated hour) resolves exactly
+  // as the Clock app will.
   const next = new Date(now);
-  next.setHours(words.hour, words.minute, 0, 0);
+  next.setHours(clock.hour, clock.minute, 0, 0);
   if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
-  const target = words.day ? onDay(words.day, words.hour, words.minute, now) : next;
-  if (!target) return null;
+  let target = next;
+  if (typeof when.date === "string" && when.date.trim()) {
+    const day = coreCall<{ year: number; month: number; day: number } | null>(
+      "schedule.iso_date",
+      when.date,
+    );
+    if (!day) return "missing";
+    target = new Date(day.year, day.month - 1, day.day, clock.hour, clock.minute, 0, 0);
+    if (target.getTime() <= now.getTime()) return "past";
+  }
   return {
     atMillis: target.getTime(),
     relative: false,
     seconds: Math.round((target.getTime() - now.getTime()) / 1000),
     alarmRings: target.getTime() === next.getTime(),
   };
-}
-
-/** The moment `hour:minute` on the day the words named, or null for a date that doesn't
- *  exist (30 February) or a dated year already gone. */
-function onDay(day: ReminderDay, hour: number, minute: number, now: Date): Date | null {
-  if (day.kind === "date") {
-    const at = (year: number): Date | null => {
-      const t = new Date(year, day.month - 1, day.day, hour, minute, 0, 0);
-      return t.getMonth() === day.month - 1 && t.getDate() === day.day ? t : null;
-    };
-    const year = day.year ?? now.getFullYear();
-    const t = at(year);
-    if (t && t.getTime() > now.getTime()) return t;
-    // A date without a year that has passed this year is next year's ("25 December"
-    // said on the 26th); one with a year is simply gone. 29 February skips to a leap
-    // year at most four years on.
-    if (day.year !== undefined) return null;
-    for (let y = year + 1; y <= year + 4; y++) {
-      const later = at(y);
-      if (later) return later;
-    }
-    return null;
-  }
-  const t = new Date(now);
-  t.setHours(hour, minute, 0, 0);
-  if (day.kind === "ahead") {
-    t.setDate(t.getDate() + day.days);
-    return t;
-  }
-  t.setDate(t.getDate() + ((day.weekday - now.getDay() + 7) % 7));
-  if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 7);
-  return t;
-}
-
-/** Epoch-ms target only — the original signature, kept for callers that don't care
- *  which kind of "when" it was. */
-export function parseReminderWhen(when: string, now: Date = new Date()): number | null {
-  return parseReminderDetail(when, now)?.atMillis ?? null;
 }

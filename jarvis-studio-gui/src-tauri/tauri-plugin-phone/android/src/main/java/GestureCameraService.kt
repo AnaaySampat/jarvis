@@ -69,6 +69,8 @@ class GestureCameraService : LifecycleService() {
         val gesture: String = "UNKNOWN",
         val detectedAt: Long = 0,
         val summary: String = "Camera is off.",
+        /** True while the camera is simply off and [summary] has nothing to report. */
+        val idle: Boolean = true,
         val frameSeq: Int = 0,
         val observedAt: Long = 0,
         val pose: String = "UNKNOWN",
@@ -98,13 +100,13 @@ class GestureCameraService : LifecycleService() {
             if (state.running || state.starting) return false
             state = state.copy(starting = true, gesture = "UNKNOWN", detectedAt = 0,
                 observedAt = 0, pose = "UNKNOWN", score = 0f, landmarks = emptyList(),
-                summary = "Starting gesture camera...")
+                summary = "Starting gesture camera...", idle = false)
             return true
         }
 
         @Synchronized fun failedStart() {
             state = state.copy(starting = false, running = false,
-                summary = "Could not start the camera. Open JARVIS and try again.")
+                summary = "Could not start the camera. Open JARVIS and try again.", idle = false)
         }
     }
 
@@ -144,7 +146,7 @@ class GestureCameraService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action != ACTION_START) {
-            finish("Camera is off.")
+            finish("Camera is off.", idle = true)
             return START_NOT_STICKY
         }
         if (started || closing) return START_NOT_STICKY
@@ -551,10 +553,11 @@ class GestureCameraService : LifecycleService() {
         }
     }
 
-    private fun finish(message: String) {
+    /** Stop the session. [message] says why; [idle] marks a plain stop with nothing to report. */
+    private fun finish(message: String, idle: Boolean = false) {
         if (closing) return
         closing = true
-        state = state.copy(running = false, starting = false, summary = message)
+        state = state.copy(running = false, starting = false, summary = message, idle = idle)
         stopSelf()
     }
 
@@ -632,7 +635,7 @@ class GestureCameraService : LifecycleService() {
         photoDone = null
         main.removeCallbacksAndMessages(null)
         if (state.running || state.starting) {
-            state = state.copy(running = false, starting = false, summary = "Camera is off.")
+            state = state.copy(running = false, starting = false, summary = "Camera is off.", idle = true)
         }
         try { unregisterReceiver(screenOff) } catch (_: Exception) { }
         analysis?.clearAnalyzer()

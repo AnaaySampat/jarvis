@@ -171,7 +171,8 @@ class WorkflowRun(
     private val versionCode: Long,
     private val versionName: String,
     private val shouldStop: () -> Boolean = { false },
-    private val onStep: (String, Boolean) -> Unit = { _, _ -> },
+    /** Each step-feed line, its outcome, and the step's action as its kind (see OperatorOptions). */
+    private val onStep: (String, Boolean, String) -> Unit = { _, _, _ -> },
     private val resolveTimeoutMs: Long = 3_000L,
     private val postTimeoutMs: Long = 8_000L,
     private val pollMs: Long = 200L,
@@ -201,11 +202,11 @@ class WorkflowRun(
             val label = describe(step)
             val waited = await(step.postconditions, before)
             if (waited != null) {
-                onStep("$label — didn't happen: $waited", false)
+                onStep("$label — didn't happen: $waited", false, step.action)
                 return WfOutcome(false, "postcondition_failed", "Step ${i + 1} ($label) didn't have the expected result: $waited.")
             }
             proof.append(step.stepId).append('|')
-            onStep(label, true)
+            onStep(label, true, step.action)
             // The start screen is only known once the app is open.
             if (i == 0 && step.action == "open_app" && workflow.preconditions.isNotEmpty()) {
                 val pre = await(workflow.preconditions, null, countChecked = false)
@@ -232,7 +233,7 @@ class WorkflowRun(
     }
 
     private fun failed(step: WfStep, kind: String, why: String, drift: String = ""): WfOutcome {
-        onStep("${describe(step)} — $why", false)
+        onStep("${describe(step)} — $why", false, step.action)
         return WfOutcome(false, kind, "${describe(step)}: $why", drift)
     }
 

@@ -31,7 +31,7 @@ beforeEach(() => {
 
 describe("addRoutine", () => {
   it("normalises the time and defaults days to daily", () => {
-    const r = addRoutine({ name: "Morning", prompt: "weather and news", time: "8am" });
+    const r = addRoutine({ name: "Morning", prompt: "weather and news", time: "8:00" });
     expect(r.ok).toBe(true);
     expect(listRoutines()[0]).toMatchObject({ name: "Morning", time: "08:00", days: "daily" });
   });
@@ -39,7 +39,7 @@ describe("addRoutine", () => {
     expect(addRoutine({ name: "", prompt: "x" }).ok).toBe(false);
     expect(addRoutine({ name: "a", prompt: "" }).ok).toBe(false);
     expect(addRoutine({ name: "a", prompt: "x", time: "after lunch" }).ok).toBe(false);
-    expect(addRoutine({ name: "a", prompt: "x", days: "someday" }).ok).toBe(false);
+    expect(addRoutine({ name: "a", prompt: "x", time: "8am" }).ok).toBe(false);
     expect(listRoutines()).toHaveLength(0);
   });
   it("replaces a routine of the same name", () => {
@@ -54,7 +54,12 @@ describe("native routine alarms", () => {
 
   it("hands every save's timed routines to the native scheduler, days as getDay numbers", () => {
     addRoutine({ name: "macro", prompt: "x" });
-    addRoutine({ name: "brief", prompt: "y", time: "07:30", days: "weekdays" });
+    addRoutine({
+      name: "brief",
+      prompt: "y",
+      time: "07:30",
+      days: ["mon", "tue", "wed", "thu", "fri"],
+    });
     expect(schedule).toHaveBeenLastCalledWith([
       { name: "brief", hour: 7, minute: 30, days: [1, 2, 3, 4, 5], lastRun: "" },
     ]);
@@ -132,7 +137,7 @@ describe("saveRoutine (the on-screen form)", () => {
     expect(listRoutines().map((r) => r.name)).toEqual(["first", "gym", "last"]);
 
     const r = saveRoutine(
-      { name: "workout", prompt: "b2", time: "07:30", days: "weekdays" },
+      { name: "workout", prompt: "b2", time: "07:30", days: ["mon", "tue", "wed", "thu", "fri"] },
       "gym",
     );
     expect(r.ok).toBe(true);
@@ -170,7 +175,7 @@ describe("remove / claim", () => {
 
 describe("dueRoutines", () => {
   beforeEach(() => {
-    addRoutine({ name: "brief", prompt: "x", time: "08:00", days: "weekdays" });
+    addRoutine({ name: "brief", prompt: "x", time: "08:00", days: ["mon", "tue", "wed", "thu", "fri"] });
   });
   it("is due from its time until the catch-up window closes", () => {
     expect(dueRoutines(at(7, 59))).toHaveLength(0);
@@ -239,7 +244,7 @@ describe("routineWhen", () => {
 
 describe("when I get home", () => {
   it("a 'home' routine has no time, says so, and is handed to the arrival watcher", () => {
-    const res = addRoutine({ name: "Welcome", prompt: "turn on the TV", time: "when I get home" });
+    const res = addRoutine({ name: "Welcome", prompt: "turn on the TV", at_home: true });
     expect(res.ok).toBe(true);
     expect(res.routine).toMatchObject({ trigger: "home", origin: "phone" });
     expect(res.routine!.time).toBeUndefined();

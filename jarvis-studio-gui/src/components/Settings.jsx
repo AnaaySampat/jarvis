@@ -24,6 +24,7 @@ import SetupCheck from "./SetupCheck";
 import UpdateSettings from "./UpdateSettings";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
+import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 
@@ -355,7 +356,7 @@ export default function Settings({
     g.opts.filter((o) => o.selectable !== false).map((o) => o.value),
   );
   // Local (Ollama) models discovered by the backend — the offline-mode picker.
-  const localOpts = modelGroups.find((g) => /ollama|local/i.test(g.label))?.opts ?? [];
+  const localOpts = modelGroups.find((g) => g.kind === "local")?.opts ?? [];
   // "" means no override, which the brain treats exactly like "auto".
   const [model, setModel] = useState((sysInfo.model_override ?? sysInfo.model) || "auto");
   // Provider EDITION: vertex | gemini | groq (| offline on desktop). Keep the
@@ -365,6 +366,7 @@ export default function Settings({
     sysInfo.provider_mode || (IS_MOBILE ? "auto" : "groq"),
   );
   const [wakeWordOn, setWakeWordOn] = useState(sysInfo.wake_word !== false);
+  const [ttsVoice, setTtsVoice] = useState(sysInfo.tts_voice ?? "");
   const [wakeSensitivity, setWakeSensitivity] = useState(
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
@@ -492,6 +494,7 @@ export default function Settings({
     cfg.auto_switch_models = autoSwitch;
     if (IS_MOBILE) cfg.wake_word = wakeWordOn;
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
+    if (IS_MOBILE) cfg.tts_voice = ttsVoice;
     if (IS_MOBILE) {
       cfg.pc_commands = pcCommands;
       cfg.wa_mode = waMode;
@@ -1004,6 +1007,7 @@ export default function Settings({
                 Default: 60. Applies when you save changes.
               </p>
             </Field>
+            <VoicePicker value={ttsVoice} onChange={setTtsVoice} />
             <div className="sp-field">
               <More>
                 Needs microphone permission. Speech-to-text uses Cloud Speech-to-Text on Vertex, or

@@ -11,7 +11,7 @@
 
 use crate::bridge::{run, try_run, unknown, CoreError};
 use crate::js;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
@@ -24,12 +24,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "move_in_column" => try_run(args, |(order, panel, delta): (Value, Value, i64)| {
             move_in_column(&order, &panel, delta)
         }),
-        "screen_action" => try_run(
-            args,
-            |(action, value, panel, direction, cfg): (String, String, String, String, Value)| {
-                screen_action(&action, &value, &panel, &direction, &cfg)
-            },
-        ),
+        "screen_action" => try_run(args, |(call, cfg): (ScreenArgs, Value)| {
+            screen_action(&call, &cfg)
+        }),
         _ => unknown(name),
     }
 }
@@ -168,10 +165,10 @@ fn lower_text(v: Option<&Value>) -> String {
     js::trim(&js::string_or_empty(v)).to_lowercase()
 }
 
-/// A colour as said or picked → `[accent, accent2]`: a theme name, a hex code (its
-/// second colour empty), or a theme word inside a phrase ("make it red please");
-/// `null` when it names no colour. Only the theme table's own names count (the TS
-/// also answered `"constructor"` with `Object`'s constructor).
+/// A colour → `[accent, accent2]`: a theme's name exactly, or a hex code (its second
+/// colour empty); `null` for anything else. No phrase is searched for a theme word:
+/// the tool offers the names as choices. Only the theme table's own names count (the
+/// TS also answered `"constructor"` with `Object`'s constructor).
 pub fn match_theme(value: &Value) -> Value {
     let v = lower_text(Some(value));
     if v.is_empty() {
@@ -189,34 +186,7 @@ pub fn match_theme(value: &Value) -> Value {
     if is_hex6(&hex) {
         return pair(&hex, "");
     }
-    THEMES
-        .iter()
-        .find(|(name, _, _)| has_word(&v, name))
-        .map_or(Value::Null, |(_, a, b)| pair(a, b))
-}
-
-/// `new RegExp("\\b" + word + "\\b").test(text)` for an ASCII word.
-fn has_word(text: &str, word: &str) -> bool {
-    let is_word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
-    text.match_indices(word).any(|(at, _)| {
-        !is_word(text[..at].chars().next_back()) && !is_word(text[at + word.len()..].chars().next())
-    })
-}
-
-/// "Iron Man" / "modern" as said → a built-in preset id, or "" for neither.
-fn match_style(value: &str) -> &'static str {
-    let v = value.to_lowercase();
-    if js::test(
-        r"\b(iron ?man|reactor|helmet|arc|hud|classic|original|stark)\b",
-        "",
-        &v,
-    ) {
-        return "ironman";
-    }
-    if js::test(r"\b(modern|orb|simple|clean|calm|default|normal)\b", "", &v) {
-        return "modern";
-    }
-    ""
+    Value::Null
 }
 
 /// The valid look settings in `d` (a patch, a saved preset or an imported theme),
@@ -546,35 +516,45 @@ pub enum ScreenStep {
 
 /// The model's verbs → the short internal names (the schema and the branches shared
 /// no value once, so every call failed; both names work).
-fn alias(action: &str) -> &str {
-    match action {
-        "set_theme" | "set_accent" => "accent",
-        "set_style" => "style",
-        "set_background" => "background",
-        "set_density" => "density",
-        "show_panel" => "show",
-        "hide_panel" => "hide",
-        "toggle_panel" => "toggle",
-        "move_panel" => "move",
-        other => other,
-    }
+/// A `customize_screen` call: typed choices, as the tool declares them.
+#[derive(Debug, Default, Deserialize)]
+pub struct ScreenArgs {
+    /// One of the tool's actions; none reads the current layout.
+    #[serde(default, rename = "do")]
+    pub action: String,
+    /// A theme name from [`THEMES`].
+    #[serde(default)]
+    pub colour: String,
+    /// `#RRGGBB`, for a colour no theme has.
+    #[serde(default)]
+    pub hex: String,
+    /// A built-in style: "modern" or "ironman".
+    #[serde(default)]
+    pub style: String,
+    /// A saved theme's name.
+    #[serde(default)]
+    pub preset: String,
+    #[serde(default)]
+    pub background: String,
+    #[serde(default)]
+    pub density: String,
+    /// A home card's id ([`DEFAULT_LEFT`], [`DEFAULT_RIGHT`]).
+    #[serde(default)]
+    pub panel: String,
+    /// "up", "down", "left" or "right".
+    #[serde(default)]
+    pub direction: String,
 }
 
 /// Decide a `customize_screen` tool call against the stored config `cfg` (`null` when
-/// none is stored).
-pub fn screen_action(
-    action: &str,
-    value: &str,
-    panel: &str,
-    direction: &str,
-    cfg: &Value,
-) -> Result<ScreenStep, String> {
-    let raw = if action.is_empty() {
-        "get".to_owned()
+/// none is stored). Each setting is matched exactly: the model picks from the declared
+/// choices, so nothing here reads a phrase.
+pub fn screen_action(args: &ScreenArgs, cfg: &Value) -> Result<ScreenStep, String> {
+    let a = if args.action.is_empty() {
+        "get"
     } else {
-        action.to_lowercase()
+        args.action.as_str()
     };
-    let a = alias(&raw);
     let stored = spread(Some(cfg));
     let fail = |s: &str| Ok(ScreenStep::Fail { summary: s.into() });
     let patch = |patch: Value, summary: &str| {
@@ -625,82 +605,82 @@ pub fn screen_action(
         m.insert(key.into(), v);
         Value::Object(m)
     };
+    let panel = args.panel.as_str();
+    let known_panel = DEFAULT_LEFT.contains(&panel) || DEFAULT_RIGHT.contains(&panel);
     let panels = |state: Value| one("panels", one(panel, state));
-    let bg = value.to_lowercase();
-    if a == "toggle" && !panel.is_empty() {
-        return patch(panels("toggle".into()), updated);
-    }
-    if a == "accent" && !value.is_empty() {
-        let Value::Array(theme) = match_theme(&Value::from(value)) else {
-            return fail(&format!(
-                "I don't know the colour “{value}”. Try cyan, amber, red, green, purple or a hex code."
-            ));
-        };
-        let mut p = Map::new();
-        p.insert(
-            "accent".into(),
-            theme.first().cloned().unwrap_or(Value::Null),
-        );
-        if theme.get(1).is_some_and(truthy) {
-            p.insert(
-                "accent2".into(),
-                theme.get(1).cloned().unwrap_or(Value::Null),
-            );
-        }
-        return patch(Value::Object(p), updated);
-    }
-    if a == "style" && !value.is_empty() {
-        let style = match_style(value);
-        if !style.is_empty() {
-            let summary = if style == "ironman" {
-                "Iron Man display online."
-            } else {
-                "Switched to the modern display."
-            };
-            return patch(one("style", style.into()), summary);
-        }
-        if find_preset(Some(&Value::from(value)), &stored).is_empty() {
-            return fail("The style can be modern or Iron Man, or one of your saved themes.");
-        }
-        return patch(one("preset", value.into()), updated);
-    }
     let backgrounds = CHOICES.first().map_or(&[][..], |(_, o)| *o);
-    if a == "background" && backgrounds.contains(&bg.as_str()) && bg != "image" {
-        return patch(one("background", bg.into()), updated);
+    match (a, args.direction.as_str()) {
+        ("set_theme", _) => {
+            let hex = lower_text(Some(&Value::from(args.hex.as_str())));
+            let hex = if hex.is_empty() || hex.starts_with('#') {
+                hex
+            } else {
+                format!("#{hex}")
+            };
+            let pair = THEMES
+                .iter()
+                .find(|(name, _, _)| *name == args.colour)
+                .map(|(_, a, b)| ((*a).to_owned(), (*b).to_owned()))
+                .or_else(|| is_hex6(&hex).then(|| (hex, String::new())));
+            let Some((accent, accent2)) = pair else {
+                return fail("Pick one of the theme colours, or give a hex code (#RRGGBB).");
+            };
+            let mut p = Map::new();
+            p.insert("accent".into(), accent.into());
+            if !accent2.is_empty() {
+                p.insert("accent2".into(), accent2.into());
+            }
+            patch(Value::Object(p), updated)
+        }
+        ("set_style", _) => match args.style.as_str() {
+            "ironman" => patch(one("style", "ironman".into()), "Iron Man display online."),
+            "modern" => patch(
+                one("style", "modern".into()),
+                "Switched to the modern display.",
+            ),
+            _ if !args.preset.is_empty()
+                && !find_preset(Some(&Value::from(args.preset.as_str())), &stored).is_empty() =>
+            {
+                patch(one("preset", args.preset.as_str().into()), updated)
+            }
+            _ => fail("The style can be modern or Iron Man, or one of your saved themes."),
+        },
+        ("set_background", _)
+            if backgrounds.contains(&args.background.as_str()) && args.background != "image" =>
+        {
+            patch(one("background", args.background.as_str().into()), updated)
+        }
+        ("set_density", _) if args.density == "normal" || args.density == "compact" => {
+            patch(one("density", args.density.as_str().into()), updated)
+        }
+        ("toggle_panel", _) if known_panel => patch(panels("toggle".into()), updated),
+        ("hide_panel", _) if known_panel => patch(panels(false.into()), updated),
+        ("show_panel", _) if known_panel => patch(panels(true.into()), updated),
+        ("move_panel", direction @ ("up" | "down")) if known_panel => {
+            let order = stored.get("order").cloned().unwrap_or(Value::Null);
+            let delta = if direction == "up" { -1 } else { 1 };
+            let rails = move_in_column(&order, &Value::from(panel), delta)?;
+            let order = serde_json::to_value(rails).map_err(|e| e.to_string())?;
+            patch(one("order", order), updated)
+        }
+        ("move_panel", direction @ ("left" | "right")) if known_panel => {
+            let order = stored.get("order").cloned().unwrap_or(Value::Null);
+            let mut left = rail(&order, "left", &DEFAULT_LEFT)?;
+            let mut right = rail(&order, "right", &DEFAULT_RIGHT)?;
+            let me = Value::from(panel);
+            let (from, to) = if direction == "left" {
+                (&mut right, &mut left)
+            } else {
+                (&mut left, &mut right)
+            };
+            from.retain(|p| !strict_eq(p, &me));
+            to.retain(|p| !strict_eq(p, &me));
+            to.push(me);
+            let rails = serde_json::to_value(Rails { left, right }).map_err(|e| e.to_string())?;
+            patch(one("order", rails), updated)
+        }
+        _ => fail("I didn't understand that screen customisation."),
     }
-    if a == "density" && (value == "normal" || value == "compact") {
-        return patch(one("density", value.into()), updated);
-    }
-    if a == "hide" && !panel.is_empty() {
-        return patch(panels(false.into()), updated);
-    }
-    if a == "show" && !panel.is_empty() {
-        return patch(panels(true.into()), updated);
-    }
-    if a == "move" && !panel.is_empty() && (direction == "up" || direction == "down") {
-        let order = stored.get("order").cloned().unwrap_or(Value::Null);
-        let delta = if direction == "up" { -1 } else { 1 };
-        let rails = move_in_column(&order, &Value::from(panel), delta)?;
-        let order = serde_json::to_value(rails).map_err(|e| e.to_string())?;
-        return patch(one("order", order), updated);
-    }
-    if a == "move" && !panel.is_empty() && (direction == "left" || direction == "right") {
-        let order = stored.get("order").cloned().unwrap_or(Value::Null);
-        let mut left = rail(&order, "left", &DEFAULT_LEFT)?;
-        let mut right = rail(&order, "right", &DEFAULT_RIGHT)?;
-        let me = Value::from(panel);
-        let (from, to) = if direction == "left" {
-            (&mut right, &mut left)
-        } else {
-            (&mut left, &mut right)
-        };
-        from.retain(|p| !strict_eq(p, &me));
-        to.retain(|p| !strict_eq(p, &me));
-        to.push(me);
-        let rails = serde_json::to_value(Rails { left, right }).map_err(|e| e.to_string())?;
-        return patch(one("order", rails), updated);
-    }
-    fail("I didn't understand that screen customisation.")
 }
 
 #[cfg(test)]
@@ -734,13 +714,10 @@ mod tests {
     }
 
     #[test]
-    fn themes_match_by_name_hex_or_word() {
+    fn themes_match_by_name_or_hex() {
         assert_eq!(match_theme(&json!("Amber")), json!(["#ffb648", "#ffd591"]));
         assert_eq!(match_theme(&json!("12ab34")), json!(["#12ab34", ""]));
-        assert_eq!(
-            match_theme(&json!("make it red please")),
-            json!(["#ff4d57", "#ff9197"])
-        );
+        assert_eq!(match_theme(&json!("make it red please")), Value::Null);
         assert_eq!(match_theme(&json!("reddish")), Value::Null);
         assert_eq!(match_theme(&json!("constructor")), Value::Null);
         assert_eq!(match_theme(&json!(null)), Value::Null);
@@ -799,25 +776,56 @@ mod tests {
 
     #[test]
     fn screen_actions_decide_without_touching_storage() {
+        let call = |v: Value| {
+            let args: ScreenArgs = serde_json::from_value(v).unwrap_or_default();
+            screen_action(&args, &Value::Null)
+        };
+        let fails = |v: Value| matches!(call(v), Ok(ScreenStep::Fail { .. }));
         assert_eq!(
-            screen_action("", "", "", "", &Value::Null),
+            call(json!({})),
             Ok(ScreenStep::Get {
                 summary: "Using the default layout.".into()
             })
         );
         assert_eq!(
-            screen_action("set_style", "Stark classic", "", "", &Value::Null),
+            call(json!({"do": "set_style", "style": "ironman"})),
             Ok(ScreenStep::Patch {
                 patch: json!({"style": "ironman"}),
                 summary: "Iron Man display online.".into()
             })
         );
-        assert!(matches!(
-            screen_action("set_theme", "plaid", "", "", &Value::Null),
-            Ok(ScreenStep::Fail { .. })
-        ));
         assert_eq!(
-            screen_action("move_panel", "", "weather", "left", &Value::Null),
+            call(json!({"do": "set_theme", "colour": "red"})),
+            Ok(ScreenStep::Patch {
+                patch: json!({"accent": "#ff4d57", "accent2": "#ff9197"}),
+                summary: "Updated your home screen.".into()
+            })
+        );
+        assert_eq!(
+            call(json!({"do": "set_theme", "hex": "12AB9f"})),
+            Ok(ScreenStep::Patch {
+                patch: json!({"accent": "#12ab9f"}),
+                summary: "Updated your home screen.".into()
+            })
+        );
+        // Words are no setting: a phrase, a style said as a description, an unknown card.
+        assert!(fails(
+            json!({"do": "set_theme", "colour": "dark red please"})
+        ));
+        assert!(fails(json!({"do": "set_theme", "colour": "plaid"})));
+        assert!(fails(json!({"do": "set_style", "style": "Stark classic"})));
+        assert!(fails(json!({"do": "set_style", "preset": "never saved"})));
+        assert!(fails(
+            json!({"do": "set_background", "background": "image"})
+        ));
+        assert!(fails(json!({"do": "hide_panel", "panel": "the clock"})));
+        assert!(fails(
+            json!({"do": "move_panel", "panel": "weather", "direction": "aside"})
+        ));
+        // The old internal action names are gone with the aliases.
+        assert!(fails(json!({"do": "accent", "colour": "red"})));
+        assert_eq!(
+            call(json!({"do": "move_panel", "panel": "weather", "direction": "left"})),
             Ok(ScreenStep::Patch {
                 patch: json!({"order": {
                     "left": ["system", "power", "agenda", "weather"],

@@ -6,6 +6,7 @@
 import type { BrainConfig } from "../config";
 import { playbooksPromptHint } from "../memory/playbooks";
 import { routinesPromptHint } from "../schedule/routines";
+import { localISODate } from "../schedule/store";
 import { profilePrompt } from "../memory/profile";
 
 /**
@@ -46,13 +47,25 @@ export function buildSystemPrompt(
     isolated ? "" : routinesPromptHint(),
     // Without it a fallback model takes its training cutoff for "now" when asked about
     // "latest" or "this year". Date only: it changes once a day, so caching barely notices.
-    `TODAY\n${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`,
+    // The ISO form is what date arguments take (set_reminder.date).
+    todayLine(),
     // Last: recall picks these per request (memory/store.ts `facts`), so everything above
     // stays one unchanged prefix. A chat turn passes none here and sends them in its
     // request note after the history instead (turnContext.ts), so this whole prompt is.
     userContext(facts),
   ];
   return sections.filter(Boolean).join("\n\n");
+}
+
+/** Today's date, in words and as the YYYY-MM-DD that date arguments take. */
+function todayLine(now = new Date()): string {
+  const words = now.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `TODAY\n${words} (${localISODate(now)}).`;
 }
 
 /** The recalled facts as a prompt section, or "" when there are none. */

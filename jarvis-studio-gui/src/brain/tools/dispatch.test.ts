@@ -145,7 +145,7 @@ describe("onDispatched", () => {
 
   it("carries the screen config through, which is what re-renders the HUD", async () => {
     const seen = vi.fn();
-    await dispatch({ type: "screen", do: "accent", value: "#ff0000" }, makeDeps(seen));
+    await dispatch({ type: "screen", do: "set_theme", hex: "#ff0000" }, makeDeps(seen));
     const [, result] = seen.mock.calls[0]!;
     expect(result.data).toBeDefined();
   });
@@ -360,5 +360,63 @@ describe("pc_task hand-off cards", () => {
     expect(said.map((e) => [e.data?.from, e.data?.to, e.data?.kind])).toEqual([
       ["phone", "desktop", "handover"],
     ]);
+  });
+});
+
+describe("the HUD's power sheet", () => {
+  const run = async (command: string) => {
+    const deps = makeDeps(undefined);
+    const device = vi.fn(async () => ({ ok: true, summary: "done" }));
+    const control = vi.fn(async () => ({ ok: true, summary: "opened" }));
+    (deps.platform as unknown as Record<string, unknown>).direct = { device };
+    (deps.platform as unknown as Record<string, unknown>).system = { control };
+    const reply = await dispatch({ type: "power", command }, deps);
+    return { reply, device, control };
+  };
+
+  it("mutes media rather than opening Android settings", async () => {
+    const { device, control } = await run("mute");
+    expect(device).toHaveBeenCalledWith(expect.objectContaining({ action: "mute" }));
+    expect(control).not.toHaveBeenCalled();
+  });
+
+  it("locks, refuses what Android can't do, and opens nothing for an unknown code", async () => {
+    expect((await run("lock")).device).toHaveBeenCalledWith({ action: "lock_screen" });
+    for (const code of ["sleep", "shutdown", "blocklist"]) {
+      const { reply, device, control } = await run(code);
+      expect(reply.ok, code).toBe(false);
+      expect(device).not.toHaveBeenCalled();
+      expect(control).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("a phone task's declared consequence", () => {
+  const start = async (consequence: unknown) => {
+    const deps = makeDeps(undefined);
+    const operatorStart = vi.fn(async () => ({ ok: false, summary: "stop here", error: "test" }));
+    const beginTask = vi.fn(async () => ({ ok: true, summary: "Journaled." }));
+    deps.platform.phone = {
+      isEnabled: async () => true,
+      beginTask,
+      operatorStart,
+      finishTask: vi.fn(async () => ({ ok: true, summary: "" })),
+      operatorStatus: vi.fn(),
+    } as unknown as Platform["phone"];
+    await dispatch({ type: "phone_task", goal: "message Priya hi", consequence }, deps);
+    return { operatorStart, beginTask };
+  };
+
+  it("reaches native, which never goes below it", async () => {
+    const { operatorStart, beginTask } = await start("external");
+    expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external" }));
+    expect(beginTask).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external", risk: "" }));
+  });
+
+  it("goes as blank when it isn't one of the four, so native asks first", async () => {
+    for (const value of ["sends a message", undefined]) {
+      const { operatorStart } = await start(value);
+      expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "" }));
+    }
   });
 });

@@ -20,7 +20,9 @@ export const playbook: Handler = (spec) => {
     return addPlaybook(
       String(spec.name ?? ""),
       String(spec.steps ?? ""),
-      String(spec.triggers ?? ""),
+      Array.isArray(spec.triggers)
+        ? spec.triggers.filter((t): t is string => typeof t === "string")
+        : [],
     );
   }
   if (doAction === "remove") {

@@ -28,7 +28,8 @@ describe("tool boundary validation", () => {
     ["set_alarm", { hour: 8 }],
     ["set_alarm", { hour: 8, minute: 60 }],
     ["set_alarm", { hour: -1, minute: 0 }],
-    ["set_alarm", { hour: 8, minute: 0, days: "monday-ish" }],
+    ["set_alarm", { hour: 8, minute: 0, days: ["monday-ish"] }],
+    ["set_alarm", { hour: 8, minute: 0, days: "mon,wed,fri" }],
     ["open_application", { name: " " }],
     ["send_message", { to: "Mom" }],
     ["send_message", { to: "Mom", text: " " }],
@@ -53,7 +54,7 @@ describe("tool boundary validation", () => {
 
   it.each([
     ["set_volume", { level: 40 }],
-    ["set_alarm", { hour: 0, minute: 0, days: "mon,wed,fri" }],
+    ["set_alarm", { hour: 0, minute: 0, days: ["mon", "wed", "fri"] }],
     ["device_control", { action: "brightness", value: -1 }],
     ["get_time", {}],
     ["send_message", { to: "Mom", text: " Hi! " }],

@@ -7,6 +7,7 @@ vi.mock("../components/Sheet", () => ({
 }));
 import PhoneHome, { Composer } from "./PhoneHome";
 import { weatherLine } from "./homeData";
+import { wmo } from "../brain/wmoCodes";
 
 const text = (view) => JSON.stringify(view.toJSON());
 function FakeOrb({ onClick, label }) {
@@ -14,10 +15,15 @@ function FakeOrb({ onClick, label }) {
 }
 
 it("says the weather as a sentence that reads right for every kind of condition", () => {
-  const w = (condition) => weatherLine({ temp: 24.6, condition, location: "Mumbai, Maharashtra" });
-  expect(w("overcast")).toBe("It's 25° and overcast in Mumbai.");
-  expect(w("light rain")).toBe("It's 25° in Mumbai, with light rain.");
-  expect(w("thunderstorm")).toBe("It's 25° in Mumbai, with thunderstorms.");
+  const w = (code) =>
+    weatherLine({ temp: 24.6, condition: wmo(code)[0], code, location: "Mumbai, Maharashtra" });
+  expect(w(3)).toBe("It's 25° and overcast in Mumbai.");
+  expect(w(61)).toBe("It's 25° in Mumbai, with light rain.");
+  expect(w(95)).toBe("It's 25° in Mumbai, with thunderstorms.");
+  // The code decides the sentence, not the words: a description with no code reads "with".
+  expect(weatherLine({ temp: 24.6, condition: "overcast", location: "—" })).toBe(
+    "It's 25°, with overcast.",
+  );
   expect(weatherLine({ temp: 3, condition: "—", location: "—" })).toBe("It's 3°.");
   expect(weatherLine({ temp: null })).toBe("");
   expect(weatherLine(undefined)).toBe("");

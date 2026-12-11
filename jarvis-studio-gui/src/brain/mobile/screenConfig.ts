@@ -58,6 +58,12 @@ const KEY = "jarvis.android.screen.v1";
 // same for "toggle"; this copy is for rendering, which asks once per card.)
 const PANELS_OFF = new Set(["system", "power", "network", "terminal"]);
 
+/** The home cards, by id (hud.rs DEFAULT_LEFT then DEFAULT_RIGHT). */
+export const PANEL_IDS = ["system", "power", "agenda", "weather", "network", "terminal"];
+/** The backgrounds a request can pick: Customize's, less a picture (chosen there only). */
+export const BACKGROUND_IDS = ["grid", "solid", "aurora", "minimal", "3d"];
+export const DENSITY_IDS = ["normal", "compact"];
+
 /** Whether a home card shows: as set, else on unless it's one of PANELS_OFF. */
 export const panelShown = (panels: Record<string, boolean> | undefined, key: string): boolean =>
   panels?.[key] ?? !PANELS_OFF.has(key);
@@ -119,7 +125,7 @@ function wirePatch(patch: ScreenPatch): ScreenPatch {
   return wire({ ...patch, panels, topBar: undefined });
 }
 
-/** A colour as said or picked → hex: a theme name, a hex code, or a theme word in a phrase. */
+/** A colour → hex: a theme name exactly, or a hex code. */
 export function matchTheme(value: unknown): [string, string] | null {
   return coreCall<[string, string] | null>("hud.match_theme", wire(value) ?? null);
 }
@@ -194,21 +200,32 @@ type ScreenStep =
   | { kind: "get" | "reset" | "fail"; summary: string }
   | { kind: "patch"; patch: ScreenPatch; summary: string };
 
+/** A customize_screen call (hud.rs ScreenArgs): each setting one of its choices. */
+export interface ScreenArgs {
+  /** The action; none reads the current layout. */
+  do?: string;
+  /** A THEMES name. */
+  colour?: string;
+  /** #RRGGBB. */
+  hex?: string;
+  /** A SCREEN_PRESETS id. */
+  style?: string;
+  /** A saved theme's name. */
+  preset?: string;
+  background?: string;
+  density?: string;
+  /** A PANEL_IDS id. */
+  panel?: string;
+  direction?: "up" | "down" | "left" | "right" | string;
+}
+
 /** Apply a customize_screen tool action. */
-export function applyScreenAction(
-  action: string,
-  value: string,
-  panel: string,
-  direction: string,
-): { ok: boolean; summary: string; config?: ScreenConfig } {
-  const step = coreCall<ScreenStep>(
-    "hud.screen_action",
-    String(action ?? ""),
-    String(value ?? ""),
-    String(panel ?? ""),
-    String(direction ?? ""),
-    loadScreenConfig(),
-  );
+export function applyScreenAction(args: ScreenArgs): {
+  ok: boolean;
+  summary: string;
+  config?: ScreenConfig;
+} {
+  const step = coreCall<ScreenStep>("hud.screen_action", wire(args), loadScreenConfig());
   const { summary } = step;
   switch (step.kind) {
     case "get":

@@ -21,12 +21,56 @@ function synth(): SpeechSynthesis | null {
     : null;
 }
 
+/** The voice chosen in Settings, by its exact name; "" lets the engine choose
+ *  (the best installed voice for the device language). */
+let voiceName = "";
+export function setSpeechVoice(name: string): void {
+  voiceName = typeof name === "string" ? name : "";
+}
+
+export interface InstalledVoice {
+  name: string;
+  /** BCP-47 tag, e.g. "en-GB". */
+  language: string;
+  /** Android's Voice.QUALITY_* (higher is better). */
+  quality: number;
+  /** Needs the network to speak. */
+  network: boolean;
+}
+
+/** The phone's installed voices, for the Settings picker. The first call starts
+ *  the engine, so an empty list with `ready: false` means "ask again shortly". */
+export async function listVoices(): Promise<{ ready: boolean; voices: InstalledVoice[] }> {
+  if (!inTauri()) {
+    const s = synth();
+    const voices = s ? s.getVoices() : [];
+    return {
+      ready: true,
+      voices: voices.map((v) => ({
+        name: v.name,
+        language: v.lang,
+        quality: 0,
+        network: !v.localService,
+      })),
+    };
+  }
+  try {
+    const r = (await invoke("plugin:phone|list_voices")) as {
+      ready?: boolean;
+      voices?: InstalledVoice[];
+    };
+    return { ready: r?.ready === true, voices: Array.isArray(r?.voices) ? r.voices : [] };
+  } catch {
+    return { ready: true, voices: [] };
+  }
+}
+
 // Native Android TextToSpeech (via tauri-plugin-phone). Android System WebView does
 // NOT implement window.speechSynthesis, so on-device this is the ONLY way to actually
 // produce audio. Returns false if the plugin call fails (then we fall back to synth).
 async function nativeSpeak(text: string): Promise<boolean> {
   try {
-    await invoke("plugin:phone|speak", { text });
+    await invoke("plugin:phone|speak", { text, voice: voiceName });
     return true;
   } catch {
     return false;
@@ -83,13 +127,17 @@ export function ttsAvailable(): boolean {
   }
 }
 
-/** Prefer a natural English voice when several are installed. */
+/** The voice chosen in Settings; otherwise the browser's own default for the
+ *  page's language (by the voice's fields, not its name). */
 function pickVoice(s: SpeechSynthesis): SpeechSynthesisVoice | null {
   const voices = s.getVoices();
   if (!voices.length) return null;
-  const en = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
-  const pool = en.length ? en : voices;
-  return pool.find((v) => /natural|google|neural|enhanced/i.test(v.name)) ?? pool[0];
+  const chosen = voices.find((v) => v.name === voiceName);
+  if (chosen) return chosen;
+  const language = (navigator.language || "en").toLowerCase().split("-")[0];
+  const same = voices.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === language);
+  const pool = same.length ? same : voices;
+  return pool.find((v) => v.default) ?? pool[0];
 }
 
 export const webSpeechTTS: TextToSpeech = {

@@ -130,7 +130,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface StatusReply extends NativeReply {
   done?: boolean;
-  steps?: { line: string; ok: boolean }[];
+  steps?: { line: string; ok: boolean; kind?: string }[];
   result?: {
     ok: boolean;
     kind: string;

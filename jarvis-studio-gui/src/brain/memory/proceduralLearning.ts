@@ -191,7 +191,7 @@ export function listPlaybooks(): Playbook[] {
 export function addPlaybook(
   name: string,
   steps: string,
-  triggersCsv: string,
+  triggers: string[],
 ): WorkflowMutationResult {
   const cleanName = name.trim();
   const cleanSteps = steps.trim();
@@ -209,10 +209,7 @@ export function addPlaybook(
   const draft = makeDraft(
     cleanName,
     cleanSteps,
-    triggersCsv
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean),
+    triggers.map((value) => value.trim()).filter(Boolean),
     existing,
   );
   save([...playbooks.filter((item) => item.workflowId !== draft.workflowId), draft]);

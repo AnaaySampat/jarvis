@@ -29,6 +29,8 @@ export interface AmbientLocation {
 export interface PanelWeather {
   temp: number | null;
   condition: string;
+  /** The WMO weather code `condition` and `icon` were read from, or null. */
+  code: number | null;
   /** Glyph for the current condition. The hourly strip's first entry is a forecast
    *  for this hour, which can disagree with it (rain beside "Overcast"). */
   icon: string;
@@ -107,6 +109,7 @@ export async function fetchPanelWeather(loc: AmbientLocation): Promise<PanelWeat
   return {
     temp: typeof cur.temperature_2m === "number" ? cur.temperature_2m : null,
     condition: cond,
+    code: typeof cur.weather_code === "number" ? cur.weather_code : null,
     icon,
     location: loc.place || "—",
     humidity: typeof cur.relative_humidity_2m === "number" ? cur.relative_humidity_2m : null,

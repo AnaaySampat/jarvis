@@ -5,6 +5,7 @@ import { count } from "./toolMetrics";
 import { WorkflowJournal, type Workflow } from "./workflow";
 import { hasSideEffect } from "./tools/operations";
 import { toSpec } from "./tools/registry";
+import { StoppedError } from "./errorClass";
 
 /** Protect successful effects even when a continuation rewrites the arguments. */
 export function continuationTools(run: Workflow, names: string[]): string[] {
@@ -103,7 +104,10 @@ export class WorkflowRecovery {
     const run = this.journal.list().find((r) => r.id === id);
     if (!ticket || ticket.id !== id || ticket.expires < Date.now() || !run ||
         run.state !== "suspended" || this.journal.isLive(id) || JSON.stringify(run) !== ticket.snapshot)
-      throw new Error("Task state changed. Check its outcomes again before continuing.");
+      throw new StoppedError(
+        "task_state_changed",
+        "Task state changed. Check its outcomes again before continuing.",
+      );
     run.pending = null; // Only a positively identified read-only pending step can reach here.
     run.state = "running";
     run.cancelRequested = false;

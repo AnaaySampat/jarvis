@@ -4,27 +4,42 @@
 
 export const AGENT_TASK_CAP = 10; // keep the last N autopilot tasks in the activity feed
 
-/** Emoji for a browser/phone-operator step line — shared by AgentActivity and
- *  BrowserPanel (both render the same kind of step feed). ControlOverlay keeps its
- *  own mapping: it covers desktop computer-control steps, a different vocabulary
- *  where the same words (e.g. "open") mean something else (launching an app, not
- *  navigating a page), so merging it in would silently change its icons. */
-export function stepIcon(line) {
-  const s = (line || "").toLowerCase();
-  if (s.startsWith("plan:")) return "🧭";
-  if (s.startsWith("✗") || s.includes("failed") || s.includes("couldn't")) return "✕";
-  if (s.includes("click")) return "🖱";
-  if (s.includes("type") || s.includes("typed")) return "⌨";
-  if (s.includes("scroll")) return "↕";
-  if (s.includes("search")) return "🔍";
-  if (s.includes("navigat") || s.includes("open") || s.includes("goto") || s.includes("went"))
-    return "🌐";
-  if (s.includes("wait")) return "⏳";
-  if (s.includes("back")) return "↩";
-  if (s.includes("look") || s.includes("screenshot") || s.includes("see")) return "📷";
-  if (s.includes("note")) return "📝";
-  if (s.includes("done")) return "✓";
-  return "•";
+/** Each step code's icon: OperatorCore.kt's StepKind and the actions its commands, the
+ *  TV's and a taught workflow's run (agent_step `kind`). */
+const STEP_ICONS = {
+  plan: "🧭",
+  look: "📷",
+  note: "📝",
+  wait: "⏳",
+  check: "✓",
+  done: "✓",
+  warn: "⚠",
+  open_app: "🚀",
+  tap: "🖱",
+  tap_point: "🖱",
+  tap_xy: "🖱",
+  long_press: "🖱",
+  double_tap: "🖱",
+  drag: "🖱",
+  focus: "🎯",
+  set_text: "⌨",
+  type: "⌨",
+  enter: "⌨",
+  keys: "⌨",
+  scroll: "↕",
+  back: "↩",
+  home: "⌂",
+  quick_settings: "⚙",
+  power: "⏻",
+};
+
+/** The icon for one step row of an activity feed, from its code (`step`: the agent_step
+ *  event's `kind`); a failed step is ✕.
+ *  A step without a code (the desktop's own feed sends only text) gets a plain dot: its
+ *  words are never read to guess one. */
+export function stepIcon(item) {
+  if (item?.ok === false) return "✕";
+  return STEP_ICONS[item?.step] ?? "•";
 }
 
 /** Normalise a raw base64 `agent_shot` payload into an <img>-ready src. */
@@ -54,7 +69,14 @@ export function reduceAgentEvent(prev, ev, opts = {}) {
     case "agent_step":
       return prev.map((t) =>
         t.id === d.id
-          ? { ...t, items: [...t.items, { kind: "step", line: d.line || "", ok: d.ok !== false }] }
+          ? {
+              ...t,
+              items: [
+                ...t.items,
+                // `kind` is the item's type in the feed; `step` is the step's own code.
+                { kind: "step", step: d.kind, line: d.line || "", ok: d.ok !== false },
+              ],
+            }
           : t,
       );
     case "agent_shot": {

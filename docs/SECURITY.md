@@ -17,8 +17,13 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   findings are closed.
 - Provider secrets are encrypted under an Android Keystore key. Release builds are not
   debuggable and have backups off.
-- The main remaining weaknesses: approvals and risk checks that trust the WebView or match
-  English words, and untrusted text that can still reach a turn with the full tool set (M1).
+- The main remaining weaknesses: approvals that trust the WebView (N4), risk tiers that rest
+  on the models' own declarations wherever the English word checks can't read (N5), and
+  untrusted text that can still reach a turn with the full tool set (M1).
+- The phone operator's consent gate fails closed since 2026-12-11: a task's risk is the
+  higher of the model's typed `consequence` and the word check, a missing one asks first, and
+  on a phone in another language every task but a lookup asks first (N5). Not yet run on a
+  phone.
 - Pages JARVIS writes (artifacts) run only in a separate WebView with no bridge to the app
   (*Newer surfaces ▸ Artifacts*). Checked on the emulator, not yet on a phone. HTML code
   blocks in a chat reply are previewed the same way, never in the app's WebView.
@@ -59,13 +64,20 @@ A compromised WebView could therefore act without a prompt and read stored secre
 plugin. The phone has no OS-level confirmation for R2. Fix direction: native confirmation for
 R2 and fewer exposed commands.
 
-### N5 — Risk tiers are English keyword matches (Medium)
+### N5 — Risk tiers rest partly on English words and partly on the models' word (Medium)
 
-`classifyAction` / `classifyGoalRisk` (`OperatorCore.kt`) match English words in the
-goal, labels and resource ids. An icon-only or non-English "Send" or "Pay" control can be
-rated R1. The goal list also lacks "text", "reply", "dm" and "forward", so "reply to Mom: on my
-way" starts as R1 and is caught only at the Send button, where the task suspends (no mid-task
-approval).
+A phone task's risk (`taskRisk` in `OperatorCore.kt`) is the higher of the `consequence` the
+brain's model declares on `phone_task` (look, change, external, critical; judged from the
+request in any language) and `classifyGoalRisk`'s English words. A missing or unknown
+declaration asks first, and on a phone whose language isn't English every task but a lookup
+asks first, since the step checks can't read its buttons. Each step is rated by the English
+words in its label and resource id, raised to R2 when the executor marks the command
+`commits` (it sends, pays or deletes, in any language).
+
+What is left: both declarations come from models, and the executor reads untrusted screens
+(M1). A task the model under-declares on an English phone, with an icon-only Send the
+executor doesn't mark, is still rated R1 at that step; so is a lookup on a phone in another
+language. The words only ever raise a declared risk, never lower it.
 
 ### N8 — A WhatsApp number's country can come from the phone's language (Medium)
 
@@ -201,7 +213,9 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   WebView (N4), as every command does.
 - A replay acts like the operator (same accessibility service) but with no model: fixed
   selectors, one app, its own STOP overlay. Workflows with consequential words (send,
-  delete, pay, install, login…) are refused at compile time; the model can run only a
+  delete, pay, install, login…; one list, `memory::CONSEQUENCE`, English ids and labels
+  only, so the user's review of the steps is the check in another language) are refused at
+  compile time; the model can run only a
   promoted one, by id, with parameters that fill typed fields.
 
 ### TV control (network ADB)

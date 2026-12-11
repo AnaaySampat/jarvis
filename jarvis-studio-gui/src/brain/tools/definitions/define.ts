@@ -91,10 +91,11 @@ export const int = (description: string, minimum = -2_147_483_648, maximum = 2_1
 });
 export const bool = (description: string) => ({ type: "boolean" as const, description });
 /** A list of strings: the model hands over separate values, so nothing has to split a
- *  sentence apart again. */
-export const list = (description: string, maxItems: number) => ({
+ *  sentence apart again. With `en`, each value is one of those. */
+export const list = (description: string, maxItems: number, en?: string[]) => ({
   type: "array" as const,
   description,
-  items: { type: "string" as const },
+  items: { type: "string" as const, ...(en ? { enum: en } : {}) },
   maxItems,
 });
+export { DAY_NAMES, WEEKDAYS } from "../../schedule/weekdays";

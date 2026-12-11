@@ -8,27 +8,15 @@
 //! store stay in TypeScript; the lists and maps they hold are passed in and the new
 //! ones returned.
 
-use super::agenda::normalise_time;
 use super::{
-    clamp_trimmed, js_number, js_number_of, js_string_of, lenient_number, lenient_string,
-    lenient_text, truthy,
+    clamp_trimmed, clock_time, day_name, js_number, js_number_of, js_string_of, lenient_number,
+    lenient_string, lenient_text, truthy, DAY_NAMES, WEEKDAYS,
 };
 use crate::bridge::{run, CoreError};
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-const DAYS: [&str; 7] = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-];
-/// Short names in the order the PC's sync uses (Monday first).
-const WEEK: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /// Monday-first `getDay()` order, for listing days.
 const MONDAY_FIRST: [u8; 7] = [1, 2, 3, 4, 5, 6, 0];
 /// How long a tombstone is kept (ms).
@@ -38,6 +26,7 @@ pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreErr
     let a = args.clone();
     Some(match name {
         "parse_days" => run(a, |(spec,): (String,)| parse_days(&spec)),
+        "days_spec" => run(a, |(codes,): (Vec<String>,)| days_spec(&codes)),
         "routine_alarms" => run(a, |(list,): (Vec<Routine>,)| routine_alarms(&list)),
         "home_routines" => run(a, |(list,): (Vec<Routine>,)| home_routines(&list)),
         "routine_when" => run(a, |(r,): (When,)| routine_when(&r)),
@@ -181,10 +170,11 @@ pub fn parse_days(spec: &str) -> Option<Vec<u8>> {
         .split(|c: char| c == ',' || js::is_js_space(c))
         .filter(|p| !p.is_empty())
     {
-        let idx = DAYS
+        // DAY_NAMES is Monday first; a stored day is a `getDay()` number (0 = Sunday).
+        let idx = DAY_NAMES
             .iter()
             .position(|d| js::utf16_len(part) >= 3 && d.starts_with(part))?;
-        out.push(u8::try_from(idx).ok()?);
+        out.push(u8::try_from((idx + 1) % 7).ok()?);
     }
     out.sort_unstable();
     out.dedup();
@@ -279,8 +269,8 @@ pub fn routine_when(r: &When) -> String {
         Some(set) => MONDAY_FIRST
             .iter()
             .filter(|i| set.contains(i))
-            .filter_map(|i| DAYS.get(usize::from(*i)))
-            .map(|d| capitalised_short(d))
+            .map(|i| day_name(*i))
+            .map(capitalised_short)
             .collect::<Vec<_>>()
             .join(", "),
     };
@@ -353,18 +343,40 @@ pub fn resolve(names: &[String], query: &str) -> Resolved {
     }
 }
 
-/// What the user (or the model) asked to save.
+/// What the user (or the model) asked to save: typed values, as the tool and the
+/// routine form give them.
 #[derive(Debug, Deserialize)]
 pub struct AddInput {
     pub name: String,
     pub prompt: String,
+    /// `HH:MM`, to run it at a time of day.
     #[serde(default)]
     pub time: Option<String>,
+    /// Weekday codes ([`WEEKDAYS`]); none = every day.
     #[serde(default)]
-    pub days: Option<String>,
-    /// "home" (or a time like "when I get home") = run on getting home.
+    pub days: Vec<String>,
+    /// Run it on getting home instead of at a time.
     #[serde(default)]
-    pub trigger: Option<String>,
+    pub at_home: bool,
+}
+
+/// A `days` list as the tools declare it (weekday codes, [`WEEKDAYS`]) → the stored
+/// spec that [`parse_days`], the native alarm scheduler and the PC's sync read: "daily",
+/// "weekdays", "weekends" or codes Monday first ("mon,wed,fri"). No days → "", which
+/// each caller reads its own way (a routine runs every day, an alarm rings once).
+pub fn days_spec(codes: &[String]) -> String {
+    let picked: Vec<&str> = WEEKDAYS
+        .iter()
+        .copied()
+        .filter(|d| codes.iter().any(|c| c == d))
+        .collect();
+    match picked.as_slice() {
+        [] => String::new(),
+        all if all.len() == WEEKDAYS.len() => "daily".to_owned(),
+        ["mon", "tue", "wed", "thu", "fri"] => "weekdays".to_owned(),
+        ["sat", "sun"] => "weekends".to_owned(),
+        _ => picked.join(","),
+    }
 }
 
 /// The result of [`add_routine`].
@@ -400,27 +412,18 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
     if prompt.is_empty() {
         return refused("What should the routine do?".to_owned());
     }
-    let days = js::trim(input.days.as_deref().unwrap_or("")).to_lowercase();
-    let days = if days.is_empty() {
-        "daily".to_owned()
-    } else {
-        days
+    let days = match days_spec(&input.days) {
+        spec if spec.is_empty() => "daily".to_owned(),
+        spec => spec,
     };
-    if parse_days(&days).is_none() {
-        return refused(format!(
-            "I didn't understand “{days}” — use daily, weekdays, weekends, or e.g. mon,wed,fri."
-        ));
-    }
-    let raw_time = input.time.as_deref().unwrap_or("");
-    let home =
-        input.trigger.as_deref() == Some("home") || js::test(r"\b(home|arriv)", "i", raw_time);
+    let raw_time = js::trim(input.time.as_deref().unwrap_or(""));
+    let home = input.at_home;
     let mut time: Option<String> = None;
-    if !js::trim(raw_time).is_empty() && !home {
-        let t = normalise_time(raw_time);
-        if !js::test(r"^\d{2}:\d{2}$", "", &t) {
-            return refused(format!("I couldn't read “{raw_time}” as a time of day."));
-        }
-        time = Some(t);
+    if !raw_time.is_empty() && !home {
+        let Some((hour, minute)) = clock_time(raw_time) else {
+            return refused(format!("“{raw_time}” isn't a 24-hour time (HH:MM)."));
+        };
+        time = Some(format!("{hour:02}:{minute:02}"));
     }
     let key = name.to_lowercase();
     let mut list = before;
@@ -653,7 +656,7 @@ fn days_out(days: &str) -> String {
         Some(set) if set.len() < 7 => MONDAY_FIRST
             .iter()
             .filter(|i| set.contains(i))
-            .filter_map(|i| WEEK.get((usize::from(*i) + 6) % 7))
+            .filter_map(|i| WEEKDAYS.get((usize::from(*i) + 6) % 7))
             .copied()
             .collect::<Vec<_>>()
             .join(","),
@@ -900,9 +903,27 @@ mod tests {
             name: String::new(),
             prompt: String::new(),
             time: None,
-            days: None,
-            trigger: None,
+            days: Vec::new(),
+            at_home: false,
         })
+    }
+
+    #[test]
+    fn day_lists_become_the_stored_spec() {
+        let spec =
+            |codes: &[&str]| days_spec(&codes.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>());
+        assert_eq!(spec(&[]), "");
+        assert_eq!(spec(&WEEKDAYS), "daily");
+        assert_eq!(spec(&["fri", "mon", "tue", "wed", "thu"]), "weekdays");
+        assert_eq!(spec(&["sun", "sat"]), "weekends");
+        assert_eq!(spec(&["fri", "mon", "wed", "mon"]), "mon,wed,fri");
+        // Only the declared codes count: anything else is no day.
+        assert_eq!(spec(&["monday", "Mon"]), "");
+        // What it writes, the stored-spec reader reads back.
+        assert_eq!(
+            parse_days(&spec(&["fri", "mon", "wed"])),
+            Some(vec![1, 3, 5])
+        );
     }
 
     #[test]
@@ -980,7 +1001,7 @@ mod tests {
     fn adding_validates_and_replaces() {
         let ok = add_routine(
             Vec::new(),
-            &input(json!({"name": "Morning", "prompt": "news", "time": "8am"})),
+            &input(json!({"name": "Morning", "prompt": "news", "time": "8:00"})),
             5.0,
         );
         assert!(ok.ok);
@@ -991,7 +1012,7 @@ mod tests {
             json!({"name": "", "prompt": "x"}),
             json!({"name": "a", "prompt": ""}),
             json!({"name": "a", "prompt": "x", "time": "after lunch"}),
-            json!({"name": "a", "prompt": "x", "days": "someday"}),
+            json!({"name": "a", "prompt": "x", "time": "8am"}),
         ] {
             assert!(!add_routine(Vec::new(), &input(bad), 5.0).ok);
         }
@@ -1003,10 +1024,22 @@ mod tests {
         assert_eq!(again.list.map(|l| l.len()), Some(1));
         let home = add_routine(
             Vec::new(),
-            &input(json!({"name": "h", "prompt": "x", "time": "when I get home"})),
+            &input(json!({"name": "h", "prompt": "x", "time": "18:00", "at_home": true})),
             1.0,
         );
-        assert_eq!(home.routine.and_then(|r| r.trigger), Some("home".into()));
+        let home = home.routine;
+        assert_eq!(
+            home.as_ref().and_then(|r| r.trigger.clone()),
+            Some("home".into())
+        );
+        assert_eq!(home.and_then(|r| r.time), None);
+        // The word "home" in a time is no longer read as the trigger: it isn't a time.
+        let said = json!({"name": "h", "prompt": "x", "time": "when I get home"});
+        assert!(!add_routine(Vec::new(), &input(said), 1.0).ok);
+        let weekdays = json!({"name": "w", "prompt": "x", "time": "07:30",
+            "days": ["mon", "tue", "wed", "thu", "fri"]});
+        let saved = add_routine(Vec::new(), &input(weekdays), 1.0).routine;
+        assert_eq!(saved.map(|r| r.days), Some("weekdays".into()));
     }
 
     #[test]

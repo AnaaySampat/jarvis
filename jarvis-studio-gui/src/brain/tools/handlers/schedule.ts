@@ -4,11 +4,13 @@
  */
 
 import { agendaStartMillis, attachCalendarReceipt, runSchedule } from "../../schedule/store";
-import { parseReminderDetail } from "../../schedule/reminderTime";
+import { resolveReminderWhen } from "../../schedule/reminderTime";
+import { dayName } from "../../schedule/weekdays";
 import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
 import {
   addRoutine,
   claimRoutine,
+  daysSpec,
   describeRoutines,
   removeRoutine,
   timedRoutineNote,
@@ -24,10 +26,10 @@ import type { Handler } from "./shared";
 export const schedule: Handler = async (spec, deps) => {
   const { platform } = deps;
   const payload = { ...(spec as Record<string, unknown>) };
-  const action = String(payload.do ?? payload.action ?? "get").toLowerCase();
+  const action = String(payload.do ?? "get");
   const mirroring = deps.config.calendarSync !== false;
 
-  if (mirroring && (action === "add" || action === "set" || action === "create")) {
+  if (mirroring && action === "add") {
     const startMillis = agendaStartMillis(
       String(payload.day ?? "today"),
       String(payload.time ?? ""),
@@ -73,7 +75,7 @@ export const schedule: Handler = async (spec, deps) => {
   }
 
   const r = runSchedule(payload);
-  if (mirroring && (action === "remove" || action === "delete") && r.item?.calendarEventId) {
+  if (mirroring && action === "remove" && r.item?.calendarEventId) {
     const removed = await platform.calendar.remove(r.item.calendarEventId);
     if (removed.nativeOutcomeId) {
       const reference = removed.nativeOutcomeId;
@@ -118,7 +120,7 @@ export const clock: Handler = (spec, { platform }) => {
     ) {
       return { ok: false, summary: "What time should I set that alarm for, sir?" };
     }
-    return platform.clock.setAlarm(hour, minute, label, String(spec.days ?? ""));
+    return platform.clock.setAlarm(hour, minute, label, daysSpec(dayCodes(spec.days)));
   }
   if (action === "show_alarms") return platform.clock.showAlarms();
   if (action === "show_timers") return platform.clock.showTimers();
@@ -126,41 +128,39 @@ export const clock: Handler = (spec, { platform }) => {
   return { ok: false, summary: `I don't know the clock action '${action}'.` };
 };
 
+/** A spec's `days` list (weekday codes); anything else is no days. */
+function dayCodes(days: unknown): string[] {
+  return Array.isArray(days) ? days.filter((d): d is string => typeof d === "string") : [];
+}
+
 // ── Reminders — a real Clock alarm, plus an entry on the agenda ─────────────
 // Not an in-app notification: a reminder the user can't see or edit in their
 // Clock, and that dies on reboot, is worse than no reminder. The Clock owns
 // every time-based thing JARVIS sets.
 export const reminder: Handler = async (spec, { platform }) => {
   const text = String(spec.text ?? "").trim();
-  const when = String(spec.when ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };
   const now = new Date();
-  const parsed = parseReminderDetail(when, now);
-  // Store the RESOLVED clock time on the agenda, not the raw phrase — "in 2
-  // minutes" left verbatim is meaningless once that moment has passed, and the
-  // Agenda panel sorts/compares this field as an HH:MM clock time anyway.
-  const at = parsed ? new Date(parsed.atMillis) : null;
-  const hhmm = at ? at.toTimeString().slice(0, 5) : when;
-  if (parsed && at && !parsed.alarmRings) return laterDayReminder(text, at, hhmm, now);
+  const parsed = resolveReminderWhen(
+    { in_seconds: spec.in_seconds, time: spec.time, date: spec.date },
+    now,
+  );
+  // Nothing is filed or set for a moment that can't be had: the tool's checks refuse a
+  // missing or malformed time before this runs, so these are a date already gone or a
+  // spec from somewhere that skipped them.
+  if (parsed === "past") return { ok: false, summary: "That time has already passed." };
+  if (parsed === "missing")
+    return { ok: false, summary: "When should I remind you? I need a countdown or a time." };
+  // The agenda holds the RESOLVED clock time: it sorts and compares this field as HH:MM.
+  const at = new Date(parsed.atMillis);
+  const hhmm = at.toTimeString().slice(0, 5);
+  if (!parsed.alarmRings) return laterDayReminder(text, at, hhmm, now);
   const agenda = runSchedule({
     do: "add",
-    day: at ? (agendaDay(at, now) ?? "today") : "today",
+    day: agendaDay(at, now) ?? "today",
     time: hhmm,
     task: `Reminder: ${text}`,
   });
-  if (!parsed || !at) {
-    // Couldn't resolve a concrete time — still on the agenda, but honest that
-    // nothing will actually go off.
-    return {
-      ok: false,
-      error: "unverified_reminder",
-      data: {
-        completed: agenda.ok ? [agenda.summary] : [],
-        remaining: ["Set a reminder at a valid time"],
-      },
-      summary: `${agenda.summary} I couldn't work out exactly when though, so nothing will go off — check the agenda.`,
-    };
-  }
   // A countdown is a TIMER, a time of day is an ALARM. Forcing "in 30 seconds"
   // through an alarm drops the seconds and lands on a minute that has already
   // started, which the Clock then schedules for tomorrow.
@@ -206,18 +206,8 @@ function agendaDay(at: Date, now: Date): string | null {
   const days = Math.round((midnight(at) - midnight(now)) / 86_400_000);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
-  return days > 1 && days < 7 ? WEEKDAY_NAMES[at.getDay()]! : null;
+  return days > 1 && days < 7 ? dayName(at.getDay()) : null;
 }
-
-const WEEKDAY_NAMES = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-];
 
 /**
  * A reminder for a later day than the next time its clock time comes round ("tomorrow
@@ -257,7 +247,8 @@ export const routine: Handler = async (spec) => {
         name: String(spec.name ?? ""),
         prompt: String(spec.prompt ?? ""),
         time: String(spec.time ?? ""),
-        days: String(spec.days ?? ""),
+        days: dayCodes(spec.days),
+        at_home: spec.at_home === true,
       });
       // When it'll run comes from the native scheduler's real reply, not a promise.
       return res.ok && res.routine?.time

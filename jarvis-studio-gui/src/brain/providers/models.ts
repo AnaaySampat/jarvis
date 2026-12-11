@@ -26,7 +26,8 @@ export interface ModelOpt {
 export interface ModelGroup {
   label: string;
   opts: ModelOpt[];
-  kind?: "auto" | "chat" | "image";
+  /** "local" marks on-device (Ollama) models: the offline-mode picker lists them. */
+  kind?: "auto" | "chat" | "image" | "local";
 }
 
 const GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models";

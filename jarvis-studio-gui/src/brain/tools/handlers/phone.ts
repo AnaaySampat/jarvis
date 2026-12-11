@@ -10,10 +10,11 @@ import { benchFromNative } from "../../ask";
 import { nativeRoutes } from "../../operator/nativeRoutes";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
+import { PHONE_CONSEQUENCES, type PhoneConsequence } from "../../operator/controller";
 import { replayWorkflow } from "../../memory/demonstration";
 
 export const phoneTask: Handler = (spec, deps) =>
-  runPhone(deps, String(spec.goal ?? ""), spec.stayInApp === true);
+  runPhone(deps, String(spec.goal ?? ""), String(spec.consequence ?? ""), spec.stayInApp === true);
 
 /** A workflow the user taught by demonstration, promoted after three verified replays
  *  (memory/demonstration.ts). Success here means every recorded postcondition held. */
@@ -98,8 +99,15 @@ const A11Y_STALE_SUMMARY =
 export async function runPhone(
   deps: DispatchDeps,
   goal: string,
+  /** The declared consequence (PHONE_CONSEQUENCES); anything else makes native ask first. */
+  consequence: string,
   stayInApp = false,
 ): Promise<ToolResult> {
+  const declared: PhoneConsequence | "" = (PHONE_CONSEQUENCES as readonly string[]).includes(
+    consequence,
+  )
+    ? (consequence as PhoneConsequence)
+    : "";
   const g = goal.trim();
   if (!g) return { ok: false, summary: "What should I do on the phone, sir?" };
   if (!configReady(deps.config)) {
@@ -140,6 +148,7 @@ export async function runPhone(
         goal: g,
         deadlineAtMs: Date.now() + OPERATOR_JOURNAL_DEADLINE_MS,
         risk: "", // Kotlin classifies — one classifier for journal and policy alike
+        consequence: declared,
         capabilityProfileJson: JSON.stringify({
           version: 1,
           capabilities: ["android.accessibility", "android.intents"],
@@ -174,6 +183,7 @@ export async function runPhone(
     taskId,
     goal: g,
     consent: false,
+    consequence: declared,
     routesJson,
     stayInApp,
   });
@@ -195,7 +205,14 @@ export async function runPhone(
         error: "approval_denied",
       });
     }
-    started = await phone.operatorStart({ taskId, goal: g, consent: true, routesJson, stayInApp });
+    started = await phone.operatorStart({
+      taskId,
+      goal: g,
+      consent: true,
+      consequence: declared,
+      routesJson,
+      stayInApp,
+    });
   }
   // A lost start acknowledgement must not mark a potentially running task failed.
   // Poll the existing task identity; never submit a second operator_start.
@@ -242,7 +259,7 @@ export async function runPhone(
     for (const [index, s] of (st.steps ?? []).entries()) {
       deps.onAgentEvent?.({
         event: "agent_step",
-        data: { id, line: s.line, ok: s.ok, stepSeq: since + index + 1 },
+        data: { id, line: s.line, ok: s.ok, kind: s.kind, stepSeq: since + index + 1 },
       });
     }
     since += st.steps?.length ?? 0;

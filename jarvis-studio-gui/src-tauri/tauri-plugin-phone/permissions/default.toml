@@ -30,6 +30,7 @@ permissions = [
     "allow-speak",
     "allow-stop-speaking",
     "allow-poll-speaking",
+    "allow-list-voices",
     "allow-start-gesture-recognition",
     "allow-stop-gesture-recognition",
     "allow-poll-gesture-recognition",

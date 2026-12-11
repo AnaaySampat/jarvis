@@ -31,6 +31,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-speak`
 - `allow-stop-speaking`
 - `allow-poll-speaking`
+- `allow-list-voices`
 - `allow-start-gesture-recognition`
 - `allow-stop-gesture-recognition`
 - `allow-poll-gesture-recognition`
@@ -955,6 +956,32 @@ Enables the list_directory command without any pre-configured scope.
 <td>
 
 Denies the list_directory command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-list-voices`
+
+</td>
+<td>
+
+Enables the list_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-list-voices`
+
+</td>
+<td>
+
+Denies the list_voices command without any pre-configured scope.
 
 </td>
 </tr>

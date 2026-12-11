@@ -1,6 +1,6 @@
 import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
-import { ActivityContent, CameraView, QuickControls } from "./GestureSessionViews";
+import { ActivityContent, CameraView, QuickControls, SessionFeedback } from "./GestureSessionViews";
 import { defaults } from "./engine";
 import { actionLabel } from "./presentation";
 
@@ -195,4 +195,32 @@ it("keeps local reading controls usable without a supported gesture camera", asy
   await act(async () => next.props.onClick());
   expect(value.act).toHaveBeenCalledWith("reader.next");
   await act(async () => view.unmount());
+});
+
+it("shows results and stop reasons, not idle hints or a plain camera-off", async () => {
+  const shown = async (patch) => {
+    const value = valueFor("media", {
+      status: { running: false, starting: false, summary: "Camera is off.", idle: true },
+      message: "",
+      messageIsHint: false,
+      ...patch,
+    });
+    let view;
+    await act(async () => {
+      view = create(<SessionFeedback controls={value} />);
+    });
+    return view.root
+      .findAll((n) => n.props.className === "gesture-result")
+      .map((n) => n.props.children);
+  };
+  expect(await shown({})).toEqual([]);
+  expect(await shown({ message: "Any words at all.", messageIsHint: true })).toEqual([]);
+  expect(await shown({ message: "Step 3." })).toEqual(["Step 3."]);
+  const stopped = {
+    running: false,
+    starting: false,
+    summary: "Camera stopped by closed fist.",
+    idle: false,
+  };
+  expect(await shown({ status: stopped })).toEqual(["Camera stopped by closed fist."]);
 });

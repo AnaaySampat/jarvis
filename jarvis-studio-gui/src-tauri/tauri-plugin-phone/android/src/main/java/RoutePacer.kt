@@ -12,8 +12,9 @@ package com.jarvis.phone
  * a route Groq's own headers say is out of tokens is skipped until its reset instead
  * of being spent on a 429, and when every route is only briefly out the ladder waits.
  *
- * Mirrors the TS side (quota.ts bench windows, errorClass.limitWindow /
- * retryAfterMsFrom) so a route's window is classified the same way in both.
+ * Mirrors the core (quota.ts bench windows; routing/errors.rs DAY_LIMIT, MINUTE_LIMIT,
+ * RETRY_DELAY, RETRY_PROSE) so a route's window is classified the same way in both.
+ * src/brain/providerLimits.test.ts fails when these patterns and the core's differ.
  */
 class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
     companion object {

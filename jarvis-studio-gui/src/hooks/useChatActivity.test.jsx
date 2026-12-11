@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
-import { useChatActivity } from "./useChatActivity";
+import { publicChatError, useChatActivity } from "./useChatActivity";
+import { StoppedError } from "../brain/errorClass";
 import { PersistentStore } from "../brain/memory/store";
 import { toolActivity } from "../brain/toolActivity";
 import { ChatActivityStore } from "../brain/chatActivityStore";
@@ -169,4 +170,13 @@ it("shows an outside request in the chat but keeps it and its reply out of model
   });
   expect((await harness.memory.recentChatTurns()).map((t) => t.content)).toEqual(["their words", "reply to them"]);
   expect(await harness.memory.recentTurns()).toEqual([]);
+});
+
+it("shows a coded stop's own words and keeps every other error generic", () => {
+  const stopped = new StoppedError("no_provider", "Set up an AI provider before continuing.");
+  expect(publicChatError(stopped)).toBe("Set up an AI provider before continuing.");
+  // The same words without the code are an internal error: they stay private.
+  const generic = publicChatError(new Error("Set up an AI provider before continuing."));
+  expect(generic).not.toContain("AI provider");
+  expect(publicChatError(new Error("HTTP 500 at https://internal/route"))).toBe(generic);
 });

@@ -4,14 +4,14 @@ import { resultId } from "../brain/results";
 import { receiptOf } from "../brain/artifacts";
 import { screenshotArtifacts } from "../brain/remote/pc";
 import { finishChatToolReply, updateChatToolActivity } from "./chatToolActivity";
+/** What the chat shows for a request that threw: a StoppedError's own message (its code
+ *  says it is one), else a generic line, since other errors aren't written for the user. */
 export function publicChatError(error) {
-  const message = String(error?.message || "");
-  if (message.startsWith("Task state changed"))
-    return "Task state changed. Check its outcomes again before continuing.";
-  if (message.startsWith("Set up an AI provider"))
-    return "Set up an AI provider before continuing.";
+  if (STOP_CODES.has(error?.code) && error?.message) return String(error.message);
   return "The request ended without a confirmed result. Check its saved activity before retrying.";
 }
+/** errorClass.ts StopCode. */
+const STOP_CODES = new Set(["task_state_changed", "no_provider"]);
 
 const CARD_TOOLS = new Set(["make_artifact", "edit_artifact"]);
 

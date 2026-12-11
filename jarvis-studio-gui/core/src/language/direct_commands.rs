@@ -72,15 +72,27 @@ pub fn learnable(text: &str, name: &str, args: &Args, after: &str) -> Option<Lea
 /// The most steps one chained request runs without a model.
 pub const MAX_CHAIN: usize = 6;
 
-/// What joins the commands of one request: a comma or semicolon, a sentence break, or
-/// "and", "then", "also", "after that", "&", "+" and Hinglish "aur", "phir", "fir".
-/// "And then", ", and" and ". Then" leave a joining word at the start of the next part
-/// for [`CHAIN_LEAD`] to take off.
-const CHAIN_JOIN: &str =
-    r"\s*[,;]\s*|[.!?]\s+|\s+(?:and|then|also|after that|&|\+|aur|phir|fir)\s+";
+/// What joins the commands of one request: a comma or semicolon, a sentence break, "&",
+/// "+", or the shared `joiners!` and `next_words!` ("and", "then", "after that", Hinglish
+/// "aur"…). Not "plus": "open Disney plus and the torch" is one app. "And then", ", and"
+/// and ". Then" leave a joining word at the start of the next part for [`CHAIN_LEAD`] to
+/// take off.
+const CHAIN_JOIN: &str = concat!(
+    r"\s*[,;]\s*|[.!?]\s+|\s+(?:",
+    joiners!(),
+    "|",
+    next_words!(),
+    r"|&|\+)\s+"
+);
 
 /// Joining words and a "please" at the start of a part: "and then", "also", "please".
-const CHAIN_LEAD: &str = r"^(?:(?:and|then|also|after that|aur|phir|fir|please),?(?:\s+|$))+";
+const CHAIN_LEAD: &str = concat!(
+    r"^(?:(?:",
+    joiners!(),
+    "|",
+    next_words!(),
+    r"|please),?(?:\s+|$))+"
+);
 
 /// The commands a request chains, in order, or `None` for the model: two to
 /// [`MAX_CHAIN`] parts joined by [`CHAIN_JOIN`], each one whole direct command
@@ -663,6 +675,10 @@ mod tests {
             ),
             (
                 "Turn on the torch FIR lock my phone",
+                vec![device("flashlight_on"), device("lock_screen")],
+            ),
+            (
+                "torch on afterwards lock my phone",
                 vec![device("flashlight_on"), device("lock_screen")],
             ),
         ] {

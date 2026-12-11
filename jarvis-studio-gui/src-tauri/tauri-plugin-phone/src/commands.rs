@@ -54,6 +54,7 @@ pub(crate) async fn task_begin<R: Runtime>(
     goal: String,
     deadline_at_ms: i64,
     risk: String,
+    consequence: Option<String>,
     idempotency_key: Option<String>,
     source_device_id: Option<String>,
     capability_profile_json: Option<String>,
@@ -66,6 +67,7 @@ pub(crate) async fn task_begin<R: Runtime>(
         goal,
         deadline_at_ms,
         risk,
+        consequence: consequence.unwrap_or_default(),
         source_device_id: source_device_id.unwrap_or_default(),
         capability_profile_json: capability_profile_json.unwrap_or_default(),
         retry_budget: retry_budget.unwrap_or_else(default_task_retry_budget),
@@ -118,9 +120,10 @@ phone_command!(set_wake_sensitivity(level: i32) -> ActionResponse, VolumeRequest
 phone_command!(read_clipboard() -> ActionResponse);
 phone_command!(open_system_settings(target: String) -> ActionResponse, SystemSettingsRequest);
 phone_command!(open_accessibility_settings() -> ActionResponse);
-phone_command!(speak(text: String) -> ActionResponse, SpeakRequest);
+phone_command!(speak(text: String, voice: Option<String>) -> ActionResponse, SpeakRequest);
 phone_command!(stop_speaking() -> ActionResponse);
 phone_command!(poll_speaking() -> crate::models::SpeakingStateResponse);
+phone_command!(list_voices() -> serde_json::Value);
 phone_command!(start_wake_word() -> ActionResponse);
 phone_command!(stop_wake_word() -> ActionResponse);
 phone_command!(poll_wake_word() -> crate::models::WakeStateResponse);
@@ -140,7 +143,7 @@ phone_command!(task_cancel(task_id: String) -> ActionResponse, TaskIdRequest);
 phone_command!(task_status(task_id: String) -> TaskStatusResponse, TaskIdRequest);
 // The native operator's replies are open-ended JSON (step lines, a result object),
 // passed through untouched rather than mirrored field-by-field here.
-phone_command!(operator_start(task_id: String, goal: String, consent: bool, routes_json: String, stay_in_app: bool) -> serde_json::Value, OperatorStartRequest);
+phone_command!(operator_start(task_id: String, goal: String, consent: bool, consequence: String, routes_json: String, stay_in_app: bool) -> serde_json::Value, OperatorStartRequest);
 phone_command!(operator_status(task_id: String, since: i32) -> serde_json::Value, OperatorStatusRequest);
 phone_command!(config_secret_set(name: String, value: String) -> ActionResponse, ConfigSecretSetRequest);
 phone_command!(config_secret_get(name: String) -> ConfigSecretResponse, ConfigSecretNameRequest);

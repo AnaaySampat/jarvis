@@ -3,7 +3,14 @@
  * the agenda, and JARVIS's own HUD / interface.
  */
 
-import { bool, int, list, str, type ToolDef } from "./define";
+import { bool, DAY_NAMES, int, list, str, WEEKDAYS, type ToolDef } from "./define";
+import {
+  BACKGROUND_IDS,
+  DENSITY_IDS,
+  PANEL_IDS,
+  SCREEN_PRESETS,
+  THEMES,
+} from "../../mobile/screenConfig";
 
 export const BRAIN_TOOLS: ToolDef[] = [
   // ── Brain-local tools (memory, schedule, time, chat) ──
@@ -112,16 +119,25 @@ export const BRAIN_TOOLS: ToolDef[] = [
   {
     name: "set_reminder",
     description:
-      "Remind the user of something at a wall-clock time. Adds it to the agenda AND " +
-      "sets a matching alarm in the phone's Clock app. For a plain countdown " +
+      "Remind the user of something. Adds it to the agenda AND sets a matching timer or " +
+      "alarm in the phone's Clock app. Give in_seconds for 'in 10 minutes', or time (and " +
+      "date for a later day) for 'at 3pm'. For a plain countdown with nothing to remind " +
       "('5 minute timer') use set_timer instead.",
     params: {
-      when: str("When to fire, e.g. 'in 10 minutes', 'at 3pm'."),
       text: str("What to remind the user about."),
+      in_seconds: int("Seconds from now, for a reminder 'in' some time (up to a day).", 1, 86_400),
+      time: str("Time of day, 24-hour HH:MM, for a reminder 'at' a time."),
+      date: str("Date, YYYY-MM-DD, when the time is on a later day (TODAY gives today's)."),
     },
-    required: ["when", "text"],
+    required: ["text"],
     native: true,
-    lower: (a) => ({ type: "reminder", when: a.when ?? "", text: a.text ?? "" }),
+    lower: (a) => ({
+      type: "reminder",
+      text: a.text ?? "",
+      in_seconds: a.in_seconds,
+      time: a.time,
+      date: a.date,
+    }),
   },
   {
     name: "set_timer",
@@ -146,7 +162,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
       hour: int("Hour of day, 0-23.", 0, 23),
       minute: int("Minute, 0-59.", 0, 59),
       label: str("What the alarm is for (optional)."),
-      days: str("Repeat: 'daily', 'weekdays', 'weekends', or 'mon,wed,fri'. Omit for one-off."),
+      days: list("The days it repeats on. Omit for a one-off alarm.", 7, WEEKDAYS),
     },
     required: ["hour", "minute"],
     native: true,
@@ -156,7 +172,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
       hour: Number(a.hour ?? -1),
       minute: Number(a.minute ?? 0),
       label: a.label ?? "",
-      days: a.days ?? "",
+      days: a.days ?? [],
     }),
   },
   {
@@ -179,9 +195,10 @@ export const BRAIN_TOOLS: ToolDef[] = [
         "For 'add': the steps in plain English, e.g. 'give me the weather, today's agenda and top news'.",
       ),
       time: str(
-        "For 'add': time of day to run it automatically, or 'home' to run it when the user gets home. Omit for a routine that only runs when asked.",
+        "For 'add': 24-hour HH:MM to run it automatically. Omit for a routine that only runs when asked.",
       ),
-      days: str("For 'add' with a time: 'daily', 'weekdays', 'weekends', or 'mon,wed,fri'."),
+      at_home: bool("For 'add': run it when the user gets home, instead of at a time."),
+      days: list("For 'add' with a time: the days it runs on. Omit for every day.", 7, WEEKDAYS),
     },
     required: ["action"],
     group: "planner",
@@ -189,7 +206,8 @@ export const BRAIN_TOOLS: ToolDef[] = [
       type: "routine",
       do: a.action ?? "list",
       time: a.time ?? "",
-      days: a.days ?? "daily",
+      at_home: a.at_home === true,
+      days: a.days ?? [],
       name: a.name ?? "",
       prompt: a.prompt ?? "",
       match: a.name ?? a.prompt ?? "",
@@ -236,7 +254,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
       action: str("What to do.", ["add", "list", "remove"]),
       name: str("The playbook's name."),
       steps: str("Reference notes in plain English (for 'add'); never replayed as actions."),
-      triggers: str("Comma-separated trigger phrases (optional)."),
+      triggers: list("Phrases that should bring it up, one per item (optional).", 12),
     },
     required: ["action"],
     group: "planner",
@@ -245,7 +263,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
       do: a.action ?? "list",
       name: a.name ?? "",
       steps: a.steps ?? "",
-      triggers: a.triggers ?? "",
+      triggers: a.triggers ?? [],
       query: a.name ?? "",
     }),
   },
@@ -254,10 +272,10 @@ export const BRAIN_TOOLS: ToolDef[] = [
     description: "Get/add/edit/remove items in the user's daily agenda.",
     params: {
       action: str("What to do.", ["get", "add", "edit", "remove", "clear"]),
-      day: str("Which day (defaults to today)."),
-      time: str("Time of the item (for add/edit)."),
+      day: str("Which day (defaults to today).", ["today", "tomorrow", ...DAY_NAMES]),
+      time: str("Time of the item, 24-hour HH:MM (for add)."),
       task: str("The task text (add; or match for edit/remove)."),
-      new_time: str("New time when editing."),
+      new_time: str("New time when editing, 24-hour HH:MM."),
       new_task: str("New task text when editing."),
     },
     required: ["action"],
@@ -290,19 +308,29 @@ export const BRAIN_TOOLS: ToolDef[] = [
         "move_panel",
         "reset",
       ]),
-      value: str(
-        "New value: a colour, background (grid/solid/aurora/minimal/3d), density, or " +
-          "style (modern / Iron Man / a saved theme's name).",
+      colour: str("For set_theme: a theme colour.", Object.keys(THEMES)),
+      hex: str("For set_theme: a colour no theme has, as #RRGGBB."),
+      style: str(
+        "For set_style: a built-in look ('ironman' is the Iron Man one).",
+        Object.keys(SCREEN_PRESETS),
       ),
-      panel: str("Panel name for show/hide/toggle/move."),
-      direction: str("up/down/left/right for move_panel."),
+      preset: str("For set_style: the name of a theme the user saved."),
+      background: str("For set_background.", BACKGROUND_IDS),
+      density: str("For set_density.", DENSITY_IDS),
+      panel: str("For show/hide/toggle/move_panel: which card.", PANEL_IDS),
+      direction: str("For move_panel.", ["up", "down", "left", "right"]),
     },
     required: ["action"],
     group: "hud",
     lower: (a) => ({
       type: "screen",
       do: a.action ?? "",
-      value: a.value ?? "",
+      colour: a.colour ?? "",
+      hex: a.hex ?? "",
+      style: a.style ?? "",
+      preset: a.preset ?? "",
+      background: a.background ?? "",
+      density: a.density ?? "",
       panel: a.panel ?? "",
       direction: a.direction ?? "",
     }),

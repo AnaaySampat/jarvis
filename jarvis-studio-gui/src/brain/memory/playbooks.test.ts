@@ -92,8 +92,8 @@ function promote(workflowId: string): void {
 
 describe("verified procedural learning", () => {
   it("requires a name and reference text", () => {
-    expect(addPlaybook("", "do a thing", "").ok).toBe(false);
-    expect(addPlaybook(unique("Empty"), "", "").ok).toBe(false);
+    expect(addPlaybook("", "do a thing", []).ok).toBe(false);
+    expect(addPlaybook(unique("Empty"), "", []).ok).toBe(false);
   });
 
   it("stores raw prose only as a disabled redacted reference and never prompts it", () => {
@@ -101,7 +101,7 @@ describe("verified procedural learning", () => {
     const added = addPlaybook(
       name,
       "open notes password=VERY_SECRET token=ALSO_SECRET and enter OTP 123456",
-      "raw draft trigger",
+      ["raw draft trigger"],
     );
     expect(added.ok).toBe(true);
     const draft = listPlaybooks().find((item) => item.name === name)!;
@@ -122,8 +122,8 @@ describe("verified procedural learning", () => {
 
   it("replaces a same-name draft without creating a duplicate", () => {
     const name = unique("ReplaceDraft");
-    addPlaybook(name, "first reference", "");
-    addPlaybook(name.toLowerCase(), "second reference", "second trigger");
+    addPlaybook(name, "first reference", []);
+    addPlaybook(name.toLowerCase(), "second reference", ["second trigger"]);
     const matches = listPlaybooks().filter(
       (item) => item.name.toLowerCase() === name.toLowerCase(),
     );
@@ -278,7 +278,7 @@ describe("verified procedural learning", () => {
 
   it("keeps describe/remove compatibility while surfacing safe status", () => {
     const name = unique("DescribeRemove");
-    addPlaybook(name, "reference only", "reference trigger");
+    addPlaybook(name, "reference only", ["reference trigger"]);
     expect(describePlaybooks().summary).toContain(`${name} [draft]`);
     expect(removePlaybook(name).ok).toBe(true);
     expect(listPlaybooks().some((item) => item.name === name)).toBe(false);
@@ -294,8 +294,8 @@ describe("removePlaybook only deletes what it names", () => {
   it("refuses an ambiguous substring instead of deleting both", () => {
     const a = unique("morning meeting setup");
     const b = unique("team meeting notes");
-    addPlaybook(a, "open app; tap send", "standup");
-    addPlaybook(b, "open app; tap save", "notes");
+    addPlaybook(a, "open app; tap send", ["standup"]);
+    addPlaybook(b, "open app; tap save", ["notes"]);
 
     const res = removePlaybook("meeting");
     expect(res.ok).toBe(false);
@@ -316,7 +316,7 @@ describe("removePlaybook only deletes what it names", () => {
 
   it("still accepts an unambiguous substring", () => {
     const only = unique("grocery run");
-    addPlaybook(only, "open app; tap add", "shopping");
+    addPlaybook(only, "open app; tap add", ["shopping"]);
     expect(removePlaybook("grocery").ok).toBe(true);
     expect(listPlaybooks().map((p) => p.name)).not.toContain(only);
   });

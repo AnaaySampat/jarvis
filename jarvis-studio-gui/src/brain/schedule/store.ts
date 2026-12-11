@@ -176,7 +176,7 @@ export function attachCalendarReceipt(
 
 /** The payload fields `manage_schedule` reads, each as `String(..)` or absent, so the
  *  Rust side sees what `String(payload.x ?? ..)` saw. */
-const PAYLOAD_TEXT = ["do", "action", "day", "task", "match", "time", "new_task", "new_time"];
+const PAYLOAD_TEXT = ["do", "day", "task", "match", "time", "new_task", "new_time"];
 
 /** Run a schedule action from the HUD or the `manage_schedule` tool. */
 export function runSchedule(payload: Record<string, unknown>): ScheduleResult {

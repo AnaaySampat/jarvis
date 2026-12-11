@@ -76,6 +76,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(speak(payload: SpeakRequest) -> ActionResponse, "speak");
     mobile_command!(stop_speaking() -> ActionResponse, "stopSpeaking");
     mobile_command!(poll_speaking() -> crate::models::SpeakingStateResponse, "pollSpeaking");
+    mobile_command!(list_voices() -> serde_json::Value, "listVoices");
     mobile_command!(start_wake_word() -> ActionResponse, "startWakeWord");
     mobile_command!(stop_wake_word() -> ActionResponse, "stopWakeWord");
     mobile_command!(poll_wake_word() -> crate::models::WakeStateResponse, "pollWakeWord");

@@ -342,7 +342,7 @@ export default function AgentActivity({
                           key={item.receiptKey || index}
                           className={`activity-step${item.ok === false ? " activity-step--fail" : ""}`}
                         >
-                          <span className="activity-step-ico">{stepIcon(item.line)}</span>
+                          <span className="activity-step-ico">{stepIcon(item)}</span>
                           <span className="activity-step-txt">{item.line}</span>
                         </div>
                       ),
