@@ -3,6 +3,19 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The consent gate in any language (added 2026-12-11)
+
+Build: as below. Uncompiled here: `PhonePlugin.kt` (`taskRisk` at start), `NativeOperator.kt` and the bridge's
+`consequence` field.
+
+- [ ] **English, as before.** "Message Mom I'm on my way" asks first (approve: it sends); "turn on Bluetooth" and
+  "what's my Android version" run without asking.
+- [ ] **Another language.** Set the phone to Hindi (or any non-English language). "ब्लूटूथ चालू करो" asks first, then
+  runs; "मेरा एंड्रॉइड वर्जन क्या है" runs without asking; "माँ को मैसेज भेजो कि मैं आ रहा हूँ" asks first. Watch logcat for
+  `"commits":true` on the Send step.
+- [ ] **A recheck in another language.** With a fallback model, ask "मेरी बैटरी कितनी है?": the answer comes from a phone
+  tool, not memory.
+
 ## Typed arguments and codes (added 2026-12-11)
 
 Build: a release APK from `claude/wonderful-babbage-e1myq7`. Uncompiled here: `PhonePlugin.kt` (voice, settings

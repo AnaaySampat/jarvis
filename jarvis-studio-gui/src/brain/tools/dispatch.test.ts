@@ -390,3 +390,33 @@ describe("the HUD's power sheet", () => {
     }
   });
 });
+
+describe("a phone task's declared consequence", () => {
+  const start = async (consequence: unknown) => {
+    const deps = makeDeps(undefined);
+    const operatorStart = vi.fn(async () => ({ ok: false, summary: "stop here", error: "test" }));
+    const beginTask = vi.fn(async () => ({ ok: true, summary: "Journaled." }));
+    deps.platform.phone = {
+      isEnabled: async () => true,
+      beginTask,
+      operatorStart,
+      finishTask: vi.fn(async () => ({ ok: true, summary: "" })),
+      operatorStatus: vi.fn(),
+    } as unknown as Platform["phone"];
+    await dispatch({ type: "phone_task", goal: "message Priya hi", consequence }, deps);
+    return { operatorStart, beginTask };
+  };
+
+  it("reaches native, which never goes below it", async () => {
+    const { operatorStart, beginTask } = await start("external");
+    expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external" }));
+    expect(beginTask).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external", risk: "" }));
+  });
+
+  it("goes as blank when it isn't one of the four, so native asks first", async () => {
+    for (const value of ["sends a message", undefined]) {
+      const { operatorStart } = await start(value);
+      expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "" }));
+    }
+  });
+});

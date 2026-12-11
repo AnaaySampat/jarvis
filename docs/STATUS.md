@@ -26,6 +26,11 @@ and wasm32) clean; Kotlin on a plain JVM (`OperatorCoreTest`, `OperatorChainTest
 Not compiled: `PhonePlugin.kt`, `NativeOperator.kt`, `WorkflowRunner.kt`, `GestureCameraService.kt` (no Android SDK)
 and the plugin's Rust bridge (`list_voices`; the host lacks the GTK libraries Tauri needs).
 
+**Built 2026-12-11, never run on a device: the consent gate in any language.** `phone_task` declares a typed
+`consequence`; the operator's risk is the higher of that and the English words, asks first when it's missing, and asks
+first for every task but a lookup on a phone in another language. A command the executor marks `commits` needs the
+up-front consent. `reply` can label a stated device fact (`about_device`). Kotlin JVM tests: 117 passed.
+
 **Built 2026-12-11, never run on a device: typed arguments and codes.** Reminders take a countdown or an `HH:MM`
 time with an ISO date (the English date parser is gone); routines take `HH:MM`, a weekday list and an `at_home` flag;
 alarms a weekday list; the schedule a day enum; screen changes name their setting from fixed choices; playbook

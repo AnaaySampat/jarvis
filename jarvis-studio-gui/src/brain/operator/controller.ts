@@ -32,6 +32,13 @@ export interface PhonePolicyRequest {
   untrustedScreenText: string;
 }
 
+/** What a phone task does, as the brain's model declares it from the request in any
+ *  language (`phone_task`'s `consequence`). Native takes the higher of this and its own
+ *  word check (OperatorCore.kt `taskRisk`): look and change run, external asks first,
+ *  critical stops at its first risky step. */
+export const PHONE_CONSEQUENCES = ["look", "change", "external", "critical"] as const;
+export type PhoneConsequence = (typeof PHONE_CONSEQUENCES)[number];
+
 export interface NativeTaskSpec {
   taskId: string;
   /** Exactly-once submission key. Defaults to taskId for legacy callers. */
@@ -40,6 +47,8 @@ export interface NativeTaskSpec {
   deadlineAtMs: number;
   /** Empty lets Kotlin classify the goal itself — one classifier, not two. */
   risk: PhoneRisk | "";
+  /** phone_task's declared consequence, which Kotlin's classifier never goes below. */
+  consequence?: PhoneConsequence | "";
   /** Empty lets Kotlin bind the native Keystore-backed device identity. */
   sourceDeviceId?: string;
   capabilityProfileJson?: string;
@@ -118,6 +127,8 @@ export interface PhoneController {
     taskId: string;
     goal: string;
     consent: boolean;
+    /** What the brain's model declared the task does; "" makes native ask first. */
+    consequence: PhoneConsequence | "";
     routesJson: string;
     /** Leave the user in the driven app on success instead of returning to JARVIS. */
     stayInApp: boolean;

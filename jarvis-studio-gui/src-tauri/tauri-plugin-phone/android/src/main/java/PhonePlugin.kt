@@ -210,6 +210,8 @@ internal class TaskBeginArgs {
     var goal: String = ""
     var deadlineAtMs: Long = 0L
     var risk: String = "R1"
+    /** phone_task's declared consequence, read when [risk] is blank (see taskRisk). */
+    var consequence: String = ""
     var sourceDeviceId: String = ""
     var capabilityProfileJson: String = ""
     var retryBudget: Int = 3
@@ -250,6 +252,8 @@ internal class OperatorStartArgs {
     var goal: String = ""
     /** The user approved an R2 (external side effect) goal up front. */
     var consent: Boolean = false
+    /** phone_task's declared consequence: look, change, external or critical ("" asks first). */
+    var consequence: String = ""
     /** Resolved model routes from the brain; see NativeOperator.RouteSpec. */
     var routesJson: String = ""
     /** The user wants to end up in the driven app (media, an open chat) — don't
@@ -1574,9 +1578,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             args.idempotencyKey.ifBlank { args.taskId },
         )
         val goal = TaskJournalPayloadPolicy.safeText(args.goal, 2_000, allowEmpty = false)
-        // Blank risk = classify here, with the same classifier the operator enforces,
-        // rather than keeping a second copy of it in the brain.
-        val risk = if (args.risk.isBlank()) classifyGoalRisk(goal.orEmpty())
+        // Blank risk = classify here, with the same rule the operator enforces, rather
+        // than keeping a second copy of it in the brain.
+        val risk = if (args.risk.isBlank()) taskRisk(goal.orEmpty(), args.consequence, Locale.getDefault().language)
         else TaskJournalPayloadPolicy.safeRisk(args.risk)
         val capabilityProfile = TaskJournalPayloadPolicy.capabilityProfile(
             args.capabilityProfileJson,
@@ -1842,7 +1846,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
         // Consent for an external side effect (send, share, post, call) has to be taken
         // NOW, while JARVIS is on screen — mid-task, its UI is behind the driven app.
-        val risk = classifyGoalRisk(goal)
+        val risk = taskRisk(goal, args.consequence, Locale.getDefault().language)
         if (risk == "R2" && !args.consent) {
             invoke.resolve(result(false, "This task has an external side effect and needs approval first.").apply {
                 put("error", "needs_consent")
@@ -1863,7 +1867,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 return@launchCommand
             }
             val error = NativeOperator.start(
-                activity, autonomyDao, taskId, goal, args.consent && risk == "R2", routes, args.stayInApp,
+                activity, autonomyDao, taskId, goal, args.consent && risk == "R2", risk, routes, args.stayInApp,
             )
             invoke.resolve(
                 if (error == null) result(true, "Phone task started.")

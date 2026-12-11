@@ -481,7 +481,7 @@ describe("validated and deduplicated execution", () => {
     results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."));
     replies.push(
       { text: "", toolCalls: [call("a", "set_alarm", { hour: 7, minute: 0 })] },
-      { text: "", toolCalls: [call("b", "phone_task", { goal: "open Clock, set a 7am alarm" })] },
+      { text: "", toolCalls: [call("b", "phone_task", { goal: "open Clock, set a 7am alarm" , consequence: "change" })] },
       { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
       answer,
     );
@@ -496,7 +496,7 @@ describe("validated and deduplicated execution", () => {
   it("runs no other change after a phone task with an unknown outcome, and says so", async () => {
     results.push({ ok: false, summary: "Lost the phone task mid-way.", error: "operator_lost" });
     replies.push(
-      { text: "", toolCalls: [call("a", "phone_task", { goal: "order my usual on Swiggy" })] },
+      { text: "", toolCalls: [call("a", "phone_task", { goal: "order my usual on Swiggy" , consequence: "external" })] },
       { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
       { text: "Ordered, and Do Not Disturb is on.", toolCalls: [] },
     );
@@ -571,7 +571,7 @@ describe("validated and deduplicated execution", () => {
       {
         text: "",
         toolCalls: [
-          call("b", "phone_task", { goal: "Set the seven o'clock alarm" }),
+          call("b", "phone_task", { goal: "Set the seven o'clock alarm" , consequence: "change" }),
           call("c", "get_time", {}),
         ],
       },
@@ -656,7 +656,7 @@ describe("validated and deduplicated execution", () => {
 describe("runTurn — a phone task that acted and failed is not re-run", () => {
   const task = (id: string, goal: string) => ({
     text: "",
-    toolCalls: [{ id, name: "phone_task", args: { goal } }],
+    toolCalls: [{ id, name: "phone_task", args: { goal, consequence: "change" } }],
   });
   const stopped = (acted: boolean): ToolResult => ({
     ok: false,
@@ -697,7 +697,7 @@ describe("runTurn — a phone task that acted and failed is not re-run", () => {
 describe("runTurn — a successful whole phone task is not handed off again", () => {
   const task = (id: string, goal: string) => ({
     text: "",
-    toolCalls: [{ id, name: "phone_task", args: { goal } }],
+    toolCalls: [{ id, name: "phone_task", args: { goal, consequence: "change" } }],
   });
 
   it("retains the first receipt and refuses a reworded lookup in a later round", async () => {
@@ -1118,7 +1118,7 @@ describe("runTurn — said it did it but didn't", () => {
       },
       {
         text: "",
-        toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective } }],
+        toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective, consequence: "look" } }],
       },
       { text: "Here is the verified phone result.", toolCalls: [] },
     );
@@ -1172,7 +1172,7 @@ describe("runTurn — said it did it but didn't", () => {
     // Live 2026-09-23: the model copied an earlier turn instead of calling phone_task.
     replies.push(
       { text: "I've opened Android's Accessibility settings.", toolCalls: [] },
-      { text: "", toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find storage" } }] },
+      { text: "", toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find storage", consequence: "look" } }] },
       { text: "55.2 GB is used.", toolCalls: [] },
     );
     const out = await ask("On my phone, open Settings and find how much storage is used");
@@ -1461,7 +1461,7 @@ describe("runTurn — answered about the phone without looking", () => {
       { text: "Phone info: Android 14.", toolCalls: [] },
       {
         text: "",
-        toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find the Android version" } }],
+        toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find the Android version", consequence: "look" } }],
       },
       { text: "Android 16.", toolCalls: [] },
     );
@@ -1469,6 +1469,39 @@ describe("runTurn — answered about the phone without looking", () => {
     expect(dispatched).toEqual(["phone_task"]);
     expect(out.reply).toBe("Android 16.");
     expect(seen[1]!.at(-1)).toMatch(/didn't come from the phone/);
+  });
+
+  it("in any language, by the reply's own about_device label", async () => {
+    // The English request words can't read Hindi; the model's label can.
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          { id: "r", name: "reply", args: { text: "बैटरी 80% है।", done: false, about_device: true } },
+        ],
+      },
+      {
+        text: "",
+        toolCalls: [
+          { id: "c1", name: "phone_task", args: { goal: "read the battery level", consequence: "look" } },
+        ],
+      },
+      { text: "बैटरी 64% है।", toolCalls: [] },
+    );
+    const out = await ask("मेरी बैटरी कितनी है?");
+    expect(dispatched).toEqual(["phone_task"]);
+    expect(out.reply).toBe("बैटरी 64% है।");
+    expect(seen[1]!.at(-1)).toMatch(/didn't come from the device/);
+  });
+
+  it("not for general knowledge the label says isn't about the device", async () => {
+    replies.push({
+      text: "",
+      toolCalls: [{ id: "r", name: "reply", args: { text: "८८४८ मीटर।", done: false, about_device: false } }],
+    });
+    const out = await ask("एवरेस्ट कितना ऊँचा है?");
+    expect(dispatched).toEqual([]);
+    expect(out.reply).toBe("८८४८ मीटर।");
   });
 
   it("only for requests about the phone, and not once a tool ran", () => {
@@ -1693,7 +1726,7 @@ describe("runTurn — several commands in one request", () => {
     });
     replies.push(
       step("a", "set_alarm", { hour: 6, minute: 0 }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
       done,
     );
     const out = await ask("set an alarm for 6am and turn on bluetooth");
@@ -1710,8 +1743,8 @@ describe("runTurn — several commands in one request", () => {
       data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` },
     });
     replies.push(
-      step("a", "phone_task", { goal: "Turn on Wi-Fi" }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" }),
+      step("a", "phone_task", { goal: "Turn on Wi-Fi" , consequence: "change" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
       { text: "Wi-Fi and Bluetooth are on.", toolCalls: [] },
     );
     const out = await ask("turn on wifi and bluetooth");

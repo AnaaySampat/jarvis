@@ -11,6 +11,7 @@
 //! expression written by a model, so the caller compiles and runs it (`new RegExp`)
 //! and passes in the verdicts (`version_pattern_ok`, `pattern_matches`).
 
+use super::CONSEQUENCE;
 use crate::js;
 use serde::Serialize;
 use serde_json::Value;
@@ -38,7 +39,6 @@ const SELECTOR_ACTIONS: &[&str] = &[
     "wait_for",
     "read_element",
 ];
-const CONSEQUENCE: &str = r"\b(send|submit|publish|post|share|upload|delete|trash|erase|remove|purchase|pay|buy|checkout|transfer|install|uninstall|password|passcode|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission)\b";
 const SENSITIVE_PARAMETER: &str =
     r"\b(password|passcode|pin|otp|token|secret|credential|api key|card|cvv|account number|auth)\b";
 const BANNED_KEYS: &[&str] = &[

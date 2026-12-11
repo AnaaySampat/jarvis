@@ -72,9 +72,11 @@ function asAnswer(out: LLMReply): LLMReply {
     .filter(Boolean)
     .join("\n");
   const labels = out.toolCalls.map((c) => c.args?.done);
+  const device = out.toolCalls.map((c) => c.args?.about_device);
   return {
     text: text || out.text,
     toolCalls: [],
     ...(labels.every((l) => typeof l === "boolean") ? { saysDone: labels.includes(true) } : {}),
+    ...(device.every((l) => typeof l === "boolean") ? { aboutDevice: device.includes(true) } : {}),
   };
 }

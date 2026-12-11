@@ -5,6 +5,7 @@
  */
 
 import { bool, int, str, type ToolDef } from "./define";
+import { PHONE_CONSEQUENCES } from "../../operator/controller";
 import { hasPromotedWorkflows } from "../../memory/proceduralLearning";
 
 /** Every `device_control` action; each has its branch in DirectActions.device
@@ -240,6 +241,15 @@ export const PHONE_CONTROL_TOOLS: ToolDef[] = [
         "The whole task, every phone part of the request in order, e.g. 'open WhatsApp and " +
           "message X'.",
       ),
+      consequence: str(
+        "What the task does, judged from the request in any language: look (only reads or " +
+          "finds something; opening a settings page to read it counts), change (changes this " +
+          "phone only: a setting, a toggle, playing media, a photo), external (reaches someone " +
+          "or something outside the phone: sends, shares, posts, calls, books, orders), " +
+          "critical (pays or buys, deletes or uninstalls, signs in, passwords, security or " +
+          "permission changes). When unsure, the higher one. External asks the user first.",
+        [...PHONE_CONSEQUENCES],
+      ),
       stay_in_app: bool(
         "true when the user wants to END UP in that app — media playing, a chat or " +
           "page left open to look at — and nothing else in the request comes after it. " +
@@ -248,9 +258,14 @@ export const PHONE_CONTROL_TOOLS: ToolDef[] = [
           "tells them the result.",
       ),
     },
-    required: ["goal"],
+    required: ["goal", "consequence"],
     native: true,
-    lower: (a) => ({ type: "phone_task", goal: a.goal ?? "", stayInApp: a.stay_in_app === true }),
+    lower: (a) => ({
+      type: "phone_task",
+      goal: a.goal ?? "",
+      consequence: a.consequence ?? "",
+      stayInApp: a.stay_in_app === true,
+    }),
   },
   {
     name: "run_workflow",

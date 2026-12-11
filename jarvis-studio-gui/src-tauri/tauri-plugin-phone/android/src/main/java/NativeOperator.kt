@@ -161,6 +161,7 @@ object NativeOperator {
         taskId: String,
         goal: String,
         preAuthorizedR2: Boolean,
+        goalRisk: String,
         routes: List<RouteSpec>,
         stayInApp: Boolean = false,
     ): String? {
@@ -200,6 +201,7 @@ object NativeOperator {
                     taskId = taskId,
                     goal = goal,
                     preAuthorizedR2 = preAuthorizedR2,
+                    goalRisk = goalRisk,
                     selfPackage = app.packageName,
                     onStep = { line, ok, kind ->
                         run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)

@@ -39,10 +39,25 @@ const PHONE_CHECK_NOTE =
   "read_notifications, … or phone_task). Otherwise answer again without stating any phone " +
   "value you haven't read.";
 
+const DEVICE_CHECK_NOTE =
+  "(Automatic check, not from the user.) Your reply states something about the user's phone, " +
+  "PC or TV, but you called no tool in this turn, so it didn't come from the device. Call the " +
+  "tool that reads it now (a phone tool or phone_task, pc_task, tv_control). Otherwise answer " +
+  "again without stating anything about the device you haven't read.";
+
+/** Which recheck an unlooked-at device answer gets, if any. The model's own `about_device`
+ *  label works in any language; the English words about the request still catch what the
+ *  label misses (a free-text answer, or a label that says no). */
+function deviceNote(turn: TurnState, reply: LLMReply, ranTools: boolean): string | null {
+  if (answeredPhoneWithoutLooking(turn.userText, ranTools)) return PHONE_CHECK_NOTE;
+  if (turn.tvOffered && answeredTvWithoutLooking(turn.userText, ranTools)) return TV_CHECK_NOTE;
+  return reply.aboutDevice === true && !ranTools ? DEVICE_CHECK_NOTE : null;
+}
+
 /** The turn's answer for a reply with no tool calls, or "recheck" when the model gets one
  *  more round (the check note is already in the conversation). */
 export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult | "recheck" {
-  const { run, toolResults, calledTools, userText, past, tvOffered, convo } = turn;
+  const { run, toolResults, calledTools, userText, past, convo } = turn;
   // One silent recovery round, as main.py did: the claim is never spoken, and the
   // model gets to either make the call it skipped or answer honestly.
   const ranTools = toolResults.length > 0;
@@ -61,11 +76,7 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
       ? NO_ATTEMPT_NOTE
       : claimed
         ? CLAIM_CHECK_NOTE
-        : answeredPhoneWithoutLooking(userText, ranTools)
-          ? PHONE_CHECK_NOTE
-          : tvOffered && answeredTvWithoutLooking(userText, ranTools)
-            ? TV_CHECK_NOTE
-            : null;
+        : deviceNote(turn, reply, ranTools);
   if (note) {
     turn.claimChecked = true;
     count(run.metrics, "rechecks");
@@ -74,12 +85,7 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
     convo.push({ role: "user", content: note });
     return "recheck";
   }
-  if (
-    turn.claimChecked &&
-    (claimed ||
-      answeredPhoneWithoutLooking(userText, ranTools) ||
-      (tvOffered && answeredTvWithoutLooking(userText, ranTools)))
-  ) {
+  if (turn.claimChecked && (claimed || deviceNote(turn, reply, ranTools) !== null)) {
     run.reason = "The assistant claimed an action without an execution result.";
     run.state = "suspended";
     return {

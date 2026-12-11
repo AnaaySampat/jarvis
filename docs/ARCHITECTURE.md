@@ -454,9 +454,10 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   console out of logcat.
 - With no tool run this turn, these get one silent recheck round: a `reply` whose own
   `done` label says something was done; a reply containing an earlier turn's tool result
-  (compared with the replayed results, not a word list); a stated phone or TV fact. Only a
-  free-text answer (a provider that can't be forced) falls back to the action-verb and
-  claim-word lists. When both a repeated result and a claim match, the model is told about
+  (compared with the replayed results, not a word list); a stated phone, PC or TV fact (the
+  reply's optional `about_device` label, in any language, or English words about the
+  device in the request). Only a free-text answer (a provider that can't be forced) falls
+  back to the action-verb and claim-word lists. When both a repeated result and a claim match, the model is told about
   the repeat. A turn that runs out of rounds answers from the results it has.
 - When nothing ran and a call was refused (invalid, out of scope, a refused retry), the
   refusal is the answer, so a "Done." can't follow it. An answer the model marked
@@ -707,7 +708,12 @@ or add a mid-task step that needs the WebView awake.
   STOP never waits out a step's model call.
 - **Policy (R0–R3).** Consent for an external side effect (R2: send, share, post, call) is
   taken **up front**: `operator_start` answers `needsConsent` and the brain asks while
-  JARVIS is on screen. There is no mid-task approval or question, so an R3 step, or an R2
+  JARVIS is on screen. The task's risk (`taskRisk`) is the higher of `phone_task`'s typed
+  `consequence` (the brain's model judges the request in any language: look, change,
+  external, critical) and the goal's English words; it fails closed, so a missing
+  consequence asks first, and so does every task but a lookup on a phone whose language
+  isn't English (the label checks can't read it). A step is rated by its label's words,
+  and at least R2 when the executor marks the command `"commits": true`. There is no mid-task approval or question, so an R3 step, or an R2
   step without consent, suspends the task. `enter` is R2 in any messaging goal. A lookup
   goal may walk through sensitive areas (security, permissions) without becoming R3. That
   is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my

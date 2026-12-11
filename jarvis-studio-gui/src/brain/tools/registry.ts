@@ -196,6 +196,10 @@ export const REPLY_TOOL = fn(
       "True if the text says something was done or changed (sent, set, switched, opened, " +
         "turned on or off…); false for answers, questions and refusals.",
     ),
+    about_device: bool(
+      "True if the text states something about the user's phone, PC or TV as it is now (a " +
+        "setting, a value, what's on screen or playing); false for general knowledge and chat.",
+    ),
   },
   ["text", "done"],
 );

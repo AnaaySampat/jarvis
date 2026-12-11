@@ -19,6 +19,9 @@ export interface LLMReply {
   /** Answered through `reply` (loop.ts): the model's own label for whether its text says
    *  something was done. Absent on a free-text answer. */
   saysDone?: boolean;
+  /** Answered through `reply`: the model's own label for whether its text states something
+   *  about the user's phone, PC or TV as it is now. Absent when not given. */
+  aboutDevice?: boolean;
   /** The model stopped at its output limit (Gemini MAX_TOKENS, OpenAI-style "length"):
    *  the text ends mid-way. */
   cutOff?: boolean;

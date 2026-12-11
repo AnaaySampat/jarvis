@@ -90,6 +90,7 @@ export const playMedia: Handler = async (spec, deps) => {
     deps,
     `Play the requested media ${JSON.stringify(query)} in ${app || "the installed music app"}. ` +
       "Use the app's search and select a matching result. Verify actual playback and its title; resuming an unrelated old track does not complete this request.",
+    "change",
   );
 };
 

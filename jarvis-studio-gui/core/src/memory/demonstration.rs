@@ -10,6 +10,7 @@
 //! on its own.
 
 use super::procedural;
+use super::CONSEQUENCE;
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -17,7 +18,6 @@ use std::collections::HashSet;
 
 /// Longest procedure the schema accepts, including the opening `open_app`.
 const MAX_STEPS: usize = 24;
-const CONSEQUENCE: &str = r"\b(send|submit|publish|post|share|upload|delete|trash|erase|remove|purchase|pay|buy|checkout|transfer|install|uninstall|password|passcode|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission)\b";
 const RESOURCE: &str = r"^(?:[A-Za-z][A-Za-z0-9_.]*:id\/)?[A-Za-z][A-Za-z0-9_.:-]{0,127}$";
 
 /// One stable anchor seen on screen: how the recorder can find a control again.

@@ -160,6 +160,9 @@ data class OperatorOptions(
     /** The user approved this task's external side effect (R2) up front, while JARVIS
      *  was still on screen. R3 is never pre-authorised. */
     val preAuthorizedR2: Boolean = false,
+    /** The task's risk as decided at the start ([taskRisk]: the brain's declared
+     *  consequence, the goal's words and the phone's language). Blank = the words alone. */
+    val goalRisk: String = "",
     val maxSteps: Int = OperatorLoop.DEFAULT_MAX_STEPS,
     val deadlineMs: Long = OperatorLoop.DEFAULT_DEADLINE_MS,
     /** Ask for a short plan alongside the FIRST command (no extra model call). */
@@ -307,6 +310,8 @@ class OperatorLoop(
         }
         return n - base
     }
+
+    private val goalRisk = opts.goalRisk.ifBlank { classifyGoalRisk(opts.goal) }
 
     /** R0/R1 always; R2 only on the up-front consent; R3 never without a human. */
     private fun allowed(risk: String) = risk == "R0" || risk == "R1" || (risk == "R2" && opts.preAuthorizedR2)
@@ -717,7 +722,7 @@ class OperatorLoop(
             // search query into a second box is not a duplicate message (it ended a Chrome
             // lookup, live). Keyed by the chat too, so one text to two people isn't a duplicate; a
             // chat the screen doesn't name counts as the same one.
-            if (action in setOf("type", "set_text") && classifyGoalRisk(opts.goal) != "R1") {
+            if (action in setOf("type", "set_text") && goalRisk != "R1") {
                 val text = cmd.optString("text")
                 val t = normalizeText(text)
                 val chat = chatTitle(cur, opts.goal, text)
@@ -727,7 +732,7 @@ class OperatorLoop(
 
             if (journal.isStopped()) return cancelled(steps, "Stopped before the next action, sir.")
 
-            val policy = classifyAction(opts.goal, cmd, cur)
+            val policy = classifyAction(opts.goal, cmd, cur, goalRisk)
             if (policy.risk == "R2" || policy.risk == "R3") {
                 // Mid-task approval is impossible: JARVIS's UI is behind the driven app.
                 // R2 passes only on the up-front consent; R3 always stops for a human.
@@ -997,7 +1002,7 @@ class OperatorLoop(
                 // screen-generation check would fail every time. Check the app instead, and
                 // re-check what lies under the point on a fresh look right before acting.
                 val fresh = device.observe()
-                if (fresh.ready && !allowed(classifyAction(opts.goal, cmd, fresh).risk)) {
+                if (fresh.ready && !allowed(classifyAction(opts.goal, cmd, fresh, goalRisk).risk)) {
                     return OpResult(false, "Something risky is under that spot now — not touching it.", "policy_blocked")
                 }
                 if (action == "drag") {
@@ -1086,7 +1091,7 @@ class OperatorLoop(
         val fresh = device.observe()
         if (!fresh.ready) return null
         val moved = remapOnto(cmd, obs, fresh) ?: return null
-        if (classifyAction(opts.goal, moved, fresh).risk != risk) return null
+        if (classifyAction(opts.goal, moved, fresh, goalRisk).risk != risk) return null
         // A screen that never stops changing (a running stopwatch redraws every 10ms) moves the
         // generation on before any action can land: live, "Stop" went stale six times running.
         // Bind the retry to the control instead — the same selector, still saying the same words
@@ -1425,7 +1430,9 @@ internal const val SYSTEM_PROMPT =
         "{\"do\":\"done\",\"summary\":\"…\"} · {\"do\":\"fail\",\"summary\":\"<why>\"}\n" +
         "Optional \"then\": ONE follow-up run without another turn — only set_text/type/enter into a field, " +
         "or done: {\"do\":\"set_text\",\"target\":4,\"text\":\"alarms\",\"then\":{\"do\":\"enter\",\"target\":4}}, " +
-        "{\"do\":\"tap\",\"target\":9,\"then\":{\"do\":\"done\",\"summary\":\"Timer started.\"}}. Never chain a tap.\n\n" +
+        "{\"do\":\"tap\",\"target\":9,\"then\":{\"do\":\"done\",\"summary\":\"Timer started.\"}}. Never chain a tap.\n" +
+        "Add \"commits\":true to a command that sends, shares, posts, calls, submits, orders, pays or " +
+        "deletes (whatever language the screen is in).\n\n" +
         "RULES\n" +
         "- Do EXACTLY the goal. Never change, toggle, select, save, send or delete anything it didn't ask " +
         "for. A goal to open, find, search for, show or check something is done the moment it is on screen.\n" +
@@ -1906,12 +1913,37 @@ private fun walksSensitiveAreas(goal: String): Boolean {
         clauses.none { CHANGE_RE.containsMatchIn(it) && SENSITIVE_AREA_RE.containsMatchIn(it) }
 }
 
-/** R0 navigation · R1 reversible input · R2 external side effect · R3 critical. */
+/** R0 navigation · R1 reversible input · R2 external side effect · R3 critical, from the
+ *  goal's English words. A second opinion only: [taskRisk] never goes below what the brain
+ *  declared, and these words can't read another language. */
 fun classifyGoalRisk(goal: String): String = when {
     R3_RE.containsMatchIn(goalCriticalWords(goal)) -> "R3"
     DRAFT_ONLY_RE.containsMatchIn(goal) -> "R1"
     R2_RE.containsMatchIn(goal) -> "R2"
     else -> "R1"
+}
+
+/** The consequences `phone_task` declares, decided by the brain's model from the request in
+ *  any language: look (reads only), change (this phone only), external (reaches someone or
+ *  something outside the phone), critical (money, deleting, credentials, security). */
+val CONSEQUENCES = mapOf("look" to "R1", "change" to "R1", "external" to "R2", "critical" to "R3")
+
+private val RISK_ORDER = listOf("R0", "R1", "R2", "R3")
+
+/** The higher of two risks. */
+internal fun maxRisk(a: String, b: String): String =
+    if (RISK_ORDER.indexOf(a) >= RISK_ORDER.indexOf(b)) a else b
+
+/** The task's risk, which decides the up-front consent and every step after it: the higher
+ *  of the declared [consequence] and the goal's English words. It fails closed: a missing or
+ *  unknown consequence asks first (R2), and on a phone whose [uiLanguage] isn't English,
+ *  where the per-step label checks can't read the buttons, any task that isn't a pure
+ *  lookup asks first too. */
+fun taskRisk(goal: String, consequence: String, uiLanguage: String): String {
+    val declared = CONSEQUENCES[consequence.trim()] ?: "R2"
+    val risk = maxRisk(declared, classifyGoalRisk(goal))
+    val readable = uiLanguage.isBlank() || uiLanguage.equals("en", ignoreCase = true)
+    return if (risk == "R1" && !readable && consequence.trim() != "look") "R2" else risk
 }
 
 internal data class PolicyDecision(val risk: String, val reason: String)
@@ -1979,7 +2011,24 @@ private fun classifyPoint(goalRisk: String, cmd: JSONObject, obs: OpObservation)
     return PolicyDecision("R1", base)
 }
 
-internal fun classifyAction(goal: String, cmd: JSONObject, obs: OpObservation): PolicyDecision {
+/** A step's risk: the words checks on its target (English), raised to at least R2 when the
+ *  executor declares that the command commits ("commits": true — sends, pays, deletes; it
+ *  reads the screen in any language). */
+internal fun classifyAction(
+    goal: String,
+    cmd: JSONObject,
+    obs: OpObservation,
+    goalRisk: String = classifyGoalRisk(goal),
+): PolicyDecision {
+    val decision = classifyByWords(goal, cmd, obs, goalRisk)
+    return if (cmd.optBoolean("commits", false) && decision.risk in setOf("R0", "R1")) {
+        PolicyDecision("R2", "a step that commits: ${decision.reason}")
+    } else {
+        decision
+    }
+}
+
+private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, goalRisk: String): PolicyDecision {
     val idx = asIndex(firstValue(cmd, "target", "index", "element"))
     val node = idx?.let { i -> obs.nodes.firstOrNull { it.index == i } }
     val target = listOf(node?.text, node?.description, node?.id, cmd.optString("name"))
@@ -1987,7 +2036,6 @@ internal fun classifyAction(goal: String, cmd: JSONObject, obs: OpObservation): 
         .joinToString(" ")
         .take(240)
     val action = cmd.optString("do").lowercase()
-    val goalRisk = classifyGoalRisk(goal)
     val critical = criticalWords(target, walksSensitiveAreas(goal)) +
         if (action in setOf("type", "set_text")) " " + goalCriticalWords(goal) else ""
     val base = "$action ${target.ifEmpty { "the selected control" }}".trim()

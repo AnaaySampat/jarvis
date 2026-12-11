@@ -121,7 +121,8 @@
           {
             "name": "phone_task",
             "args": {
-              "goal": "click a photo"
+              "goal": "click a photo",
+              "consequence": "change"
             }
           }
         ]
@@ -131,7 +132,8 @@
           {
             "name": "phone_task",
             "args": {
-              "goal": "open the Camera app and press the shutter button once"
+              "goal": "open the Camera app and press the shutter button once",
+              "consequence": "change"
             }
           }
         ]

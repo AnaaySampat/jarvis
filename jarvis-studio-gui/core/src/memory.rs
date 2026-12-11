@@ -27,6 +27,12 @@ pub mod skills;
 use crate::bridge::{run, unknown, CoreError};
 use serde_json::Value;
 
+/// A step that sends, deletes, pays, installs or signs in, by the words in its control's
+/// id or description. Neither a demonstration ([`demonstration`]) nor a learned workflow
+/// ([`procedural`]) may contain one; both read this one list. It reads English ids and
+/// labels only, so the user's review of the steps before saving stays the real check.
+const CONSEQUENCE: &str = r"\b(send|submit|publish|post|share|upload|delete|trash|erase|remove|purchase|pay|buy|checkout|transfer|install|uninstall|password|passcode|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission)\b";
+
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
         // "About you" and the personality (profile.ts)
