@@ -488,7 +488,13 @@ export const hasPromotedWorkflows = (): boolean => runnableWorkflows().length > 
  */
 export function playbooksPromptHint(): string {
   const promoted = runnableWorkflows();
-  if (!promoted.length) return "";
+  // Recorded by demonstration but not runnable: named (no id, nothing else) so "run my
+  // X playbook" gets the reason instead of "what would you like to do with it?" — with
+  // nothing here the model had no run tool and no idea X existed (live, 2026-12-11).
+  // Prose drafts (no app) are never runnable and stay out of the prompt entirely.
+  const runnable = new Set(promoted.map((item) => item.workflowId));
+  const waiting = load().filter((item) => item.app && !runnable.has(item.workflowId));
+  if (!promoted.length && !waiting.length) return "";
   const lines = promoted.map((item) => {
     const parameters =
       item.parameters
@@ -502,11 +508,36 @@ export function playbooksPromptHint(): string {
       `verified_runs=${qualifyingSuccesses(item).length}`
     );
   });
-  return (
-    "\nPromoted workflows the user taught by demonstration. Run one only with run_workflow " +
-    "and its workflow_id when the request is that task; never reconstruct its steps or copy " +
-    "this metadata into phone_task. The native executor resolves fresh selectors and " +
-    "verifies every postcondition:\n" +
-    lines.join("\n")
-  );
+  const notReady = waiting.map((item) => {
+    const left = REQUIRED_VERIFIED_SUCCESSES - qualifyingSuccesses(item).length;
+    const why =
+      item.status === "candidate"
+        ? `needs ${left} more verified test run${left === 1 ? "" : "s"} (Memory ▸ Playbooks ▸ Test run)`
+        : item.status === "disabled"
+          ? "disabled after a failed or changed run; record it again in Memory ▸ Playbooks"
+          : "not runnable on this app version or not verified; test-run it in Memory ▸ Playbooks";
+    return `- name=${JSON.stringify(item.name)}; ${why}`;
+  });
+  const sections = [
+    "PLAYBOOKS\nPlaybooks (also called workflows) are tasks the user taught JARVIS by showing " +
+      "it, in Memory ▸ Playbooks. A request to run, do or start one by name (“run my gym " +
+      "playbook”), or a request that is that task, means run it now, or say why it can't run " +
+      "yet: do not ask what to do with it. manage_playbook never runs anything.",
+  ];
+  if (lines.length) {
+    sections.push(
+      "Ready to run. Run one only with run_workflow and its workflow_id; never reconstruct " +
+        "its steps or copy this metadata into phone_task. The native executor resolves fresh " +
+        "selectors and verifies every postcondition:\n" +
+        lines.join("\n"),
+    );
+  }
+  if (notReady.length) {
+    sections.push(
+      "Recorded but NOT runnable yet. If asked to run one of these, don't run it any other " +
+        "way (not phone_task): tell the user it can't run on its own yet and why:\n" +
+        notReady.join("\n"),
+    );
+  }
+  return "\n" + sections.join("\n");
 }

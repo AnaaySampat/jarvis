@@ -1110,7 +1110,10 @@ Check which one a feature reads.
    selector must match exactly one node, every postcondition is polled, and only then is a
    receipt issued, which the store re-validates in the core. Test runs from the Memory view
    count toward promotion; drift or a failed postcondition disables the workflow. A promoted
-   workflow is offered to the model as `run_workflow` (offered only while one exists).
+   workflow is offered to the model as `run_workflow` (offered only while one exists). The
+   prompt's PLAYBOOKS section lists promoted ones by id and recorded-but-unverified or
+   disabled ones by name and reason only (no id, no steps), so "run my X playbook" either
+   runs or says why it can't; prose drafts never enter the prompt.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.

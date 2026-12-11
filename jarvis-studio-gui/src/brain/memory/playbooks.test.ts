@@ -43,9 +43,7 @@ function candidate(name = unique("VerifiedNotes")): WorkflowCandidate {
         stepId: "open_search",
         action: "tap",
         selector: selector("search_button"),
-        postconditions: [
-          { kind: "element_present", selector: selector("search_input") },
-        ],
+        postconditions: [{ kind: "element_present", selector: selector("search_input") }],
       },
       {
         stepId: "enter_query",
@@ -190,6 +188,35 @@ describe("verified procedural learning", () => {
     expect(hint).not.toContain("search_button");
     expect(hint).not.toContain("enter_query");
     expect(hint).not.toContain("procedure");
+  });
+
+  // "Run my X playbook" on a recorded-but-unverified playbook: the prompt said nothing
+  // about X and offered no run tool, so the model asked what to do with it (live
+  // 2026-12-11). Now it is named, with why it can't run, and still without its id.
+  it("names a recorded playbook that isn't runnable yet, with the reason, but no id", () => {
+    const name = unique("GymAlarm");
+    const workflowId = registerWorkflowCandidate(candidate(name)).workflow!.workflowId;
+    recordVerifiedWorkflowSuccess(workflowId, receipt(1));
+
+    const hint = playbooksPromptHint();
+    expect(hint).toContain("PLAYBOOKS");
+    expect(hint).toContain("do not ask what to do with it");
+    const line = hint.split("\n").find((l) => l.includes(name))!;
+    expect(line).toContain("needs 2 more verified test runs");
+    expect(hint).not.toContain(workflowId);
+    expect(hint).not.toContain(PACKAGE + ":id");
+  });
+
+  it("calls a promoted workflow a playbook that run_workflow runs", () => {
+    const name = unique("ReadyPlaybook");
+    const workflowId = registerWorkflowCandidate(candidate(name)).workflow!.workflowId;
+    promote(workflowId);
+    const hint = playbooksPromptHint();
+    expect(hint).toMatch(/Ready to run\. Run one only with run_workflow/);
+    expect(hint.split("\n").find((l) => l.includes(name))).toContain(`workflow_id=${workflowId}`);
+    expect(hint.split("\n").filter((l) => l.includes(name) && l.includes("NOT runnable"))).toEqual(
+      [],
+    );
   });
 
   it("rejects model, non-independent, incomplete, and version-mismatched receipts", () => {

@@ -148,6 +148,9 @@ Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use C
 - [ ] **Drift.** Change Clock's screen (e.g. different tab open) so a recorded control is missing: the run fails
   honestly and the workflow shows Disabled.
 - [ ] **Model.** After promotion, say the trigger phrase: the chat row reads "Run a learned task", never phone_task.
+- [ ] **"Run my … playbook" (fixed 2026-12-11).** Before it is verified (1/3), say "run my <name> playbook": JARVIS
+  says it needs 2 more test runs in Memory ▸ Playbooks — not "what would you like to do with it?", and no
+  phone_task. After promotion, the same words run it ("Run a learned task" row).
 
 ## One definition per tool (added 2026-12-04)
 
