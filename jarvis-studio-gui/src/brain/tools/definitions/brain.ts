@@ -3,7 +3,7 @@
  * the agenda, and JARVIS's own HUD / interface.
  */
 
-import { bool, int, list, str, WEEKDAYS, type ToolDef } from "./define";
+import { bool, DAY_NAMES, int, list, str, WEEKDAYS, type ToolDef } from "./define";
 import {
   BACKGROUND_IDS,
   DENSITY_IDS,
@@ -272,17 +272,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
     description: "Get/add/edit/remove items in the user's daily agenda.",
     params: {
       action: str("What to do.", ["get", "add", "edit", "remove", "clear"]),
-      day: str("Which day (defaults to today).", [
-        "today",
-        "tomorrow",
-        "monday",
-        "tuesday",
-        "wednesday",
-        "thursday",
-        "friday",
-        "saturday",
-        "sunday",
-      ]),
+      day: str("Which day (defaults to today).", ["today", "tomorrow", ...DAY_NAMES]),
       time: str("Time of the item, 24-hour HH:MM (for add)."),
       task: str("The task text (add; or match for edit/remove)."),
       new_time: str("New time when editing, 24-hour HH:MM."),

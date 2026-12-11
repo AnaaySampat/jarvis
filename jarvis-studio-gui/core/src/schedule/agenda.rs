@@ -6,23 +6,13 @@
 //! time stay in TypeScript. (`localeCompare` orders punctuation and digits by ICU rules
 //! that a byte comparison would not reproduce, so the facade sorts; see `store.ts`.)
 
-use super::{cmp_utf16, lenient_number, lenient_string, lenient_text};
+use super::{cmp_utf16, day_name, lenient_number, lenient_string, lenient_text, DAY_NAMES};
 use crate::bridge::{run, CoreError};
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-
-const DAY_NAMES: [&str; 7] = [
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-];
 
 pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreError>> {
     let a = args.clone();
@@ -147,12 +137,7 @@ pub fn normalise_time(raw: &str) -> String {
 
 /// Weekday name for a `getDay()` number (0 = Sunday).
 fn iso_weekday(get_day: u8) -> &'static str {
-    let idx = if get_day == 0 {
-        6
-    } else {
-        usize::from(get_day) - 1
-    };
-    DAY_NAMES.get(idx).copied().unwrap_or("")
+    day_name(get_day)
 }
 
 /// The key a spoken or typed day files under. `today`/`tomorrow` (and a blank) become

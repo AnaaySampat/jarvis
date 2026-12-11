@@ -94,20 +94,31 @@ pub fn is_rate_limit_signal(err: &ErrorFacts) -> bool {
 /// wording and Gemini's quotaId ("…PerMinutePerProject…" / "…PerDay…").
 pub fn limit_window(err: &ErrorFacts) -> Option<Window> {
     let msg = err.text();
-    if js::test(r"per\s*day|perday|\b(?:rpd|tpd)\b", "", &msg) {
+    if js::test(DAY_LIMIT, "", &msg) {
         return Some(Window::Day);
     }
-    // OpenRouter's ":free" pool: "temporarily rate-limited upstream. Please retry
-    // shortly" is the shared pool, not the user's quota — it climbed to hour-long benches.
-    if js::test(
-        r"per\s*min(?:ute)?|perminute|\b(?:rpm|tpm)\b|rate-limited upstream",
-        "",
-        &msg,
-    ) {
+    if js::test(MINUTE_LIMIT, "", &msg) {
         return Some(Window::Minute);
     }
     None
 }
+
+// The provider wording these read is mirrored, pattern for pattern, by the native
+// operator's `RoutePacer.kt` (it runs while the WebView may be paused, so it can't ask
+// the core). `src/brain/providerLimits.test.ts` fails when the two copies differ.
+
+/// A per-day limit in a provider's 429 (lowercased text).
+pub(crate) const DAY_LIMIT: &str = r"per\s*day|perday|\b(?:rpd|tpd)\b";
+/// A per-minute limit. OpenRouter's ":free" pool ("temporarily rate-limited upstream.
+/// Please retry shortly") is the shared pool, not the user's quota: it climbed to
+/// hour-long benches when it wasn't read as one.
+pub(crate) const MINUTE_LIMIT: &str =
+    r"per\s*min(?:ute)?|perminute|\b(?:rpm|tpm)\b|rate-limited upstream";
+/// Gemini's `"retryDelay": "42s"` field.
+pub(crate) const RETRY_DELAY: &str = r#""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s""#;
+/// Groq: "Please try again in 7.66s." / "in 2m59.56s"; Gemini: "Please retry in 7.6s."
+pub(crate) const RETRY_PROSE: &str =
+    r"(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|s|m|h)\s*)+)";
 
 /// Won't recover within any sane cooldown: a rejected key, or a model this tier
 /// can't reach. Park it for the day and move on — saving keys in Settings clears
@@ -207,14 +218,10 @@ pub fn retry_after_ms_from(retry_after: Option<&str>, body: Option<&str>) -> Opt
         }
     }
     let body = body.filter(|body| !body.is_empty())?;
-    if let Some(found) = js::re(r#""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s""#, "").captures(body) {
+    if let Some(found) = js::re(RETRY_DELAY, "").captures(body) {
         return Some(wire::string_to_number(found.get(1)?.as_str()) * 1000.0);
     }
-    // Groq: "Please try again in 7.66s." / "in 2m59.56s"; Gemini: "Please retry in 7.6s."
-    let prose = wire::captures_ascii_ci(
-        r"(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|s|m|h)\s*)+)",
-        body,
-    )?;
+    let prose = wire::captures_ascii_ci(RETRY_PROSE, body)?;
     let wait = prose.get(1).copied().flatten()?;
     header_number(Some(js::trim(wait))).map(|seconds| seconds * 1000.0)
 }

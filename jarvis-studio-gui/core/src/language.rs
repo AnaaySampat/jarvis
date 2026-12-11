@@ -10,6 +10,29 @@
 //! | [`task_guidance`] | `taskGuidance.ts` — the guidance pack for a request |
 //! | [`agents`] | `agents.ts` `mention()` — naming an agent |
 
+/// The words that join the parts of one request: "torch on and dnd", "dnd, then an
+/// alarm", "also", Hinglish "aur", "phir", "fir". Every splitter and chain check builds on
+/// this one list, adding only what it alone needs ([`one_step`], [`direct_commands`],
+/// `policy`), and so do the copies the core can't serve (`stt.ts` and `OperatorCore.kt`
+/// `JOINERS`, checked against `language.joiners` by `joiners.test.ts`).
+macro_rules! joiners {
+    () => {
+        "and|then|also|aur|phir|fir"
+    };
+}
+
+/// Words that move on to the next part in the middle of a request ("dnd on, after that
+/// open Maps"). At the end of one they mean "later" ("call mom afterwards"), so a line that
+/// broke off isn't read as unfinished by them.
+macro_rules! next_words {
+    () => {
+        "after that|afterwards"
+    };
+}
+
+pub(crate) use joiners;
+pub(crate) use next_words;
+
 pub mod agents;
 pub mod conversation;
 pub mod direct_commands;
@@ -78,6 +101,10 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             task_guidance::task_guidance_for(&text)
         }),
         "mention" => run(args, |(text,): (String,)| agents::mention(&text)),
+        "joiners" => Ok(serde_json::json!({
+            "joiners": joiners!().split('|').collect::<Vec<_>>(),
+            "next": next_words!().split('|').collect::<Vec<_>>(),
+        })),
         _ => unknown(name),
     }
 }

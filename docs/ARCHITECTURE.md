@@ -1356,6 +1356,14 @@ oracle: each ported module's colocated tests run against the Rust unchanged.
   already store.
 - **Nothing calls the core at import time.** Modules are evaluated before `initCore()`
   runs; `src/main.test.js` fails if any brain or hook module calls in while loading.
+- **One list, and pinned copies.** A word list or pattern lives once in the core
+  (`language::joiners!`/`next_words!`, `schedule::WEEKDAYS`/`DAY_NAMES`, `intents::unit`,
+  `memory::CONSEQUENCE`, the provider-limit patterns in `routing/errors.rs`); each user
+  adds only what it alone needs. Where something can't call the core (the native operator
+  while the WebView sleeps, the speech screen, tool definitions built at import time) it
+  keeps a copy, and a test pins the copy to the core's: `providerLimits.test.ts`
+  (`RoutePacer.kt`), `joiners.test.ts` (`OperatorCore.kt`, `stt.ts`),
+  `schedule/weekdays.test.ts` (tool enums, the HUD). Don't add a third copy without one.
 - **Don't port what the bridge makes slower.** Every call serialises its arguments as JSON.
   Small inputs (a sentence, a route, a tool call) cost microseconds; shipping big arrays per
   call does not pay (`memory/vectorStore.ts`'s 768-float embeddings stay in TypeScript).
@@ -1392,7 +1400,7 @@ storage and the native bridge (effects), and the React UI. Rewriting the UI in a
 framework would replace ~25,000 lines and lose React, KaTeX and the WebGL views for no gain
 the user would notice. The larger prize is the **Kotlin** side, which mirrors decisions the
 core now owns: `RoutePacer.kt` restates the bench windows of `routing/quota.rs` and
-`errors.rs`, and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
+`errors.rs` (its limit patterns pinned by `providerLimits.test.ts`), and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
 `rlib` into the Android process over JNI would remove those copies, at the cost of `unsafe`
 FFI, a panic that kills the process instead of a WASM instance `core.ts` can replace, and a
 harder JVM test setup. That wants a measured spike, not a rewrite.

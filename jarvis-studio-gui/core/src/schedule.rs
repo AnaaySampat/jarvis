@@ -26,6 +26,10 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                     .map(|(hour, minute)| serde_json::json!({"hour": hour, "minute": minute}))
             })
         }
+        // The weekday lists, for the TypeScript mirror's test (define.ts).
+        "weekdays" => {
+            return Ok(serde_json::json!({"codes": WEEKDAYS, "names": DAY_NAMES}));
+        }
         "iso_date" => {
             return crate::bridge::run(args, |(s,): (String,)| {
                 iso_date(&s).map(|(year, month, day)| {
@@ -51,6 +55,27 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
 
 /// The weekday codes the tools declare (a `days` list), Monday first.
 pub(crate) const WEEKDAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/// The weekday names, Monday first: the agenda's day keys, the schedule tool's `day`
+/// choices, and what a stored routine's day spec spells out. The one list of them
+/// (`define.ts` mirrors it, checked by `weekdays.test.ts`).
+pub(crate) const DAY_NAMES: [&str; 7] = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+];
+
+/// The weekday name for a `getDay()` number (0 = Sunday).
+pub(crate) fn day_name(get_day: u8) -> &'static str {
+    DAY_NAMES
+        .get((usize::from(get_day) + 6) % 7)
+        .copied()
+        .unwrap_or("")
+}
 
 /// A 24-hour clock time as the tools declare it, `H:MM` or `HH:MM` → (hour, minute).
 pub(crate) fn clock_time(s: &str) -> Option<(u32, u32)> {

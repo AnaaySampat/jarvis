@@ -374,7 +374,11 @@ export function isNoiseTranscript(text: string): boolean {
  */
 /** What Whisper writes after a line that broke off: "and...", "and.", "and -". */
 const BROKEN_OFF = /[\s.…!?\-–—]+$/;
-const JOINER = /(?:,|\b(?:and|then|also|plus|aur|phir))$/i;
+/** The words that join the parts of one request: the core's `joiners!` (language.rs),
+ *  which this screen runs before. `joiners.test.ts` checks they still agree. Not its
+ *  "after that" / "afterwards": at the end of a line they mean "later". */
+export const JOINERS = ["and", "then", "also", "aur", "phir", "fir"];
+const JOINER = new RegExp(`(?:,|\\b(?:${[...JOINERS, "plus"].join("|")}))$`, "i");
 /** Endings that only look like one: a name ("open Disney Plus", "Apple TV plus": Whisper
  *  capitalises the name before it) and Hinglish "a bit / one more" ("volume thoda aur"). */
 const NOT_JOINED = [/\b[A-Z]\S*\s+[Pp]lus$/, /\b(?:thoda|ek|kuch)\s+aur$/i];

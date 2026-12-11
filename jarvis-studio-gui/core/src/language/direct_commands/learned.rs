@@ -9,10 +9,11 @@
 //! on"). A command with a value (a timer, an alarm, a volume level) reads it again from the
 //! new request's words, so "pop a 5 min timer on" also teaches "pop a 10 min timer on".
 
-use super::intents::{clock, duration, level};
+use super::intents::{clock, duration, level, unit};
 use super::words::{filler_at, has_digits, said, Said};
 use super::DirectCommand;
 use crate::language::types::Args;
+use crate::schedule::DAY_NAMES;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -54,16 +55,12 @@ const CONTEXT: &[&str] = &[
     "again", "undo", "last", "first", "one",
 ];
 
-/// Words of a request with more than one part, or a condition, or a negation, or a later
-/// time: what the one command the model ran may not be all of.
+/// Words of a request with more than one part (besides the shared `joiners!`), or a
+/// condition, or a negation, or a later time: what the one command the model ran may not
+/// be all of.
 const NOT_ONE_STEP: &[&str] = &[
-    "and",
-    "then",
     "after",
     "before",
-    "aur",
-    "phir",
-    "fir",
     "plus",
     "&",
     "+",
@@ -96,13 +93,6 @@ const NOT_ONE_STEP: &[&str] = &[
     "night",
     "week",
     "weekend",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
     "while",
     "moment",
     "bit",
@@ -134,13 +124,6 @@ const ACKNOWLEDGING: &[&str] = &[
     "perfect",
     "nope",
     "nah",
-];
-
-/// Units: a command with no value whose request has one ("torch on for a minute") did
-/// less than was asked.
-const UNITS: &[&str] = &[
-    "second", "seconds", "sec", "secs", "minute", "minutes", "min", "mins", "hour", "hours", "hr",
-    "hrs",
 ];
 
 /// The most words a phrasing keeps.
@@ -244,8 +227,12 @@ pub fn learnable(text: &str, name: &str, args: &Args, after: &str, known: bool) 
     let leans = free.iter().any(|w| {
         CONTEXT.contains(w)
             || NOT_ONE_STEP.contains(w)
+            || joiners!().split('|').any(|j| j == *w)
+            || DAY_NAMES.contains(w)
             || has_digits(w)
-            || (kind == Kind::Fixed && UNITS.contains(w))
+            // A length's unit: a command with no value whose request has one ("torch on
+            // for a minute") did less than was asked.
+            || (kind == Kind::Fixed && unit(w).is_some())
     });
     let answers = phrase
         .split(' ')

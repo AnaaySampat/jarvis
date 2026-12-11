@@ -9,23 +9,14 @@
 //! ones returned.
 
 use super::{
-    clamp_trimmed, clock_time, js_number, js_number_of, js_string_of, lenient_number,
-    lenient_string, lenient_text, truthy, WEEKDAYS,
+    clamp_trimmed, clock_time, day_name, js_number, js_number_of, js_string_of, lenient_number,
+    lenient_string, lenient_text, truthy, DAY_NAMES, WEEKDAYS,
 };
 use crate::bridge::{run, CoreError};
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-const DAYS: [&str; 7] = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-];
 /// Monday-first `getDay()` order, for listing days.
 const MONDAY_FIRST: [u8; 7] = [1, 2, 3, 4, 5, 6, 0];
 /// How long a tombstone is kept (ms).
@@ -179,10 +170,11 @@ pub fn parse_days(spec: &str) -> Option<Vec<u8>> {
         .split(|c: char| c == ',' || js::is_js_space(c))
         .filter(|p| !p.is_empty())
     {
-        let idx = DAYS
+        // DAY_NAMES is Monday first; a stored day is a `getDay()` number (0 = Sunday).
+        let idx = DAY_NAMES
             .iter()
             .position(|d| js::utf16_len(part) >= 3 && d.starts_with(part))?;
-        out.push(u8::try_from(idx).ok()?);
+        out.push(u8::try_from((idx + 1) % 7).ok()?);
     }
     out.sort_unstable();
     out.dedup();
@@ -277,8 +269,8 @@ pub fn routine_when(r: &When) -> String {
         Some(set) => MONDAY_FIRST
             .iter()
             .filter(|i| set.contains(i))
-            .filter_map(|i| DAYS.get(usize::from(*i)))
-            .map(|d| capitalised_short(d))
+            .map(|i| day_name(*i))
+            .map(capitalised_short)
             .collect::<Vec<_>>()
             .join(", "),
     };

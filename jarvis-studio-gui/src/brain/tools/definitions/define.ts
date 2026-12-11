@@ -98,5 +98,4 @@ export const list = (description: string, maxItems: number, en?: string[]) => ({
   items: { type: "string" as const, ...(en ? { enum: en } : {}) },
   maxItems,
 });
-/** The weekday codes a `days` list holds, Monday first (core `schedule::WEEKDAYS`). */
-export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export { DAY_NAMES, WEEKDAYS } from "../../schedule/weekdays";

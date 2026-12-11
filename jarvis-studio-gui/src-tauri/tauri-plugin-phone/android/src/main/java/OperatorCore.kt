@@ -1846,9 +1846,16 @@ private const val CHANGE_WORDS =
 private val LOOKUP_RE = Regex("\\b($LOOKUP_WORDS)\\b", RegexOption.IGNORE_CASE)
 private val CHANGE_RE = Regex("\\b($CHANGE_WORDS)\\b", RegexOption.IGNORE_CASE)
 
-/** Where a goal may move on to its next part: punctuation, or "and" / "then" / "after that". */
+/** The words that join the parts of one request, and those that move on to the next part
+ *  mid-sentence: the core's `joiners!` and `next_words!` (language.rs), which the loop can't
+ *  call. `joiners.test.ts` checks they still agree. */
+private const val JOINERS = "and|then|also|aur|phir|fir"
+private const val NEXT_WORDS = "after that|afterwards"
+
+/** Where a goal may move on to its next part: punctuation, or a joiner ("and", "then",
+ *  "after that", Hinglish "aur"…). */
 private val CLAUSE_SEP_RE = Regex(
-    "\\s*(?:[;,!?]|\\.(?=\\s|$))\\s*(?:(?:and|then)\\s+)*|\\s+(?:and\\s+then|and|then|after\\s+that|afterwards)\\s+",
+    "\\s*(?:[;,!?]|\\.(?=\\s|$))\\s*(?:(?:and|then)\\s+)*|\\s+(?:and\\s+then|$JOINERS|$NEXT_WORDS)\\s+",
     RegexOption.IGNORE_CASE,
 )
 /** A part starts with something to DO. "Message Priya and Rahul" or "play rock and roll" go on

@@ -20,6 +20,17 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Checks, run 2026-12-11** (one copy of each word list): `npm test` 1392 passed, 11 skipped; typecheck, lint, web
+build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host and wasm32) clean; Kotlin on a
+plain JVM 117 passed.
+
+**Built 2026-12-11, never run on a device: one copy of each word list.** The words that join the parts of a request
+("and", "then", "after that", Hinglish "aur", "phir", "fir") are one list in the core that every splitter builds on, so
+the native operator now also splits a goal on "also", "aur", "phir" and "fir", direct-command chains on "afterwards",
+and a voice line that stops on "fir" waits for the rest. Weekday names, length units and the provider-limit patterns
+are one list each. The copies that can't call the core (`RoutePacer.kt`, `OperatorCore.kt`, `stt.ts`, tool enums) are
+pinned to it by tests. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
 **Checks, run 2026-12-11** (typed tool arguments, codes instead of read-back English): `npm test` 1380 passed, 11
 skipped; typecheck, lint, web build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host
 and wasm32) clean; Kotlin on a plain JVM (`OperatorCoreTest`, `OperatorChainTest`, `WorkflowCoreTest`) 115 passed.

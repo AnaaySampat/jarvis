@@ -3,6 +3,15 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## One copy of each word list (added 2026-12-11)
+
+Build: as below. Everything changed here is covered by the JVM and Vitest runs; these check it end to end.
+
+- [ ] **Hinglish chains.** "Torch on karo fir lock my phone" runs both, by voice too with a pause after "fir". A phone
+  task whose goal reads "open YouTube aur message Priya hi" does YouTube first, then the message.
+- [ ] **Weekdays.** "What's on my schedule on Thursday" reads Thursday; a routine saved for Monday and Wednesday shows
+  those two chips, and a reminder five days out is said with its weekday name.
+
 ## The consent gate in any language (added 2026-12-11)
 
 Build: as below. Uncompiled here: `PhonePlugin.kt` (`taskRisk` at start), `NativeOperator.kt` and the bridge's

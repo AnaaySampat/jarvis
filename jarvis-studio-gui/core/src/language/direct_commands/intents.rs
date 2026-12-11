@@ -434,8 +434,8 @@ fn timer(words: &[&str]) -> Option<DirectCommand> {
         .then_some(DirectCommand::SetTimer { seconds })
 }
 
-/// Seconds in one of a length's units.
-fn unit(w: &str) -> Option<f64> {
+/// Seconds in one of a length's units (the one list of them: learned phrasings read it too).
+pub(super) fn unit(w: &str) -> Option<f64> {
     match w {
         "second" | "seconds" | "sec" | "secs" => Some(1.0),
         "minute" | "minutes" | "min" | "mins" => Some(60.0),

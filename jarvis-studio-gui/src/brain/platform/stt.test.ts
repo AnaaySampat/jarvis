@@ -87,6 +87,7 @@ describe("a chain cut by a pause", () => {
       "Turn on the torch plus",
       "torch on karo aur",
       "torch on karo phir…",
+      "torch on karo fir",
       "Turn on the torch,",
       "Turn on the torch, -",
     ]) {
@@ -102,6 +103,9 @@ describe("a chain cut by a pause", () => {
       "Open Disney Plus.",
       "Play something on Apple TV plus",
       "volume thoda aur",
+      // "Later", not "and next": a whole request.
+      "call Mum after that",
+      "call Mum afterwards",
       "",
     ]) {
       expect(endsOnJoiner(t), t).toBe(false);

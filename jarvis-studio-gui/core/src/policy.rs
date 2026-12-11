@@ -6,6 +6,7 @@
 
 use crate::bridge::{run, unknown, CoreError};
 use crate::js;
+use crate::language::{joiners, next_words};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -124,7 +125,9 @@ pub fn is_complex_task(text: &str) -> bool {
         return true;
     }
     let pattern = format!(
-        r"(?:\b(?:and(?:\s+then)?|then|also|afterwards|next|aur|phir|fir|plus)\s+|[;&+\n]\s*|[.!?]\s+)(?:please\s+)?{ACTION}\b|\b(?:first|second|finally)\s+{ACTION}\b"
+        r"(?:\b(?:{}|{}|next|plus)\s+|[;&+\n]\s*|[.!?]\s+)(?:please\s+)?{ACTION}\b|\b(?:first|second|finally)\s+{ACTION}\b",
+        joiners!(),
+        next_words!()
     );
     // Two things to act on ("torch on & dnd", "a logo for my cafe, torch on") or one
     // asked for more than once ("volume up twice") is more than one step, joined by a
@@ -139,7 +142,13 @@ pub fn is_complex_task(text: &str) -> bool {
 /// "a logo for my cafe, torch on", "…and the torch". "Rock and roll music" isn't.
 fn joined_subject(text: &str) -> bool {
     let said = text.to_lowercase();
-    let join = r"(?:[,;&+]|\b(?:and|then|also|aur|phir|fir|plus|with)\b)\s*(?:(?:please|turn|switch|put|set|start|the|my|a|an|on|off|up|down)\s+){0,3}";
+    let join = concat!(
+        r"(?:[,;&+]|\b(?:",
+        joiners!(),
+        "|",
+        next_words!(),
+        r"|plus|with)\b)\s*(?:(?:please|turn|switch|put|set|start|the|my|a|an|on|off|up|down)\s+){0,3}"
+    );
     SUBJECTS.iter().any(|(_, words)| {
         let words = words.trim_start_matches(r"\b");
         js::test(&format!("{join}{words}"), "", &said)
@@ -329,6 +338,10 @@ mod tests {
             "make me a logo for my cafe, torch on",
             "generate a wallpaper of a sunset & turn on dnd",
             "turn on wifi and bluetooth",
+            // Every shared joiner, not just the ones a list here happened to hold.
+            "open Settings after that turn on wifi",
+            "take a screenshot afterwards share it",
+            "reply to Priya, after that the torch",
         ] {
             assert!(is_complex_task(chain), "{chain}");
         }

@@ -70,8 +70,15 @@ fn names_it(said: &str, tool: &str, args: &Args) -> bool {
 
 /// What joins two parts of a request: "torch on and do not disturb", "dnd, then an
 /// alarm", "torch on & volume up", "on then off", "alarm lagao aur torch on karo", two
-/// sentences.
-const JOIN: &str = r"[,;]|\s[&+]\s|\b(and|n|then|also|plus|with|as well as|along with|together with|after that|afterwards|aur|phir|fir)\b|[.!?]\s+";
+/// sentences. The shared `joiners!` and `next_words!`, and the words that only add a
+/// second thing ("n", "plus", "with", "as well as"…).
+const JOIN: &str = concat!(
+    r"[,;]|\s[&+]\s|\b(",
+    joiners!(),
+    "|",
+    next_words!(),
+    r"|n|plus|with|as well as|along with|together with)\b|[.!?]\s+"
+);
 
 /// Words that make a joined part a request of its own: a verb, a question, a switch
 /// ("then off"). "Turn the torch off, it's too bright" is one request.

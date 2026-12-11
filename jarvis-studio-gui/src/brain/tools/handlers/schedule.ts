@@ -5,6 +5,7 @@
 
 import { agendaStartMillis, attachCalendarReceipt, runSchedule } from "../../schedule/store";
 import { resolveReminderWhen } from "../../schedule/reminderTime";
+import { dayName } from "../../schedule/weekdays";
 import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
 import {
   addRoutine,
@@ -205,18 +206,8 @@ function agendaDay(at: Date, now: Date): string | null {
   const days = Math.round((midnight(at) - midnight(now)) / 86_400_000);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
-  return days > 1 && days < 7 ? WEEKDAY_NAMES[at.getDay()]! : null;
+  return days > 1 && days < 7 ? dayName(at.getDay()) : null;
 }
-
-const WEEKDAY_NAMES = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-];
 
 /**
  * A reminder for a later day than the next time its clock time comes round ("tomorrow

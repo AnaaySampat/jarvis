@@ -12,6 +12,7 @@ import { listRoutines, parseDays, routineWhen, saveRoutine } from "../brain/sche
 import { intentTrigger, listIntents } from "../brain/schedule/intents";
 import { readinessRows, runRoutine } from "./homeData";
 import { localISODate } from "../brain/schedule/store";
+import { dayCode, dayName } from "../brain/schedule/weekdays";
 
 // Coerce a telemetry field to a finite number (→0): a partial frame missing a
 // field must not render "NaN" or crash a card.
@@ -837,8 +838,8 @@ const DAY_MODES = [
   ["custom", "Custom"],
 ];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // getDay() indexes, Monday first
-const DAY_SPEC = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const DAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** A weekday's name for a `getDay()` number, as a label ("Monday"). */
+const dayLabel = (i) => dayName(i).charAt(0).toUpperCase() + dayName(i).slice(1);
 
 function Seg({ label, value, options, onPick }) {
   return (
@@ -891,7 +892,7 @@ function RoutineForm({ routine, onSaved, onCancel }) {
     });
   // The days as the weekday codes routines take, Monday first.
   const chosen = mode === "custom" ? picked : parseDays(mode) || new Set(WEEK);
-  const days = WEEK.filter((i) => chosen.has(i)).map((i) => DAY_SPEC[i]);
+  const days = WEEK.filter((i) => chosen.has(i)).map(dayCode);
   const ready = name.trim() && steps.trim() && !(time && mode === "custom" && !picked.size);
   const submit = (e) => {
     e.preventDefault();
@@ -962,7 +963,7 @@ function RoutineForm({ routine, onSaved, onCancel }) {
                 <Seg
                   label="Pick days"
                   value={picked}
-                  options={WEEK.map((i) => [i, DAY_NAME[i].slice(0, 2), DAY_NAME[i]])}
+                  options={WEEK.map((i) => [i, dayLabel(i).slice(0, 2), dayLabel(i)])}
                   onPick={toggleDay}
                 />
               )}
