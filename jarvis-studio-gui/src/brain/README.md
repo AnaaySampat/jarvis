@@ -37,8 +37,10 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | --- | --- |
 | `modelPolicy.ts` | `policy.rs` |
 | `tools/validation.ts`, `tools/operations.ts` (side-effect rules), `results.ts`, `toolActivity.ts`, `toolMetrics.ts`, `turnTiming.ts`, `orchestration.ts` | `tools/` |
-| `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
-| `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
+| `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts` (and the overnight night: `memory/overnight.ts`), `memory/profile.ts` (About you, personality), `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
+| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders) | `schedule/` |
+| `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
+| `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
@@ -132,7 +134,7 @@ ARCHITECTURE §10 has the rules. On top of them:
 
 | Files | Concern |
 | --- | --- |
-| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain, one `LocationService` reused 10 minutes while the pin is unchanged), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths` (a direct command, a chain of them step by step, a plain read, a picture), `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, resume) |
+| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain, one `LocationService` reused 10 minutes while the pin is unchanged), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths` (a direct command, a chain of them step by step, a plain read, a picture), `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, Telegram, resume) |
 | `turn/` (`loop.ts` `runTurn`) | One model turn's phases: `setup` (workflow, scoped deps), `reconcile` (late native receipts), `state` (one `TurnState` per turn), `model` (one ask), `answerChecks` (a reply with no tool call), `calls` + `execute` (screening and running tool calls), `roundEnd` (one-step settling, the round budget, the last answer), `finish` (completion review, final status) |
 | `directCommands.ts`, `learnedPhrasings.ts`, `agents.ts`, `conversation.ts` | Routing before and around a model turn |
 | `workflow.ts`, `recovery.ts`, `completion.ts`, `orchestration.ts`, `results.ts` | Turn checkpoints, recovery, completion review, budgets ([docs/AGENT_WORKFLOWS.md](../../../docs/AGENT_WORKFLOWS.md)) |
@@ -141,9 +143,10 @@ ARCHITECTURE §10 has the rules. On top of them:
 | `configSecrets.ts`, `modelPolicy.ts`, `modelRemap.ts`, `errorClass.ts` | Keystore credentials, Auto-mode classing, retired models, provider errors |
 | `memory/vectorStore.ts`, `memory/proceduralLearning.ts` | Embedding recall and verified workflows; separate from keyword recall |
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
-| `operator/controller.ts` | Starts and polls the native operator |
+| `operator/controller.ts`, `operator/nativeRoutes.ts` | Starts and polls the native operator; the model routes native code may call (the operator, the overnight digest) |
 | `platform/` | JS side of the Kotlin plugin, speech, wake word, updates |
-| `schedule/routines.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `mobile/` | Routines, WhatsApp commands, health report, HUD look |
+| `schedule/routines.ts`, `schedule/intents.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
+| `memory/overnight.ts`, `memory/profile.ts` | The digest while charging overnight; About you and the personality |
 | `replay/` | Recorded model replies played through the real turn loop |
 
 ## Phone tools versus desktop

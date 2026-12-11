@@ -1,7 +1,7 @@
 # Status
 
 Current state of the app: **3.1.0** (Android build 3010001, minSdk 24, targetSdk 36). Last reviewed against the
-code 2026-11-28 (last code commit 2026-11-08). History is in git.
+code 2026-11-28 (last code commit 2026-11-08); entries dated later were added with their change. History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
   change to the same code can invalidate an older result.
@@ -19,6 +19,11 @@ wake word stopping on swipe, reminder days, emergency numbers): those checks are
 dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) and went ahead with the release. No
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
+
+**Checks, run 2026-12-11** (the six OpenClaw-inspired features): `npm test` 1381 passed, 11 skipped; typecheck, lint,
+web build, 10 contract fixtures clean; `cargo test` 363 passed, `cargo fmt` and clippy (host and wasm32) clean;
+`vite preview` booted in Chromium (phone profile) with the `.wasm` loaded, and Settings ▸ About you, Check my setup and
+Devices ▸ Telegram rendered and worked with no app errors. Kotlin not compiled (no Android SDK here).
 
 **Checks, run 2026-12-10** (home-screen look, provider choice and Blip in the Rust core; boot screen): `npm test`
 1357 passed, 11 skipped; typecheck, lint, web build, 10 contract fixtures clean; `cargo test` 340 passed, `cargo fmt`
@@ -407,6 +412,15 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   once the intent is accepted, unmute doesn't read the mute state back, track skip with notification access off isn't
   checked, and `speak` reports ok even when the TTS engine never started (JARVIS then stays mute until restarted).
 
+**Built 2026-12-11, never run on a device (unit tests, the Rust checks and a web build only; the Kotlin was
+neither compiled nor run, since this environment has no Android SDK): the OpenClaw-inspired set** (ECOSYSTEM-PLAN §6).
+Standing reminders that wait for getting home, a message, a routine or a mention (`StandingIntents.kt` fires home and
+message ones while closed); a graded guard on repeated identical tool calls (a note from the third, refused from the
+sixth); Settings ▸ About you (the user's own words about themselves and JARVIS's personality, in the prompt); Settings
+▸ Check my setup (every finding with its fix, also offered from the home's "Needs you" card); the nightly memory digest
+overnight while charging (`OvernightDigest.kt`); and a Telegram channel through the user's own bot (`TelegramBot.kt`,
+allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
 ## Routines and memory
 
 **Live**
@@ -426,6 +440,11 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   description) can't be learned; a scroll replays as a whole-screen swipe, not on the recorded list; a tapped
   control whose description changes (a count, a time) drifts and turns the workflow off.
 - "bedtime" starter never run.
+- Standing reminders (12-11): `manage_standing_reminder`, the HUD card, and native home and message triggers. Never
+  run on a device; the Kotlin is uncompiled.
+- Overnight digest while charging (12-11): never run on a device; the Kotlin is uncompiled. A process Android killed
+  between arming and the night loses the job (by design: the keys are memory-only), and the in-app digest takes over.
+- About you and personality (12-11): unit-tested; not checked against a live model.
 - Fixed 12-01 (unit tests only): a home routine that already ran today isn't announced again on a second arrival (the
   watcher now gets each routine's last-run day). Built 12-01, no test: a timed routine (or a tapped one) waits for a
   network instead of failing offline and counting as that day's run.
@@ -451,6 +470,9 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   the review changes.
 - WhatsApp inbound commands: never run on a device. Messages you send yourself never notify, so they cannot reach
   JARVIS.
+- Telegram bot (12-11): never run on a device; the Kotlin is uncompiled. While JARVIS is closed without the wake word
+  keeping it running, a message may wait up to about 15 minutes (the listener's worker) to be noticed; one older than
+  15 minutes when JS sees it is answered "came in while asleep" instead of run.
 - Agent mode: the row works; Phone, Research, Files and Content turns ran (10-23/24). Scheduler, Browser, Desktop,
   helper consultation, agent cards and PC-less `read_webpage` research are not verified. See
   [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).

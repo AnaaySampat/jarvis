@@ -408,7 +408,28 @@ A sample schedule is just a picture: it doesn't set alarms. For that, ask for re
 
 Alarms and reminders go to your phone's Clock app, so they ring even with JARVIS closed. Calendar sync is in **Settings ▸ Advanced ▸ Calendar**.`,
         tryIt: ["Set a timer for 10 minutes"],
-        related: ["routines"],
+        related: ["routines", "standing-reminders"],
+      },
+      {
+        id: "standing-reminders",
+        title: "Reminders that wait for something",
+        summary: "Remind me when I get home, when someone messages, or when I bring it up.",
+        keywords:
+          "standing reminder next time when i get home when someone messages whenever i mention trigger event",
+        body: `# Reminders that wait for something
+
+Some reminders aren't about a time but about a moment:
+
+- "Next time I get home, remind me to take the prescription"
+- "When Mum messages, remind me to ask about Sunday"
+- "Whenever I mention travel, remind me about the passport"
+- "When my bedtime routine runs, remind me to charge the watch"
+
+Getting home and messages work with JARVIS closed: a notification shows the reminder. Getting home needs your home Wi-Fi to be known (it's learned when your TV or PC answers on it); messages need **notification access**.
+
+Each one fires at most once a day and three times in all (ask for more, up to ten), and retires after 90 days. They're listed on the home screen's **Standing reminders** card, where you can cancel one, or say "cancel the passport reminder".`,
+        tryIt: ["Next time I get home, remind me to water the plants"],
+        related: ["reminders", "routines"],
       },
       {
         id: "routines",
@@ -438,10 +459,26 @@ Edit the steps and times in the routine's card.`,
 Tell JARVIS what to remember: "Remember that I prefer short answers", "My sister's name is Ananya". It uses these in later answers.
 
 - **☰ ▸ Memory** shows everything it remembers. Delete any of it there, or say "forget that I…".
-- The optional **daily digest** reads your own messages while JARVIS is open and keeps up to five new facts a day. Review them in Memory, or turn the digest off there.
+- The optional **nightly digest** reads your own messages and keeps up to five new facts a day. On the phone it runs overnight while the phone charges, so JARVIS doesn't need to be open. Review them in Memory, or turn the digest off there.
+- **Settings ▸ About you** is what JARVIS should always know about you, in your own words, and the personality it answers with. It's used in your own chats only, never for requests from WhatsApp, Telegram or the PC.
 - With a paired PC, memories sync both ways: forget on one and it's gone from the other.`,
         tryIt: ["Remember that I prefer short answers"],
-        related: ["skills"],
+        related: ["skills", "about-you"],
+      },
+      {
+        id: "about-you",
+        title: "About you and JARVIS's personality",
+        summary: "Tell JARVIS about yourself, and choose how it talks.",
+        keywords: "about me about you personality tone style soul profile who i am call me",
+        body: `# About you and JARVIS's personality
+
+Open **Settings ▸ About you**.
+
+- **About you**: what JARVIS should always keep in mind, such as "I'm vegetarian", "call me Sam", "I work night shifts". Up to about 2,000 characters.
+- **Personality**: how it talks. Start from Classic, Friendly, Brief or Coach and change the words as you like.
+
+Both stay on this phone and go into your own chats only. Requests from WhatsApp, Telegram or your PC never see "about you". Clear a box to go back to the default.`,
+        related: ["memory"],
       },
       {
         id: "skills",
@@ -459,7 +496,7 @@ Manage them in **☰ ▸ Skills** or **Settings ▸ Advanced ▸ Skills**: impor
   },
   {
     id: "devices",
-    title: "PC, TV and WhatsApp",
+    title: "PC, TV, WhatsApp and Telegram",
     icon: "monitor",
     articles: [
       {
@@ -516,7 +553,25 @@ Set it up in **Settings ▸ Devices ▸ WhatsApp on this phone**: turn it on and
 - Your own "Message yourself" chat can't reach JARVIS this way.
 
 This is experimental. Android may pause JARVIS in the background; if so you'll get a "tap to run" notification.`,
-        related: ["messages"],
+        related: ["messages", "telegram"],
+      },
+      {
+        id: "telegram",
+        title: "Asking JARVIS on Telegram",
+        summary: "Your own Telegram bot that answers as JARVIS.",
+        keywords: "telegram bot botfather token chat remote request allow id",
+        body: `# Asking JARVIS on Telegram
+
+Make JARVIS a Telegram bot of its own and message it from anywhere.
+
+1. In Telegram, message **@BotFather**, send /newbot and follow its steps. It gives you a token.
+2. In **Settings ▸ Devices ▸ Telegram**, turn on "Answer my Telegram bot", paste the token and save. It's kept in Android's secure storage.
+3. Message your bot from your own account. It tells you to allow yourself, and you appear under **Asked to use JARVIS**: tap **Allow** and save.
+
+Only accounts you allowed get answers; groups are ignored. They can ask for the same things as WhatsApp: timers, alarms, reminders, device switches, volume, music, the time and weather, web searches, news, places and directions. Never messages, calls or anything on your PC.
+
+This is experimental. JARVIS answers while Android lets it run. With the wake word on it notices messages at once; otherwise it can take up to about 15 minutes, and you'll get a "tap to run" notification.`,
+        related: ["wa-commands", "troubleshooting-setup"],
       },
     ],
   },
@@ -597,6 +652,22 @@ JARVIS only says something is done when the action itself reported success. When
     title: "Troubleshooting",
     icon: "help",
     articles: [
+      {
+        id: "troubleshooting-setup",
+        title: "Something isn't working: Check my setup",
+        summary: "One check of keys, permissions, battery limits and connections, with fixes.",
+        keywords: "check my setup doctor diagnose broken not working permission fix health",
+        body: `# Something isn't working: Check my setup
+
+Open **Settings ▸ Check my setup**. JARVIS checks everything it relies on: your AI keys and the network, each Android permission it uses, battery and background limits, your PC, your home Wi-Fi for home reminders, and WhatsApp and Telegram if they're on.
+
+- **Needs you**: each problem has a button that fixes it or opens the right screen. Come back and the check runs again.
+- **Couldn't check**: JARVIS couldn't tell, so it doesn't claim it's fine.
+- **Fine**: nothing to do.
+
+The home screen's "Needs you" card offers the same check.`,
+        related: ["permissions", "quota"],
+      },
       {
         id: "troubleshooting-contacts",
         title: "“I couldn't find that contact”",

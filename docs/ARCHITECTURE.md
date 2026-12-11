@@ -55,7 +55,9 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 | Remote PC | `remote/pc.ts`, `remote/webrtcScreen.ts` | Pairs to the Windows app (§6) |
 | TV | `remote/tv.ts`, `remote/tvSight.ts` → Kotlin `TvAdb.kt` | Android TV over network ADB (§6a) |
 | Memory | `memory/` | Three separate stores (§7) |
-| Scheduling | `schedule/{store,reminderTime,routines}.ts` → Kotlin `RoutineAlarms.kt` | Reminders, alarms, timers, routines (§5) |
+| Scheduling | `schedule/{store,reminderTime,routines,intents}.ts` → Kotlin `RoutineAlarms.kt`, `StandingIntents.kt` | Reminders, alarms, timers, routines, standing reminders (§5) |
+| Channels | `hooks/brain/useWhatsApp.js`, `useTelegram.js` → Kotlin `WhatsAppInbox.kt`, `TelegramBot.kt` | Commands from other accounts, as limited turns (§3) |
+| Setup check | `setupCheck.ts` → core `setup` | Every finding with its fix (§8) |
 
 Without an AI key the app can still be explored locally (`hooks/useLocalExploration.js`);
 reading, steps and manual activity controls don't need a model.
@@ -387,6 +389,14 @@ saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file 
   after one. Up to three rounds spent only on `load_tools` don't count. Explicit budgets
   such as Research's ten stay exact, and there are 24 proposed calls per turn. Up to three contiguous independent reads overlap (`orchestration.ts`); anything
   touching phone, PC or TV stays sequential. STOP drains started reads and runs no change.
+- **Repeated identical calls are graded** (`tools::repeat`, `turn/calls.ts` `guardRepeat`):
+  the same tool with the same arguments, back to back in a turn, gets a `repeat_note` beside
+  its result from the third call ("this is the third identical call; change something or
+  answer"), and is refused from the sixth (`repeat_limit`) unless it is a read already
+  running. A tool the model calls that the turn doesn't offer counts by name alone. A
+  `repeatable_step` ("volume up") never counts, and any different call resets the streak;
+  a round whose every call was refused ends the turn with a plain "I kept trying the same
+  thing" reply. This sits before the effect screen, so the journal still decides retries.
 - **STOP is per request.** Each chat turn carries its own `AbortSignal`
   (`ChatRequestContext.signal`, set in `useChatTurns`, fired by `useTaskStops.stopAllTasks`).
   `makeDeps` folds it into `shouldStopPhoneTask` and passes it to every model call made for
@@ -578,10 +588,12 @@ can't reach a later full-tool turn as the user's own. A bare
 (`conversation.ts`); it dispatches nothing by itself.
 
 **Limited turns.** A request that didn't come from the user at the phone (the paired PC's
-`phone.command`, or a WhatsApp command) runs the same `runTurn` with `deps.onlyTools`
-(`FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS`). The palette is filtered and any other call is
-refused before `dispatch`. `askFromPc` / `askFromWhatsApp` report `ok` only if a tool ran
-and every one succeeded.
+`phone.command`, a WhatsApp command, or a message to the user's Telegram bot) runs the same
+`runTurn` with `deps.onlyTools` (`FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` /
+`FROM_TELEGRAM_TOOLS`, which is WhatsApp's list). The palette is filtered and any other
+call is refused before `dispatch`. `askFromPc` / `askFromWhatsApp` / `askFromTelegram`
+report `ok` only if a tool ran and every one succeeded. Telegram turns are saved
+`external`, like WhatsApp's.
 
 **Picked agents** (`agents.ts`) shape a turn without adding a path. Phone, Files,
 Scheduler and Content load their tool groups and brief; nothing is refused. Research is a
@@ -796,6 +808,9 @@ native→JS signal, poll a monotonic `seq`:
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
 | Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
+| Telegram message | `poll_telegram`, 1.5s while on; also the listener's state and who asked to be let in |
+| Standing reminder fired | `poll_intent_fires`, on mount and on becoming visible; `seq` survives restarts |
+| Overnight digest | `digest_take`, each minute and on visibility change; the outcome is handed over once |
 | Gesture camera | `poll_gesture_recognition` |
 
 Routine taps, shares and assistant presses are taken in `MainActivity` (`onCreate` /
@@ -847,6 +862,9 @@ working on your last request — STOP cancels it." Nothing is queued. Sensitivit
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
+| `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
+| `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
+| `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared on the native model ladder (`NativeOperator.complete`) and keeps the reply for `digest_take`. Prompt and routes are memory-only (§7) |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
@@ -1053,11 +1071,31 @@ the PC's clock fires it. The phone starts each exchange (on connect, every minut
 memory or routine tool) with `memory.sync`; the PC answers `memory.synced` with a cursor,
 kept per host id. Cursors are inclusive.
 
-**Nightly digest** (`memory/digest.ts`): the first idle moment after 03:00 with JARVIS
-open, one model call over undigested **user** messages adds at most five facts. Never
-replies, tool output or PC/WhatsApp requests, so nothing JARVIS read or was sent can plant a
-fact; it adds, never deletes.
+**Nightly digest** (`memory/digest.ts`): one model call a night over undigested **user**
+messages adds at most five facts. Never replies, tool output or PC/WhatsApp/Telegram
+requests, so nothing JARVIS read or was sent can plant a fact; it adds, never deletes.
+`prepareDigest` builds the call and `applyDigest` keeps the facts (re-checking what is
+remembered and forgotten at that moment), so the call can happen elsewhere:
+
+- **Overnight, while charging** (`memory/overnight.ts`, phone). Each time JARVIS steps back
+  (the WebView has about a minute left), the prepared call, the night's window and the model
+  routes go to `OvernightDigest.kt` (`digest_arm`; the core's `memory.overnight_plan` picks
+  tonight's 02:00–06:00 window or tomorrow's). Re-arming is skipped while native still holds
+  the same messages. One WorkManager job, charging and online, makes the call; the next
+  open takes the reply (`digest_take`), applies it and feeds any benched route to the quota
+  table. Keys and the prompt stay in native memory, so an app restart loses the night
+  ("lost"), as does a night that never charged ("missed").
+- **In the app**, otherwise: the first idle moment after 03:00 with JARVIS open, on the
+  active model. `memory.digest_due` leaves the night to an armed overnight job until 06:00.
+
 Toggle: Memory ▸ Facts.
+
+**About you and personality** (`memory/profile.ts`, Settings ▸ About you) are two short
+texts the user writes, kept beside the keyword store (`jarvis.android.profile.v1`). The
+core's `memory::profile` tidies and caps them (2,000 and 1,200 characters) and quotes them
+into the system prompt as data written by the user, personality first; "about you" is left
+out of isolated turns (PC, WhatsApp, Telegram, consultations). Presets fill the personality
+box; nothing is sent anywhere else.
 
 ---
 
@@ -1111,6 +1149,31 @@ matching skills and 18,000 characters enter a local main-chat prompt as quoted, 
 reference text that never executes. PC, WhatsApp and consultation turns get none. See
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
 fixes over Customize's accent and corner variables.
+
+### Check my setup
+
+Settings ▸ Check my setup (and a note on the phone home's "Needs you" card) runs one
+check over everything the app already knows: keys, the network, each Android permission
+in use, battery and background limits, the PC link, home Wi-Fi for home reminders, the
+WhatsApp and Telegram channels. `setupCheck.ts` gathers facts (`readEcosystemHealth`,
+`homeNetwork("status")`, routines, standing reminders, sysInfo); the core's `setup.check`
+turns them into rows, each `fix`, `unknown` or `ok` with one fix action
+(`SetupCheck.jsx` runs it: a Settings page, an Android screen, a permission prompt) and a
+summary. A row appears only for what is in use, and something nobody could read is
+`unknown`, never "fine". It re-checks when the user comes back from a fix.
+
+### Standing reminders
+
+"Next time I get home, remind me to take the prescription", "when Mum messages, tell me to
+ask about Sunday": reminders that wait for an event instead of a time
+(`manage_standing_reminder`, `schedule/intents.ts`, core `schedule::intents`). The core
+holds every rule: what a reminder waits for (getting home, a message from someone, a
+routine running, or the user mentioning words in chat), a 24-hour cooldown, at most three
+fires by default, a 90-day expiry, matching by whole words, cancelling by id or words
+(ambiguity refuses). Mentions and routines are matched in JS, at the start of a turn
+(`intentNote`, quoted into the prompt) or a routine run. Home and message triggers happen
+while JARVIS is closed, so `StandingIntents.kt` holds the armed copies and fires them
+natively; JS counts the fires it polls. The HUD lists them with a cancel button.
 
 ### Startup screen and Blip
 
@@ -1254,8 +1317,11 @@ route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs
 facades caching the answer per ranking and config so a normal turn makes no core call for
 them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s choice of provider
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
-`mobile/screenConfig.ts`); `content` and `providers` in part. One domain was born here
-rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, below). Provider request bodies and reply parsing
+`mobile/screenConfig.ts`); `content` and `providers` in part. Two domains were born here
+rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), and `setup`, the
+setup check (§8). So were some decisions inside ported domains: standing reminders
+(`schedule::intents`), the user's own profile text (`memory::profile`), the overnight
+digest's night (`memory.overnight_plan`) and the repeated-call grades (`tools::repeat`). Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map
