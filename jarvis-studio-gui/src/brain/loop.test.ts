@@ -127,6 +127,38 @@ describe("bounded orchestration", () => {
     expect(dispatched).toHaveLength(6);
     expect(journal.list()[0].metrics).toMatchObject({ budget_extensions: 3, proposed_calls: 6 });
   });
+  it("notes the third identical call and refuses the sixth (repeat guard)", async () => {
+    for (let i = 0; i < 6; i++) {
+      results.push({ ok: true, summary: `Result page ${i}.` });
+      replies.push({ text: "", toolCalls: [call("web_search", { query: "same" }, `s${i}`)] });
+    }
+    replies.push({ text: "Here is what I found.", toolCalls: [] });
+    const out = await runTurn([{ role: "user", content: "Research it" }], full, {
+      ...deps,
+      maxToolRounds: 12,
+    });
+    // Five ran; the sixth identical call was refused, and with nothing else in its round
+    // the turn ended there.
+    expect(dispatched).toHaveLength(5);
+    expect(out.reply).toContain("kept trying the same step (web_search)");
+    const notes = seen.at(-1)!.filter((m) => m.includes("repeat_note"));
+    expect(notes).toHaveLength(3);
+    expect(notes[0]).toContain("call 3 in a row to web_search");
+  });
+  it("a different call starts a new count", async () => {
+    for (let i = 0; i < 6; i++) {
+      results.push({ ok: true, summary: `Result page ${i}.` });
+      const query = i === 3 ? "other" : "same";
+      replies.push({ text: "", toolCalls: [call("web_search", { query }, `s${i}`)] });
+    }
+    replies.push({ text: "Here is what I found.", toolCalls: [] });
+    const out = await runTurn([{ role: "user", content: "Research it" }], full, {
+      ...deps,
+      maxToolRounds: 12,
+    });
+    expect(dispatched).toHaveLength(6);
+    expect(out.reply).toBe("Here is what I found.");
+  });
   it("bounds a large single reply before running excess actions", async () => {
     const journal = new WorkflowJournal();
     replies.push({
