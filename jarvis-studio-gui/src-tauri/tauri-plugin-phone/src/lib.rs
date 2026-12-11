@@ -118,6 +118,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::poll_routine_tap,
             commands::intents_sync,
             commands::poll_intent_fires,
+            commands::digest_arm,
+            commands::digest_take,
             commands::device_action,
             commands::comm_action,
             commands::notification_action,

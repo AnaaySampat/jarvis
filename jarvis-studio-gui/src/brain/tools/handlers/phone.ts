@@ -5,11 +5,9 @@
  */
 
 import type { ToolResult } from "../../types";
-import { type BrainConfig, configReady } from "../../config";
+import { configReady } from "../../config";
 import { benchFromNative } from "../../ask";
-import { usableRoutes } from "../../routes";
-import type { NativeRoute } from "../../operator/controller";
-import { providerFor } from "../../providers";
+import { nativeRoutes } from "../../operator/nativeRoutes";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
 import { replayWorkflow } from "../../memory/demonstration";
@@ -91,24 +89,6 @@ const A11Y_STALE_SUMMARY =
   "Accessibility ▸ Installed apps, then ask me again.";
 
 /**
- * The model routes the native operator may use, best first, each resolved to a
- * concrete URL + auth by its provider. Same ladder as a chat turn, in the "dumb"
- * class under Auto: one small JSON command per step is mechanical work.
- */
-async function operatorRoutes(cfg: BrainConfig): Promise<NativeRoute[]> {
-  const out: NativeRoute[] = [];
-  for (const r of usableRoutes(cfg, "dumb", false)) {
-    try {
-      const w = await providerFor(cfg, r.provider).wire(r);
-      out.push({ provider: r.provider, keyIndex: r.keyIndex, ...w });
-    } catch {
-      // A missing key or a failed Vertex token just drops this route.
-    }
-  }
-  return out;
-}
-
-/**
  * Run a whole on-phone task. The loop runs NATIVELY (OperatorCore.kt): a phone task
  * drives some other app, and a hidden WebView is paused ~60s after it leaves the
  * foreground, so this only starts the task and relays its progress. If this WebView
@@ -136,7 +116,7 @@ export async function runPhone(
     await deps.platform.openAccessibilitySettings().catch(() => {});
     return { ok: false, summary: A11Y_OFF_SUMMARY, error: "accessibility_disabled" };
   }
-  const routes = await operatorRoutes(deps.config);
+  const routes = await nativeRoutes(deps.config);
   if (!routes.length) {
     return { ok: false, summary: quota.exhaustedMessage(), error: "rate_limited" };
   }

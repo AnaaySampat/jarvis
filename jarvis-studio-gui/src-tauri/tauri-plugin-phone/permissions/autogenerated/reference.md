@@ -81,6 +81,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-routine-tap`
 - `allow-intents-sync`
 - `allow-poll-intent-fires`
+- `allow-digest-arm`
+- `allow-digest-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -482,6 +484,58 @@ Enables the device_action command without any pre-configured scope.
 <td>
 
 Denies the device_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-digest-arm`
+
+</td>
+<td>
+
+Enables the digest_arm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-digest-arm`
+
+</td>
+<td>
+
+Denies the digest_arm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-digest-take`
+
+</td>
+<td>
+
+Enables the digest_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-digest-take`
+
+</td>
+<td>
+
+Denies the digest_take command without any pre-configured scope.
 
 </td>
 </tr>

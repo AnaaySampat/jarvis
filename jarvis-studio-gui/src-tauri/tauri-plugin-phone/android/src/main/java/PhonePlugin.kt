@@ -288,6 +288,17 @@ internal class IntentFiresArgs {
 }
 
 @InvokeArg
+internal class DigestArmArgs {
+    var token: String = ""
+    var night: String = ""
+    var start: Long = 0
+    var end: Long = 0
+    var system: String = ""
+    var user: String = ""
+    var routesJson: String = "[]"
+}
+
+@InvokeArg
 internal class WolSendArgs {
     var mac: String = ""
     var near: String = ""
@@ -2540,6 +2551,26 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 put("access", JarvisNotificationListener.enabled(activity))
             })
         }
+    }
+
+    /** Arm tonight's memory digest, or cancel it with no `user` (OvernightDigest.kt).
+     *  The prompt and the routes (keys) stay in memory only. */
+    @Command
+    fun digestArm(invoke: Invoke) {
+        val a = invoke.parseArgs(DigestArmArgs::class.java)
+        val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user, a.routesJson)
+        invoke.resolve(result(why == null, why ?: "armed"))
+    }
+
+    /** The armed digest's token and a finished night's outcome, handed over once
+     *  (polled, §5 — never the event bridge). */
+    @Command
+    fun digestTake(invoke: Invoke) {
+        val (armed, outcome) = OvernightDigest.take(activity)
+        invoke.resolve(JSObject().apply {
+            put("armed", armed)
+            put("outcome", outcome ?: JSONObject.NULL)
+        })
     }
 
     /** Standing-intent fires after `since` (StandingIntents.poll; polled, §5). */

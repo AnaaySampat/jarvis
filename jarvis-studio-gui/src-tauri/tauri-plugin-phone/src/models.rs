@@ -457,6 +457,21 @@ pub struct IntentFiresRequest {
     pub since: i32,
 }
 
+/// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
+/// (epoch ms) while charging and online. An empty `user` cancels. `routes_json` carries
+/// keys and stays in native memory only.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestArmRequest {
+    pub token: String,
+    pub night: String,
+    pub start: i64,
+    pub end: i64,
+    pub system: String,
+    pub user: String,
+    #[serde(rename = "routesJson")]
+    pub routes_json: String,
+}
+
 /// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssistCloseRequest {

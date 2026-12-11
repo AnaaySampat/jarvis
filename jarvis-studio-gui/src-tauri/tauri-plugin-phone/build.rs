@@ -80,6 +80,8 @@ const COMMANDS: &[&str] = &[
     "poll_routine_tap",
     "intents_sync",
     "poll_intent_fires",
+    "digest_arm",
+    "digest_take",
     "device_action",
     "comm_action",
     "notification_action",

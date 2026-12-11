@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-digest-take"
+description = "Enables the digest_take command without any pre-configured scope."
+commands.allow = ["digest_take"]
+
+[[permission]]
+identifier = "deny-digest-take"
+description = "Denies the digest_take command without any pre-configured scope."
+commands.deny = ["digest_take"]

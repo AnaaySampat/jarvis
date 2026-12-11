@@ -750,7 +750,7 @@ export function MemoryOverlay({
                 />
                 <span>
                   Each night, keep what&apos;s worth remembering from your chats (your own words
-                  only, up to five facts)
+                  only, up to five facts){IS_MOBILE ? " — while the phone charges" : ""}
                 </span>
               </label>
             )}

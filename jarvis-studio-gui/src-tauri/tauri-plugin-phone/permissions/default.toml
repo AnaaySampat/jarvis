@@ -80,6 +80,8 @@ permissions = [
     "allow-poll-routine-tap",
     "allow-intents-sync",
     "allow-poll-intent-fires",
+    "allow-digest-arm",
+    "allow-digest-take",
     "allow-device-action",
     "allow-comm-action",
     "allow-notification-action",

@@ -78,8 +78,26 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "digest_due" => run(
             args,
-            |(enabled, hour, last, today): (bool, u32, Option<String>, String)| {
-                digest::digest_due(enabled, hour, last.as_deref(), &today)
+            |(enabled, hour, last, today, pending): (
+                bool,
+                u32,
+                Option<String>,
+                String,
+                Option<String>,
+            )| {
+                digest::digest_due(enabled, hour, last.as_deref(), &today, pending.as_deref())
+            },
+        ),
+        "overnight_plan" => run(
+            args,
+            |(enabled, hour, last, today, tomorrow): (
+                bool,
+                u32,
+                Option<String>,
+                String,
+                String,
+            )| {
+                digest::overnight_plan(enabled, hour, last.as_deref(), &today, &tomorrow)
             },
         ),
 

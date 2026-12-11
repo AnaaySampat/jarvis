@@ -161,6 +161,9 @@ phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesRespo
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
 phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
+// The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
+phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String, routes_json: String) -> serde_json::Value, DigestArmRequest);
+phone_command!(digest_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

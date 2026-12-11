@@ -116,6 +116,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
     mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");
     mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
+    mobile_command!(digest_arm(payload: DigestArmRequest) -> serde_json::Value, "digestArm");
+    mobile_command!(digest_take() -> serde_json::Value, "digestTake");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

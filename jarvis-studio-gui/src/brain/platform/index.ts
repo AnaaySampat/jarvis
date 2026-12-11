@@ -366,6 +366,53 @@ export function pollIntentFires(
   return phoneJson("poll_intent_fires", { since });
 }
 
+// ── The overnight memory digest (OvernightDigest.kt) ──
+
+/** One digest model call for native code to make in a night window, charging and
+ *  online. `start`/`end` are epoch ms; `routesJson` carries keys and stays in native
+ *  memory only. An empty `user` cancels the armed job. */
+export interface DigestArm {
+  token: string;
+  night: string;
+  start: number;
+  end: number;
+  system: string;
+  user: string;
+  routesJson: string;
+}
+
+/** What a finished overnight digest left behind. */
+export interface DigestOutcome {
+  token: string;
+  night: string;
+  /** done (reply holds the model's answer), failed, missed (the window closed before
+   *  the phone was charging and online), lost (the app was restarted since arming). */
+  state: "done" | "failed" | "missed" | "lost";
+  reply: string;
+  error: string;
+  at: number;
+  benches: Array<{
+    provider: string;
+    model: string;
+    keyIndex: number;
+    status: number;
+    detail: string;
+    retryAfterMs: number | null;
+  }>;
+}
+
+/** Arm (or, with no `user`, cancel) the overnight digest. Null off-device. */
+export function digestArm(arm: DigestArm): Promise<{ ok: boolean; summary: string } | null> {
+  return phoneJson("digest_arm", { ...arm });
+}
+
+/** The token of the job armed in native memory ("" = none: never armed, or the app
+ *  was restarted since), and a finished night's outcome, handed over once. Polled
+ *  (§5). Null off-device. */
+export function digestTake(): Promise<{ armed: string; outcome: DigestOutcome | null } | null> {
+  return phoneJson("digest_take", {});
+}
+
 /** The last routine notification tapped; `seq` bumps once per tap (polled, §5). */
 export function pollRoutineTap(): Promise<{ seq: number; name: string; date: string } | null> {
   return phoneJson("poll_routine_tap", {});

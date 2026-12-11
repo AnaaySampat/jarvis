@@ -140,6 +140,20 @@ object NativeOperator {
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * One plain model call on [routes] — the overnight memory digest (OvernightDigest.kt):
+     * the same ladder, pacing, hedging and failover as a task step, with no task to STOP.
+     * Routes benched on the way go to [onBench], for the brain's quota table. Throws when
+     * no route answers.
+     */
+    suspend fun complete(
+        routes: List<RouteSpec>,
+        system: String,
+        user: String,
+        onBench: (JSONObject) -> Unit,
+    ): String = HttpLadderModel(routes, onBench, onWait = {}, shouldStop = { false })
+        .next(system, user, emptyList(), OperatorLoop.MODEL_TIMEOUT_MS)
+
     /** Starts the task; returns null on success or the reason it could not start. */
     fun start(
         context: Context,

@@ -244,6 +244,12 @@ impl<R: Runtime> Phone<R> {
     pub fn poll_intent_fires(&self, _p: IntentFiresRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "seq": 0, "fires": [] }))
     }
+    pub fn digest_arm(&self, _p: DigestArmRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The overnight digest only runs on Android." }))
+    }
+    pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "armed": "", "outcome": null }))
+    }
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))
     }
