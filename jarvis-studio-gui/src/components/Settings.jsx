@@ -20,6 +20,7 @@ import {
 import Icon from "./Icon";
 import EcosystemHealth from "./EcosystemHealth";
 import AboutYou from "./AboutYou";
+import SetupCheck from "./SetupCheck";
 import UpdateSettings from "./UpdateSettings";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
@@ -60,7 +61,7 @@ const PROVIDER_NAME = {
 
 // The phone's index: the everyday pages, then the rest folded under one Advanced row.
 const MOBILE_SECTIONS = [
-  ["", ["voice", "keys", "models", "linked", "interface", "about"]],
+  ["", ["voice", "keys", "models", "linked", "interface", "about", "doctor"]],
   ["Advanced", ["location", "calendar", "files", "skills", "routing", "gestures", "diagnostics"]],
 ];
 const ADVANCED_IDS = MOBILE_SECTIONS[1][1];
@@ -1632,6 +1633,25 @@ export default function Settings({
         value: gestureControls.status.running ? "Camera on" : "Camera off",
         tone: gestureControls.status.running ? "on" : "off",
         body: <GestureControls controls={gestureControls} onOpen={onOpenHandsFree} />,
+      },
+      // One tap through everything the phone's setup depends on (brain/setupCheck.ts).
+      IS_MOBILE && {
+        id: "doctor",
+        title: "Check my setup",
+        icon: "check",
+        desc: "Find what's stopping JARVIS from working, and fix it.",
+        words: "doctor check setup problems fix permissions troubleshoot not working broken",
+        value: "",
+        tone: null,
+        body: (
+          <SetupCheck
+            sysInfo={sysInfo}
+            pcState={pcState || "idle"}
+            onNavigate={setPage}
+            onPair={onPair}
+            onTest={onRepairSetup}
+          />
+        ),
       },
       // The phone's brain reads it; the desktop's Python brain has its own memory.
       IS_MOBILE && {

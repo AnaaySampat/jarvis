@@ -3349,3 +3349,20 @@ button { -webkit-tap-highlight-color: transparent; }
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Settings ▸ Check my setup (components/SetupCheck.jsx). */
+.sc-head {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.sc-item .sp-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-item--ok .sp-label {
+  color: var(--text-sec);
+}
+.sc-item .sp-btn {
+  justify-self: start;
+}

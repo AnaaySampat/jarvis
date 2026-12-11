@@ -64,6 +64,7 @@ export default function PhoneHome({
   weather,
   schedule,
   toFix = [],
+  onCheckSetup,
   routines = [],
   onAsk,
   onSend,
@@ -152,6 +153,13 @@ export default function PhoneHome({
               <span className="ph-note-go">{r.go || "Fix"}</span>
             </button>
           ))}
+          {toFix.length > 0 && onCheckSetup && (
+            <button type="button" className="ph-note ph-note--check" onClick={onCheckSetup}>
+              <Icon name="check" size={16} />
+              <span className="ph-note-text">Check everything else too</span>
+              <span className="ph-note-go">Check</span>
+            </button>
+          )}
           {next && (
             <p className="ph-note">
               <Icon name="calendar" size={16} />

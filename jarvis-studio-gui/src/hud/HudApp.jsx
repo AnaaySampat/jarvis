@@ -426,6 +426,7 @@ export function JarvisHUD({
                 onOpenRemote,
                 onOpenAppControl: () => setGuideOpen(true),
               }).filter((r) => r.tone === "warn")}
+              onCheckSetup={() => onOpenSettings("doctor")}
               routines={listRoutines()}
               onAsk={ask}
               onSend={onSend}
@@ -532,7 +533,12 @@ export function JarvisHUD({
           onStop={onStop}
           pet={
             petOn && (
-              <HomePet className="ph-pet" status={shownStatus} messages={messages} paused={covered} />
+              <HomePet
+                className="ph-pet"
+                status={shownStatus}
+                messages={messages}
+                paused={covered}
+              />
             )
           }
           more={{
