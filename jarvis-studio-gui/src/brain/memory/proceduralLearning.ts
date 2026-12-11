@@ -247,6 +247,8 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
     updatedAt: timestamp,
     steps: "",
   };
+  const appLabel = cleanLabel(candidate?.appLabel) || existing?.appLabel;
+  if (appLabel) workflow.appLabel = appLabel;
   const validation = validateWorkflow(workflow);
   if (!validation.ok) {
     return {
@@ -259,6 +261,77 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
     ok: true,
     summary: `Registered “${workflow.name}” as candidate revision ${workflow.revision}.`,
     workflow: clone(workflow),
+    promoted: false,
+  };
+}
+
+/** An app label for a card: display only (React escapes it), so just bounded. */
+const cleanLabel = (value: unknown): string =>
+  typeof value === "string" ? value.trim().slice(0, 60) : "";
+
+/**
+ * Rename a playbook or change the phrases that bring it up. The procedure is untouched,
+ * so its revision and verified runs stand. Checked like a new one: same schema, no
+ * consequential words, and no other playbook may already have the name.
+ */
+export function updatePlaybookDetails(
+  workflowId: string,
+  name: string,
+  triggers: string[],
+): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow) return { ok: false, summary: "I don't have that playbook any more." };
+  const cleanName = name.trim();
+  if (!cleanName) return { ok: false, summary: "A playbook needs a name." };
+  const taken = playbooks.some(
+    (item) => item.workflowId !== workflowId && item.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+  if (taken) return { ok: false, summary: `Another playbook is already called “${cleanName}”.` };
+  const cleanTriggers = [...new Set(triggers.map((t) => t.trim()).filter(Boolean))];
+  const edited: Playbook = { ...workflow, name: cleanName, triggers: cleanTriggers };
+  // A prose draft has no typed schema to check; a recorded one must still pass it.
+  if (workflow.status !== "draft" && !validateWorkflow(edited).ok) {
+    return {
+      ok: false,
+      summary:
+        "That name or phrase can't be used: keep it short, and leave out words like send, " +
+        "delete, pay or sign in.",
+    };
+  }
+  edited.updatedAt = Date.now();
+  save(playbooks.map((item) => (item.workflowId === workflowId ? edited : item)));
+  return { ok: true, summary: `Saved “${cleanName}”.`, workflow: clone(edited), promoted: false };
+}
+
+/**
+ * Give a disabled recorded playbook another chance without recording it again: it goes
+ * back to Learning as a new revision, so its earlier verified runs no longer count and it
+ * needs three fresh ones before it may run on its own. For when the run failed because
+ * of the moment (the app opened on another tab, a slow screen), not because the app changed.
+ */
+export function retestWorkflow(workflowId: string): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status !== "disabled" || !workflow.app || !workflow.procedure.length) {
+    return { ok: false, summary: "Only a disabled recorded playbook can be tested again." };
+  }
+  const retry: Playbook = {
+    ...workflow,
+    revision: workflow.revision + 1,
+    status: "candidate",
+    enabled: false,
+    updatedAt: Date.now(),
+  };
+  delete retry.disabledReason;
+  if (!validateWorkflow(retry).ok) {
+    return { ok: false, summary: `“${workflow.name}” has to be recorded again.` };
+  }
+  save(playbooks.map((item) => (item.workflowId === workflowId ? retry : item)));
+  return {
+    ok: true,
+    summary: `“${workflow.name}” is back to learning: test-run it ${REQUIRED_VERIFIED_SUCCESSES} times.`,
+    workflow: clone(retry),
     promoted: false,
   };
 }

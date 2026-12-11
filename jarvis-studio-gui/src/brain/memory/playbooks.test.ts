@@ -10,6 +10,8 @@ import {
   recordWorkflowFailure,
   registerWorkflowCandidate,
   removePlaybook,
+  retestWorkflow,
+  updatePlaybookDetails,
   type WorkflowCandidate,
   type WorkflowSuccessReceipt,
 } from "./playbooks";
@@ -346,5 +348,54 @@ describe("removePlaybook only deletes what it names", () => {
     addPlaybook(only, "open app; tap add", ["shopping"]);
     expect(removePlaybook("grocery").ok).toBe(true);
     expect(listPlaybooks().map((p) => p.name)).not.toContain(only);
+  });
+  it("renames a playbook and changes its phrases without losing its verified runs", () => {
+    const id = registerWorkflowCandidate({ ...candidate(), appLabel: "  Notes  " }).workflow!
+      .workflowId;
+    promote(id);
+    const out = updatePlaybookDetails(id, "  Find a note ", [
+      "look up a note",
+      " ",
+      "look up a note",
+    ]);
+    expect(out.ok).toBe(true);
+    const saved = listPlaybooks().find((p) => p.workflowId === id)!;
+    expect(saved).toMatchObject({
+      name: "Find a note",
+      triggers: ["look up a note"],
+      status: "promoted",
+      revision: 1,
+      appLabel: "Notes",
+    });
+    expect(playbooksPromptHint()).toContain('name="Find a note"');
+
+    const other = registerWorkflowCandidate(candidate()).workflow!;
+    expect(updatePlaybookDetails(other.workflowId, "find a NOTE", []).ok).toBe(false);
+    expect(updatePlaybookDetails(other.workflowId, "send the note", []).ok).toBe(false);
+    expect(updatePlaybookDetails(other.workflowId, "  ", []).ok).toBe(false);
+    expect(updatePlaybookDetails("wf_gone", "anything", []).ok).toBe(false);
+    expect(listPlaybooks().find((p) => p.workflowId === other.workflowId)!.name).toBe(other.name);
+  });
+
+  it("tests a disabled playbook again as a new revision that must earn three fresh runs", () => {
+    const id = registerWorkflowCandidate(candidate()).workflow!.workflowId;
+    promote(id);
+    expect(retestWorkflow(id).ok).toBe(false); // only a disabled one
+    recordWorkflowFailure(id, {
+      runId: unique("flake_run"),
+      kind: "postcondition_failed",
+      reason: "the app opened on another tab",
+    });
+
+    const out = retestWorkflow(id);
+    expect(out.ok).toBe(true);
+    expect(out.workflow).toMatchObject({ status: "candidate", enabled: false, revision: 2 });
+    expect(out.workflow!.disabledReason).toBeUndefined();
+    // The old runs were for revision 1: nothing counts, and nothing can run it.
+    expect(describePlaybooks().summary).toContain(`${out.workflow!.name} [candidate 0/3]`);
+    expect(playbooksPromptHint()).not.toContain(id);
+    expect(
+      getPromotedWorkflow(id, { packageName: PACKAGE, versionCode: 12, versionName: "1.4.0" }),
+    ).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import { digestDue, runDigest } from "../../brain/memory/digest";
 import { armOvernight, collectOvernight, overnightNight } from "../../brain/memory/overnight";
 import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
 import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
+import { describeWorkflow } from "../../brain/memory/demonstration";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
 import { directStep } from "../../brain/directCommands";
 import { syncRoutineAlarms } from "../../brain/schedule/routines";
@@ -49,10 +50,11 @@ export function useMemorySync({
         name: p.name,
         triggers: p.triggers,
         status: p.status,
-        // A recorded workflow keeps no prose; say how far along it is instead.
-        steps:
-          p.steps ||
-          (p.procedure.length ? `${p.procedure.length} steps in ${p.app?.packageName}` : ""),
+        // A prose draft's own words; a recorded workflow keeps no prose, so its card
+        // reads the steps back from the procedure (core memory.describe_workflow).
+        steps: p.steps,
+        lines: p.procedure.length ? describeWorkflow(p) : [],
+        app: p.appLabel || p.app?.packageName || "",
         parameters: p.parameters,
         // What promotion counts: this revision, this app version range.
         verified: p.app ? qualifyingSuccesses(p).length : 0,
