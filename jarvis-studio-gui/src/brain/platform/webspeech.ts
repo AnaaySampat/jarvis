@@ -100,11 +100,16 @@ let generation = 0;
  * polling was added to fix. A 1500-char reply takes ~100s and got cut at 30.
  *
  * 55ms/char is also optimistic (that's ~18 chars/sec; Android's default English
- * voice runs nearer 14), so the rate is relaxed too and the cap raised well clear of
- * any plausible reply.
+ * voice runs nearer 14), so the rate is relaxed too.
+ *
+ * The cap was 3 minutes, which 80ms/char reaches at ~2,200 characters. Nothing over the
+ * engine's 4000-character limit was spoken then; now a long reply is spoken in pieces
+ * (PhonePlugin `speakNow`), and the 3-minute cap let go mid-reply with STOP gone. It
+ * only bounds an engine that started and never said it finished, where the estimate is
+ * about the reply's real length anyway: 20 minutes is ~15,000 characters.
  */
 function estimateMs(text: string): number {
-  return Math.min(180000, 1500 + text.length * 80);
+  return Math.min(20 * 60_000, 1500 + text.length * 80);
 }
 async function pollNativeSpeaking(): Promise<boolean> {
   try {

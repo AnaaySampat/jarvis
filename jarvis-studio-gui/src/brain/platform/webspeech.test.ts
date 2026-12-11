@@ -22,12 +22,12 @@ const ANSWER =
   "An alpha-bromo acid is a carboxylic acid with a bromine atom on the alpha carbon. ".repeat(8);
 
 /** How long speak() holds the turn, in fake ms. */
-async function held(text: string, during?: (ms: number) => void): Promise<number> {
+async function held(text: string, during?: (ms: number) => void, step = 50): Promise<number> {
   const t0 = Date.now();
   let done = false;
   void webSpeechTTS.speak(text).then(() => (done = true));
   while (!done) {
-    await vi.advanceTimersByTimeAsync(50);
+    await vi.advanceTimersByTimeAsync(step);
     during?.(Date.now() - t0);
   }
   return Date.now() - t0;
@@ -62,6 +62,15 @@ it("lets go when speech never starts, instead of sitting out the length ceiling"
   expect(await held(ANSWER)).toBeLessThanOrEqual(SPEECH_START_GRACE_MS + 200);
   polls = 0;
   expect(await held(ANSWER.repeat(8))).toBeLessThanOrEqual(SPEECH_START_GRACE_MS + 200);
+});
+
+it("holds a long reply for as long as it's spoken, past the old 3-minute cap", async () => {
+  // 6,000 characters, spoken natively in pieces: ~7 minutes of speech.
+  startAfter = 2;
+  speakingFor = (7 * 60_000) / 150;
+  const ms = await held("Bromine adds to the alpha carbon. ".repeat(176), undefined, 1_000);
+  expect(ms).toBeGreaterThan(7 * 60_000);
+  expect(ms).toBeLessThan(7 * 60_000 + 2_000);
 });
 
 it("STOP ends the wait at once", async () => {

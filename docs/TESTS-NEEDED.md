@@ -5,12 +5,16 @@ delete it from this list.
 
 ## Busy after a spoken reply (added 2026-12-11)
 
-Build: a release APK with this change. Covered by `webspeech.test.ts` and `homeData.test.js`; these check it end to end.
+Build: a release APK with this change. Covered by `webspeech.test.ts`, `homeData.test.js` and `SpeechChunksTest.kt`;
+these check it end to end. Uncompiled here: `PhonePlugin.kt` (`speakNow` and the utterance listener).
 
 - [ ] **Normal reply.** Type "what is alpha bromo acid": the answer shows, is read out in full, and the orb comes
   back (no Stop button) as soon as the voice stops.
 - [ ] **Speech that never starts.** Pick a voice marked "online" in Settings ▸ Voice, turn on airplane mode, ask
   "what is 2 plus 2": within about 10 s of the answer JARVIS is idle again and takes the next request.
+- [ ] **A long reply.** Type "explain alpha bromo acids in detail: structure, the Hell–Volhard–Zelinsky reaction,
+  uses and safety, at least 1,000 words": the whole answer is read out with no long pause between parts, Stop stays
+  up until the voice ends, and Stop cuts it off mid-way.
 - [ ] **A routine from home.** Save "when I run movie night, remind me to order popcorn", then tap Movie night on the
   home screen: the reply includes the reminder.
 

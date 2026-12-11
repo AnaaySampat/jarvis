@@ -884,6 +884,7 @@ working on your last request — STOP cancels it." Nothing is queued. Sensitivit
 | File | What it is |
 |---|---|
 | `PhonePlugin.kt` | The `@TauriPlugin` command surface |
+| `SpeechChunks.kt` | A reply cut at pauses into pieces under the TTS engine's input limit, for `speak` |
 | `OperatorCore.kt` / `NativeOperator.kt` / `RoutePacer.kt` | The operator loop and its glue (§4) |
 | `JarvisAccessibilityService.kt` | Node tree, taps, typing, scrolls (ok only if the screen moved), gestures, back/home, screenshot, STOP overlay |
 | `WakeWordManager.kt` / `WakeWordService.kt` / `WakePreRoll.kt` / `WakeSensitivity.kt` | On-device "Hey Jarvis" |
@@ -949,6 +950,13 @@ language, British English when that is English, picked by Android's own voice fi
 `webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
 returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
 short and leave the turn "speaking" until the length ceiling.
+
+A reply longer than the engine takes (`getMaxSpeechInputLength()`, 4000 characters on most),
+which Android rejects whole, is queued as pieces cut at sentence ends, then lines, clauses
+and words (`SpeechChunks.kt`). `poll_speaking` reads true from the first piece's start to the
+last piece's end, never in the gap between two. The JS wait ends when speech stops, after 10 s
+if it never starts (`SPEECH_START_GRACE_MS`: the engine dropped it), or at a length ceiling
+capped at 20 minutes, for an engine that never says it finished.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
 (`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:

@@ -29,9 +29,14 @@ the bar's menu or the Routines card now carries the routine's name like every ot
 it" reminder fires and the nightly digest doesn't read its steps as the user's words. Checks: `npm test` 1398 passed,
 11 skipped; typecheck and lint clean.
 
-**Open**: replies longer than the TTS engine's input limit (4000 characters on most) are never spoken: Android
-rejects them whole. Splitting them natively (`PhonePlugin.kt` `speakNow`) needs a build to verify. A request typed on
-the home bar while JARVIS is busy, speaking included, is dropped without a word.
+**Built 2026-12-11, never run on a device: long replies are spoken.** A reply over the TTS engine's input limit
+(4000 characters on most) was never spoken: Android rejects it whole. It goes as pieces cut at sentence ends (then
+lines, clauses, words), and JARVIS counts as speaking from the first piece to the last. The wait's length ceiling went
+from 3 to 20 minutes, since 3 let go mid-reply from about 2,200 characters. Checks: `SpeechChunksTest` 8 passed and
+the edited `PhonePlugin.kt` lines compiled against stub TTS classes and run through 6 engine scenarios, on a plain JVM;
+`PhonePlugin.kt` itself is uncompiled (no Android SDK). `npm test` 1399 passed, 11 skipped; typecheck and lint clean.
+
+**Open**: a request typed on the home bar while JARVIS is busy, speaking included, is dropped without a word.
 
 **Checks, run 2026-12-11** (one copy of each word list): `npm test` 1392 passed, 11 skipped; typecheck, lint, web
 build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host and wasm32) clean; Kotlin on a
