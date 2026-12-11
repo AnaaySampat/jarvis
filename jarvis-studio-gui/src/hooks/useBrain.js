@@ -54,6 +54,7 @@ import { useSpeech, useVoice } from "./brain/useVoice";
 import { useDevicePanels } from "./brain/useDevicePanels";
 import { useModels } from "./brain/useModels";
 import { preconnect } from "../brain/providers/preconnect";
+import { restingFor } from "../brain/routes";
 
 export { loadPcConfigFromStore, sanitizePcConfig, sanitizeTvConfig } from "./brain/storage";
 
@@ -251,6 +252,15 @@ export function useBrain() {
       /* only a head start: the request opens its own connection anyway */
     }
   }, [storedRef]);
+  // For Blip's resting badge: how long until a model can answer, when every one is
+  // resting after its limit (routes.ts restingFor). A function, read on Blip's tick.
+  const modelsRestMs = useCallback(() => {
+    try {
+      return restingFor(toBrainConfig(storedRef.current));
+    } catch {
+      return null;
+    }
+  }, [storedRef]);
   const voice = useVoice({
     stored,
     setStored,
@@ -409,6 +419,7 @@ export function useBrain() {
     stopSpeech,
     stopControl: pc.stopRemoteControl,
     phoneTaskActive: tasks.phoneTaskActive,
+    modelsRestMs,
     stopPhoneTask,
     assistCompact: voice.assistCompact,
     leaveAssist: voice.leaveAssist,

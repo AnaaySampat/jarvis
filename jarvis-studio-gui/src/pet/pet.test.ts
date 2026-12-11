@@ -6,6 +6,7 @@ import {
   petMood,
   petReact,
   petSeed,
+  petSignals,
   replyOutcome,
   setPetEnabled,
   subscribePet,
@@ -70,5 +71,36 @@ describe("Blip", () => {
     expect(nextAct("zippy", "speaking", 1).act).toBeNull();
     expect(petReact("hold", "curious", "idle", 0).act).toBe("pet");
     expect(petReact("tap", "curious", "idle", 6).act).toBe("dizzy");
+  });
+});
+
+describe("Blip's status light and privacy indicator", () => {
+  it("shows an all-clear when nothing needs the user", () => {
+    const s = petSignals({ status: "idle", appControl: true, pc: "idle" });
+    expect(s.badge).toBeNull();
+    expect(s.mic).toBe("off");
+    expect(s.lines).toEqual([
+      { tone: "ok", text: "Nothing needs you right now.", action: null, go: null },
+    ]);
+  });
+
+  it("carries the banner's fixes and says which sensors are on", () => {
+    const s = petSignals({
+      status: "listening",
+      appControl: false,
+      camera: true,
+      modelsRestMs: 30_000,
+      pc: "online",
+    });
+    expect(s.badge).toBe("fix");
+    expect(s.mic).toBe("live");
+    expect(s.camera).toBe(true);
+    expect(s.pcLinked).toBe(true);
+    expect(s.lines.map((l) => l.action)).toEqual(["app_control", "models", null, "gestures"]);
+    expect(s.lines[1]!.text).toContain("under a minute");
+  });
+
+  it("ignores a resting time that isn't a number", () => {
+    expect(petSignals({ modelsRestMs: Number.NaN }).badge).toBeNull();
   });
 });

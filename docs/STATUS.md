@@ -181,6 +181,13 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   seed, whose mood follows the status, the connection and how the last reply went (pleased only on a reported
   success). Tap, hold to pet; Customize ▸ Companion turns it off. Also on the boot screen and in onboarding.
   Unchecked on a phone: frame rate on the bar next to the 3D background, TalkBack, long-press feel.
+- Blip as status light and privacy indicator (12-11, browser and tests only): a badge from the banner's facts
+  (app control, PC pairing) or when every model is resting; amber antenna while the mic is open, green dot for
+  the gesture camera; a tap explains each with its fix (Allow opened the app-control guide in the browser).
+  Blip beside the STOP during phone tasks (`CompanionOverlay.kt`), its face from the loop's step reports and
+  password fields on screen: the face table passed 5 JVM tests and the view compiled against the Android
+  framework jar; the Gradle build, PhonePlugin and the edited service/operator files were not compiled (no
+  Android SDK here). Unchecked on a phone: everything native, the resting badge and camera dot on screen.
 
 **Open**
 - A config change used to kill the app. Fixed by the manifest's `configChanges` list, checked on the emulator only (try

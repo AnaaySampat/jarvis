@@ -92,6 +92,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-notification-action`
 - `allow-demonstration`
 - `allow-workflow-run`
+- `allow-companion-config`
 
 ## Permission Table
 
@@ -358,6 +359,32 @@ Enables the comm_action command without any pre-configured scope.
 <td>
 
 Denies the comm_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-companion-config`
+
+</td>
+<td>
+
+Enables the companion_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-companion-config`
+
+</td>
+<td>
+
+Denies the companion_config command without any pre-configured scope.
 
 </td>
 </tr>

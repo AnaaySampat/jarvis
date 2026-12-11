@@ -180,6 +180,7 @@ object NativeOperator {
         scope.launch {
             // Native completion hides the previous run's overlay while JS may
             // still consider it visible. Every run must establish its own STOP.
+            CompanionOverlay.reset()
             withContext(Dispatchers.Main) {
                 JarvisAccessibilityService.instance?.showStopOverlay()
             }
@@ -189,6 +190,7 @@ object NativeOperator {
                 onBench = { run.benched += it },
                 onWait = { line ->
                     run.steps += JSONObject().put("line", line).put("ok", true).put("kind", StepKind.WAIT)
+                    CompanionOverlay.step(StepKind.WAIT, true)
                     Log.i(TAG, line)
                 },
                 shouldStop = { journal.isStopped() },
@@ -205,6 +207,7 @@ object NativeOperator {
                     selfPackage = app.packageName,
                     onStep = { line, ok, kind ->
                         run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
+                        CompanionOverlay.step(kind, ok)
                         // The step feed is also logcat's only surviving record of a run.
                         if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                     },
@@ -383,9 +386,12 @@ object NativeOperator {
             // WebView is the biggest tree on the phone: walking it cost 0.9–3s per task
             // start, and its ~5k chars slowed the first model call too.
             if (s.rootInActiveWindow?.packageName?.toString() == context.packageName) {
+                CompanionOverlay.screen(passwordOnScreen = false)
                 return OpObservation(context.packageName, emptyList(), screenW = screenW, screenH = screenH, hardwareFacts = hardware)
             }
             val snap = s.snapshot()
+            // Blip shields its eyes over a password field: JARVIS won't type in one.
+            CompanionOverlay.screen(passwordOnScreen = snap.nodes.any { it.password })
             return OpObservation(
                 app = snap.app,
                 generation = snap.generation,

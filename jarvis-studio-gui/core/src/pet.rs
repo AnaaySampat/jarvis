@@ -8,6 +8,12 @@
 //! and handed back. The mood follows only what JARVIS actually observed: a reply is
 //! celebrated only when a tool reported success, and a failure earns sympathy, never a
 //! cheer (the brain's rule that nothing claims a success its result doesn't show).
+//!
+//! It is also a status light and a privacy indicator ([`signals`]): a badge when
+//! something needs the user, its antenna lit while the microphone is open, a dot while
+//! the camera is on, and, on a tap, the same facts in words with the fix. The facts are
+//! the ones the home's own banner and the Settings readouts use, so Blip and the banner
+//! never disagree.
 
 use crate::bridge::{run, unknown, CoreError};
 use serde::{Deserialize, Serialize};
@@ -32,6 +38,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 react(gesture, personality, mood, taps)
             },
         ),
+        "signals" => run(args, |(facts,): (SignalFacts,)| signals(&facts)),
         _ => unknown(name),
     }
 }
@@ -467,6 +474,183 @@ pub fn react(gesture: Gesture, personality: Personality, mood: Mood, taps: u32) 
     }
 }
 
+// ── signals: the status light and the privacy indicator ─────────────────────────
+
+/// What Blip's status light and privacy indicator are decided from. Every field is a
+/// fact the app already shows somewhere else (the home banner's readiness rows, the
+/// HUD status, the gesture camera's state), so Blip only ever repeats them.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SignalFacts {
+    /// The HUD status: idle, listening, thinking, working or speaking.
+    pub status: String,
+    /// The network is reachable (`navigator.onLine`). Missing means yes.
+    pub online: Option<bool>,
+    /// The wake word is on, so the microphone listens for "Hey Jarvis".
+    pub wake_word: bool,
+    /// The gesture camera is running.
+    pub camera: bool,
+    /// App control (the accessibility service): `None` while it is being checked.
+    pub app_control: Option<bool>,
+    /// The PC link: idle (not paired), connecting, online, offline or unauthorized.
+    pub pc: String,
+    /// Set only when EVERY model route is resting: how long until the first is back.
+    /// One resting route among usable ones is not news (the next one answers).
+    pub models_rest_ms: Option<f64>,
+    /// A phone task is running: JARVIS is reading another app's screen.
+    pub phone_task: bool,
+}
+
+/// The microphone, as Blip's antenna shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mic {
+    Off,
+    /// Listening for the wake word only.
+    Wake,
+    /// Listening to the user right now.
+    Live,
+}
+
+/// The badge Blip carries when something needs attention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Badge {
+    /// Something only the user can fix (app control off, the PC refused the pairing).
+    Fix,
+    /// Every model is resting; it comes back by itself.
+    Resting,
+}
+
+/// One line of the explanation a tap shows. `action` names where its button leads
+/// (`app_control`, `pc`, `models`, `voice`, `gestures`); none for a line that only informs.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignalLine {
+    /// `warn` needs the user, `privacy` names a sensor in use, `ok` is the all-clear.
+    pub tone: &'static str,
+    pub text: String,
+    pub action: Option<&'static str>,
+    pub go: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Signals {
+    pub badge: Option<Badge>,
+    pub mic: Mic,
+    pub camera: bool,
+    /// The PC link is up: a second light on its fin.
+    pub pc_linked: bool,
+    /// Needs-the-user lines first, then the sensors in use, or the all-clear.
+    pub lines: Vec<SignalLine>,
+}
+
+fn line(
+    tone: &'static str,
+    text: impl Into<String>,
+    action: Option<(&'static str, &'static str)>,
+) -> SignalLine {
+    SignalLine {
+        tone,
+        text: text.into(),
+        action: action.map(|(a, _)| a),
+        go: action.map(|(_, g)| g),
+    }
+}
+
+/// Blip's status light and privacy indicator from `f`, with the words a tap shows.
+pub fn signals(f: &SignalFacts) -> Signals {
+    let mut lines = Vec::new();
+    let mut badge = None;
+
+    if f.app_control == Some(false) {
+        badge = Some(Badge::Fix);
+        lines.push(line(
+            "warn",
+            "App control is off, so I can't use other apps for you.",
+            Some(("app_control", "Allow")),
+        ));
+    }
+    if f.pc == "unauthorized" {
+        badge = Some(Badge::Fix);
+        lines.push(line(
+            "warn",
+            "Your PC rejected the pairing.",
+            Some(("pc", "Pair again")),
+        ));
+    }
+    if let Some(ms) = f.models_rest_ms.filter(|ms| ms.is_finite()) {
+        badge = badge.or(Some(Badge::Resting));
+        lines.push(line(
+            "warn",
+            format!(
+                "Every AI model I can reach is resting after its limit. I can answer again in {}.",
+                crate::routing::quota::format_eta(Some(ms))
+            ),
+            Some(("models", "Models")),
+        ));
+    }
+    if f.online == Some(false) {
+        lines.push(line(
+            "warn",
+            "There's no internet connection right now.",
+            None,
+        ));
+    }
+
+    let mic = if f.status == "listening" {
+        Mic::Live
+    } else if f.wake_word {
+        Mic::Wake
+    } else {
+        Mic::Off
+    };
+    match mic {
+        Mic::Live => lines.push(line(
+            "privacy",
+            "The microphone is on: I'm listening to you.",
+            None,
+        )),
+        Mic::Wake => lines.push(line(
+            "privacy",
+            "The microphone is on, listening for “Hey Jarvis”.",
+            Some(("voice", "Voice settings")),
+        )),
+        Mic::Off => {}
+    }
+    if f.camera {
+        lines.push(line(
+            "privacy",
+            "The camera is on for hand gestures.",
+            Some(("gestures", "Gestures")),
+        ));
+    }
+    if f.phone_task {
+        lines.push(line(
+            "privacy",
+            "A phone task is running: I can see the screen of the app it uses.",
+            None,
+        ));
+    }
+    let pc_linked = f.pc == "online";
+    if !lines.iter().any(|l| l.tone == "warn") {
+        let all_clear = if pc_linked {
+            "Nothing needs you right now. Your PC is connected."
+        } else {
+            "Nothing needs you right now."
+        };
+        lines.insert(0, line("ok", all_clear, None));
+    }
+    Signals {
+        badge,
+        mic,
+        camera: f.camera,
+        pc_linked,
+        lines,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -631,5 +815,102 @@ mod tests {
         assert_eq!(tap(Personality::Zippy, Mood::Sleepy, 1), Act::Wake);
         assert_eq!(tap(Personality::Zippy, Mood::Thinking, 1), Act::Nod);
         assert_eq!(tap(Personality::Curious, Mood::Idle, 5), Act::Dizzy);
+    }
+
+    fn calm() -> SignalFacts {
+        SignalFacts {
+            status: "idle".into(),
+            app_control: Some(true),
+            pc: "idle".into(),
+            ..SignalFacts::default()
+        }
+    }
+
+    #[test]
+    fn all_clear_when_nothing_needs_the_user() {
+        let s = signals(&calm());
+        assert_eq!(s.badge, None);
+        assert_eq!(s.mic, Mic::Off);
+        assert!(!s.camera && !s.pc_linked);
+        assert_eq!(s.lines.len(), 1);
+        assert_eq!(s.lines[0].tone, "ok");
+        // Still checking app control is not a problem to report.
+        let checking = signals(&SignalFacts {
+            app_control: None,
+            ..calm()
+        });
+        assert_eq!(checking.badge, None);
+    }
+
+    #[test]
+    fn the_badge_follows_the_banner_facts() {
+        let off = signals(&SignalFacts {
+            app_control: Some(false),
+            ..calm()
+        });
+        assert_eq!(off.badge, Some(Badge::Fix));
+        assert_eq!(off.lines[0].action, Some("app_control"));
+        assert!(off.lines.iter().all(|l| l.tone != "ok"));
+
+        let refused = signals(&SignalFacts {
+            pc: "unauthorized".into(),
+            ..calm()
+        });
+        assert_eq!(refused.badge, Some(Badge::Fix));
+        assert_eq!(refused.lines[0].go, Some("Pair again"));
+
+        let resting = signals(&SignalFacts {
+            models_rest_ms: Some(150_000.0),
+            ..calm()
+        });
+        assert_eq!(resting.badge, Some(Badge::Resting));
+        assert!(resting.lines[0].text.contains("about 3 minutes"));
+
+        // Something to fix outranks a rest that ends by itself; both are listed.
+        let both = signals(&SignalFacts {
+            app_control: Some(false),
+            models_rest_ms: Some(10_000.0),
+            ..calm()
+        });
+        assert_eq!(both.badge, Some(Badge::Fix));
+        assert_eq!(both.lines.iter().filter(|l| l.tone == "warn").count(), 2);
+
+        // Offline is a line, not a badge: the worried mood already shows it.
+        let offline = signals(&SignalFacts {
+            online: Some(false),
+            ..calm()
+        });
+        assert_eq!(offline.badge, None);
+        assert_eq!(offline.lines[0].tone, "warn");
+    }
+
+    #[test]
+    fn it_says_which_sensors_are_in_use() {
+        let wake = signals(&SignalFacts {
+            wake_word: true,
+            ..calm()
+        });
+        assert_eq!(wake.mic, Mic::Wake);
+        assert!(wake
+            .lines
+            .iter()
+            .any(|l| l.tone == "privacy" && l.text.contains("Hey Jarvis")));
+
+        let live = signals(&SignalFacts {
+            status: "listening".into(),
+            ..calm()
+        });
+        assert_eq!(live.mic, Mic::Live);
+
+        let busy = signals(&SignalFacts {
+            camera: true,
+            phone_task: true,
+            pc: "online".into(),
+            ..calm()
+        });
+        assert!(busy.camera && busy.pc_linked);
+        let privacy: Vec<_> = busy.lines.iter().filter(|l| l.tone == "privacy").collect();
+        assert_eq!(privacy.len(), 2);
+        assert!(busy.lines[0].text.contains("PC is connected"));
     }
 }

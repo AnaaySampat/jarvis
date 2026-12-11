@@ -185,3 +185,13 @@ export function usableRoutes(
 ): quota.Route[] {
   return routesFor(cfg, requestedClass, needsTools).filter((r) => quota.usable(r));
 }
+
+/** Ms until a model can answer again, when EVERY route for `cfg` is resting; null while
+ *  one is usable (or there are none). The same rule as usableRoutes(): one resting
+ *  route among usable ones is not news, the next one answers. Blip shows this. */
+export function restingFor(cfg: BrainConfig): number | null {
+  const all = routesFor(cfg);
+  if (!all.length || all.some((r) => quota.usable(r))) return null;
+  const wait = Math.min(...all.map((r) => quota.readyIn(r)));
+  return Number.isFinite(wait) ? wait : null;
+}

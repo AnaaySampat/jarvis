@@ -194,6 +194,7 @@ export default function App() {
     disarmControl,
     sendRemoteInput,
     phoneTaskActive,
+    modelsRestMs,
     stopPhoneTask,
     stopTask,
     stopAllTasks,
@@ -1133,6 +1134,9 @@ export default function App() {
             onClearConversations={clearConversations}
             sysInfo={sysInfo}
             appControlOn={appControlOn}
+            cameraOn={gestures.status.running}
+            phoneTaskActive={phoneTaskActive}
+            modelsRestMs={modelsRestMs}
             pcConfig={pcConfig}
             pcState={pcState}
             tvConfig={tvConfig}
