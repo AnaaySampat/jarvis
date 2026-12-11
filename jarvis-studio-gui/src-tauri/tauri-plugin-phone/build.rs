@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "speak",
     "stop_speaking",
     "poll_speaking",
+    "list_voices",
     "start_gesture_recognition",
     "stop_gesture_recognition",
     "poll_gesture_recognition",

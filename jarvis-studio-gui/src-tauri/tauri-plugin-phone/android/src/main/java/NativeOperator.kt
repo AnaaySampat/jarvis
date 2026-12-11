@@ -187,7 +187,7 @@ object NativeOperator {
                 routes,
                 onBench = { run.benched += it },
                 onWait = { line ->
-                    run.steps += JSONObject().put("line", line).put("ok", true)
+                    run.steps += JSONObject().put("line", line).put("ok", true).put("kind", StepKind.WAIT)
                     Log.i(TAG, line)
                 },
                 shouldStop = { journal.isStopped() },
@@ -201,8 +201,8 @@ object NativeOperator {
                     goal = goal,
                     preAuthorizedR2 = preAuthorizedR2,
                     selfPackage = app.packageName,
-                    onStep = { line, ok ->
-                        run.steps += JSONObject().put("line", line).put("ok", ok)
+                    onStep = { line, ok, kind ->
+                        run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
                         // The step feed is also logcat's only surviving record of a run.
                         if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                     },
@@ -276,7 +276,7 @@ object NativeOperator {
                 .put("error", o.error ?: JSONObject.NULL)
                 .put("needsApproval", o.needsApproval)
                 // The step feed, not o.steps: a crash outcome carries no steps but may have acted.
-                .put("acted", steps.any { isActuation(it.optString("line")) })
+                .put("acted", steps.any { isActuationStep(it.optString("kind"), it.optBoolean("ok")) })
                 .put("findings", JSONArray(o.findings))
                 .put("verificationReceipt", o.verificationReceipt),
         )

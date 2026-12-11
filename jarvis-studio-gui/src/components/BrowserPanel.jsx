@@ -274,7 +274,7 @@ export default function BrowserPanel() {
         )}
         {stepRows.map((it, i) => (
           <div key={i} className={`bp-step${it.ok === false ? " bp-step--fail" : ""}`}>
-            <span className="bp-step-ico">{stepIcon(it.line)}</span>
+            <span className="bp-step-ico">{stepIcon(it)}</span>
             <span className="bp-step-txt">{it.line}</span>
           </div>
         ))}

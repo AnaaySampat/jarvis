@@ -264,6 +264,23 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   correct. The model does the language work once, in the call; a handler takes the values
   as given and never re-reads a sentence for an event, a count or a list. A field that
   needs a word list or a keyword sniff to interpret should be an enum, a number or a list.
+  Times are 24-hour `HH:MM` and dates real `YYYY-MM-DD` (the validator's `clock` and `date`
+  formats; the prompt's TODAY line carries the ISO date), weekdays a list from `WEEKDAYS`,
+  and a list's items can have their own enum. So `set_reminder` takes `in_seconds`, or
+  `time` with an optional `date` (`schedule.clock_time`/`iso_date` check them; there is no
+  English date parser), `manage_routine` an `at_home` flag and a day list that
+  `schedule.days_spec` turns into the stored spec ("weekdays", "mon,wed"), and
+  `customize_screen` names its setting (`colour`, `hex`, `style`, `background`, `density`,
+  `panel`, `direction`) from the choices `screenConfig.ts` lists, matched exactly by
+  `hud.screen_action`.
+- **What the app tells itself goes as a code, never as its own English read back.** An
+  operator step carries a `kind` (`StepKind` in `OperatorCore.kt`: the command, or plan,
+  look, note, wait, check, warn) that picks its activity icon (`STEP_ICONS` in
+  `agentActivity.js`) and decides whether it acted; a stop the chat may show is a
+  `StoppedError` with a code; the weather line reads the WMO code; gesture hints and a plain
+  camera-off are flags (`messageIsHint`, `idle`); settings screens, the power sheet and the
+  local-model group are chosen by exact code or `kind`. A new status text needs no matching
+  change anywhere else.
 - `tools/registry.ts` decides **which tools the model is told about**: `TOOLS` lists every
   definition in the order providers see; `toolPalette()` keeps those offered here
   (`capabilitiesFor()` reads the keys) and not marked unavailable; `toSpec` lowers a call.
@@ -705,7 +722,9 @@ or add a mid-task step that needs the WebView awake.
   screenshots and refuses gestures, so the operator can't cancel itself.
 - **Truthful completion.** `done` is reported only after the checker passes it, with a
   receipt the journal's compare-and-set accepts. The checker judges a fresh observation
-  and answers with `checks` first; a "pass" listing an unmet check is refused. A "done"
+  and answers with `checks` first; a "pass" listing an unmet check is refused. Its verdict
+  is read only from the declared fields (`verdict` "pass"/"fail", or `met` as a JSON
+  boolean); anything else is no verdict, not a word to interpret. A "done"
   that narrates non-completion goes back to work. A second rejection with nothing done in
   between ends as `unverified`. Before any give-up the checker looks once, since the goal
   may already be met. The checker makes one check per part of the goal; give-up and
@@ -727,6 +746,9 @@ or add a mid-task step that needs the WebView awake.
 - **Doing exactly the goal.** Find/open/show goals are done when the thing is on screen;
   never toggle beyond the goal. The checker fails an unrequested change and ignores the
   route taken.
+- **Declared commands only.** The executor's commands are the ones its prompt lists
+  (`OPERATOR_COMMANDS`); there are no aliases ("click", "launch", "finished"). Anything
+  else is sent back as a bad reply naming the rule, and nothing runs.
 - **Hardware facts** (model, manufacturer, Android version, SDK) come with observations,
   so those queries need no taps; a device name can't substitute for a model code.
 
@@ -911,6 +933,12 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 (`MediaRecorder` → Groq Whisper, falling back to Vertex Chirp) for listening. **Don't add a
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
+
+Android's WebView has no `speechSynthesis`, so replies are spoken through the native
+`speak` command. Its voice is the one chosen in Settings ▸ Voice (`tts_voice`, an exact
+name from `list_voices`); with none chosen, the best installed voice for the phone's
+language, British English when that is English, picked by Android's own voice fields
+(locale, quality, offline), never by guessing at voice names.
 
 `webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
 returns: a STOP that lands while that call is in flight would otherwise find nothing to cut

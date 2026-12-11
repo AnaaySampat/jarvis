@@ -368,18 +368,16 @@ export function SessionFeedback({ controls }) {
   return (
     <>
       <GestureFeedback controls={controls} />
-      {controls.message &&
-        !/^(Camera is off\.|Lower your hand|Practice only\.|Gestures paused\.|Camera is off:)/.test(
-          controls.message,
-        ) && (
-          <p className="gesture-result" role="status">
-            {controls.message}
-          </p>
-        )}
+      {/* Idle hints repeat what the controls above already say; show results only. */}
+      {controls.message && !controls.messageIsHint && (
+        <p className="gesture-result" role="status">
+          {controls.message}
+        </p>
+      )}
       {!controls.message &&
         !controls.status.running &&
-        controls.status.summary &&
-        !/^(Camera is off\.|Webcam is off\.)$/.test(controls.status.summary) && (
+        !controls.status.idle &&
+        controls.status.summary && (
           <p className="gesture-result" role="status">
             {controls.status.summary}
           </p>

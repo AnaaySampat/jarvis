@@ -42,11 +42,16 @@ export function useGestureModes({
     running: false,
     starting: false,
     summary: "Camera is off.",
+    idle: true,
   });
   const [busy, setBusy] = useState(false);
   const controlBusy = useRef(false);
   const controlToken = useRef(0);
-  const [message, setMessage] = useState("");
+  // A message is either a result to show or an idle `hint` (how to use the
+  // controls) that the session view leaves to its own guidance.
+  const [note, setNote] = useState({ text: "", hint: false });
+  const setMessage = useCallback((text) => setNote({ text, hint: false }), []);
+  const setHint = useCallback((text) => setNote({ text, hint: true }), []);
   const [stepIndex, setStep] = useState(0);
   const [pageIndex, setPage] = useState(0);
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks(safeStorage()));
@@ -113,7 +118,7 @@ export function useGestureModes({
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [config]);
+  }, [config, setMessage]);
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
@@ -123,7 +128,7 @@ export function useGestureModes({
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [bookmarks]);
+  }, [bookmarks, setMessage]);
 
   const resetInteraction = useCallback((next = configRef.current) => {
     pttAttempt.current++;
@@ -161,11 +166,11 @@ export function useGestureModes({
         passedRef.current = [];
         setPracticePassed([]);
         timersRef.current.clearError?.();
-        setMessage(running.current ? "Lower your hand, then use your new controls." : "");
+        setHint(running.current ? "Lower your hand, then use your new controls." : "");
       }
       setConfigState(next);
     },
-    [resetInteraction],
+    [resetInteraction, setHint],
   );
   // A direct Read/Steps entry opens controls, even if Learn was left open.
   // Keep an explicitly paused camera paused and require a fresh hand release.
@@ -176,7 +181,7 @@ export function useGestureModes({
       practiceRef.current = false;
       setPracticeState(false);
       resetInteraction();
-      setMessage(
+      setHint(
         !running.current
           ? "Camera is off. You can use the buttons."
           : pausedRef.current
@@ -184,7 +189,7 @@ export function useGestureModes({
             : "Lower your hand, then use your new controls.",
       );
     },
-    [changeConfig, resetInteraction],
+    [changeConfig, resetInteraction, setHint],
   );
   const setPractice = (value) => {
     practiceRef.current = Boolean(value);
@@ -192,7 +197,7 @@ export function useGestureModes({
     pausedRef.current = false;
     setPausedState(false);
     resetInteraction();
-    setMessage(
+    setHint(
       running.current
         ? value
           ? "Practice only. No commands will run."
@@ -556,7 +561,8 @@ export function useGestureModes({
           (controlBusy.current && old.starting && !snapshot.running && !snapshot.starting) ||
           (old.running === snapshot.running &&
             old.starting === snapshot.starting &&
-            old.summary === snapshot.summary)
+            old.summary === snapshot.summary &&
+            old.idle === snapshot.idle)
             ? old
             : snapshot,
         );
@@ -741,7 +747,7 @@ export function useGestureModes({
       window.removeEventListener("beforeunload", flush);
       window.removeEventListener("jarvis:gesture-manual", manual);
     };
-  }, [enabled, changeConfig, cancelPendingControl]);
+  }, [enabled, changeConfig, cancelPendingControl, setMessage]);
 
   const control = async (start) => {
     if (start && !enabled) {
@@ -804,7 +810,8 @@ export function useGestureModes({
     status,
     busy,
     timers,
-    message,
+    message: note.text,
+    messageIsHint: note.hint,
     step,
     page,
     bookmarks,
@@ -819,7 +826,7 @@ export function useGestureModes({
       pausedRef.current = Boolean(value);
       setPausedState(Boolean(value));
       resetInteraction();
-      setMessage(
+      setHint(
         value
           ? "Gestures paused. You can still use the buttons."
           : running.current

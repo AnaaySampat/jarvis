@@ -150,6 +150,12 @@ export function tappedRoutine(name: string, date: string): Routine | undefined {
   return r && !(r.lastRun && r.lastRun >= date) ? r : undefined;
 }
 
+/** A list of weekday codes as the spec routines and alarms store ("weekdays",
+ *  "mon,wed,fri"); "" for none. */
+export function daysSpec(codes: string[]): string {
+  return coreCall("schedule.days_spec", codes);
+}
+
 /** When a routine runs, in words for the screen: "When you ask", "Every day at 08:00",
  *  "Mon, Wed, Fri at 18:30". Reads days with the same parser that schedules them. */
 export function routineWhen(r: Pick<Routine, "time" | "days" | "origin" | "trigger">): string {
@@ -173,10 +179,12 @@ export function listRoutines(): Routine[] {
 export function addRoutine(input: {
   name: string;
   prompt: string;
+  /** 24-hour HH:MM, to run it at a time of day. */
   time?: string;
-  days?: string;
-  /** "home" (or a time like "when I get home") = run on getting home. */
-  trigger?: string;
+  /** Weekday codes ("mon"…"sun"); none = every day. */
+  days?: string[];
+  /** Run it on getting home instead of at a time. */
+  at_home?: boolean;
 }): RoutineResult {
   const before = load();
   const res = coreCall<{ ok: boolean; summary: string; routine?: Routine; list?: Routine[] }>(

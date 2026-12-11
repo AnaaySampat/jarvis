@@ -43,7 +43,7 @@ function controls(mode = "reading") {
       reader: "Page one.\n\nPage two.",
       steps: "Boil water\nPour tea",
     },
-    status: { running: false, starting: false, summary: "Camera is off." },
+    status: { running: false, starting: false, summary: "Camera is off.", idle: true },
     camera: {},
     supported: false,
     page: 0,

@@ -144,7 +144,7 @@ describe("one memory with the PC — routines", () => {
       name: "Bedtime story",
       prompt: "read me a story",
       time: "21:00",
-      days: "weekdays",
+      days: ["mon", "tue", "wed", "thu", "fri"],
     });
     const mine = routineChanges(0).find((r) => r.key === "bedtime story")!;
     expect(mine).toMatchObject({ days: "mon,tue,wed,thu,fri", origin: "phone", time: "21:00" });

@@ -80,8 +80,8 @@ internal object WorkflowRunner {
                 versionCode = env.optLong("versionCode"),
                 versionName = env.optString("versionName"),
                 shouldStop = { run.cancelled || JarvisAccessibilityService.stopTapSeq.get() != stopSeq },
-                onStep = { line, ok ->
-                    run.steps += JSONObject().put("line", line).put("ok", ok)
+                onStep = { line, ok, kind ->
+                    run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
                     if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                 },
             ).run()

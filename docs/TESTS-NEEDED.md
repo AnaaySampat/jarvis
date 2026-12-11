@@ -3,6 +3,33 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Typed arguments and codes (added 2026-12-11)
+
+Build: a release APK from `claude/wonderful-babbage-e1myq7`. Uncompiled here: `PhonePlugin.kt` (voice, settings
+screens), `NativeOperator.kt`, `WorkflowRunner.kt`, `GestureCameraService.kt` and the bridge's new `list_voices`.
+
+- [ ] **Reminders.** "Remind me in 20 minutes to stretch", "remind me at 6pm to call Mum", "remind me on the 24th at
+  9 to buy flowers": each is filed for the right moment. "Remind me at 7am" said after 7am: tomorrow, not refused.
+  A time already past on a named date: "That time has already passed." In a language other than English too.
+- [ ] **Routines and alarms.** "Every weekday at 7:30 read me the news" shows Mon–Fri on the routine; "when I get home,
+  turn on the lights" runs on arrival; the Routines form's custom days save as picked. "Alarm at 6 on Mondays and
+  Thursdays" sets those days in Clock.
+- [ ] **Screen.** "Make the HUD red", "use the Iron Man style", "compact layout", "move the weather panel left",
+  "reset the screen": each changes exactly that; an unknown colour gets a correctable refusal, not a guess.
+- [ ] **Checker verdict.** Several phone tasks (a toggle, a lookup, a message): none ends "unverified" with "no
+  explicit pass verdict" in logcat (`adb logcat -d | grep -i verdict`). If one does, the checker answered in a shape
+  the strict parser doesn't take: note the reply.
+- [ ] **Operator commands and icons.** During a phone task the activity rows show the command icons (tap, type,
+  scroll…), plan/look/wait icons, and ✕ on a failed step; logcat shows no "isn't one of your commands" on a normal task.
+- [ ] **Gestures.** Start and stop the camera, close a fist to stop: the panel shows "Camera stopped by closed fist."
+  and no "Camera is off." line; Practice, Pause and switching activity show no extra hint line.
+- [ ] **Voice.** Settings ▸ Voice lists the phone's voices; pick one, save: the next reply uses it. Back to Automatic:
+  a British English voice on an English phone. "Open speech settings" opens Android's text-to-speech screen.
+- [ ] **Power sheet and settings rows.** ⏻ ▸ Mute media mutes (it used to open Settings). Wi-Fi, Bluetooth, Sound,
+  Battery and Settings rows, and every Check my setup fix button, open their screens.
+- [ ] **Stop messages.** With no key set, a request shows "Set up an AI provider before continuing." in the chat, not
+  the generic line.
+
 ## The OpenClaw-inspired set (added 2026-12-11)
 
 Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build itself**: the new Kotlin

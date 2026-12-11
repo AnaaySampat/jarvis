@@ -888,7 +888,7 @@ export const androidPlatform: Platform = {
     // The HUD's Device rows (wifi, bluetooth, sound, battery, settings). Volume steps,
     // mute and media keys are device_control now (platform.direct).
     control: (target) =>
-      phoneInvoke("open_system_settings", { target: target.trim().toLowerCase() || "settings" }),
+      phoneInvoke("open_system_settings", { target: target.trim() || "settings" }),
     readClipboard: () => phoneInvoke("read_clipboard"),
     record: (_media, _action) => {
       // "stop" used to return ok:true with a summary that says the feature does not

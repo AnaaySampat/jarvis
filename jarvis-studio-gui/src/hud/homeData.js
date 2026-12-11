@@ -1,6 +1,8 @@
 /* What the home screen says and runs, apart from how it looks: the readiness rows (what a
    request depends on), running a routine, and the greeting and weather in words. */
 
+import { SKY_CODES, STORM_CODES } from "../brain/wmoCodes";
+
 const PC_READOUT = {
   idle: ["Not paired", "off"],
   connecting: ["Connecting…", "off"],
@@ -87,8 +89,6 @@ export function greeting(h) {
         : "Good evening";
 }
 
-// The weather's conditions (wmoCodes.ts) are either a description or a thing that's falling.
-const DESCRIBES = /^(clear|mainly clear|partly cloudy|overcast)$/;
 
 /** The weather as one sentence: "It's 25° and overcast in Mumbai." */
 export function weatherLine(w) {
@@ -100,6 +100,9 @@ export function weatherLine(w) {
     .trim()
     .toLowerCase();
   if (!c || c === "—") return `It's ${t}${where}.`;
-  if (DESCRIBES.test(c)) return `It's ${t} and ${c}${where}.`;
-  return `It's ${t}${where}, with ${c === "thunderstorm" ? "thunderstorms" : c}.`;
+  // Which way the sentence goes is the WMO code's, never the condition's words: the sky
+  // is described ("and overcast"), anything falling comes "with" it.
+  const code = w.code == null ? NaN : Number(w.code);
+  if (SKY_CODES.has(code)) return `It's ${t} and ${c}${where}.`;
+  return `It's ${t}${where}, with ${STORM_CODES.has(code) ? "thunderstorms" : c}.`;
 }

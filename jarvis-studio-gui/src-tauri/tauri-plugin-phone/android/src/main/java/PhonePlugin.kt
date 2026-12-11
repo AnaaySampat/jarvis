@@ -188,6 +188,8 @@ internal class CloseAppArgs {
 @InvokeArg
 internal class SpeakArgs {
     var text: String = ""
+    /** An installed voice's exact name, from listVoices; null or "" = the default choice. */
+    var voice: String? = null
 }
 
 @InvokeArg
@@ -680,35 +682,41 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         })
     }
 
-    /** Calmer, lower-pitched British male voice — closer to desktop JARVIS. */
+    /** The voice chosen in Settings (an exact name from listVoices); "" = the default. */
+    @Volatile
+    private var chosenVoice = ""
+
+    /** JARVIS's calmer, slightly lower delivery, on the voice chosen in Settings; with
+     *  none chosen (or it was uninstalled), the best installed voice for the device's
+     *  language, British English when that language is English. Picked by Android's own
+     *  voice fields (locale, quality, offline), never by guessing at voice names. */
     private fun configureTtsVoice() {
         val engine = tts ?: return
         try {
-            engine.language = Locale.UK
             engine.setSpeechRate(0.92f)
             engine.setPitch(0.86f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                val voices = engine.voices ?: return
-                val en = voices.filter { v ->
-                    val lang = v.locale?.language ?: ""
-                    lang == "en" || lang.startsWith("en")
-                }
-                val pool = if (en.isNotEmpty()) en else voices.toList()
-                val picked = pool.firstOrNull { v ->
-                    val n = v.name.lowercase()
-                    (n.contains("male") || n.contains("daniel") || n.contains("david") || n.contains("ryan"))
-                        && !n.contains("female")
-                } ?: pool.firstOrNull { v ->
-                    val n = v.name.lowercase()
-                    n.contains("network") || n.contains("neural") || n.contains("enhanced")
-                } ?: pool.firstOrNull { v ->
-                    (v.locale?.country ?: "").equals("GB", ignoreCase = true)
-                } ?: pool.firstOrNull()
-                if (picked != null) engine.voice = picked
+            val voices = installedVoices(engine)
+            voices.firstOrNull { it.name == chosenVoice }?.let {
+                engine.voice = it
+                return
             }
+            val device = Locale.getDefault()
+            val want = if (device.language == Locale.ENGLISH.language) Locale.UK else device
+            val best = compareByDescending<android.speech.tts.Voice> { it.quality }
+                .thenBy { it.isNetworkConnectionRequired }
+            val picked = voices.filter { it.locale.language == want.language && it.locale.country == want.country }
+                .minWithOrNull(best)
+                ?: voices.filter { it.locale.language == want.language }.minWithOrNull(best)
+            if (picked != null) engine.voice = picked else engine.language = want
         } catch (_: Exception) {
         }
     }
+
+    /** Voices ready to speak now: listed by the engine and not awaiting a download. */
+    private fun installedVoices(engine: TextToSpeech): List<android.speech.tts.Voice> =
+        engine.voices.orEmpty().filter {
+            !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+        }
 
     private fun speakNow(text: String) {
         // QUEUE_FLUSH so a fresh reply (or a rapid double-greeting) replaces the last.
@@ -724,8 +732,42 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             return
         }
         ensureTts()
+        val voice = args.voice.orEmpty()
+        if (voice != chosenVoice) {
+            chosenVoice = voice
+            if (ttsReady) configureTtsVoice()
+        }
         if (ttsReady) speakNow(text) else pendingSpeak = text
         invoke.resolve(result(true, "speaking"))
+    }
+
+    /** The installed voices, for the Settings picker. `ready` is false while the engine
+     *  is still starting (the first call starts it): ask again shortly. */
+    @Command
+    fun listVoices(invoke: Invoke) {
+        ensureTts()
+        val engine = tts
+        val out = JSArray()
+        if (ttsReady && engine != null) {
+            try {
+                installedVoices(engine)
+                    .sortedWith(compareBy<android.speech.tts.Voice> { it.locale.toLanguageTag() }
+                        .thenByDescending { it.quality }.thenBy { it.name })
+                    .forEach { v ->
+                        out.put(JSObject().apply {
+                            put("name", v.name)
+                            put("language", v.locale.toLanguageTag())
+                            put("quality", v.quality)
+                            put("network", v.isNetworkConnectionRequired)
+                        })
+                    }
+            } catch (_: Exception) {
+            }
+        }
+        invoke.resolve(JSObject().apply {
+            put("ready", ttsReady)
+            put("voices", out)
+        })
     }
 
     @Command
@@ -802,6 +844,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             put("gesture", state.gesture)
             put("detectedAt", state.detectedAt)
             put("summary", state.summary)
+            put("idle", state.idle)
             put("frame", if (state.observedAt > 0) JSObject().apply {
                 put("seq", state.frameSeq)
                 put("observedAt", state.observedAt)
@@ -2156,20 +2199,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openSystemSettings(invoke: Invoke) {
         val args = invoke.parseArgs(SystemSettingsArgs::class.java)
-        val target = args.target.trim().lowercase()
-        val action = when {
-            target == "app_permissions" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-            target == "background" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-            target == "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+        val target = args.target.trim()
+        // The screens the app's own buttons name, by code. An unknown code opens
+        // nothing rather than some other screen reported as the one asked for.
+        val action = when (target) {
+            "app_permissions" -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            "background" -> Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+            "notifications" -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
             // Where "Digital assistant app" is chosen; Android has no direct role request for it.
-            target == "assistant" -> Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
-            target.contains("wifi") -> Settings.ACTION_WIFI_SETTINGS
-            target.contains("bluetooth") -> Settings.ACTION_BLUETOOTH_SETTINGS
-            target.contains("battery") -> Settings.ACTION_BATTERY_SAVER_SETTINGS
-            target.contains("location") -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
-            target.contains("sound") || target.contains("volume") -> Settings.ACTION_SOUND_SETTINGS
-            target.contains("accessibility") -> Settings.ACTION_ACCESSIBILITY_SETTINGS
-            else -> Settings.ACTION_SETTINGS
+            "assistant" -> Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
+            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "battery" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "sound" -> Settings.ACTION_SOUND_SETTINGS
+            "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+            "speech" -> "com.android.settings.TTS_SETTINGS"
+            "", "settings" -> Settings.ACTION_SETTINGS
+            else -> {
+                invoke.resolve(result(false, "There's no \"$target\" settings screen to open."))
+                return
+            }
         }
         try {
             val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }

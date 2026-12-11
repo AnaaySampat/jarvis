@@ -130,9 +130,8 @@ describe("reminders", () => {
   it("sets a real Clock alarm and puts it on the agenda", async () => {
     at(10);
     const { clock, deps } = makeDeps();
-    const r = await dispatch({ type: "reminder", when: "at 3pm", text: "call mum" }, deps);
+    const r = await dispatch({ type: "reminder", time: "15:00", text: "call mum" }, deps);
     expect(r.ok).toBe(true);
-    // 15:00 — the resolved wall-clock time, not the raw phrase.
     expect(clock.setAlarm).toHaveBeenCalledWith(15, 0, "call mum");
     expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/1 item/);
   });
@@ -140,7 +139,7 @@ describe("reminders", () => {
   it("files a time that has passed today under tomorrow, where its alarm rings", async () => {
     at(18);
     const { clock, deps } = makeDeps();
-    await dispatch({ type: "reminder", when: "at 9am", text: "standup" }, deps);
+    await dispatch({ type: "reminder", time: "09:00", text: "standup" }, deps);
     expect(clock.setAlarm).toHaveBeenCalledWith(9, 0, "standup");
     expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/Nothing/);
     expect(runSchedule({ do: "get", day: "tomorrow" }).summary).toMatch(/1 item/);
@@ -151,7 +150,10 @@ describe("reminders", () => {
     // the TESTS-NEEDED "remind me at 7:30 tomorrow" check.
     at(8);
     const { clock, deps } = makeDeps();
-    const r = await dispatch({ type: "reminder", when: "tomorrow at 9am", text: "pay rent" }, deps);
+    const r = await dispatch(
+      { type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" },
+      deps,
+    );
     expect(clock.setAlarm).not.toHaveBeenCalled();
     expect(clock.setTimer).not.toHaveBeenCalled();
     expect(r).toMatchObject({ ok: false, error: "unverified_reminder" });
@@ -165,7 +167,7 @@ describe("reminders", () => {
     at(8);
     const { clock, deps } = makeDeps();
     const r = await dispatch(
-      { type: "reminder", when: "on Monday at 5pm", text: "submit the report" },
+      { type: "reminder", time: "17:00", date: "2026-12-07", text: "submit the report" },
       deps,
     );
     expect(clock.setAlarm).not.toHaveBeenCalled();
@@ -177,7 +179,10 @@ describe("reminders", () => {
   it("sets the alarm when tomorrow's time is the next one round", async () => {
     at(22);
     const { clock, deps } = makeDeps();
-    const r = await dispatch({ type: "reminder", when: "at 7am tomorrow", text: "gym" }, deps);
+    const r = await dispatch(
+      { type: "reminder", time: "07:00", date: "2026-12-04", text: "gym" },
+      deps,
+    );
     expect(clock.setAlarm).toHaveBeenCalledWith(7, 0, "gym");
     expect(r.ok).toBe(true);
     expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
@@ -187,7 +192,7 @@ describe("reminders", () => {
     at(8);
     const { clock, deps } = makeDeps();
     const r = await dispatch(
-      { type: "reminder", when: "25 December at 9am", text: "call grandma" },
+      { type: "reminder", time: "09:00", date: "2026-12-25", text: "call grandma" },
       deps,
     );
     expect(clock.setAlarm).not.toHaveBeenCalled();
@@ -196,39 +201,11 @@ describe("reminders", () => {
     expect(r.summary).toMatch(/Friday 25 December at 09:00/);
   });
 
-  it("takes an evening hour said with 'tonight' as the evening", async () => {
-    // "remind me tonight at 8 to take my medicine" rang at 08:00 the next morning.
-    at(10);
-    const { clock, deps } = makeDeps();
-    await dispatch({ type: "reminder", when: "tonight at 8", text: "medicine" }, deps);
-    expect(clock.setAlarm).toHaveBeenCalledWith(20, 0, "medicine");
-  });
-
-  it("keeps the minutes of 'half past' and 'quarter to'", async () => {
-    // Both rang at the hour they named: half an hour late, a quarter of an hour late.
-    at(10);
-    const { clock, deps } = makeDeps();
-    await dispatch({ type: "reminder", when: "half past 7 pm", text: "call" }, deps);
-    await dispatch({ type: "reminder", when: "quarter to eight tonight", text: "bins" }, deps);
-    expect(clock.setAlarm).toHaveBeenNthCalledWith(1, 19, 30, "call");
-    expect(clock.setAlarm).toHaveBeenNthCalledWith(2, 19, 45, "bins");
-  });
-
-  it("counts down a fractional or spoken length to the right second", async () => {
-    const { clock, deps } = makeDeps();
-    await dispatch({ type: "reminder", when: "in 1.5 hours", text: "leave" }, deps);
-    await dispatch({ type: "reminder", when: "in half an hour", text: "oven" }, deps);
-    await dispatch({ type: "reminder", when: "in twenty five minutes", text: "tea" }, deps);
-    expect(clock.setTimer).toHaveBeenNthCalledWith(1, 5400, "leave");
-    expect(clock.setTimer).toHaveBeenNthCalledWith(2, 1800, "oven");
-    expect(clock.setTimer).toHaveBeenNthCalledWith(3, 1500, "tea");
-  });
-
   it("uses a TIMER for a countdown, never an alarm", async () => {
     // An alarm keeps only HH:MM. "in 30 seconds" lands inside the current minute,
     // which the Clock treats as already past and schedules for TOMORROW.
     const { clock, deps } = makeDeps();
-    const r = await dispatch({ type: "reminder", when: "in 30 seconds", text: "stir" }, deps);
+    const r = await dispatch({ type: "reminder", in_seconds: 30, text: "stir" }, deps);
     expect(clock.setTimer).toHaveBeenCalledWith(30, "stir");
     expect(clock.setAlarm).not.toHaveBeenCalled();
     expect(r.ok).toBe(true);
@@ -236,23 +213,31 @@ describe("reminders", () => {
 
   it("uses a timer for minute-scale countdowns too", async () => {
     const { clock, deps } = makeDeps();
-    await dispatch({ type: "reminder", when: "in 10 minutes", text: "pasta" }, deps);
+    await dispatch({ type: "reminder", in_seconds: 600, text: "pasta" }, deps);
     expect(clock.setTimer).toHaveBeenCalledWith(600, "pasta");
     expect(clock.setAlarm).not.toHaveBeenCalled();
   });
 
-  it("is honest when it cannot work out when", async () => {
+  it("files and sets nothing for a time it can't have", async () => {
+    at(10);
     const { clock, deps } = makeDeps();
-    const r = await dispatch({ type: "reminder", when: "sometime later", text: "x" }, deps);
+    const vague = await dispatch({ type: "reminder", time: "sometime later", text: "x" }, deps);
+    expect(vague).toMatchObject({ ok: false });
+    expect(vague.summary).toMatch(/When should I remind you/);
+    const gone = await dispatch(
+      { type: "reminder", time: "09:00", date: "2026-12-03", text: "x" },
+      deps,
+    );
+    expect(gone).toMatchObject({ ok: false, summary: "That time has already passed." });
     expect(clock.setAlarm).not.toHaveBeenCalled();
-    expect(r.summary).toMatch(/nothing will go off/i);
-    expect(r.ok).toBe(false);
+    expect(clock.setTimer).not.toHaveBeenCalled();
+    expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/Nothing/);
   });
 
   it("still reports the agenda entry when the Clock refuses", async () => {
     const { clock, deps } = makeDeps();
     clock.setAlarm.mockResolvedValueOnce({ ok: false, summary: "No clock app." });
-    const r = await dispatch({ type: "reminder", when: "at 9am", text: "standup" }, deps);
+    const r = await dispatch({ type: "reminder", time: "09:00", text: "standup" }, deps);
     // The agenda write really happened, so don't claim total failure — but do
     // surface that the alarm part didn't.
     expect(r.summary).toMatch(/No clock app/);

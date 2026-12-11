@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   applyScreenAction,
   cleanLook,
+  PANEL_IDS,
+  type ScreenArgs,
   matchTheme,
   moveInColumn,
   patchScreenConfig,
@@ -41,25 +43,26 @@ class TestStorage {
  * This walks the palette itself, so re-adding an action to the schema without an
  * implementation fails here instead of silently on the device.
  */
-function advertisedActions(): string[] {
+function advertised(): Record<string, string[]> {
   const tool = toolPalette({ tier: "groq", keys: { groq: ["x"] } } as never).find(
     (t) => t.name === "customize_screen",
   );
-  const action = tool?.parameters?.properties?.action as { enum?: string[] } | undefined;
-  return action?.enum ?? [];
+  const props = (tool?.parameters?.properties ?? {}) as Record<string, { enum?: string[] }>;
+  return Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.enum ?? []]));
 }
 
 /** Values each action needs to be well-formed; irrelevant ones are ignored. */
-const ARGS: Record<string, { value?: string; panel?: string; direction?: string }> = {
-  set_theme: { value: "red" },
-  set_style: { value: "iron man" },
-  set_background: { value: "grid" },
-  set_density: { value: "compact" },
+const ARGS: Record<string, ScreenArgs> = {
+  set_theme: { colour: "red" },
+  set_style: { style: "ironman" },
+  set_background: { background: "grid" },
+  set_density: { density: "compact" },
   show_panel: { panel: "weather" },
   hide_panel: { panel: "weather" },
   toggle_panel: { panel: "weather" },
   move_panel: { panel: "weather", direction: "left" },
 };
+const act = (action: string, args: ScreenArgs = {}) => applyScreenAction({ do: action, ...args });
 
 describe("customize_screen", () => {
   beforeEach(() => {
@@ -71,86 +74,104 @@ describe("customize_screen", () => {
   afterEach(() => Reflect.deleteProperty(globalThis, "localStorage"));
 
   it("advertises at least one action", () => {
-    expect(advertisedActions().length).toBeGreaterThan(0);
+    expect(advertised().action?.length).toBeGreaterThan(0);
   });
 
   it("accepts every action name it advertises to the model", () => {
-    const rejected = advertisedActions().filter((name) => {
-      const a = ARGS[name] ?? {};
-      return !applyScreenAction(name, a.value ?? "", a.panel ?? "", a.direction ?? "").ok;
-    });
+    const rejected = advertised().action!.filter((name) => !act(name, ARGS[name]).ok);
     expect(rejected).toEqual([]);
   });
 
-  it("still accepts the internal names existing callers use", () => {
-    expect(applyScreenAction("accent", "red", "", "").ok).toBe(true);
-    expect(applyScreenAction("get", "", "", "").ok).toBe(true);
+  it("accepts every choice it advertises, for the action that takes it", () => {
+    const choices = advertised();
+    const uses: [string, string, ScreenArgs][] = [
+      ["colour", "set_theme", {}],
+      ["style", "set_style", {}],
+      ["background", "set_background", {}],
+      ["density", "set_density", {}],
+      ["panel", "toggle_panel", {}],
+      ["direction", "move_panel", { panel: "agenda" }],
+    ];
+    for (const [key, action, extra] of uses) {
+      expect(choices[key]!.length, key).toBeGreaterThan(0);
+      for (const value of choices[key]!)
+        expect(act(action, { ...extra, [key]: value }).ok, `${key}=${value}`).toBe(true);
+    }
+    expect(choices.panel).toEqual(PANEL_IDS);
+  });
+
+  it("reads the layout with no action, and drops the old internal names", () => {
+    expect(applyScreenAction({}).ok).toBe(true);
+    expect(act("accent", { colour: "red" }).ok).toBe(false);
   });
 
   it("set_theme persists a named colour as the theme's two hex colours", () => {
-    const cfg = applyScreenAction("set_theme", "dark red please", "", "").config;
+    const cfg = act("set_theme", { colour: "red" }).config;
     expect([cfg?.accent, cfg?.accent2, cfg?.rgb]).toEqual(["#ff4d57", "#ff9197", [255, 77, 87]]);
-    expect(applyScreenAction("set_theme", "plaid", "", "").ok).toBe(false);
+    expect(act("set_theme", { hex: "#123456" }).config?.accent).toBe("#123456");
+    // A phrase is no colour: the model picks a name or gives a code.
+    expect(act("set_theme", { colour: "dark red please" }).ok).toBe(false);
+    expect(act("set_theme", { colour: "plaid" }).ok).toBe(false);
   });
 
   it("set_style switches the whole look and leaves the colours alone", () => {
-    applyScreenAction("set_theme", "amber", "", "");
-    const cfg = applyScreenAction("set_style", "Iron Man mode", "", "").config;
+    act("set_theme", { colour: "amber" });
+    const cfg = act("set_style", { style: "ironman" }).config;
     expect(cfg).toMatchObject({
       cards: "hud",
       core: "reactor",
       gauges: "rings",
       accent: "#ffb648",
     });
-    expect(applyScreenAction("set_style", "modern", "", "").config?.core).toBe("orb");
-    expect(applyScreenAction("set_style", "sparkly", "", "").ok).toBe(false);
+    expect(act("set_style", { style: "modern" }).config?.core).toBe("orb");
+    expect(act("set_style", { style: "Iron Man mode" }).ok).toBe(false);
+    expect(act("set_style", { preset: "sparkly" }).ok).toBe(false);
   });
 
-  it("the 3D background can be said in either case; a picture can't be set by voice", () => {
-    expect(applyScreenAction("set_background", "3D", "", "").config?.background).toBe("3d");
-    expect(applyScreenAction("set_background", "IMAGE", "", "").ok).toBe(false);
+  it("a picture can't be set by voice", () => {
+    expect(act("set_background", { background: "3d" }).config?.background).toBe("3d");
+    expect(act("set_background", { background: "image" }).ok).toBe(false);
   });
 
   it("toggle_panel flips a visible panel off, then back on", () => {
-    expect(applyScreenAction("toggle_panel", "", "weather", "").config?.panels?.weather).toBe(
-      false,
-    );
-    expect(applyScreenAction("toggle_panel", "", "weather", "").config?.panels?.weather).toBe(true);
+    expect(act("toggle_panel", { panel: "weather" }).config?.panels?.weather).toBe(false);
+    expect(act("toggle_panel", { panel: "weather" }).config?.panels?.weather).toBe(true);
+    expect(act("toggle_panel", { panel: "the weather card" }).ok).toBe(false);
   });
 
   it("hide_all hides every panel and show_all brings them back", () => {
-    const hidden = applyScreenAction("hide_all", "", "", "").config?.panels ?? {};
+    const hidden = act("hide_all").config?.panels ?? {};
     expect(Object.keys(hidden).length).toBeGreaterThan(0);
     expect(Object.values(hidden).every((v) => v === false)).toBe(true);
-    const shown = applyScreenAction("show_all", "", "", "").config?.panels ?? {};
+    const shown = act("show_all").config?.panels ?? {};
     expect(Object.values(shown).every((v) => v === true)).toBe(true);
   });
 
   it("reset clears the stored layout but keeps saved themes", () => {
     patchScreenConfig({ accent: "#ff4d57", save_preset: "Mine" });
-    applyScreenAction("set_theme", "green", "", "");
-    expect(applyScreenAction("reset", "", "", "").config).toEqual({
+    act("set_theme", { colour: "green" });
+    expect(act("reset").config).toEqual({
       presets: [expect.objectContaining({ name: "Mine", accent: "#ff4d57" })],
     });
     patchScreenConfig({ delete_preset: "mine" });
   });
 
   it("reset clears the stored layout", () => {
-    applyScreenAction("set_theme", "red", "", "");
-    expect(applyScreenAction("reset", "", "", "").ok).toBe(true);
-    expect(applyScreenAction("get", "", "", "").config).toBeUndefined();
+    act("set_theme", { colour: "red" });
+    expect(act("reset").ok).toBe(true);
+    expect(act("get").config).toBeUndefined();
   });
 
   it("move_panel up/down reorders instead of throwing", () => {
-    const down = applyScreenAction("move_panel", "", "system", "down").config?.order;
+    const down = act("move_panel", { panel: "system", direction: "down" }).config?.order;
     expect(down?.left).toEqual(["power", "system", "agenda"]);
-    const up = applyScreenAction("move_panel", "", "system", "up").config?.order;
+    const up = act("move_panel", { panel: "system", direction: "up" }).config?.order;
     expect(up?.left).toEqual(["system", "power", "agenda"]);
-    expect(applyScreenAction("move_panel", "", "weather", "sideways").ok).toBe(false);
+    expect(act("move_panel", { panel: "weather", direction: "sideways" }).ok).toBe(false);
   });
 
   it("still rejects an action it genuinely does not know", () => {
-    expect(applyScreenAction("make_it_sparkle", "", "", "").ok).toBe(false);
+    expect(act("make_it_sparkle").ok).toBe(false);
   });
 });
 

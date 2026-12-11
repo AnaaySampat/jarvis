@@ -16,12 +16,18 @@ export const ui: Handler = (spec, deps) => controlInterface(deps, String(spec.do
 
 // ── HUD screen customisation (local config) ──
 export const screen: Handler = (spec) => {
-  const r = applyScreenAction(
-    String(spec.do ?? "get"),
-    String(spec.value ?? ""),
-    String(spec.panel ?? ""),
-    String(spec.direction ?? ""),
-  );
+  const text = (key: string) => (typeof spec[key] === "string" ? spec[key] : undefined);
+  const r = applyScreenAction({
+    do: text("do"),
+    colour: text("colour"),
+    hex: text("hex"),
+    style: text("style"),
+    preset: text("preset"),
+    background: text("background"),
+    density: text("density"),
+    panel: text("panel"),
+    direction: text("direction"),
+  });
   return { ok: r.ok, summary: r.summary, data: r.config };
 };
 

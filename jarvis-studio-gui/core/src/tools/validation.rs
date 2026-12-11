@@ -35,11 +35,13 @@ pub struct Param {
 }
 
 /// `items` of an `array` parameter (the tools declare lists of strings: `list()` in
-/// `definitions/define.ts`).
+/// `definitions/define.ts`), optionally from a fixed set.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Items {
     #[serde(rename = "type")]
     pub ty: String,
+    #[serde(default, rename = "enum")]
+    pub allowed: Option<Vec<String>>,
 }
 
 /// The parts of a `ToolDeclaration` validation reads.
@@ -213,9 +215,19 @@ fn check_declared(declaration: &Declaration, args: &Args, errors: &mut Vec<Strin
             }
             continue;
         }
-        if let (Some(max), Val::Json(Value::Array(list))) = (schema.max_items, value) {
-            if list.len() > max {
+        if let Val::Json(Value::Array(list)) = value {
+            if schema.max_items.is_some_and(|max| list.len() > max) {
+                let max = schema.max_items.unwrap_or_default();
                 errors.push(format!("{key} takes at most {max} items."));
+            }
+            let allowed = schema.items.as_ref().and_then(|i| i.allowed.as_ref());
+            if let Some(allowed) = allowed {
+                if !list
+                    .iter()
+                    .all(|v| v.as_str().is_some_and(|s| allowed.iter().any(|a| a == s)))
+                {
+                    errors.push(format!("{key} may only hold: {}.", allowed.join(", ")));
+                }
             }
         }
         if required.iter().any(|r| r.as_str() == *key)
@@ -297,6 +309,9 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
             need(a, &["name"], errors);
             if a.is("action", "add") {
                 need(a, &["prompt"], errors);
+                if a.flag("at_home") && a.has("time") {
+                    errors.push("Give time or at_home, not both.".to_owned());
+                }
             }
         }
         "manage_standing_reminder" if a.is("action", "add") => {
@@ -330,26 +345,65 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
         }
         "customize_screen" => customize_screen(a, errors),
         "tv_control" => tv_control(a, errors),
-        "set_alarm" => {
-            let days_ok = a.get("days").and_then(Val::as_str).is_none_or(|days| {
-                days.is_empty()
-                    || js::test(
-                        r"^(?:daily|weekdays|weekends|(?:mon|tue|wed|thu|fri|sat|sun)(?:\s*,\s*(?:mon|tue|wed|thu|fri|sat|sun))*)$",
-                        "i",
-                        days,
-                    )
-            });
-            if !days_ok {
-                errors.push(
-                    "days must be daily, weekdays, weekends, or comma-separated day abbreviations."
-                        .into(),
-                );
-            }
+        "set_reminder" => set_reminder(a, errors),
+        _ => {}
+    }
+    // Times and dates are a declared machine format, never words to interpret.
+    match name {
+        "manage_schedule" => {
+            clock(a, "time", errors);
+            clock(a, "new_time", errors);
+        }
+        "manage_routine" => clock(a, "time", errors),
+        "set_reminder" => {
+            clock(a, "time", errors);
+            date(a, "date", errors);
         }
         _ => {}
     }
 }
 
+/// `key`, when given, is a 24-hour clock time, `HH:MM`.
+fn clock(a: &Args, key: &str, errors: &mut Vec<String>) {
+    if let Some(v) = a.get(key).and_then(Val::as_str).filter(|v| !v.is_empty()) {
+        if crate::schedule::clock_time(v).is_none() {
+            errors.push(format!("{key} must be a 24-hour time, HH:MM."));
+        }
+    }
+}
+
+/// `key`, when given, is a calendar date that exists, `YYYY-MM-DD`.
+fn date(a: &Args, key: &str, errors: &mut Vec<String>) {
+    if let Some(v) = a.get(key).and_then(Val::as_str).filter(|v| !v.is_empty()) {
+        if crate::schedule::iso_date(v).is_none() {
+            errors.push(format!("{key} must be a real date, YYYY-MM-DD."));
+        }
+    }
+}
+
+/// A reminder is a countdown (`in_seconds`) or a time of day (`time`, with `date` for a
+/// later day), never both.
+fn set_reminder(a: &Args, errors: &mut Vec<String>) {
+    let countdown = a.get("in_seconds").is_some();
+    let at = a
+        .get("time")
+        .and_then(Val::as_str)
+        .is_some_and(|t| !t.is_empty());
+    if countdown == at {
+        errors
+            .push("Give in_seconds for a countdown, or time (and date) for a time of day.".into());
+    }
+    if countdown
+        && a.get("date")
+            .and_then(Val::as_str)
+            .is_some_and(|d| !d.is_empty())
+    {
+        errors.push("date goes with time, not in_seconds.".into());
+    }
+}
+
+/// Each action names the one setting it changes; the settings themselves are declared
+/// choices (or a hex code), so nothing reads a value out of a phrase.
 fn customize_screen(a: &Args, errors: &mut Vec<String>) {
     if a.text_in(
         "action",
@@ -357,16 +411,27 @@ fn customize_screen(a: &Args, errors: &mut Vec<String>) {
     ) {
         need(a, &["panel"], errors);
     }
-    if a.text_in(
-        "action",
-        &["set_theme", "set_style", "set_background", "set_density"],
-    ) {
-        need(a, &["value"], errors);
+    let either = |one: &str, other: &str, errors: &mut Vec<String>| {
+        let given = |k: &str| {
+            a.get(k)
+                .and_then(Val::as_str)
+                .is_some_and(|s| !s.is_empty())
+        };
+        if !given(one) && !given(other) {
+            errors.push(format!("{one} or {other} is required for this action."));
+        }
+    };
+    match a.text_or_empty("action").as_str() {
+        "set_theme" => either("colour", "hex", errors),
+        "set_style" => either("style", "preset", errors),
+        "set_background" => need(a, &["background"], errors),
+        "set_density" => need(a, &["density"], errors),
+        "move_panel" => need(a, &["direction"], errors),
+        _ => {}
     }
-    if a.is("action", "move_panel") {
-        need(a, &["direction"], errors);
-        if !a.text_in("direction", &["up", "down", "left", "right"]) {
-            errors.push("Invalid move direction.".into());
+    if let Some(hex) = a.get("hex").and_then(Val::as_str).filter(|h| !h.is_empty()) {
+        if !js::test(r"^#?[0-9a-f]{6}$", "i", hex) {
+            errors.push("hex must be a colour code, #RRGGBB.".into());
         }
     }
 }
@@ -579,6 +644,99 @@ mod tests {
         assert_eq!(call(json!({"action": "cancel", "all": true})), None);
     }
 
+    #[test]
+    fn list_items_from_a_fixed_set() {
+        let d = declaration(json!({"properties": {"days": {
+            "type": "array", "items": {"type": "string", "enum": ["mon", "tue"]}
+        }}}));
+        let call = |args: Value| summary("t", Some(entries(args)), None, Some(&d));
+        assert_eq!(call(json!({"days": ["mon", "tue"]})), None);
+        let msg = call(json!({"days": ["mon", "monday"]})).unwrap();
+        assert!(msg.contains("days may only hold: mon, tue."));
+    }
+
+    #[test]
+    fn a_routine_runs_at_a_time_or_on_getting_home() {
+        let d = loose(json!({
+            "action": {"type": "string"}, "name": {"type": "string"},
+            "prompt": {"type": "string"}, "time": {"type": "string"},
+            "at_home": {"type": "boolean"}
+        }));
+        let call = |args: Value| summary("manage_routine", Some(entries(args)), None, Some(&d));
+        let base = json!({"action": "add", "name": "n", "prompt": "p"});
+        let with = |extra: Value| {
+            let mut v = base.clone();
+            if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
+                o.extend(e.clone());
+            }
+            v
+        };
+        assert_eq!(call(with(json!({"time": "07:30"}))), None);
+        assert_eq!(call(with(json!({"at_home": true}))), None);
+        let both = call(with(json!({"time": "07:30", "at_home": true}))).unwrap();
+        assert!(both.contains("Give time or at_home, not both."));
+        let words = call(with(json!({"time": "home"}))).unwrap();
+        assert!(words.contains("time must be a 24-hour time, HH:MM."));
+    }
+
+    #[test]
+    fn a_reminder_is_a_countdown_or_a_time_of_day() {
+        let d = loose(json!({
+            "text": {"type": "string"}, "in_seconds": {"type": "integer"},
+            "time": {"type": "string"}, "date": {"type": "string"}
+        }));
+        let call = |args: Value| summary("set_reminder", Some(entries(args)), None, Some(&d));
+        assert_eq!(call(json!({"text": "x", "in_seconds": 600})), None);
+        assert_eq!(call(json!({"text": "x", "time": "15:00"})), None);
+        assert_eq!(
+            call(json!({"text": "x", "time": "9:30", "date": "2028-02-29"})),
+            None
+        );
+        let both = call(json!({"text": "x", "in_seconds": 60, "time": "15:00"})).unwrap();
+        assert!(both.contains("Give in_seconds for a countdown, or time"));
+        assert!(call(json!({"text": "x"}))
+            .unwrap()
+            .contains("Give in_seconds"));
+        let words = call(json!({"text": "x", "time": "3pm"})).unwrap();
+        assert!(words.contains("time must be a 24-hour time, HH:MM."));
+        for bad in ["tomorrow", "2027-02-29", "2026-13-01", "11/12/2026"] {
+            let msg = call(json!({"text": "x", "time": "09:00", "date": bad})).unwrap();
+            assert!(
+                msg.contains("date must be a real date, YYYY-MM-DD."),
+                "{bad}"
+            );
+        }
+        let dated = call(json!({"text": "x", "in_seconds": 60, "date": "2026-12-25"}));
+        assert!(dated.unwrap().contains("date goes with time"));
+    }
+
+    #[test]
+    fn a_screen_change_names_its_setting() {
+        let d = loose(json!({
+            "action": {"type": "string"}, "colour": {"type": "string"},
+            "hex": {"type": "string"}, "style": {"type": "string"},
+            "preset": {"type": "string"}, "background": {"type": "string"},
+            "density": {"type": "string"}, "panel": {"type": "string"},
+            "direction": {"type": "string"}
+        }));
+        let call = |args: Value| summary("customize_screen", Some(entries(args)), None, Some(&d));
+        assert_eq!(
+            call(json!({"action": "set_theme", "colour": "amber"})),
+            None
+        );
+        assert_eq!(call(json!({"action": "set_theme", "hex": "#12ab9F"})), None);
+        let msg = call(json!({"action": "set_theme"})).unwrap();
+        assert!(msg.contains("colour or hex is required"));
+        let msg = call(json!({"action": "set_theme", "hex": "teal"})).unwrap();
+        assert!(msg.contains("hex must be a colour code"));
+        assert!(call(json!({"action": "set_style"}))
+            .unwrap()
+            .contains("style or preset"));
+        assert!(call(json!({"action": "move_panel", "panel": "weather"}))
+            .unwrap()
+            .contains("direction is required"));
+    }
+
     fn loose(properties: Value) -> Declaration {
         declaration(json!({ "properties": properties }))
     }
@@ -601,9 +759,18 @@ mod tests {
         );
         assert!(run(
             "manage_schedule",
-            json!({"action": "edit", "task": "x", "new_time": "9"})
+            json!({"action": "edit", "task": "x", "new_time": "9:05"})
         )
         .is_none());
+        // A time is HH:MM, never words to read: "9", "9am", "after lunch" are refused.
+        for said in ["9", "9am", "after lunch", "24:00"] {
+            assert!(run(
+                "manage_schedule",
+                json!({"action": "edit", "task": "x", "new_time": said})
+            )
+            .unwrap()
+            .contains("new_time must be a 24-hour time, HH:MM."));
+        }
         assert!(run(
             "tv_control",
             json!({"action": "set_volume", "target": "101"})
@@ -615,10 +782,6 @@ mod tests {
             json!({"action": "set_volume", "target": "100"})
         )
         .is_none());
-        assert!(run("set_alarm", json!({"days": "Mon, tue"})).is_none());
-        assert!(run("set_alarm", json!({"days": "someday"}))
-            .unwrap()
-            .contains("days must be daily"));
         assert!(
             run("device_control", json!({"action": "volume_up", "value": 0}))
                 .unwrap()

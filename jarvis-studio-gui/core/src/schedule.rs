@@ -18,6 +18,23 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
+    match name {
+        // A declared tool argument's parts: the facade builds the moment with `Date`.
+        "clock_time" => {
+            return crate::bridge::run(args, |(s,): (String,)| {
+                clock_time(&s)
+                    .map(|(hour, minute)| serde_json::json!({"hour": hour, "minute": minute}))
+            })
+        }
+        "iso_date" => {
+            return crate::bridge::run(args, |(s,): (String,)| {
+                iso_date(&s).map(|(year, month, day)| {
+                    serde_json::json!({"year": year, "month": month, "day": day})
+                })
+            })
+        }
+        _ => {}
+    }
     if let Some(answer) = routines::dispatch(name, &args) {
         return answer;
     }
@@ -31,6 +48,32 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
 }
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
+
+/// The weekday codes the tools declare (a `days` list), Monday first.
+pub(crate) const WEEKDAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/// A 24-hour clock time as the tools declare it, `H:MM` or `HH:MM` → (hour, minute).
+pub(crate) fn clock_time(s: &str) -> Option<(u32, u32)> {
+    agenda::agenda_time_parts(s)
+}
+
+/// A calendar date as the tools declare it, `YYYY-MM-DD`, that exists → (year, month,
+/// day). 2027-02-29 doesn't.
+pub(crate) fn iso_date(s: &str) -> Option<(i64, u32, u32)> {
+    let m = js::re(r"^(\d{4})-(\d{2})-(\d{2})$", "").captures(js::trim(s))?;
+    let year: i64 = m.get(1)?.as_str().parse().ok()?;
+    let month: u32 = m.get(2)?.as_str().parse().ok()?;
+    let day: u32 = m.get(3)?.as_str().parse().ok()?;
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let last = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    (1..=last).contains(&day).then_some((year, month, day))
+}
 
 /// A stored string field: anything else (a hand-edited or old row) reads as absent.
 pub(crate) fn lenient_string<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -106,4 +149,36 @@ pub(crate) fn cmp_utf16(a: &str, b: &str) -> std::cmp::Ordering {
 /// `s.trim().slice(0, n)` — the clamp every user-typed name and prompt gets.
 pub(crate) fn clamp_trimmed(s: &str, n: usize) -> String {
     js::utf16_slice(js::trim(s), 0, n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_times_are_24_hour() {
+        assert_eq!(clock_time("07:05"), Some((7, 5)));
+        assert_eq!(clock_time("7:05"), Some((7, 5)));
+        assert_eq!(clock_time("23:59"), Some((23, 59)));
+        for bad in ["24:00", "7", "7pm", "07:5", "noon", ""] {
+            assert_eq!(clock_time(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn dates_must_exist() {
+        assert_eq!(iso_date("2026-12-25"), Some((2026, 12, 25)));
+        assert_eq!(iso_date("2028-02-29"), Some((2028, 2, 29)));
+        assert_eq!(iso_date("2000-02-29"), Some((2000, 2, 29)));
+        for bad in [
+            "2027-02-29",
+            "2100-02-29",
+            "2026-04-31",
+            "2026-00-10",
+            "2026-1-5",
+            "25/12/2026",
+        ] {
+            assert_eq!(iso_date(bad), None, "{bad}");
+        }
+    }
 }

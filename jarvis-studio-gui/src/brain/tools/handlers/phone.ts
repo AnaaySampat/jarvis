@@ -242,7 +242,7 @@ export async function runPhone(
     for (const [index, s] of (st.steps ?? []).entries()) {
       deps.onAgentEvent?.({
         event: "agent_step",
-        data: { id, line: s.line, ok: s.ok, stepSeq: since + index + 1 },
+        data: { id, line: s.line, ok: s.ok, kind: s.kind, stepSeq: since + index + 1 },
       });
     }
     since += st.steps?.length ?? 0;

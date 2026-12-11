@@ -348,7 +348,7 @@
               "name": "morning",
               "prompt": "give me the weather",
               "time": "07:00",
-              "days": "weekdays"
+              "days": ["mon", "tue", "wed", "thu", "fri"]
             }
           }
         ]
@@ -369,7 +369,7 @@
           "type": "routine",
           "do": "add",
           "time": "07:00",
-          "days": "weekdays"
+          "days": ["mon", "tue", "wed", "thu", "fri"]
         }
       ],
       "offered": ["manage_routine"]

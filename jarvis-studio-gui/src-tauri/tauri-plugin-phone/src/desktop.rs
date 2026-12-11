@@ -98,6 +98,9 @@ impl<R: Runtime> Phone<R> {
     pub fn poll_speaking(&self) -> crate::Result<crate::models::SpeakingStateResponse> {
         Ok(crate::models::SpeakingStateResponse { speaking: false })
     }
+    pub fn list_voices(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "voices": [] }))
+    }
     unavailable_command!(start_wake_word());
     unavailable_command!(stop_wake_word());
     pub fn poll_wake_word(&self) -> crate::Result<crate::models::WakeStateResponse> {

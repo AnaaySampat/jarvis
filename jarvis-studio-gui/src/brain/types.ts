@@ -92,8 +92,9 @@ export interface ToolParam {
   enum?: string[];
   minimum?: number;
   maximum?: number;
-  /** An `array`'s element type (lists of strings: `list()` in definitions/define.ts). */
-  items?: { type: "string" };
+  /** An `array`'s element type (lists of strings: `list()` in definitions/define.ts),
+   *  optionally from a fixed set. */
+  items?: { type: "string"; enum?: string[] };
   maxItems?: number;
 }
 

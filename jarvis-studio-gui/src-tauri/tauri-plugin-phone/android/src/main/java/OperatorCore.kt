@@ -168,8 +168,24 @@ data class OperatorOptions(
     val selfPackage: String = "",
     val now: () -> Long = System::currentTimeMillis,
     val sleep: suspend (Long) -> Unit = { delay(it) },
-    val onStep: (line: String, ok: Boolean) -> Unit = { _, _ -> },
+    /** Each step-feed line, with what it is as a code (`StepKind`, or the action that
+     *  ran) so a reader never has to parse the line's words back. */
+    val onStep: (line: String, ok: Boolean, kind: String) -> Unit = { _, _, _ -> },
 )
+
+/** What a step-feed line is, beside the action names an executed move reports as. */
+object StepKind {
+    const val PLAN = "plan"
+    const val LOOK = "look"
+    const val NOTE = "note"
+    const val WAIT = "wait"
+    /** The completion checker's verdict. */
+    const val CHECK = "check"
+    /** A nudge or a skipped step: the operator is told to change course. */
+    const val WARN = "warn"
+    /** Bookkeeping: diagnostics, what a move changed. */
+    const val INFO = "info"
+}
 
 data class OperatorOutcome(
     val ok: Boolean,
@@ -215,16 +231,16 @@ class OperatorLoop(
         const val MODEL_TIMEOUT_MS = 90_000L
         private val VERIFY_RETRY_MS = longArrayOf(400L, 1_200L)
         val VERIFICATION_RECEIPT_RE = Regex("^aura\\.verify\\.v1:(model|deterministic):[a-f0-9]{64}$")
-        private val LAUNCH_ACTIONS = setOf("open_app", "launch", "open")
+        private val LAUNCH_ACTIONS = setOf("open_app")
         /** Moves that only navigate: a switch "flipping" across one is a recycled row, not a change. */
-        private val NAV_ACTIONS = setOf("open_app", "launch", "open", "scroll", "back", "home", "quick_settings")
-        private val COORD_ACTIONS = setOf("tap_point", "tap_xy", "click_xy", "drag")
+        private val NAV_ACTIONS = setOf("open_app", "scroll", "back", "home", "quick_settings")
+        private val COORD_ACTIONS = setOf("tap_point", "tap_xy", "drag")
         /** What may ride as a chained "then": text entry into a field and its submit, and
          *  a done (still checked). Never a tap: a tap changes state, and the same control
          *  can then mean something else — live, "tap Stop then tap Reset" pressed Samsung
          *  Clock's Lap/Reset button after it had become Resume/Reset, re-aimed correctly by
          *  selector at a control whose meaning had changed. */
-        private val CHAINABLE = setOf("set_text", "fill", "type", "enter", "submit", "done", "finished", "complete")
+        private val CHAINABLE = setOf("set_text", "type", "enter", "done")
         const val STALE_RETRIES = 3
         const val STALE_SETTLE_MS = 250L
         const val SEARCH_FIELD_POLLS = 4
@@ -248,7 +264,7 @@ class OperatorLoop(
         const val MAX_CHANGES = 20
         const val MAX_SEEN_LABELS = 800
         private val RETRYABLE_ON_STALE = setOf(
-            "tap", "click", "long_press", "double_tap", "set_text", "fill", "focus", "enter", "submit", "type",
+            "tap", "long_press", "double_tap", "set_text", "focus", "enter", "type",
         )
     }
 
@@ -351,7 +367,7 @@ class OperatorLoop(
         // Settings search over and over, and each re-type reset the count.
         val editsSeen = mutableSetOf<String>()
         fun progressing() = !lastFailed && noProgress == 0 && staleMoves < STALE_MOVES_NUDGE
-        fun emit(line: String, ok: Boolean = true) = opts.onStep(line, ok)
+        fun emit(line: String, ok: Boolean = true, kind: String = StepKind.INFO) = opts.onStep(line, ok, kind)
         /** Records [o]'s labels; returns how many in its front window this task hadn't seen. */
         fun remember(o: OpObservation?): Int {
             var prev = ""
@@ -394,7 +410,7 @@ class OperatorLoop(
                 val parts = partsLine(v.met, v.unmet)
                 return if (parts.isEmpty()) fallback else fallback.copy(summary = "${fallback.summary} $parts")
             }
-            emit("the goal is already met on screen — the completion check passed")
+            emit("the goal is already met on screen — the completion check passed", kind = StepKind.CHECK)
             return OperatorOutcome(
                 true,
                 v.summary.ifEmpty { "That's done, sir." },
@@ -458,12 +474,12 @@ class OperatorLoop(
                 // typing into it changes its selector (Spotify's search box, live); Enter and
                 // type act on the focused field anyway, so fall back to that.
                 (remapOnto(q, queuedFrom ?: cur, cur) ?: q.takeIf {
-                    it.optString("do").lowercase() in setOf("enter", "submit", "type") &&
+                    it.optString("do").lowercase() in setOf("enter", "type") &&
                         cur.nodes.any { n -> n.focused && n.editable }
                 }?.let { JSONObject(it.toString()).apply { remove("target"); remove("index"); remove("element") } }).also {
                     if (it == null) {
                         steps += "(chained ${q.optString("do")} skipped — the screen changed; decide afresh)"
-                        emit(steps.last(), false)
+                        emit(steps.last(), false, StepKind.WARN)
                     }
                 }
             }
@@ -491,7 +507,7 @@ class OperatorLoop(
                 if (!shot.isNullOrEmpty()) {
                     images = listOf(shot)
                     appsSeen += cur.app
-                    emit("looked at phone screenshot")
+                    emit("looked at phone screenshot", kind = StepKind.LOOK)
                 }
             }
             lookRequested = false
@@ -532,11 +548,20 @@ class OperatorLoop(
             if (cmd == null) {
                 if (++badReplies >= 3) return partial(steps, "I couldn't work out the next step, sir.")
                 steps += "(unclear reply — retrying)"
-                emit("unclear reply: ${raw.replace(Regex("\\s+"), " ").take(120).ifEmpty { "(empty)" }}", false)
+                emit("unclear reply: ${raw.replace(Regex("\\s+"), " ").take(120).ifEmpty { "(empty)" }}", false, StepKind.WARN)
+                continue
+            }
+            val action = cmd.optString("do").lowercase()
+            // Only the commands SYSTEM_PROMPT declares run. Another word for one ("click",
+            // "finished") is sent back as a mistake, not guessed at.
+            if (action !in OPERATOR_COMMANDS) {
+                if (++badReplies >= 3) return partial(steps, "I couldn't work out the next step, sir.")
+                steps += "(\"${action.take(30)}\" isn't one of your commands — use only the listed ones; " +
+                    "there's no one to ask mid-task, so make your best assumption or fail honestly)"
+                emit(steps.last(), false, StepKind.WARN)
                 continue
             }
             badReplies = 0
-            val action = cmd.optString("do").lowercase()
             // One level only: a follow-up's own "then" is ignored.
             val follow = if (preset == null) cmd.optJSONObject("then") else null
 
@@ -548,21 +573,21 @@ class OperatorLoop(
                 val fresh = planFrom(cmd)
                 // A replan that brought no plan keeps the old one rather than none.
                 if (fresh.isNotEmpty() || !replanning) plan = fresh
-                if (fresh.isNotEmpty()) emit("${if (replanning) "new plan" else "plan"}: ${fresh.replace(Regex("\\s*\\n\\s*"), " → ").take(120)}")
+                if (fresh.isNotEmpty()) emit("${if (replanning) "new plan" else "plan"}: ${fresh.replace(Regex("\\s*\\n\\s*"), " → ").take(120)}", kind = StepKind.PLAN)
                 replanning = false
             }
 
             // ── Bookkeeping: touches nothing on screen, never counts as an actuation ──
-            if (action in setOf("look", "screenshot", "see")) {
+            if (action == "look") {
                 steps += when {
                     !model.wantsImages -> "look → no screenshots on this model; work from the element list"
                     images.isNotEmpty() -> "look → a screenshot was already attached to that step; act on it"
                     else -> "looked (a screenshot comes with the next step)".also { lookRequested = true }
                 }
-                emit(steps.last(), lookRequested)
+                emit(steps.last(), lookRequested, StepKind.LOOK)
                 continue
             }
-            if (action in setOf("note", "record", "remember", "jot")) {
+            if (action == "note") {
                 val text = firstString(cmd, "text", "note", "fact").trim()
                 if (text.isNotEmpty()) {
                     findings += text.take(FINDING_MAX_CHARS)
@@ -572,7 +597,7 @@ class OperatorLoop(
                 } else {
                     steps += "note → skipped: nothing to record"
                 }
-                emit(steps.last())
+                emit(steps.last(), kind = StepKind.NOTE)
                 // "note what I read, then done" is one thought; don't spend a turn between them.
                 if (follow != null && follow.optString("do").lowercase() in CHAINABLE) {
                     queued = follow
@@ -580,17 +605,8 @@ class OperatorLoop(
                 }
                 continue
             }
-            if (action in setOf("ask", "clarify", "ask_user", "question")) {
-                // Nobody can answer: JARVIS's own UI is behind the app being driven.
-                val q = firstString(cmd, "question", "text", "prompt").trim()
-                steps += "ask → skipped (no one to ask): ${q.take(60)}" +
-                    " — make your best assumption and carry on, or fail honestly"
-                emit(steps.last(), false)
-                continue
-            }
-
             // ── Terminal commands ──
-            if (action in setOf("done", "finished", "complete")) {
+            if (action == "done") {
                 val summary = cmd.optString("summary").trim()
                 // Hardware lookups have direct Android evidence even without a
                 // tap. Everything else still needs actuation; the independent
@@ -661,18 +677,18 @@ class OperatorLoop(
                 steps += "(done REJECTED: $rejection — do the missing part now; if the goal really is " +
                     "met, act so the screen shows it, or fail honestly. Never re-tap a switch you already " +
                     "set unless the screen itself shows it in the wrong state)"
-                emit("done rejected: $rejection", false)
+                emit("done rejected: $rejection", false, StepKind.CHECK)
                 continue
             }
-            if (action in setOf("fail", "give_up", "abort", "stop")) {
+            if (action == "fail") {
                 // Giving up is checked against the screen like every other give-up: an operator
                 // that misreads its own success (a tile's label, a paused-looking player) quits
                 // on a goal that is already met.
                 return giveUpUnlessMet(step, partial(steps, cmd.optString("summary").ifBlank { "I couldn't complete that, sir." }))
             }
-            if (action in setOf("wait", "pause")) {
+            if (action == "wait") {
                 steps += "waited"
-                emit(steps.last())
+                emit(steps.last(), kind = StepKind.WAIT)
                 opts.sleep(waitMs(cmd))
                 obs = null
                 continue
@@ -691,7 +707,7 @@ class OperatorLoop(
                     steps += "(you're scrolling back and forth — what you want isn't in this list. Use the app's " +
                         "search, go back and try another section, or check quick_settings for a phone-wide switch; " +
                         "if it's nowhere, fail honestly)"
-                    emit(steps.last(), false)
+                    emit(steps.last(), false, StepKind.WARN)
                     replan()
                     continue
                 }
@@ -701,7 +717,7 @@ class OperatorLoop(
             // search query into a second box is not a duplicate message (it ended a Chrome
             // lookup, live). Keyed by the chat too, so one text to two people isn't a duplicate; a
             // chat the screen doesn't name counts as the same one.
-            if (action in setOf("type", "set_text", "fill") && classifyGoalRisk(opts.goal) != "R1") {
+            if (action in setOf("type", "set_text") && classifyGoalRisk(opts.goal) != "R1") {
                 val text = cmd.optString("text")
                 val t = normalizeText(text)
                 val chat = chatTitle(cur, opts.goal, text)
@@ -768,6 +784,7 @@ class OperatorLoop(
                 "$label [${if (result.ok) "" else "code:${result.code} "}obs:${obsMs}ms llm:${llmMs}ms " +
                     "exec:${execMs}ms total:${now - stepStarted}ms]",
                 result.ok,
+                action,
             )
             val receiptJson = if (result.ok) {
                 JSONObject()
@@ -791,7 +808,7 @@ class OperatorLoop(
                 doneRejected = false
                 lastCheck = null
                 sigHistory += sig
-                if (action in setOf("type", "set_text", "fill")) {
+                if (action in setOf("type", "set_text")) {
                     val text = cmd.optString("text")
                     val t = normalizeText(text)
                     if (t.length >= 4) typed += TypedText(t, text.trim(), chatTitle(cur, opts.goal, text))
@@ -854,7 +871,7 @@ class OperatorLoop(
                 // executor sees whether it worked, and flips kept for the checker.
                 val after = obs
                 if (after != null) {
-                    val tapped = if (action in setOf("tap", "click", "long_press", "double_tap")) {
+                    val tapped = if (action in setOf("tap", "long_press", "double_tap")) {
                         asIndex(firstValue(cmd, "target", "index", "element"))?.let { i -> cur.nodes.firstOrNull { it.index == i } }
                     } else null
                     val change = screenChange(cur, after, flips = action !in NAV_ACTIONS, tapped = tapped)
@@ -877,7 +894,7 @@ class OperatorLoop(
                     steps += "(your last $staleMoves moves showed nothing you hadn't already seen — you're going over old " +
                         "ground. If what the goal needs isn't in anything you've seen, it may not exist here: say so " +
                         "with fail. Otherwise try something genuinely new)"
-                    emit(steps.last(), false)
+                    emit(steps.last(), false, StepKind.WARN)
                     replan()
                 } else if (staleMoves >= STALE_MOVES_STOP) {
                     return giveUpUnlessMet(
@@ -934,7 +951,7 @@ class OperatorLoop(
         // its HUD — on-device it tapped JARVIS's own buttons, hit its own STOP and
         // cancelled the task. JARVIS is never the target; only leaving it is allowed.
         if (opts.selfPackage.isNotEmpty() && obs.app == opts.selfPackage &&
-            action !in setOf("open_app", "launch", "open", "back", "home", "quick_settings")
+            action !in setOf("open_app", "back", "home", "quick_settings")
         ) {
             return OpResult(
                 false,
@@ -943,8 +960,8 @@ class OperatorLoop(
             )
         }
         return when (action) {
-            "open_app", "launch", "open" -> device.openApp(firstString(cmd, "name", "app", "target"))
-            "tap", "click", "long_press", "double_tap" -> {
+            "open_app" -> device.openApp(firstString(cmd, "name", "app", "target"))
+            "tap", "long_press", "double_tap" -> {
                 val idx = asIndex(firstValue(cmd, "target", "index", "element"))
                     ?: return OpResult(false, "No target element given.")
                 val node = target(idx) ?: return OpResult(false, "There's no element $idx on screen.")
@@ -954,7 +971,7 @@ class OperatorLoop(
                     else -> device.tap(targetOf(obs, node))
                 }
             }
-            "tap_point", "tap_xy", "click_xy", "drag" -> {
+            "tap_point", "tap_xy", "drag" -> {
                 // Looking at a screenshot, models give thousandths of it even to a pixel
                 // command: tap_xy "search bar" (500,940) landed on Settings' Samsung-account
                 // row and opened its sign-in (2026-09-25). Pixel commands are for steps that
@@ -989,7 +1006,7 @@ class OperatorLoop(
                     device.tapXY(pts[0].first, pts[0].second, -1L, obs.app)
                 }
             }
-            "enter", "submit" -> {
+            "enter" -> {
                 val idx = asIndex(firstValue(cmd, "target", "index", "element"))
                 // Aimed at something that isn't a field (a keyboard key, a label), the intent is
                 // still "press Enter" — use the focused field.
@@ -998,7 +1015,7 @@ class OperatorLoop(
                     ?: return OpResult(false, "No text field to press Enter in — set_text into it first.")
                 device.pressEnter(targetOf(obs, node))
             }
-            "set_text", "fill" -> {
+            "set_text" -> {
                 val idx = asIndex(firstValue(cmd, "target", "index")) ?: return OpResult(false, "No field given to set.")
                 val node = target(idx) ?: return OpResult(false, "There's no field $idx on screen.")
                 val field = fieldFor(node, obs)
@@ -1065,7 +1082,7 @@ class OperatorLoop(
         // Untargeted Enter/type act on whatever field is focused NOW — just re-run them on a
         // fresh look (a chained Enter went stale right after typing, live).
         val targeted = asIndex(firstValue(cmd, "target", "index", "element")) != null
-        if (!targeted && action !in setOf("enter", "submit", "type")) return null
+        if (!targeted && action !in setOf("enter", "type")) return null
         val fresh = device.observe()
         if (!fresh.ready) return null
         val moved = remapOnto(cmd, obs, fresh) ?: return null
@@ -1186,7 +1203,7 @@ class OperatorLoop(
         } catch (_: Exception) {
             null
         } ?: return first
-        opts.onStep("checker said no from the element list (${first.reason.take(80)}) — taking a second look with a screenshot", true)
+        opts.onStep("checker said no from the element list (${first.reason.take(80)}) — taking a second look with a screenshot", true, StepKind.CHECK)
         val second = ask(pic)
         return if (second.unavailable) first else second
     }
@@ -1353,7 +1370,7 @@ private fun wordsOf(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).
  *  unlabelled icon), so a stop summary never claims a send that wasn't one. */
 internal fun sendsMessage(cmd: JSONObject, obs: OpObservation): Boolean {
     val action = cmd.optString("do").lowercase()
-    if (action in setOf("enter", "submit")) return true
+    if (action == "enter") return true
     val node = asIndex(firstValue(cmd, "target", "index", "element"))?.let { i -> obs.nodes.firstOrNull { it.index == i } }
         ?: return false
     return R2_RE.containsMatchIn("${node.text} ${node.description} ${node.id.substringAfter(":id/").replace('_', ' ')}")
@@ -1506,8 +1523,8 @@ internal fun planFrom(cmd: JSONObject): String {
         .take(420)
 }
 
-/** The checker's verdict, tolerant of how models actually phrase it; null = no verdict.
- *  [met]/[unmet]: the parts of the goal its checks ruled on. */
+/** The checker's verdict; null = no verdict. [met]/[unmet]: the parts of the goal its
+ *  checks ruled on. */
 internal data class Verdict(
     val pass: Boolean,
     val text: String,
@@ -1515,9 +1532,10 @@ internal data class Verdict(
     val unmet: List<String> = emptyList(),
 )
 
-private val PASS_WORDS = setOf("pass", "passed", "success", "succeeded", "yes", "true", "achieved", "done", "complete", "completed", "met")
-private val FAIL_WORDS = setOf("fail", "failed", "failure", "no", "false", "incomplete", "not done", "not met", "not achieved")
-
+/** The verdict in the shape VERIFY_SYSTEM asks for, and only that: `"verdict"` is the code
+ *  "pass" or "fail", and each check's `"met"` a JSON boolean. A reply in other words
+ *  ("succeeded", `"met":"yes"`, `{"result":"passed"}`) is no verdict, so the task is not
+ *  reported done: guessing at a model's phrasing could only turn a non-answer into a pass. */
 internal fun parseVerdict(raw: String): Verdict? {
     val cleaned = raw.replace(Regex("```(?:json)?", RegexOption.IGNORE_CASE), "").trim()
     val obj = firstJsonObject(cleaned)
@@ -1525,21 +1543,18 @@ internal fun parseVerdict(raw: String): Verdict? {
         // The checks come first so the checker reasons before it rules. A "pass" listing a
         // requirement it marked unmet contradicts itself, and is not a pass.
         val checks = obj.optJSONArray("checks")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
-        fun ruled(c: JSONObject) = c.opt("met")?.toString()?.trim()?.lowercase()
-        val unmet = checks.firstOrNull { c -> ruled(c) in FAIL_WORDS }
+        fun ruled(c: JSONObject): Boolean? = c.opt("met") as? Boolean
+        val unmet = checks.firstOrNull { c -> ruled(c) == false }
         // Each part by name, so a chain that stops halfway can say which parts landed.
         fun part(c: JSONObject) = c.optString("need").trim().ifEmpty { c.optString("evidence").trim() }
-        val metParts = checks.filter { ruled(it) in PASS_WORDS }.map(::part).filter { it.isNotEmpty() }
-        val unmetParts = checks.filter { ruled(it) in FAIL_WORDS }.map(::part).filter { it.isNotEmpty() }
-        // {"verdict":"PASS"}, {"result":"passed"}, {"pass":true}, {"success":false}, …
-        val s = listOf("verdict", "result", "status", "outcome", "pass", "passed", "success")
-            .firstNotNullOfOrNull { k -> obj.opt(k)?.takeIf { it != JSONObject.NULL } }
-            ?.toString()?.trim()?.lowercase()
-        val v = when {
-            // No verdict word, but every listed requirement ruled on: the checks are the verdict.
-            s == null -> if (checks.isNotEmpty() && checks.all { it.has("met") }) unmet == null else return null
-            s in PASS_WORDS -> true
-            s in FAIL_WORDS || s.startsWith("fail") || s.startsWith("not ") -> false
+        val metParts = checks.filter { ruled(it) == true }.map(::part).filter { it.isNotEmpty() }
+        val unmetParts = checks.filter { ruled(it) == false }.map(::part).filter { it.isNotEmpty() }
+        val verdict = (obj.opt("verdict") as? String)?.trim()?.lowercase()
+        val v = when (verdict) {
+            "pass" -> true
+            "fail" -> false
+            // No verdict, but every listed requirement ruled on: the checks are the verdict.
+            null -> if (checks.isNotEmpty() && checks.all { ruled(it) != null }) unmet == null else return null
             else -> return null
         }
         if (v && unmet != null) return Verdict(false, describeCheck(unmet), metParts, unmetParts)
@@ -1547,11 +1562,10 @@ internal fun parseVerdict(raw: String): Verdict? {
             else obj.optString("reason").ifEmpty { unmet?.let(::describeCheck) ?: obj.optString("summary") }
         return Verdict(v, text.trim(), metParts, unmetParts)
     }
-    // No JSON at all: accept only a bare verdict word, never a sentence ("sure, looks fine").
-    val bare = cleaned.lowercase().trim().trimEnd('.', '!')
-    return when (bare) {
-        "pass", "passed" -> Verdict(true, "")
-        "fail", "failed" -> Verdict(false, "")
+    // No JSON at all: accept only the bare code, never a sentence ("sure, looks fine").
+    return when (cleaned.lowercase().trim().trimEnd('.', '!')) {
+        "pass" -> Verdict(true, "")
+        "fail" -> Verdict(false, "")
         else -> null
     }
 }
@@ -1580,7 +1594,7 @@ internal fun stepPrompt(
     // A few words, not the lines: which apps the omitted part of a chain already went through.
     val earlierApps = steps.take(offset).filter(::isActuation)
         .map { it.substringBefore(" — ").split(Regex("[\\s\\[]"), limit = 2) }
-        .filter { it.size == 2 && it[0] in setOf("open_app", "launch", "open") }
+        .filter { it.size == 2 && it[0] == "open_app" }
         .map { it[1].trim(' ', ']').take(30) }.filter { it.isNotEmpty() }.distinct()
     val log = (if (offset > 0) "(…$offset earlier steps omitted" +
         (if (earlierApps.isNotEmpty()) "; they opened ${earlierApps.joinToString(", ")}" else "") + ")\n" else "") +
@@ -1931,7 +1945,7 @@ internal fun coordPoints(cmd: JSONObject, obs: OpObservation): List<Pair<Int, In
     }
     return when (cmd.optString("do").lowercase()) {
         "tap_point" -> pointPx(cmd, obs)?.let { listOf(it) }
-        "tap_xy", "click_xy" -> px("x", "y")?.let { listOf(it) }
+        "tap_xy" -> px("x", "y")?.let { listOf(it) }
         "drag" -> {
             val a = px("from_x", "from_y") ?: return null
             val b = px("to_x", "to_y") ?: return null
@@ -1975,22 +1989,22 @@ internal fun classifyAction(goal: String, cmd: JSONObject, obs: OpObservation): 
     val action = cmd.optString("do").lowercase()
     val goalRisk = classifyGoalRisk(goal)
     val critical = criticalWords(target, walksSensitiveAreas(goal)) +
-        if (action in setOf("type", "set_text", "fill")) " " + goalCriticalWords(goal) else ""
+        if (action in setOf("type", "set_text")) " " + goalCriticalWords(goal) else ""
     val base = "$action ${target.ifEmpty { "the selected control" }}".trim()
-    val tapLike = action in setOf("tap", "click", "long_press", "double_tap")
-    if (action in setOf("tap_point", "tap_xy", "click_xy", "drag")) return classifyPoint(goalRisk, cmd, obs)
+    val tapLike = action in setOf("tap", "long_press", "double_tap")
+    if (action in setOf("tap_point", "tap_xy", "drag")) return classifyPoint(goalRisk, cmd, obs)
     return when {
-        action in setOf("open_app", "launch", "open", "scroll", "back", "home", "wait", "quick_settings") ->
+        action in setOf("open_app", "scroll", "back", "home", "wait", "quick_settings") ->
             PolicyDecision("R0", base)
         // Enter in a chat box can SEND — so any goal that mentions messaging (a draft
         // included) needs the up-front consent before pressing it.
-        action in setOf("enter", "submit") -> when {
+        action == "enter" -> when {
             goalRisk == "R3" || node?.password == true -> PolicyDecision("R3", "critical action: $base")
             goalRisk == "R2" || R2_RE.containsMatchIn(goal) -> PolicyDecision("R2", "enter may send or submit: $base")
             else -> PolicyDecision("R1", base)
         }
         node?.password == true || R3_RE.containsMatchIn(critical) ||
-            (goalRisk == "R3" && action in setOf("tap", "click", "type", "set_text", "fill")) ->
+            (goalRisk == "R3" && action in setOf("tap", "type", "set_text")) ->
             PolicyDecision("R3", "critical action: $base")
         tapLike && R2_RE.containsMatchIn(target) -> PolicyDecision("R2", "external side effect: $base")
         goalRisk == "R2" && tapLike && R2_FINAL_COMMIT_RE.containsMatchIn(target) ->
@@ -2004,17 +2018,27 @@ internal fun classifyAction(goal: String, cmd: JSONObject, obs: OpObservation): 
 // ── Guards ──
 
 private val ACTUATION_DOS = setOf(
-    "open_app", "launch", "open", "focus", "tap", "click", "tap_xy", "click_xy", "tap_point", "long_press",
-    "double_tap", "drag", "set_text", "fill", "type", "enter", "submit", "scroll", "back", "home", "quick_settings",
+    "open_app", "focus", "tap", "tap_xy", "tap_point", "long_press",
+    "double_tap", "drag", "set_text", "type", "enter", "scroll", "back", "home", "quick_settings",
 )
+
+/** Every command SYSTEM_PROMPT declares: what moves the screen, plus the bookkeeping and
+ *  terminal ones. */
+internal val OPERATOR_COMMANDS = ACTUATION_DOS + setOf("look", "wait", "note", "done", "fail")
 
 internal fun isActuationCmd(action: String) = action in ACTUATION_DOS
 
-/** A step-log line that records a real, successful actuation (`tap[3] — ok`). */
+/** A line of the operator's own history that records a real, successful actuation. The
+ *  history is the format this file writes for the model (`tap[3] — ok`: the action, its
+ *  target, the outcome), so its first token IS the action code. */
 internal fun isActuation(stepLine: String): Boolean {
     if (!stepLine.contains("— ok")) return false
     return stepLine.split(Regex("[\\s\\[]"), limit = 2)[0] in ACTUATION_DOS
 }
+
+/** A step-feed entry (OperatorOptions.onStep) that records a real, successful actuation:
+ *  its kind is an action that moves the screen, and it worked. */
+internal fun isActuationStep(kind: String, ok: Boolean) = ok && kind in ACTUATION_DOS
 
 /** Resolve an index to the node's stable selector: indices renumber every snapshot,
  *  so an index-keyed history can't see the operator hitting the same control. */
@@ -2026,7 +2050,7 @@ internal fun actionSig(cmd: JSONObject, obs: OpObservation?): String {
     // Coordinates on a coarse grid, so "the same spot give or take a few pixels" repeats
     // as a cycle, while taps on different keys of a keypad don't.
     if (action == "tap_point") return "tap_point:${cmd.optInt("x") / 25},${cmd.optInt("y") / 25}"
-    if (action in setOf("tap_xy", "click_xy")) return "tap_xy:${cmd.optInt("x") / 40},${cmd.optInt("y") / 40}"
+    if (action == "tap_xy") return "tap_xy:${cmd.optInt("x") / 40},${cmd.optInt("y") / 40}"
     val idx = asIndex(firstValue(cmd, "target", "index", "element"))
     if (idx != null && obs != null) {
         val n = obs.nodes.firstOrNull { it.index == idx }
@@ -2408,7 +2432,7 @@ internal fun waitMs(cmd: JSONObject): Long {
 private fun describeTarget(cmd: JSONObject, obs: OpObservation? = null): String {
     val action = cmd.optString("do").lowercase()
     if (action == "drag") return " (${cmd.opt("from_x")},${cmd.opt("from_y")})→(${cmd.opt("to_x")},${cmd.opt("to_y")})"
-    if (action in setOf("tap_point", "tap_xy", "click_xy")) {
+    if (action in setOf("tap_point", "tap_xy")) {
         return " \"${cmd.optString("label").take(32)}\" (${cmd.opt("x")},${cmd.opt("y")})"
     }
     firstValue(cmd, "target", "index")?.let { t ->

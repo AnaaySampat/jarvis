@@ -22,23 +22,31 @@ export const clipboard: Handler = (_spec, { platform }) => platform.system.readC
 export const record: Handler = (spec, { platform }) =>
   platform.system.record(String(spec.media), String(spec.do));
 
-// Power menu (desktop) → device settings on Android
+// The HUD's power sheet, by its fixed codes (no tool lowers to "power").
 export const power: Handler = (spec, { platform }) => {
-  const cmd = String(spec.command ?? spec.target ?? "").toLowerCase();
-  if (cmd.includes("sleep") || cmd.includes("hibernate")) {
-    return {
-      ok: false,
-      summary: "Sleep and hibernate aren't available on Android — try locking the screen manually.",
-    };
+  const cmd = String(spec.command ?? "");
+  switch (cmd) {
+    case "lock":
+      return platform.direct.device({ action: "lock_screen" });
+    case "mute":
+      return platform.direct.device({ action: "mute", value: 0 });
+    case "sleep":
+    case "hibernate":
+      return {
+        ok: false,
+        summary:
+          "Sleep and hibernate aren't available on Android — try locking the screen manually.",
+      };
+    case "shutdown":
+    case "restart":
+    case "logoff":
+      return {
+        ok: false,
+        summary: "Power off and restart aren't available from the app on Android.",
+      };
+    default:
+      return { ok: false, summary: `“${cmd}” isn't a power action.` };
   }
-  if (cmd.includes("shutdown") || cmd.includes("restart") || cmd.includes("logoff")) {
-    return {
-      ok: false,
-      summary: "Power off and restart aren't available from the app on Android.",
-    };
-  }
-  if (cmd.includes("lock")) return platform.direct.device({ action: "lock_screen" });
-  return platform.system.control(cmd || "settings");
 };
 
 export const device: Handler = (spec, { platform }) => {

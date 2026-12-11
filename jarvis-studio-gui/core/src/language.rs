@@ -6,7 +6,6 @@
 //! | [`direct_commands`] | `directCommands.ts` — complete one-step commands, and chains of them |
 //! | [`one_step`] | `oneStep.ts` — does the request name the action taken |
 //! | [`conversation`] | `conversation.ts` — objective, saved traces, replayed history |
-//! | [`reminder_time`] | `schedule/reminderTime.ts` — the words of a "when" |
 //! | [`reply_checks`] | `loop.ts` → `replyChecks.ts` — claims no tool backs |
 //! | [`task_guidance`] | `taskGuidance.ts` — the guidance pack for a request |
 //! | [`agents`] | `agents.ts` `mention()` — naming an agent |
@@ -16,7 +15,6 @@ pub mod conversation;
 pub mod direct_commands;
 mod jsval;
 pub mod one_step;
-pub mod reminder_time;
 pub mod reply_checks;
 pub mod task_guidance;
 pub mod types;
@@ -54,9 +52,6 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "trace_of" => run(args, |(results, keep): (Vec<TracedResult>, usize)| {
             conversation::trace_of(&results, keep)
-        }),
-        "reminder_when" => run(args, |(when,): (String,)| {
-            reminder_time::reminder_when(&when)
         }),
         "claimed_without_acting" => run(args, |(user, reply, ran): (String, String, bool)| {
             reply_checks::claimed_without_acting(&user, &reply, ran)
@@ -162,12 +157,12 @@ mod tests {
             }))
         );
         assert_eq!(
-            call("language.reminder_when", json!(["at 3pm"])),
-            Ok(json!({"kind": "clock", "hour": 15, "minute": 0}))
+            call("schedule.clock_time", json!(["15:00"])),
+            Ok(json!({"hour": 15, "minute": 0}))
         );
         assert_eq!(
-            call("language.reminder_when", json!(["in 2 minutes"])),
-            Ok(json!({"kind": "relative", "seconds": 120.0}))
+            call("schedule.iso_date", json!(["2027-02-29"])),
+            Ok(json!(null))
         );
         assert_eq!(
             call(

@@ -61,7 +61,8 @@ async function tvBySight(
   if (action === "look") return lookAtTv(tv, target, sight);
   const id = `tv_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
   deps.onAgentEvent?.({ event: "agent_task", data: { id, kind: "tv", goal: target } });
-  sight.onStep = (line, ok) => deps.onAgentEvent?.({ event: "agent_step", data: { id, line, ok } });
+  sight.onStep = (line, ok, kind) =>
+    deps.onAgentEvent?.({ event: "agent_step", data: { id, line, ok, kind } });
   sight.onShot = (image) =>
     deps.onAgentEvent?.({
       event: "agent_shot",

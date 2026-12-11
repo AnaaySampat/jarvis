@@ -10,6 +10,8 @@ export interface GestureState {
   gesture: Gesture;
   detectedAt: number;
   summary: string;
+  /** True while the camera is simply off and `summary` has nothing to report. */
+  idle?: boolean;
   frame?: Frame | null;
 }
 
@@ -21,6 +23,7 @@ export const CAMERA_OFF: GestureState = {
   gesture: "UNKNOWN",
   detectedAt: 0,
   summary: "Camera is off.",
+  idle: true,
 };
 
 // A dropped bridge reply must not leave the controls or polling stuck forever.

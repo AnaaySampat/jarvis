@@ -741,6 +741,9 @@ pub struct SystemSettingsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpeakRequest {
     pub text: String,
+    /// An installed voice's exact name (from `list_voices`); none = the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
 }
 
 /// Live HUD telemetry from the native Android layer.

@@ -31,6 +31,11 @@ export const WMO: Record<number, [string, string]> = {
   99: ["thunderstorm", "⛈"],
 };
 
+/** The codes whose text describes the sky ("overcast") rather than something falling. */
+export const SKY_CODES = new Set([0, 1, 2, 3]);
+/** The thunderstorm codes. */
+export const STORM_CODES = new Set([95, 96, 99]);
+
 /** [text, glyph] for a WMO weather code, or a placeholder pair if unknown. */
 export function wmo(code: unknown): [string, string] {
   const n = Number(code);

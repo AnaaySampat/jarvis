@@ -75,7 +75,7 @@ export function useHud({ syncMemoryRef }) {
     // Customize's Reset sends the voice tool's verb; merging it stored a dead
     // `reset` key and nothing changed.
     if (patch?.reset) {
-      applyScreenAction("reset", "", "", "");
+      applyScreenAction({ do: "reset" });
       setScreen(loadScreenConfig());
       return;
     }

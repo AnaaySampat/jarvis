@@ -119,7 +119,7 @@ class OperatorCoreTest {
             device, model, journal,
             OperatorOptions(
                 taskId = "t1", goal = goal, preAuthorizedR2 = preAuthorizedR2, plan = plan, maxSteps = maxSteps,
-                sleep = {}, onStep = { l, _ -> lines += l },
+                sleep = {}, onStep = { l, _, _ -> lines += l },
             ),
             verifier,
         ).run()
@@ -672,14 +672,18 @@ class OperatorCoreTest {
         assertEquals(listOf(1), verifier.imageCounts)
     }
 
-    @Test fun parseVerdictAcceptsHowModelsActuallyAnswer() {
+    @Test fun parseVerdictReadsOnlyTheDeclaredCodes() {
         assertEquals(true, parseVerdict("""{"verdict":"PASS"}""")?.pass)
-        assertEquals(true, parseVerdict("```json\n{\"result\":\"passed\",\"summary\":\"Timer running.\"}\n```")?.pass)
-        assertEquals("Timer running.", parseVerdict("""{"result":"passed","summary":"Timer running."}""")?.text)
-        assertEquals(true, parseVerdict("""{"pass":true}""")?.pass)
-        assertEquals(false, parseVerdict("""{"success":false,"reason":"x"}""")?.pass)
+        assertEquals(true, parseVerdict("```json\n{\"verdict\":\"pass\",\"summary\":\"Timer running.\"}\n```")?.pass)
+        assertEquals("Timer running.", parseVerdict("""{"verdict":"pass","summary":"Timer running."}""")?.text)
         assertEquals("no timer", parseVerdict("""{"verdict":"Fail","reason":"no timer"}""")?.text)
         assertEquals(true, parseVerdict("PASS.")?.pass)
+        // Other words for it are no verdict: never guessed into a pass (or a fail).
+        assertEquals(null, parseVerdict("""{"result":"passed","summary":"Timer running."}"""))
+        assertEquals(null, parseVerdict("""{"pass":true}"""))
+        assertEquals(null, parseVerdict("""{"verdict":"succeeded"}"""))
+        assertEquals(null, parseVerdict("""{"verdict":true}"""))
+        assertEquals(null, parseVerdict("passed"))
         assertEquals(null, parseVerdict("sure, looks fine"))
         assertEquals(null, parseVerdict("""{"verdict":"maybe"}"""))
     }
@@ -814,8 +818,10 @@ class OperatorCoreTest {
         assertEquals(false, v?.pass)
         assertEquals("model name — not shown anywhere", v?.text)
         assertEquals(true, parseVerdict("""{"checks":[{"need":"timer running","evidence":"04:59 counting","met":true}]}""")?.pass)
-        assertEquals(false, parseVerdict("""{"checks":[{"need":"x","evidence":"y","met":"no"}]}""")?.pass)
+        assertEquals(false, parseVerdict("""{"checks":[{"need":"x","evidence":"y","met":false}]}""")?.pass)
         assertEquals(null, parseVerdict("""{"checks":[{"need":"x"}]}""")) // nothing ruled
+        // "met" is a boolean: a word there is no ruling.
+        assertEquals(null, parseVerdict("""{"checks":[{"need":"x","evidence":"y","met":"no"}]}"""))
     }
 
     @Test fun aNoFromTheListAfterAFlipGetsASecondLookWithAScreenshot() {
@@ -1177,6 +1183,15 @@ class OperatorCoreTest {
         val out = run("press go", dev, m)
         assertTrue(out.ok)
         assertTrue(m.prompts[1].contains("no one to ask"))
+    }
+
+    @Test fun aCommandThePromptDoesntDeclareIsSentBackNotRun() {
+        val dev = FakeDevice(listOf(screen(node(0, "Go"))))
+        val m = ScriptedModel("""{"do":"click","target":0}""", """{"do":"tap","target":0}""", """{"do":"done","summary":"Went."}""")
+        val out = run("press go", dev, m)
+        assertTrue(out.ok)
+        assertEquals(1, dev.actions.size) // the tap, not the "click"
+        assertTrue(m.prompts[1].contains("\"click\" isn't one of your commands"))
     }
 
     @Test fun planFromAcceptsAListOrLines() {

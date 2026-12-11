@@ -336,10 +336,8 @@ export function PowerWidget({ d, open, onToggle, rings }) {
       : "No battery detected"
     : d.charging
       ? "Connected to power"
-      : d.remaining && d.remaining !== "On AC"
-        ? /\bleft\b/.test(d.remaining) // the phone's telemetry already says it
-          ? d.remaining
-          : `${d.remaining} left`
+      : d.remaining // already "2h 5m left" from the telemetry that measured it
+        ? d.remaining
         : IS_MOBILE
           ? "Not charging"
           : "Estimating time left…";
@@ -542,21 +540,11 @@ const WX_GLYPH = {
   "🌨": "snow",
   "🌫": "fog",
 };
-/** The icon for a glyph (or, failing that, the condition's words); clear and partly
- *  cloudy turn to night after dark when the hour ("HH:MM") is known. */
-function wxIcon(glyph, condition = "", hhmm = "") {
-  const c = condition.toLowerCase();
-  let name = WX_GLYPH[glyph];
-  if (!name) {
-    if (/thunder/.test(c)) name = "storm";
-    else if (/snow/.test(c)) name = "snow";
-    else if (/rain|shower/.test(c)) name = "rain";
-    else if (/drizzle/.test(c)) name = "drizzle";
-    else if (/fog/.test(c)) name = "fog";
-    else if (/partly|mainly/.test(c)) name = "cloudSun";
-    else if (/cloud|overcast/.test(c)) name = "cloud";
-    else name = "sun";
-  }
+/** The icon for a condition's glyph (the weather code's, wmoCodes.ts); clear and partly
+ *  cloudy turn to night after dark when the hour ("HH:MM") is known. The condition's words
+ *  are never read for it. */
+function wxIcon(glyph, hhmm = "") {
+  const name = WX_GLYPH[glyph] ?? "sun";
   const h = Number(String(hhmm).slice(0, 2));
   const night = /^\d{2}:/.test(String(hhmm)) && (h < 6 || h >= 19);
   if (night && name === "sun") return "moon";
@@ -574,7 +562,7 @@ export function WeatherWidget({ weather, open, onToggle, onOpenLocation }) {
   const hours = (w.hours || []).slice(0, 6);
   // "Now" is the current observation everywhere on the card, not the hourly
   // forecast for this hour, which can disagree.
-  const icon = wxIcon(w.icon || hours[0]?.i, w.condition || "", hours[0]?.t);
+  const icon = wxIcon(w.icon || hours[0]?.i, hours[0]?.t);
   const hourLabel = (h, i) =>
     i === 0 || h.t === "NOW" ? "Now" : /^\d+$/.test(String(h.t)) ? `${h.t}:00` : h.t;
   return (
@@ -632,7 +620,7 @@ export function WeatherWidget({ weather, open, onToggle, onOpenLocation }) {
                   <div key={i} className="wx2-h">
                     <span>{hourLabel(h, i)}</span>
                     <Icon
-                      name={wxIcon(i === 0 && w.icon ? w.icon : h.i, "", h.t)}
+                      name={wxIcon(i === 0 && w.icon ? w.icon : h.i, h.t)}
                       size={17}
                       strokeWidth={1.4}
                     />
@@ -901,17 +889,14 @@ function RoutineForm({ routine, onSaved, onCancel }) {
       if (!next.delete(i)) next.add(i);
       return next;
     });
-  const days =
-    mode === "custom"
-      ? WEEK.filter((i) => picked.has(i))
-          .map((i) => DAY_SPEC[i])
-          .join(",")
-      : mode;
+  // The days as the weekday codes routines take, Monday first.
+  const chosen = mode === "custom" ? picked : parseDays(mode) || new Set(WEEK);
+  const days = WEEK.filter((i) => chosen.has(i)).map((i) => DAY_SPEC[i]);
   const ready = name.trim() && steps.trim() && !(time && mode === "custom" && !picked.size);
   const submit = (e) => {
     e.preventDefault();
     const res = saveRoutine(
-      { name, prompt: steps, time: home ? "" : time, days, trigger: home ? "home" : undefined },
+      { name, prompt: steps, time: home ? "" : time, days, at_home: home },
       routine?.name,
     );
     if (res.ok) onSaved(res.routine);

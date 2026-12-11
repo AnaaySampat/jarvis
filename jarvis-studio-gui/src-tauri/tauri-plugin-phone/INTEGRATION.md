@@ -52,7 +52,7 @@ second path.
   `open_system_settings`, `open_accessibility_settings`, `get_device_stats`,
   `capture_screenshot`, `pick_folder`, `list_directory`, `read_file`, `calendar_action`,
   `clock_action`
-- Speech and wake word: `speak`, `stop_speaking`, `poll_speaking`, `start_wake_word`,
+- Speech and wake word: `speak`, `stop_speaking`, `poll_speaking`, `list_voices`, `start_wake_word`,
   `stop_wake_word`, `poll_wake_word`, `set_wake_sensitivity`
 - STOP overlay: `show_stop_overlay`, `hide_stop_overlay`, `poll_stop_overlay`,
   `request_overlay_permission`

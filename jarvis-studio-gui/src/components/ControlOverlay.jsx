@@ -13,6 +13,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWebSocket } from "../hooks/useWebSocket";
+import { stepIcon } from "../hooks/agentActivity";
 import "./control-overlay.css";
 
 const W = 580,
@@ -26,24 +27,9 @@ function fmt(secs) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function stepIcon(line) {
-  const s = (line || "").toLowerCase();
-  if (s.startsWith("plan:")) return "🧭";
-  if (s.startsWith("✗") || s.includes("failed") || s.includes("couldn't")) return "✕";
-  if (s.includes("launch") || s.includes("opened") || s.includes("open ")) return "🚀";
-  if (s.includes("click")) return "🖱";
-  if (s.includes("type")) return "⌨";
-  if (s.includes("press")) return "⌨";
-  if (s.includes("focus")) return "🎯";
-  if (s.includes("scroll")) return "↕";
-  if (s.includes("wait")) return "⏳";
-  if (s.includes("paused")) return "⏸";
-  if (s.includes("resumed")) return "▶";
-  if (s.includes("correction")) return "✎";
-  if (s.includes("note")) return "📝";
-  if (s.includes("done") || s.includes("✓") || s.includes("success")) return "✓";
-  return "•";
-}
+/** The plan row: coded `plan`, or the "plan:" prefix that is the desktop feed's marker for
+ *  it (that feed sends text only). */
+const isPlan = (it) => it.kind === "step" && (it.step === "plan" || /^plan:/i.test(it.line || ""));
 
 async function applyWindow(visible, minimized, expanded) {
   try {
@@ -125,16 +111,11 @@ export default function ControlOverlay() {
   // Decompose the autopilot feed: the plan line, the step rows, the latest shot.
   const items = task?.items ?? NO_ITEMS;
   const planLine = useMemo(() => {
-    const p = items.find(
-      (it) => it.kind === "step" && (it.line || "").toLowerCase().startsWith("plan:"),
-    );
+    const p = items.find(isPlan);
     return p ? p.line.replace(/^plan:\s*/i, "") : "";
   }, [items]);
   const stepRows = useMemo(
-    () =>
-      items
-        .filter((it) => it.kind === "step" && !(it.line || "").toLowerCase().startsWith("plan:"))
-        .slice(-40),
+    () => items.filter((it) => it.kind === "step" && !isPlan(it)).slice(-40),
     [items],
   );
   const lastShot = useMemo(() => [...items].reverse().find((it) => it.kind === "shot"), [items]);
@@ -279,7 +260,7 @@ export default function ControlOverlay() {
               )}
               {stepRows.map((it, i) => (
                 <div key={i} className={`co-step${it.ok === false ? " co-step--fail" : ""}`}>
-                  <span className="co-step-ico">{stepIcon(it.line)}</span>
+                  <span className="co-step-ico">{stepIcon(it)}</span>
                   <span className="co-step-txt">{it.line}</span>
                 </div>
               ))}

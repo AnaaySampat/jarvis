@@ -95,7 +95,8 @@ export interface OperatorStatus {
   summary?: string;
   done?: boolean;
   stepCount?: number;
-  steps?: Array<{ line: string; ok: boolean }>;
+  /** `kind`: what the step is, as a code (OperatorCore.kt StepKind, or the action that ran). */
+  steps?: Array<{ line: string; ok: boolean; kind?: string }>;
   benched?: NativeBench[];
   result?: {
     ok: boolean;

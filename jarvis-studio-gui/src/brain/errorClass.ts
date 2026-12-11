@@ -20,6 +20,20 @@
 
 import { coreCall } from "./core";
 
+/** Why a request stopped, as a code the screen can act on; its message is for the user. */
+export type StopCode = "task_state_changed" | "no_provider";
+
+/** A request that stopped for a reason the user should see as it is (`code` says which),
+ *  so no caller has to recognise it by its wording. */
+export class StoppedError extends Error {
+  readonly code: StopCode;
+  constructor(code: StopCode, message: string) {
+    super(message);
+    this.name = "StoppedError";
+    this.code = code;
+  }
+}
+
 /** A provider failure with the raw facts the bench decision needs. */
 export class ProviderError extends Error {
   /** HTTP status, or 0 when the request never reached the server. */

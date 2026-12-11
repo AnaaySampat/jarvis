@@ -613,11 +613,13 @@ it("keeps the current step status when older speech finishes after manual naviga
   });
   expect(controls.step).toBe(2);
   expect(controls.message).toBe("Step 3.");
+  expect(controls.messageIsHint).toBe(false);
 });
 
 it("keeps camera-off instructions accurate after leaving practice or unpausing", async () => {
   await act(async () => controls.setPractice(true));
   expect(controls.message).toContain("Camera is off");
+  expect(controls.messageIsHint).toBe(true);
   await act(async () => controls.setPractice(false));
   expect(controls.message).toContain("use the buttons");
   expect(controls.message).not.toContain("Lower your hand");

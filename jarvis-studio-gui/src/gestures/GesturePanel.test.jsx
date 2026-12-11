@@ -11,7 +11,7 @@ const button = (root, name) =>
   root.findAllByType("button").find((node) => (node.props["aria-label"] || text(node)) === name);
 const valueFor = (mode = "media", extra = {}) => ({
   config: { ...defaults(), mode },
-  status: { running: false, starting: false, summary: "Camera is off." },
+  status: { running: false, starting: false, summary: "Camera is off.", idle: true },
   camera: {},
   supported: true,
   busy: false,

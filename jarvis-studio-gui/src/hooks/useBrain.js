@@ -296,6 +296,7 @@ export function useBrain() {
       provider_mode: cfg.providerScope || "auto",
       wake_word: stored.wakeWord !== false,
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
+      tts_voice: stored.ttsVoice || "",
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: "android",
       platform: "android",

@@ -111,13 +111,13 @@ pub fn local_iso_date(year: i64, month0: i64, day: i64) -> String {
 
 /// Zero-pad a clock time to `HH:MM` so it can be SORTED and COMPARED as a string.
 ///
-/// Every ordering of the agenda is a string comparison on the stored text, and the
-/// model writes whatever it likes: "9:00" is lexicographically GREATER than "13:00",
-/// so a 9am item sorted below every afternoon entry and, because `"9:00" < "14:00"` is
-/// false, never got marked done: the HUD showed it as the current activity all
-/// afternoon. Also accepts "9am" / "7:30 PM" for the same reason. Returns the input
-/// (trimmed) when it isn't a clock time at all: free text like "after lunch" stays as
-/// the user wrote it.
+/// Every ordering of the agenda is a string comparison on the stored text: "9:00" is
+/// lexicographically GREATER than "13:00", so a 9am item sorted below every afternoon
+/// entry and, because `"9:00" < "14:00"` is false, never got marked done: the HUD
+/// showed it as the current activity all afternoon. New items arrive as `H:MM`/`HH:MM`
+/// (the tools declare it, the panels' time inputs give it); "9am" / "7:30 PM" are still
+/// read because rows saved before that hold them. Returns the input (trimmed) when it
+/// isn't a clock time at all, so such an old row keeps its text.
 pub fn normalise_time(raw: &str) -> String {
     let s = js::trim(raw);
     if s.is_empty() {
@@ -288,7 +288,6 @@ pub fn prune_past(mut data: Agenda, today: &str) -> Agenda {
 pub struct ScheduleArgs {
     #[serde(rename = "do")]
     pub do_: Option<String>,
-    pub action: Option<String>,
     pub day: Option<String>,
     pub task: Option<String>,
     #[serde(rename = "match")]
@@ -369,19 +368,22 @@ fn ok(
 
 /// Run a schedule action from the HUD or the `manage_schedule` tool.
 pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Outcome {
-    let action = args
-        .do_
-        .as_ref()
-        .or(args.action.as_ref())
-        .map_or("get", String::as_str)
-        .to_lowercase();
+    let action = args.do_.as_deref().unwrap_or("get");
     let day = normalise_day(
         Some(args.day.as_deref().unwrap_or("today")),
         ctx.today_get_day,
         ctx.tomorrow_get_day,
     );
-    match action.as_str() {
-        "get" | "list" => {
+    // The agenda is filed by weekday. Any other key would be written and never shown
+    // (the panel reads today's), so it is refused instead of reported as saved.
+    if day_index(&day).is_none() {
+        return fail(
+            data,
+            "The schedule is kept by day: today, tomorrow or a weekday.",
+        );
+    }
+    match action {
+        "get" => {
             let n = data.get(&day).map_or(0, Vec::len);
             let summary = if n > 0 {
                 format!("You have {n} item(s) on {day}.")
@@ -390,9 +392,9 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
             };
             ok(data, summary, None, None, false)
         }
-        "add" | "set" | "create" => add(data, args, ctx, day),
-        "edit" | "update" | "change" | "reschedule" => edit(data, args, day),
-        "remove" | "delete" => {
+        "add" => add(data, args, ctx, day),
+        "edit" => edit(data, args, day),
+        "remove" => {
             let items = data.entry(day.clone()).or_default();
             let Some(idx) = find_item(items, needle(args)) else {
                 return fail(data, "I couldn't find that item to remove.");
@@ -670,6 +672,29 @@ mod tests {
         );
         let odd = run_schedule(edit.data, &args(json!({"do": "dance"})), &ctx());
         assert_eq!(odd.result.summary, "Unknown schedule action 'dance'.");
+        // An alias is just another unknown action: the tool declares the set.
+        let alias = run_schedule(
+            odd.data,
+            &args(json!({"do": "create", "task": "b"})),
+            &ctx(),
+        );
+        assert!(!alias.result.ok && !alias.write);
+    }
+
+    #[test]
+    fn a_day_that_is_no_weekday_is_refused_not_hidden() {
+        // "someday" used to be filed under its own key, which no panel ever reads.
+        let out = run_schedule(
+            Agenda::new(),
+            &args(json!({"do": "add", "day": "next week", "task": "gym"})),
+            &ctx(),
+        );
+        assert!(!out.result.ok && !out.write);
+        assert!(out.data.is_empty());
+        assert_eq!(
+            out.result.summary,
+            "The schedule is kept by day: today, tomorrow or a weekday."
+        );
     }
 
     #[test]
