@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-poll-intent-fires"
+description = "Enables the poll_intent_fires command without any pre-configured scope."
+commands.allow = ["poll_intent_fires"]
+
+[[permission]]
+identifier = "deny-poll-intent-fires"
+description = "Denies the poll_intent_fires command without any pre-configured scope."
+commands.deny = ["poll_intent_fires"]

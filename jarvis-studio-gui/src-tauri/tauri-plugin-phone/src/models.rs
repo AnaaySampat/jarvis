@@ -443,6 +443,20 @@ pub struct ArrivalSyncRequest {
     pub names_json: String,
 }
 
+/// The armed "when I get home" / "when <person> messages" standing intents, as JSON
+/// (`schedule.intent_watch`), for StandingIntents.kt.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IntentsSyncRequest {
+    #[serde(rename = "watchJson")]
+    pub watch_json: String,
+}
+
+/// Standing-intent fires StandingIntents.kt logged after `since` (polled, §5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IntentFiresRequest {
+    pub since: i32,
+}
+
 /// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssistCloseRequest {

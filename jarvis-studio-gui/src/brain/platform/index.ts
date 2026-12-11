@@ -344,6 +344,28 @@ export function scheduleRoutineAlarms(list: RoutineAlarm[]): Promise<RoutineSche
   return phoneJson<RoutineSchedule>("schedule_routines", { routinesJson: JSON.stringify(list) });
 }
 
+/** What the phone can do for standing intents that wait for home or a message:
+ *  `homes` home Wi-Fi networks known, `access` notification access on. */
+export interface IntentWatchState {
+  ok: boolean;
+  homes: number;
+  access: boolean;
+}
+
+/** Hand StandingIntents.kt the armed home/message intents (`schedule.intent_watch`).
+ *  Null off-device. */
+export function intentsSync(watch: unknown[]): Promise<IntentWatchState | null> {
+  return phoneJson<IntentWatchState>("intents_sync", { watchJson: JSON.stringify(watch) });
+}
+
+/** Standing-intent reminders StandingIntents.kt posted after `since` (polled, §5).
+ *  `seq` survives restarts. Null off-device. */
+export function pollIntentFires(
+  since: number,
+): Promise<{ seq: number; fires: { seq: number; id: string; at: number }[] } | null> {
+  return phoneJson("poll_intent_fires", { since });
+}
+
 /** The last routine notification tapped; `seq` bumps once per tap (polled, §5). */
 export function pollRoutineTap(): Promise<{ seq: number; name: string; date: string } | null> {
   return phoneJson("poll_routine_tap", {});

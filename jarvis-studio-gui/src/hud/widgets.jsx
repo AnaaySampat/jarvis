@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useId } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import Icon from "../components/Icon";
 import { listRoutines, parseDays, routineWhen, saveRoutine } from "../brain/schedule/routines";
+import { intentTrigger, listIntents } from "../brain/schedule/intents";
 import { readinessRows, runRoutine } from "./homeData";
 import { localISODate } from "../brain/schedule/store";
 
@@ -1121,6 +1122,74 @@ export function RoutinesWidget({ status, runAction, onSend }) {
           <p className="rt-note">
             Say a routine's name to run it. A timed one runs on its own, or notifies you if JARVIS
             is closed.
+          </p>
+        </div>
+      )}
+    </Widget>
+  );
+}
+
+/** Standing reminders (schedule/intents.ts): what waits for which event, and a cancel
+ *  that goes through the dispatcher like any other (`intent` cancel). Cancelling is
+ *  only ever this button or the user asking. */
+export function StandingRemindersWidget({ runAction }) {
+  const [open, setOpen] = useState(true);
+  const [, refresh] = useState(0);
+  const [armed, setArmed] = useState(null); // id awaiting Cancel's confirming tap
+  // Re-read on every render, like the routines above: one set by voice shows at once.
+  const list = listIntents().filter((i) => i.state === "armed");
+
+  const cancel = async (i) => {
+    if (armed !== i.id) return setArmed(i.id);
+    setArmed(null);
+    await runAction({ type: "intent", do: "cancel", match: i.id });
+    refresh((n) => n + 1);
+  };
+
+  return (
+    <Widget
+      id="standing"
+      icon="bell"
+      title="Standing reminders"
+      open={open}
+      onToggle={setOpen}
+      meta={list.length ? `${list.length} waiting` : null}
+      summary={list.length ? list.map((i) => i.text).join(" · ") : "None yet"}
+    >
+      {list.length === 0 ? (
+        <div className="wd-empty">
+          None yet. Say “next time I get home, remind me to take the parcel”, “when Mum messages,
+          remind me to ask about Sunday” or “when I mention the car, remind me the service is due”.
+        </div>
+      ) : (
+        <div className="rt">
+          {list.map((i) => {
+            const when = intentTrigger(i);
+            return (
+              <div key={i.id} className="rt-item">
+                <div className="rt-row">
+                  <div className="rt-main">
+                    <span className="rt-name">{i.text}</span>
+                    <span className="rt-when">
+                      {when.charAt(0).toUpperCase() + when.slice(1)}
+                      {i.fires ? ` · reminded ${i.fires} of ${i.maxFires}` : ""}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`rt-btn rt-btn--danger${armed === i.id ? " is-armed" : ""}`}
+                    onClick={() => cancel(i)}
+                    onBlur={() => armed === i.id && setArmed(null)}
+                  >
+                    {armed === i.id ? "Tap again to cancel" : "Cancel"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          <p className="rt-note">
+            Each reminds you up to 3 times (once for “next time”), at most once a day, for 90 days.
+            Getting home and messages come as a notification while JARVIS is closed.
           </p>
         </div>
       )}

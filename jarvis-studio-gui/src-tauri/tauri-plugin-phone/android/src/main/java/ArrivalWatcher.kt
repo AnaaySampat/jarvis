@@ -36,7 +36,8 @@ import java.util.concurrent.TimeUnit
  * as an arrival itself when the callback was spent elsewhere (on another Wi-Fi on the
  * way). Arriving posts the same notification as a timed
  * routine (RoutineAlarms.post): nothing runs until it's tapped, and a routine runs at
- * most once a day.
+ * most once a day. It also posts the standing intents waiting for home
+ * (StandingIntents), so it watches while either has something waiting.
  */
 object ArrivalWatcher {
     private const val TAG = "ArrivalWatcher"
@@ -133,6 +134,9 @@ object ArrivalWatcher {
     fun homeCount(ctx: Context) = homes(ctx).size
     fun atHome(ctx: Context) = currentWifi(ctx) in homes(ctx)
 
+    /** Anything waits for getting home: a routine, or a standing intent (StandingIntents). */
+    private fun watching(ctx: Context) = routines(ctx).isNotEmpty() || StandingIntents.hasHome(ctx)
+
     /** JS's "when I get home" routines: watch while there are any. */
     fun sync(ctx: Context, namesJson: String) {
         prefs(ctx).edit().putString("routines", namesJson).apply()
@@ -143,7 +147,7 @@ object ArrivalWatcher {
      *  also after a reboot, which drops PendingIntent callbacks. */
     fun rearm(ctx: Context) {
         val wm = WorkManager.getInstance(ctx)
-        if (routines(ctx).isEmpty()) {
+        if (!watching(ctx)) {
             unlisten(ctx)
             wm.cancelUniqueWork(WORK)
             return
@@ -187,7 +191,7 @@ object ArrivalWatcher {
 
     /** The sampler: home or away right now; away arms the callback for coming home. */
     fun sample(ctx: Context) {
-        if (seen(ctx, currentWifi(ctx)) == "away" && routines(ctx).isNotEmpty()) listen(ctx)
+        if (seen(ctx, currentWifi(ctx)) == "away" && watching(ctx)) listen(ctx)
     }
 
     /** A Wi-Fi network became available. */
@@ -203,6 +207,7 @@ object ArrivalWatcher {
         if (arriving) {
             val today = RoutineAlarms.isoDate(System.currentTimeMillis(), TimeZone.getDefault())
             for (name in toAnnounce(routines(ctx), today)) RoutineAlarms.post(ctx, name, today, "You're home: $name")
+            StandingIntents.onArrival(ctx)
         }
         return now
     }

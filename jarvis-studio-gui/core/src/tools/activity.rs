@@ -36,7 +36,7 @@ const STATES: [&str; 8] = [
     "not_run",
 ];
 
-const TITLES: [(&str, &str); 52] = [
+const TITLES: [(&str, &str); 53] = [
     ("web_search", "Search the web"),
     ("read_webpage", "Read a web page"),
     ("get_weather", "Check weather"),
@@ -63,6 +63,7 @@ const TITLES: [(&str, &str); 52] = [
     ("manage_schedule", "Manage the agenda"),
     ("set_reminder", "Set a reminder"),
     ("manage_routine", "Manage a routine"),
+    ("manage_standing_reminder", "Manage a standing reminder"),
     ("manage_playbook", "Manage a playbook"),
     ("remember_fact", "Remember information"),
     ("forget_fact", "Forget information"),
@@ -94,7 +95,7 @@ const TITLES: [(&str, &str); 52] = [
 /// Action-spec `type` → the tool name the model knows it by: the one reverse of each tool's
 /// lowering (`ToolDef.lower`), also used for the availability gate (`availabilityForSpec`).
 /// A type missing here is shown, and gated, under its own name.
-const NAMES: [(&str, &str); 31] = [
+const NAMES: [(&str, &str); 32] = [
     ("search_web", "web_search"),
     ("weather", "get_weather"),
     ("news", "get_news"),
@@ -114,6 +115,7 @@ const NAMES: [(&str, &str); 31] = [
     ("schedule", "manage_schedule"),
     ("reminder", "set_reminder"),
     ("routine", "manage_routine"),
+    ("intent", "manage_standing_reminder"),
     ("playbook", "manage_playbook"),
     ("remember", "remember_fact"),
     ("forget", "forget_fact"),

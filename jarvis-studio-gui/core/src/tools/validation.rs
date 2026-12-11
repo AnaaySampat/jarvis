@@ -258,6 +258,8 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
                 need(a, &["prompt"], errors);
             }
         }
+        "manage_standing_reminder" if a.is("action", "add") => need(a, &["remind"], errors),
+        "manage_standing_reminder" if a.is("action", "cancel") => need(a, &["match"], errors),
         "manage_playbook" if !a.is("action", "list") => {
             need(a, &["name"], errors);
             if a.is("action", "add") {

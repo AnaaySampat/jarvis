@@ -114,6 +114,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(whatsapp_reply(payload: WhatsAppReplyRequest) -> serde_json::Value, "whatsappReply");
     mobile_command!(schedule_routines(payload: ScheduleRoutinesRequest) -> ScheduleRoutinesResponse, "scheduleRoutines");
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
+    mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");
+    mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

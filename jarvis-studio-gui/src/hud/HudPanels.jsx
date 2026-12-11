@@ -12,7 +12,7 @@ import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../compone
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
-import { RoutinesWidget } from "./widgets";
+import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
 import { RecordDemonstration, TestRun } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
@@ -419,6 +419,7 @@ export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, o
         {!q && IS_MOBILE && runAction && (
           <div className="ph-routines">
             <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
+            <StandingRemindersWidget runAction={runAction} />
           </div>
         )}
         {!q && onTry && IS_MOBILE && (

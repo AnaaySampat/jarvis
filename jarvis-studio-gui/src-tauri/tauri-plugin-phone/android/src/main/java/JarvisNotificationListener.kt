@@ -20,7 +20,8 @@ import java.util.concurrent.ConcurrentHashMap
  * with nothing opening on screen. Enabled by the user in Settings ▸ Notification
  * access (a restricted setting for sideloaded installs). Never posts or dismisses
  * arbitrary notifications; timer stop uses the Clock's own Cancel action.
- * WhatsAppInbox reads the WhatsApp ones as they arrive, for commands to JARVIS.
+ * WhatsAppInbox reads the WhatsApp ones as they arrive, for commands to JARVIS, and
+ * StandingIntents reads message senders for the reminders waiting on them.
  */
 class JarvisNotificationListener : NotificationListenerService() {
 
@@ -85,6 +86,12 @@ class JarvisNotificationListener : NotificationListenerService() {
             sbn?.let { WhatsAppInbox.offer(this, it) }
         } catch (e: Exception) {
             android.util.Log.w("JarvisNotifications", "WhatsApp check failed: ${e.message}")
+        }
+        // A message someone's standing intent waits for ("when Mum messages…").
+        try {
+            sbn?.let { StandingIntents.onNotification(this, it) }
+        } catch (e: Exception) {
+            android.util.Log.w("JarvisNotifications", "standing intent check failed: ${e.message}")
         }
     }
 

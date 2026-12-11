@@ -78,6 +78,8 @@ permissions = [
     "allow-whatsapp-reply",
     "allow-schedule-routines",
     "allow-poll-routine-tap",
+    "allow-intents-sync",
+    "allow-poll-intent-fires",
     "allow-device-action",
     "allow-comm-action",
     "allow-notification-action",

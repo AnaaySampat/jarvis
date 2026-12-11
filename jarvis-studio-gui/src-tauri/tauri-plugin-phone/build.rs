@@ -78,6 +78,8 @@ const COMMANDS: &[&str] = &[
     "whatsapp_reply",
     "schedule_routines",
     "poll_routine_tap",
+    "intents_sync",
+    "poll_intent_fires",
     "device_action",
     "comm_action",
     "notification_action",

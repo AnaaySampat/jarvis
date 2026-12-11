@@ -278,6 +278,16 @@ internal class HomeNetworkArgs {
 }
 
 @InvokeArg
+internal class IntentsSyncArgs {
+    var watchJson: String = "[]"
+}
+
+@InvokeArg
+internal class IntentFiresArgs {
+    var since: Int = 0
+}
+
+@InvokeArg
 internal class WolSendArgs {
     var mac: String = ""
     var near: String = ""
@@ -2516,6 +2526,33 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 else -> invoke.resolve(homeState(true, "ok"))
             }
         }
+    }
+
+    /** The armed standing intents waiting for home or a message (StandingIntents), and
+     *  whether each can fire here: a home Wi-Fi known, notification access on. */
+    @Command
+    fun intentsSync(invoke: Invoke) {
+        val args = invoke.parseArgs(IntentsSyncArgs::class.java)
+        autonomyScope.launch {
+            StandingIntents.sync(activity, args.watchJson)
+            invoke.resolve(result(true, "ok").apply {
+                put("homes", ArrivalWatcher.homeCount(activity))
+                put("access", JarvisNotificationListener.enabled(activity))
+            })
+        }
+    }
+
+    /** Standing-intent fires after `since` (StandingIntents.poll; polled, §5). */
+    @Command
+    fun pollIntentFires(invoke: Invoke) {
+        val args = invoke.parseArgs(IntentFiresArgs::class.java)
+        val (seq, fires) = StandingIntents.poll(activity, args.since)
+        invoke.resolve(JSObject().apply {
+            put("seq", seq)
+            put("fires", JSONArray(fires.map { f ->
+                JSONObject().put("seq", f.seq).put("id", f.id).put("at", f.at)
+            }))
+        })
     }
 
     private fun homeState(ok: Boolean, summary: String) = result(ok, summary).apply {

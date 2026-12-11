@@ -79,6 +79,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-whatsapp-reply`
 - `allow-schedule-routines`
 - `allow-poll-routine-tap`
+- `allow-intents-sync`
+- `allow-poll-intent-fires`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -825,6 +827,32 @@ Denies the identity_verify_host_envelope command without any pre-configured scop
 <tr>
 <td>
 
+`phone:allow-intents-sync`
+
+</td>
+<td>
+
+Enables the intents_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-intents-sync`
+
+</td>
+<td>
+
+Denies the intents_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-is-enabled`
 
 </td>
@@ -1208,6 +1236,32 @@ Enables the poll_gesture_recognition command without any pre-configured scope.
 <td>
 
 Denies the poll_gesture_recognition command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-poll-intent-fires`
+
+</td>
+<td>
+
+Enables the poll_intent_fires command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-intent-fires`
+
+</td>
+<td>
+
+Denies the poll_intent_fires command without any pre-configured scope.
 
 </td>
 </tr>

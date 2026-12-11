@@ -75,7 +75,9 @@ export const BRAIN_TOOLS: ToolDef[] = [
       "each.",
     params: {
       action: str("read: get its text. change: replace find with text.", ["read", "change"]),
-      id: str("Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one open on the screen."),
+      id: str(
+        "Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one open on the screen.",
+      ),
       find: str(
         "For change: the exact text to replace, copied from what you read, with enough " +
           "words around it to occur only once. Empty: add text at the end.",
@@ -191,6 +193,36 @@ export const BRAIN_TOOLS: ToolDef[] = [
       name: a.name ?? "",
       prompt: a.prompt ?? "",
       match: a.name ?? a.prompt ?? "",
+    }),
+  },
+  {
+    name: "manage_standing_reminder",
+    description:
+      "Remind the user of something when an EVENT happens, not at a time: when they get home, when a person messages them, when they next mention a subject, or when a routine runs ('next time I'm home remind me to…', 'when Mum messages, tell me to ask about Sunday'). For a clock time use set_reminder instead. 'cancel' only when the user asks to cancel one.",
+    params: {
+      action: str("What to do.", ["add", "list", "cancel"]),
+      remind: str("For 'add': what to remind them of, in their words."),
+      when: str("For 'add': the event to wait for.", ["home", "message", "mention", "routine"]),
+      from: str("For when='message': the person, exactly as the user named them."),
+      about: str(
+        "For when='mention': the subject's words; alternatives comma-separated ('pharmacy, chemist').",
+      ),
+      routine: str("For when='routine': the routine's name."),
+      times: str("For 'add': '1' when they said 'next time'; omit for up to 3 times."),
+      match: str("For 'cancel': words from the reminder or its event, or 'all'."),
+    },
+    required: ["action"],
+    group: "planner",
+    lower: (a) => ({
+      type: "intent",
+      do: a.action ?? "list",
+      remind: a.remind ?? "",
+      when: a.when ?? "",
+      from: a.from ?? "",
+      about: a.about ?? "",
+      routine: a.routine ?? "",
+      times: a.times ?? "",
+      match: a.match ?? "",
     }),
   },
   {

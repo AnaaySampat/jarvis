@@ -159,6 +159,8 @@ phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollReque
 phone_command!(whatsapp_reply(seq: i32, text: String) -> serde_json::Value, WhatsAppReplyRequest);
 phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesResponse, ScheduleRoutinesRequest);
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
+phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
+phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);
