@@ -3,7 +3,7 @@
  * the agenda, and JARVIS's own HUD / interface.
  */
 
-import { int, str, type ToolDef } from "./define";
+import { bool, int, list, str, type ToolDef } from "./define";
 
 export const BRAIN_TOOLS: ToolDef[] = [
   // ── Brain-local tools (memory, schedule, time, chat) ──
@@ -75,7 +75,9 @@ export const BRAIN_TOOLS: ToolDef[] = [
       "each.",
     params: {
       action: str("read: get its text. change: replace find with text.", ["read", "change"]),
-      id: str("Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one open on the screen."),
+      id: str(
+        "Its id from when it was made, e.g. 'lq3x9a2b'. Omit for the one open on the screen.",
+      ),
       find: str(
         "For change: the exact text to replace, copied from what you read, with enough " +
           "words around it to occur only once. Empty: add text at the end.",
@@ -191,6 +193,39 @@ export const BRAIN_TOOLS: ToolDef[] = [
       name: a.name ?? "",
       prompt: a.prompt ?? "",
       match: a.name ?? a.prompt ?? "",
+    }),
+  },
+  {
+    name: "manage_standing_reminder",
+    description:
+      "Remind the user of something when an EVENT happens, not at a time: when they get home, when a person messages them, when they next mention a subject, or when a routine runs ('next time I'm home remind me to…', 'when Mum messages, tell me to ask about Sunday'). For a clock time use set_reminder instead. 'cancel' only when the user asks to cancel one.",
+    params: {
+      action: str("What to do.", ["add", "list", "cancel"]),
+      remind: str("For 'add': what to remind them of, in their words."),
+      when: str("For 'add': the event to wait for.", ["home", "message", "mention", "routine"]),
+      from: str("For when='message': the person, exactly as the user named them."),
+      about: list(
+        "For when='mention': the keywords or short phrases to listen for, one per item, in the user's language, with the other forms they might say (['pharmacy', 'pharmacies', 'chemist']). Any one of them fires it.",
+        6,
+      ),
+      routine: str("For when='routine': the routine's name."),
+      times: int("For 'add': how many times to remind them; 1 for 'next time'. Omit for 3.", 1, 10),
+      match: str("For 'cancel': words from the reminder or its event."),
+      all: bool("For 'cancel': cancel every standing reminder (only when the user asks)."),
+    },
+    required: ["action"],
+    group: "planner",
+    lower: (a) => ({
+      type: "intent",
+      do: a.action ?? "list",
+      remind: a.remind ?? "",
+      when: a.when ?? null,
+      from: a.from ?? "",
+      about: a.about ?? [],
+      routine: a.routine ?? "",
+      times: a.times ?? null,
+      match: a.match ?? "",
+      all: a.all === true,
     }),
   },
   {

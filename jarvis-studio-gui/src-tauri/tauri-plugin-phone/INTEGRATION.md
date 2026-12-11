@@ -35,6 +35,7 @@ second path.
 | `AutonomyTaskStore`, `AutonomySupervisorService`, `ActiveTaskRegistry`, `NavigationWaitGate` | Room task journal, foreground task lifecycle, navigation verification gate |
 | `AutonomyBootReceiver`, `AutonomyRecoveryWorker` | Suspend uncertain tasks after reboot or upgrade; never replay them |
 | `RoutineAlarms`, `ArrivalWatcher`, `ShareInbox` | Timed routines while closed, "when I get home" routines, Share → JARVIS |
+| `StandingIntents` | Standing reminders waiting for getting home or a message from someone |
 | `TvAdb`, `TvFrame`, `WakeOnLan` | Network ADB to an Android TV, TV screenshots, magic packets |
 | `AppUpdates`, `UpdateManifest` | In-app updates from GitHub releases |
 | `EcosystemHealth` | Health status and sanitized diagnostics export |
@@ -58,8 +59,10 @@ second path.
 - Gestures: `start_gesture_recognition`, `stop_gesture_recognition`,
   `poll_gesture_recognition`, `take_gesture_photo`
 - Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,
-  `home_network`, `poll_share`, `poll_assist`, `assist_close`
+  `home_network`, `poll_share`, `poll_assist`, `assist_close`, `intents_sync`,
+  `poll_intent_fires`, `digest_arm`, `digest_take`
 - WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
+- Telegram: `telegram_config`, `poll_telegram`, `telegram_reply`
 - TV and LAN: `tv_shell`, `tv_capture`, `wol_send`
 - Secrets and identity: `config_secret_set`, `config_secret_get`, `config_secret_delete`,
   `identity_info`, `identity_sign_auth`, `identity_sign_envelope`, `identity_sign_pairing`,

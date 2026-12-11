@@ -2029,7 +2029,7 @@ html.app-mobile .state-msg-title {
   /* It reaches up under the status bar (edge-to-edge), so the HUD never scrolls
      visibly behind the system clock, and it's near-opaque: cards ghosted through
      it. Five actions fit, so the old right-edge fade for overflow is gone too. */
-  
+
   .hud-fixed-btn {
     width: 42px;
     height: 42px;
@@ -2737,6 +2737,15 @@ textarea.sp-input {
 }
 
 /* Buttons */
+/* Someone who asked to use JARVIS (Settings ▸ Devices ▸ Telegram), with Allow. */
+.sp-asked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+
 .sp-btn {
   justify-self: start;
   display: inline-flex;
@@ -3189,12 +3198,19 @@ select:focus-visible,
   outline-offset: 3px;
 }
 
-button { -webkit-tap-highlight-color: transparent; }
+button {
+  -webkit-tap-highlight-color: transparent;
+}
 @media (hover: none) {
-  button, [role="button"] { touch-action: manipulation; }
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -3209,9 +3225,17 @@ button { -webkit-tap-highlight-color: transparent; }
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
 }
-.skill-entry-info { flex: 1; min-width: 0; }
-.skill-entry details { margin: 10px 0; }
-.skill-entry summary { cursor: pointer; font-size: 13px; }
+.skill-entry-info {
+  flex: 1;
+  min-width: 0;
+}
+.skill-entry details {
+  margin: 10px 0;
+}
+.skill-entry summary {
+  cursor: pointer;
+  font-size: 13px;
+}
 .skill-entry pre {
   max-height: 220px;
   overflow: auto;
@@ -3219,7 +3243,6 @@ button { -webkit-tap-highlight-color: transparent; }
   overflow-wrap: anywhere;
   font-size: 12px;
 }
-
 
 /* ── Shared interaction polish ───────────────────────────────────────────────
    One keyboard focus ring everywhere a surface does not draw its own, and a global
@@ -3303,4 +3326,66 @@ button { -webkit-tap-highlight-color: transparent; }
 .key-remove:hover,
 .key-remove:focus-visible {
   background: rgba(255, 84, 104, 0.1);
+}
+
+/* Settings ▸ About you (components/AboutYou.jsx). */
+.ay-text {
+  min-height: 96px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ay-count {
+  align-self: flex-end;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ay-count.is-over {
+  color: var(--warn, #f5a524);
+}
+.ay-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ay-preset {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sp-line-2);
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ay-preset.is-on,
+.ay-preset:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text-pri);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ay-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Settings ▸ Check my setup (components/SetupCheck.jsx). */
+.sc-head {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.sc-item .sp-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-item--ok .sp-label {
+  color: var(--text-sec);
+}
+.sc-item .sp-btn {
+  justify-self: start;
 }

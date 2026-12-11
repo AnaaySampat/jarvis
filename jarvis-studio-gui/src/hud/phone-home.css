@@ -513,3 +513,16 @@
     max-width: 520px;
   }
 }
+/* "Check everything else too": the way from the needs-you rows to Check my setup. */
+.ph-note--check {
+  color: var(--h-t2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ph-note--check:active {
+  transform: scale(0.985);
+}
+.ph-note--check .ph-note-go {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--h-t2);
+}

@@ -12,6 +12,9 @@ import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
+import Blip from "../pet/Blip";
+import { setPetEnabled } from "../pet/pet";
+import { usePetEnabled, usePetIdentity } from "../pet/usePet";
 
 const SWATCHES = [
   "cyan",
@@ -475,6 +478,8 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
           />
         </section>
 
+        {IS_MOBILE && <Companion />}
+
         <section className="cz-sec">
           <h3>Cards</h3>
           <p className="cz-note">
@@ -520,5 +525,30 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
         {IS_MOBILE && <TopBarEditor value={s.topBar} onChange={(topBar) => onPatch({ topBar })} onReplayIntro={onReplayIntro} />}
       </div>
     </Sheet>
+  );
+}
+
+/* Blip, the companion on the home screen's bar (src/pet/). Each install draws its own. */
+function Companion() {
+  const on = usePetEnabled();
+  const pet = usePetIdentity();
+  const traits = [pet.personality, pet.shiny ? "rare prism" : pet.shell];
+  if (pet.accessory !== "none") traits.push(pet.accessory);
+  return (
+    <section className="cz-sec">
+      <h3>Companion</h3>
+      <p className="cz-note">
+        {pet.name} sits on the bar and reacts to what JARVIS is doing: it listens, thinks and
+        works along, and is only pleased when something really worked. Tap it to say hi, hold to
+        pet it. Every phone gets its own, and it never leaves this one.
+      </p>
+      <div className={`cz-panel-row cz-pet-row ${on ? "" : "is-hidden"}`}>
+        <Switch checked={on} label={`Show ${pet.name}`} onChange={setPetEnabled} />
+        <span className="cz-panel-name">
+          {pet.name}: {traits.join(", ")}
+        </span>
+        <Blip identity={pet} size={40} />
+      </div>
+    </section>
   );
 }

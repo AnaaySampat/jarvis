@@ -3,6 +3,17 @@ import { PersistentStore, keywordRank } from "./store";
 import { makeKV } from "./store";
 
 describe("UI-bound conversation history", () => {
+  it("keeps the routine a turn ran, so the digest can skip it by that mark", async () => {
+    const store = new PersistentStore(makeKV());
+    await store.beginChatTurn(
+      { role: "user", content: "Do these now: DND", routine: "bedtime", uiId: "u" },
+      { role: "assistant", content: "", uiId: "r", uiPending: true },
+    );
+    await store.updateChatTurn({ role: "assistant", content: "Done.", uiId: "r" });
+    expect((await store.recentChatTurns())[0]).toMatchObject({ routine: "bedtime" });
+    expect((await store.recentChatTurns())[1]).not.toHaveProperty("routine");
+  });
+
   it("keeps UI IDs/pending placeholders out of inference and patches an archived request in place", async () => {
     const store = new PersistentStore(makeKV());
     await store.appendTurn({ role: "assistant", content: "Earlier answer" });

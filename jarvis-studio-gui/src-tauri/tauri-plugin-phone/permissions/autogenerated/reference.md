@@ -77,8 +77,15 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-whatsapp-config`
 - `allow-poll-whatsapp`
 - `allow-whatsapp-reply`
+- `allow-telegram-config`
+- `allow-poll-telegram`
+- `allow-telegram-reply`
 - `allow-schedule-routines`
 - `allow-poll-routine-tap`
+- `allow-intents-sync`
+- `allow-poll-intent-fires`
+- `allow-digest-arm`
+- `allow-digest-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -487,6 +494,58 @@ Denies the device_action command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-digest-arm`
+
+</td>
+<td>
+
+Enables the digest_arm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-digest-arm`
+
+</td>
+<td>
+
+Denies the digest_arm command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-digest-take`
+
+</td>
+<td>
+
+Enables the digest_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-digest-take`
+
+</td>
+<td>
+
+Denies the digest_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-double-tap`
 
 </td>
@@ -818,6 +877,32 @@ Enables the identity_verify_host_envelope command without any pre-configured sco
 <td>
 
 Denies the identity_verify_host_envelope command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-intents-sync`
+
+</td>
+<td>
+
+Enables the intents_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-intents-sync`
+
+</td>
+<td>
+
+Denies the intents_sync command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1215,6 +1300,32 @@ Denies the poll_gesture_recognition command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-poll-intent-fires`
+
+</td>
+<td>
+
+Enables the poll_intent_fires command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-intent-fires`
+
+</td>
+<td>
+
+Denies the poll_intent_fires command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-poll-routine-tap`
 
 </td>
@@ -1312,6 +1423,32 @@ Enables the poll_stop_overlay command without any pre-configured scope.
 <td>
 
 Denies the poll_stop_overlay command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-poll-telegram`
+
+</td>
+<td>
+
+Enables the poll_telegram command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-telegram`
+
+</td>
+<td>
+
+Denies the poll_telegram command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1988,6 +2125,58 @@ Enables the task_status command without any pre-configured scope.
 <td>
 
 Denies the task_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-telegram-config`
+
+</td>
+<td>
+
+Enables the telegram_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-telegram-config`
+
+</td>
+<td>
+
+Denies the telegram_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-telegram-reply`
+
+</td>
+<td>
+
+Enables the telegram_reply command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-telegram-reply`
+
+</td>
+<td>
+
+Denies the telegram_reply command without any pre-configured scope.
 
 </td>
 </tr>

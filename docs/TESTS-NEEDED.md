@@ -3,6 +3,67 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The OpenClaw-inspired set (added 2026-12-11)
+
+Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build itself**: the new Kotlin
+(`StandingIntents.kt`, `OvernightDigest.kt`, `TelegramBot.kt`, the `PhonePlugin.kt` commands and
+`NativeOperator.complete`) was never compiled, and its JVM tests (`StandingIntentsTest`, `OvernightDigestTest`,
+`TelegramBotTest`) never ran: run `./gradlew :tauri-plugin-phone:testDebugUnitTest` from `src-tauri/gen/android`.
+
+- [ ] **Standing reminder, home.** "Next time I get home, remind me to take the prescription." It's listed on the
+  home's Standing reminders card. Leave home Wi-Fi with JARVIS closed (swiped from Recents, not force-stopped), come
+  back: a "Reminder: take the prescription" notification. Come home again within a day: nothing.
+- [ ] **Standing reminder, message.** "When <a contact> messages, remind me to ask about Sunday." Have them message
+  you with JARVIS closed: the reminder posts within a few seconds. A message from anyone else: nothing.
+- [ ] **Standing reminder, mention and cancel.** "Remind me about the passport whenever I mention travel", then ask
+  "what's the weather for my travel on Friday": the answer brings the passport up. Cancel it from the card: gone.
+- [ ] **Typed reminder arguments on every provider.** The tool's `about` is the first list (array) parameter any
+  tool declares. On Gemini and on one OpenAI-compatible route (Groq), set a mention reminder and check the card shows
+  the keywords as separate entries, and that "remind me just once" is saved as once. Then do it in a language other
+  than English.
+- [ ] **Repeat guard.** Hard to force with a good model; if a turn ever loops on one call, the sixth identical one is
+  refused and the reply says it kept trying the same thing.
+- [ ] **About you.** Settings ▸ About you: write "I'm vegetarian; call me Sam", pick the Brief personality, save. Ask
+  for a dinner idea: vegetarian, addressed as Sam, short. From WhatsApp or the PC the about-you text is not used.
+- [ ] **Check my setup.** Settings ▸ Check my setup with accessibility off: a "fix" row whose button opens the
+  accessibility screen; turn it on, come back: the row is fine without tapping again. Airplane mode: the network row.
+  The home's "Needs you" card shows "Check everything else too".
+- [ ] **Overnight digest.** Chat a few personal facts in the evening ("my sister Priya visits on Sunday"), leave
+  JARVIS in the background and the phone charging overnight. In the morning, before opening JARVIS: `adb logcat -d |
+  grep OvernightDigest` shows "armed for <date>" and "night <date>: done". Open JARVIS: the fact is in Memory ▸
+  Facts, and no daytime digest call follows. A night not charging: "missed", and the in-app digest runs after 06:00.
+- [ ] **Telegram, pairing.** Make a bot with @BotFather, paste its token in Settings ▸ Devices ▸ Telegram, turn it
+  on, save: "Connected as @<bot>". Message the bot from your own account: one reply telling you to allow yourself, and
+  your name under "Asked to use JARVIS"; Allow, save.
+- [ ] **Telegram, commands.** With JARVIS open: "set a timer for 2 minutes" → the timer starts and the bot answers.
+  "Text Mum hi" → refused in one sentence. A group with the bot in it: ignored. With JARVIS in the background for
+  10 minutes, message it: a "Telegram for JARVIS … tap" notification, and tapping answers it. Note how long it took to
+  appear without the wake word on.
+- [ ] **Telegram, bad token.** Paste a wrong token: Settings shows "Token refused", Check my setup a fix row.
+
+## Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)
+
+Build: a release APK from `claude/wonderful-babbage-e1myq7`.
+
+- [ ] **Cold start.** Close JARVIS from Recents (not force-stop), open it: the ring shows at once (no blank frame),
+  then the systems check in the same place with "Core · Online · N ms". Write down N and how long "Secure keys ·
+  Unlocking" stays before everything ticks and the screen fades. Nothing on the home is held back afterwards.
+- [ ] **Stalled start.** Hard to force; if a start ever hangs, check that the buttons appear after ~8 s and "Connection
+  needs attention" after 40 s.
+- [ ] **Blip on home.** It sits on the bar's top-left edge without covering the last suggestion. Say "Hey Jarvis":
+  it leans in (listening), shows dots while thinking, an orbit while working, a mouth while speaking.
+- [ ] **Honest reactions.** "Turn on the flashlight" (succeeds): sparkles for a few seconds. Ask for something that
+  fails (e.g. open an app that isn't installed): a sweat drop, no sparkles. A plain question: a nod only.
+- [ ] **Touch.** Tap: a reaction per personality; five quick taps: dizzy; hold: a heart. Nothing else on the bar
+  (+, the text field, the orb) is triggered by touching Blip.
+- [ ] **Off, offline, asleep.** Customize ▸ Companion off: gone from home, boot and onboarding; on again: back, same
+  look. Airplane mode: it paces with a sweat drop. Left alone 5 minutes (1 at night): it dozes with z's.
+- [ ] **Reduced motion and TalkBack.** With Remove animations on, Blip and the boot screen are still. TalkBack reads
+  "Blip, your JARVIS companion…" and nothing else of it.
+- [ ] **Smoothness.** With the 3D background on, scroll the home and talk: no visible stutter from Blip.
+- [ ] **Customize still works** (now decided in Rust): pick a colour, a style (Iron Man / modern), a saved theme,
+  move and hide cards, reset; and say "make the accent amber", "switch to Iron Man mode", "hide the weather card".
+
 ## Teach by showing (added 2026-12-09)
 
 Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use Clock (privacy choice: Settings/Clock only).

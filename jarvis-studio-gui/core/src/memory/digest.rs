@@ -16,29 +16,36 @@ const MAX_FACTS: usize = 5;
 const MAX_MESSAGES: usize = 120;
 /// How many message hashes are remembered.
 const MAX_SEEN: usize = 3000;
+/// The overnight window, in local hours: a phone left charging runs the digest natively
+/// (OvernightDigest.kt) from 02:00, and gives up on a night at 06:00.
+const NIGHT_START_HOUR: u32 = 2;
+const NIGHT_END_HOUR: u32 = 6;
 
 /// The part of a chat turn the digest reads; the TypeScript side projects to it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Turn {
     pub role: String,
-    /// Truthy for turns JARVIS made itself (a routine run).
+    /// Someone else's words (WhatsApp, Telegram, the PC), or the reply to them.
     #[serde(default)]
     pub external: bool,
+    /// A turn that ran a saved routine: its text is the routine's steps, not the user's.
+    #[serde(default)]
+    pub routine: bool,
     /// The turn's text, already `String`-coerced.
     #[serde(default)]
     pub content: String,
 }
 
-/// The user's own words, without turns JARVIS made itself (a routine run).
+/// The user's own words: not someone else's, and not a routine's steps.
 pub fn user_texts(messages: &[Turn]) -> Vec<String> {
     messages
         .iter()
-        .filter(|m| m.role == "user" && !m.external)
+        .filter(|m| m.role == "user" && !m.external && !m.routine)
         .map(|m| {
             let squashed = js::re(r"\s+", "g").replace_all(&m.content, " ");
             js::utf16_slice(js::trim(&squashed), 0, 500)
         })
-        .filter(|t| !t.is_empty() && !t.starts_with("Run my routine") && !t.starts_with('['))
+        .filter(|t| !t.is_empty() && !t.starts_with('['))
         .collect()
 }
 
@@ -125,11 +132,56 @@ pub fn next_seen(seen: &[String], fresh_hashes: &[String]) -> Vec<String> {
     all.split_off(drop)
 }
 
-/// Is tonight's digest due? It runs once a night: from 03:00 local time, if it is
-/// switched on and hasn't run today. `today` is the LOCAL date (`YYYY-MM-DD`) and
-/// `hour` the local hour, both from the caller — no time zones in here.
-pub fn digest_due(enabled: bool, hour: u32, last: Option<&str>, today: &str) -> bool {
-    enabled && hour >= RUN_AFTER_HOUR && last != Some(today)
+/// Is tonight's digest due in the app? It runs once a night: from 03:00 local time, if
+/// it is switched on and hasn't run today. `today` is the LOCAL date (`YYYY-MM-DD`) and
+/// `hour` the local hour, both from the caller — no time zones in here. `pending` is the
+/// night an overnight job is armed for: while that window is still open the app leaves
+/// the night to it rather than spend a second model call.
+pub fn digest_due(
+    enabled: bool,
+    hour: u32,
+    last: Option<&str>,
+    today: &str,
+    pending: Option<&str>,
+) -> bool {
+    enabled
+        && hour >= RUN_AFTER_HOUR
+        && last != Some(today)
+        && !(pending == Some(today) && hour < NIGHT_END_HOUR)
+}
+
+/// The night an overnight digest is armed for, with its window in local hours.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NightPlan {
+    pub night: String,
+    pub start_hour: u32,
+    pub end_hour: u32,
+}
+
+/// Which night to arm the native overnight digest for, when JARVIS steps back: tonight's
+/// window if it hasn't closed and today's digest hasn't run, otherwise tomorrow's. None
+/// when the digest is switched off. Dates are LOCAL (`YYYY-MM-DD`), from the caller.
+pub fn overnight_plan(
+    enabled: bool,
+    hour: u32,
+    last: Option<&str>,
+    today: &str,
+    tomorrow: &str,
+) -> Option<NightPlan> {
+    if !enabled {
+        return None;
+    }
+    let night = if hour < NIGHT_END_HOUR && last != Some(today) {
+        today
+    } else {
+        tomorrow
+    };
+    Some(NightPlan {
+        night: night.to_string(),
+        start_hour: NIGHT_START_HOUR,
+        end_hour: NIGHT_END_HOUR,
+    })
 }
 
 #[cfg(test)]
@@ -140,18 +192,23 @@ mod tests {
         Turn {
             role: role.into(),
             external,
+            routine: false,
             content: content.into(),
         }
     }
 
     #[test]
     fn user_texts_keeps_only_the_users_own_words() {
+        let routine = Turn {
+            routine: true,
+            ..turn("user", "turn on do not disturb", false)
+        };
         let turns = [
             turn("user", "  hello \n  there ", false),
             turn("assistant", "hi", false),
-            turn("user", "Run my routine morning", false),
+            routine,
             turn("user", "[system note]", false),
-            turn("user", "from a routine", true),
+            turn("user", "from Mum on WhatsApp", true),
             turn("user", "   ", false),
             turn("user", &"x".repeat(600), false),
         ];
@@ -217,10 +274,41 @@ mod tests {
 
     #[test]
     fn digest_is_due_once_a_night_after_three() {
-        assert!(digest_due(true, 3, None, "2026-12-01"));
-        assert!(!digest_due(true, 2, None, "2026-12-01"));
-        assert!(!digest_due(false, 9, None, "2026-12-01"));
-        assert!(!digest_due(true, 9, Some("2026-12-01"), "2026-12-01"));
-        assert!(digest_due(true, 9, Some("2026-11-30"), "2026-12-01"));
+        assert!(digest_due(true, 3, None, "2026-12-01", None));
+        assert!(!digest_due(true, 2, None, "2026-12-01", None));
+        assert!(!digest_due(false, 9, None, "2026-12-01", None));
+        assert!(!digest_due(true, 9, Some("2026-12-01"), "2026-12-01", None));
+        assert!(digest_due(true, 9, Some("2026-11-30"), "2026-12-01", None));
+        // An overnight job armed for tonight has the night until 06:00, then the app
+        // takes over (the job didn't run: the phone wasn't charging).
+        assert!(!digest_due(true, 4, None, "2026-12-01", Some("2026-12-01")));
+        assert!(digest_due(true, 6, None, "2026-12-01", Some("2026-12-01")));
+        assert!(digest_due(true, 4, None, "2026-12-01", Some("2026-11-30")));
+    }
+
+    #[test]
+    fn overnight_digest_arms_tonight_until_the_window_closes() {
+        let plan = |hour, last| overnight_plan(true, hour, last, "2026-12-01", "2026-12-02");
+        let night = |hour, last| plan(hour, last).map(|p| p.night);
+        // The evening before: tomorrow's 02:00–06:00.
+        assert_eq!(night(22, Some("2026-11-30")), Some("2026-12-02".into()));
+        // Past midnight, nothing digested yet today: tonight's window, still open.
+        assert_eq!(night(1, Some("2026-11-30")), Some("2026-12-01".into()));
+        assert_eq!(night(5, None), Some("2026-12-01".into()));
+        // Today's digest already ran, or the window closed: the next night.
+        assert_eq!(night(1, Some("2026-12-01")), Some("2026-12-02".into()));
+        assert_eq!(night(6, None), Some("2026-12-02".into()));
+        assert_eq!(
+            plan(23, None),
+            Some(NightPlan {
+                night: "2026-12-02".into(),
+                start_hour: 2,
+                end_hour: 6
+            })
+        );
+        assert_eq!(
+            overnight_plan(false, 23, None, "2026-12-01", "2026-12-02"),
+            None
+        );
     }
 }

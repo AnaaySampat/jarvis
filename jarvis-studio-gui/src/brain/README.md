@@ -37,13 +37,18 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | --- | --- |
 | `modelPolicy.ts` | `policy.rs` |
 | `tools/validation.ts`, `tools/operations.ts` (side-effect rules), `results.ts`, `toolActivity.ts`, `toolMetrics.ts`, `turnTiming.ts`, `orchestration.ts` | `tools/` |
-| `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts`, `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
-| `schedule/routines.ts`, `schedule/store.ts` | `schedule/` |
+| `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts` (and the overnight night: `memory/overnight.ts`), `memory/profile.ts` (About you, personality), `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
+| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders) | `schedule/` |
+| `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
+| `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
 | `artifacts.ts` (writer prompt, reply clean-up, receipts, file names, the viewer's error bar), `attachments.ts` (`fileKind`, `fileNote`), `remote/tv.ts` (`shellQuote`, saved addresses, MACs, picking an installed package) | `content/` |
 | `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig` and which calls get the thought-signature bypass (`unsignedSteps`), `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
+| `resolveConfig.ts` `resolveBrainConfig` (which provider and model a stored config starts from; it is told which credentials exist, never the keys) | `routing/tier.rs` |
+| `mobile/screenConfig.ts` (the home screen's look: `cleanLook`, `matchTheme`, a patch's merge with presets, `moveInColumn`, what a `customize_screen` call changes) | `hud.rs` |
+| `../pet/pet.ts` (Blip, the home screen's companion: its look per install, mood, idle acts, reactions; not the brain, but the same kind of decision) | `pet.rs` |
 
 The route ladder runs every turn, so its facades cache: `ladder` keeps the core's order
 per ranking (a counter bumped on every save) and per question (tier, tools, which
@@ -52,6 +57,10 @@ A turn's quota reads, remaps, dead pooled models and the chain's de-duplication 
 `routes.ts`; `compute`'s best-first sort stays TS (its tie-break is `localeCompare`), as
 do `parseEstimates`' `JSON.parse` and its `String()`/`Number()` coercions, and
 `fastFirst`'s which-routes-were-slow (it skips the core when none was).
+From the `hud` and `tier` ports: `screenConfig.ts` keeps the storage, `reset`, the top bar
+(`topBarConfig.ts`) and the tables Customize draws (`THEMES`, `SCREEN_PRESETS`,
+`DEFAULT_LOOK`, `panelShown`; its tests check `hud.rs` agrees); `resolveConfig.ts` keeps
+`splitKeys` and the Vertex project read, so no secret crosses the bridge.
 Deliberately staying TS: `memory/vectorStore.ts` (embeddings would cross the bridge as
 megabytes of JSON), `canonical`/`operationKey` (persisted hashes depend on JS number and
 ICU ordering), the provider request bodies and reply parsing (a body is the whole palette
@@ -97,7 +106,9 @@ ARCHITECTURE §10 has the rules. On top of them:
 
 ### Open points
 
-- Promote the JS-parity helpers each domain wrote privately (`js_num`, `to_fixed` with JS
+- `js.rs` now has `string_of` (`String(x)`), `number_of` / `string_to_number` (`Number(x)`)
+  and `math_round`; move the private copies onto them. Still to promote: the other JS-parity
+  helpers each domain wrote privately (`js_num`, `to_fixed` with JS
   rounding, `encode_uri_component`, `cmp_utf16`, `truthy`, `String(x)`, in
   `core/src/tools/jsval.rs`, `info/fmt.rs`, `schedule.rs`, `memory/procedural.rs`,
   `language/jsval.rs`, `providers/json.rs`) into `js.rs`, and make `js::re`'s `i` flag fold
@@ -108,7 +119,8 @@ ARCHITECTURE §10 has the rules. On top of them:
   crate is built without its perf engines to keep the `.wasm` small. It runs only when a
   provider's listing changes.
 - Where the Rust answers differently: `mention("@constructor hi")` no longer returns JS's
-  `Object` function as an agent, and a lone surrogate becomes U+FFFD crossing the bridge
+  `Object` function as an agent (nor does `matchTheme("constructor")` return it as a
+  theme), and a lone surrogate becomes U+FFFD crossing the bridge
   (so a title cut mid-pair ends in U+FFFD, not half a character).
 - TS bugs kept for parity: `tools/location.ts` (the Overpass name filter strips `"` but not
   `\`; `stripGeoQuestion` leaves "to Goa" in "how long does it take to get to Goa");
@@ -122,7 +134,7 @@ ARCHITECTURE §10 has the rules. On top of them:
 
 | Files | Concern |
 | --- | --- |
-| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain, one `LocationService` reused 10 minutes while the pin is unchanged), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths` (a direct command, a chain of them step by step, a plain read, a picture), `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, resume) |
+| `requests/` (`index.ts` `createBrain`) | One request: `context` (the brain's stores, one `BrainContext` per brain, one `LocationService` reused 10 minutes while the pin is unchanged), `deps` (dispatcher deps, consultations), `standalone` (one action without a model), `directPaths` (a direct command, a chain of them step by step, a plain read, a picture), `turnContext` + `systemPrompt` (what a model turn is sent), `turn` (one request start to finish), `history`, `entryPoints` (ask, PC, WhatsApp, Telegram, resume) |
 | `turn/` (`loop.ts` `runTurn`) | One model turn's phases: `setup` (workflow, scoped deps), `reconcile` (late native receipts), `state` (one `TurnState` per turn), `model` (one ask), `answerChecks` (a reply with no tool call), `calls` + `execute` (screening and running tool calls), `roundEnd` (one-step settling, the round budget, the last answer), `finish` (completion review, final status) |
 | `directCommands.ts`, `learnedPhrasings.ts`, `agents.ts`, `conversation.ts` | Routing before and around a model turn |
 | `workflow.ts`, `recovery.ts`, `completion.ts`, `orchestration.ts`, `results.ts` | Turn checkpoints, recovery, completion review, budgets ([docs/AGENT_WORKFLOWS.md](../../../docs/AGENT_WORKFLOWS.md)) |
@@ -131,9 +143,10 @@ ARCHITECTURE §10 has the rules. On top of them:
 | `configSecrets.ts`, `modelPolicy.ts`, `modelRemap.ts`, `errorClass.ts` | Keystore credentials, Auto-mode classing, retired models, provider errors |
 | `memory/vectorStore.ts`, `memory/proceduralLearning.ts` | Embedding recall and verified workflows; separate from keyword recall |
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
-| `operator/controller.ts` | Starts and polls the native operator |
+| `operator/controller.ts`, `operator/nativeRoutes.ts` | Starts and polls the native operator; the model routes native code may call (the operator, the overnight digest) |
 | `platform/` | JS side of the Kotlin plugin, speech, wake word, updates |
-| `schedule/routines.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `mobile/` | Routines, WhatsApp commands, health report, HUD look |
+| `schedule/routines.ts`, `schedule/intents.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
+| `memory/overnight.ts`, `memory/profile.ts` | The digest while charging overnight; About you and the personality |
 | `replay/` | Recorded model replies played through the real turn loop |
 
 ## Phone tools versus desktop

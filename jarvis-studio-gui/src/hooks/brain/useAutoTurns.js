@@ -12,6 +12,7 @@ import {
   syncRoutineAlarms,
   tappedRoutine,
 } from "../../brain/schedule/routines";
+import { syncIntentFires, syncStandingIntents } from "../../brain/schedule/intents";
 import { linkUrl, parseLink } from "../../brain/remote/tv";
 import { SHARE_KEY, kv } from "./storage";
 
@@ -32,6 +33,17 @@ export function useAutoTurns({
   // Waits for the Keystore keys and for a network: a cold start from the notification ticks
   // at once, and a keyless or offline turn would fail the routine and still count it as run.
   useEffect(() => syncRoutineAlarms(), []);
+  // Standing reminders the phone posted while JARVIS was closed (getting home, a message)
+  // count against their intents when it comes back; the native list is refreshed once.
+  useEffect(() => {
+    syncStandingIntents();
+    const count = () => {
+      if (document.visibilityState === "visible") void syncIntentFires();
+    };
+    count();
+    document.addEventListener("visibilitychange", count);
+    return () => document.removeEventListener("visibilitychange", count);
+  }, []);
   const routineTapSeqRef = useRef(0);
   useEffect(() => {
     if (!secretsReady) return undefined;
@@ -53,7 +65,9 @@ export function useAutoTurns({
       due ??= dueRoutines()[0];
       if (!due) return;
       markRoutineRan(due.name);
-      void sendMessage(routineTurn(due), `Run ${due.name}`);
+      void sendMessage(routineTurn(due), `Run ${due.name}`, undefined, false, {
+        routine: due.name,
+      });
     };
     void tick();
     const id = setInterval(tick, 30_000);
@@ -88,9 +102,7 @@ export function useAutoTurns({
       } else {
         const url = linkUrl(link);
         void sendMessage(`Play this on the TV: ${url}`, `📺 ${url}`, undefined, false, {
-          type: "tv_control",
-          do: "cast",
-          target: url,
+          action: { type: "tv_control", do: "cast", target: url },
         });
       }
     };

@@ -10,7 +10,7 @@
 //! what a non-JSON value is (`undefined`, a function, `NaN`, `Infinity`...). Whether
 //! `args` was a plain object at all is decided there too (`null` here = not one).
 
-use super::jsval::{is_safe_integer, number_to_string, Native, Val};
+use super::jsval::{is_safe_integer, json_type_of, number_to_string, Native, Val};
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,6 +27,19 @@ pub struct Param {
     pub minimum: Option<f64>,
     #[serde(default)]
     pub maximum: Option<f64>,
+    /// An `array` parameter's element type.
+    #[serde(default)]
+    pub items: Option<Items>,
+    #[serde(default, rename = "maxItems")]
+    pub max_items: Option<usize>,
+}
+
+/// `items` of an `array` parameter (the tools declare lists of strings: `list()` in
+/// `definitions/define.ts`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Items {
+    #[serde(rename = "type")]
+    pub ty: String,
 }
 
 /// The parts of a `ToolDeclaration` validation reads.
@@ -107,6 +120,16 @@ impl Args<'_> {
         }
     }
 
+    /// `a.key === true`.
+    fn flag(&self, key: &str) -> bool {
+        matches!(self.get(key), Some(Val::Json(Value::Bool(true))))
+    }
+
+    /// A non-empty list.
+    fn has_items(&self, key: &str) -> bool {
+        matches!(self.get(key), Some(Val::Json(Value::Array(list))) if !list.is_empty())
+    }
+
     /// Is `String(a.key)` one of `options`?
     fn text_in(&self, key: &str, options: &[&str]) -> bool {
         options.contains(&self.text(key).as_str())
@@ -182,8 +205,18 @@ fn check_declared(declaration: &Declaration, args: &Args, errors: &mut Vec<Strin
             continue;
         };
         if !has_declared_type(schema, value) {
-            errors.push(format!("{key} must be {}.", schema.ty));
+            match &schema.items {
+                Some(items) if schema.ty == "array" => {
+                    errors.push(format!("{key} must be a list of {}s.", items.ty));
+                }
+                _ => errors.push(format!("{key} must be {}.", schema.ty)),
+            }
             continue;
+        }
+        if let (Some(max), Val::Json(Value::Array(list))) = (schema.max_items, value) {
+            if list.len() > max {
+                errors.push(format!("{key} takes at most {max} items."));
+            }
         }
         if required.iter().any(|r| r.as_str() == *key)
             && value.as_str().is_some_and(|s| js::trim(s).is_empty())
@@ -212,8 +245,16 @@ fn check_declared(declaration: &Declaration, args: &Args, errors: &mut Vec<Strin
     }
 }
 
-/// Does `value` have the declared type? Numbers must be finite, integers safe.
+/// Does `value` have the declared type? Numbers must be finite, integers safe; a list's
+/// every element must have its `items` type.
 fn has_declared_type(schema: &Param, value: &Val) -> bool {
+    if schema.ty == "array" {
+        let Val::Json(Value::Array(list)) = value else {
+            return false;
+        };
+        let item = schema.items.as_ref().map_or("string", |i| i.ty.as_str());
+        return list.iter().all(|v| json_type_of(v) == item);
+    }
     if schema.ty == "number" || schema.ty == "integer" {
         return value
             .as_finite()
@@ -257,6 +298,20 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
             if a.is("action", "add") {
                 need(a, &["prompt"], errors);
             }
+        }
+        "manage_standing_reminder" if a.is("action", "add") => {
+            need(a, &["remind", "when"], errors);
+            match a.text_or_empty("when").as_str() {
+                "message" => need(a, &["from"], errors),
+                "routine" => need(a, &["routine"], errors),
+                "mention" if !a.has_items("about") => {
+                    errors.push("about is required for this action.".into());
+                }
+                _ => {}
+            }
+        }
+        "manage_standing_reminder" if a.is("action", "cancel") && !a.flag("all") => {
+            need(a, &["match"], errors);
         }
         "manage_playbook" if !a.is("action", "list") => {
             need(a, &["name"], errors);
@@ -474,6 +529,54 @@ mod tests {
         .unwrap();
         assert!(msg.contains("mode must be one of: a, b."));
         assert!(msg.contains("name must not be empty."));
+    }
+
+    #[test]
+    fn lists_of_strings() {
+        let d = declaration(json!({
+            "properties": {"about": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}
+        }));
+        let call = |args: Value| summary("t", Some(entries(args)), None, Some(&d));
+        assert_eq!(call(json!({"about": ["pharmacy", "chemist"]})), None);
+        assert_eq!(call(json!({"about": []})), None);
+        let msg = call(json!({"about": "pharmacy, chemist"})).unwrap();
+        assert!(msg.contains("about must be a list of strings."));
+        let msg = call(json!({"about": ["pharmacy", 3]})).unwrap();
+        assert!(msg.contains("about must be a list of strings."));
+        let msg = call(json!({"about": ["a", "b", "c"]})).unwrap();
+        assert!(msg.contains("about takes at most 2 items."));
+    }
+
+    #[test]
+    fn a_standing_reminder_names_its_event_and_what_that_event_needs() {
+        let d = loose(json!({
+            "action": {"type": "string"}, "remind": {"type": "string"},
+            "when": {"type": "string"}, "from": {"type": "string"},
+            "about": {"type": "array", "items": {"type": "string"}},
+            "routine": {"type": "string"}, "match": {"type": "string"},
+            "all": {"type": "boolean"}
+        }));
+        let call = |args: Value| {
+            summary(
+                "manage_standing_reminder",
+                Some(entries(args)),
+                None,
+                Some(&d),
+            )
+        };
+        let msg = call(json!({"action": "add", "remind": "x", "from": "Mum"})).unwrap();
+        assert!(msg.contains("when is required for this action."));
+        let msg = call(json!({"action": "add", "remind": "x", "when": "message"})).unwrap();
+        assert!(msg.contains("from is required for this action."));
+        let msg = call(json!({"action": "add", "remind": "x", "when": "mention", "about": []}));
+        assert!(msg.unwrap().contains("about is required for this action."));
+        assert_eq!(
+            call(json!({"action": "add", "remind": "x", "when": "mention", "about": ["car"]})),
+            None
+        );
+        let msg = call(json!({"action": "cancel"})).unwrap();
+        assert!(msg.contains("match is required for this action."));
+        assert_eq!(call(json!({"action": "cancel", "all": true})), None);
     }
 
     fn loose(properties: Value) -> Declaration {

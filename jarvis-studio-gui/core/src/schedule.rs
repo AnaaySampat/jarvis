@@ -1,5 +1,6 @@
-//! The `schedule` domain: saved routines (`routines.rs`) and the on-device agenda
-//! (`agenda.rs`). Ports of `src/brain/schedule/routines.ts` and `store.ts`.
+//! The `schedule` domain: saved routines (`routines.rs`), the on-device agenda
+//! (`agenda.rs`) and standing intents (`intents.rs`, event-conditioned reminders). Ports
+//! of `src/brain/schedule/routines.ts` and `store.ts`; `intents.rs` was written here.
 //!
 //! Everything here is a decision over facts passed in. Storage, timers, the native
 //! alarm scheduler and the system clock stay in TypeScript, and so does anything that
@@ -8,7 +9,8 @@
 //! epochs, so daylight-saving behaviour is exactly what `Date` gives.
 
 mod agenda;
-mod routines;
+mod intents;
+pub(crate) mod routines;
 
 use crate::bridge::{unknown, CoreError};
 use crate::js;
@@ -20,6 +22,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         return answer;
     }
     if let Some(answer) = agenda::dispatch(name, &args) {
+        return answer;
+    }
+    if let Some(answer) = intents::dispatch(name, &args) {
         return answer;
     }
     unknown(name)

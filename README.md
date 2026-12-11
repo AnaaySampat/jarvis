@@ -29,6 +29,8 @@ The everyday stuff (flashlight, volume, brightness, timers, opening an app) skip
 
 The phone home talks in sentences instead of widgets: a greeting, the weather, a few things to try, and your answer right there in big type. One bar at the bottom does typing and talking, and the orb in it is the talk button, right under your thumb. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs fixing (say, app control is off), a banner tells you. All of it sits on a 3D background.
 
+Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. Tap it, or hold to pet it. Don't want it? **☰ ▸ Appearance ▸ Companion**.
+
 ### Watch it work in chat
 
 Replies come as cards with a thinking indicator while JARVIS works. Code blocks get **Copy** (HTML also gets **Preview**), tables and inline code render properly, math is drawn as real notation and spoken as words, and a button takes you back to the latest message. Tool calls show up live inside each reply. Tap a row to peek at its safe inputs, outcome and timing. Longer phone/PC tasks stack their progress underneath, with links to Tasks and STOP. Activity sticks around with your saved chats, and if something gets interrupted, it comes back marked as unconfirmed so you can check on it.
@@ -72,11 +74,17 @@ Share a **YouTube or Netflix link** to JARVIS from Android's Share menu and it p
 
 ### Memory and routines that follow you around
 
-**Tell one device and both know.** Saved facts and routines sync between your phone and paired PC when they're connected. Forget something on one and it's gone from the other. There's an optional daily memory digest that skims your own messages while JARVIS is open and keeps up to five new facts. Review or delete them in Memory, or turn the digest off.
+**Tell one device and both know.** Saved facts and routines sync between your phone and paired PC when they're connected. Forget something on one and it's gone from the other. There's an optional nightly memory digest that skims your own messages and keeps up to five new facts. On the phone it runs overnight while charging, so it doesn't need JARVIS open. Review or delete them in Memory, or turn the digest off.
+
+**Tell it about yourself.** Under **Settings → About you**, write what JARVIS should always know about you, and pick or write its personality: Classic, Friendly, Brief or Coach.
 
 Got stuff you ask for all the time? Make it a named routine like **"movie night"** or **"bedtime"**. Run it by voice or from the home screen's **+** menu, and edit the steps and schedules right in the app. Timed routines can ping you even when JARVIS is closed, and you just tap the notification to run them. A synced timed routine keeps running on the device where it started.
 
 **"When I get home, turn on the TV and play lofi."** Arrival routines spot your home Wi-Fi and send you a tap-to-run notification. No location permission needed.
+
+**"Next time I get home, remind me to take the prescription."** Standing reminders wait for something to happen instead of a time: getting home, a message from someone ("when Mum messages, remind me to ask about Sunday"), a routine running, or you bringing a topic up. They fire at most a few times, then retire.
+
+**Something not working?** **Settings → Check my setup** checks keys, permissions, battery limits, your PC and your channels in one go, and every problem comes with a button that fixes it.
 
 ### Cyan Iron Man HUD, or a clean Modern look
 
@@ -128,6 +136,8 @@ Your keys are encrypted on the phone with Android Keystore and only go to their 
 - **TV setup** needs network/USB debugging turned on and an address JARVIS can reach. Remote Start is what lets supported TVs wake up. If you've got separate router networks, you might need Access Point mode or a Tailscale address.
 - **"Send this to the TV"** hands off supported YouTube or Netflix playback from your phone, and it needs notification access. YouTube uses the detected playback position, and Netflix uses its saved resume point. The phone-to-TV handoff still needs an end-to-end device test.
 - **Phone-side WhatsApp commands** are experimental and still need an end-to-end device test. Listed contacts can send "Jarvis, …" requests, answered through WhatsApp's notification reply action, even when the PC is offline. Set it up in **Settings → Devices**. "Message yourself" doesn't create the notifications this relies on, so if you want to use your own number, JARVIS needs a separate number. Android's background limits may mean you have to tap a notification to keep things going.
+- **Telegram** is experimental and hasn't been tested on a device yet. Make your own bot with @BotFather, paste its token in **Settings → Devices → Telegram**, then message the bot from your account and allow yourself there. It can do what WhatsApp commands can, never more. Like WhatsApp, it answers while Android lets JARVIS run; otherwise a tap-to-run notification appears.
+- **Standing reminders, Check my setup, About you and the overnight digest** are new and haven't been run on a device yet.
 - **Android permissions** can limit direct controls. Wi-Fi, Bluetooth, mobile data and airplane mode fall back to the step-by-step operator when direct switching is blocked. On Android 15+, JARVIS can only directly end the Do Not Disturb rule it started itself. For sideloaded notification access, you may need to go to **App info → ⋮ → Allow restricted settings** first.
 - **Research** reads public page text, so JavaScript-only, login-protected or challenged pages might need another source. Places lookup can fail when public map services time out.
 - **Test coverage** differs per feature. What's been checked on a real device and what's only unit-tested is in the status doc below.

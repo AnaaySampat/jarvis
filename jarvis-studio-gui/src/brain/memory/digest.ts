@@ -45,32 +45,40 @@ export function setDigestEnabled(on: boolean): void {
   writeJson(kv, ENABLED_KEY, on);
 }
 
-function localDate(d: Date): string {
+export function localDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Due once a night, from 03:00 local time, when switched on. The decision is in
- *  core/src/memory/digest.rs; the LOCAL date and hour come from here (no time zones
- *  in the core). */
-export function digestDue(now: Date = new Date()): boolean {
+/** The date tonight's digest last ran (local `YYYY-MM-DD`), if ever. */
+export function lastDigest(): string | null {
   const st = readJson<DigestState>(kv, STATE_KEY, {});
+  return typeof st.last === "string" ? st.last : null;
+}
+
+/** Due once a night, from 03:00 local time, when switched on — unless an overnight job
+ *  (memory/overnight.ts) is armed for tonight and its window is still open. The
+ *  decision is in core/src/memory/digest.rs; the LOCAL date and hour come from here
+ *  (no time zones in the core). */
+export function digestDue(now: Date = new Date(), pending: string | null = null): boolean {
   return coreCall(
     "memory.digest_due",
     digestEnabled(),
     now.getHours(),
-    typeof st.last === "string" ? st.last : null,
+    lastDigest(),
     localDate(now),
+    pending,
   );
 }
 
-/** The user's own words, without turns JARVIS made itself (a routine run). */
+/** The user's own words: not someone else's, and not a routine's steps. */
 export function userTexts(messages: ChatMessage[]): string[] {
   return coreCall(
     "memory.user_texts",
     messages.map((m) => ({
       role: m.role,
       external: !!m.external,
+      routine: !!m.routine,
       content: String(m.content ?? ""),
     })),
   );
@@ -92,14 +100,17 @@ export interface DigestResult {
   error?: string;
 }
 
-/** One digest. `complete(system, user)` is the model call ("" = it failed, and the
- *  night is tried again later). A night with nothing new costs no call. */
-export async function runDigest(
-  memory: MemoryStore,
-  complete: (system: string, user: string) => Promise<string>,
-  now: Date = new Date(),
-  saJson?: string,
-): Promise<DigestResult> {
+/** One digest's model call, ready to send: `read` messages (0 = nothing new, and no
+ *  call is needed) and the hashes that mark them read once its reply is applied. */
+export interface PreparedDigest {
+  system: string;
+  user: string;
+  read: number;
+  hashes: string[];
+}
+
+/** Build tonight's model call from the messages not read yet. No call, no writes. */
+export async function prepareDigest(memory: MemoryStore): Promise<PreparedDigest> {
   const st = readJson<DigestState>(kv, STATE_KEY, {});
   const seen = (st.seen ?? []).filter((h): h is string => typeof h === "string");
   const archived = await memory.listRecents();
@@ -109,26 +120,50 @@ export async function runDigest(
   // Distinct messages whose hash isn't remembered yet (the newest 120), with their
   // hashes: core/src/memory/digest.rs.
   const fresh = coreCall<Array<{ text: string; hash: string }>>("memory.fresh_texts", texts, seen);
-  const added: string[] = [];
-  if (fresh.length) {
-    const known = await memory.listFacts();
-    // 2026-10-20: "remember that my favourite colour is teal", forgotten the same day,
-    // came back that night as "My favourite colour is teal." — the read messages still
-    // held it and nothing told the model it had been deleted.
-    const forgotten = Object.entries(factTombstones())
-      .sort((a, b) => b[1] - a[1])
-      .map(([key]) => key);
-    const gone = forgotten.slice(0, 100).map((k) => `- ${k}`);
-    const reply = await complete(
-      DIGEST_SYSTEM,
+  if (!fresh.length) return { system: DIGEST_SYSTEM, user: "", read: 0, hashes: [] };
+  const known = await memory.listFacts();
+  // 2026-10-20: "remember that my favourite colour is teal", forgotten the same day,
+  // came back that night as "My favourite colour is teal." — the read messages still
+  // held it and nothing told the model it had been deleted.
+  const gone = forgottenKeys()
+    .slice(0, 100)
+    .map((k) => `- ${k}`);
+  return {
+    system: DIGEST_SYSTEM,
+    user:
       `ALREADY REMEMBERED:\n${known.map((f) => `- ${f.text}`).join("\n") || "(nothing yet)"}\n\n` +
-        (gone.length
-          ? `FORGOTTEN (the user deleted these; never add them back):\n${gone.join("\n")}\n\n`
-          : "") +
-        `THE USER'S MESSAGES:\n${fresh.map((t) => `- ${t.text}`).join("\n")}`,
-    );
-    if (!reply) return { read: fresh.length, added, error: "no model answered" };
-    const blocked = new Set(cores([...known.map((f) => f.text), ...forgotten]));
+      (gone.length
+        ? `FORGOTTEN (the user deleted these; never add them back):\n${gone.join("\n")}\n\n`
+        : "") +
+      `THE USER'S MESSAGES:\n${fresh.map((t) => `- ${t.text}`).join("\n")}`,
+    read: fresh.length,
+    hashes: fresh.map((f) => f.hash),
+  };
+}
+
+/** Forgotten facts' keys, newest first. */
+function forgottenKeys(): string[] {
+  return Object.entries(factTombstones())
+    .sort((a, b) => b[1] - a[1])
+    .map(([key]) => key);
+}
+
+/** Keep the new facts in a digest reply and mark its messages read, for the night of
+ *  `date` (local `YYYY-MM-DD`). What's remembered or forgotten is read NOW, not when
+ *  the call was prepared: an overnight reply arrives hours later. */
+export async function applyDigest(
+  memory: MemoryStore,
+  reply: string,
+  prepared: Pick<PreparedDigest, "read" | "hashes">,
+  date: string,
+  saJson?: string,
+): Promise<DigestResult> {
+  const st = readJson<DigestState>(kv, STATE_KEY, {});
+  const seen = (st.seen ?? []).filter((h): h is string => typeof h === "string");
+  const added: string[] = [];
+  if (prepared.read && reply) {
+    const known = await memory.listFacts();
+    const blocked = new Set(cores([...known.map((f) => f.text), ...forgottenKeys()]));
     for (const fact of parseFacts(reply)) {
       const [key] = cores([fact]);
       if (blocked.has(key)) continue;
@@ -138,15 +173,27 @@ export async function runDigest(
       }
     }
   }
-  const date = localDate(now);
   writeJson(kv, STATE_KEY, {
     last: date,
-    seen: coreCall<string[]>(
-      "memory.next_seen",
-      seen,
-      fresh.map((f) => f.hash),
-    ),
+    seen: coreCall<string[]>("memory.next_seen", seen, prepared.hashes),
     learned: [...(st.learned ?? []), ...added.map((text) => ({ date, text }))].slice(-50),
   } satisfies DigestState);
-  return { read: fresh.length, added };
+  return { read: prepared.read, added };
+}
+
+/** One digest in the app. `complete(system, user)` is the model call ("" = it failed,
+ *  and the night is tried again later). A night with nothing new costs no call. */
+export async function runDigest(
+  memory: MemoryStore,
+  complete: (system: string, user: string) => Promise<string>,
+  now: Date = new Date(),
+  saJson?: string,
+): Promise<DigestResult> {
+  const prepared = await prepareDigest(memory);
+  let reply = "";
+  if (prepared.read) {
+    reply = await complete(prepared.system, prepared.user);
+    if (!reply) return { read: prepared.read, added: [], error: "no model answered" };
+  }
+  return applyDigest(memory, reply, prepared, localDate(now), saJson);
 }

@@ -443,6 +443,35 @@ pub struct ArrivalSyncRequest {
     pub names_json: String,
 }
 
+/// The armed "when I get home" / "when <person> messages" standing intents, as JSON
+/// (`schedule.intent_watch`), for StandingIntents.kt.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IntentsSyncRequest {
+    #[serde(rename = "watchJson")]
+    pub watch_json: String,
+}
+
+/// Standing-intent fires StandingIntents.kt logged after `since` (polled, §5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IntentFiresRequest {
+    pub since: i32,
+}
+
+/// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
+/// (epoch ms) while charging and online. An empty `user` cancels. `routes_json` carries
+/// keys and stays in native memory only.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestArmRequest {
+    pub token: String,
+    pub night: String,
+    pub start: i64,
+    pub end: i64,
+    pub system: String,
+    pub user: String,
+    #[serde(rename = "routesJson")]
+    pub routes_json: String,
+}
+
 /// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssistCloseRequest {
@@ -499,6 +528,27 @@ pub struct WhatsAppPollRequest {
 /// The answer to WhatsApp command `seq`, sent through WhatsApp's notification.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WhatsAppReplyRequest {
+    pub seq: i32,
+    pub text: String,
+}
+
+/// Telegram on the phone (TelegramBot.kt): on/off and the Telegram user ids that may
+/// command JARVIS. The bot token is not here: TelegramBot reads it from Keystore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramConfigRequest {
+    pub enabled: bool,
+    pub allowed: String,
+}
+
+/// Telegram commands queued after `since` (TelegramBot.kt, polled, §5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramPollRequest {
+    pub since: i32,
+}
+
+/// The answer to Telegram command `seq`, sent to its chat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramReplyRequest {
     pub seq: i32,
     pub text: String,
 }

@@ -344,6 +344,75 @@ export function scheduleRoutineAlarms(list: RoutineAlarm[]): Promise<RoutineSche
   return phoneJson<RoutineSchedule>("schedule_routines", { routinesJson: JSON.stringify(list) });
 }
 
+/** What the phone can do for standing intents that wait for home or a message:
+ *  `homes` home Wi-Fi networks known, `access` notification access on. */
+export interface IntentWatchState {
+  ok: boolean;
+  homes: number;
+  access: boolean;
+}
+
+/** Hand StandingIntents.kt the armed home/message intents (`schedule.intent_watch`).
+ *  Null off-device. */
+export function intentsSync(watch: unknown[]): Promise<IntentWatchState | null> {
+  return phoneJson<IntentWatchState>("intents_sync", { watchJson: JSON.stringify(watch) });
+}
+
+/** Standing-intent reminders StandingIntents.kt posted after `since` (polled, §5).
+ *  `seq` survives restarts. Null off-device. */
+export function pollIntentFires(
+  since: number,
+): Promise<{ seq: number; fires: { seq: number; id: string; at: number }[] } | null> {
+  return phoneJson("poll_intent_fires", { since });
+}
+
+// ── The overnight memory digest (OvernightDigest.kt) ──
+
+/** One digest model call for native code to make in a night window, charging and
+ *  online. `start`/`end` are epoch ms; `routesJson` carries keys and stays in native
+ *  memory only. An empty `user` cancels the armed job. */
+export interface DigestArm {
+  token: string;
+  night: string;
+  start: number;
+  end: number;
+  system: string;
+  user: string;
+  routesJson: string;
+}
+
+/** What a finished overnight digest left behind. */
+export interface DigestOutcome {
+  token: string;
+  night: string;
+  /** done (reply holds the model's answer), failed, missed (the window closed before
+   *  the phone was charging and online), lost (the app was restarted since arming). */
+  state: "done" | "failed" | "missed" | "lost";
+  reply: string;
+  error: string;
+  at: number;
+  benches: Array<{
+    provider: string;
+    model: string;
+    keyIndex: number;
+    status: number;
+    detail: string;
+    retryAfterMs: number | null;
+  }>;
+}
+
+/** Arm (or, with no `user`, cancel) the overnight digest. Null off-device. */
+export function digestArm(arm: DigestArm): Promise<{ ok: boolean; summary: string } | null> {
+  return phoneJson("digest_arm", { ...arm });
+}
+
+/** The token of the job armed in native memory ("" = none: never armed, or the app
+ *  was restarted since), and a finished night's outcome, handed over once. Polled
+ *  (§5). Null off-device. */
+export function digestTake(): Promise<{ armed: string; outcome: DigestOutcome | null } | null> {
+  return phoneJson("digest_take", {});
+}
+
 /** The last routine notification tapped; `seq` bumps once per tap (polled, §5). */
 export function pollRoutineTap(): Promise<{ seq: number; name: string; date: string } | null> {
   return phoneJson("poll_routine_tap", {});
@@ -423,6 +492,60 @@ export function pollWhatsapp(since: number): Promise<WhatsAppPoll | null> {
 /** Answer command `seq` in its chat. ok only once WhatsApp took the reply. */
 export async function whatsappReply(seq: number, text: string): Promise<ToolResult> {
   return toResult(await phoneJson<NativeReply>("whatsapp_reply", { seq, text }));
+}
+
+// ── Telegram on the phone (TelegramBot.kt) ──
+
+/** How the Telegram listener is doing: "" (off, or no answer yet), ok, unauthorized
+ *  (the token was refused), conflict (another program reads this bot), offline, or
+ *  no_token. */
+export type TelegramState = "" | "ok" | "unauthorized" | "conflict" | "offline" | "no_token";
+
+/** A message to JARVIS's bot from an allowed Telegram account. */
+export interface TelegramCommand {
+  seq: number;
+  sender: string;
+  userId: number;
+  text: string;
+  /** When it was sent (ms). */
+  at: number;
+}
+
+/** Someone not on the allow list who wrote to the bot (newest first). */
+export interface TelegramStranger {
+  id: number;
+  name: string;
+  at: number;
+}
+
+export interface TelegramPoll {
+  /** When the native process started; `seq` restarts with it. */
+  boot: number;
+  seq: number;
+  state: TelegramState;
+  /** The bot's @username, once Telegram said it. */
+  bot: string;
+  commands: TelegramCommand[];
+  strangers: TelegramStranger[];
+}
+
+/** Turn the Telegram bot on or off, with the user ids who may command JARVIS. The
+ *  token is read natively from Keystore, where it was saved (config_secret_set). */
+export function telegramConfig(
+  enabled: boolean,
+  allowed: string,
+): Promise<{ ok?: boolean; state?: TelegramState; bot?: string } | null> {
+  return phoneJson("telegram_config", { enabled, allowed });
+}
+
+/** Commands queued after `since`, and who asked to be let in. Null off-device. */
+export function pollTelegram(since: number): Promise<TelegramPoll | null> {
+  return phoneJson("poll_telegram", { since });
+}
+
+/** Answer command `seq` in its chat. ok only once Telegram took the reply. */
+export async function telegramReply(seq: number, text: string): Promise<ToolResult> {
+  return toResult(await phoneJson<NativeReply>("telegram_reply", { seq, text }));
 }
 
 /** Open Android's notification-access screen for JARVIS (no-op when it's on). */

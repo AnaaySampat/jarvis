@@ -40,8 +40,10 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
       );
     }
   }, [pushWarning]);
+  /** `external`: someone else's words (WhatsApp, Telegram, the PC). `routine`: the name
+   *  of the routine this turn runs, so its steps are never read as the user's words. */
   const begin = useCallback(
-    async (text, display, photo, external) => {
+    async (text, display, photo, external, routine) => {
       const userId = resultId(),
         replyId = resultId();
       let message = {
@@ -66,6 +68,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
         const mark = external ? { external: true } : {};
         const user = {
           ...mark,
+          ...(routine ? { routine } : {}),
           role: "user",
           content: photo ? `${text} [photo attached]` : text,
           display,

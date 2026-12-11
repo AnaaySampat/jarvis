@@ -68,7 +68,9 @@ it("opens the shared activity workspace from Settings and the Voice link", async
   await act(async () => entry.props.onClick());
   expect(open).toHaveBeenCalledOnce();
   expect(view.root.findAllByProps({ "aria-label": "Gesture controls" })).toHaveLength(0);
-  const link = view.root.findAllByType("button").find((node) => node.findAll((item) => item.children.includes("Open activities")).length);
+  const link = view.root
+    .findAllByType("button")
+    .find((node) => node.findAll((item) => item.children.includes("Open activities")).length);
   await act(async () => link.props.onClick());
   expect(open).toHaveBeenCalledTimes(2);
   await act(async () => view.unmount());
@@ -85,7 +87,7 @@ it("finds the Activities entry using camera, practice and motion", async () => {
   await act(async () => view.unmount());
 });
 
-it("shows five everyday pages on the phone and folds the rest under Advanced", async () => {
+it("shows seven everyday pages on the phone and folds the rest under Advanced", async () => {
   const view = await render("voice");
   expect(navButtons(view).map(titleOf)).toEqual([
     "Voice",
@@ -93,6 +95,8 @@ it("shows five everyday pages on the phone and folds the rest under Advanced", a
     "Intelligence",
     "Devices",
     "Interface",
+    "About you",
+    "Check my setup",
     "Advanced",
   ]);
   const search = view.root.findByProps({ "aria-label": "Search settings" });

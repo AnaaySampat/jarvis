@@ -212,3 +212,52 @@ Track live model quality separately from scripted tests. Capture elapsed time, t
 - Google developer configuration, account consent, signing credentials, and additional test hardware are external prerequisites. Their absence leaves the relevant acceptance gate incomplete.
 - Installation acceptance and distribution reviews are tracked separately from code quality. Preserve the currently submitted APK while its review is pending.
 - Publish each milestone’s tested capabilities, known limitations, and acceptance results. Progress is determined by passing these gates rather than a fixed calendar deadline.
+
+## 6. Candidates borrowed from OpenClaw
+
+**All six built 2026-12-11, at the developer's request, and none yet run on a device**
+(STATUS; the checks are in TESTS-NEEDED). Where each landed is noted after it; the design
+is in ARCHITECTURE. They sit outside the foundation milestones above and their gate.
+
+OpenClaw (the open-source personal agent that inspired JARVIS) was read end to end for ideas
+worth taking. Its shape differs at the root: a Gateway process on a computer is the brain,
+and its phone apps are companion *nodes* that need that Gateway; JARVIS runs its whole brain
+on the phone. That is JARVIS's main reach advantage (nothing to host, no computer needed)
+and nothing below changes it. In order of value for the cost:
+
+1. **Standing intents.** "Next time I'm at the pharmacy, remind me about the prescription";
+   "when Mum messages, tell me to ask about Sunday". OpenClaw matches them by rule, with no
+   model call, a cooldown (24 h), a fire limit (3) and an expiry (90 days). The matcher is a
+   pure decision and belongs in the Rust core next to `schedule/`; the triggers JARVIS
+   already sees (arrival at a place, a WhatsApp notification, a routine) feed it.
+   *Built:* core `schedule::intents`, `manage_standing_reminder`, `StandingIntents.kt`.
+   Places are home only (the Wi-Fi `ArrivalWatcher` knows); messages are any app's.
+2. **A one-tap setup check ("doctor").** OpenClaw's `doctor` finds and fixes broken
+   configuration. JARVIS has the pieces (the home's "Needs you" rows, Ecosystem Health,
+   key checks); one "Check my setup" that walks them and offers each fix would cut the
+   support questions a larger audience brings. *Built:* Settings ▸ Check my setup, core
+   `setup`.
+3. **A graded repeat-call guard.** OpenClaw notes the third identical tool call to the
+   model and blocks the twentieth. JARVIS has `stuckOnRepeat` and the duplicate-effect
+   guard; a graded ladder with a note to the model first is a small addition, and
+   `turn/state.ts`'s helpers are already on the Rust candidate list. *Built:* core
+   `tools::repeat`; JARVIS notes from the third and refuses from the sixth (its turns are
+   far shorter than OpenClaw's).
+4. **An editable "about me" and personality.** OpenClaw's `USER.md` / `SOUL.md` are plain
+   files the user edits to shape the assistant. A Settings card for both, stored with the
+   keyword memory and quoted into the prompt like imported skills, gives people a sense of
+   ownership at almost no cost. *Built:* Settings ▸ About you, core `memory::profile`.
+5. **Memory consolidation.** OpenClaw "dreams": a scheduled pass folds daily notes into
+   durable memory. JARVIS's `memory/digest.ts` could run while the phone charges overnight.
+   *Built:* `memory/overnight.ts` and `OvernightDigest.kt`.
+6. **More channels.** JARVIS already answers listed WhatsApp contacts from notifications
+   (`WhatsAppInbox.kt`). Telegram (a bot over HTTPS long-polling) is the next most-asked
+   channel, but it needs a native poller: a paused WebView can't hold the connection.
+   *Built:* `TelegramBot.kt` with the user's own bot; WhatsApp itself is unchanged.
+
+**Not worth taking:** the Gateway itself (it would make JARVIS need a computer), a plugin
+runtime that loads third-party code (JARVIS's reviewed, disabled-until-enabled skills are the
+safer model), and OpenClaw's per-channel servers.
+
+**Taken already:** a polished start (the boot screen's honest systems check) and a mascot
+whose mood follows what really happened (Blip; ARCHITECTURE §8).

@@ -32,13 +32,16 @@ pub mod bridge;
 pub mod js;
 
 pub mod content;
+pub mod hud;
 pub mod info;
 pub mod language;
 pub mod memory;
+pub mod pet;
 pub mod policy;
 pub mod providers;
 pub mod routing;
 pub mod schedule;
+pub mod setup;
 pub mod tools;
 
 #[cfg(target_arch = "wasm32")]

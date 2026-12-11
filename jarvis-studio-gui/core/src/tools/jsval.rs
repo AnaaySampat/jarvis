@@ -13,6 +13,16 @@ pub struct Native {
     pub text: String,
 }
 
+/// `typeof x` for a JSON value.
+pub fn json_type_of(v: &Value) -> &'static str {
+    match v {
+        Value::String(_) => "string",
+        Value::Number(_) => "number",
+        Value::Bool(_) => "boolean",
+        _ => "object",
+    }
+}
+
 /// A JavaScript value as the validators see it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
@@ -25,10 +35,7 @@ impl Val {
     pub fn type_of(&self) -> &str {
         match self {
             Val::Native(n) => &n.js_type,
-            Val::Json(Value::String(_)) => "string",
-            Val::Json(Value::Number(_)) => "number",
-            Val::Json(Value::Bool(_)) => "boolean",
-            Val::Json(_) => "object",
+            Val::Json(v) => json_type_of(v),
         }
     }
 

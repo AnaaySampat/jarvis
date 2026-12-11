@@ -178,6 +178,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["clock", schedule.clock],
   ["reminder", schedule.reminder],
   ["routine", schedule.routine],
+  ["intent", schedule.intent],
   // Messages and calls (approval-gated)
   ["message", comms.comm],
   ["call", comms.comm],

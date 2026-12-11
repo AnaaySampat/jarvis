@@ -5,6 +5,7 @@
 
 import { agendaStartMillis, attachCalendarReceipt, runSchedule } from "../../schedule/store";
 import { parseReminderDetail } from "../../schedule/reminderTime";
+import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
 import {
   addRoutine,
   claimRoutine,
@@ -269,5 +270,26 @@ export const routine: Handler = async (spec) => {
       return claimRoutine(String(spec.match ?? spec.name ?? ""));
     default:
       return describeRoutines();
+  }
+};
+
+// ── Standing reminders — wait for an event, not a time (see schedule/intents.ts). The
+// reply is the store's own: whether it was saved, and whether it can fire here. ──
+export const intent: Handler = async (spec) => {
+  switch (String(spec.do ?? "list").toLowerCase()) {
+    case "add":
+      // Typed as the tool declares them (the validator held the call to that).
+      return addIntent({
+        remind: String(spec.remind ?? ""),
+        when: (spec.when ?? undefined) as IntentEvent | undefined,
+        from: String(spec.from ?? ""),
+        about: Array.isArray(spec.about) ? spec.about.map(String) : [],
+        routine: String(spec.routine ?? ""),
+        times: typeof spec.times === "number" ? spec.times : undefined,
+      });
+    case "cancel":
+      return cancelIntent(String(spec.match ?? ""), spec.all === true);
+    default:
+      return describeIntents();
   }
 };

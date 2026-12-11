@@ -1,6 +1,7 @@
 //! The `tools` domain: the tool-call contract. Port of the pure parts of
 //! `src/brain/tools/{validation,operations}.ts`, `results.ts`, `toolActivity.ts`,
-//! `toolMetrics.ts`, `turnTiming.ts` and `orchestration.ts`.
+//! `toolMetrics.ts`, `turnTiming.ts` and `orchestration.ts`, and the repeat guards of
+//! `turn/state.ts` ([`repeat`]).
 //!
 //! What stays in TypeScript (and why) is listed in each facade's header: anything that
 //! needs a clock, randomness, an observer callback, `crypto.subtle`, ICU collation
@@ -14,6 +15,7 @@ pub mod jsval;
 pub mod operations;
 pub mod orchestration;
 pub mod perf;
+pub mod repeat;
 pub mod results;
 pub mod validation;
 
@@ -81,6 +83,18 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "progressing" => run(args, |(seen, ok): (Vec<String>, Vec<String>)| {
             orchestration::progressing(&seen, &ok)
         }),
+        // turn/state.ts: the repeat guards
+        "repeat_check" => run(
+            args,
+            |(streak, call): (repeat::Streak, repeat::CallFacts)| repeat::check(&streak, &call),
+        ),
+        "repeat_stop_reply" => run(args, |(name,): (String,)| repeat::stop_reply(&name)),
+        "stuck_on_repeat" => run(
+            args,
+            |(last, sig, result_sig): (Option<repeat::CallRecord>, String, String)| {
+                repeat::stuck_on_repeat(last.as_ref(), &sig, &result_sig)
+            },
+        ),
         _ => unknown(name),
     }
 }

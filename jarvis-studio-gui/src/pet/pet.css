@@ -1,0 +1,805 @@
+/* pet.css — Blip's colours and motion. The act durations here match Act::duration_ms
+   in core/src/pet.rs; usePet.js clears an act when the core says it's over. */
+
+.blip {
+  --blip-size: 56px;
+  --blip-eye: var(--ac, #00e5ff);
+  --blip-hi: #eef2f7;
+  --blip-lo: #b5c0ce;
+  --blip-trim: #7d8899;
+  --blip-visor: #08111b;
+  position: relative;
+  display: inline-block;
+  width: calc(var(--blip-size) * var(--blip-scale, 1));
+  height: calc(var(--blip-size) * var(--blip-scale, 1));
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+button.blip {
+  cursor: pointer;
+}
+button.blip:focus-visible {
+  outline: 2px solid var(--blip-eye);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.blip-art {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ── shells ── */
+.blip--shell-graphite {
+  --blip-hi: #5d6675;
+  --blip-lo: #2a3039;
+  --blip-trim: #1d222a;
+}
+.blip--shell-titanium {
+  --blip-hi: #d4d9e0;
+  --blip-lo: #8b929d;
+  --blip-trim: #5f6672;
+}
+.blip--shell-copper {
+  --blip-hi: #f0a578;
+  --blip-lo: #a85a33;
+  --blip-trim: #6e3a20;
+}
+.blip--shell-cobalt {
+  --blip-hi: #6e9bf0;
+  --blip-lo: #2b4c9c;
+  --blip-trim: #1c3270;
+}
+.blip--shell-mint {
+  --blip-hi: #a8f0d8;
+  --blip-lo: #4ea98d;
+  --blip-trim: #2e7560;
+}
+.blip--shell-sunset {
+  --blip-hi: #ffb48f;
+  --blip-lo: #d2557a;
+  --blip-trim: #8e2f52;
+}
+.blip--shell-prism {
+  --blip-hi: #b9f3ff;
+  --blip-lo: #d9a2ff;
+  --blip-trim: #7b6fd6;
+}
+
+.blip-shell-hi {
+  stop-color: var(--blip-hi);
+}
+.blip-shell-lo {
+  stop-color: var(--blip-lo);
+}
+.blip-shell {
+  stroke: color-mix(in oklab, var(--blip-trim) 70%, transparent);
+  stroke-width: 1.2;
+}
+.blip-gloss {
+  fill: #fff;
+  opacity: 0.35;
+}
+.blip-fin {
+  fill: var(--blip-trim);
+}
+.blip-visor {
+  fill: var(--blip-visor);
+  stroke: color-mix(in oklab, var(--blip-eye) 40%, transparent);
+  stroke-width: 1;
+}
+.blip-scanbar {
+  fill: var(--blip-eye);
+  opacity: 0;
+}
+.blip-eye {
+  fill: var(--blip-eye);
+}
+.blip-eye--line {
+  fill: none;
+  stroke: var(--blip-eye);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.blip-eye--spiral {
+  stroke-width: 1.4;
+}
+.blip-stalk,
+.blip-dish {
+  fill: none;
+  stroke: var(--blip-trim);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.blip-tip {
+  fill: var(--blip-eye);
+}
+.blip-thrust-core {
+  stop-color: var(--blip-eye);
+  stop-opacity: 0.75;
+}
+.blip-thrust-edge {
+  stop-color: var(--blip-eye);
+  stop-opacity: 0;
+}
+.blip-shadow {
+  fill: #000;
+  opacity: 0.35;
+}
+.blip-mouth rect,
+.blip-yawn {
+  fill: var(--blip-eye);
+}
+
+/* ── accessories ── */
+.blip-acc {
+  fill: var(--blip-trim);
+}
+.blip-acc-line {
+  fill: none;
+  stroke: var(--blip-trim);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.blip-acc--scarf {
+  fill: #e0475b;
+}
+.blip-acc--bowtie {
+  fill: #e0475b;
+}
+.blip-acc--cap {
+  fill: #2f6fe0;
+}
+.blip-acc--monocle .blip-acc-line {
+  stroke: #d8b35a;
+  stroke-width: 1.4;
+}
+.blip-acc-red {
+  fill: #d9343f;
+}
+.blip-acc-white {
+  fill: #f6f7fa;
+}
+.blip-acc--party {
+  fill: #ffcf4a;
+}
+.blip-acc-stripe {
+  fill: none;
+  stroke: #e0475b;
+  stroke-width: 2.4;
+}
+.blip-acc-pom {
+  fill: #e0475b;
+}
+.blip-acc--witch {
+  fill: #3a2a55;
+}
+.blip-acc--heart {
+  fill: #ff5c8a;
+}
+
+/* ── effects ── */
+.blip-fx {
+  fill: var(--blip-eye);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.blip-fx text,
+text.blip-fx {
+  font:
+    700 12px/1 "Inter",
+    system-ui,
+    sans-serif;
+}
+.blip-fx--heart {
+  fill: #ff5c8a;
+  animation: blip-float-up 1.6s ease-out both;
+}
+.blip-fx--z text {
+  fill: color-mix(in oklab, var(--blip-eye) 70%, #fff);
+  animation: blip-z 3s ease-in-out infinite;
+}
+.blip-fx--z text:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.blip-fx--z text:nth-child(3) {
+  animation-delay: 1s;
+}
+.blip-fx--sparkles path {
+  fill: #ffe38a;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blip-twinkle 1.2s ease-in-out infinite;
+}
+.blip-fx--sparkles path:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.blip-fx--sparkles path:nth-child(3) {
+  animation-delay: 0.6s;
+}
+.blip-fx--sweat {
+  fill: #8fd3ff;
+  animation: blip-drip 2s ease-in infinite;
+}
+.blip-fx--mark,
+.blip-fx--note {
+  animation: blip-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.blip-fx--waves path {
+  fill: none;
+  stroke: var(--blip-eye);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: blip-wave 1.1s ease-out infinite;
+}
+.blip-fx--waves path:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.blip-fx--dots circle {
+  animation: blip-think 1.4s ease-in-out infinite;
+}
+.blip-fx--dots circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.blip-fx--dots circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.blip-fx--orbit {
+  fill: none;
+  stroke: var(--blip-eye);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 9;
+  opacity: 0.6;
+  animation: blip-spin-orbit 2.4s linear infinite;
+}
+
+/* ── motion: groups rotate and scale about their own centre ── */
+.blip-float,
+.blip-body,
+.blip-eyes,
+.blip-fin,
+.blip-thrust,
+.blip-shadow,
+.blip-antenna,
+.blip-scanbar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.blip-fin--r {
+  transform-origin: 0% 50%;
+}
+.blip-fin--l {
+  transform-origin: 100% 50%;
+}
+
+/* Hovering: always, at a pace that suits the mood. */
+.blip-float {
+  animation: blip-hover 3.2s ease-in-out infinite;
+}
+.blip-shadow {
+  animation: blip-shadow 3.2s ease-in-out infinite;
+}
+.blip-thrust {
+  animation: blip-thrust 1.6s ease-in-out infinite;
+}
+.blip--mood-listening .blip-float {
+  animation-duration: 1.4s;
+}
+.blip--mood-listening .blip-body {
+  transform: rotate(-6deg);
+  transition: transform 0.3s ease;
+}
+.blip--mood-working .blip-float,
+.blip--mood-thinking .blip-float {
+  animation-duration: 1.8s;
+}
+.blip--mood-working .blip-thrust {
+  animation-duration: 0.5s;
+}
+.blip--mood-speaking .blip-mouth rect {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: blip-talk 0.45s ease-in-out infinite alternate;
+}
+.blip--mood-speaking .blip-mouth rect:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.blip--mood-speaking .blip-mouth rect:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.blip--mood-thinking .blip-eyes {
+  transform: translate(2px, -2px);
+  transition: transform 0.3s ease;
+}
+.blip--mood-thinking .blip-tip {
+  animation: blip-tip 0.9s ease-in-out infinite;
+}
+.blip--mood-sleepy .blip-float {
+  animation-duration: 5s;
+  translate: 0 4px;
+}
+.blip--mood-sleepy .blip-thrust {
+  opacity: 0.35;
+}
+.blip--mood-worried .blip-float {
+  animation: blip-pace 2.6s ease-in-out infinite;
+}
+.blip--mood-concerned .blip-body {
+  transform: rotate(4deg) translateY(2px);
+  transition: transform 0.4s ease;
+}
+.blip--mood-proud .blip-float {
+  animation: blip-bounce 0.9s ease-in-out 2;
+}
+.blip--mood-content .blip-body {
+  animation: blip-nod 0.7s ease-in-out 1;
+}
+.blip--mood-booting .blip-float {
+  animation: blip-rise 1.1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.blip--mood-booting .blip-thrust {
+  animation: blip-ignite 1.1s ease-out both;
+}
+.blip-eye--boot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    blip-boot-eye 1.3s steps(1, end) both,
+    blip-open 1.3s ease-out both;
+}
+.blip--shiny .blip-shell {
+  animation: blip-prism 6s linear infinite;
+}
+
+/* ── acts ── */
+.blip--act-blink .blip-eyes {
+  animation: blip-blink 0.24s ease-in-out;
+}
+.blip--act-look .blip-eyes {
+  animation: blip-look 1.4s ease-in-out;
+}
+.blip--act-scan .blip-scanbar {
+  animation: blip-scan 1.6s ease-in-out;
+}
+.blip--act-scan .blip-eyes {
+  animation: blip-look 1.6s ease-in-out;
+}
+.blip--act-tilt .blip-body {
+  animation: blip-tilt 1.2s ease-in-out;
+}
+.blip--act-spin .blip-body {
+  animation: blip-spin 0.9s ease-in-out;
+}
+.blip--act-hop .blip-body {
+  animation: blip-hop 0.7s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.blip--act-wave .blip-fin--r {
+  animation: blip-wave-fin 1.3s ease-in-out;
+}
+.blip--act-beep .blip-tip {
+  animation: blip-tip 0.3s ease-in-out 3;
+}
+.blip--act-yawn .blip-body,
+.blip--act-stretch .blip-body {
+  animation: blip-stretch 1.5s ease-in-out;
+}
+.blip--act-doze .blip-float {
+  animation: blip-hover 3s ease-in-out;
+  translate: 0 5px;
+}
+.blip--act-startle .blip-body {
+  animation: blip-startle 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.blip--act-wake .blip-body {
+  animation: blip-shake 0.9s ease-in-out;
+}
+.blip--act-pet .blip-body {
+  animation: blip-squish 1.6s ease-in-out;
+}
+.blip--act-dizzy .blip-body {
+  animation: blip-wobble 1.8s ease-in-out;
+}
+.blip--act-nod .blip-body {
+  animation: blip-nod 0.7s ease-in-out;
+}
+
+@keyframes blip-hover {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes blip-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.25;
+  }
+}
+@keyframes blip-thrust {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+@keyframes blip-pace {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px) translateY(-1px);
+  }
+  75% {
+    transform: translateX(5px) translateY(-1px);
+  }
+}
+@keyframes blip-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-9px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}
+@keyframes blip-rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes blip-ignite {
+  0%,
+  40% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+}
+@keyframes blip-boot-eye {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0.2;
+  }
+  46% {
+    opacity: 1;
+  }
+}
+@keyframes blip-open {
+  0%,
+  30% {
+    transform: scaleY(0.15);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+@keyframes blip-prism {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+@keyframes blip-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes blip-look {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25%,
+  40% {
+    transform: translateX(-3.5px);
+  }
+  60%,
+  80% {
+    transform: translateX(3.5px);
+  }
+}
+@keyframes blip-scan {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 0.35;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(33px);
+  }
+}
+@keyframes blip-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30%,
+  70% {
+    transform: rotate(-13deg);
+  }
+}
+@keyframes blip-spin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  25% {
+    transform: scaleX(0.05);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+  75% {
+    transform: scaleX(0.05);
+  }
+}
+@keyframes blip-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(2px) scale(1.08, 0.9);
+  }
+  50% {
+    transform: translateY(-14px) scale(0.95, 1.06);
+  }
+  85% {
+    transform: translateY(1px) scale(1.06, 0.94);
+  }
+}
+@keyframes blip-wave-fin {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-55deg);
+  }
+  40%,
+  80% {
+    transform: rotate(-25deg);
+  }
+}
+@keyframes blip-tip {
+  50% {
+    filter: brightness(1.8);
+    transform: scale(1.35);
+  }
+}
+@keyframes blip-stretch {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  40% {
+    transform: scale(0.94, 1.1);
+  }
+  70% {
+    transform: scale(1.04, 0.96);
+  }
+}
+@keyframes blip-startle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-12px) scale(1.05);
+  }
+}
+@keyframes blip-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(7deg);
+  }
+  60% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes blip-squish {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  20%,
+  60% {
+    transform: scale(1.07, 0.93);
+  }
+  40%,
+  80% {
+    transform: scale(1.02, 0.98);
+  }
+}
+@keyframes blip-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(-14deg) translateX(-3px);
+  }
+  35% {
+    transform: rotate(12deg) translateX(3px);
+  }
+  55% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes blip-nod {
+  0%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  40% {
+    transform: rotate(6deg) translateY(2px);
+  }
+}
+@keyframes blip-talk {
+  from {
+    transform: scaleY(0.6);
+  }
+  to {
+    transform: scaleY(1.9);
+  }
+}
+@keyframes blip-float-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(1);
+  }
+}
+@keyframes blip-z {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-2px);
+  }
+}
+@keyframes blip-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.6) rotate(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1) rotate(45deg);
+  }
+}
+@keyframes blip-drip {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes blip-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes blip-wave {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(4px) scale(1.15);
+  }
+}
+@keyframes blip-think {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes blip-spin-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Still for anyone who asked for less motion: the pose and the extras stay, the
+   movement goes. */
+@media (prefers-reduced-motion: reduce) {
+  .blip *,
+  .blip *::before,
+  .blip *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Perched on the phone home's bar, at the left, sitting on its top edge. The bar makes
+   room for it, so it never sits over the last thing to try. */
+.ph-bar:has(.ph-pet) {
+  padding-top: 34px;
+}
+.ph-pet {
+  position: absolute;
+  left: 26px;
+  bottom: calc(100% - 9px);
+  z-index: 1;
+  --blip-size: 50px;
+}

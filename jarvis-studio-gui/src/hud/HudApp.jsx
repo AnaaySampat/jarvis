@@ -30,6 +30,8 @@ import {
 } from "./widgets";
 import { greeting, readinessRows, runRoutine } from "./homeData";
 import PhoneHome, { Composer } from "./PhoneHome";
+import HomePet from "../pet/HomePet";
+import { usePetEnabled } from "../pet/usePet";
 import { listRoutines } from "../brain/schedule/routines";
 import {
   SkillsOverlay,
@@ -322,6 +324,7 @@ export function JarvisHUD({
   // A task from the PC or the operator runs without a turn of its own, so the status
   // can be idle while it works: the running task still says what JARVIS is doing.
   const shownStatus = status === "idle" && activeTask ? "working" : status;
+  const petOn = usePetEnabled();
   const [title, orbHint] = STATUS_TEXT[shownStatus] || STATUS_TEXT.idle;
   const hint = orbHint.replace("the orb", reactor ? "the reactor" : "the orb");
   const busy = shownStatus !== "idle" && shownStatus !== "listening";
@@ -423,6 +426,7 @@ export function JarvisHUD({
                 onOpenRemote,
                 onOpenAppControl: () => setGuideOpen(true),
               }).filter((r) => r.tone === "warn")}
+              onCheckSetup={() => onOpenSettings("doctor")}
               routines={listRoutines()}
               onAsk={ask}
               onSend={onSend}
@@ -527,6 +531,16 @@ export function JarvisHUD({
           onWarm={onWarm}
           onListen={onListen}
           onStop={onStop}
+          pet={
+            petOn && (
+              <HomePet
+                className="ph-pet"
+                status={shownStatus}
+                messages={messages}
+                paused={covered}
+              />
+            )
+          }
           more={{
             routines: listRoutines(),
             runRoutine: (name) => runRoutine(runAction, onSend, name),

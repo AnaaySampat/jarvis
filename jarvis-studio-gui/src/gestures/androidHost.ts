@@ -11,7 +11,13 @@ interface HostOptions {
   stopSpeech: () => unknown;
   runAction: (spec: ActionSpec) => Promise<ToolResult | undefined>;
   pcAction: (action: string) => Promise<{ ok: boolean; summary: string }>;
-  sendMessage: (text: string, display?: string) => Promise<unknown>;
+  sendMessage: (
+    text: string,
+    display?: string,
+    photo?: string,
+    targetPc?: boolean,
+    options?: { routine?: string },
+  ) => Promise<unknown>;
   isReady: () => boolean;
   order: Record<string, string[]>;
   sendScreen: (patch: unknown) => unknown;
@@ -100,7 +106,9 @@ export function androidGestureHost(options: HostOptions) {
         const routine = listRoutines().find((r) => r.name === cfg.routineName);
         if (!routine)
           return { ok: false, summary: "Choose an existing saved routine in gesture settings." };
-        await options.sendMessage(routineTurn(routine), "Run " + routine.name);
+        await options.sendMessage(routineTurn(routine), "Run " + routine.name, undefined, false, {
+          routine: routine.name,
+        });
         return {
           ok: true,
           summary: "Routine turn finished; see the conversation for its action results.",

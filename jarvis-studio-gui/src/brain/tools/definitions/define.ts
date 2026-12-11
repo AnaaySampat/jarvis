@@ -8,7 +8,8 @@
  * is classified (a read or a change, repeatable, parallel) is a decision of the Rust core
  * (`core/src/tools/`). `../registry.test.ts` checks every definition against both.
  *
- * Also the builders: `fn` (a declaration), `str` / `int` / `bool` (parameter schemas).
+ * Also the builders: `fn` (a declaration), `str` / `int` / `bool` / `list` (parameter
+ * schemas).
  */
 
 import type { ActionSpec, Capabilities, ToolDeclaration, ToolParam } from "../../types";
@@ -89,3 +90,11 @@ export const int = (description: string, minimum = -2_147_483_648, maximum = 2_1
   maximum,
 });
 export const bool = (description: string) => ({ type: "boolean" as const, description });
+/** A list of strings: the model hands over separate values, so nothing has to split a
+ *  sentence apart again. */
+export const list = (description: string, maxItems: number) => ({
+  type: "array" as const,
+  description,
+  items: { type: "string" as const },
+  maxItems,
+});

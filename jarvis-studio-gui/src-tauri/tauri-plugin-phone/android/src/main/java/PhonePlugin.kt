@@ -114,6 +114,23 @@ internal class WhatsAppReplyArgs {
 }
 
 @InvokeArg
+internal class TelegramConfigArgs {
+    var enabled: Boolean = false
+    var allowed: String = ""
+}
+
+@InvokeArg
+internal class TelegramPollArgs {
+    var since: Int = 0
+}
+
+@InvokeArg
+internal class TelegramReplyArgs {
+    var seq: Int = 0
+    var text: String = ""
+}
+
+@InvokeArg
 internal class ScrollArgs {
     var direction: String = "down"
 }
@@ -275,6 +292,27 @@ internal class AssistCloseArgs {
 @InvokeArg
 internal class HomeNetworkArgs {
     var action: String = "status"
+}
+
+@InvokeArg
+internal class IntentsSyncArgs {
+    var watchJson: String = "[]"
+}
+
+@InvokeArg
+internal class IntentFiresArgs {
+    var since: Int = 0
+}
+
+@InvokeArg
+internal class DigestArmArgs {
+    var token: String = ""
+    var night: String = ""
+    var start: Long = 0
+    var end: Long = 0
+    var system: String = ""
+    var user: String = ""
+    var routesJson: String = "[]"
 }
 
 @InvokeArg
@@ -550,6 +588,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
         MediaSaves.watch(activity.applicationContext)
+        TelegramBot.ensure(activity)
         // ~3s of loadLabel calls, paid now in the background instead of by the first task.
         Thread({ LauncherApps.all(activity.applicationContext) }, "launcher-apps-warmup").start()
     }
@@ -2518,6 +2557,53 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** The armed standing intents waiting for home or a message (StandingIntents), and
+     *  whether each can fire here: a home Wi-Fi known, notification access on. */
+    @Command
+    fun intentsSync(invoke: Invoke) {
+        val args = invoke.parseArgs(IntentsSyncArgs::class.java)
+        autonomyScope.launch {
+            StandingIntents.sync(activity, args.watchJson)
+            invoke.resolve(result(true, "ok").apply {
+                put("homes", ArrivalWatcher.homeCount(activity))
+                put("access", JarvisNotificationListener.enabled(activity))
+            })
+        }
+    }
+
+    /** Arm tonight's memory digest, or cancel it with no `user` (OvernightDigest.kt).
+     *  The prompt and the routes (keys) stay in memory only. */
+    @Command
+    fun digestArm(invoke: Invoke) {
+        val a = invoke.parseArgs(DigestArmArgs::class.java)
+        val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user, a.routesJson)
+        invoke.resolve(result(why == null, why ?: "armed"))
+    }
+
+    /** The armed digest's token and a finished night's outcome, handed over once
+     *  (polled, §5 — never the event bridge). */
+    @Command
+    fun digestTake(invoke: Invoke) {
+        val (armed, outcome) = OvernightDigest.take(activity)
+        invoke.resolve(JSObject().apply {
+            put("armed", armed)
+            put("outcome", outcome ?: JSONObject.NULL)
+        })
+    }
+
+    /** Standing-intent fires after `since` (StandingIntents.poll; polled, §5). */
+    @Command
+    fun pollIntentFires(invoke: Invoke) {
+        val args = invoke.parseArgs(IntentFiresArgs::class.java)
+        val (seq, fires) = StandingIntents.poll(activity, args.since)
+        invoke.resolve(JSObject().apply {
+            put("seq", seq)
+            put("fires", JSONArray(fires.map { f ->
+                JSONObject().put("seq", f.seq).put("id", f.id).put("at", f.at)
+            }))
+        })
+    }
+
     private fun homeState(ok: Boolean, summary: String) = result(ok, summary).apply {
         put("homes", ArrivalWatcher.homeCount(activity))
         put("here", ArrivalWatcher.atHome(activity))
@@ -2565,6 +2651,46 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(WhatsAppReplyArgs::class.java)
         autonomyScope.launch {
             val (ok, summary) = WhatsAppInbox.reply(args.seq, args.text)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Telegram on the phone (TelegramBot.kt): on/off and the allowed user ids. The
+     *  bot token is read from Keystore, where JS saved it (config_secret_set). */
+    @Command
+    fun telegramConfig(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramConfigArgs::class.java)
+        autonomyScope.launch {
+            TelegramBot.configure(activity, args.enabled, args.allowed)
+            invoke.resolve(result(true, if (args.enabled) "Telegram on." else "Telegram off.").apply {
+                put("state", TelegramBot.state)
+                put("bot", TelegramBot.bot)
+            })
+        }
+    }
+
+    /** Telegram commands after `since`, who asked to be let in, and how the listener is
+     *  doing (polled, §5). */
+    @Command
+    fun pollTelegram(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramPollArgs::class.java)
+        val (commands, strangers) = TelegramBot.poll(args.since)
+        invoke.resolve(JSObject().apply {
+            put("boot", TelegramBot.boot)
+            put("seq", TelegramBot.seq)
+            put("state", TelegramBot.state)
+            put("bot", TelegramBot.bot)
+            put("commands", TelegramBot.toJson(commands))
+            put("strangers", TelegramBot.strangersJson(strangers))
+        })
+    }
+
+    /** Answer one Telegram command in its chat. */
+    @Command
+    fun telegramReply(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramReplyArgs::class.java)
+        autonomyScope.launch {
+            val (ok, summary) = TelegramBot.reply(args.seq, args.text)
             invoke.resolve(result(ok, summary))
         }
     }

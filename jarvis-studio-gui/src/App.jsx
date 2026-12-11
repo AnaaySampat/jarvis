@@ -58,7 +58,7 @@ const SETTINGS_PAGES = [
   ["files", "Files", "folder", "storage folder"],
   ["location", "Location", "globe", "location city weather gps"],
   ["calendar", "Calendar", "calendar", "agenda sync events"],
-  ["linked", "Devices", "phone", "pc whatsapp paired"],
+  ["linked", "Devices", "phone", "pc whatsapp telegram paired"],
   ["diagnostics", "System", "wrench", "diagnostics logs version"],
 ];
 
@@ -818,7 +818,10 @@ export default function App() {
               "play",
               async () => {
                 const res = await runAction({ type: "routine", do: "run", name: r.name });
-                if (res?.ok) sendMessage(res.summary, `Run ${r.name}`);
+                if (res?.ok)
+                  sendMessage(res.summary, `Run ${r.name}`, undefined, false, {
+                    routine: r.name,
+                  });
               },
               { keywords: `routine ${r.time || ""}` },
             ),
@@ -1364,6 +1367,8 @@ export default function App() {
           <BootOverlay
             localAssistant={IS_MOBILE}
             connected={(isConnected && typeof sysInfo.needs_setup === "boolean") || exploring}
+            linked={isConnected}
+            configured={typeof sysInfo.needs_setup === "boolean"}
             onContinue={exploreLocal}
           />
         )}

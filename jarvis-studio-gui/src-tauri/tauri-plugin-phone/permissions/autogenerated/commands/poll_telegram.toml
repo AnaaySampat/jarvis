@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-poll-telegram"
+description = "Enables the poll_telegram command without any pre-configured scope."
+commands.allow = ["poll_telegram"]
+
+[[permission]]
+identifier = "deny-poll-telegram"
+description = "Denies the poll_telegram command without any pre-configured scope."
+commands.deny = ["poll_telegram"]

@@ -64,6 +64,7 @@ export default function PhoneHome({
   weather,
   schedule,
   toFix = [],
+  onCheckSetup,
   routines = [],
   onAsk,
   onSend,
@@ -152,6 +153,13 @@ export default function PhoneHome({
               <span className="ph-note-go">{r.go || "Fix"}</span>
             </button>
           ))}
+          {toFix.length > 0 && onCheckSetup && (
+            <button type="button" className="ph-note ph-note--check" onClick={onCheckSetup}>
+              <Icon name="check" size={16} />
+              <span className="ph-note-text">Check everything else too</span>
+              <span className="ph-note-go">Check</span>
+            </button>
+          )}
           {next && (
             <p className="ph-note">
               <Icon name="calendar" size={16} />
@@ -180,7 +188,8 @@ export default function PhoneHome({
 
 /* The one bar to type or talk. The orb is the talk button (tap again to send now); it
    becomes Send once something is typed, and Stop while JARVIS is busy. The + holds what
-   goes with a request (a photo, a web search) and the routines, one tap to run. */
+   goes with a request (a photo, a web search) and the routines, one tap to run. `pet` is
+   Blip (src/pet/HomePet.jsx), sitting on the bar's edge when it's switched on. */
 export function Composer({
   Core,
   rgb,
@@ -194,6 +203,7 @@ export function Composer({
   onListen,
   onStop,
   more,
+  pet = null,
 }) {
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
@@ -239,6 +249,8 @@ export function Composer({
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
       <span className="ph-glow" aria-hidden="true" />
       <form className="ph-field" onSubmit={submit}>
+        {/* Blip, perched on the bar's top edge (src/pet/). */}
+        {pet}
         {more && (
           <button
             type="button"

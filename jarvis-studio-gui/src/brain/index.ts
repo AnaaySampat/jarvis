@@ -13,7 +13,7 @@
  * (the dispatcher's deps, consultations), standalone (one action without a model),
  * directPaths (direct commands and reads), turnContext + systemPrompt (what a model
  * turn is sent), turn (one request start to finish, saved via history) and entryPoints
- * (ask, askFromPc, askFromWhatsApp, resumeWorkflow).
+ * (ask, askFromPc, askFromWhatsApp, askFromTelegram, resumeWorkflow).
  */
 
 import type { BrainConfig } from "./config";
@@ -29,7 +29,13 @@ import { openBrain, type BrainContext } from "./requests/context";
 import { makeDeps } from "./requests/deps";
 import { standalone } from "./requests/standalone";
 import { turn } from "./requests/turn";
-import { askAgent, askFromPc, askFromWhatsApp, resumeWorkflow } from "./requests/entryPoints";
+import {
+  askAgent,
+  askFromPc,
+  askFromTelegram,
+  askFromWhatsApp,
+  resumeWorkflow,
+} from "./requests/entryPoints";
 
 export { buildSystemPrompt } from "./requests/systemPrompt";
 
@@ -54,6 +60,13 @@ export interface Brain {
     sender: string,
     request?: ChatRequestContext,
   ): Promise<{ reply: string; ok: boolean }>;
+  /** A message to JARVIS's Telegram bot from an allowed account (TelegramBot.kt): a
+   *  turn limited to FROM_TELEGRAM_TOOLS. */
+  askFromTelegram(
+    text: string,
+    sender: string,
+    request?: ChatRequestContext,
+  ): Promise<{ reply: string; ok: boolean }>;
   checkWorkflow(id: string): Promise<RecoveryReport>;
   resumeWorkflow(id: string, token: string, request?: ChatRequestContext): Promise<string>;
   executeAction(spec: ActionSpec, request?: ChatRequestContext): Promise<ToolResult>;
@@ -70,6 +83,9 @@ export interface ChatRequestContext {
   spoken?: boolean;
   /** A file the user attached (attachments.ts): read beside the request, never as it. */
   file?: AttachedFile;
+  /** This request runs the user's saved routine of this name: its text is the routine's
+   *  steps, not the user's words (standing reminders, the memory digest). */
+  routine?: string;
   /** STOP for this request alone: aborts its model calls, and the turn runs nothing new
    *  once it fires. Per request, so a later turn clearing the shared phone-STOP flag can
    *  never revive a stopped one. */
@@ -114,6 +130,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       askAgent(ctx, text, display, images, agent, trace),
     askFromPc: (text, request) => askFromPc(ctx, text, request),
     askFromWhatsApp: (text, sender, request) => askFromWhatsApp(ctx, text, sender, request),
+    askFromTelegram: (text, sender, request) => askFromTelegram(ctx, text, sender, request),
     get config() {
       return ctx.getConfig();
     },

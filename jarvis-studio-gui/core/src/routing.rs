@@ -8,6 +8,7 @@
 //! * [`catalog`] — the benchmark table smart routing ranks models by;
 //! * [`rank`] — the ranking built on it, its tier-first ladder, the LLM estimates;
 //! * [`ladder`] — the route ladder's shape for a config, and `fastFirst`;
+//! * [`tier`] — which provider and model a stored config starts from;
 //! * [`wire`] — the JavaScript value semantics these need.
 //!
 //! The shell holds the book as opaque text ([`QuotaBook::encode`]; `""` is the empty
@@ -21,6 +22,7 @@ pub mod ladder;
 pub mod quota;
 pub mod rank;
 pub mod remap;
+pub mod tier;
 pub mod wire;
 
 use crate::bridge::{run, try_run, unknown, CoreError};
@@ -212,6 +214,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         // ── the route ladder ──
         "route_plan" => run(args, |(input,): (ladder::PlanInput,)| ladder::plan(&input)),
         "fast_first" => run(args, |(slow,): (Vec<bool>,)| ladder::fast_first(&slow)),
+        "resolve_tier" => run(args, |(input,): (tier::TierInput,)| tier::resolve(&input)),
         _ => unknown(name),
     }
 }

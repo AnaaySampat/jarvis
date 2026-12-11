@@ -7,6 +7,8 @@ import { checkKey } from "../brain/providers/models";
 import { extractProjectId } from "../brain/providers/vertexAuth";
 import { splitKeys } from "../brain/resolveConfig";
 import { inTauri } from "../brain/tools/httpClient";
+import Blip from "../pet/Blip";
+import { usePetEnabled, usePetIdentity } from "../pet/usePet";
 import "./onboarding.css";
 
 /* ANDROID FORK first-run setup. Step 1 picks how JARVIS reaches a model (free keys,
@@ -169,6 +171,16 @@ function Privacy() {
   );
 }
 
+/* Blip keeps you company through setup, its mood following the step: it waves hello,
+   thinks while a key is checked, is pleased when one works and worried when one is
+   refused. Decorative: the words on screen say all of it. */
+function SetupPet({ mood = "idle", act = null, className }) {
+  const on = usePetEnabled();
+  const pet = usePetIdentity();
+  if (!on) return null;
+  return <Blip identity={pet} mood={mood} act={act} size={46} className={className} />;
+}
+
 export default function MobileOnboarding({ onSave, onExplore }) {
   const [path, setPath] = useState(null); // null = choose | "keys" | "vertex"
   const [groq, setGroq] = useState("");
@@ -203,6 +215,17 @@ export default function MobileOnboarding({ onSave, onExplore }) {
             : "Add a key to continue"
           : "Start JARVIS";
 
+  const petMood =
+    saveFailed || blocked
+      ? "concerned"
+      : saving
+        ? "working"
+        : checking
+          ? "thinking"
+          : fields.some((c) => c.state === "ok")
+            ? "proud"
+            : "idle";
+
   const start = async () => {
     if (!canStart) return;
     const keys = (raw) => splitKeys(raw).join("\n");
@@ -226,6 +249,7 @@ export default function MobileOnboarding({ onSave, onExplore }) {
           <header className="ob-hero">
             <div className="ob-orb">
               <Orb label="JARVIS" />
+              <SetupPet act="wave" className="ob-pet" />
             </div>
             <div className="ob-word">J.A.R.V.I.S</div>
             <h1 id="ob-title" className="ob-title">
@@ -285,8 +309,9 @@ export default function MobileOnboarding({ onSave, onExplore }) {
           <span className="ob-crumb">{isVertex ? "Google Cloud" : "Free API keys"}</span>
         </nav>
 
-        <h1 id="ob-title" className="ob-title">
+        <h1 id="ob-title" className="ob-title ob-title--pet">
           {isVertex ? "Connect Google Cloud" : "Add your keys"}
+          <SetupPet mood={petMood} className="ob-title-pet" />
         </h1>
         <p className="ob-lede">
           {isVertex

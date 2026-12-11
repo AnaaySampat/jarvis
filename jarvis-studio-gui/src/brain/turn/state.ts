@@ -9,6 +9,7 @@ import type { DispatchDeps } from "../tools/dispatch";
 import type { Workflow, WorkflowJournal } from "../workflow";
 import type { LLMReply } from "../providers";
 import { canonical } from "../tools/operations";
+import { coreCall } from "../core";
 import { LOAD_TOOLS } from "../tools/registry";
 import { pastResults } from "../replyChecks";
 import type { ToolActivityContext } from "../toolActivity";
@@ -49,6 +50,31 @@ export class NotRun {
 export interface CallRecord {
   sig: string;
   resultSig: string;
+}
+
+/** The run of identical calls so far this turn (core `tools::repeat`). */
+export interface RepeatStreak {
+  key: string;
+  count: number;
+}
+
+/** One call as the repeat guard sees it. */
+export interface RepeatFacts {
+  name: string;
+  sig: string;
+  /** Offered to this turn and declared. A missing tool counts by its name alone. */
+  available: boolean;
+  /** A step that repeats on purpose (`repeatableStep`). */
+  repeatable: boolean;
+  /** A read already started with its batch: it gets the note, never the block. */
+  ran: boolean;
+}
+
+export interface RepeatVerdict {
+  streak: RepeatStreak;
+  /** run; note: run it and tell the model it is repeating itself; block: don't run it. */
+  action: "run" | "note" | "block";
+  message?: string;
 }
 
 export interface ActivityEntry {
@@ -103,6 +129,8 @@ export interface TurnState {
   maxRounds: number;
   progressSignatures: string[];
   attempted: number;
+  /** The repeat guard's count of identical calls in a row (`repeatCheck`). */
+  repeatStreak: RepeatStreak;
 }
 
 /** The start of `runTurnSteps`: everything its rounds share. */
@@ -165,6 +193,7 @@ export function newTurnState(
     maxRounds,
     progressSignatures: [],
     attempted: 0,
+    repeatStreak: { key: "", count: 0 },
   };
 }
 
@@ -203,8 +232,19 @@ export function callSig(name: string, args: Record<string, unknown>): string {
 
 /** True when the last recorded call had the exact same call + result as this one. */
 export function stuckOnRepeat(history: CallRecord[], sig: string, resultSig: string): boolean {
-  const last = history[history.length - 1];
-  return last !== undefined && last.sig === sig && last.resultSig === resultSig;
+  return coreCall("tools.stuck_on_repeat", history[history.length - 1] ?? null, sig, resultSig);
+}
+
+/** The graded repeat guard (core `tools::repeat`, after OpenClaw's): the 3rd identical call
+ *  in a row runs with a note to the model, the 6th and later aren't run. A different call
+ *  starts a new count; a step that repeats on purpose is left alone. */
+export function repeatCheck(streak: RepeatStreak, facts: RepeatFacts): RepeatVerdict {
+  return coreCall("tools.repeat_check", streak, facts);
+}
+
+/** The reply when every call of a round was refused by the repeat guard. */
+export function repeatStopReply(name: string): string {
+  return coreCall("tools.repeat_stop_reply", name);
 }
 
 /** A phone task that went through with at least one action on the phone and then failed.

@@ -238,6 +238,18 @@ impl<R: Runtime> Phone<R> {
     pub fn home_network(&self, _p: HomeNetworkRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Home Wi-Fi is only known on Android.", "homes": 0, "here": false }))
     }
+    pub fn intents_sync(&self, _p: IntentsSyncRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Standing reminders for getting home or a message are only available on Android.", "homes": 0, "access": false }))
+    }
+    pub fn poll_intent_fires(&self, _p: IntentFiresRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "seq": 0, "fires": [] }))
+    }
+    pub fn digest_arm(&self, _p: DigestArmRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The overnight digest only runs on Android." }))
+    }
+    pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "armed": "", "outcome": null }))
+    }
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))
     }
@@ -246,6 +258,15 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn whatsapp_reply(&self, _p: WhatsAppReplyRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android." }))
+    }
+    pub fn telegram_config(&self, _p: TelegramConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Telegram on the phone is only available on Android.", "state": "", "bot": "" }))
+    }
+    pub fn poll_telegram(&self, _p: TelegramPollRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "boot": 0, "seq": 0, "state": "", "bot": "", "commands": [], "strangers": [] }))
+    }
+    pub fn telegram_reply(&self, _p: TelegramReplyRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Telegram on the phone is only available on Android." }))
     }
     pub fn poll_share(&self) -> crate::Result<ShareResponse> {
         Ok(ShareResponse { seq: 0, text: String::new(), boot: 0 })

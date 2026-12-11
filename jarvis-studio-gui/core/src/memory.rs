@@ -11,7 +11,8 @@
 //! * [`demonstration`] — turning a recorded demonstration into a workflow candidate
 //!   (`memory/demonstration.ts`),
 //!
-//! plus [`skills`], the user-imported skill files (`skillStore.ts`). Semantic
+//! plus [`skills`], the user-imported skill files (`skillStore.ts`), and [`profile`], the
+//! user's "About you" and JARVIS's personality (`memory/profile.ts`). Semantic
 //! (embedding) recall, `memory/vectorStore.ts`, deliberately stays in TypeScript:
 //! cosine similarity over 768-float vectors would mean shipping megabytes of JSON
 //! across the bridge per search.
@@ -20,6 +21,7 @@ pub mod demonstration;
 pub mod digest;
 pub mod keyword;
 pub mod procedural;
+pub mod profile;
 pub mod skills;
 
 use crate::bridge::{run, unknown, CoreError};
@@ -27,6 +29,11 @@ use serde_json::Value;
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
+        // "About you" and the personality (profile.ts)
+        "profile_clean" => run(args, |(p,): (profile::Profile,)| profile::clean(&p)),
+        "profile_prompt" => run(args, |(p, isolated): (profile::Profile, bool)| {
+            profile::prompt(&p, isolated)
+        }),
         // Keyword recall (store.ts)
         "keyword_rank" => run(args, |(query, facts, k): (String, Vec<String>, f64)| {
             keyword::keyword_rank(&query, &facts, k)
@@ -71,8 +78,26 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "digest_due" => run(
             args,
-            |(enabled, hour, last, today): (bool, u32, Option<String>, String)| {
-                digest::digest_due(enabled, hour, last.as_deref(), &today)
+            |(enabled, hour, last, today, pending): (
+                bool,
+                u32,
+                Option<String>,
+                String,
+                Option<String>,
+            )| {
+                digest::digest_due(enabled, hour, last.as_deref(), &today, pending.as_deref())
+            },
+        ),
+        "overnight_plan" => run(
+            args,
+            |(enabled, hour, last, today, tomorrow): (
+                bool,
+                u32,
+                Option<String>,
+                String,
+                String,
+            )| {
+                digest::overnight_plan(enabled, hour, last.as_deref(), &today, &tomorrow)
             },
         ),
 

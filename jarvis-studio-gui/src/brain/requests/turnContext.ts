@@ -7,7 +7,8 @@
  * same from call to call (it changes with the day, a pairing or a saved routine), and the
  * history only grows, so a provider's prompt cache can reuse the palette, the prompt and
  * the history; everything picked for this request (recalled facts, the spoken-reply note,
- * a pending setup request, task guidance, a matched skill, a task package) is one system
+ * a pending setup request, task guidance, a matched skill, a standing reminder that fired,
+ * a task package) is one system
  * note just before the user's words. Providers that take only a leading system prompt
  * fold it back in (Gemini's `systemInstruction`; `openaiCompat` for presets without
  * `lateSystem`), so for them the text is what it always was.
@@ -22,6 +23,7 @@ import { routesFor } from "../routes";
 import { isCompatProvider } from "../providers/openaiCompat";
 import { taskGuidanceFor } from "../taskGuidance";
 import { skillPromptFor } from "../skillStore";
+import { intentNote } from "../schedule/intents";
 import { conversationObjective, withToolTrace } from "../conversation";
 import { fileNote } from "../attachments";
 import type { ChatRequestContext } from "../index";
@@ -98,8 +100,12 @@ export async function buildTurnRequest(
     new Set([...groupsFor(objective), ...recentToolGroups(history), ...(scope?.groups ?? [])]),
   );
   const facts = await factsP;
+  // A standing reminder waiting for these words (or this routine) fires now: counted
+  // once, here, for the user's own requests only, never a scoped one (WhatsApp, the PC).
+  const reminders = scope ? "" : intentNote(text, request?.routine ?? null);
   const requestNote = (
     (facts.length ? `\n\n${userContext(facts)}` : "") +
+    (reminders ? `\n\n${reminders}` : "") +
     (request?.spoken && !config.conversationMode ? SPOKEN_REQUEST : "") +
     (objective !== text
       ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`

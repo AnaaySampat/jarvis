@@ -17,7 +17,10 @@ use serde_json::Value;
 ///
 /// `do_text` is `String(spec.do)`; `do_nullish` is `spec.do == null`.
 pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool {
-    if matches!(spec_type, "schedule" | "agenda" | "routine" | "playbook") {
+    if matches!(
+        spec_type,
+        "schedule" | "agenda" | "routine" | "playbook" | "intent"
+    ) {
         let verb = if do_nullish { "get" } else { do_text };
         return !matches!(verb, "get" | "list" | "show");
     }
@@ -142,6 +145,7 @@ fn effect_target(spec: &Value) -> Option<String> {
         | "screen"
         | "schedule"
         | "routine"
+        | "intent"
         | "playbook"
         | "set_location"
         | "record"

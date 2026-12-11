@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { readJson, writeJson } from "../../brain/memory/store";
 import { applyRemote, localChanges } from "../../brain/memory/sync";
 import { digestDue, runDigest } from "../../brain/memory/digest";
+import { armOvernight, collectOvernight, overnightNight } from "../../brain/memory/overnight";
 import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
 import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
@@ -131,19 +132,35 @@ export function useMemorySync({
     return () => clearInterval(id);
   }, [syncMemoryRef]);
 
-  // The nightly memory digest (brain/memory/digest.ts): the first idle moment after
-  // 03:00 that JARVIS is open, one call on the active model; new facts reach the PC
-  // with the next memory sync.
+  // The nightly memory digest (brain/memory/digest.ts). On the phone it runs overnight
+  // while charging (brain/memory/overnight.ts): each time JARVIS steps back, tonight's
+  // call is handed to native code, and its reply is applied the next time JARVIS opens.
+  // Otherwise — no charging night, or the app was restarted in between — the first idle
+  // moment after 03:00 that JARVIS is open, one call on the active model. New facts
+  // reach the PC with the next memory sync.
   useEffect(() => {
     if (!secretsReady) return undefined;
     let running = false;
+    const learned = async (res) => {
+      if (!res?.added.length) return;
+      await listMemory();
+      void syncMemoryRef.current?.();
+    };
     const tick = async () => {
-      if (running || !digestDue() || document.visibilityState !== "visible") return;
-      if (busyRef.current || listeningRef.current) return;
-      const cfg = toBrainConfig(storedRef.current);
-      if (!configReady(cfg)) return;
+      if (running) return;
       running = true;
       try {
+        const cfg = toBrainConfig(storedRef.current);
+        const night = await collectOvernight(memoryRef.current, cfg.vertexServiceAccountJson);
+        await learned(night.result);
+        if (document.visibilityState !== "visible") {
+          // About a minute before Android pauses this WebView: arm tonight's job.
+          if (night.native) await armOvernight(memoryRef.current, cfg, night.armed);
+          return;
+        }
+        if (!digestDue(new Date(), overnightNight())) return;
+        if (busyRef.current || listeningRef.current) return;
+        if (!configReady(cfg)) return;
         const provider = makeProvider(cfg);
         const complete = async (system, user) => {
           try {
@@ -159,22 +176,16 @@ export function useMemorySync({
             return "";
           }
         };
-        const res = await runDigest(
-          memoryRef.current,
-          complete,
-          new Date(),
-          cfg.vertexServiceAccountJson,
+        await learned(
+          await runDigest(memoryRef.current, complete, new Date(), cfg.vertexServiceAccountJson),
         );
-        if (res.added.length) {
-          await listMemory();
-          void syncMemoryRef.current?.();
-        }
       } catch (err) {
         console.error("[Digest] failed:", err);
       } finally {
         running = false;
       }
     };
+    void tick();
     const id = setInterval(tick, 60_000);
     document.addEventListener("visibilitychange", tick);
     return () => {

@@ -27,9 +27,12 @@ import { announce, executeCall } from "./execute";
 import {
   callSig,
   newRound,
+  repeatCheck,
+  repeatStopReply,
   stuckOnRepeat,
   unverifiedOperations,
   type ActivityEntry,
+  type RepeatVerdict,
   type RoundState,
   type TurnState,
 } from "./state";
@@ -88,6 +91,10 @@ export async function runToolCalls(
 ): Promise<TurnResult | undefined> {
   const { reply } = round;
   const { deps, run, toolResults, calledTools } = turn;
+  // Calls this round the repeat guard refused, and calls it looked at.
+  let refused = 0;
+  let guarded = 0;
+  let lastRefused = "";
   for (let callIndex = 0; callIndex < reply.toolCalls.length; callIndex++) {
     const call = reply.toolCalls[callIndex];
     if (call.name === REPLY) {
@@ -117,11 +124,24 @@ export async function runToolCalls(
     calledTools.push(call.name);
     let result: ToolResult;
     let spec: ActionSpec | undefined;
-    const invalid = validateToolCall(call, [
+    const palette = [
       ...(turn.fullTools ?? turn.tools),
       ...turn.tools.filter((tool) => tool.name === LOAD_TOOLS),
-    ]);
-    const screened = screenCall(turn, call, invalid);
+    ];
+    const invalid = validateToolCall(call, palette);
+    const verdict =
+      call.name === LOAD_TOOLS ? undefined : guardRepeat(turn, call, palette, invalid, didDispatch);
+    if (verdict) guarded++;
+    let note: string | undefined;
+    if (verdict?.action === "note") note = verdict.message;
+    const screened: { answer: ToolResult } | { spec: ActionSpec } =
+      verdict?.action === "block"
+        ? { answer: repeatRefusal(turn, call, verdict.message) }
+        : screenCall(turn, call, invalid);
+    if (verdict?.action === "block") {
+      refused++;
+      lastRefused = call.name;
+    }
     if ("answer" in screened) result = screened.answer;
     else {
       spec = screened.spec;
@@ -130,10 +150,49 @@ export async function runToolCalls(
       result = executed.result;
       didDispatch = executed.dispatched ?? didDispatch;
     }
-    const end = recordCall(turn, call, spec, result, activity, didDispatch);
+    const end = recordCall(turn, call, spec, result, activity, didDispatch, note);
     if (end) return end;
   }
+  // Every call the guard looked at this round was refused: the model is going in circles
+  // and another round won't change that.
+  if (refused > 0 && refused === guarded) {
+    return { reply: repeatStopReply(lastRefused), toolResults, calledTools };
+  }
   return undefined;
+}
+
+/** The repeat guard's verdict on one call, its streak kept on the turn. */
+function guardRepeat(
+  turn: TurnState,
+  call: ToolCall,
+  palette: ToolDeclaration[],
+  invalid: ToolResult | null,
+  ran: boolean,
+): RepeatVerdict {
+  const offered = !turn.deps.onlyTools || turn.deps.onlyTools.has(call.name);
+  const declared = palette.some((tool) => tool.name === call.name);
+  const repeatable = !invalid && declared && repeatableStep(toSpec(call.name, call.args));
+  const verdict = repeatCheck(turn.repeatStreak, {
+    name: call.name,
+    sig: callSig(call.name, call.args),
+    available: offered && declared,
+    repeatable,
+    ran,
+  });
+  turn.repeatStreak = verdict.streak;
+  return verdict;
+}
+
+/** Fed back in place of a call the repeat guard refused: never run. */
+function repeatRefusal(turn: TurnState, call: ToolCall, message: string | undefined): ToolResult {
+  count(turn.run.metrics, "duplicates_prevented");
+  const result: ToolResult = {
+    ok: false,
+    error: "repeat_limit",
+    summary: message ?? "Not run: the same call too many times in a row.",
+  };
+  turn.lastRefusal = result;
+  return result;
 }
 
 /** The guards before anything runs. A call that passes them is lowered, once, to the spec
@@ -256,6 +315,7 @@ function recordCall(
   result: ToolResult,
   activity: ActivityEntry,
   didDispatch: boolean,
+  note?: string,
 ): TurnResult | undefined {
   if (!didDispatch)
     finishToolActivity(
@@ -269,7 +329,11 @@ function recordCall(
     role: "tool",
     toolCallId: call.id,
     toolName: call.name,
-    content: JSON.stringify(modelToolResult(result, JSON.stringify(call.args), call.name)),
+    content: JSON.stringify({
+      ...modelToolResult(result, JSON.stringify(call.args), call.name),
+      // The repeat guard's word to the model, beside the real result.
+      ...(note ? { repeat_note: note } : {}),
+    }),
     ...(result.images ? { images: result.images } : {}),
   });
 

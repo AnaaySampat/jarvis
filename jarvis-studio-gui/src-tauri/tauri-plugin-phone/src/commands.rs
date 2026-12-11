@@ -157,8 +157,17 @@ phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest
 phone_command!(whatsapp_config(enabled: bool, allowed: String) -> serde_json::Value, WhatsAppConfigRequest);
 phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollRequest);
 phone_command!(whatsapp_reply(seq: i32, text: String) -> serde_json::Value, WhatsAppReplyRequest);
+// Telegram on the phone (TelegramBot.kt): the bot token stays in Keystore (config_secret_set).
+phone_command!(telegram_config(enabled: bool, allowed: String) -> serde_json::Value, TelegramConfigRequest);
+phone_command!(poll_telegram(since: i32) -> serde_json::Value, TelegramPollRequest);
+phone_command!(telegram_reply(seq: i32, text: String) -> serde_json::Value, TelegramReplyRequest);
 phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesResponse, ScheduleRoutinesRequest);
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
+phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
+phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
+// The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
+phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String, routes_json: String) -> serde_json::Value, DigestArmRequest);
+phone_command!(digest_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

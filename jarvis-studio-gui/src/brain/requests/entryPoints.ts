@@ -1,11 +1,16 @@
 /**
  * The brain's ways in besides `executeAction` and `checkWorkflow`: a chat request (with
- * its picked or mentioned agent), a command from the paired PC or from WhatsApp, and a
+ * its picked or mentioned agent), a command from the paired PC, WhatsApp or Telegram, and a
  * checked continuation of saved work.
  */
 
 import { configReady } from "../config";
-import { FROM_PC_TOOLS, FROM_WHATSAPP_TOOLS, toolPalette } from "../tools/registry";
+import {
+  FROM_PC_TOOLS,
+  FROM_TELEGRAM_TOOLS,
+  FROM_WHATSAPP_TOOLS,
+  toolPalette,
+} from "../tools/registry";
 import { type AgentId, mention, routeFor } from "../agents";
 import { continuationTools } from "../recovery";
 import type { ChatRequestContext } from "../index";
@@ -16,6 +21,9 @@ import type { BrainContext } from "./context";
 
 const fromWhatsAppContext = (sender: string) =>
   `THIS REQUEST CAME ON WHATSAPP\nFrom "${sender.slice(0, 60)}", a contact the user allowed to command JARVIS; your reply goes back to that chat. It may be the user on another number, or someone they trust. Answer briefly, as a text message. You can set alarms, timers and reminders, flip the phone's switches, play music and look things up; nothing else is available here (no messages, calls or reading the phone), so say so in one sentence if it needs more.`;
+
+const fromTelegramContext = (sender: string) =>
+  `THIS REQUEST CAME ON TELEGRAM\nFrom "${sender.slice(0, 60)}", a Telegram account the user allowed to command JARVIS through its bot; your reply goes back to that chat. It may be the user, or someone they trust. Answer briefly, as a text message. You can set alarms, timers and reminders, flip the phone's switches, play music and look things up; nothing else is available here (no messages, calls or reading the phone), so say so in one sentence if it needs more.`;
 
 const FROM_PC_CONTEXT =
   "THIS REQUEST CAME FROM THE USER'S PC\nThe paired PC sent it — said there, or sent to the PC on WhatsApp — so nobody may be looking at the phone. Do exactly what it asks with the tools you have (alarms, timers, reminders, the phone's switches, volume and music). Nothing else is available here: if it needs more, say so in one sentence. Reply in one or two short sentences saying what actually happened.";
@@ -93,6 +101,26 @@ export async function askFromWhatsApp(
       external: true,
       onlyTools: FROM_WHATSAPP_TOOLS,
       context: fromWhatsAppContext(sender),
+    },
+    request,
+  );
+  return { reply, ok: status === "succeeded" && toolResults.length > 0 };
+}
+
+export async function askFromTelegram(
+  ctx: BrainContext,
+  text: string,
+  sender: string,
+  request?: ChatRequestContext,
+): Promise<{ reply: string; ok: boolean }> {
+  const { reply, toolResults, status } = await ctx.turn(
+    text,
+    `✈️ Telegram from ${sender}: ${text}`,
+    undefined,
+    {
+      external: true,
+      onlyTools: FROM_TELEGRAM_TOOLS,
+      context: fromTelegramContext(sender),
     },
     request,
   );
