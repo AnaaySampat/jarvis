@@ -4,7 +4,7 @@
  * Every decision about it — its look, its mood, what it does next and how it answers a
  * touch — is the Rust core's `pet` domain (core/src/pet.rs). This module keeps the two
  * things that are state: the per-install seed its look is drawn from, and the on/off
- * switch in Customize. Both stay on the device; nothing about Blip is ever sent.
+ * switch in Appearance ▸ Blip. Both stay on the device; nothing about Blip is ever sent.
  */
 
 import { coreCall } from "../brain/core";
@@ -110,7 +110,7 @@ const listeners = new Set<() => void>();
 /** This install's seed, drawn once and kept. */
 export const petSeed = (): number => load().seed;
 
-/** Whether Blip shows (Customize ▸ Companion). On unless switched off. */
+/** Whether Blip shows (Appearance ▸ Blip). On unless switched off. */
 export const petEnabled = (): boolean => load().enabled;
 
 export function setPetEnabled(enabled: boolean): void {

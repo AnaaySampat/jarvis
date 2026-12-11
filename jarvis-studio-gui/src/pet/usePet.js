@@ -16,7 +16,7 @@ import {
 const TICK_MS = 2000;
 const TAP_WINDOW_MS = 3000;
 
-/** Whether Blip is switched on (Customize ▸ Companion). */
+/** Whether Blip is switched on (Appearance ▸ Blip). */
 export function usePetEnabled() {
   return useSyncExternalStore(subscribePet, petEnabled, petEnabled);
 }

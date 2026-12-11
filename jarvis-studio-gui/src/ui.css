@@ -332,6 +332,35 @@ input.sw:disabled { opacity: .45; cursor: default; }
 }
 .cz-move:disabled { opacity: .3; cursor: default; }
 
+/* Appearance's menu: grouped rows that each open a page, and Blip's own page. */
+.cz-menu-block { display: flex; flex-direction: column; }
+.cz-menu-row { font-size: 14.5px; }
+.cz-menu-v { justify-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; color: var(--text-sec); }
+.cz-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle;
+  background: var(--sw); box-shadow: 0 0 8px var(--sw); }
+.cz-menu-blip { justify-self: center; }
+.cz-note--after { margin-top: 0; }
+.cz-blip-hero { align-items: center; text-align: center; gap: 6px; padding: 18px 12px 14px; border-radius: 14px;
+  background: radial-gradient(70% 80% at 50% 40%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 75%),
+    var(--sp-well, rgba(255,255,255,.03));
+  border: 1px solid var(--sp-line, var(--border-soft)); }
+.cz-blip-hero .cz-note { margin: 0; }
+.cz-blip-name { font-family: var(--body); font-size: 18px; font-weight: 600; color: var(--text-pri); }
+.cz-pet-row { min-height: 52px; padding: 8px 12px; }
+.cz-facts { display: flex; flex-direction: column; margin: 0; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border-soft); background: var(--bg-elevated); }
+.cz-fact { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 9px 12px; }
+.cz-fact + .cz-fact { border-top: 1px solid var(--border-soft); }
+.cz-fact dt { font-size: 12.5px; color: var(--text-sec); }
+.cz-fact dd { margin: 0; font-size: 13px; color: var(--text-pri); }
+.cz-moods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cz-mood { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px;
+  border-radius: 10px; background: var(--bg-elevated); border: 1px solid var(--border-soft); text-align: center; }
+.cz-mood-l { font-size: 12.5px; font-weight: 500; color: var(--text-pri); }
+.cz-mood-w { font-size: 11px; line-height: 1.3; color: var(--text-muted); }
+@media (max-width: 380px) { .cz-moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* ── Phone: warnings under the header, dialogs inside the screen ── */
 @media (max-width: 640px), (pointer: coarse) {
   .hud-top-stack,

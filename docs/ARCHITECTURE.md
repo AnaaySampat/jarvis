@@ -1260,7 +1260,7 @@ or a long press. It follows rule 3: a reply is celebrated only when a tool row s
 `completed` (or a card says `ok: true`) and nothing `failed` or went `unconfirmed`; a
 failure gets sympathy, an unconfirmed result a question mark. `usePet.js` keeps the
 clocks; its timers stop while the home is covered and under reduced motion, where the CSS
-drops all movement too. Customize ▸ Companion switches it off (`jarvis.pet.v1`, local only);
+drops all movement too. Appearance ▸ Blip switches it off (`jarvis.pet.v1`, local only);
 it also appears on the boot screen and in onboarding, its mood following the step.
 
 ### Ecosystem foundation preview
