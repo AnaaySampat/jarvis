@@ -406,6 +406,9 @@ export default function Settings({
   const [pcCommands, setPcCommands] = useState(sysInfo.pc_commands !== false);
   const [waMode, setWaMode] = useState(sysInfo.wa_mode || "off");
   const [waAllowed, setWaAllowed] = useState(sysInfo.wa_allowed || "");
+  const [telegramOn, setTelegramOn] = useState(sysInfo.telegram_on === true);
+  const [telegramAllowed, setTelegramAllowed] = useState(sysInfo.telegram_allowed || "");
+  const [telegramToken, setTelegramToken] = useState("");
   const [autopilotModel, setAutopilotModel] = useState(sysInfo.autopilot_model ?? "");
   const [autopilotThinking, setAutopilotThinking] = useState(
     (sysInfo.autopilot_thinking ?? -1) === 0 ? "off" : "dynamic",
@@ -493,6 +496,9 @@ export default function Settings({
       cfg.pc_commands = pcCommands;
       cfg.wa_mode = waMode;
       cfg.wa_allowed = waAllowed;
+      cfg.telegram_on = telegramOn;
+      cfg.telegram_allowed = telegramAllowed;
+      if (telegramToken.trim()) cfg.telegram_bot_token = telegramToken.trim();
     }
     // Offline-only fields — sent just for the offline edition so switching modes
     // doesn't trigger needless model re-discovery.
@@ -1278,6 +1284,99 @@ export default function Settings({
     </Group>
   );
 
+  // Telegram on this phone (TelegramBot.kt): the user's own bot, read natively by
+  // long-polling. Someone not allowed who writes is listed here to allow — that's how
+  // the user's own account is paired without looking its id up.
+  const telegramStatus =
+    {
+      ok: sysInfo.telegram_bot ? `Connected as @${sysInfo.telegram_bot}` : "Connected",
+      unauthorized: "Token refused",
+      conflict: "In use elsewhere",
+      offline: "Can't reach Telegram",
+      no_token: "Not set",
+    }[sysInfo.telegram_state] || undefined;
+  const telegramIds = telegramAllowed.split(/[^0-9]+/).filter(Boolean);
+  const telegramAsked = (sysInfo.telegram_strangers || []).filter(
+    (s) => !telegramIds.includes(String(s.id)),
+  );
+  const telegramGroup = IS_MOBILE && (
+    <Group title="Telegram">
+      <Toggle
+        label="Answer my Telegram bot"
+        checked={telegramOn}
+        onChange={setTelegramOn}
+        hint="Messages to your own Telegram bot from the accounts below get an answer in that chat. JARVIS can set alarms, timers and reminders, flip the phone's switches, play music and look things up — it never messages anyone else or reads your phone."
+      />
+      {telegramOn && (
+        <>
+          <KeyField
+            label="Bot token"
+            configured={sysInfo.has_telegram_token}
+            status={telegramStatus}
+            note="In Telegram, message @BotFather, send /newbot, and paste the token it gives you. It's kept in Android's secure storage."
+            value={telegramToken}
+            onChange={setTelegramToken}
+            placeholder="123456789:AA…"
+            removeName="telegram_bot_token"
+            onSave={onSave}
+          />
+          {sysInfo.telegram_state === "unauthorized" && (
+            <Warn>Telegram refused this token. Get a new one from @BotFather (/token).</Warn>
+          )}
+          {sysInfo.telegram_state === "conflict" && (
+            <Warn>
+              Another program is reading this bot&apos;s messages. Stop it, or give JARVIS a bot of
+              its own.
+            </Warn>
+          )}
+          <Field
+            label="Who may command JARVIS"
+            hint="Telegram user ids, separated by commas. Write to your bot from your own account and it appears below to allow. Groups and everyone else are ignored."
+          >
+            <textarea
+              className="sp-input"
+              rows={2}
+              value={telegramAllowed}
+              placeholder="123456789"
+              onChange={(e) => setTelegramAllowed(e.target.value)}
+              spellCheck={false}
+            />
+          </Field>
+          {telegramAsked.length > 0 && (
+            <div className="sp-field">
+              <div className="sp-label">Asked to use JARVIS</div>
+              {telegramAsked.map((s) => (
+                <div key={s.id} className="sp-asked">
+                  <span>
+                    {s.name} <span className="sp-desc">· id {s.id}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="sp-btn"
+                    onClick={() => setTelegramAllowed([...telegramIds, String(s.id)].join(", "))}
+                  >
+                    Allow
+                  </button>
+                </div>
+              ))}
+              <div className="sp-desc">Allow only accounts you know, then save.</div>
+            </div>
+          )}
+          <div className="sp-field">
+            <More label="How the Telegram bot works">
+              JARVIS reads your bot over a secure connection Telegram keeps open, from this phone —
+              no server of ours sits in between. It answers only while Android lets it run: when it
+              has been in the background a while, a “tap to run” notification appears instead, and
+              opening JARVIS answers it. With the wake word on, JARVIS keeps running and notices
+              messages at once; otherwise it looks at least every 15 minutes. A message older than
+              15 minutes when JARVIS sees it isn&apos;t run, and its sender is told so.
+            </More>
+          </div>
+        </>
+      )}
+    </Group>
+  );
+
   const calendarPage = (
     <Group>
       <Toggle
@@ -1725,14 +1824,24 @@ export default function Settings({
         id: "linked",
         title: "Devices",
         icon: "phone",
-        desc: "Your PC, your TV, and WhatsApp.",
-        words: "pc windows whatsapp paired remote tv television pair",
-        value: waMode !== "off" ? "WhatsApp on" : pcCommands ? "PC can ask" : "Off",
-        tone: pcCommands || waMode !== "off" ? "on" : "off",
+        desc: "Your PC, your TV, WhatsApp and Telegram.",
+        words: "pc windows whatsapp telegram bot paired remote tv television pair",
+        value:
+          waMode !== "off" && telegramOn
+            ? "WhatsApp, Telegram"
+            : waMode !== "off"
+              ? "WhatsApp on"
+              : telegramOn
+                ? "Telegram on"
+                : pcCommands
+                  ? "PC can ask"
+                  : "Off",
+        tone: pcCommands || waMode !== "off" || telegramOn ? "on" : "off",
         body: (
           <>
             {linkedPage}
             {whatsappGroup}
+            {telegramGroup}
           </>
         ),
       },

@@ -13,7 +13,7 @@
  * (the dispatcher's deps, consultations), standalone (one action without a model),
  * directPaths (direct commands and reads), turnContext + systemPrompt (what a model
  * turn is sent), turn (one request start to finish, saved via history) and entryPoints
- * (ask, askFromPc, askFromWhatsApp, resumeWorkflow).
+ * (ask, askFromPc, askFromWhatsApp, askFromTelegram, resumeWorkflow).
  */
 
 import type { BrainConfig } from "./config";
@@ -29,7 +29,13 @@ import { openBrain, type BrainContext } from "./requests/context";
 import { makeDeps } from "./requests/deps";
 import { standalone } from "./requests/standalone";
 import { turn } from "./requests/turn";
-import { askAgent, askFromPc, askFromWhatsApp, resumeWorkflow } from "./requests/entryPoints";
+import {
+  askAgent,
+  askFromPc,
+  askFromTelegram,
+  askFromWhatsApp,
+  resumeWorkflow,
+} from "./requests/entryPoints";
 
 export { buildSystemPrompt } from "./requests/systemPrompt";
 
@@ -50,6 +56,13 @@ export interface Brain {
   /** A WhatsApp command from a listed contact, answered on the phone (WhatsAppInbox):
    *  a turn limited to FROM_WHATSAPP_TOOLS. */
   askFromWhatsApp(
+    text: string,
+    sender: string,
+    request?: ChatRequestContext,
+  ): Promise<{ reply: string; ok: boolean }>;
+  /** A message to JARVIS's Telegram bot from an allowed account (TelegramBot.kt): a
+   *  turn limited to FROM_TELEGRAM_TOOLS. */
+  askFromTelegram(
     text: string,
     sender: string,
     request?: ChatRequestContext,
@@ -114,6 +127,7 @@ export function createBrain(opts: BrainOptions = {}): Brain {
       askAgent(ctx, text, display, images, agent, trace),
     askFromPc: (text, request) => askFromPc(ctx, text, request),
     askFromWhatsApp: (text, sender, request) => askFromWhatsApp(ctx, text, sender, request),
+    askFromTelegram: (text, sender, request) => askFromTelegram(ctx, text, sender, request),
     get config() {
       return ctx.getConfig();
     },

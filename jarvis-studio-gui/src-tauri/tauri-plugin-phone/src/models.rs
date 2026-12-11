@@ -532,6 +532,27 @@ pub struct WhatsAppReplyRequest {
     pub text: String,
 }
 
+/// Telegram on the phone (TelegramBot.kt): on/off and the Telegram user ids that may
+/// command JARVIS. The bot token is not here: TelegramBot reads it from Keystore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramConfigRequest {
+    pub enabled: bool,
+    pub allowed: String,
+}
+
+/// Telegram commands queued after `since` (TelegramBot.kt, polled, §5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramPollRequest {
+    pub since: i32,
+}
+
+/// The answer to Telegram command `seq`, sent to its chat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelegramReplyRequest {
+    pub seq: i32,
+    pub text: String,
+}
+
 /// Every timed routine, as JSON: `[{name, hour, minute, days: [0-6, 0 = Sunday], lastRun}]`
 /// (see RoutineAlarms.kt). Replaces whatever was scheduled before.
 #[derive(Debug, Clone, Serialize, Deserialize)]

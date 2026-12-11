@@ -78,6 +78,7 @@ export function useStoredConfig(pushWarning) {
         ["nvidiaKey", "nvidia_api_key"],
         ["tavilyKey", "tavily_api_key"],
         ["keenableKey", "keenable_api_key"],
+        ["telegramToken", "telegram_bot_token"],
       ]
         .filter(([, wireName]) => typeof cfg[wireName] === "string")
         .map(([name, wireName]) => [name, cfg[wireName].trim()]);
@@ -142,6 +143,9 @@ export function useStoredConfig(pushWarning) {
           next.updateChannel = cfg.update_channel;
         if (WA_MODES.has(cfg.wa_mode)) next.waMode = cfg.wa_mode;
         if (typeof cfg.wa_allowed === "string") next.waAllowed = cfg.wa_allowed.slice(0, 1_000);
+        if (typeof cfg.telegram_on === "boolean") next.telegramOn = cfg.telegram_on;
+        if (typeof cfg.telegram_allowed === "string")
+          next.telegramAllowed = cfg.telegram_allowed.slice(0, 1_000);
         if (typeof cfg.wake_word === "boolean") next.wakeWord = cfg.wake_word;
         if (wakeSensitivity !== undefined) next.wakeSensitivity = wakeSensitivity;
         if (typeof cfg.auto_switch_models === "boolean")

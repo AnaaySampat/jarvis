@@ -9,6 +9,7 @@ export const CONFIG_SECRET_FIELDS = [
   "nvidiaKey",
   "tavilyKey",
   "keenableKey",
+  "telegramToken",
 ] as const;
 export type ConfigSecretName = (typeof CONFIG_SECRET_FIELDS)[number];
 export type ConfigSecrets = Partial<Record<ConfigSecretName, string>>;

@@ -16,6 +16,7 @@
  *   useTaskStops.js     STOP at every scope + the cross-app STOP overlay
  *   useChatTurns.js     sendMessage/sendUpload/runAction, PC commands, agent + modes
  *   useWhatsApp.js      WhatsApp commands on the phone
+ *   useTelegram.js      Telegram messages to the user's JARVIS bot
  *   useAutoTurns.js     timed routines and shared links
  *   useConversations.js transcript hydration, greeting, saved conversations
  *   useMemorySync.js    Memory view, one memory with the PC, nightly digest
@@ -24,7 +25,7 @@
  *   useModels.js        model discovery, pooled catalogs, ranking, Repair
  * State and refs more than one domain touches are owned here and handed down. The
  * hooks run in this order on purpose: effects fire in call order, and the brain must
- * exist before the pollers that start turns (WhatsApp, routines, shares, assist)
+ * exist before the pollers that start turns (WhatsApp, Telegram, routines, shares, assist)
  * first tick, while the workflow subscription must exist before the brain recovers
  * interrupted runs.
  */
@@ -45,6 +46,7 @@ import { useTvLink } from "./brain/useTvLink";
 import { useTaskStops } from "./brain/useTaskStops";
 import { useChatTurns } from "./brain/useChatTurns";
 import { useWhatsApp } from "./brain/useWhatsApp";
+import { useTelegram } from "./brain/useTelegram";
 import { useAutoTurns } from "./brain/useAutoTurns";
 import { useConversations } from "./brain/useConversations";
 import { useMemorySync } from "./brain/useMemorySync";
@@ -197,6 +199,15 @@ export function useBrain() {
     beginChat,
     pushWarning,
   });
+  const { telegram } = useTelegram({
+    stored,
+    busyRef,
+    brainRef,
+    phoneTaskStopRef,
+    setStatus,
+    beginChat,
+    pushWarning,
+  });
   useAutoTurns({
     secretsReady,
     busyRef,
@@ -303,8 +314,14 @@ export function useBrain() {
       wa_mode: WA_MODES.has(stored.waMode) ? stored.waMode : "off",
       wa_allowed: typeof stored.waAllowed === "string" ? stored.waAllowed : "",
       wa_access: waAccess,
+      telegram_on: stored.telegramOn === true,
+      telegram_allowed: typeof stored.telegramAllowed === "string" ? stored.telegramAllowed : "",
+      has_telegram_token: Boolean(stored.telegramToken),
+      telegram_state: telegram.state,
+      telegram_bot: telegram.bot,
+      telegram_strangers: telegram.strangers,
     };
-  }, [hasKey, secretsReady, stored, availableModels, routing, waAccess, pcVersion]);
+  }, [hasKey, secretsReady, stored, availableModels, routing, waAccess, telegram, pcVersion]);
 
   // Mirror useWebSocket's return shape exactly so the HUD works unchanged. Fields
   // that have no phone meaning (yet) return inert defaults.

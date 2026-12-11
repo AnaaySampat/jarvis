@@ -259,6 +259,15 @@ impl<R: Runtime> Phone<R> {
     pub fn whatsapp_reply(&self, _p: WhatsAppReplyRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android." }))
     }
+    pub fn telegram_config(&self, _p: TelegramConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Telegram on the phone is only available on Android.", "state": "", "bot": "" }))
+    }
+    pub fn poll_telegram(&self, _p: TelegramPollRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "boot": 0, "seq": 0, "state": "", "bot": "", "commands": [], "strangers": [] }))
+    }
+    pub fn telegram_reply(&self, _p: TelegramReplyRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Telegram on the phone is only available on Android." }))
+    }
     pub fn poll_share(&self) -> crate::Result<ShareResponse> {
         Ok(ShareResponse { seq: 0, text: String::new(), boot: 0 })
     }

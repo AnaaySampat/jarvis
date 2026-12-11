@@ -33,7 +33,8 @@ pub struct Facts {
     pub whatsapp: bool,
     pub calendar_sync: bool,
     pub telegram: bool,
-    /// The Telegram poller's last word: "ok", "unauthorized", "offline" or "".
+    /// The Telegram listener's last word (TelegramBot.kt): "ok", "unauthorized",
+    /// "conflict", "offline", "no_token" or "" (not answered yet).
     pub telegram_state: String,
     /// Paired PC (`usePcLink`): "online", "connecting", "offline", "unauthorized", or ""
     /// (or "idle") when none is paired.
@@ -201,7 +202,8 @@ pub fn check(f: &Facts) -> Report {
             ("Notifications are blocked", notes_why),
             "notifications",
         ));
-        let needs_access = f.whatsapp || f.message_waiting > 0 || f.telegram;
+        // Telegram is read over the network, not from notifications.
+        let needs_access = f.whatsapp || f.message_waiting > 0;
         if needs_access || f.notification_access == Some(true) {
             let why = match (f.whatsapp, f.message_waiting > 0) {
                 (true, _) => "WhatsApp on the phone is on, but JARVIS can't see any messages.",
@@ -313,6 +315,26 @@ pub fn check(f: &Facts) -> Report {
                     Status::Fix,
                     "Telegram refused the bot token",
                     "The token is wrong or was revoked: get a new one from @BotFather.",
+                ),
+                "telegram",
+                "Open Telegram settings",
+            ),
+            "no_token" => with(
+                item(
+                    "telegram",
+                    Status::Fix,
+                    "Telegram has no bot token",
+                    "Make a bot with @BotFather and paste its token.",
+                ),
+                "telegram",
+                "Open Telegram settings",
+            ),
+            "conflict" => with(
+                item(
+                    "telegram",
+                    Status::Fix,
+                    "Another program reads the Telegram bot",
+                    "Only one program can read a bot: stop the other, or give JARVIS its own bot.",
                 ),
                 "telegram",
                 "Open Telegram settings",
@@ -472,5 +494,15 @@ mod tests {
             ..healthy()
         });
         assert_eq!(r.summary, "One thing needs you.");
+        // Telegram is read over the network: notification access is no business of its.
+        for state in ["no_token", "conflict"] {
+            let r = check(&Facts {
+                telegram: true,
+                telegram_state: state.into(),
+                notification_access: Some(false),
+                ..healthy()
+            });
+            assert_eq!(ids(&r, Status::Fix), vec!["telegram"]);
+        }
     }
 }

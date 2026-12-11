@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-telegram-config"
+description = "Enables the telegram_config command without any pre-configured scope."
+commands.allow = ["telegram_config"]
+
+[[permission]]
+identifier = "deny-telegram-config"
+description = "Denies the telegram_config command without any pre-configured scope."
+commands.deny = ["telegram_config"]

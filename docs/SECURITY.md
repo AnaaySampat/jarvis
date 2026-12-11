@@ -26,6 +26,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   output, with `trust` off (*Newer surfaces ▸ Math in replies*).
 - On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
   go to a number in the wrong country (N8).
+- Two new ways in, both off until turned on and not yet checked on a phone: the user's own
+  Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which holds
+  model keys and the user's recent words in native memory for one night (*Newer surfaces ▸
+  Overnight memory digest*).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -140,11 +144,12 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   direct command's kinds (never a call, a message or a phone task), only from the user's own
   requests on the phone, never from a PC or WhatsApp request, and the matcher's own reading
   comes first. A wrong one keeps running until forgotten in Memory ▸ Learned phrasings.
-- **PC and WhatsApp requests run without a phone prompt**, limited to the tool lists
-  `FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` (`brain/tools/registry.ts`). See below for
-  what a listed contact can still do.
+- **PC, WhatsApp and Telegram requests run without a phone prompt**, limited to the tool
+  lists `FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` / `FROM_TELEGRAM_TOOLS` (the same as
+  WhatsApp's; `brain/tools/registry.ts`). See below for what a listed contact can still do.
 - **Operator credentials in native memory.** For one phone task, model route URLs and auth
-  headers cross the bridge in `operator_start`. They are not journaled or logged.
+  headers cross the bridge in `operator_start`. They are not journaled or logged. The
+  overnight digest does the same for one night (`digest_arm`), below.
 - **Release builds allow cleartext traffic**, because pairing uses `ws://` inside a
   Tailscale tunnel with a signed handshake.
 - **TV control uses network ADB** (see below).
@@ -226,6 +231,34 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 - PC requests arrive over the signed link and can be turned off in Settings.
 - Over the same link, `memory.sync` merges facts and routines with the PC, so the paired PC
   is trusted with what later reaches the model.
+
+### Telegram
+
+- Off until turned on, with the user's own bot (made with @BotFather). Its token is a
+  Keystore secret like the model keys (`telegramToken`), read by `TelegramBot.kt` from
+  Keystore; it is never logged (the Bot API puts it in the URL, so request URLs aren't
+  logged either).
+- Only a private chat with an allowed account runs: allowed by Telegram's numeric user id,
+  not a @username, which can be given up and claimed by someone else. Groups, channels
+  and other bots are ignored. These turns get the WhatsApp rules above (`external`, no
+  memory facts or history, `FROM_TELEGRAM_TOOLS`).
+- Anyone else who writes to the bot gets one fixed answer per app run, naming nothing but
+  where the owner allows people, and is listed (name and id, memory only, five at most)
+  in Settings ▸ Devices ▸ Telegram for the user to allow. Allowing is a deliberate edit
+  and Save; the list warns to allow only known accounts.
+- Messages wait in native memory (20 at most) until JS takes them. The long-poll offset is
+  the only thing stored (app-private preferences).
+- Telegram's servers see the commands and the answers, under Telegram's terms.
+
+### Overnight memory digest
+
+- When JARVIS steps back, `digest_arm` hands native code the night's digest prompt (the
+  user's own recent messages, the remembered and forgotten facts) and the model routes,
+  which carry keys. Both are held in memory only (`OvernightDigest.kt`), never written; an
+  app restart loses them and the night falls back to the in-app digest.
+- The model's reply (at most five short facts) is kept in app-private preferences until
+  JARVIS next opens, then applied and deleted. Facts the user forgot in the meantime are
+  still refused: the check runs when the reply is applied.
 
 ### Notifications, messages and calls
 
@@ -342,5 +375,7 @@ is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:�
 | Update checks (IP address and user agent) | GitHub |
 | Answers to PC requests; facts and routines | The paired PC |
 | Answers to WhatsApp commands | The listed contact, through WhatsApp |
+| Telegram commands and their answers | Telegram (`api.telegram.org`), and the allowed account |
+| The overnight digest prompt (the user's recent messages and remembered facts) | The configured model providers, as by day |
 
 A provider with no key configured receives nothing.

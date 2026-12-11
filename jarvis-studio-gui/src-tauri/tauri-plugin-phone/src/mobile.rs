@@ -112,6 +112,9 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(whatsapp_config(payload: WhatsAppConfigRequest) -> serde_json::Value, "whatsappConfig");
     mobile_command!(poll_whatsapp(payload: WhatsAppPollRequest) -> serde_json::Value, "pollWhatsapp");
     mobile_command!(whatsapp_reply(payload: WhatsAppReplyRequest) -> serde_json::Value, "whatsappReply");
+    mobile_command!(telegram_config(payload: TelegramConfigRequest) -> serde_json::Value, "telegramConfig");
+    mobile_command!(poll_telegram(payload: TelegramPollRequest) -> serde_json::Value, "pollTelegram");
+    mobile_command!(telegram_reply(payload: TelegramReplyRequest) -> serde_json::Value, "telegramReply");
     mobile_command!(schedule_routines(payload: ScheduleRoutinesRequest) -> ScheduleRoutinesResponse, "scheduleRoutines");
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
     mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");

@@ -114,6 +114,23 @@ internal class WhatsAppReplyArgs {
 }
 
 @InvokeArg
+internal class TelegramConfigArgs {
+    var enabled: Boolean = false
+    var allowed: String = ""
+}
+
+@InvokeArg
+internal class TelegramPollArgs {
+    var since: Int = 0
+}
+
+@InvokeArg
+internal class TelegramReplyArgs {
+    var seq: Int = 0
+    var text: String = ""
+}
+
+@InvokeArg
 internal class ScrollArgs {
     var direction: String = "down"
 }
@@ -571,6 +588,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
         MediaSaves.watch(activity.applicationContext)
+        TelegramBot.ensure(activity)
         // ~3s of loadLabel calls, paid now in the background instead of by the first task.
         Thread({ LauncherApps.all(activity.applicationContext) }, "launcher-apps-warmup").start()
     }
@@ -2633,6 +2651,46 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(WhatsAppReplyArgs::class.java)
         autonomyScope.launch {
             val (ok, summary) = WhatsAppInbox.reply(args.seq, args.text)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Telegram on the phone (TelegramBot.kt): on/off and the allowed user ids. The
+     *  bot token is read from Keystore, where JS saved it (config_secret_set). */
+    @Command
+    fun telegramConfig(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramConfigArgs::class.java)
+        autonomyScope.launch {
+            TelegramBot.configure(activity, args.enabled, args.allowed)
+            invoke.resolve(result(true, if (args.enabled) "Telegram on." else "Telegram off.").apply {
+                put("state", TelegramBot.state)
+                put("bot", TelegramBot.bot)
+            })
+        }
+    }
+
+    /** Telegram commands after `since`, who asked to be let in, and how the listener is
+     *  doing (polled, §5). */
+    @Command
+    fun pollTelegram(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramPollArgs::class.java)
+        val (commands, strangers) = TelegramBot.poll(args.since)
+        invoke.resolve(JSObject().apply {
+            put("boot", TelegramBot.boot)
+            put("seq", TelegramBot.seq)
+            put("state", TelegramBot.state)
+            put("bot", TelegramBot.bot)
+            put("commands", TelegramBot.toJson(commands))
+            put("strangers", TelegramBot.strangersJson(strangers))
+        })
+    }
+
+    /** Answer one Telegram command in its chat. */
+    @Command
+    fun telegramReply(invoke: Invoke) {
+        val args = invoke.parseArgs(TelegramReplyArgs::class.java)
+        autonomyScope.launch {
+            val (ok, summary) = TelegramBot.reply(args.seq, args.text)
             invoke.resolve(result(ok, summary))
         }
     }

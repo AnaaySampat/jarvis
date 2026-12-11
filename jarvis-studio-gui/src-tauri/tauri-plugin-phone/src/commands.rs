@@ -157,6 +157,10 @@ phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest
 phone_command!(whatsapp_config(enabled: bool, allowed: String) -> serde_json::Value, WhatsAppConfigRequest);
 phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollRequest);
 phone_command!(whatsapp_reply(seq: i32, text: String) -> serde_json::Value, WhatsAppReplyRequest);
+// Telegram on the phone (TelegramBot.kt): the bot token stays in Keystore (config_secret_set).
+phone_command!(telegram_config(enabled: bool, allowed: String) -> serde_json::Value, TelegramConfigRequest);
+phone_command!(poll_telegram(since: i32) -> serde_json::Value, TelegramPollRequest);
+phone_command!(telegram_reply(seq: i32, text: String) -> serde_json::Value, TelegramReplyRequest);
 phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesResponse, ScheduleRoutinesRequest);
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);

@@ -77,6 +77,9 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-whatsapp-config`
 - `allow-poll-whatsapp`
 - `allow-whatsapp-reply`
+- `allow-telegram-config`
+- `allow-poll-telegram`
+- `allow-telegram-reply`
 - `allow-schedule-routines`
 - `allow-poll-routine-tap`
 - `allow-intents-sync`
@@ -1427,6 +1430,32 @@ Denies the poll_stop_overlay command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-poll-telegram`
+
+</td>
+<td>
+
+Enables the poll_telegram command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-telegram`
+
+</td>
+<td>
+
+Denies the poll_telegram command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-poll-wake-word`
 
 </td>
@@ -2096,6 +2125,58 @@ Enables the task_status command without any pre-configured scope.
 <td>
 
 Denies the task_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-telegram-config`
+
+</td>
+<td>
+
+Enables the telegram_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-telegram-config`
+
+</td>
+<td>
+
+Denies the telegram_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-telegram-reply`
+
+</td>
+<td>
+
+Enables the telegram_reply command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-telegram-reply`
+
+</td>
+<td>
+
+Denies the telegram_reply command without any pre-configured scope.
 
 </td>
 </tr>

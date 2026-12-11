@@ -62,6 +62,7 @@ second path.
   `home_network`, `poll_share`, `poll_assist`, `assist_close`, `intents_sync`,
   `poll_intent_fires`, `digest_arm`, `digest_take`
 - WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
+- Telegram: `telegram_config`, `poll_telegram`, `telegram_reply`
 - TV and LAN: `tv_shell`, `tv_capture`, `wol_send`
 - Secrets and identity: `config_secret_set`, `config_secret_get`, `config_secret_delete`,
   `identity_info`, `identity_sign_auth`, `identity_sign_envelope`, `identity_sign_pairing`,

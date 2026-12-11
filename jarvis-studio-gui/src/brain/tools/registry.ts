@@ -234,6 +234,13 @@ export const FROM_WHATSAPP_TOOLS: ReadonlySet<string> = new Set([
   "get_directions",
 ]);
 
+/**
+ * What a Telegram message to JARVIS's bot may use (useTelegram, TelegramBot.kt): the
+ * same as WhatsApp. It comes from an account the user allowed, which may be someone
+ * else's, so the same never-list holds.
+ */
+export const FROM_TELEGRAM_TOOLS: ReadonlySet<string> = FROM_WHATSAPP_TOOLS;
+
 /** The groups a turn can load: a blurb for load_tools, and the cue words that preload one. */
 export const TOOL_GROUPS = {
   files: {

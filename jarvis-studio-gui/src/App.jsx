@@ -58,7 +58,7 @@ const SETTINGS_PAGES = [
   ["files", "Files", "folder", "storage folder"],
   ["location", "Location", "globe", "location city weather gps"],
   ["calendar", "Calendar", "calendar", "agenda sync events"],
-  ["linked", "Devices", "phone", "pc whatsapp paired"],
+  ["linked", "Devices", "phone", "pc whatsapp telegram paired"],
   ["diagnostics", "System", "wrench", "diagnostics logs version"],
 ];
 

@@ -494,6 +494,60 @@ export async function whatsappReply(seq: number, text: string): Promise<ToolResu
   return toResult(await phoneJson<NativeReply>("whatsapp_reply", { seq, text }));
 }
 
+// ── Telegram on the phone (TelegramBot.kt) ──
+
+/** How the Telegram listener is doing: "" (off, or no answer yet), ok, unauthorized
+ *  (the token was refused), conflict (another program reads this bot), offline, or
+ *  no_token. */
+export type TelegramState = "" | "ok" | "unauthorized" | "conflict" | "offline" | "no_token";
+
+/** A message to JARVIS's bot from an allowed Telegram account. */
+export interface TelegramCommand {
+  seq: number;
+  sender: string;
+  userId: number;
+  text: string;
+  /** When it was sent (ms). */
+  at: number;
+}
+
+/** Someone not on the allow list who wrote to the bot (newest first). */
+export interface TelegramStranger {
+  id: number;
+  name: string;
+  at: number;
+}
+
+export interface TelegramPoll {
+  /** When the native process started; `seq` restarts with it. */
+  boot: number;
+  seq: number;
+  state: TelegramState;
+  /** The bot's @username, once Telegram said it. */
+  bot: string;
+  commands: TelegramCommand[];
+  strangers: TelegramStranger[];
+}
+
+/** Turn the Telegram bot on or off, with the user ids who may command JARVIS. The
+ *  token is read natively from Keystore, where it was saved (config_secret_set). */
+export function telegramConfig(
+  enabled: boolean,
+  allowed: string,
+): Promise<{ ok?: boolean; state?: TelegramState; bot?: string } | null> {
+  return phoneJson("telegram_config", { enabled, allowed });
+}
+
+/** Commands queued after `since`, and who asked to be let in. Null off-device. */
+export function pollTelegram(since: number): Promise<TelegramPoll | null> {
+  return phoneJson("poll_telegram", { since });
+}
+
+/** Answer command `seq` in its chat. ok only once Telegram took the reply. */
+export async function telegramReply(seq: number, text: string): Promise<ToolResult> {
+  return toResult(await phoneJson<NativeReply>("telegram_reply", { seq, text }));
+}
+
 /** Open Android's notification-access screen for JARVIS (no-op when it's on). */
 export async function requestNotificationAccess(): Promise<ToolResult> {
   return toResult(
