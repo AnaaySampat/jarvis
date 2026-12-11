@@ -20,6 +20,19 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-11, never run on a device: a reply that never starts speaking no longer keeps JARVIS busy.** Reported
+on the phone: "what is alpha bromo acid" got its answer on screen, then JARVIS still looked busy. The brain answers it
+in one model call; what held the turn was the wait for speech, which sat out its whole length ceiling (49 s for a
+600-character answer, 3 minutes for a long one) when Android never started the utterance, with STOP showing and a
+request typed on the home bar dropped. It lets go after 10 s now if speech hasn't started. A routine run from home,
+the bar's menu or the Routines card now carries the routine's name like every other routine run, so a "when I run
+it" reminder fires and the nightly digest doesn't read its steps as the user's words. Checks: `npm test` 1398 passed,
+11 skipped; typecheck and lint clean.
+
+**Open**: replies longer than the TTS engine's input limit (4000 characters on most) are never spoken: Android
+rejects them whole. Splitting them natively (`PhonePlugin.kt` `speakNow`) needs a build to verify. A request typed on
+the home bar while JARVIS is busy, speaking included, is dropped without a word.
+
 **Checks, run 2026-12-11** (one copy of each word list): `npm test` 1392 passed, 11 skipped; typecheck, lint, web
 build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host and wasm32) clean; Kotlin on a
 plain JVM 117 passed.

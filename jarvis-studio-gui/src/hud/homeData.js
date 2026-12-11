@@ -75,7 +75,10 @@ export function readinessRows({
  *  (routines.ts), so each step still reports its own real result. */
 export async function runRoutine(runAction, onSend, name) {
   const res = await runAction({ type: "routine", do: "run", name });
-  if (res?.ok) onSend(res.summary, `Run ${name}`);
+  // Named as the routine it runs, as every other routine run is: its steps aren't the
+  // user's words (the nightly digest, "when I mention…" reminders), and a "when I run
+  // <routine>" reminder fires on it.
+  if (res?.ok) onSend(res.summary, `Run ${name}`, undefined, false, { routine: name });
   return res;
 }
 
@@ -88,7 +91,6 @@ export function greeting(h) {
         ? "Good afternoon"
         : "Good evening";
 }
-
 
 /** The weather as one sentence: "It's 25° and overcast in Mumbai." */
 export function weatherLine(w) {
