@@ -21,6 +21,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # \w \d \s \b into ASCII/explicit forms, so the Unicode Perl-class tables (and the
 # perf engines, which buy nothing on one-sentence inputs) stay out of the .wasm.
 regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-gencat"] }
+unicode-segmentation = "1"
 
 [profile.release]
 opt-level = "s"

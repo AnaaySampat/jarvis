@@ -38,6 +38,9 @@ export interface ChatMessage {
   /** Someone else's words (a WhatsApp contact, a PC relay) or the reply to them: shown in
    *  the chat, never given to a later turn's model or to the memory digest. */
   external?: boolean;
+  /** A user turn that ran the saved routine of this name: its content is the routine's
+   *  steps, not the user's words, so the memory digest skips it. */
+  routine?: string;
 }
 
 /** A function/tool call emitted by the model. */
@@ -84,11 +87,14 @@ export interface ToolAvailability {
 }
 
 export interface ToolParam {
-  type: "string" | "integer" | "number" | "boolean";
+  type: "string" | "integer" | "number" | "boolean" | "array";
   description: string;
   enum?: string[];
   minimum?: number;
   maximum?: number;
+  /** An `array`'s element type (lists of strings: `list()` in definitions/define.ts). */
+  items?: { type: "string" };
+  maxItems?: number;
 }
 
 /**

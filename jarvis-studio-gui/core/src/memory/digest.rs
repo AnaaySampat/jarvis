@@ -25,24 +25,27 @@ const NIGHT_END_HOUR: u32 = 6;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Turn {
     pub role: String,
-    /// Truthy for turns JARVIS made itself (a routine run).
+    /// Someone else's words (WhatsApp, Telegram, the PC), or the reply to them.
     #[serde(default)]
     pub external: bool,
+    /// A turn that ran a saved routine: its text is the routine's steps, not the user's.
+    #[serde(default)]
+    pub routine: bool,
     /// The turn's text, already `String`-coerced.
     #[serde(default)]
     pub content: String,
 }
 
-/// The user's own words, without turns JARVIS made itself (a routine run).
+/// The user's own words: not someone else's, and not a routine's steps.
 pub fn user_texts(messages: &[Turn]) -> Vec<String> {
     messages
         .iter()
-        .filter(|m| m.role == "user" && !m.external)
+        .filter(|m| m.role == "user" && !m.external && !m.routine)
         .map(|m| {
             let squashed = js::re(r"\s+", "g").replace_all(&m.content, " ");
             js::utf16_slice(js::trim(&squashed), 0, 500)
         })
-        .filter(|t| !t.is_empty() && !t.starts_with("Run my routine") && !t.starts_with('['))
+        .filter(|t| !t.is_empty() && !t.starts_with('['))
         .collect()
 }
 
@@ -189,18 +192,23 @@ mod tests {
         Turn {
             role: role.into(),
             external,
+            routine: false,
             content: content.into(),
         }
     }
 
     #[test]
     fn user_texts_keeps_only_the_users_own_words() {
+        let routine = Turn {
+            routine: true,
+            ..turn("user", "turn on do not disturb", false)
+        };
         let turns = [
             turn("user", "  hello \n  there ", false),
             turn("assistant", "hi", false),
-            turn("user", "Run my routine morning", false),
+            routine,
             turn("user", "[system note]", false),
-            turn("user", "from a routine", true),
+            turn("user", "from Mum on WhatsApp", true),
             turn("user", "   ", false),
             turn("user", &"x".repeat(600), false),
         ];

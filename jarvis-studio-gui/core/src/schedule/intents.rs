@@ -7,9 +7,15 @@
 //! cooldown (24 h), and expires after 90 days. Cancelling is always explicit: nothing in an
 //! ordinary conversation ends one.
 //!
+//! Nothing here reads language. The model hands over typed values (the tool's `when` is
+//! an enum, `times` an integer, `about` a list of keywords, `all` a flag), so there is no
+//! word list to guess an event, a count or a subject from a sentence, in English or any
+//! other language. Matching a keyword is whole words by the Unicode word rules ([`words`]).
+//!
 //! Who sees which event:
 //! - What the user says to JARVIS (`mention`), and a routine running (`routine`): matched
-//!   here, on the turn's own words ([`match_chat`]); a hit is a note in that turn's request.
+//!   here ([`match_chat`]): the user's words, or the name of the routine the turn runs
+//!   (passed in by the caller that started it); a hit is a note in that turn's request.
 //! - Getting home (`home`) and a message from someone (`message`): the phone sees these
 //!   while JARVIS is closed (ArrivalWatcher.kt, the notification listener), so the native
 //!   side gets the armed ones ([`watch`]), posts the reminder itself and logs each fire;
@@ -21,13 +27,15 @@
 use crate::bridge::{run, CoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use unicode_segmentation::UnicodeSegmentation;
 
 const HOUR_MS: f64 = 3_600_000.0;
 const DAY_MS: f64 = 24.0 * HOUR_MS;
 /// At most once a day.
 pub const COOLDOWN_MS: f64 = DAY_MS;
-/// Three times, unless the user said "next time" (once).
+/// Three times, unless the model asks for another count (`times`: 1 for "next time").
 pub const MAX_FIRES: u32 = 3;
+/// The most `times` can ask for (the tool declares the same bound).
 const MOST_FIRES: u32 = 10;
 /// Ninety days, then it lapses.
 pub const EXPIRY_MS: f64 = 90.0 * DAY_MS;
@@ -37,14 +45,10 @@ const MAX_ARMED: usize = 30;
 const KEEP_ENDED_MS: f64 = 30.0 * DAY_MS;
 /// Intents one event can fire: a noisy set can't swamp a reply.
 const MAX_PER_EVENT: usize = 3;
+/// Keywords one `mention` intent listens for (the tool declares the same bound).
+const MAX_TERMS: usize = 6;
 const TEXT_MAX: usize = 280;
 const NAME_MAX: usize = 60;
-
-/// Words that don't make a subject ("the pharmacy" is about "pharmacy").
-const STOP_WORDS: [&str; 24] = [
-    "a", "an", "the", "my", "our", "your", "to", "of", "at", "in", "on", "for", "with", "about",
-    "i", "me", "we", "it", "is", "am", "are", "when", "next", "time",
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -76,9 +80,9 @@ pub struct Intent {
     /// What to remind the user of, in their words.
     pub text: String,
     pub on: On,
-    /// `mention`: alternatives, each a set of words that must all appear.
+    /// `mention`: the keywords or short phrases, as given; any one of them said fires it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub terms: Vec<Vec<String>>,
+    pub terms: Vec<String>,
     /// `message`: the person, as the user named them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
@@ -99,18 +103,22 @@ pub struct Intent {
     pub ended: Option<f64>,
 }
 
-/// The model's (or the form's) request, all strings as the tool passes them.
+/// The tool's request, typed as `manage_standing_reminder` declares it (the validator has
+/// already held the call to that declaration).
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct AddInput {
     pub remind: String,
-    /// "home", "message", "mention", "routine", or words that say which.
-    pub when: String,
+    /// The event, as declared: never guessed from the other fields.
+    pub when: Option<On>,
+    /// `message`: the person, as the user named them.
     pub from: String,
-    pub about: String,
+    /// `mention`: separate keywords or short phrases.
+    pub about: Vec<String>,
+    /// `routine`: the routine's name.
     pub routine: String,
-    /// How many times: "1" for "next time"; empty for the default.
-    pub times: String,
+    /// How many times (1 for "next time"); `None`: [`MAX_FIRES`].
+    pub times: Option<u32>,
 }
 
 /// What the phone can do, for an honest answer about whether it will fire.
@@ -185,13 +193,19 @@ pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreErr
                 add(list, &input, &facts, now, id)
             },
         ),
-        "intent_cancel" => run(a, |(list, query, now): (Vec<Intent>, String, f64)| {
-            cancel(list, &query, now)
-        }),
+        "intent_cancel" => run(
+            a,
+            |(list, query, all, now): (Vec<Intent>, String, bool, f64)| {
+                cancel(list, &query, all, now)
+            },
+        ),
         "intent_tidy" => run(a, |(list, now): (Vec<Intent>, f64)| tidy(list, now)),
-        "intent_match_chat" => run(a, |(list, text, now): (Vec<Intent>, String, f64)| {
-            match_chat(list, &text, now)
-        }),
+        "intent_match_chat" => run(
+            a,
+            |(list, text, routine, now): (Vec<Intent>, String, Option<String>, f64)| {
+                match_chat(list, &text, routine.as_deref(), now)
+            },
+        ),
         "intent_record_fires" => run(a, |(list, fires): (Vec<Intent>, Vec<NativeFire>)| {
             record_fires(list, &fires)
         }),
@@ -216,57 +230,32 @@ pub fn clean(raw: Vec<Value>) -> Vec<Intent> {
 
 // ── Words ───────────────────────────────────────────────────────────────────
 
-fn is_cjk(c: char) -> bool {
-    matches!(c as u32,
-        0x3040..=0x30FF   // Hiragana, Katakana
-        | 0x3400..=0x4DBF // Han extension A
-        | 0x4E00..=0x9FFF // Han
-        | 0x1100..=0x11FF // Hangul Jamo
-        | 0xAC00..=0xD7AF // Hangul syllables
-    )
-}
-
-/// Lower-cased words: runs of letters and digits. An unspaced CJK run is one word, so
-/// CJK terms are matched as substrings instead ([`term_in`]).
+/// Lower-cased words by the Unicode word rules (UAX #29). Spaces and punctuation separate
+/// them; in a script written without spaces (Chinese, Japanese, Thai) each character is
+/// its own word, so a keyword in any script is found as a run of whole words.
 fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
+        .unicode_words()
         .map(str::to_owned)
         .collect()
 }
 
-/// A term is in the text when it is one of its words, give or take a plural ("pharmacy",
-/// "pharmacies" aside); a CJK term when it occurs anywhere in it.
-fn term_in(term: &str, words: &[String], lower: &str) -> bool {
-    if term.chars().any(is_cjk) {
-        return lower.contains(term);
-    }
-    words.iter().any(|w| {
-        w == term
-            || w.strip_suffix('s').is_some_and(|s| s == term)
-            || w.strip_suffix("es").is_some_and(|s| s == term)
-            || term.strip_suffix('s').is_some_and(|t| t == w)
-    })
+/// Is the keyword said: are its words a run of consecutive words of the text? "car" is
+/// not in "career", "pharmacy" not in "pharmacist".
+fn said(keyword: &[String], text: &[String]) -> bool {
+    !keyword.is_empty() && text.windows(keyword.len()).any(|run| run == keyword)
 }
 
-/// "pharmacy, chemist" → [["pharmacy"], ["chemist"]]; "the launch checklist" →
-/// [["launch", "checklist"]]. Alternatives are split on commas, semicolons, slashes and
-/// " or ".
-fn parse_terms(about: &str) -> Vec<Vec<String>> {
-    let lower = about.to_lowercase().replace(" or ", ",");
-    let mut out: Vec<Vec<String>> = Vec::new();
-    for part in lower.split([',', ';', '/', '|']) {
-        let entry: Vec<String> = words(part)
-            .into_iter()
-            .filter(|w| !STOP_WORDS.contains(&w.as_str()))
-            .take(4)
-            .collect();
-        if !entry.is_empty() && !out.contains(&entry) {
-            out.push(entry);
+/// The model's keywords, tidied: blanks and repeats dropped, at most [`MAX_TERMS`].
+fn terms_of(about: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for term in about {
+        let term = squash(term, NAME_MAX);
+        if !words(&term).is_empty() && !out.iter().any(|t| same_name(t, &term)) {
+            out.push(term);
         }
     }
-    out.truncate(6);
+    out.truncate(MAX_TERMS);
     out
 }
 
@@ -318,39 +307,6 @@ pub fn tidy(list: Vec<Intent>, now: f64) -> Vec<Intent> {
 
 // ── Adding ──────────────────────────────────────────────────────────────────
 
-fn kind_of(input: &AddInput) -> Option<On> {
-    let when = input.when.to_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| when.contains(w));
-    if has(&["home", "arriv"]) {
-        Some(On::Home)
-    } else if has(&["message", "text", "whatsapp", "writes", "messag"]) {
-        Some(On::Message)
-    } else if has(&["routine"]) {
-        Some(On::Routine)
-    } else if has(&["mention", "talk", "say", "bring", "ask", "about", "chat"]) {
-        Some(On::Mention)
-    } else if !input.from.trim().is_empty() {
-        Some(On::Message)
-    } else if !input.routine.trim().is_empty() {
-        Some(On::Routine)
-    } else if !input.about.trim().is_empty() {
-        Some(On::Mention)
-    } else {
-        None
-    }
-}
-
-fn times_of(s: &str) -> u32 {
-    let t = s.trim().to_lowercase();
-    if t == "once" || t == "next time" {
-        return 1;
-    }
-    match t.parse::<f64>() {
-        Ok(n) if n.is_finite() && n >= 1.0 => (n.floor() as u32).min(MOST_FIRES),
-        _ => MAX_FIRES,
-    }
-}
-
 /// The event, in words: "when you get home", "when Mum messages you".
 pub fn trigger_phrase(i: &Intent) -> String {
     match i.on {
@@ -364,11 +320,7 @@ pub fn trigger_phrase(i: &Intent) -> String {
             i.routine.as_deref().unwrap_or("")
         ),
         On::Mention => {
-            let alts: Vec<String> = i
-                .terms
-                .iter()
-                .map(|e| format!("“{}”", e.join(" ")))
-                .collect();
+            let alts: Vec<String> = i.terms.iter().map(|t| format!("“{t}”")).collect();
             format!("when you mention {}", alts.join(" or "))
         }
     }
@@ -408,7 +360,7 @@ pub fn add(list: Vec<Intent>, input: &AddInput, facts: &Facts, now: f64, id: Str
     if text.is_empty() {
         return refuse("Say what to remind you of.");
     }
-    let Some(on) = kind_of(input) else {
+    let Some(on) = input.when else {
         return refuse(
             "Say when: when you get home, when someone messages you, when you mention \
              something, or when a routine runs. For a time of day, use a reminder instead.",
@@ -427,7 +379,7 @@ pub fn add(list: Vec<Intent>, input: &AddInput, facts: &Facts, now: f64, id: Str
         created: now,
         expires: now + EXPIRY_MS,
         cooldown_ms: COOLDOWN_MS,
-        max_fires: times_of(&input.times),
+        max_fires: input.times.map_or(MAX_FIRES, |n| n.clamp(1, MOST_FIRES)),
         fires: 0,
         last_fired: None,
         state: State::Armed,
@@ -435,9 +387,9 @@ pub fn add(list: Vec<Intent>, input: &AddInput, facts: &Facts, now: f64, id: Str
     };
     match on {
         On::Mention => {
-            intent.terms = parse_terms(&input.about);
+            intent.terms = terms_of(&input.about);
             if intent.terms.is_empty() {
-                return refuse("Say which subject to listen for (about).");
+                return refuse("Say which keywords to listen for (about).");
             }
         }
         On::Message => {
@@ -460,7 +412,7 @@ pub fn add(list: Vec<Intent>, input: &AddInput, facts: &Facts, now: f64, id: Str
     let trigger = trigger_phrase(&intent);
     if let Some(same) = list.iter().find(|i| {
         i.state == State::Armed
-            && trigger_phrase(i) == trigger
+            && trigger_phrase(i).to_lowercase() == trigger.to_lowercase()
             && i.text.to_lowercase() == intent.text.to_lowercase()
     }) {
         return Outcome {
@@ -498,12 +450,12 @@ pub fn add(list: Vec<Intent>, input: &AddInput, facts: &Facts, now: f64, id: Str
 
 // ── Cancelling and listing ──────────────────────────────────────────────────
 
-/// Cancel by id, or by words from its reminder or its event ("the pharmacy one");
-/// "all" cancels every armed intent. Never inferred: only an explicit cancel ends one.
-pub fn cancel(list: Vec<Intent>, query: &str, now: f64) -> Outcome {
+/// Cancel by id, or by words from its reminder or its event ("the pharmacy one"); `all`
+/// cancels every armed intent. Never inferred: only an explicit cancel ends one.
+pub fn cancel(list: Vec<Intent>, query: &str, all: bool, now: f64) -> Outcome {
     let mut list = tidy(list, now);
     let q = squash(query, 200).to_lowercase();
-    if q.is_empty() {
+    if q.is_empty() && !all {
         return refuse("Say which standing reminder to cancel.");
     }
     let armed: Vec<usize> = list
@@ -512,7 +464,6 @@ pub fn cancel(list: Vec<Intent>, query: &str, now: f64) -> Outcome {
         .filter(|(_, i)| i.state == State::Armed)
         .map(|(n, _)| n)
         .collect();
-    let all = matches!(q.as_str(), "all" | "everything" | "all of them");
     let hits: Vec<usize> = if all {
         armed
     } else {
@@ -618,20 +569,13 @@ fn capitalise(s: &str) -> String {
 
 // ── Matching ────────────────────────────────────────────────────────────────
 
-/// The routine a routine turn runs (`routine_turn`'s own wording), if it is one.
-fn routine_of_turn(text: &str) -> Option<&str> {
-    let rest = text.strip_prefix("Run my routine “")?;
-    rest.split_once("”.").map(|(name, _)| name)
-}
-
-/// The user's words to JARVIS (or a routine's turn) against the armed `mention` and
-/// `routine` intents. Fired ones are counted and returned, oldest first.
-pub fn match_chat(list: Vec<Intent>, text: &str, now: f64) -> Matched {
+/// A chat turn against the armed `mention` and `routine` intents. `routine` names the
+/// routine this turn runs, when it is one (the caller that started it says so): its text
+/// is then the routine's saved steps, not the user's words, so only routine intents can
+/// fire. Fired ones are counted and returned, oldest first.
+pub fn match_chat(list: Vec<Intent>, text: &str, routine: Option<&str>, now: f64) -> Matched {
     let mut list = tidy(list, now);
-    let routine = routine_of_turn(text);
-    let lower = text.to_lowercase();
-    // A routine's turn is the routine's saved words, not the user's: only routine intents.
-    let ws = if routine.is_some() {
+    let said_words = if routine.is_some() {
         Vec::new()
     } else {
         words(text)
@@ -652,12 +596,7 @@ pub fn match_chat(list: Vec<Intent>, text: &str, now: f64) -> Matched {
             continue;
         }
         let hit = match i.on {
-            On::Mention => {
-                !ws.is_empty()
-                    && i.terms.iter().any(|entry| {
-                        !entry.is_empty() && entry.iter().all(|t| term_in(t, &ws, &lower))
-                    })
-            }
+            On::Mention => i.terms.iter().any(|t| said(&words(t), &said_words)),
             On::Routine => routine
                 .zip(i.routine.as_deref())
                 .is_some_and(|(ran, wanted)| same_name(ran, wanted)),
@@ -745,11 +684,18 @@ mod tests {
         }
     }
 
-    fn input(when: &str) -> AddInput {
+    fn input(when: Option<On>) -> AddInput {
         AddInput {
             remind: "the prescription".into(),
-            when: when.into(),
+            when,
             ..AddInput::default()
+        }
+    }
+
+    fn about(terms: &[&str]) -> AddInput {
+        AddInput {
+            about: terms.iter().map(|t| (*t).to_owned()).collect(),
+            ..input(Some(On::Mention))
         }
     }
 
@@ -765,87 +711,111 @@ mod tests {
         out.list.unwrap_or_default()
     }
 
+    fn chat(list: Vec<Intent>, text: &str, at: f64) -> Matched {
+        match_chat(list, text, None, at)
+    }
+
     #[test]
     fn a_mention_fires_on_whole_words_and_respects_cooldown_fires_and_expiry() {
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "pharmacy, chemist".into(),
-                ..input("mention")
-            },
-        );
+        let list = added(vec![], &about(&["pharmacy", "chemists"]));
         // A word inside another word is no mention.
-        let m = match_chat(list, "I walked past the pharmacist", NOW);
+        let m = chat(list, "I walked past the pharmacist", NOW);
         assert!(m.fired.is_empty());
-        let m = match_chat(m.list, "Where's the nearest pharmacy?", NOW);
+        let m = chat(m.list, "Where's the nearest pharmacy?", NOW);
         assert_eq!(m.fired.len(), 1);
         // Within the cooldown: nothing.
-        let m = match_chat(m.list, "pharmacy again", NOW + HOUR_MS);
+        let m = chat(m.list, "pharmacy again", NOW + HOUR_MS);
         assert!(m.fired.is_empty());
-        let m = match_chat(m.list, "the CHEMISTS are shut", NOW + DAY_MS);
+        let m = chat(m.list, "the CHEMISTS are shut", NOW + DAY_MS);
         assert_eq!(m.fired.len(), 1);
-        let m = match_chat(m.list, "pharmacy", NOW + 2.0 * DAY_MS);
+        let m = chat(m.list, "pharmacy", NOW + 2.0 * DAY_MS);
         assert_eq!(m.fired.len(), 1);
         assert_eq!(m.list.first().map(|i| i.state), Some(State::Done));
-        let m = match_chat(m.list, "pharmacy", NOW + 3.0 * DAY_MS);
+        let m = chat(m.list, "pharmacy", NOW + 3.0 * DAY_MS);
         assert!(m.fired.is_empty());
 
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "car".into(),
-                ..input("mention")
-            },
-        );
-        let m = match_chat(list, "my car", NOW + EXPIRY_MS);
+        let list = added(vec![], &about(&["car"]));
+        let m = chat(list, "a career change", NOW);
+        assert!(m.fired.is_empty());
+        let m = chat(m.list, "my car", NOW + EXPIRY_MS);
         assert!(m.fired.is_empty());
         assert_eq!(m.list.first().map(|i| i.state), Some(State::Expired));
     }
 
     #[test]
-    fn every_word_of_an_alternative_must_appear() {
+    fn a_phrase_is_its_words_in_order() {
+        let list = added(vec![], &about(&["launch checklist"]));
+        assert_eq!(
+            list.first().map(|i| i.terms.clone()),
+            Some(vec!["launch checklist".to_owned()])
+        );
+        let m = chat(list, "the launch is Friday, the checklist isn't done", NOW);
+        assert!(m.fired.is_empty());
+        let m = chat(m.list, "is the Launch Checklist ready?", NOW);
+        assert_eq!(m.fired.len(), 1);
+    }
+
+    #[test]
+    fn keywords_in_scripts_written_without_spaces() {
+        let list = added(vec![], &about(&["薬局"]));
+        assert_eq!(chat(list, "近くの薬局はどこ", NOW).fired.len(), 1);
+        let list = added(vec![], &about(&["ร้านขายยา"]));
+        assert_eq!(chat(list, "ร้านขายยาอยู่ที่ไหน", NOW).fired.len(), 1);
+    }
+
+    #[test]
+    fn keywords_are_tidied_not_reinterpreted() {
         let list = added(
             vec![],
-            &AddInput {
-                about: "the launch checklist".into(),
-                ..input("talk about")
-            },
+            &about(&[
+                "  Pharmacy ",
+                "pharmacy",
+                "",
+                "!!",
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+            ]),
         );
         assert_eq!(
             list.first().map(|i| i.terms.clone()),
-            Some(vec![vec!["launch".to_owned(), "checklist".to_owned()]])
+            Some(
+                vec!["Pharmacy", "a", "b", "c", "d", "e"]
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            )
         );
-        let m = match_chat(list, "the launch is Friday", NOW);
-        assert!(m.fired.is_empty());
-        let m = match_chat(m.list, "checklist for the launch?", NOW);
-        assert_eq!(m.fired.len(), 1);
+        let none = add(vec![], &about(&["  ", "?"]), &facts(), NOW, "x".into());
+        assert!(!none.ok && none.summary.contains("keywords"));
     }
 
     #[test]
-    fn cjk_terms_match_inside_unspaced_text() {
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "薬局".into(),
-                ..input("mention")
-            },
-        );
-        assert_eq!(match_chat(list, "近くの薬局はどこ", NOW).fired.len(), 1);
-    }
-
-    #[test]
-    fn next_time_means_once() {
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "car".into(),
-                times: "1".into(),
-                ..input("mention")
-            },
-        );
-        let m = match_chat(list, "car", NOW);
+    fn times_is_taken_as_given_within_its_bounds() {
+        let once = AddInput {
+            times: Some(1),
+            ..about(&["car"])
+        };
+        let m = chat(added(vec![], &once), "car", NOW);
         assert_eq!(m.fired.len(), 1);
         assert_eq!(m.list.first().map(|i| i.state), Some(State::Done));
+        let fires = |times: Option<u32>| {
+            added(
+                vec![],
+                &AddInput {
+                    times,
+                    ..about(&["car"])
+                },
+            )
+            .first()
+            .map(|i| i.max_fires)
+        };
+        assert_eq!(fires(None), Some(MAX_FIRES));
+        assert_eq!(fires(Some(0)), Some(1));
+        assert_eq!(fires(Some(99)), Some(MOST_FIRES));
     }
 
     #[test]
@@ -854,31 +824,56 @@ mod tests {
             vec![],
             &AddInput {
                 routine: "Morning briefing".into(),
-                ..input("")
+                ..input(Some(On::Routine))
             },
         );
-        let turn = crate::schedule::routines::routine_turn("morning briefing", "weather");
-        let m = match_chat(list, "what's my morning briefing routine?", NOW);
+        let m = chat(list, "what's my morning briefing routine?", NOW);
         assert!(m.fired.is_empty());
-        assert_eq!(match_chat(m.list, &turn, NOW).fired.len(), 1);
+        let m = match_chat(m.list, "weather", Some("evening"), NOW);
+        assert!(m.fired.is_empty());
+        assert_eq!(
+            match_chat(m.list, "weather", Some("morning briefing"), NOW)
+                .fired
+                .len(),
+            1
+        );
     }
 
     #[test]
     fn a_routines_words_dont_fire_mentions() {
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "weather".into(),
-                ..input("mention")
-            },
-        );
-        let turn = crate::schedule::routines::routine_turn("briefing", "the weather");
-        assert!(match_chat(list, &turn, NOW).fired.is_empty());
+        let list = added(vec![], &about(&["weather"]));
+        assert!(match_chat(list, "the weather", Some("briefing"), NOW)
+            .fired
+            .is_empty());
+    }
+
+    #[test]
+    fn the_event_is_declared_never_guessed() {
+        // A person or keywords don't imply an event: the call must say which.
+        let guess = AddInput {
+            from: "Mum".into(),
+            about: vec!["car".into()],
+            ..input(None)
+        };
+        let out = add(vec![], &guess, &facts(), NOW, "x".into());
+        assert!(!out.ok && out.summary.starts_with("Say when"));
+        let missing = add(vec![], &input(Some(On::Message)), &facts(), NOW, "x".into());
+        assert!(!missing.ok && missing.summary.contains("(from)"));
+        let missing = add(vec![], &input(Some(On::Routine)), &facts(), NOW, "x".into());
+        assert!(!missing.ok && missing.summary.contains("(routine)"));
+        // The tool's own shape deserializes; an event the tool doesn't declare doesn't.
+        let typed: Result<AddInput, _> = serde_json::from_value(serde_json::json!({
+            "remind": "x", "when": "mention", "about": ["car"], "times": 2
+        }));
+        assert!(typed.is_ok_and(|t| t.when == Some(On::Mention) && t.times == Some(2)));
+        let unknown: Result<AddInput, _> =
+            serde_json::from_value(serde_json::json!({"remind": "x", "when": "tomorrow"}));
+        assert!(unknown.is_err());
     }
 
     #[test]
     fn home_and_message_go_to_the_native_watcher_with_an_honest_caveat() {
-        let home = add(vec![], &input("when I get home"), &facts(), NOW, "h".into());
+        let home = add(vec![], &input(Some(On::Home)), &facts(), NOW, "h".into());
         assert!(home.ok);
         assert!(home.summary.contains("when you get home"));
         assert!(!home.summary.contains("can't fire"));
@@ -886,24 +881,28 @@ mod tests {
             home_known: false,
             ..facts()
         };
-        let blind = add(vec![], &input("home"), &unknown, NOW, "h".into());
+        let blind = add(vec![], &input(Some(On::Home)), &unknown, NOW, "h".into());
         assert!(blind.ok && blind.summary.contains("can't fire yet"));
-        let browser = add(vec![], &input("home"), &Facts::default(), NOW, "h".into());
+        let browser = add(
+            vec![],
+            &input(Some(On::Home)),
+            &Facts::default(),
+            NOW,
+            "h".into(),
+        );
         assert!(!browser.ok);
 
         let msg = AddInput {
             from: "Mum".into(),
             remind: "ask about Sunday".into(),
-            ..input("")
+            ..input(Some(On::Message))
         };
         let list = added(home.list.unwrap_or_default(), &msg);
         let w = watch(&list, NOW);
         assert_eq!(w.len(), 2);
         assert_eq!(w.get(1).and_then(|x| x.from.clone()), Some("Mum".into()));
         // A home/message intent never fires from chat.
-        assert!(match_chat(list.clone(), "I'm home, Mum", NOW)
-            .fired
-            .is_empty());
+        assert!(chat(list.clone(), "I'm home, Mum", NOW).fired.is_empty());
 
         let list = record_fires(
             list,
@@ -921,18 +920,17 @@ mod tests {
 
     #[test]
     fn duplicates_limits_and_bad_requests() {
-        let a = input("home");
+        let a = input(Some(On::Home));
         let list = added(vec![], &a);
         let again = add(list.clone(), &a, &facts(), NOW, "other".into());
         assert!(again.ok && again.summary.starts_with("Already set"));
         assert_eq!(again.list.map(|l| l.len()), Some(1));
-        assert!(!add(vec![], &input("tomorrow at 9"), &facts(), NOW, "x".into()).ok);
         assert!(
             !add(
                 vec![],
                 &AddInput {
                     remind: " ".into(),
-                    ..input("home")
+                    ..input(Some(On::Home))
                 },
                 &facts(),
                 NOW,
@@ -942,65 +940,49 @@ mod tests {
         );
         let mut many = Vec::new();
         for n in 0..MAX_ARMED {
-            let i = AddInput {
-                about: format!("topic{n}"),
-                ..input("mention")
-            };
-            many = add(many, &i, &facts(), NOW, format!("{n}"))
+            let topic = format!("topic{n}");
+            many = add(many, &about(&[&topic]), &facts(), NOW, format!("{n}"))
                 .list
                 .unwrap_or_default();
         }
-        let full = add(
-            many,
-            &AddInput {
-                about: "one more".into(),
-                ..input("mention")
-            },
-            &facts(),
-            NOW,
-            "x".into(),
-        );
+        let full = add(many, &about(&["one more"]), &facts(), NOW, "x".into());
         assert!(!full.ok);
     }
 
     #[test]
     fn cancel_is_explicit_and_unambiguous() {
-        let list = added(vec![], &input("home"));
+        let list = added(vec![], &input(Some(On::Home)));
         let list = added(
             list,
             &AddInput {
                 remind: "ask about Sunday".into(),
                 from: "Mum".into(),
-                ..input("")
+                ..input(Some(On::Message))
             },
         );
-        assert!(!cancel(list.clone(), "nothing like it", NOW).ok);
+        assert!(!cancel(list.clone(), "nothing like it", false, NOW).ok);
+        assert!(!cancel(list.clone(), " ", false, NOW).ok);
         let two = AddInput {
             remind: "the prescription refill".into(),
-            about: "chemist".into(),
-            ..input("mention")
+            ..about(&["chemist"])
         };
         let list = added(list, &two);
-        let ambiguous = cancel(list.clone(), "prescription", NOW);
+        let ambiguous = cancel(list.clone(), "prescription", false, NOW);
         assert!(!ambiguous.ok && ambiguous.summary.contains("matches 2"));
-        let by_event = cancel(list.clone(), "mum", NOW);
+        let by_event = cancel(list.clone(), "mum", false, NOW);
         assert!(by_event.ok, "{}", by_event.summary);
         let list = by_event.list.unwrap_or_default();
         assert_eq!(watch(&list, NOW).len(), 1);
-        let all = cancel(list, "all", NOW);
+        // "all" is a word like any other; only the flag cancels everything.
+        assert!(!cancel(list.clone(), "all", false, NOW).ok);
+        let all = cancel(list, "", true, NOW);
         assert!(all.ok);
         assert!(describe(&all.list.unwrap_or_default(), NOW).starts_with("No standing"));
     }
 
     #[test]
     fn describe_note_and_cleaning() {
-        let list = added(
-            vec![],
-            &AddInput {
-                about: "car or bike".into(),
-                ..input("mention")
-            },
-        );
+        let list = added(vec![], &about(&["car", "bike"]));
         let d = describe(&list, NOW);
         assert!(d.contains("When you mention “car” or “bike”: the prescription (90 days left)"));
         let n = note(&[NoteItem {
@@ -1016,7 +998,7 @@ mod tests {
         ];
         assert_eq!(clean(raw).len(), 1);
         // Ended long ago: dropped.
-        let gone = cancel(list, "all", NOW).list.unwrap_or_default();
+        let gone = cancel(list, "", true, NOW).list.unwrap_or_default();
         assert!(tidy(gone, NOW + KEEP_ENDED_MS + 1.0).is_empty());
     }
 }

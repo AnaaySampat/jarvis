@@ -3,7 +3,7 @@
  * the agenda, and JARVIS's own HUD / interface.
  */
 
-import { int, str, type ToolDef } from "./define";
+import { bool, int, list, str, type ToolDef } from "./define";
 
 export const BRAIN_TOOLS: ToolDef[] = [
   // ── Brain-local tools (memory, schedule, time, chat) ──
@@ -204,12 +204,14 @@ export const BRAIN_TOOLS: ToolDef[] = [
       remind: str("For 'add': what to remind them of, in their words."),
       when: str("For 'add': the event to wait for.", ["home", "message", "mention", "routine"]),
       from: str("For when='message': the person, exactly as the user named them."),
-      about: str(
-        "For when='mention': the subject's words; alternatives comma-separated ('pharmacy, chemist').",
+      about: list(
+        "For when='mention': the keywords or short phrases to listen for, one per item, in the user's language, with the other forms they might say (['pharmacy', 'pharmacies', 'chemist']). Any one of them fires it.",
+        6,
       ),
       routine: str("For when='routine': the routine's name."),
-      times: str("For 'add': '1' when they said 'next time'; omit for up to 3 times."),
-      match: str("For 'cancel': words from the reminder or its event, or 'all'."),
+      times: int("For 'add': how many times to remind them; 1 for 'next time'. Omit for 3.", 1, 10),
+      match: str("For 'cancel': words from the reminder or its event."),
+      all: bool("For 'cancel': cancel every standing reminder (only when the user asks)."),
     },
     required: ["action"],
     group: "planner",
@@ -217,12 +219,13 @@ export const BRAIN_TOOLS: ToolDef[] = [
       type: "intent",
       do: a.action ?? "list",
       remind: a.remind ?? "",
-      when: a.when ?? "",
+      when: a.when ?? null,
       from: a.from ?? "",
-      about: a.about ?? "",
+      about: a.about ?? [],
       routine: a.routine ?? "",
-      times: a.times ?? "",
+      times: a.times ?? null,
       match: a.match ?? "",
+      all: a.all === true,
     }),
   },
   {

@@ -345,6 +345,7 @@ export class PersistentStore implements MemoryStore {
       content: clip(message.content),
       ...(message.display ? { display: message.display } : {}),
       ...(message.external ? { external: true } : {}),
+      ...(message.routine ? { routine: message.routine } : {}),
       uiId: message.uiId,
       uiPending: message.uiPending === true,
     };
@@ -359,6 +360,7 @@ export class PersistentStore implements MemoryStore {
       content: clip(message.content),
       ...(message.display ? { display: message.display } : {}),
       ...(message.external ? { external: true } : {}),
+      ...(message.routine ? { routine: message.routine } : {}),
       uiId: message.uiId,
       uiPending: message.uiPending === true,
     });

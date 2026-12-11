@@ -5,12 +5,16 @@
  * by rule (never a model call), at most 3 times (once for "next time"), at most once a day,
  * for 90 days, and only cancelled when the user says so.
  *
+ * The model does the language work once, when it calls the tool: the event is an enum, the
+ * count an integer, the subject a list of keywords. Nothing here parses a sentence.
+ *
  * The decisions (validation, matching, the lifecycle, the words) are Rust:
  * `core/src/schedule/intents.rs`. This module keeps the effects: storage, ids, the clock,
  * and the native watcher. Two kinds of event, two places they're seen:
- * - What the user says to JARVIS, and a routine running: `intentNote` matches the turn's
- *   own words when its request is built (requests/turnContext.ts), and a hit becomes a
- *   note in that request. The model says it; nothing is run for it.
+ * - What the user says to JARVIS, and a routine running: `intentNote` matches the turn
+ *   when its request is built (requests/turnContext.ts): the user's words, or the routine
+ *   the request says it runs (`ChatRequestContext.routine`). A hit becomes a note in that
+ *   request. The model says it; nothing is run for it.
  * - Getting home and a message from someone: the phone sees these with JARVIS closed, so
  *   the armed ones go to StandingIntents.kt (`intents_sync`), which posts the reminder
  *   itself and logs the fire; `syncIntentFires` counts those here.
@@ -24,8 +28,9 @@ import { localISODate } from "./store";
 export interface StandingIntent {
   id: string;
   text: string;
-  on: "mention" | "home" | "message" | "routine";
-  terms?: string[][];
+  on: IntentEvent;
+  /** `mention`: the keywords, as given; any one said fires it. */
+  terms?: string[];
   from?: string;
   routine?: string;
   created: number;
@@ -38,14 +43,20 @@ export interface StandingIntent {
   ended?: number;
 }
 
-/** What the tool passes: every field a string, as the model gave it. */
+export type IntentEvent = "mention" | "home" | "message" | "routine";
+
+/** What the tool passes, typed as it declares it (manage_standing_reminder). */
 export interface IntentInput {
   remind?: string;
-  when?: string;
+  when?: IntentEvent;
+  /** when "message": the person. */
   from?: string;
-  about?: string;
+  /** when "mention": separate keywords or short phrases. */
+  about?: string[];
+  /** when "routine": the routine's name. */
   routine?: string;
-  times?: string;
+  /** How many times (1 for "next time"); omitted: 3. */
+  times?: number;
 }
 
 export interface IntentResult {
@@ -114,11 +125,11 @@ export async function addIntent(input: IntentInput, now = Date.now()): Promise<I
     before,
     {
       remind: input.remind ?? "",
-      when: input.when ?? "",
+      when: input.when ?? null,
       from: input.from ?? "",
-      about: input.about ?? "",
+      about: input.about ?? [],
       routine: input.routine ?? "",
-      times: input.times ?? "",
+      times: input.times ?? null,
     },
     facts,
     now,
@@ -128,9 +139,13 @@ export async function addIntent(input: IntentInput, now = Date.now()): Promise<I
   return { ok: res.ok, summary: res.summary, intent: res.intent };
 }
 
-/** Cancel one by its words, or "all". Never inferred from conversation. */
-export async function cancelIntent(query: string, now = Date.now()): Promise<IntentResult> {
-  const res = coreCall<Outcome>("schedule.intent_cancel", load(now), query, now);
+/** Cancel one by its words, or every one (`all`). Never inferred from conversation. */
+export async function cancelIntent(
+  query: string,
+  all = false,
+  now = Date.now(),
+): Promise<IntentResult> {
+  const res = coreCall<Outcome>("schedule.intent_cancel", load(now), query, all, now);
   if (res.ok && res.list) await save(res.list);
   return { ok: res.ok, summary: res.summary, intent: res.intent };
 }
@@ -140,11 +155,12 @@ export function describeIntents(now = Date.now()): IntentResult {
 }
 
 /**
- * The user's words to JARVIS (or a routine's turn) against the armed `mention` and
- * `routine` intents. Fired ones are counted now, and come back as the request note that
- * tells the model to remind the user; "" when nothing fired.
+ * A chat turn against the armed `mention` and `routine` intents: the user's words, or,
+ * for a turn that runs a routine, that routine's name (its text is the routine's saved
+ * steps, not the user's words). Fired ones are counted now, and come back as the request
+ * note that tells the model to remind the user; "" when nothing fired.
  */
-export function intentNote(text: string, now = Date.now()): string {
+export function intentNote(text: string, routine: string | null = null, now = Date.now()): string {
   const list = load(now);
   if (!list.some((i) => i.state === "armed" && (i.on === "mention" || i.on === "routine")))
     return "";
@@ -152,6 +168,7 @@ export function intentNote(text: string, now = Date.now()): string {
     "schedule.intent_match_chat",
     list,
     text,
+    routine,
     now,
   );
   if (!res.fired.length) return "";

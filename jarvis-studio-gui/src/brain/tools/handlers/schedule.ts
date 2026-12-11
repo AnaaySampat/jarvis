@@ -5,7 +5,7 @@
 
 import { agendaStartMillis, attachCalendarReceipt, runSchedule } from "../../schedule/store";
 import { parseReminderDetail } from "../../schedule/reminderTime";
-import { addIntent, cancelIntent, describeIntents } from "../../schedule/intents";
+import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
 import {
   addRoutine,
   claimRoutine,
@@ -278,16 +278,17 @@ export const routine: Handler = async (spec) => {
 export const intent: Handler = async (spec) => {
   switch (String(spec.do ?? "list").toLowerCase()) {
     case "add":
+      // Typed as the tool declares them (the validator held the call to that).
       return addIntent({
         remind: String(spec.remind ?? ""),
-        when: String(spec.when ?? ""),
+        when: (spec.when ?? undefined) as IntentEvent | undefined,
         from: String(spec.from ?? ""),
-        about: String(spec.about ?? ""),
+        about: Array.isArray(spec.about) ? spec.about.map(String) : [],
         routine: String(spec.routine ?? ""),
-        times: String(spec.times ?? ""),
+        times: typeof spec.times === "number" ? spec.times : undefined,
       });
     case "cancel":
-      return cancelIntent(String(spec.match ?? ""));
+      return cancelIntent(String(spec.match ?? ""), spec.all === true);
     default:
       return describeIntents();
   }

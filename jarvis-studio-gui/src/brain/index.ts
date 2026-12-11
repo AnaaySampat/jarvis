@@ -83,6 +83,9 @@ export interface ChatRequestContext {
   spoken?: boolean;
   /** A file the user attached (attachments.ts): read beside the request, never as it. */
   file?: AttachedFile;
+  /** This request runs the user's saved routine of this name: its text is the routine's
+   *  steps, not the user's words (standing reminders, the memory digest). */
+  routine?: string;
   /** STOP for this request alone: aborts its model calls, and the turn runs nothing new
    *  once it fires. Per request, so a later turn clearing the shared phone-STOP flag can
    *  never revive a stopped one. */

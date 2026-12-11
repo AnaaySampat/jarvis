@@ -65,7 +65,9 @@ export function useAutoTurns({
       due ??= dueRoutines()[0];
       if (!due) return;
       markRoutineRan(due.name);
-      void sendMessage(routineTurn(due), `Run ${due.name}`);
+      void sendMessage(routineTurn(due), `Run ${due.name}`, undefined, false, {
+        routine: due.name,
+      });
     };
     void tick();
     const id = setInterval(tick, 30_000);
@@ -100,9 +102,7 @@ export function useAutoTurns({
       } else {
         const url = linkUrl(link);
         void sendMessage(`Play this on the TV: ${url}`, `📺 ${url}`, undefined, false, {
-          type: "tv_control",
-          do: "cast",
-          target: url,
+          action: { type: "tv_control", do: "cast", target: url },
         });
       }
     };

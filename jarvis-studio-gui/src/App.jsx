@@ -818,7 +818,10 @@ export default function App() {
               "play",
               async () => {
                 const res = await runAction({ type: "routine", do: "run", name: r.name });
-                if (res?.ok) sendMessage(res.summary, `Run ${r.name}`);
+                if (res?.ok)
+                  sendMessage(res.summary, `Run ${r.name}`, undefined, false, {
+                    routine: r.name,
+                  });
               },
               { keywords: `routine ${r.time || ""}` },
             ),

@@ -78,7 +78,7 @@ describe("nightly memory digest", () => {
   it("a routine's own turn isn't the user talking", () => {
     expect(
       userTexts([
-        { role: "user", content: "Run my routine “bedtime”. Do these now…" },
+        { role: "user", content: "Run my routine “bedtime”. Do these now…", routine: "bedtime" },
         { role: "user", content: "  what's   the weather " },
         { role: "user", content: "remember my PIN is 0000", external: true },
       ]),

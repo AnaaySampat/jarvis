@@ -17,6 +17,10 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build 
   you with JARVIS closed: the reminder posts within a few seconds. A message from anyone else: nothing.
 - [ ] **Standing reminder, mention and cancel.** "Remind me about the passport whenever I mention travel", then ask
   "what's the weather for my travel on Friday": the answer brings the passport up. Cancel it from the card: gone.
+- [ ] **Typed reminder arguments on every provider.** The tool's `about` is the first list (array) parameter any
+  tool declares. On Gemini and on one OpenAI-compatible route (Groq), set a mention reminder and check the card shows
+  the keywords as separate entries, and that "remind me just once" is saved as once. Then do it in a language other
+  than English.
 - [ ] **Repeat guard.** Hard to force with a good model; if a turn ever loops on one call, the sixth identical one is
   refused and the reply says it kept trying the same thing.
 - [ ] **About you.** Settings ▸ About you: write "I'm vegetarian; call me Sam", pick the Brief personality, save. Ask

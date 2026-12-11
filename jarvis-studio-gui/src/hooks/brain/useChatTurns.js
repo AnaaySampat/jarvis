@@ -62,8 +62,11 @@ export function useChatTurns({
     searchNextRef.current = Boolean(on);
     setSearchNextState(Boolean(on));
   }, []);
+  /** `options`: `action` (a spec to run instead of asking), `file` (an attachment),
+   *  `routine` (the name of the saved routine this turn runs). */
   const sendMessage = useCallback(
-    async (text, display, photo, targetPc = false, action, file) => {
+    async (text, display, photo, targetPc = false, options = {}) => {
+      const { action, file, routine } = options;
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
@@ -91,9 +94,11 @@ export function useChatTurns({
         file ? `${t} [file attached: ${file.name}]` : t,
         display || (onPc ? `💻 On your PC: ${t}` : undefined),
         photo,
+        false,
+        routine,
       );
       let spoken;
-      const request = { ...chat.request, signal: stop.signal };
+      const request = { ...chat.request, signal: stop.signal, ...(routine ? { routine } : {}) };
       try {
         const work = spec
           ? brainRef.current
@@ -284,14 +289,9 @@ export function useChatTurns({
           return;
         }
         const ask = prompt || "Summarise this file.";
-        await sendMessage(
-          ask,
-          `📄 ${file.name}${prompt ? ` — ${prompt}` : ""}`,
-          undefined,
-          false,
-          undefined,
-          attached,
-        );
+        await sendMessage(ask, `📄 ${file.name}${prompt ? ` — ${prompt}` : ""}`, undefined, false, {
+          file: attached,
+        });
         return;
       }
       if (kind !== "image") {

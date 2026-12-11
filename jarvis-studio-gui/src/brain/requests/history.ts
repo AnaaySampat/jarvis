@@ -24,5 +24,6 @@ export async function rememberTurn(
     await memory.appendTurn({
       ...message,
       ...(request ? { uiId: message.role === "user" ? request.userId : request.replyId } : {}),
+      ...(message.role === "user" && request?.routine ? { routine: request.routine } : {}),
     });
 }

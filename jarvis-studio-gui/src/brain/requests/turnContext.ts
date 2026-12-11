@@ -102,7 +102,7 @@ export async function buildTurnRequest(
   const facts = await factsP;
   // A standing reminder waiting for these words (or this routine) fires now: counted
   // once, here, for the user's own requests only, never a scoped one (WhatsApp, the PC).
-  const reminders = scope ? "" : intentNote(text);
+  const reminders = scope ? "" : intentNote(text, request?.routine ?? null);
   const requestNote = (
     (facts.length ? `\n\n${userContext(facts)}` : "") +
     (reminders ? `\n\n${reminders}` : "") +

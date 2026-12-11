@@ -71,13 +71,14 @@ export function digestDue(now: Date = new Date(), pending: string | null = null)
   );
 }
 
-/** The user's own words, without turns JARVIS made itself (a routine run). */
+/** The user's own words: not someone else's, and not a routine's steps. */
 export function userTexts(messages: ChatMessage[]): string[] {
   return coreCall(
     "memory.user_texts",
     messages.map((m) => ({
       role: m.role,
       external: !!m.external,
+      routine: !!m.routine,
       content: String(m.content ?? ""),
     })),
   );

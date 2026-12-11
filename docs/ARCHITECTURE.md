@@ -258,6 +258,12 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   the Android app: a browser preview marks it unavailable) and `offered` (when it's on
   offer: a key, a paired PC or TV, a route that sees pictures). A description may be a
   function of the install, as `web_search`'s is.
+- **Arguments are typed, not sentences.** The builders (`str` with an enum, `int` with a
+  range, `bool`, `list` of strings) declare what the model must hand over, and the core
+  validator (`validation.rs`) holds every call to it, refusing with a reason the model can
+  correct. The model does the language work once, in the call; a handler takes the values
+  as given and never re-reads a sentence for an event, a count or a list. A field that
+  needs a word list or a keyword sniff to interpret should be an enum, a number or a list.
 - `tools/registry.ts` decides **which tools the model is told about**: `TOOLS` lists every
   definition in the order providers see; `toolPalette()` keeps those offered here
   (`capabilitiesFor()` reads the keys) and not marked unavailable; `toSpec` lowers a call.
@@ -583,7 +589,9 @@ answer keeps its words alone. Auto and user-picked agents share the visible
 chat; consultations, PC/WhatsApp requests and checked continuations are isolated. PC and
 WhatsApp requests and their replies are also saved with `external: true`: the chat shows
 them, but `recentTurns()` and the nightly digest never return them, so someone else's words
-can't reach a later full-tool turn as the user's own. A bare
+can't reach a later full-tool turn as the user's own. A routine's turn is saved with
+`routine: <name>` instead: the model sees it, the digest skips it (its text is the
+routine's steps, not something the user said). A bare
 "done" after a setup step that blocked execution resolves to the original request
 (`conversation.ts`); it dispatches nothing by itself.
 
@@ -1169,9 +1177,16 @@ ask about Sunday": reminders that wait for an event instead of a time
 (`manage_standing_reminder`, `schedule/intents.ts`, core `schedule::intents`). The core
 holds every rule: what a reminder waits for (getting home, a message from someone, a
 routine running, or the user mentioning words in chat), a 24-hour cooldown, at most three
-fires by default, a 90-day expiry, matching by whole words, cancelling by id or words
-(ambiguity refuses). Mentions and routines are matched in JS, at the start of a turn
-(`intentNote`, quoted into the prompt) or a routine run. Home and message triggers happen
+fires by default, a 90-day expiry, cancelling by id or words (ambiguity refuses) or every
+one (`all`). The call is typed (§3): `when` is an enum, `times` an integer, `about` a list
+of keywords the model picks in the user's language, so no word list guesses any of them.
+A keyword matches as a run of whole words by the Unicode word rules (UAX #29, the
+`unicode-segmentation` crate), which also finds one in Chinese, Japanese or Thai, where
+words aren't spaced. Mentions are matched at the start of a turn (`intentNote`, quoted
+into the prompt). A routine run says which routine it is: every runner (its schedule, the
+command palette, a gesture) passes `{ routine }` to `sendMessage`, which puts it on the
+request (`ChatRequestContext.routine`) and on the saved user turn, so neither the
+reminders nor the memory digest recognise a routine by its wording. Home and message triggers happen
 while JARVIS is closed, so `StandingIntents.kt` holds the armed copies and fires them
 natively; JS counts the fires it polls. The HUD lists them with a cancel button.
 
@@ -1271,7 +1286,7 @@ together. ("Functional core, imperative shell.")
  …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
 ```
 
-**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~1.9 MB) and
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~2.1 MB) and
 `src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
 the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
 are then synchronous, so ported functions kept their signatures, and the browser preview,
