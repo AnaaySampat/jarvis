@@ -85,7 +85,7 @@ it("finds the Activities entry using camera, practice and motion", async () => {
   await act(async () => view.unmount());
 });
 
-it("shows five everyday pages on the phone and folds the rest under Advanced", async () => {
+it("shows six everyday pages on the phone and folds the rest under Advanced", async () => {
   const view = await render("voice");
   expect(navButtons(view).map(titleOf)).toEqual([
     "Voice",
@@ -93,6 +93,7 @@ it("shows five everyday pages on the phone and folds the rest under Advanced", a
     "Intelligence",
     "Devices",
     "Interface",
+    "About you",
     "Advanced",
   ]);
   const search = view.root.findByProps({ "aria-label": "Search settings" });

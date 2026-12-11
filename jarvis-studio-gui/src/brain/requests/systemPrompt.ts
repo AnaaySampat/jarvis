@@ -1,11 +1,12 @@
 /**
- * The system prompt: the assistant's operating contract, plus what this phone has paired
- * and what the user has told JARVIS about themselves.
+ * The system prompt: the assistant's operating contract, plus what this phone has paired,
+ * the personality and "About you" the user wrote, and what JARVIS recalls about them.
  */
 
 import type { BrainConfig } from "../config";
 import { playbooksPromptHint } from "../memory/playbooks";
 import { routinesPromptHint } from "../schedule/routines";
+import { profilePrompt } from "../memory/profile";
 
 /**
  * The assistant's operating contract. It deliberately keeps the persona short
@@ -38,6 +39,9 @@ export function buildSystemPrompt(
     cfg.conversationMode
       ? "CONVERSATION MODE\nKeep ordinary replies to one or two natural sentences unless the user asks for detail."
       : "",
+    // The user's own words (Settings ▸ About you): changes only when they edit it, so it
+    // sits in the cached prefix. A turn for someone else gets the personality only.
+    profilePrompt(isolated),
     isolated ? "" : playbooksPromptHint(),
     isolated ? "" : routinesPromptHint(),
     // Without it a fallback model takes its training cutoff for "now" when asked about

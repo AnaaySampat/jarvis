@@ -3304,3 +3304,48 @@ button { -webkit-tap-highlight-color: transparent; }
 .key-remove:focus-visible {
   background: rgba(255, 84, 104, 0.1);
 }
+
+/* Settings ▸ About you (components/AboutYou.jsx). */
+.ay-text {
+  min-height: 96px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ay-count {
+  align-self: flex-end;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ay-count.is-over {
+  color: var(--warn, #f5a524);
+}
+.ay-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ay-preset {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sp-line-2);
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ay-preset.is-on,
+.ay-preset:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text-pri);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ay-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

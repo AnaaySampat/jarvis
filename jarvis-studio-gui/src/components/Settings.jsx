@@ -19,6 +19,7 @@ import {
 } from "../brain/skillStore";
 import Icon from "./Icon";
 import EcosystemHealth from "./EcosystemHealth";
+import AboutYou from "./AboutYou";
 import UpdateSettings from "./UpdateSettings";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
@@ -59,7 +60,7 @@ const PROVIDER_NAME = {
 
 // The phone's index: the everyday pages, then the rest folded under one Advanced row.
 const MOBILE_SECTIONS = [
-  ["", ["voice", "keys", "models", "linked", "interface"]],
+  ["", ["voice", "keys", "models", "linked", "interface", "about"]],
   ["Advanced", ["location", "calendar", "files", "skills", "routing", "gestures", "diagnostics"]],
 ];
 const ADVANCED_IDS = MOBILE_SECTIONS[1][1];
@@ -1049,7 +1050,7 @@ export default function Settings({
             icon="camera"
             title="Open activities"
             desc="Read, follow steps and set up gestures in the Activities workspace."
-            onClick={() => onOpenHandsFree ? onOpenHandsFree() : setPage("gestures")}
+            onClick={() => (onOpenHandsFree ? onOpenHandsFree() : setPage("gestures"))}
           />
         </Group>
       )}
@@ -1626,10 +1627,22 @@ export default function Settings({
         title: "Activities & gestures",
         icon: "camera",
         desc: "Control JARVIS with your hands. Try a pose, practice and choose its action.",
-        words: "hand gesture camera practice motion hands free recognition poses read reading steps activities",
+        words:
+          "hand gesture camera practice motion hands free recognition poses read reading steps activities",
         value: gestureControls.status.running ? "Camera on" : "Camera off",
         tone: gestureControls.status.running ? "on" : "off",
         body: <GestureControls controls={gestureControls} onOpen={onOpenHandsFree} />,
+      },
+      // The phone's brain reads it; the desktop's Python brain has its own memory.
+      IS_MOBILE && {
+        id: "about",
+        title: "About you",
+        icon: "user",
+        desc: "What JARVIS knows about you, and its personality.",
+        words: "about me profile personality soul tone name preferences character",
+        value: "",
+        tone: null,
+        body: <AboutYou />,
       },
       onOpenCustomize && {
         id: "interface",
@@ -1647,7 +1660,14 @@ export default function Settings({
               desc="Theme, colours, Modern or Iron Man, background, and which cards show."
               onClick={onOpenCustomize}
             />
-            {IS_MOBILE && <ActionRow icon="layout" title="Edit top bar" desc="Choose buttons, their order, status and labels." onClick={onOpenCustomize} />}
+            {IS_MOBILE && (
+              <ActionRow
+                icon="layout"
+                title="Edit top bar"
+                desc="Choose buttons, their order, status and labels."
+                onClick={onOpenCustomize}
+              />
+            )}
           </Group>
         ),
       },
