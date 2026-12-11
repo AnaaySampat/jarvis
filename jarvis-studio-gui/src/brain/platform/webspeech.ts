@@ -100,11 +100,16 @@ let generation = 0;
  * polling was added to fix. A 1500-char reply takes ~100s and got cut at 30.
  *
  * 55ms/char is also optimistic (that's ~18 chars/sec; Android's default English
- * voice runs nearer 14), so the rate is relaxed too and the cap raised well clear of
- * any plausible reply.
+ * voice runs nearer 14), so the rate is relaxed too.
+ *
+ * The cap was 3 minutes, which 80ms/char reaches at ~2,200 characters. Nothing over the
+ * engine's 4000-character limit was spoken then; now a long reply is spoken in pieces
+ * (PhonePlugin `speakNow`), and the 3-minute cap let go mid-reply with STOP gone. It
+ * only bounds an engine that started and never said it finished, where the estimate is
+ * about the reply's real length anyway: 20 minutes is ~15,000 characters.
  */
 function estimateMs(text: string): number {
-  return Math.min(180000, 1500 + text.length * 80);
+  return Math.min(20 * 60_000, 1500 + text.length * 80);
 }
 async function pollNativeSpeaking(): Promise<boolean> {
   try {
@@ -115,6 +120,16 @@ async function pollNativeSpeaking(): Promise<boolean> {
   }
 }
 const SPEAK_POLL_MS = 150;
+/**
+ * How long speech may take to start before the wait gives up on it. Android drops some
+ * utterances without ever starting them: text over the engine's input limit (4000
+ * chars on most), a voice that can't speak right now, an engine that failed to start.
+ * The wait used to sit out the whole length ceiling then (49 s for a 600-char answer,
+ * 3 minutes for a long one) with the turn still busy: the reply was on screen, JARVIS
+ * still showed Stop, and a typed request was dropped. Generous, for a cold engine and
+ * a network voice.
+ */
+export const SPEECH_START_GRACE_MS = 10_000;
 
 /** True when the WebView actually has a usable TTS voice. */
 export function ttsAvailable(): boolean {
@@ -165,6 +180,7 @@ export const webSpeechTTS: TextToSpeech = {
             if (settled) return;
             settled = true;
             clearTimeout(safetyTimer);
+            clearTimeout(startTimer);
             clearInterval(poller);
             stopCurrent = null;
             resolve();
@@ -172,6 +188,10 @@ export const webSpeechTTS: TextToSpeech = {
           // Ceiling only — real completion (below) resolves first in the normal
           // case. Guards against an OEM engine that never fires onDone/onError.
           const safetyTimer = setTimeout(finish, estimateMs(clean));
+          // Never started: the engine dropped it (SPEECH_START_GRACE_MS).
+          const startTimer = setTimeout(() => {
+            if (!sawSpeaking) finish();
+          }, SPEECH_START_GRACE_MS);
           // onStart can lag a beat behind the speak() call returning, so only treat
           // "not speaking" as completion once we've actually observed it start —
           // otherwise the very first poll (before onStart fires) would look like

@@ -17,7 +17,7 @@ interface HostOptions {
     photo?: string,
     targetPc?: boolean,
     options?: { routine?: string },
-  ) => Promise<unknown>;
+  ) => Promise<boolean | undefined>;
   isReady: () => boolean;
   order: Record<string, string[]>;
   sendScreen: (patch: unknown) => unknown;
@@ -106,9 +106,15 @@ export function androidGestureHost(options: HostOptions) {
         const routine = listRoutines().find((r) => r.name === cfg.routineName);
         if (!routine)
           return { ok: false, summary: "Choose an existing saved routine in gesture settings." };
-        await options.sendMessage(routineTurn(routine), "Run " + routine.name, undefined, false, {
-          routine: routine.name,
-        });
+        const sent = await options.sendMessage(
+          routineTurn(routine),
+          "Run " + routine.name,
+          undefined,
+          false,
+          { routine: routine.name },
+        );
+        if (sent === false)
+          return { ok: false, summary: "JARVIS was still busy, so the routine didn't start." };
         return {
           ok: true,
           summary: "Routine turn finished; see the conversation for its action results.",

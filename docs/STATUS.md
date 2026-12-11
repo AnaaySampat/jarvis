@@ -20,6 +20,29 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-11, never run on a device: a reply that never starts speaking no longer keeps JARVIS busy.** Reported
+on the phone: "what is alpha bromo acid" got its answer on screen, then JARVIS still looked busy. The brain answers it
+in one model call; what held the turn was the wait for speech, which sat out its whole length ceiling (49 s for a
+600-character answer, 3 minutes for a long one) when Android never started the utterance, with STOP showing and a
+request typed on the home bar dropped. It lets go after 10 s now if speech hasn't started. A routine run from home,
+the bar's menu or the Routines card now carries the routine's name like every other routine run, so a "when I run
+it" reminder fires and the nightly digest doesn't read its steps as the user's words. Checks: `npm test` 1398 passed,
+11 skipped; typecheck and lint clean.
+
+**Built 2026-12-11, never run on a device: long replies are spoken.** A reply over the TTS engine's input limit
+(4000 characters on most) was never spoken: Android rejects it whole. It goes as pieces cut at sentence ends (then
+lines, clauses, words), and JARVIS counts as speaking from the first piece to the last. The wait's length ceiling went
+from 3 to 20 minutes, since 3 let go mid-reply from about 2,200 characters. Checks: `SpeechChunksTest` 8 passed and
+the edited `PhonePlugin.kt` lines compiled against stub TTS classes and run through 6 engine scenarios, on a plain JVM;
+`PhonePlugin.kt` itself is uncompiled (no Android SDK). `npm test` 1399 passed, 11 skipped; typecheck and lint clean.
+
+**Built 2026-12-11, never run on a device: a request typed while JARVIS is busy is never dropped silently.** Typed
+while the reply is being read (on the home bar or in the chat), it stops the reading and goes, as a spoken one did
+already. Typed while JARVIS is still working on the last request, it isn't sent: "Still working on your last request
+— STOP cancels it." shows, the words go back into the box, and a routine started by gesture says it didn't start.
+In the chat, Send replaces Stop while the reply is read and something is typed. Checks: `npm test` 1406 passed,
+11 skipped; typecheck and lint clean.
+
 **Checks, run 2026-12-11** (one copy of each word list): `npm test` 1392 passed, 11 skipped; typecheck, lint, web
 build, 10 contract fixtures clean; `cargo test` 362 passed, `cargo fmt` and clippy (host and wasm32) clean; Kotlin on a
 plain JVM 117 passed.
@@ -114,7 +137,8 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Settings index and pages, HUD sheets, Android Back stepping out of them (09-25); home Status panel, cards and sheets
   (10-18); command palette, style/colour/background/density and card visibility changes (10-23).
 - Chat: photo upload, Markdown tables (10-19); saved chats archive/restore/delete, copy (10-23); tables, charts and
-  flowcharts render (10-24); a message typed while speaking is kept (10-18).
+  flowcharts render (10-24); a message typed while speaking is kept (10-18; since 12-11 it is sent and stops the
+  reading, not yet run on a device).
 
 **Built**
 - Two-step first-run setup with live key checks: logic and screens checked on the emulator and in a browser (10-17); on

@@ -97,8 +97,11 @@ function AskBar({ onSend, onWarm, onListen, status, placeholder }) {
     e.preventDefault();
     const t = text.trim();
     if (!t) return;
-    onSend(t);
     setText("");
+    // Not sent (JARVIS is still working on the last request): the words come back.
+    void Promise.resolve(onSend(t)).then((sent) => {
+      if (sent === false) setText((now) => now || t);
+    });
   };
   return (
     <form className="ask" onSubmit={submit}>
@@ -343,8 +346,9 @@ export function JarvisHUD({
     caps: [capsOpen, () => setCapsOpen(true)],
   };
   const ask = (t) => {
-    onSend(t);
+    const sent = onSend(t);
     mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    return sent;
   };
   const agentPlaceholder =
     agentMode && activeAgent !== "auto" ? `Ask the ${agentById(activeAgent).name} agent…` : "";

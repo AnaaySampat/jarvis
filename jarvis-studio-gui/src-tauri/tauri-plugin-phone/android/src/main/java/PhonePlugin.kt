@@ -645,6 +645,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Volatile
     private var speaking = false
 
+    /** One reply is several utterances when it's longer than the engine takes
+     *  (speechChunks): `jarvis-<n>-<piece>`. `speaking` turns on with any piece of the
+     *  current reply and off only with its last, so the pause between two pieces never
+     *  reads as the end; callbacks from a reply already replaced are ignored. */
+    private val speechSeq = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile
+    private var speechBatch = ""
+    @Volatile
+    private var lastUtterance = ""
+
     // Rolling /proc/stat sample for CPU % (needs two reads).
     private var lastCpuIdle = 0L
     private var lastCpuTotal = 0L
@@ -668,20 +678,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                speaking = true
+                if (utteranceId != null && utteranceId.startsWith(speechBatch)) speaking = true
             }
 
             override fun onDone(utteranceId: String?) {
-                speaking = false
+                if (utteranceId == lastUtterance) speaking = false
             }
 
+            // An error in an earlier piece lets the rest play on; only the last one ends it.
             @Deprecated("Deprecated in Java", ReplaceWith(""))
             override fun onError(utteranceId: String?) {
-                speaking = false
+                if (utteranceId == lastUtterance) speaking = false
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                speaking = false
+                if (utteranceId == lastUtterance) speaking = false
             }
         })
     }
@@ -723,8 +734,33 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
 
     private fun speakNow(text: String) {
-        // QUEUE_FLUSH so a fresh reply (or a rapid double-greeting) replaces the last.
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        val engine = tts ?: return
+        // The engine rejects a text over its limit whole, so a long reply goes as pieces
+        // cut at pauses, queued behind the first.
+        val pieces = speechChunks(text, TextToSpeech.getMaxSpeechInputLength())
+        if (pieces.isEmpty()) return
+        val batch = "jarvis-${speechSeq.incrementAndGet()}-"
+        speechBatch = batch
+        lastUtterance = batch + pieces.lastIndex
+        var queued = -1
+        pieces.forEachIndexed { i, piece ->
+            // QUEUE_FLUSH first, so a fresh reply (or a rapid double-greeting) replaces the last.
+            val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            if (engine.speak(piece, mode, null, batch + i) == TextToSpeech.SUCCESS) queued = i
+        }
+        when {
+            // Nothing taken: the last reply's callbacks no longer count, so it must not
+            // play on with `speaking` stuck on. Quiet, and JS lets go (it never sees a start).
+            queued < 0 -> {
+                speaking = false
+                try {
+                    engine.stop()
+                } catch (_: Exception) {
+                }
+            }
+            // The tail wasn't taken: the reply ends with the last piece that was.
+            queued < pieces.lastIndex -> lastUtterance = batch + queued
+        }
     }
 
     @Command

@@ -1,0 +1,187 @@
+/* A request typed while JARVIS is busy (2026-12-11): the home bar dropped it without a
+ * word, and a long reply is read out for minutes. Now a request that comes while the reply
+ * is only being read stops the reading and goes, as a spoken one does; one that comes
+ * while JARVIS is still working on the last is refused with a warning, and the caller
+ * hears it wasn't sent (so the typed text can come back). The brain and the voice are
+ * stand-ins. */
+import { useEffect } from "react";
+import { act, create } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The voice: a reply is read until stop() (or, `stopWorks: false`, for ever).
+const voice = { stopWorks: true, release: null };
+vi.mock("../../brain/platform/webspeech", () => ({
+  webSpeechTTS: {
+    speak: vi.fn(
+      () =>
+        new Promise((resolve) => {
+          voice.release = resolve;
+        }),
+    ),
+    stop: vi.fn(async () => {
+      if (voice.stopWorks) voice.release?.();
+    }),
+  },
+}));
+vi.mock("../../brain/workflow", () => ({
+  WorkflowJournal: class {
+    list() {
+      return [];
+    }
+  },
+}));
+vi.mock("../../brain/turnTiming", () => ({ timingLine: () => "" }));
+
+const { webSpeechTTS } = await import("../../brain/platform/webspeech");
+const { BUSY_WARNING, SPEECH_STOP_WAIT_MS } = await import("./shared");
+const { useChatTurns } = await import("./useChatTurns");
+
+let turns;
+let props;
+let renderer;
+let status;
+function App(input) {
+  const value = useChatTurns(input);
+  useEffect(() => {
+    turns = value;
+  });
+  return null;
+}
+
+/** The brain's next answer, held until the test lets it go. */
+function heldAnswer() {
+  let answer;
+  props.brainRef.current.ask.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  return (text) => answer(text);
+}
+
+beforeEach(async () => {
+  Object.assign(voice, { stopWorks: true, release: null });
+  status = "idle";
+  props = {
+    brainRef: { current: { ask: vi.fn(async (text) => `About ${text}.`) } },
+    busyRef: { current: false },
+    userInteractedRef: { current: false },
+    mutedRef: { current: false },
+    voiceMarksRef: { current: null },
+    phoneTaskStopRef: { current: false },
+    turnAbortRef: { current: null },
+    storedRef: { current: {} },
+    pcRef: { current: null },
+    pcCommandRef: { current: null },
+    setStatus: vi.fn((s) => {
+      status = s;
+    }),
+    beginChat: vi.fn(async () => ({ request: {}, finish: vi.fn(async () => {}) })),
+    pushWarning: vi.fn(),
+    sendConfig: vi.fn(),
+  };
+  await act(async () => {
+    renderer = create(<App {...props} />);
+  });
+});
+
+afterEach(async () => {
+  voice.release?.(); // let a reply still being read go
+  await act(async () => renderer?.unmount());
+  vi.useRealTimers();
+  vi.mocked(webSpeechTTS.speak).mockClear();
+  vi.mocked(webSpeechTTS.stop).mockClear();
+});
+
+/** Send `text` without waiting for its turn to end: `{ turn }` is that wait. */
+async function type(text) {
+  let turn;
+  await act(async () => {
+    turn = turns.sendMessage(text);
+  });
+  return { turn };
+}
+
+describe("a request typed while JARVIS is busy", () => {
+  it("stops the reading of the last reply and goes", async () => {
+    const { turn: first } = await type("alpha bromo acid");
+    expect(status).toBe("speaking");
+    expect(webSpeechTTS.speak).toHaveBeenCalledWith("About alpha bromo acid.");
+
+    const { turn: second } = await type("and its uses");
+    await act(async () => first);
+    expect(webSpeechTTS.stop).toHaveBeenCalled();
+    await expect(first).resolves.toBe(true);
+    await act(async () => {
+      await vi.waitFor(() => expect(webSpeechTTS.speak).toHaveBeenCalledTimes(2));
+    });
+    expect(props.brainRef.current.ask.mock.calls.map((c) => c[0])).toEqual([
+      "alpha bromo acid",
+      "and its uses",
+    ]);
+    // The second reply is read in its turn, and that turn then ends too.
+    expect(webSpeechTTS.speak).toHaveBeenLastCalledWith("About and its uses.");
+    expect(props.pushWarning).not.toHaveBeenCalled();
+    voice.release();
+    await act(async () => second);
+    await expect(second).resolves.toBe(true);
+    expect(props.busyRef.current).toBe(false);
+  });
+
+  it("is refused with a warning while JARVIS is still working on the last one", async () => {
+    const answer = heldAnswer();
+    const { turn: first } = await type("plan my week");
+    expect(status).toBe("thinking");
+
+    let second;
+    await act(async () => {
+      second = await turns.sendMessage("and the weather");
+    });
+    expect(second).toBe(false);
+    expect(props.pushWarning).toHaveBeenCalledWith(BUSY_WARNING);
+    expect(webSpeechTTS.stop).not.toHaveBeenCalled(); // nothing is being read yet
+    expect(props.brainRef.current.ask).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer("Here's the plan."));
+    voice.release();
+    await act(async () => first);
+    await expect(first).resolves.toBe(true);
+    expect(props.busyRef.current).toBe(false);
+  });
+
+  it("is refused with a warning when the reading won't stop in time", async () => {
+    voice.stopWorks = false;
+    const { turn: first } = await type("alpha bromo acid");
+    expect(status).toBe("speaking");
+
+    vi.useFakeTimers();
+    let second;
+    const sending = turns.sendMessage("and its uses").then((sent) => (second = sent));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SPEECH_STOP_WAIT_MS - 100);
+    });
+    expect(second).toBeUndefined(); // still giving the reading its chance to stop
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    await sending;
+    expect(second).toBe(false);
+    expect(props.pushWarning).toHaveBeenCalledWith(BUSY_WARNING);
+    expect(props.brainRef.current.ask).toHaveBeenCalledTimes(1);
+
+    vi.useRealTimers();
+    voice.release();
+    await act(async () => first);
+  });
+
+  it("sends nothing for an empty request", async () => {
+    let sent;
+    await act(async () => {
+      sent = await turns.sendMessage("   ");
+    });
+    expect(sent).toBe(false);
+    expect(props.brainRef.current.ask).not.toHaveBeenCalled();
+    expect(props.pushWarning).not.toHaveBeenCalled();
+  });
+});

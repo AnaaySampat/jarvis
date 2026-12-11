@@ -217,8 +217,13 @@ export function Composer({
   const submit = (e) => {
     e.preventDefault();
     if (!typed) return;
-    onSend(text.trim());
+    const t = text.trim();
     setText("");
+    // While a reply is read out it stops and this goes; while JARVIS is still working on
+    // the last request it isn't sent (a warning says so), and the words come back here.
+    void Promise.resolve(onSend(t)).then((sent) => {
+      if (sent === false) setText((now) => now || t);
+    });
   };
   const pickPhoto = (e) => {
     const file = e.target.files?.[0];

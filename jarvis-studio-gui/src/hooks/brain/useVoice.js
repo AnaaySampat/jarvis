@@ -18,6 +18,7 @@ import {
 } from "../../brain/platform/stt";
 import { syncWakeWord } from "../../brain/platform/wakeword";
 import { saveStored } from "./storage";
+import { BUSY_WARNING } from "./shared";
 
 // Longest a single push-to-talk recording may run before it sends itself. Without
 // a ceiling a forgotten second tap leaves listeningRef true, and isBusy() reads it,
@@ -27,7 +28,6 @@ const MAX_LISTEN_MS = 30_000;
 // the rest comes at once or not at all. The wake capture's own no-speech limit, not
 // tap-to-talk's 8 s, which a false "…then." would sit through before being sent.
 const CHAIN_NO_SPEECH_MS = 4_000;
-const BUSY_WARNING = "Still working on your last request — STOP cancels it.";
 
 export function useSpeech({ setStatus, busyRef, listeningRef, listenStartingRef }) {
   const [muted, setMutedState] = useState(false);

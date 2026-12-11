@@ -875,7 +875,12 @@ also the wake check: a greeting must precede the name (`heardWakePhrase`,
 spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
 while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
 a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
-working on your last request — STOP cancels it." Nothing is queued. Sensitivity (Settings → Voice, 0–100, saved natively by
+working on your last request — STOP cancels it." Nothing is queued. A typed request is
+handled the same way, in `useChatTurns.sendMessage` itself: over a reply being read it
+stops the reading, waits up to 1.5 s (`SPEECH_STOP_WAIT_MS`) for that turn to end and goes;
+otherwise it gets the warning and `sendMessage` resolves false, which the home bar, the chat
+box and the routine gesture read to keep the typed text or report the routine as not run.
+Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
 
@@ -884,6 +889,7 @@ working on your last request — STOP cancels it." Nothing is queued. Sensitivit
 | File | What it is |
 |---|---|
 | `PhonePlugin.kt` | The `@TauriPlugin` command surface |
+| `SpeechChunks.kt` | A reply cut at pauses into pieces under the TTS engine's input limit, for `speak` |
 | `OperatorCore.kt` / `NativeOperator.kt` / `RoutePacer.kt` | The operator loop and its glue (§4) |
 | `JarvisAccessibilityService.kt` | Node tree, taps, typing, scrolls (ok only if the screen moved), gestures, back/home, screenshot, STOP overlay |
 | `WakeWordManager.kt` / `WakeWordService.kt` / `WakePreRoll.kt` / `WakeSensitivity.kt` | On-device "Hey Jarvis" |
@@ -949,6 +955,13 @@ language, British English when that is English, picked by Android's own voice fi
 `webSpeechTTS.stop()` bumps a generation counter that `speak()` checks once its native call
 returns: a STOP that lands while that call is in flight would otherwise find nothing to cut
 short and leave the turn "speaking" until the length ceiling.
+
+A reply longer than the engine takes (`getMaxSpeechInputLength()`, 4000 characters on most),
+which Android rejects whole, is queued as pieces cut at sentence ends, then lines, clauses
+and words (`SpeechChunks.kt`). `poll_speaking` reads true from the first piece's start to the
+last piece's end, never in the gap between two. The JS wait ends when speech stops, after 10 s
+if it never starts (`SPEECH_START_GRACE_MS`: the engine dropped it), or at a length ceiling
+capped at 20 minutes, for an engine that never says it finished.
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
 (`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:
