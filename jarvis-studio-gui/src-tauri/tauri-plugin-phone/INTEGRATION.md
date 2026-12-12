@@ -55,7 +55,7 @@ second path.
 - Speech and wake word: `speak`, `stop_speaking`, `poll_speaking`, `list_voices`, `start_wake_word`,
   `stop_wake_word`, `poll_wake_word`, `set_wake_sensitivity`
 - STOP overlay: `show_stop_overlay`, `hide_stop_overlay`, `poll_stop_overlay`,
-  `request_overlay_permission`
+  `request_overlay_permission`, `companion_config` (Blip beside it)
 - Gestures: `start_gesture_recognition`, `stop_gesture_recognition`,
   `poll_gesture_recognition`, `take_gesture_photo`
 - Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,

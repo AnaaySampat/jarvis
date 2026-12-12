@@ -71,6 +71,7 @@ internal object WorkflowRunner {
         val app = context.applicationContext
         val stopSeq = JarvisAccessibilityService.stopTapSeq.get()
         scope.launch {
+            CompanionOverlay.reset()
             withContext(Dispatchers.Main) { JarvisAccessibilityService.instance?.showStopOverlay() }
             val outcome = WorkflowRun(
                 device = NativeOperator.AccessibilityDevice(app),
@@ -82,6 +83,7 @@ internal object WorkflowRunner {
                 shouldStop = { run.cancelled || JarvisAccessibilityService.stopTapSeq.get() != stopSeq },
                 onStep = { line, ok, kind ->
                     run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
+                    CompanionOverlay.step(kind, ok)
                     if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                 },
             ).run()

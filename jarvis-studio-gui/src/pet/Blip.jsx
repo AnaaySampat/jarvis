@@ -286,6 +286,40 @@ function Effects({ mood, act }) {
   return fx;
 }
 
+/** The status light and privacy indicator (pet.ts petSignals): a badge when something
+ *  needs the user, a green dot while the camera is on, a light on the fin while the PC
+ *  is linked. The antenna's colour for the microphone is a class on the root. */
+function Lights({ signals }) {
+  if (!signals) return null;
+  return (
+    <g className="blip-lights">
+      {signals.camera && <circle className="blip-cam" cx="68" cy="27" r="3.2" />}
+      {signals.pcLinked && <circle className="blip-pc" cx="78.5" cy="57" r="2" />}
+      {signals.badge === "fix" && (
+        <g className="blip-badge blip-badge--fix">
+          <circle cx="17" cy="27" r="8" />
+          <path className="blip-badge-mark" d="M17 22.5 L17 28.5" />
+          <circle className="blip-badge-dot" cx="17" cy="31.6" r="1.3" />
+        </g>
+      )}
+      {signals.badge === "resting" && (
+        <g className="blip-badge blip-badge--resting">
+          <circle cx="17" cy="27" r="8" />
+          <path className="blip-badge-mark" d="M17 22.6 L17 27 L20.2 29" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** What TalkBack hears: its name, then what needs the user, if anything. */
+function label(identity, signals) {
+  const warn = signals?.lines?.find((l) => l.tone === "warn");
+  const said = warn ? ` ${warn.text}` : "";
+  const more = signals ? "Tap for what's going on" : "Tap to say hi";
+  return `${identity.name}, your JARVIS companion.${said} ${more}, hold to pet.`;
+}
+
 /**
  * Blip. `identity` from petIdentity(); `mood` and `act` from usePet (or fixed, as the
  * boot screen and onboarding do). `onTap` / `onHold` make it touchable.
@@ -294,6 +328,7 @@ export default function Blip({
   identity,
   mood = "idle",
   act = null,
+  signals = null,
   size,
   onTap,
   onHold,
@@ -311,6 +346,7 @@ export default function Blip({
     `blip--mood-${mood}`,
     act ? `blip--act-${act}` : "",
     identity.shiny ? "blip--shiny" : "",
+    signals && signals.mic !== "off" ? `blip--mic-${signals.mic}` : "",
     className,
   ]
     .filter(Boolean)
@@ -378,6 +414,7 @@ export default function Blip({
         </g>
       </g>
       <Effects mood={mood} act={act} />
+      <Lights signals={signals} />
     </svg>
   );
   if (!touchable)
@@ -392,7 +429,7 @@ export default function Blip({
       type="button"
       className={classes}
       style={style}
-      aria-label={`${identity.name}, your JARVIS companion. Tap to say hi, hold to pet.`}
+      aria-label={label(identity, signals)}
       onPointerDown={() => {
         held.current = false;
         stopHold();

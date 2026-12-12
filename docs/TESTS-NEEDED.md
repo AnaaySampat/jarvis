@@ -110,6 +110,28 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build 
   appear without the wake word on.
 - [ ] **Telegram, bad token.** Paste a wrong token: Settings shows "Token refused", Check my setup a fix row.
 
+## Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)
+
+Build: a release APK from `claude/sharp-darwin-kbq7wt`. First check it builds: the Kotlin in
+`CompanionOverlay.kt`, `PhonePlugin.kt` and the edited service/operator files was never compiled by Gradle.
+
+- [ ] **Badge and words.** App control off: Blip wears an amber "!"; tap it: "App control is off…" with Allow,
+  which opens the guide. Turn app control on: the badge goes. TalkBack reads the problem in Blip's label.
+- [ ] **Microphone and camera.** Wake word on: amber antenna tip, and the tap says the mic listens for "Hey
+  Jarvis". Say "Hey Jarvis": the tip pulses while listening. Wake word off: back to the normal tip. Start a
+  gesture activity: a green dot, and the tap names the camera.
+- [ ] **Resting models.** Hard to force; if every model is ever benched, a clock badge, and the tap gives a time
+  that counts down. One benched model among working ones must NOT show it.
+- [ ] **Beside the STOP.** "Open Clock and start the stopwatch": Blip floats just above the STOP in Clock, same
+  shell colour and accent as on home, eyes sweeping. A screenshot step: wide eyes for a moment. Touch it: the
+  touch reaches Clock (nothing blocked). STOP: its eyes close, both go away together.
+- [ ] **Stuck and waiting.** A task that hits a missing button: a sweat drop until a later step works. With models
+  resting mid-task: half-closed eyes.
+- [ ] **Password field.** A task that reaches a login screen (e.g. "open Play Store account sign-in"): fins over
+  its visor; TalkBack on Blip says JARVIS won't type in it. The task still refuses to type the password.
+- [ ] **Off.** Customize ▸ Companion off, then run a phone task: no Blip beside the STOP. On again: back.
+- [ ] **Model never sees it.** In logcat, the operator never names Blip or taps its spot on purpose.
+
 ## Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)
 
 Build: a release APK from `claude/wonderful-babbage-e1myq7`.

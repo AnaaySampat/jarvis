@@ -97,6 +97,13 @@ internal class TypeTextArgs {
 }
 
 @InvokeArg
+internal class CompanionConfigArgs {
+    var enabled: Boolean = true
+    var shell: String = "pearl"
+    var eye: String = ""
+}
+
+@InvokeArg
 internal class WhatsAppConfigArgs {
     var enabled: Boolean = false
     var allowed: String = ""
@@ -2710,6 +2717,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 .put("maxStreamIndex", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)))
             invoke.resolve(reply)
         }
+    }
+
+    /** Blip's look and on/off switch, for the copy beside the STOP during a phone task
+     *  (CompanionOverlay.kt), which has to draw it with the WebView paused. */
+    @Command
+    fun companionConfig(invoke: Invoke) {
+        val args = invoke.parseArgs(CompanionConfigArgs::class.java)
+        CompanionOverlay.configure(activity.applicationContext, args.enabled, args.shell, args.eye)
+        invoke.resolve(result(true, if (args.enabled) "Blip on." else "Blip off."))
     }
 
     /** WhatsApp on the phone (WhatsAppInbox): Settings ▸ PC & WhatsApp keeps it in step. */

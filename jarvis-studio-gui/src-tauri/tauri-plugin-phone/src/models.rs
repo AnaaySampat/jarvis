@@ -518,6 +518,14 @@ pub struct WolSendRequest {
     pub near: String,
 }
 
+/// Blip's on/off switch and look, for the copy beside the STOP (CompanionOverlay.kt).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompanionConfigRequest {
+    pub enabled: bool,
+    pub shell: String,
+    pub eye: String,
+}
+
 /// WhatsApp on the phone (WhatsAppInbox.kt): on/off and the contacts that may command
 /// JARVIS (names or numbers, comma- or line-separated).
 #[derive(Debug, Clone, Serialize, Deserialize)]
