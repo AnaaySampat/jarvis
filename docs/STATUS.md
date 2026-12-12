@@ -20,6 +20,14 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: JARVIS remembers which contact you meant.** (MASTERPLAN quick win 3.)
+"Message Priya" with a Priya Shah and a Priya Mehta saved asked "which one?" every time. Once you've answered and
+that message or call went through, the answer is offered first for "Priya" next time, on the same approval card
+("…, as before for “Priya”"); declining it forgets the choice and says so. Only an answer sent within 10 minutes of
+the question counts, and a choice for someone the name no longer matches is ignored. Kept on the phone only
+(`memory/contactChoices.ts`, Rust `memory::contacts`), at most 100. Open: not listed in the Memory view, so the only
+way to forget one is to decline it. Checks: `npm test` and the core's `cargo test`, clippy (both targets) and fmt.
+
 **Built 2026-12-12, never run on a device or compiled for Android here: message triggers bound to messaging
 apps.** (MASTERPLAN quick win 2.) A standing reminder waiting for "when Mum messages" fired on any app's notification
 whose title or sender read "Mum", so any installed app could fire it. It now counts only a notification from a known

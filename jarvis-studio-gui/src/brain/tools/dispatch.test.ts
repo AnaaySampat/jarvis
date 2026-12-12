@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dispatch, type DispatchDeps } from "./dispatch";
 import type { Platform } from "../platform";
 import type { BrainConfig } from "../config";
+import { forgetContactChoice, listContactChoices } from "../memory/contactChoices";
 
 function makeDeps(onDispatched: DispatchDeps["onDispatched"]) {
   const platform = {
@@ -30,7 +31,9 @@ function makeDeps(onDispatched: DispatchDeps["onDispatched"]) {
 describe("onDispatched", () => {
   it("enforces current permission availability for direct actions before invoking native", async () => {
     const deps = makeDeps(undefined);
-    deps.getToolAvailability = async () => ({ set_alarm: { state: "permission_required", reason: "Grant access first." } });
+    deps.getToolAvailability = async () => ({
+      set_alarm: { state: "permission_required", reason: "Grant access first." },
+    });
     const reply = await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 0 }, deps);
     expect(reply).toMatchObject({ ok: false, error: "permission_required" });
     expect(deps.platform.clock.setAlarm).not.toHaveBeenCalled();
@@ -40,40 +43,84 @@ describe("onDispatched", () => {
     vi.useFakeTimers();
     try {
       const deps = makeDeps(undefined);
-      const operatorStart = vi.fn(async () => ({ ok: false, error: "native_outcome_unknown", summary: "No start receipt." }));
+      const operatorStart = vi.fn(async () => ({
+        ok: false,
+        error: "native_outcome_unknown",
+        summary: "No start receipt.",
+      }));
       const finishTask = vi.fn();
-      deps.platform.phone = { isEnabled: async () => true, beginTask: async () => ({ ok: true, summary: "Journaled." }),
-        operatorStart, finishTask,
-        operatorStatus: async () => ({ ok: true, done: true, result: { ok: true, summary: "Existing task completed.",
-          error: null, needsApproval: false, acted: true, findings: [], verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } }),
+      deps.platform.phone = {
+        isEnabled: async () => true,
+        beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart,
+        finishTask,
+        operatorStatus: async () => ({
+          ok: true,
+          done: true,
+          result: {
+            ok: true,
+            summary: "Existing task completed.",
+            error: null,
+            needsApproval: false,
+            acted: true,
+            findings: [],
+            verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+          },
+        }),
       };
       const pending = dispatch({ type: "phone_task", goal: "Read the Android version" }, deps);
       await vi.advanceTimersByTimeAsync(1000);
       expect(await pending).toMatchObject({ ok: true, summary: "Existing task completed." });
       expect(operatorStart).toHaveBeenCalledOnce();
       expect(finishTask).not.toHaveBeenCalled();
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("reads a finished phone task as soon as JARVIS comes back to the front, not a poll later", async () => {
     vi.useFakeTimers();
     let onVisible: (() => void) | undefined;
     const doc = {
       visibilityState: "hidden",
-      addEventListener: vi.fn((_: string, fn: () => void) => { onVisible = fn; }),
-      removeEventListener: vi.fn(() => { onVisible = undefined; }),
+      addEventListener: vi.fn((_: string, fn: () => void) => {
+        onVisible = fn;
+      }),
+      removeEventListener: vi.fn(() => {
+        onVisible = undefined;
+      }),
     };
     vi.stubGlobal("document", doc);
     try {
       const deps = makeDeps(undefined);
       let finished = false;
-      const operatorStatus = vi.fn(async () => finished
-        ? { ok: true, done: true, result: { ok: true, summary: "Opened Settings.", error: null, needsApproval: false,
-            acted: true, findings: [], verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } }
-        : { ok: true, done: false, steps: [] });
-      deps.platform.phone = { isEnabled: async () => true, beginTask: async () => ({ ok: true, summary: "Journaled." }),
-        operatorStart: async () => ({ ok: true, summary: "Started." }), finishTask: vi.fn(), operatorStatus };
+      const operatorStatus = vi.fn(async () =>
+        finished
+          ? {
+              ok: true,
+              done: true,
+              result: {
+                ok: true,
+                summary: "Opened Settings.",
+                error: null,
+                needsApproval: false,
+                acted: true,
+                findings: [],
+                verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+              },
+            }
+          : { ok: true, done: false, steps: [] },
+      );
+      deps.platform.phone = {
+        isEnabled: async () => true,
+        beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart: async () => ({ ok: true, summary: "Started." }),
+        finishTask: vi.fn(),
+        operatorStatus,
+      };
       let settled = false;
-      const pending = dispatch({ type: "phone_task", goal: "Open Settings" }, deps).finally(() => { settled = true; });
+      const pending = dispatch({ type: "phone_task", goal: "Open Settings" }, deps).finally(() => {
+        settled = true;
+      });
       await vi.advanceTimersByTimeAsync(500);
       expect(operatorStatus).toHaveBeenCalledTimes(1);
       // Native records the result, then brings JARVIS forward.
@@ -281,6 +328,89 @@ describe("one-step messages and calls", () => {
     expect(direct.call).toHaveBeenCalledWith(target, true);
   });
 
+  describe("which of two contacts was meant", () => {
+    const names = ["Priya Shah", "Priya Mehta"];
+    const person = (name: string) => ({
+      name,
+      number: "+91 90000 00001",
+      route: "chat",
+      app: "whatsapp",
+    });
+    // "priya" matches both; a full name matches one.
+    const lookup = async (to: string) =>
+      to.trim().toLowerCase() === "priya"
+        ? {
+            ok: false,
+            error: "ambiguous",
+            summary: `More than one contact matches "${to}": Priya Shah, Priya Mehta. Which one?`,
+            names,
+          }
+        : { ok: true, target: person(to) };
+
+    function setup(decision: "allow" | "deny" = "allow") {
+      const made = commDeps({ decision });
+      made.direct.resolveContact.mockImplementation(lookup as never);
+      return made;
+    }
+
+    it("asks the first time, then offers the answer first, still through approval", async () => {
+      forgetContactChoice("priya");
+      const first = setup();
+      const asked = await dispatch({ type: "message", to: "priya", text: "hi" }, first.deps);
+      expect(asked).toMatchObject({ ok: false, error: "ambiguous" });
+      expect(first.authorizePhoneAction).not.toHaveBeenCalled();
+      // The user answers "Priya Shah", and that message goes through.
+      await dispatch({ type: "message", to: "Priya Shah", text: "hi" }, first.deps);
+      expect(listContactChoices()).toMatchObject([{ key: "priya", name: "Priya Shah" }]);
+
+      const next = setup();
+      const res = await dispatch({ type: "message", to: "Priya", text: "running late" }, next.deps);
+      expect(next.direct.resolveContact).toHaveBeenNthCalledWith(1, "Priya", "whatsapp");
+      expect(next.direct.resolveContact).toHaveBeenNthCalledWith(2, "Priya Shah", "whatsapp");
+      expect(next.authorizePhoneAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          target: "Priya Shah (+91 90000 00001) on WhatsApp",
+          reason:
+            "send “running late” to Priya Shah (+91 90000 00001) on WhatsApp, as before for “Priya”",
+        }),
+      );
+      expect(next.direct.message).toHaveBeenCalledWith(person("Priya Shah"), "running late");
+      expect(res.ok).toBe(true);
+    });
+
+    it("forgets the answer when its approval is declined", async () => {
+      forgetContactChoice("priya");
+      const first = setup();
+      await dispatch({ type: "message", to: "priya", text: "hi" }, first.deps);
+      await dispatch({ type: "call", to: "Priya Mehta", app: "whatsapp" }, first.deps);
+      expect(listContactChoices()).toMatchObject([{ key: "priya", name: "Priya Mehta" }]);
+
+      const declined = setup("deny");
+      const res = await dispatch({ type: "message", to: "priya", text: "hi" }, declined.deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+      expect(res.summary).toMatch(/won't assume “priya” means Priya Mehta/);
+      expect(declined.direct.message).not.toHaveBeenCalled();
+      expect(listContactChoices()).toEqual([]);
+
+      const again = setup();
+      expect(
+        await dispatch({ type: "message", to: "priya", text: "hi" }, again.deps),
+      ).toMatchObject({
+        ok: false,
+        error: "ambiguous",
+      });
+    });
+
+    it("learns nothing from a send that didn't go through", async () => {
+      forgetContactChoice("priya");
+      const first = setup();
+      first.direct.message.mockResolvedValueOnce({ ok: false, summary: "WhatsApp didn't open." });
+      await dispatch({ type: "message", to: "priya", text: "hi" }, first.deps);
+      await dispatch({ type: "message", to: "Priya Shah", text: "hi" }, first.deps);
+      expect(listContactChoices()).toEqual([]);
+    });
+  });
+
   it("asks for what's missing before touching the phone", async () => {
     const { deps, direct } = commDeps({});
     expect((await dispatch({ type: "message", to: "mom", text: " " }, deps)).ok).toBe(false);
@@ -409,8 +539,12 @@ describe("a phone task's declared consequence", () => {
 
   it("reaches native, which never goes below it", async () => {
     const { operatorStart, beginTask } = await start("external");
-    expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external" }));
-    expect(beginTask).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external", risk: "" }));
+    expect(operatorStart).toHaveBeenCalledWith(
+      expect.objectContaining({ consequence: "external" }),
+    );
+    expect(beginTask).toHaveBeenCalledWith(
+      expect.objectContaining({ consequence: "external", risk: "" }),
+    );
   });
 
   it("goes as blank when it isn't one of the four, so native asks first", async () => {

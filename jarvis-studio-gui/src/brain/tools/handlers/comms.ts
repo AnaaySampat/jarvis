@@ -3,6 +3,12 @@
  * exactly that person, number and text.
  */
 
+import {
+  forgetContactChoice,
+  noteContactQuestion,
+  noteContactSent,
+  rememberedContact,
+} from "../../memory/contactChoices";
 import type { ActionSpec, ToolResult } from "../../types";
 import type { DispatchDeps, Handler } from "./shared";
 
@@ -13,6 +19,10 @@ export const comm: Handler = (spec, deps) => runComm(deps, spec);
  * up first; the user approves exactly that person, number and text (a send can't be
  * taken back, and a web page or message the model read could have asked for it —
  * SECURITY M1); only then does native send to the approved number.
+ *
+ * A name that matches several contacts is a question for the user; once answered and
+ * sent, the answer is offered first for that name next time (memory/contactChoices.ts),
+ * still through the same approval, and declining it forgets the choice.
  */
 async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult> {
   const calling = spec.type === "call";
@@ -32,9 +42,21 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       : "phone"
     : String(spec.app ?? "whatsapp");
   const video = calling && app === "whatsapp" && spec.video === true;
-  const found = await direct.resolveContact(to, app);
+  let found = await direct.resolveContact(to, app);
+  // "Which Priya?" answered before: offer that one, by its full name, to the same approval.
+  let usual: string | null = null;
+  if (!found.ok && found.error === "ambiguous" && found.names?.length) {
+    usual = rememberedContact(to, found.names);
+    const again = usual ? await direct.resolveContact(usual, app) : null;
+    if (again?.ok) found = again;
+    else {
+      usual = null;
+      noteContactQuestion(to, found.names);
+    }
+  }
   if (!found.ok) return { ok: false, summary: found.summary, error: found.error };
   const target = found.target;
+  const asBefore = usual ? `, as before for “${to}”` : "";
 
   const who =
     target.number && target.number !== target.name
@@ -55,19 +77,24 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     action: calling ? "call" : "message",
     target: `${who}${where}`,
     reason: calling
-      ? `${video ? "video call" : "call"} ${who}${where}`
-      : `send “${text.slice(0, 200)}” to ${who}${where}`,
+      ? `${video ? "video call" : "call"} ${who}${where}${asBefore}`
+      : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`,
     ...(calling ? {} : { text }),
     untrustedScreenText: "",
   });
   if (decision === "deny") {
+    // Maybe it was the other one: don't offer this one for the name again.
+    if (usual) forgetContactChoice(to);
+    const unlearned = usual ? ` I won't assume “${to}” means ${target.name} next time.` : "";
     return {
       ok: false,
-      summary: `I didn't ${calling ? "call" : "send"} that, sir — you didn't approve it.`,
+      summary: `I didn't ${calling ? "call" : "send"} that, sir — you didn't approve it.${unlearned}`,
       error: "approval_denied",
     };
   }
-  return calling ? direct.call(target, video) : direct.message(target, text);
+  const result = calling ? await direct.call(target, video) : await direct.message(target, text);
+  if (result.ok) noteContactSent(target.name);
+  return result;
 }
 
 const COMM_APP_LABEL: Record<string, string> = { whatsapp: "WhatsApp", sms: "SMS" };

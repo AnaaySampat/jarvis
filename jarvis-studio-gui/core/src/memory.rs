@@ -11,12 +11,14 @@
 //! * [`demonstration`] — turning a recorded demonstration into a workflow candidate
 //!   (`memory/demonstration.ts`),
 //!
-//! plus [`skills`], the user-imported skill files (`skillStore.ts`), and [`profile`], the
-//! user's "About you" and JARVIS's personality (`memory/profile.ts`). Semantic
+//! plus [`skills`], the user-imported skill files (`skillStore.ts`), [`profile`], the
+//! user's "About you" and JARVIS's personality (`memory/profile.ts`), and [`contacts`],
+//! which contact the user meant by a name that matches several (`memory/contactChoices.ts`). Semantic
 //! (embedding) recall, `memory/vectorStore.ts`, deliberately stays in TypeScript:
 //! cosine similarity over 768-float vectors would mean shipping megabytes of JSON
 //! across the bridge per search.
 
+pub mod contacts;
 pub mod demonstration;
 pub mod digest;
 pub mod keyword;
@@ -35,6 +37,25 @@ const CONSEQUENCE: &str = r"\b(send|submit|publish|post|share|upload|delete|tras
 
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
+        // Which contact a name meant (contactChoices.ts)
+        "contact_remembered" => run(
+            args,
+            |(choices, query, names): (Vec<contacts::Choice>, String, Vec<String>)| {
+                contacts::remembered(&choices, &query, &names)
+            },
+        ),
+        "contact_learn" => run(
+            args,
+            |(choices, asked, name, now): (
+                Vec<contacts::Choice>,
+                Option<contacts::Asked>,
+                String,
+                f64,
+            )| contacts::learn(choices, asked, &name, now),
+        ),
+        "contact_forget" => run(args, |(choices, query): (Vec<contacts::Choice>, String)| {
+            contacts::forget(choices, &query)
+        }),
         // "About you" and the personality (profile.ts)
         "profile_clean" => run(args, |(p,): (profile::Profile,)| profile::clean(&p)),
         "profile_prompt" => run(args, |(p, isolated): (profile::Profile, bool)| {

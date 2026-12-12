@@ -17,6 +17,10 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   They message you on WhatsApp with JARVIS closed: "Reminder: ask about Sunday", "<contact> messaged you on
   WhatsApp". A notification from another app with the contact's name as its title (a test notification app, or a
   calendar event named after them) fires nothing.
+- [ ] **Which Priya, remembered.** With two contacts sharing a first name, "message Priya hi": JARVIS asks which
+  one. Answer with one full name and approve the send. "Message Priya see you soon" again: no question, the approval
+  card shows that person with "as before for “Priya”". Decline it: the reply says it won't assume next time, and the
+  next "message Priya" asks again.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

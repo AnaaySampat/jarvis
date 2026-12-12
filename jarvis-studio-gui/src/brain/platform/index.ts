@@ -149,8 +149,11 @@ export interface ContactTarget {
   app: string;
 }
 
+/** A failed lookup: `names` are the contacts it was torn between ("ambiguous") or the
+ *  nearest saved names ("not_found"), when native gave them. */
 export type ContactLookup =
-  { ok: true; target: ContactTarget } | { ok: false; summary: string; error: string };
+  | { ok: true; target: ContactTarget }
+  | { ok: false; summary: string; error: string; names?: string[] };
 
 export interface Notice {
   app: string;
@@ -662,7 +665,7 @@ function toResult(res: NativeReply | null): ToolResult {
 const commAction = (
   action: string,
   args: Partial<typeof COMM_KEYS>,
-): Promise<(NativeReply & Partial<ContactTarget>) | null> => {
+): Promise<(NativeReply & Partial<ContactTarget> & { names?: unknown }) | null> => {
   if (!inTauri())
     return Promise.resolve({
       ok: false,
@@ -1014,7 +1017,13 @@ export const androidPlatform: Platform = {
       const res = await commAction("resolve", { to, app });
       if (!res?.ok) {
         const r = toResult(res);
-        return { ok: false, summary: r.summary, error: r.error ?? "native_action_failed" };
+        const names = Array.isArray(res?.names) ? res.names.map(String) : undefined;
+        return {
+          ok: false,
+          summary: r.summary,
+          error: r.error ?? "native_action_failed",
+          ...(names ? { names } : {}),
+        };
       }
       return {
         ok: true,

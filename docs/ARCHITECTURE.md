@@ -645,7 +645,10 @@ finds the contact (`DirectMatch.pickContact` over every phone row, not the provi
 `LIKE`: any case, accents and emoji dropped, words in any order, family nicknames such as
 mom/mummy/maa, one or two typos; equally good matches are a question, none gets a "did you
 mean"), the approval dialog shows who, which number and what text, and only
-then `comm_action message|call` runs with that approved number. WhatsApp messages go
+then `comm_action message|call` runs with that approved number. Once the user has
+answered "which one?" and that send went through, the answer is offered first for the same
+name next time (`memory/contactChoices.ts`, Rust `memory::contacts`): looked up by its full
+name and shown on the same approval with "as before for …"; declining it forgets the choice. WhatsApp messages go
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
 
@@ -1127,6 +1130,8 @@ Check which one a feature reads.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
+Also not memory, and not listed anywhere yet: **contact choices** (`memory/contactChoices.ts`),
+which contact a name that matches several meant (§3 messages and calls).
 
 The **Memory view** shows stores 1 and 3 plus saved chats (and, on the phone, learned
 phrasings) on a timeline. Its Forget is exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
