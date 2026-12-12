@@ -11,6 +11,7 @@ use crate::bridge::{run, unknown, CoreError};
 use serde_json::Value;
 
 pub mod activity;
+pub mod announce;
 pub mod jsval;
 pub mod operations;
 pub mod orchestration;
@@ -23,6 +24,10 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
         // validation.ts
         "validate_tool_call" => run(args, validation::validate_tool_call_args),
+        // The line said when a long task starts (useBrain.js)
+        "task_start_line" => run(args, |(ev,): (announce::AgentEvent,)| {
+            announce::start_line(&ev)
+        }),
         // operations.ts
         "has_side_effect" => run(args, |(ty, text, nullish): (String, String, bool)| {
             operations::has_side_effect(&ty, &text, nullish)

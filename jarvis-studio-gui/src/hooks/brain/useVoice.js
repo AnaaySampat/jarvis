@@ -28,6 +28,10 @@ const MAX_LISTEN_MS = 30_000;
 // the rest comes at once or not at all. The wake capture's own no-speech limit, not
 // tap-to-talk's 8 s, which a false "…then." would sit through before being sent.
 const CHAIN_NO_SPEECH_MS = 4_000;
+// Conversation mode's follow-up window: after a spoken reply to a spoken request, the mic
+// stays open this long for a reply ("and tomorrow?") with no second "Hey Jarvis". Nothing
+// said in it closes it quietly, and nothing is sent or transcribed.
+const FOLLOW_UP_NO_SPEECH_MS = 5_000;
 
 export function useSpeech({ setStatus, busyRef, listeningRef, listenStartingRef }) {
   const [muted, setMutedState] = useState(false);
@@ -84,13 +88,21 @@ export function useVoice({
   const finishListenRef = useRef(null);
   // The first part of a chain the speaker paused in, while the mic records the rest.
   const chainRef = useRef(null);
+  // True while the mic is open for a follow-up (FOLLOW_UP_NO_SPEECH_MS), not a request.
+  const followUpRef = useRef(false);
+  // Read when a reply finishes: the setting at that moment, not when the turn began.
+  const conversationRef = useRef(false);
+  useEffect(() => {
+    conversationRef.current = Boolean(stored.conversationMode);
+  }, [stored.conversationMode]);
 
   // ── Voice input (push-to-talk → mic → Groq Whisper → brain) ────────────────
   // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
   // callers leave it off and call finishListen on release. `chain`: the first part of a
   // chain cut by a pause; finishListen sends it with what this recording hears.
+  // `followUp`: the window after a spoken reply (FOLLOW_UP_NO_SPEECH_MS).
   const startListen = useCallback(
-    async ({ autoSend, chain } = {}) => {
+    async ({ autoSend, chain, followUp } = {}) => {
       if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
       if (!stored.groqKey && !stored.vertexSaJson) {
         pushWarning(
@@ -110,13 +122,14 @@ export function useVoice({
         }
         listeningRef.current = true;
         chainRef.current = chain || null;
+        followUpRef.current = Boolean(followUp);
         setStatus("listening");
         // The user talks for a few seconds: time enough to open the model's connection.
         warmUp?.();
         if (autoSend)
           micRef.current.onSpeechEnd(
             (end) => void finishListenRef.current?.({ auto: true, end }),
-            chain ? CHAIN_NO_SPEECH_MS : undefined,
+            chain ? CHAIN_NO_SPEECH_MS : followUp ? FOLLOW_UP_NO_SPEECH_MS : undefined,
           );
         // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
         // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
@@ -156,6 +169,7 @@ export function useVoice({
     const wasListening = listeningRef.current;
     listeningRef.current = false;
     chainRef.current = null; // cancelled: the first part goes too
+    followUpRef.current = false;
     if (wasListening && micRef.current) {
       try {
         await micRef.current.stop();
@@ -173,6 +187,8 @@ export function useVoice({
   // (2026-12-04, "chained commands hardly work"): the mic opens again at once, as for
   // tap-to-talk, and finishListen sends both parts as one request. A second tap or a
   // released hold is the user's own end and isn't second-guessed.
+  // In conversation mode a reply read out to the end opens the mic again for a follow-up
+  // (FOLLOW_UP_NO_SPEECH_MS), while JARVIS is on screen (a hidden WebView can't record).
   const sendHeard = useCallback(
     async (text, heard, cut) => {
       if (cut && endsOnJoiner(text)) {
@@ -184,7 +200,13 @@ export function useVoice({
         return;
       }
       voiceMarksRef.current = heard;
-      await sendMessage(text); // appends the user bubble + asks the brain
+      // Appends the user bubble + asks the brain.
+      await sendMessage(text, undefined, undefined, false, {
+        onReplySpoken: () => {
+          if (conversationRef.current && document.visibilityState === "visible")
+            void startListen({ autoSend: true, followUp: true });
+        },
+      });
     },
     [startListen, sendMessage, setStatus, voiceMarksRef],
   );
@@ -197,6 +219,8 @@ export function useVoice({
       const heardAt = Date.now();
       const chain = chainRef.current;
       chainRef.current = null;
+      const followUp = followUpRef.current;
+      followUpRef.current = false;
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
       setStatus("thinking");
@@ -207,8 +231,9 @@ export function useVoice({
         /* ignore */
       }
       let text = "";
-      // Nothing said after a chain's first part: don't pay the recogniser to invent the rest.
-      const silent = Boolean(chain && end && !end.heard);
+      // Nothing said after a chain's first part, or in a follow-up window: don't pay the
+      // recogniser to invent something.
+      const silent = Boolean((chain || followUp) && end && !end.heard);
       if (blob && (stored.groqKey || stored.vertexSaJson) && !silent) {
         try {
           text = await transcribe(blob, {
@@ -225,7 +250,12 @@ export function useVoice({
       if (chain) text = joinChain(chain, text);
       await sendHeard(
         text,
-        { heardAt, transcribedAt: Date.now(), silenceMs: end?.silenceMs ?? 0 },
+        {
+          heardAt,
+          transcribedAt: Date.now(),
+          silenceMs: end?.silenceMs ?? 0,
+          ...(followUp ? { followUp: true } : {}),
+        },
         auto,
       );
     },

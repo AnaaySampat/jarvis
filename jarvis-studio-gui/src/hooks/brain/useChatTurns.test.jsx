@@ -185,3 +185,39 @@ describe("a request typed while JARVIS is busy", () => {
     expect(props.pushWarning).not.toHaveBeenCalled();
   });
 });
+
+describe("onReplySpoken (conversation mode's follow-up window)", () => {
+  it("runs once the reply was read to the end, with JARVIS free to listen", async () => {
+    let busyThen;
+    const onReplySpoken = vi.fn(() => {
+      busyThen = props.busyRef.current;
+    });
+    let turn;
+    await act(async () => {
+      turn = turns.sendMessage("what's the weather", undefined, undefined, false, {
+        onReplySpoken,
+      });
+    });
+    expect(status).toBe("speaking");
+    expect(onReplySpoken).not.toHaveBeenCalled();
+    voice.release(true); // read to the end
+    await act(async () => turn);
+    expect(onReplySpoken).toHaveBeenCalledOnce();
+    expect(busyThen).toBe(false);
+  });
+
+  it("doesn't run when the reading was cut short, or nothing was read", async () => {
+    const onReplySpoken = vi.fn();
+    let turn;
+    await act(async () => {
+      turn = turns.sendMessage("tell me a story", undefined, undefined, false, { onReplySpoken });
+    });
+    voice.release(false); // stopped mid-reply
+    await act(async () => turn);
+    props.mutedRef.current = true;
+    await act(async () => {
+      await turns.sendMessage("and another", undefined, undefined, false, { onReplySpoken });
+    });
+    expect(onReplySpoken).not.toHaveBeenCalled();
+  });
+});

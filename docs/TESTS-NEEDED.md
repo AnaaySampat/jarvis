@@ -21,6 +21,13 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   one. Answer with one full name and approve the send. "Message Priya see you soon" again: no question, the approval
   card shows that person with "as before for “Priya”". Decline it: the reply says it won't assume next time, and the
   next "message Priya" asks again.
+- [ ] **Follow-up window.** Turn on conversation mode. "Hey Jarvis, what's the weather?" When the reply ends, say
+  "and tomorrow?" without the wake word: it's answered, and the Tasks sheet's timings show "(follow-up)". Say nothing
+  after a reply: the mic closes after about 5 s and nothing is sent. Press STOP during a reply: the mic doesn't open.
+  With conversation mode off: no window.
+- [ ] **"On it" when a long task starts.** Say "Hey Jarvis, open Spotify and play lofi": JARVIS says "On it: …" as the
+  phone task starts, and the reply at the end as usual. Typed, the same request starts silently. A request a WhatsApp
+  contact sends never speaks.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

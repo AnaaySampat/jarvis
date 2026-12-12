@@ -46,7 +46,9 @@ export const workflowRunCommand = <T>(action: string, options: Record<string, un
   phoneJson<T>("workflow_run", { action, options: JSON.stringify(options) });
 
 export interface TextToSpeech {
-  speak(text: string): Promise<void>;
+  /** Resolves when the speech is over: true when it played to the end, false when it was
+   *  stopped, replaced, never started or had nothing to say. */
+  speak(text: string): Promise<boolean>;
   stop(): Promise<void>;
 }
 

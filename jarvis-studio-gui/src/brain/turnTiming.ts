@@ -13,6 +13,8 @@ export interface TurnMarks {
   answeredAt: number;
   /** Speech was asked to start (absent when muted or typed with no reply). */
   speakingAt?: number;
+  /** Said in the follow-up window after a spoken reply (conversation mode). */
+  followUp?: boolean;
 }
 
 /** "3.9 s — silence 1.4 · speech-to-text 0.5 · model 1.6 (2 calls) · …" for one request.

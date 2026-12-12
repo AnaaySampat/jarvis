@@ -19,6 +19,7 @@ export function useChatTurns({
   userInteractedRef,
   mutedRef,
   voiceMarksRef,
+  spokenTurnRef,
   phoneTaskStopRef,
   turnAbortRef,
   storedRef,
@@ -68,12 +69,13 @@ export function useChatTurns({
   const replySpeakingRef = useRef(false);
 
   /** `options`: `action` (a spec to run instead of asking), `file` (an attachment),
-   *  `routine` (the name of the saved routine this turn runs). Resolves false at once when
-   *  nothing was sent (empty, or JARVIS is still working on the last request, which a
-   *  warning says), else true once the turn is over. */
+   *  `routine` (the name of the saved routine this turn runs), `onReplySpoken` (called once
+   *  the turn is over when its reply was read out to the end: not muted, stopped or cut
+   *  short). Resolves false at once when nothing was sent (empty, or JARVIS is still
+   *  working on the last request, which a warning says), else true once the turn is over. */
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, options = {}) => {
-      const { action, file, routine } = options;
+      const { action, file, routine, onReplySpoken } = options;
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
@@ -104,6 +106,8 @@ export function useChatTurns({
       turnAbortRef.current = stop;
       userInteractedRef.current = true;
       busyRef.current = true;
+      // A long task this turn starts says so aloud only when the user spoke (useBrain).
+      if (spokenTurnRef) spokenTurnRef.current = Boolean(voice);
       setStatus("thinking");
       const onPc = !action && (targetPc || pcCommandModeRef.current);
       const spec =
@@ -142,6 +146,7 @@ export function useChatTurns({
       const answeredAt = Date.now();
       // A stopped turn is not read out: STOP means quiet.
       const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
+      let heardToEnd;
       try {
         // Speech first: the timing line reads the whole journal, and the answer shouldn't
         // wait on diagnostics.
@@ -166,12 +171,14 @@ export function useChatTurns({
         } catch {
           /* Timing is diagnostics only. */
         }
-        await speech;
+        heardToEnd = (await speech) === true;
       } finally {
         replySpeakingRef.current = false;
+        if (spokenTurnRef) spokenTurnRef.current = false;
         busyRef.current = false;
         setStatus("idle");
       }
+      if (heardToEnd && !stop.signal.aborted) onReplySpoken?.();
       return true;
     },
     [
@@ -179,6 +186,7 @@ export function useChatTurns({
       setSearchNext,
       pushWarning,
       voiceMarksRef,
+      spokenTurnRef,
       busyRef,
       brainRef,
       phoneTaskStopRef,

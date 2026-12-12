@@ -987,6 +987,15 @@ wake engine never gives up the mic for this: its own `AudioRecord` and the WebVi
 while the mic is open is ignored (it is already being recorded). A second tap or a released
 hold is the user's own end and is sent as it is.
 
+In conversation mode a spoken request whose reply was read out to the end (`speak()`
+resolves true; not muted, stopped, cut short or never started) opens the mic once more for a
+follow-up (`onReplySpoken` → `startListen({ followUp })`, 5 s with no speech), while JARVIS
+is on screen. Nothing said closes it without a transcription; a follow-up is marked in the
+turn timings. A long task that a spoken request starts says so at once (`useBrain.js`,
+`taskStartLine`, Rust `tools::announce`): "On it: <the phone task's goal>.", "On it, on the
+TV.", "On it, on your PC." Never for a typed request or one from WhatsApp, Telegram or the PC,
+and not while muted or listening.
+
 The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
 second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
 and the approval, question and passkey prompts, so a send or call still asks first. It

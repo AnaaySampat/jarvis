@@ -130,6 +130,9 @@ pub struct TurnMarks {
     /// Speech was asked to start (absent when muted or typed with no reply).
     #[serde(default)]
     pub speaking_at: Option<f64>,
+    /// Said in the listening window after a spoken reply, with no wake word or tap.
+    #[serde(default)]
+    pub follow_up: bool,
 }
 
 /// The `ToolMetrics` counters the timing line shows.
@@ -250,8 +253,9 @@ pub fn timing_line(m: &TurnMarks, metrics: Option<&TimingMetrics>) -> String {
         .and_then(|t| t.attempts.as_ref())
         .filter(|a| !a.is_empty())
         .map_or_else(String::new, |a| format!(" — tried: {}", a.join("; ")));
+    let follow_up = if m.follow_up { " (follow-up)" } else { "" };
     format!(
-        "“{said}” {} s — {}{tried}",
+        "“{said}”{follow_up} {} s — {}{tried}",
         seconds(total),
         parts.join(" · ")
     )
@@ -274,6 +278,17 @@ mod tests {
     fn a_typed_request_with_no_metrics() {
         let m = marks(json!({"text": "hello", "sentAt": 1000, "answeredAt": 3900}));
         assert_eq!(timing_line(&m, None), "“hello” 2.9 s — other 2.9");
+    }
+
+    #[test]
+    fn a_follow_up_is_marked() {
+        let m = marks(
+            json!({"text": "and tomorrow?", "sentAt": 1000, "answeredAt": 2000, "followUp": true}),
+        );
+        assert_eq!(
+            timing_line(&m, None),
+            "“and tomorrow?” (follow-up) 1.0 s — other 1.0"
+        );
     }
 
     #[test]

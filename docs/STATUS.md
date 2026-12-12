@@ -20,6 +20,16 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: a follow-up window, and a spoken line when a long task starts.**
+(MASTERPLAN quick wins 4 and 5.) In conversation mode, after JARVIS has read a reply to a spoken request to the end,
+the mic stays open 5 s for a follow-up ("and tomorrow?") with no second "Hey Jarvis"; saying nothing closes it without
+a speech-to-text call, and a stopped or muted reply opens nothing. Requests caught this way show "(follow-up)" in the
+Tasks sheet's timings, which is how to measure how often the window catches a real one. A phone, TV or PC task started
+by a spoken request now says so at once: "On it: <the task's goal>." (cut at a clause), "On it, on the TV.", "On it, on
+your PC." Typed requests and turns from WhatsApp, Telegram or the PC stay silent. Checks: `npm test` 1431 passed;
+typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt. Open: the window only opens while JARVIS is
+on screen (a hidden WebView can't record), so not with the screen off.
+
 **Built 2026-12-12, never run on a device: JARVIS remembers which contact you meant.** (MASTERPLAN quick win 3.)
 "Message Priya" with a Priya Shah and a Priya Mehta saved asked "which one?" every time. Once you've answered and
 that message or call went through, the answer is offered first for "Priya" next time, on the same approval card
