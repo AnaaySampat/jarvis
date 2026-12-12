@@ -3,6 +3,20 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## People saved only in WhatsApp (added 2026-12-12)
+
+Build: a release APK with this change, accessibility service and notification access on. Covered by
+`WhatsAppDirectoryTest.kt`, `DirectMatchTest.kt` and `dispatch.test.ts`. Uncompiled here: `DirectActions.kt`,
+`JarvisAccessibilityService.kt`, `JarvisNotificationListener.kt`, `WhatsAppDirectory.learn`.
+
+- [ ] **Learned from a notification.** Save someone in WhatsApp only ("Sync contact to phone" off), have them message
+  you, then say "message <name> hi": the card shows their name and number, and the message arrives.
+- [ ] **Never heard from.** Another WhatsApp-only contact with no chat yet: "message <name> hi" opens WhatsApp's
+  search briefly, comes back to the card showing "(as saved in WhatsApp, no number)", and after Allow the message
+  is sent in that chat. Same with "call <name> on WhatsApp".
+- [ ] **Two of a name.** With two WhatsApp-only "Rahul"s, "message Rahul" asks which one; nothing opens a chat.
+- [ ] **Not anywhere.** "message Zzzz hi" says it isn't in your contacts or on WhatsApp.
+
 ## Appearance as a menu, and Blip's own page (added 2026-12-11)
 
 Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.

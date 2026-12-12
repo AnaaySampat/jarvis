@@ -613,7 +613,7 @@ const calendarAction = (action: string, args: Partial<typeof CALENDAR_KEYS> = {}
   phoneInvoke("calendar_action", { ...CALENDAR_KEYS, ...args, action });
 
 const DEVICE_KEYS = { value: 0, query: "", app: "", mode: "" };
-const COMM_KEYS = { to: "", text: "", app: "", name: "", number: "", video: false };
+const COMM_KEYS = { to: "", text: "", app: "", name: "", number: "", route: "", video: false };
 const NOTIFICATION_KEYS = { app: "", from: "" };
 
 interface NativeReply extends NativeActionReply {

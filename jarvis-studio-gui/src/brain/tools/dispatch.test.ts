@@ -30,7 +30,9 @@ function makeDeps(onDispatched: DispatchDeps["onDispatched"]) {
 describe("onDispatched", () => {
   it("enforces current permission availability for direct actions before invoking native", async () => {
     const deps = makeDeps(undefined);
-    deps.getToolAvailability = async () => ({ set_alarm: { state: "permission_required", reason: "Grant access first." } });
+    deps.getToolAvailability = async () => ({
+      set_alarm: { state: "permission_required", reason: "Grant access first." },
+    });
     const reply = await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 0 }, deps);
     expect(reply).toMatchObject({ ok: false, error: "permission_required" });
     expect(deps.platform.clock.setAlarm).not.toHaveBeenCalled();
@@ -40,40 +42,84 @@ describe("onDispatched", () => {
     vi.useFakeTimers();
     try {
       const deps = makeDeps(undefined);
-      const operatorStart = vi.fn(async () => ({ ok: false, error: "native_outcome_unknown", summary: "No start receipt." }));
+      const operatorStart = vi.fn(async () => ({
+        ok: false,
+        error: "native_outcome_unknown",
+        summary: "No start receipt.",
+      }));
       const finishTask = vi.fn();
-      deps.platform.phone = { isEnabled: async () => true, beginTask: async () => ({ ok: true, summary: "Journaled." }),
-        operatorStart, finishTask,
-        operatorStatus: async () => ({ ok: true, done: true, result: { ok: true, summary: "Existing task completed.",
-          error: null, needsApproval: false, acted: true, findings: [], verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } }),
+      deps.platform.phone = {
+        isEnabled: async () => true,
+        beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart,
+        finishTask,
+        operatorStatus: async () => ({
+          ok: true,
+          done: true,
+          result: {
+            ok: true,
+            summary: "Existing task completed.",
+            error: null,
+            needsApproval: false,
+            acted: true,
+            findings: [],
+            verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+          },
+        }),
       };
       const pending = dispatch({ type: "phone_task", goal: "Read the Android version" }, deps);
       await vi.advanceTimersByTimeAsync(1000);
       expect(await pending).toMatchObject({ ok: true, summary: "Existing task completed." });
       expect(operatorStart).toHaveBeenCalledOnce();
       expect(finishTask).not.toHaveBeenCalled();
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("reads a finished phone task as soon as JARVIS comes back to the front, not a poll later", async () => {
     vi.useFakeTimers();
     let onVisible: (() => void) | undefined;
     const doc = {
       visibilityState: "hidden",
-      addEventListener: vi.fn((_: string, fn: () => void) => { onVisible = fn; }),
-      removeEventListener: vi.fn(() => { onVisible = undefined; }),
+      addEventListener: vi.fn((_: string, fn: () => void) => {
+        onVisible = fn;
+      }),
+      removeEventListener: vi.fn(() => {
+        onVisible = undefined;
+      }),
     };
     vi.stubGlobal("document", doc);
     try {
       const deps = makeDeps(undefined);
       let finished = false;
-      const operatorStatus = vi.fn(async () => finished
-        ? { ok: true, done: true, result: { ok: true, summary: "Opened Settings.", error: null, needsApproval: false,
-            acted: true, findings: [], verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` } }
-        : { ok: true, done: false, steps: [] });
-      deps.platform.phone = { isEnabled: async () => true, beginTask: async () => ({ ok: true, summary: "Journaled." }),
-        operatorStart: async () => ({ ok: true, summary: "Started." }), finishTask: vi.fn(), operatorStatus };
+      const operatorStatus = vi.fn(async () =>
+        finished
+          ? {
+              ok: true,
+              done: true,
+              result: {
+                ok: true,
+                summary: "Opened Settings.",
+                error: null,
+                needsApproval: false,
+                acted: true,
+                findings: [],
+                verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+              },
+            }
+          : { ok: true, done: false, steps: [] },
+      );
+      deps.platform.phone = {
+        isEnabled: async () => true,
+        beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart: async () => ({ ok: true, summary: "Started." }),
+        finishTask: vi.fn(),
+        operatorStatus,
+      };
       let settled = false;
-      const pending = dispatch({ type: "phone_task", goal: "Open Settings" }, deps).finally(() => { settled = true; });
+      const pending = dispatch({ type: "phone_task", goal: "Open Settings" }, deps).finally(() => {
+        settled = true;
+      });
       await vi.advanceTimersByTimeAsync(500);
       expect(operatorStatus).toHaveBeenCalledTimes(1);
       // Native records the result, then brings JARVIS forward.
@@ -229,6 +275,20 @@ describe("one-step messages and calls", () => {
     );
     expect(direct.message).toHaveBeenCalledWith(target, "on my way");
     expect(res).toEqual({ ok: true, summary: "Sent to Mom on WhatsApp." });
+  });
+
+  it("says a person found only through WhatsApp's search has no number", async () => {
+    const waOnly = { name: "Rahul Gym", number: "", route: "search", app: "whatsapp" };
+    const { deps, direct, authorizePhoneAction } = commDeps({
+      lookup: { ok: true, target: waOnly },
+    });
+    await dispatch({ type: "message", to: "rahul gym", text: "running late" }, deps);
+    expect(authorizePhoneAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: "Rahul Gym (as saved in WhatsApp, no number) on WhatsApp",
+      }),
+    );
+    expect(direct.message).toHaveBeenCalledWith(waOnly, "running late");
   });
 
   it("sends nothing when the user denies", async () => {
@@ -409,8 +469,12 @@ describe("a phone task's declared consequence", () => {
 
   it("reaches native, which never goes below it", async () => {
     const { operatorStart, beginTask } = await start("external");
-    expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external" }));
-    expect(beginTask).toHaveBeenCalledWith(expect.objectContaining({ consequence: "external", risk: "" }));
+    expect(operatorStart).toHaveBeenCalledWith(
+      expect.objectContaining({ consequence: "external" }),
+    );
+    expect(beginTask).toHaveBeenCalledWith(
+      expect.objectContaining({ consequence: "external", risk: "" }),
+    );
   });
 
   it("goes as blank when it isn't one of the four, so native asks first", async () => {

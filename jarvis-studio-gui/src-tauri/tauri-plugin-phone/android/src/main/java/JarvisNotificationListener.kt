@@ -73,6 +73,12 @@ class JarvisNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        // WhatsApp chats already in the shade count too, not just ones that arrive later.
+        try {
+            activeNotifications?.forEach { WhatsAppDirectory.learn(this, it) }
+        } catch (e: Exception) {
+            android.util.Log.w("JarvisNotifications", "WhatsApp directory failed: ${e.message}")
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -86,6 +92,12 @@ class JarvisNotificationListener : NotificationListenerService() {
             sbn?.let { WhatsAppInbox.offer(this, it) }
         } catch (e: Exception) {
             android.util.Log.w("JarvisNotifications", "WhatsApp check failed: ${e.message}")
+        }
+        // Who a WhatsApp chat is, for people saved only in WhatsApp (WhatsAppDirectory).
+        try {
+            sbn?.let { WhatsAppDirectory.learn(this, it) }
+        } catch (e: Exception) {
+            android.util.Log.w("JarvisNotifications", "WhatsApp directory failed: ${e.message}")
         }
         // A message someone's standing intent waits for ("when Mum messages…").
         try {

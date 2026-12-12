@@ -31,6 +31,11 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   output, with `trust` off (*Newer surfaces ▸ Math in replies*).
 - On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
   go to a number in the wrong country (N8).
+- Messages to people saved only in WhatsApp (2026-12-12, not yet run on a phone): names and
+  numbers learned from WhatsApp notifications stay in app-private prefs (no backup), and only
+  names the user saved are learned, never a stranger's "~ name". Someone found only through
+  WhatsApp's search has no number to show, so the approval card says "as saved in WhatsApp,
+  no number", and the send opens only the single chat whose title is exactly that name.
 - Two new ways in, both off until turned on and not yet checked on a phone: the user's own
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which holds
   model keys and the user's recent words in native memory for one night (*Newer surfaces ▸
