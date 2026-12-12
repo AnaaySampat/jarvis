@@ -20,6 +20,17 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: torch, volume and Do Not Disturb work while JARVIS is busy.**
+(MASTERPLAN quick win 6.) A request that came while a turn was still working was turned away with "Still working on
+your last request". Now a direct command, or a chain of them, whose every step leaves the screen alone runs beside it:
+torch, Do Not Disturb, ringer modes, volume (up, down, mute, a level), brightness, auto-rotate, the time and the day
+(core `language.busy_safe`). Typed, or after "Hey Jarvis" (the wake now goes ahead over a working turn; anything
+else it hears is turned away as before, once transcribed). A reply being read goes on, and a working turn that
+finishes while a "Hey Jarvis" command is being recorded holds its reply until the recording ends. Unlike the plan,
+timers and alarms stay out: their Clock intents bring the Clock app forward, over a phone task's screen. Open: the
+assistant button and tap-to-talk still refuse while busy (their mic doesn't open then). Checks: `npm test` 1437 passed; typecheck
+and lint clean; core `cargo test`, clippy (both targets) and fmt.
+
 **Built 2026-12-12, never run on a device: a follow-up window, and a spoken line when a long task starts.**
 (MASTERPLAN quick wins 4 and 5.) In conversation mode, after JARVIS has read a reply to a spoken request to the end,
 the mic stays open 5 s for a follow-up ("and tomorrow?") with no second "Hey Jarvis"; saying nothing closes it without
@@ -56,7 +67,8 @@ removing that agenda row cancels it. A date further off notifies too, and the re
 The reply claims success only when the phone says the notification can show; with JARVIS's notifications off, or off
 the phone, it says nothing will ring. Same-day reminders still go to the Clock app. Checks: `npm test` 1424 passed,
 11 skipped; typecheck and lint clean; `cargo check` of the plugin for desktop and `aarch64-linux-android`. The Kotlin
-(`ReminderAlarms.kt`, its `ReminderAlarmsTest`, the two `PhonePlugin` commands) was not compiled: no Android SDK here.
+(`ReminderAlarms.kt`, the two `PhonePlugin` commands) compiled in the Build APK workflow (run on `d6e8701`); its
+`ReminderAlarmsTest` has not been run anywhere.
 Open: editing the agenda row's time, or clearing its whole day, leaves the notification at the old time; a reminder
 past the agenda's week can't be cancelled.
 

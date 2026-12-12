@@ -525,6 +525,17 @@ so no model can answer them without running the reader; neither asks a model, so
 before the "set up an AI provider" check (picture requests, which need the image model, after it). Other compound requests, and relative, quoted, remote
 or scoped ones, use the normal loop.
 
+While another turn is still working (or reading its reply), one kind of direct path runs
+beside it instead of being turned away: a direct command or chain whose every step leaves
+the screen alone (`language.busy_safe`: torch, Do Not Disturb, ringer, volume up/down and
+level, mute, brightness, auto-rotate, the time and the day). Never media keys (a phone task
+may be playing something), the lock, timers or alarms (their Clock intents bring the Clock
+app forward), an app or a call: a phone task may be driving the screen. The brain's
+`runsAlongside` decides before any chat bubble exists, `askAlongside` runs it through
+`directCommandTurn`/`directChainTurn` like any direct path, and `useChatTurns.sendMessage`
+tries it first for a plain request (not a routine, photo, file, shared link or PC command).
+The working turn's reply, if it is being read, goes on.
+
 ### Saved-task recovery
 
 Workflows persist their original tool authority. Tasks shows completed, uncertain and
@@ -878,13 +889,19 @@ only the name (a full wake phrase as prompt can be echoed back), and that transc
 also the wake check: a greeting must precede the name (`heardWakePhrase`,
 `commandAfterWake`). A failed transcription drops the command. The command goes out as a
 spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
-while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
-a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
-working on your last request — STOP cancels it." Nothing is queued. A typed request is
-handled the same way, in `useChatTurns.sendMessage` itself: over a reply being read it
-stops the reading, waits up to 1.5 s (`SPEECH_STOP_WAIT_MS`) for that turn to end and goes;
-otherwise it gets the warning and `sendMessage` resolves false, which the home bar, the chat
-box and the routine gesture read to keep the typed text or report the routine as not run.
+while JARVIS is busy (`freeToListen({ wake: true })` in `useVoice.js`): a reply being spoken
+stops, and the wake goes ahead even over a turn still working, since native records the
+command anyway; `sendMessage` then runs it beside that turn if it may (§3 "Direct paths",
+`busy_safe`) or turns it away. While the command is recorded (`wakeCaptureRef`, between
+the wake's "listening" and "idle"), a working turn that finishes holds its reply for up to
+16 s, or the recording would hear it. The assistant button still refuses over a working
+turn: its own mic (`startListen`) doesn't open while JARVIS is busy. A typed request is
+handled in `useChatTurns.sendMessage` itself: a busy-safe one runs beside the busy turn;
+otherwise, over a reply being read it stops the reading, waits up to 1.5 s
+(`SPEECH_STOP_WAIT_MS`) for that turn to end and goes; otherwise it gets "Still working on
+your last request — STOP cancels it." and `sendMessage` resolves false, which the home bar,
+the chat box and the routine gesture read to keep the typed text or report the routine as
+not run. Nothing is queued.
 Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).

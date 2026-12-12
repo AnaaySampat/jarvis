@@ -11,7 +11,13 @@ import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
 import { publicChatError } from "../useChatActivity";
 import { fileBase64, shrinkToJpeg } from "./media";
-import { BUSY_WARNING, PC_COMMAND_WAIT_MS, SPEECH_STOP_WAIT_MS, settleOrStop } from "./shared";
+import {
+  BUSY_WARNING,
+  PC_COMMAND_WAIT_MS,
+  SPEECH_STOP_WAIT_MS,
+  WAKE_CAPTURE_WAIT_MS,
+  settleOrStop,
+} from "./shared";
 
 export function useChatTurns({
   brainRef,
@@ -20,6 +26,7 @@ export function useChatTurns({
   mutedRef,
   voiceMarksRef,
   spokenTurnRef,
+  wakeCaptureRef,
   phoneTaskStopRef,
   turnAbortRef,
   storedRef,
@@ -80,6 +87,32 @@ export function useChatTurns({
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
       if (!t || !brainRef.current) return false;
+      // A switch that leaves the screen alone (torch, volume, Do Not Disturb: brain
+      // runsAlongside) runs beside a turn still working or reading its reply, which goes
+      // on. Only a plain request: not a routine, a photo, a file, a shared link or the PC.
+      const plain =
+        !display &&
+        !photo &&
+        !action &&
+        !file &&
+        !targetPc &&
+        !pcCommandModeRef.current &&
+        !searchNextRef.current;
+      if (busyRef.current && plain && brainRef.current.runsAlongside?.(t)) {
+        const chat = await beginChat(t);
+        let reply;
+        try {
+          reply = await brainRef.current.askAlongside(t, chat.request);
+        } catch (err) {
+          reply = publicChatError(err);
+        }
+        // Not available after all (a step didn't validate): nothing ran.
+        await chat.finish(reply ?? BUSY_WARNING);
+        // Said aloud, answered aloud, unless the working turn is reading its own reply.
+        if (voice && reply && !mutedRef.current && !replySpeakingRef.current)
+          void webSpeechTTS.speak(reply);
+        return true;
+      }
       if (busyRef.current && replySpeakingRef.current) {
         // Only reading its reply: stop, and go once that turn lets go.
         void webSpeechTTS.stop();
@@ -144,10 +177,15 @@ export function useChatTurns({
       }
       if (turnAbortRef.current === stop) turnAbortRef.current = null;
       const answeredAt = Date.now();
-      // A stopped turn is not read out: STOP means quiet.
-      const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
       let heardToEnd;
       try {
+        // "Hey Jarvis" heard while this turn worked: its command is still being recorded,
+        // and a reply read now would be recorded with it. Read once the recording ends.
+        const until = Date.now() + WAKE_CAPTURE_WAIT_MS;
+        while (wakeCaptureRef?.current && Date.now() < until && !stop.signal.aborted)
+          await new Promise((r) => setTimeout(r, 50));
+        // A stopped turn is not read out: STOP means quiet.
+        const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
         // Speech first: the timing line reads the whole journal, and the answer shouldn't
         // wait on diagnostics.
         const speakingAt = speaks ? Date.now() : undefined;
@@ -187,6 +225,7 @@ export function useChatTurns({
       pushWarning,
       voiceMarksRef,
       spokenTurnRef,
+      wakeCaptureRef,
       busyRef,
       brainRef,
       phoneTaskStopRef,

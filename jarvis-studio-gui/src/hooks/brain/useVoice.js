@@ -77,6 +77,7 @@ export function useVoice({
   listeningRef,
   listenStartingRef,
   voiceMarksRef,
+  wakeCaptureRef,
   sendMessage,
   pushWarning,
   warmUp,
@@ -276,12 +277,18 @@ export function useVoice({
   // A voice request that comes while JARVIS is busy (the assistant button, "Hey Jarvis"):
   // a reply being spoken stops, so the request can be heard; a turn still working says
   // so, and the request is dropped, never queued. True once JARVIS is free to listen.
-  const freeToListen = useCallback(async () => {
-    webSpeechTTS.stop(); // over a spoken reply: stop talking and listen
-    if (busyRef.current) await new Promise((resolve) => setTimeout(resolve, 200));
-    if (busyRef.current) pushWarning(BUSY_WARNING);
-    return !busyRef.current;
-  }, [busyRef, pushWarning]);
+  // `wake`: "Hey Jarvis", whose command native records whatever JS says: it goes ahead
+  // over a working turn too, for sendMessage to run if it's a switch that may run
+  // alongside (torch, volume, Do Not Disturb) or turn away with the warning if not.
+  const freeToListen = useCallback(
+    async ({ wake = false } = {}) => {
+      webSpeechTTS.stop(); // over a spoken reply: stop talking and listen
+      if (busyRef.current) await new Promise((resolve) => setTimeout(resolve, 200));
+      if (busyRef.current && !wake) pushWarning(BUSY_WARNING);
+      return wake || !busyRef.current;
+    },
+    [busyRef, pushWarning],
+  );
 
   // The phone's assistant button (AssistInbox.kt): JARVIS comes forward already listening,
   // as a sheet over the app the user was in (`assistCompact`). The sheet is polled from
@@ -361,11 +368,17 @@ export function useVoice({
             onBusy: async () =>
               !listeningRef.current &&
               !listenStartingRef.current &&
-              Boolean(await wakeHandlersRef.current?.freeToListen()) &&
+              Boolean(await wakeHandlersRef.current?.freeToListen({ wake: true })) &&
               !listeningRef.current,
+            // While the command is recorded a working turn holds its reply (useChatTurns),
+            // and gets its "thinking" back after.
             onStatus: (s) => {
+              wakeCaptureRef.current = s === "listening";
               if (s === "listening") setStatus("listening");
-              else setStatus((cur) => (cur === "listening" ? "idle" : cur));
+              else
+                setStatus((cur) =>
+                  cur === "listening" ? (busyRef.current ? "thinking" : "idle") : cur,
+                );
             },
             // The wake capture always ends by itself (a pause, nothing said, its ceiling),
             // so a command that stops on a joiner listens on for the rest (sendHeard).
@@ -387,6 +400,7 @@ export function useVoice({
     busyRef,
     listeningRef,
     listenStartingRef,
+    wakeCaptureRef,
     setStatus,
   ]);
 

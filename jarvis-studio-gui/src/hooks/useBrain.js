@@ -98,6 +98,8 @@ export function useBrain() {
   const voiceMarksRef = useRef(null);
   // True while a turn whose request the user spoke is running (useChatTurns).
   const spokenTurnRef = useRef(false);
+  // True while "Hey Jarvis"'s command is being recorded (useVoice): a turn's reply waits.
+  const wakeCaptureRef = useRef(false);
   // One memory with the PC: set by useMemorySync, once the memory view exists.
   const syncMemoryRef = useRef(null);
   const memorySyncedRef = useRef(null);
@@ -197,6 +199,7 @@ export function useBrain() {
     mutedRef,
     voiceMarksRef,
     spokenTurnRef,
+    wakeCaptureRef,
     phoneTaskStopRef,
     turnAbortRef,
     storedRef,
@@ -289,6 +292,7 @@ export function useBrain() {
     listeningRef,
     listenStartingRef,
     voiceMarksRef,
+    wakeCaptureRef,
     sendMessage,
     pushWarning,
     warmUp,

@@ -28,6 +28,12 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
 - [ ] **"On it" when a long task starts.** Say "Hey Jarvis, open Spotify and play lofi": JARVIS says "On it: …" as the
   phone task starts, and the reply at the end as usual. Typed, the same request starts silently. A request a WhatsApp
   contact sends never speaks.
+- [ ] **Switches while busy.** Start something slow ("research the best budget phones and compare three"). While it
+  works, type "turn on the torch": the torch comes on at once with its own reply, and the research goes on. "Hey
+  Jarvis, volume up and do not disturb" does the same, answered aloud. "Hey Jarvis, set a timer for 5 minutes" or
+  "open YouTube" is turned away with "Still working…". While JARVIS reads a long reply, type "torch off": the
+  reading goes on. Say "Hey Jarvis, torch on" just as a slow turn is finishing: its reply is read only after you
+  stop speaking, and isn't sent as a request.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

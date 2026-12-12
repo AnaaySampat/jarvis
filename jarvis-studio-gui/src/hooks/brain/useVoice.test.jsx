@@ -72,6 +72,7 @@ beforeEach(async () => {
     listeningRef: { current: false },
     listenStartingRef: { current: false },
     voiceMarksRef,
+    wakeCaptureRef: { current: false },
     // useChatTurns reads (and clears) the marks as the request goes out.
     sendMessage: vi.fn(async (text) => {
       sent.push({ text, marks: voiceMarksRef.current });
@@ -162,11 +163,19 @@ describe("Hey Jarvis", () => {
     return free;
   }
 
-  it("says why when a turn is still working, and drops the wake", async () => {
-    expect(await wakeWhileBusy()).toBe(false);
-    expect(props.pushWarning).toHaveBeenCalledWith(
-      "Still working on your last request — STOP cancels it.",
-    );
+  it("goes ahead over a turn still working: sendMessage runs it alongside or says why", async () => {
+    expect(await wakeWhileBusy()).toBe(true);
+    expect(props.pushWarning).not.toHaveBeenCalled();
+    // While its command is recorded the working turn holds its reply, then thinks on.
+    await act(async () => wake.onStatus("listening"));
+    expect(props.wakeCaptureRef.current).toBe(true);
+    await act(async () => wake.onStatus("idle"));
+    expect(props.wakeCaptureRef.current).toBe(false);
+    const restore = props.setStatus.mock.calls.at(-1)[0];
+    expect(restore("listening")).toBe("thinking");
+    props.busyRef.current = false;
+    expect(restore("listening")).toBe("idle");
+    expect(restore("speaking")).toBe("speaking");
   });
 
   it("cuts a reply being read out short and goes ahead, as the assistant button does", async () => {

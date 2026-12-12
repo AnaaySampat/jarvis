@@ -238,6 +238,38 @@ fn sentences(ran: &[Outcome]) -> String {
 
 /// A step of a chain in words: "turn Do Not Disturb on", "set an alarm for 7:30 AM". What
 /// the step's own journaled run is for, and what a stopped chain's reply says didn't run.
+/// The switches a direct command may flip while a long task (a phone task most of all) is
+/// still running. Each is one system-service call that leaves the screen alone: no media
+/// key (the task may be playing something), no lock, nothing that starts an activity (the
+/// Clock's timer and alarm intents do), no app and no call. MASTERPLAN quick win 6.
+const BUSY_SAFE_SWITCHES: &[&str] = &[
+    "flashlight_on",
+    "flashlight_off",
+    "dnd_on",
+    "dnd_off",
+    "ringer_normal",
+    "ringer_vibrate",
+    "ringer_silent",
+    "volume_up",
+    "volume_down",
+    "mute",
+    "brightness",
+    "auto_rotate_on",
+    "auto_rotate_off",
+];
+
+/// Whether a direct command may run while JARVIS is busy with another request, instead of
+/// being turned away: a [`BUSY_SAFE_SWITCHES`] switch, a volume level, or the time or day.
+pub fn busy_safe(step: &Step) -> bool {
+    match step.name.as_str() {
+        "device_control" => {
+            BUSY_SAFE_SWITCHES.contains(&js_string_or_empty(step.args.get("action")).as_str())
+        }
+        "set_volume" | "get_time" | "get_day" => true,
+        _ => false,
+    }
+}
+
 pub fn describe(step: &Step) -> String {
     let text = |key: &str| js_string_or_empty(step.args.get(key));
     let number = |key: &str| step.args.get(key).and_then(Value::as_u64).unwrap_or(0);
@@ -939,5 +971,50 @@ mod tests {
         ] {
             assert_eq!(describe(&step(name, args)), words);
         }
+    }
+
+    #[test]
+    fn only_switches_that_leave_the_screen_alone_run_while_busy() {
+        let step = |name: &str, args: Value| Step {
+            name: name.to_owned(),
+            args: serde_json::from_value(args).unwrap(),
+        };
+        for action in [
+            "flashlight_on",
+            "dnd_off",
+            "ringer_vibrate",
+            "volume_up",
+            "brightness",
+        ] {
+            assert!(
+                busy_safe(&step("device_control", json!({ "action": action }))),
+                "{action}"
+            );
+        }
+        assert!(busy_safe(&step("set_volume", json!({ "level": 40 }))));
+        assert!(busy_safe(&step("get_time", json!({}))));
+        for action in [
+            "lock_screen",
+            "media_play",
+            "media_pause",
+            "media_next",
+            "",
+            "nope",
+        ] {
+            assert!(
+                !busy_safe(&step("device_control", json!({ "action": action }))),
+                "{action}"
+            );
+        }
+        assert!(!busy_safe(&step("set_timer", json!({ "seconds": 60 }))));
+        assert!(!busy_safe(&step(
+            "set_alarm",
+            json!({ "hour": 7, "minute": 0 })
+        )));
+        assert!(!busy_safe(&step(
+            "open_application",
+            json!({ "name": "Spotify" })
+        )));
+        assert!(!busy_safe(&step("call_contact", json!({ "to": "Mum" }))));
     }
 }

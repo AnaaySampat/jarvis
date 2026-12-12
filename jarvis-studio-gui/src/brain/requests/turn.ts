@@ -5,10 +5,11 @@
 
 import { configReady } from "../config";
 import { runTurn } from "../loop";
-import { directChain, directCommand } from "../directCommands";
+import { busySafe, directChain, directCommand } from "../directCommands";
 import { confirmedPhrasings, learnFrom } from "../learnedPhrasings";
 import { conversationObjective, traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
+import type { ToolCall } from "../types";
 import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
 import { directChainTurn, directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
@@ -119,4 +120,34 @@ export async function turn(
     request,
   );
   return { reply, toolResults, status };
+}
+
+/**
+ * The steps of a request that may run while another turn is still working (useChatTurns'
+ * busy path): a direct command, or a chain of them, every one of which `busySafe` allows.
+ * Undefined for anything else. The user's own request, so the confirmed phrasings count,
+ * as in `turn`; it teaches none.
+ */
+export function alongsideCalls(ctx: BrainContext, text: string): ToolCall[] | undefined {
+  const options = { tv: ctx.opts.tv != null, learned: confirmedPhrasings() };
+  const direct = directCommand(text, options);
+  if (direct) return busySafe(direct) ? [direct] : undefined;
+  const chain = directChain(text, options);
+  return chain?.every(busySafe) ? chain : undefined;
+}
+
+/** Runs `alongsideCalls`' steps, as `turn` runs a direct command or chain. Undefined, with
+ *  nothing run or saved, when there are none or a step doesn't validate. */
+export async function turnAlongside(
+  ctx: BrainContext,
+  text: string,
+  request?: ChatRequestContext,
+): Promise<TurnOutput | undefined> {
+  const calls = alongsideCalls(ctx, text);
+  if (!calls) return undefined;
+  const config = ctx.getConfig();
+  const deps = makeDeps(ctx, config, undefined, request);
+  return calls.length === 1
+    ? await directCommandTurn(ctx, calls[0], config, deps, text, undefined, request)
+    : await directChainTurn(ctx, calls, config, deps, text, undefined, request);
 }

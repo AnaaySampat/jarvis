@@ -474,6 +474,26 @@ describe("chained direct commands", () => {
     expect(runTurn).not.toHaveBeenCalled();
   });
 
+  it("runs only switches that leave the screen alone while another turn works", async () => {
+    runTurn.mockClear();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => cfg, platform });
+    expect(brain.runsAlongside("turn on the torch")).toBe(true);
+    expect(brain.runsAlongside("turn on the torch and do not disturb")).toBe(true);
+    expect(brain.runsAlongside("set volume to 40")).toBe(true);
+    // An alarm brings the Clock app forward, a chain is only as safe as its every step,
+    // and anything that isn't a direct command waits for a model turn.
+    expect(brain.runsAlongside("set an alarm for 7")).toBe(false);
+    expect(brain.runsAlongside("turn on the torch and set an alarm for 7")).toBe(false);
+    expect(brain.runsAlongside("what's on my calendar")).toBe(false);
+    expect(await brain.askAlongside("turn on the torch and do not disturb")).toBe(
+      "Flashlight on. Do Not Disturb on.",
+    );
+    expect(await brain.askAlongside("set an alarm for 7")).toBeUndefined();
+    expect(steps).toEqual(["flashlight_on", "dnd_on"]);
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+
   it("reports an unconfirmed alarm as unconfirmed, never as done", async () => {
     runTurn.mockClear();
     const { steps, platform } = phone();
