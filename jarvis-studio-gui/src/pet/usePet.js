@@ -2,6 +2,7 @@
    in and what it does next are the core's answers (pet.ts → core/src/pet.rs); this keeps
    time, watches the connection and the replies, and plays acts for as long as they last. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { companionConfig } from "../brain/platform";
 import {
   nextAct,
   petEnabled,
@@ -9,14 +10,17 @@ import {
   petMood,
   petReact,
   petSeed,
+  petSignals,
   replyOutcome,
   subscribePet,
 } from "./pet";
 
 const TICK_MS = 2000;
 const TAP_WINDOW_MS = 3000;
+// How long the words a tap shows stay up, unless a button in them is used first.
+const SAY_MS = 9000;
 
-/** Whether Blip is switched on (Customize ▸ Companion). */
+/** Whether Blip is switched on (Appearance ▸ Blip). */
 export function usePetEnabled() {
   return useSyncExternalStore(subscribePet, petEnabled, petEnabled);
 }
@@ -24,6 +28,18 @@ export function usePetEnabled() {
 /** This install's Blip, dressed for today. */
 export function usePetIdentity() {
   return useMemo(() => petIdentity(petSeed()), []);
+}
+
+/** Tells the native side whether Blip shows and how it looks, so the copy beside the STOP
+ *  during a phone task (CompanionOverlay.kt) is the same Blip. `eye` is the accent colour
+ *  (`#rrggbb`); anything else falls back to the default cyan there. */
+export function useCompanionSync(eye, on = true) {
+  const enabled = usePetEnabled();
+  const identity = usePetIdentity();
+  const shell = identity?.shell ?? "pearl";
+  useEffect(() => {
+    if (on) void companionConfig(enabled, shell, typeof eye === "string" ? eye : "");
+  }, [on, enabled, shell, eye]);
 }
 
 const prefersStill = () =>
@@ -57,9 +73,17 @@ function lastReply(messages) {
 /**
  * Blip's mood and act for the home screen. `status` is the HUD status, `messages` the
  * chat (only replies that finish while it's on screen count: a chat restored at launch
- * is old news), `paused` stops its timers while the home screen is covered.
+ * is old news), `paused` stops its timers while the home screen is covered. `facts` feed
+ * its status light and privacy indicator (pet.ts SignalFacts); `facts.modelsRestMs` may
+ * be a function, read on each tick, since a rest runs out on its own.
  */
-export function usePet({ status = "idle", messages = [], paused = false, booting = false }) {
+export function usePet({
+  status = "idle",
+  messages = [],
+  paused = false,
+  booting = false,
+  facts = null,
+}) {
   const identity = usePetIdentity();
   const online = useOnline();
   const [clock, setClock] = useState(() => ({ now: Date.now(), activeAt: Date.now() }));
@@ -69,6 +93,8 @@ export function usePet({ status = "idle", messages = [], paused = false, booting
   const rng = useRef(null); // the idle-act generator's state, seeded on first use
   const taps = useRef([]);
   const reactionTimer = useRef(null);
+  const [saying, setSaying] = useState(false);
+  const sayTimer = useRef(null);
 
   // A reply that finishes from now on (not one already there), and anything happening
   // at all: that counts as company, so it won't doze off on you. Recorded from a timer
@@ -127,7 +153,30 @@ export function usePet({ status = "idle", messages = [], paused = false, booting
     };
   }, [mood, paused, personality]);
 
-  useEffect(() => () => clearTimeout(reactionTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(reactionTimer.current);
+      clearTimeout(sayTimer.current);
+    },
+    [],
+  );
+
+  // The status light and privacy indicator: re-read on every tick (the clock above), so
+  // a model's rest counts down and ends without anything else changing.
+  const rest = facts?.modelsRestMs;
+  const signals = facts
+    ? petSignals({
+        ...facts,
+        status,
+        online,
+        modelsRestMs: typeof rest === "function" ? rest() : rest,
+      })
+    : null;
+
+  const hush = useCallback(() => {
+    clearTimeout(sayTimer.current);
+    setSaying(false);
+  }, []);
 
   const touch = useCallback(
     (gesture) => {
@@ -140,14 +189,24 @@ export function usePet({ status = "idle", messages = [], paused = false, booting
       setClock({ now: at, activeAt: at });
       clearTimeout(reactionTimer.current);
       reactionTimer.current = setTimeout(() => setReaction(null), r.durationMs);
+      // A tap also says what's going on: the status light and the sensors, in words.
+      if (gesture === "tap" && facts) {
+        setSaying(true);
+        clearTimeout(sayTimer.current);
+        sayTimer.current = setTimeout(() => setSaying(false), SAY_MS);
+      }
     },
-    [mood, personality],
+    [mood, personality, facts],
   );
 
   return {
     identity,
     mood,
     act: reaction ?? idleAct,
+    signals,
+    // Covered (a sheet over the home): the words aren't shown under it.
+    saying: saying && !paused && Boolean(signals),
+    hush,
     onTap: () => touch("tap"),
     onHold: () => touch("hold"),
   };

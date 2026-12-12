@@ -4,7 +4,8 @@ import type { KV } from "./memory/store";
 import { setRankerStorage } from "./modelRanker";
 import { setCatalog, setCatalogStorage } from "./providers/catalog";
 import { GEMINI_DEFAULT } from "./resolveConfig";
-import { routesFor } from "./routes";
+import * as quota from "./quota";
+import { restingFor, routesFor } from "./routes";
 
 function memKV(): KV {
   const m = new Map<string, string>();
@@ -104,5 +105,27 @@ describe("Provider scope", () => {
     );
     expect(r[0]).toMatchObject({ provider: "groq", model: "llama-3.3-70b-versatile" });
     expect(r[1]?.provider).toBe("groq");
+  });
+});
+
+describe("restingFor (Blip's resting badge)", () => {
+  beforeEach(() => {
+    setRankerStorage(memKV());
+    setCatalogStorage(memKV());
+    quota.setStorage(memKV());
+    quota.reset();
+  });
+
+  it("is null while any route can answer, and the soonest return once all rest", () => {
+    const c = cfg({ autoModel: false, model: "openai/gpt-oss-20b" });
+    const routes = routesFor(c);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(restingFor(c)).toBeNull();
+    routes.slice(1).forEach((r) => quota.bench(r, { durationMs: 600_000 }));
+    if (routes.length > 1) expect(restingFor(c)).toBeNull();
+    quota.bench(routes[0]!, { durationMs: 120_000 });
+    const left = restingFor(c);
+    expect(left).toBeGreaterThan(100_000);
+    expect(left).toBeLessThanOrEqual(120_000);
   });
 });

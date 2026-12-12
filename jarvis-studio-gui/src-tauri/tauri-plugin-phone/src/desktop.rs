@@ -253,6 +253,7 @@ impl<R: Runtime> Phone<R> {
     pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "armed": "", "outcome": null }))
     }
+    unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))
     }

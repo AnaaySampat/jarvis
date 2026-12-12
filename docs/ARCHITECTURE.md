@@ -725,7 +725,9 @@ or add a mid-task step that needs the WebView awake.
   word checks and no risky element under the point, re-checked just before acting. Pixel
   commands are refused on a step that carries a screenshot (models answer in image
   thousandths). JARVIS's own STOP overlay is dropped from the snapshot, blacked out of
-  screenshots and refuses gestures, so the operator can't cancel itself.
+  screenshots and refuses gestures, so the operator can't cancel itself. Blip above it
+  (`CompanionOverlay.kt`) is dropped and blacked out the same way; it takes no touches,
+  so a gesture there reaches the app.
 - **Truthful completion.** `done` is reported only after the checker passes it, with a
   receipt the journal's compare-and-set accepts. The checker judges a fresh observation
   and answers with `checks` first; a "pass" listing an unmet check is refused. Its verdict
@@ -912,6 +914,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
 | `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
+| `CompanionMood.kt` / `CompanionOverlay.kt` | Blip beside the STOP during a phone task (§8 Startup screen and Blip): its own not-touchable overlay window whose face follows the steps the loop reports (`onStep`, `onWait`) and whether the last observation held a password field. `companion_config` stores its on/off switch and look in SharedPreferences, since the WebView is paused by then. The face table is plain Kotlin, tested on a JVM |
 | `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
 `build.rs` `COMMANDS` is the full command list. Besides what the table covers it includes
@@ -1109,8 +1112,17 @@ Check which one a feature reads.
    `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model: each
    selector must match exactly one node, every postcondition is polled, and only then is a
    receipt issued, which the store re-validates in the core. Test runs from the Memory view
-   count toward promotion; drift or a failed postcondition disables the workflow. A promoted
-   workflow is offered to the model as `run_workflow` (offered only while one exists).
+   count toward promotion; drift or a failed postcondition disables the workflow, and its
+   card's **Test again** (`retestWorkflow`) puts it back to Learning as a new revision, so
+   the old runs stop counting and it needs three fresh ones. **Rename / phrases**
+   (`updatePlaybookDetails`) changes only the name and triggers, under the same schema
+   checks, so the revision and its runs stand. The card reads the steps back with
+   `memory.describe_workflow` (the review screen's wording; the store keeps no prose for a
+   recorded workflow), and right after saving it opens the first test run. A promoted
+   workflow is offered to the model as `run_workflow` (offered only while one exists). The
+   prompt's PLAYBOOKS section lists promoted ones by id and recorded-but-unverified or
+   disabled ones by name and reason only (no id, no steps), so "run my X playbook" either
+   runs or says why it can't; prose drafts never enter the prompt.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
@@ -1260,8 +1272,29 @@ or a long press. It follows rule 3: a reply is celebrated only when a tool row s
 `completed` (or a card says `ok: true`) and nothing `failed` or went `unconfirmed`; a
 failure gets sympathy, an unconfirmed result a question mark. `usePet.js` keeps the
 clocks; its timers stop while the home is covered and under reduced motion, where the CSS
-drops all movement too. Customize ▸ Companion switches it off (`jarvis.pet.v1`, local only);
+drops all movement too. Appearance ▸ Blip switches it off (`jarvis.pet.v1`, local only);
 it also appears on the boot screen and in onboarding, its mood following the step.
+
+It is also a **status light and privacy indicator** (`pet.signals`). The facts are the ones
+the home's banner (`readinessRows`) and Settings already show: app control, the PC link,
+the wake word, plus the gesture camera, a running phone task, and `routes.restingFor`,
+which is set only when every model route is resting (the same rule as the rate-limit
+message: one resting route is not news). From them come a badge (`fix` for something only
+the user can fix, `resting` for a rest that ends by itself), an amber antenna while the
+microphone is open (steady for the wake word, pulsing while listening), a green dot while
+the camera is on and a light on its fin while the PC is linked. A tap opens the same facts
+in words, each with its fix (`HomePet.jsx`); TalkBack hears the first problem in its label.
+Offline stays the worried mood, not a badge.
+
+During a phone task the WebView is paused, so the **copy beside the STOP** is native
+(`CompanionOverlay.kt`, §5). `useCompanionSync` hands it the switch, the shell and the
+accent colour (`companion_config`). Its face repeats the steps the loop reports: sweeping
+eyes while it reads the screen and acts, wide after a screenshot, a sweat drop after a
+step that failed or was refused (until one works), half-closed while waiting for a model
+or the app, fins over its visor while a password field is on screen (JARVIS refuses to
+type in one), closed once STOP is tapped. It never celebrates; the home's Blip does that
+from the task's own result. This small face table is Kotlin, not the core, because the
+core runs in the WebView.
 
 ### Ecosystem foundation preview
 

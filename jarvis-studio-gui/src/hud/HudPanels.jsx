@@ -13,7 +13,7 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
-import { RecordDemonstration, TestRun } from "./TeachByShowing";
+import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -487,7 +487,9 @@ const MEM_KINDS = [
     kind: "playbook",
     label: "Playbooks",
     color: "#6ee7a8",
-    note: "Step-by-step recipes JARVIS learned for tasks. Not your routines: those are on the home screen. A playbook runs on its own only after three verified successes.",
+    note: IS_MOBILE
+      ? "Tasks you teach JARVIS by doing them once: record it, test-run it three times, then just say “run <name>”. Not your routines: those are on the home screen."
+      : "Step-by-step recipes JARVIS learned for tasks. Not your routines: those are on the home screen. A playbook runs on its own only after three verified successes.",
   },
   {
     key: "conversations",
@@ -553,6 +555,7 @@ export function MemoryOverlay({
   const [armed, setArmed] = useState(null); // id awaiting its confirming second tap
   const [focus, setFocus] = useState(null); // id picked on the timeline
   const [query, setQuery] = useState("");
+  const [justSaved, setJustSaved] = useState(null); // playbook recorded a moment ago
   const mainRef = useRef(null);
   const m = memory || {};
   const lists = {
@@ -756,7 +759,12 @@ export function MemoryOverlay({
             )}
 
             {tab === "playbooks" && IS_MOBILE && !q && (
-              <RecordDemonstration onSaved={onMemoryChanged} />
+              <RecordDemonstration
+                onSaved={(id) => {
+                  setJustSaved(id || null);
+                  onMemoryChanged?.();
+                }}
+              />
             )}
 
             {tab === "conversations" && currentCount > 0 && !q && (
@@ -833,11 +841,14 @@ export function MemoryOverlay({
                         </div>
                       )}
                       {p.steps && <p className="memx-steps">{p.steps}</p>}
-                      {IS_MOBILE &&
-                        p.runnable &&
-                        (p.status === "candidate" || p.status === "promoted") && (
-                          <TestRun playbook={p} onDone={onMemoryChanged} />
-                        )}
+                      {p.app && <span className="memx-meta">in {p.app}</span>}
+                      {IS_MOBILE && p.runnable && (
+                        <PlaybookDetails
+                          playbook={p}
+                          justSaved={p.id === justSaved}
+                          onChanged={onMemoryChanged}
+                        />
+                      )}
                     </div>
                   </li>
                 ))}

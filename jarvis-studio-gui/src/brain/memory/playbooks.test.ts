@@ -10,6 +10,8 @@ import {
   recordWorkflowFailure,
   registerWorkflowCandidate,
   removePlaybook,
+  retestWorkflow,
+  updatePlaybookDetails,
   type WorkflowCandidate,
   type WorkflowSuccessReceipt,
 } from "./playbooks";
@@ -43,9 +45,7 @@ function candidate(name = unique("VerifiedNotes")): WorkflowCandidate {
         stepId: "open_search",
         action: "tap",
         selector: selector("search_button"),
-        postconditions: [
-          { kind: "element_present", selector: selector("search_input") },
-        ],
+        postconditions: [{ kind: "element_present", selector: selector("search_input") }],
       },
       {
         stepId: "enter_query",
@@ -192,6 +192,35 @@ describe("verified procedural learning", () => {
     expect(hint).not.toContain("procedure");
   });
 
+  // "Run my X playbook" on a recorded-but-unverified playbook: the prompt said nothing
+  // about X and offered no run tool, so the model asked what to do with it (live
+  // 2026-12-11). Now it is named, with why it can't run, and still without its id.
+  it("names a recorded playbook that isn't runnable yet, with the reason, but no id", () => {
+    const name = unique("GymAlarm");
+    const workflowId = registerWorkflowCandidate(candidate(name)).workflow!.workflowId;
+    recordVerifiedWorkflowSuccess(workflowId, receipt(1));
+
+    const hint = playbooksPromptHint();
+    expect(hint).toContain("PLAYBOOKS");
+    expect(hint).toContain("do not ask what to do with it");
+    const line = hint.split("\n").find((l) => l.includes(name))!;
+    expect(line).toContain("needs 2 more verified test runs");
+    expect(hint).not.toContain(workflowId);
+    expect(hint).not.toContain(PACKAGE + ":id");
+  });
+
+  it("calls a promoted workflow a playbook that run_workflow runs", () => {
+    const name = unique("ReadyPlaybook");
+    const workflowId = registerWorkflowCandidate(candidate(name)).workflow!.workflowId;
+    promote(workflowId);
+    const hint = playbooksPromptHint();
+    expect(hint).toMatch(/Ready to run\. Run one only with run_workflow/);
+    expect(hint.split("\n").find((l) => l.includes(name))).toContain(`workflow_id=${workflowId}`);
+    expect(hint.split("\n").filter((l) => l.includes(name) && l.includes("NOT runnable"))).toEqual(
+      [],
+    );
+  });
+
   it("rejects model, non-independent, incomplete, and version-mismatched receipts", () => {
     const registered = registerWorkflowCandidate(candidate(unique("BadReceipt")));
     const workflowId = registered.workflow!.workflowId;
@@ -319,5 +348,54 @@ describe("removePlaybook only deletes what it names", () => {
     addPlaybook(only, "open app; tap add", ["shopping"]);
     expect(removePlaybook("grocery").ok).toBe(true);
     expect(listPlaybooks().map((p) => p.name)).not.toContain(only);
+  });
+  it("renames a playbook and changes its phrases without losing its verified runs", () => {
+    const id = registerWorkflowCandidate({ ...candidate(), appLabel: "  Notes  " }).workflow!
+      .workflowId;
+    promote(id);
+    const out = updatePlaybookDetails(id, "  Find a note ", [
+      "look up a note",
+      " ",
+      "look up a note",
+    ]);
+    expect(out.ok).toBe(true);
+    const saved = listPlaybooks().find((p) => p.workflowId === id)!;
+    expect(saved).toMatchObject({
+      name: "Find a note",
+      triggers: ["look up a note"],
+      status: "promoted",
+      revision: 1,
+      appLabel: "Notes",
+    });
+    expect(playbooksPromptHint()).toContain('name="Find a note"');
+
+    const other = registerWorkflowCandidate(candidate()).workflow!;
+    expect(updatePlaybookDetails(other.workflowId, "find a NOTE", []).ok).toBe(false);
+    expect(updatePlaybookDetails(other.workflowId, "send the note", []).ok).toBe(false);
+    expect(updatePlaybookDetails(other.workflowId, "  ", []).ok).toBe(false);
+    expect(updatePlaybookDetails("wf_gone", "anything", []).ok).toBe(false);
+    expect(listPlaybooks().find((p) => p.workflowId === other.workflowId)!.name).toBe(other.name);
+  });
+
+  it("tests a disabled playbook again as a new revision that must earn three fresh runs", () => {
+    const id = registerWorkflowCandidate(candidate()).workflow!.workflowId;
+    promote(id);
+    expect(retestWorkflow(id).ok).toBe(false); // only a disabled one
+    recordWorkflowFailure(id, {
+      runId: unique("flake_run"),
+      kind: "postcondition_failed",
+      reason: "the app opened on another tab",
+    });
+
+    const out = retestWorkflow(id);
+    expect(out.ok).toBe(true);
+    expect(out.workflow).toMatchObject({ status: "candidate", enabled: false, revision: 2 });
+    expect(out.workflow!.disabledReason).toBeUndefined();
+    // The old runs were for revision 1: nothing counts, and nothing can run it.
+    expect(describePlaybooks().summary).toContain(`${out.workflow!.name} [candidate 0/3]`);
+    expect(playbooksPromptHint()).not.toContain(id);
+    expect(
+      getPromotedWorkflow(id, { packageName: PACKAGE, versionCode: 12, versionName: "1.4.0" }),
+    ).toBeNull();
   });
 });

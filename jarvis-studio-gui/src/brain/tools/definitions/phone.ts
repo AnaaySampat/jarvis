@@ -270,11 +270,11 @@ export const PHONE_CONTROL_TOOLS: ToolDef[] = [
   {
     name: "run_workflow",
     description:
-      "Run a task the user taught JARVIS by showing it, by its workflow_id from the promoted " +
-      "workflow list. It replays the recorded steps with no guessing and checks each one, so " +
+      'Run a playbook: a task the user taught JARVIS by showing it ("run my <name> playbook"), ' +
+      "by its workflow_id from the ready-to-run list. It replays the recorded steps with no guessing and checks each one, so " +
       "prefer it to phone_task for that exact task. Only for an id in that list.",
     params: {
-      workflow_id: str("The workflow_id from the promoted workflow list."),
+      workflow_id: str("The workflow_id from the ready-to-run playbook list."),
       parameters: str(
         'The listed parameters as a JSON object, values taken from the user\'s request, e.g. {"alarm_label":"Gym"}; {} when it has none.',
       ),

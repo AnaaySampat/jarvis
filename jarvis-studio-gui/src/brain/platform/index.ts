@@ -33,6 +33,11 @@ export const exportDiagnostics = (diagnosticsJson: string) =>
 export const artifactAction = (action: "open" | "share" | "print", name: string, content: string) =>
   phoneInvoke("artifact_action", { action, name, content });
 
+/** Blip's on/off switch and look, for the copy beside the STOP during a phone task
+ *  (CompanionOverlay.kt draws it natively: the WebView is paused by then). */
+export const companionConfig = (enabled: boolean, shell: string, eye: string) =>
+  phoneJson<{ ok: boolean }>("companion_config", { enabled, shell, eye });
+
 /** Recording a demonstration (DemoRecorder.kt) and replaying a learned workflow
  *  (WorkflowRunner.kt). Both reply quickly and leave the long work native; JS polls. */
 export const demonstrationCommand = <T>(action: string, options: Record<string, unknown> = {}) =>

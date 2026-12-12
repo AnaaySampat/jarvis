@@ -126,6 +126,8 @@ export interface Playbook {
   updatedAt: number;
   /** Compatibility/display only. Never sent to a model or executor. */
   steps: string;
+  /** The recorded app's name as the phone shows it ("Clock"). Display only. */
+  appLabel?: string;
   reference?: { format: "legacy_prose"; text: string };
 }
 
@@ -138,6 +140,8 @@ export interface WorkflowCandidate {
   procedure: WorkflowStep[];
   risk: WorkflowRisk;
   idempotency: WorkflowIdempotency;
+  /** Display only: see `Playbook.appLabel`. */
+  appLabel?: string;
 }
 
 export interface WorkflowEnvironment {

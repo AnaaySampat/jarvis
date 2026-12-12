@@ -4,6 +4,7 @@
    from the user's tap: no voice command, model tool or remote request can start one. */
 
 import { useEffect, useState } from "react";
+import { retestWorkflow, updatePlaybookDetails } from "../brain/memory/proceduralLearning";
 import {
   cancelRecording,
   compileDemonstration,
@@ -102,11 +103,13 @@ export function RecordDemonstration({ onSaved }) {
   const save = () => {
     const out = saveDemonstration(recording, name.trim(), splitTriggers(triggers));
     if (!out.ok) return setNote(out.summary);
-    setNote(`Saved “${name.trim()}”. Test-run it three times to let it run on its own.`);
+    setNote(
+      `Saved “${name.trim()}”. Test-run it below three times; after that, just say “run ${name.trim()}”.`,
+    );
     setRecording(null);
     setTriggers("");
     setPhase("idle");
-    onSaved?.();
+    onSaved?.(out.workflow?.workflowId);
   };
 
   const compiled =
@@ -201,9 +204,116 @@ export function RecordDemonstration({ onSaved }) {
   );
 }
 
+const words = (name) => name.replace(/_/g, " ");
+
+/** What the card says to do next, by status. */
+function nextStep(p) {
+  const say = `“run ${p.name}”${p.triggers.length ? ` or “${p.triggers[0]}”` : ""}`;
+  if (p.status === "promoted") return `Ready. Say ${say} and JARVIS does it, checking each step.`;
+  if (p.status === "candidate") {
+    const left = 3 - p.verified;
+    return `Learning: ${p.verified}/3 verified test runs. ${left} more and you can just say ${say}.`;
+  }
+  return "Off after a run that didn't go as recorded. If the app was just on another screen, test it again; if the app changed, record it again.";
+}
+
+/**
+ * A recorded playbook's card body on the phone: what to do next, its steps, renaming
+ * and its trigger phrases, testing a disabled one again, and the test run (open from
+ * the start right after saving, so the first test is one tap away).
+ */
+export function PlaybookDetails({ playbook: p, justSaved, onChanged }) {
+  const [showSteps, setShowSteps] = useState(Boolean(justSaved));
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(p.name);
+  const [triggers, setTriggers] = useState(p.triggers.join(", "));
+  const [note, setNote] = useState("");
+
+  const saveEdit = () => {
+    const out = updatePlaybookDetails(p.id, name, splitTriggers(triggers));
+    setNote(out.ok ? "" : out.summary);
+    if (out.ok) {
+      setEditing(false);
+      onChanged?.();
+    }
+  };
+  const retest = () => {
+    const out = retestWorkflow(p.id);
+    setNote(out.summary);
+    if (out.ok) onChanged?.();
+  };
+
+  return (
+    <>
+      <p className="memx-steps">{nextStep(p)}</p>
+      {p.lines.length > 0 && (
+        <button type="button" className="memx-open" onClick={() => setShowSteps((v) => !v)}>
+          {showSteps ? "Hide steps" : `Show ${p.lines.length} steps`}
+        </button>
+      )}
+      {showSteps && (
+        <ol className="memx-steps">
+          {p.lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      )}
+      {editing ? (
+        <div className="memx-card">
+          <div className="memx-add">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-label="Name"
+              maxLength={80}
+            />
+          </div>
+          <div className="memx-add">
+            <input
+              value={triggers}
+              onChange={(e) => setTriggers(e.target.value)}
+              aria-label="Trigger phrases"
+              placeholder="Also run it when I say… (comma-separated)"
+              maxLength={200}
+            />
+            <button type="button" disabled={!name.trim()} onClick={saveEdit}>
+              Save
+            </button>
+            <button
+              type="button"
+              className="memx-open"
+              onClick={() => {
+                setEditing(false);
+                setName(p.name);
+                setTriggers(p.triggers.join(", "));
+                setNote("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="memx-open" onClick={() => setEditing(true)}>
+          Rename / phrases
+        </button>
+      )}
+      {p.status === "disabled" && (
+        <button type="button" className="memx-open" onClick={retest}>
+          Test again
+        </button>
+      )}
+      {(p.status === "candidate" || p.status === "promoted") && (
+        <TestRun playbook={p} onDone={onChanged} initiallyOpen={Boolean(justSaved)} />
+      )}
+      {note && <p className="memx-steps">{note}</p>}
+    </>
+  );
+}
+
 /** A candidate's (or verified workflow's) test run, with values for its parameters. */
-export function TestRun({ playbook, onDone }) {
-  const [open, setOpen] = useState(false);
+export function TestRun({ playbook, onDone, initiallyOpen = false }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [values, setValues] = useState({});
   const [running, setRunning] = useState(false);
   const [lines, setLines] = useState([]);
@@ -238,8 +348,8 @@ export function TestRun({ playbook, onDone }) {
           <input
             value={values[p.name] || ""}
             onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
-            aria-label={p.name}
-            placeholder={p.name.replace(/_/g, " ")}
+            aria-label={words(p.name)}
+            placeholder={`${words(p.name)} for this run`}
             maxLength={200}
           />
         </div>

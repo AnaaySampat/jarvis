@@ -179,8 +179,15 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   Unchecked on a phone: how long the Keystore read keeps it up, and the hand-over from the splash on a cold start.
 - Blip, the home companion (12-10, browser and tests only): a small drone on the home bar, drawn per install from a
   seed, whose mood follows the status, the connection and how the last reply went (pleased only on a reported
-  success). Tap, hold to pet; Customize ▸ Companion turns it off. Also on the boot screen and in onboarding.
+  success). Tap, hold to pet; Appearance ▸ Blip turns it off. Also on the boot screen and in onboarding.
   Unchecked on a phone: frame rate on the bar next to the 3D background, TalkBack, long-press feel.
+- Blip as status light and privacy indicator (12-11, browser and tests only): a badge from the banner's facts
+  (app control, PC pairing) or when every model is resting; amber antenna while the mic is open, green dot for
+  the gesture camera; a tap explains each with its fix (Allow opened the app-control guide in the browser).
+  Blip beside the STOP during phone tasks (`CompanionOverlay.kt`), its face from the loop's step reports and
+  password fields on screen: the face table passed 5 JVM tests and the view compiled against the Android
+  framework jar; the Gradle build, PhonePlugin and the edited service/operator files were not compiled (no
+  Android SDK here). Unchecked on a phone: everything native, the resting badge and camera dot on screen.
 
 **Open**
 - A config change used to kill the app. Fixed by the manifest's `configChanges` list, checked on the emulator only (try
@@ -489,6 +496,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Nightly memory digest: first real run (10-19) saved a guess and a later one re-learned a forgotten fact. Both fixed;
   no overnight run or switch-off test since.
 - Memory view (facts, timeline, saved chats). Learned-playbook promotion not verified live.
+- Playbook cards (12-11): steps read back, app name, what's left before it runs, rename / trigger phrases, Test
+  again for a disabled one, first test run opened after saving. Unit-tested only.
 - Teach by showing (12-09/10): record a task in Memory ▸ Playbooks, review, test-run 3×, then `run_workflow`.
   Emulator-verified (12-10, Clock: record Timer → Stopwatch, review survives a tab switch, re-recording a disabled one,
   three test runs with every step checked → Verified). Not run on a phone; `run_workflow` from the model untested. Known limits: controls with only visible text (no id or

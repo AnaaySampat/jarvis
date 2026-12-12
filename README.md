@@ -29,7 +29,7 @@ The everyday stuff (flashlight, volume, brightness, timers, opening an app) skip
 
 The phone home talks in sentences instead of widgets: a greeting, the weather, a few things to try, and your answer right there in big type. One bar at the bottom does typing and talking, and the orb in it is the talk button, right under your thumb. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs fixing (say, app control is off), a banner tells you. All of it sits on a 3D background.
 
-Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. Tap it, or hold to pet it. Don't want it? **☰ ▸ Appearance ▸ Companion**.
+Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. It also doubles as a status light: a little badge when something needs you, an amber antenna while the microphone is on and a green dot while the camera is. Tap it to hear what's going on, with a button to fix anything that needs it; hold to pet it. During a phone task it floats beside the STOP button, so you can see how the task is going (it holds its fins over its eyes while a password field is on screen, a sign that JARVIS won't type in it). Don't want it? **☰ ▸ Appearance ▸ Blip**.
 
 ### Watch it work in chat
 

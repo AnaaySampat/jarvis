@@ -4,7 +4,7 @@
  * Every decision about it — its look, its mood, what it does next and how it answers a
  * touch — is the Rust core's `pet` domain (core/src/pet.rs). This module keeps the two
  * things that are state: the per-install seed its look is drawn from, and the on/off
- * switch in Customize. Both stay on the device; nothing about Blip is ever sent.
+ * switch in Appearance ▸ Blip. Both stay on the device; nothing about Blip is ever sent.
  */
 
 import { coreCall } from "../brain/core";
@@ -110,7 +110,7 @@ const listeners = new Set<() => void>();
 /** This install's seed, drawn once and kept. */
 export const petSeed = (): number => load().seed;
 
-/** Whether Blip shows (Customize ▸ Companion). On unless switched off. */
+/** Whether Blip shows (Appearance ▸ Blip). On unless switched off. */
 export const petEnabled = (): boolean => load().enabled;
 
 export function setPetEnabled(enabled: boolean): void {
@@ -164,4 +164,55 @@ export function petReact(
   taps: number,
 ): { act: Act; durationMs: number } {
   return coreCall("pet.react", gesture, personality, mood, Math.max(0, Math.floor(taps)));
+}
+
+/** What Blip's status light and privacy indicator are decided from: facts the app
+ *  already shows elsewhere (the home banner's readiness rows, the HUD status). */
+export interface SignalFacts {
+  status?: string;
+  online?: boolean;
+  /** The wake word is on: the microphone listens for "Hey Jarvis". */
+  wakeWord?: boolean;
+  /** The gesture camera is running. */
+  camera?: boolean;
+  /** App control; null while it's being checked. */
+  appControl?: boolean | null;
+  /** The PC link: idle, connecting, online, offline or unauthorized. */
+  pc?: string;
+  /** Set only when every model route is resting: ms until the first is back. */
+  modelsRestMs?: number | null;
+  /** A phone task is running, reading another app's screen. */
+  phoneTask?: boolean;
+}
+
+export type SignalAction = "app_control" | "pc" | "models" | "voice" | "gestures";
+
+export interface SignalLine {
+  tone: "warn" | "privacy" | "ok";
+  text: string;
+  action: SignalAction | null;
+  go: string | null;
+}
+
+export interface Signals {
+  badge: "fix" | "resting" | null;
+  mic: "off" | "wake" | "live";
+  camera: boolean;
+  pcLinked: boolean;
+  lines: SignalLine[];
+}
+
+/** Blip's badge, antenna and lights, and the words a tap shows (core `pet.signals`). */
+export function petSignals(facts: SignalFacts): Signals {
+  const rest = facts.modelsRestMs;
+  return coreCall("pet.signals", {
+    status: facts.status ?? "",
+    online: facts.online ?? null,
+    wakeWord: Boolean(facts.wakeWord),
+    camera: Boolean(facts.camera),
+    appControl: typeof facts.appControl === "boolean" ? facts.appControl : null,
+    pc: facts.pc ?? "idle",
+    modelsRestMs: typeof rest === "number" && Number.isFinite(rest) ? Math.max(0, rest) : null,
+    phoneTask: Boolean(facts.phoneTask),
+  });
 }

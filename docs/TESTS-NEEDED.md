@@ -3,6 +3,17 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Appearance as a menu, and Blip's own page (added 2026-12-11)
+
+Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.
+
+- [ ] **Menu.** ☰ ▸ Appearance opens on a short list (Theme, Colours & style, Background, Home cards, Shortcut
+  bar, Blip), each showing its current setting. A row opens its page; the header's back arrow and Android's back
+  button return to the list, and back again closes it. Reset to defaults is only on the list.
+- [ ] **Blip page.** The big Blip moves, and answers a tap and a hold. Switching "Show on the home screen" off
+  hides it from home and the boot screen; the menu row then says Hidden. The facts match the Blip on the bar,
+  and the eight faces in "What its faces mean" fit two rows of four.
+
 ## Busy after a spoken reply (added 2026-12-11)
 
 Build: a release APK with this change. Covered by `webspeech.test.ts`, `homeData.test.js`, `useChatTurns.test.jsx`,
@@ -110,6 +121,28 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build 
   appear without the wake word on.
 - [ ] **Telegram, bad token.** Paste a wrong token: Settings shows "Token refused", Check my setup a fix row.
 
+## Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)
+
+Build: a release APK from `claude/sharp-darwin-kbq7wt`. First check it builds: the Kotlin in
+`CompanionOverlay.kt`, `PhonePlugin.kt` and the edited service/operator files was never compiled by Gradle.
+
+- [ ] **Badge and words.** App control off: Blip wears an amber "!"; tap it: "App control is off…" with Allow,
+  which opens the guide. Turn app control on: the badge goes. TalkBack reads the problem in Blip's label.
+- [ ] **Microphone and camera.** Wake word on: amber antenna tip, and the tap says the mic listens for "Hey
+  Jarvis". Say "Hey Jarvis": the tip pulses while listening. Wake word off: back to the normal tip. Start a
+  gesture activity: a green dot, and the tap names the camera.
+- [ ] **Resting models.** Hard to force; if every model is ever benched, a clock badge, and the tap gives a time
+  that counts down. One benched model among working ones must NOT show it.
+- [ ] **Beside the STOP.** "Open Clock and start the stopwatch": Blip floats just above the STOP in Clock, same
+  shell colour and accent as on home, eyes sweeping. A screenshot step: wide eyes for a moment. Touch it: the
+  touch reaches Clock (nothing blocked). STOP: its eyes close, both go away together.
+- [ ] **Stuck and waiting.** A task that hits a missing button: a sweat drop until a later step works. With models
+  resting mid-task: half-closed eyes.
+- [ ] **Password field.** A task that reaches a login screen (e.g. "open Play Store account sign-in"): fins over
+  its visor; TalkBack on Blip says JARVIS won't type in it. The task still refuses to type the password.
+- [ ] **Off.** Appearance ▸ Blip off, then run a phone task: no Blip beside the STOP. On again: back.
+- [ ] **Model never sees it.** In logcat, the operator never names Blip or taps its spot on purpose.
+
 ## Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)
 
 Build: a release APK from `claude/wonderful-babbage-e1myq7`.
@@ -125,7 +158,7 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`.
   fails (e.g. open an app that isn't installed): a sweat drop, no sparkles. A plain question: a nod only.
 - [ ] **Touch.** Tap: a reaction per personality; five quick taps: dizzy; hold: a heart. Nothing else on the bar
   (+, the text field, the orb) is triggered by touching Blip.
-- [ ] **Off, offline, asleep.** Customize ▸ Companion off: gone from home, boot and onboarding; on again: back, same
+- [ ] **Off, offline, asleep.** Appearance ▸ Blip off: gone from home, boot and onboarding; on again: back, same
   look. Airplane mode: it paces with a sweat drop. Left alone 5 minutes (1 at night): it dozes with z's.
 - [ ] **Reduced motion and TalkBack.** With Remove animations on, Blip and the boot screen are still. TalkBack reads
   "Blip, your JARVIS companion…" and nothing else of it.
@@ -148,6 +181,14 @@ Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use C
 - [ ] **Drift.** Change Clock's screen (e.g. different tab open) so a recorded control is missing: the run fails
   honestly and the workflow shows Disabled.
 - [ ] **Model.** After promotion, say the trigger phrase: the chat row reads "Run a learned task", never phone_task.
+- [ ] **"Run my … playbook" (fixed 2026-12-11).** Before it is verified (1/3), say "run my <name> playbook": JARVIS
+  says it needs 2 more test runs in Memory ▸ Playbooks — not "what would you like to do with it?", and no
+  phone_task. After promotion, the same words run it ("Run a learned task" row).
+- [ ] **Easier cards (added 2026-12-11).** Save a recording: its card opens with the steps listed ("Open Clock",
+  "Type into “Label”: your alarm label") and the first test run ready, and says "in Clock", not the package name.
+  The card says how many runs are left and, once verified, "Say “run <name>”". Rename it and change its phrases:
+  a Verified one stays Verified; "send it" as a name is refused. Force a failed run (Clock on another tab): the
+  Disabled card offers Test again, which puts it back to 0/3 without recording again.
 
 ## One definition per tool (added 2026-12-04)
 

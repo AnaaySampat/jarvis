@@ -91,4 +91,5 @@ permissions = [
     "allow-notification-action",
     "allow-demonstration",
     "allow-workflow-run",
+    "allow-companion-config",
 ]

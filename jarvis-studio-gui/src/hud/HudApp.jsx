@@ -31,7 +31,7 @@ import {
 import { greeting, readinessRows, runRoutine } from "./homeData";
 import PhoneHome, { Composer } from "./PhoneHome";
 import HomePet from "../pet/HomePet";
-import { usePetEnabled } from "../pet/usePet";
+import { useCompanionSync, usePetEnabled } from "../pet/usePet";
 import { listRoutines } from "../brain/schedule/routines";
 import {
   SkillsOverlay,
@@ -197,6 +197,11 @@ export function JarvisHUD({
   // phone: the Status card's sources, and where its rows lead
   sysInfo,
   appControlOn,
+  // Blip's status light and privacy indicator (src/pet/): the gesture camera, a phone
+  // task reading another app, and how long every model is resting (a function)
+  cameraOn = false,
+  phoneTaskActive = false,
+  modelsRestMs,
   pcConfig,
   pcState,
   tvConfig,
@@ -328,6 +333,8 @@ export function JarvisHUD({
   // can be idle while it works: the running task still says what JARVIS is doing.
   const shownStatus = status === "idle" && activeTask ? "working" : status;
   const petOn = usePetEnabled();
+  // The same Blip beside the STOP during a phone task (CompanionOverlay.kt).
+  useCompanionSync(c.accent, IS_MOBILE);
   const [title, orbHint] = STATUS_TEXT[shownStatus] || STATUS_TEXT.idle;
   const hint = orbHint.replace("the orb", reactor ? "the reactor" : "the orb");
   const busy = shownStatus !== "idle" && shownStatus !== "listening";
@@ -542,6 +549,23 @@ export function JarvisHUD({
                 status={shownStatus}
                 messages={messages}
                 paused={covered}
+                facts={{
+                  wakeWord: sysInfo?.wake_word !== false,
+                  camera: cameraOn,
+                  appControl: appControlOn ?? null,
+                  pc: pcConfig ? pcState || "offline" : "idle",
+                  modelsRestMs,
+                  phoneTask: phoneTaskActive,
+                }}
+                onAction={(action) =>
+                  ({
+                    app_control: () => setGuideOpen(true),
+                    pc: onOpenRemote,
+                    models: () => onOpenSettings("models"),
+                    voice: () => onOpenSettings("voice"),
+                    gestures: onOpenHandsFree,
+                  })[action]?.()
+                }
               />
             )
           }

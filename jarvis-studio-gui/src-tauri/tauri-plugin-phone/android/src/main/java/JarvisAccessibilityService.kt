@@ -187,6 +187,7 @@ class JarvisAccessibilityService : AccessibilityService() {
                 elevation = dp(6).toFloat()
                 setOnClickListener {
                     stopTapSeq.incrementAndGet()
+                    CompanionOverlay.stopTapped()
                     cancelAllActions()
                     AutonomySupervisorService.cancelActiveTask(applicationContext)
                     isEnabled = false
@@ -206,6 +207,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             }
             windowManager().addView(view, params)
             stopOverlayView = view
+            // Blip, just above it, showing how the task is going (CompanionOverlay.kt).
+            CompanionOverlay.show(this, windowManager(), params.x, params.y, size, dp(40))
         } catch (e: Exception) {
             android.util.Log.w("JarvisA11y", "showStopOverlay failed: ${e.message}")
         }
@@ -225,7 +228,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             ActionReceipt(false, "That spot is JARVIS's own STOP button, not part of the app — never tap it.", "policy_blocked", screenGeneration.get())
         } else null
 
+    /** JARVIS's own windows over the app (the STOP, and Blip above it), to paint out of
+     *  a screenshot so the model never takes them for part of the app. */
+    private fun ownOverlayRects(): List<Rect> = listOfNotNull(stopOverlayRect(), CompanionOverlay.rect())
+
     fun hideStopOverlay() {
+        CompanionOverlay.hide(windowManager())
         val view = stopOverlayView ?: return
         stopOverlayView = null
         try { windowManager().removeView(view) } catch (_: Exception) {}
@@ -826,23 +834,28 @@ class JarvisAccessibilityService : AccessibilityService() {
                     try {
                         val stream = ByteArrayOutputStream()
                         val bounded = boundedScreenshotBitmap(bitmap)
-                        // Paint JARVIS's own STOP out of the picture: the model took the red
-                        // "STOP" circle for the app's Stop button and tapped it — and then took
-                        // a black box there for one too. Fill it with the background beside it.
-                        val masked = stopOverlayRect()?.let { r ->
+                        // Paint JARVIS's own STOP (and Blip) out of the picture: the model took
+                        // the red "STOP" circle for the app's Stop button and tapped it — and
+                        // then took a black box there for one too. Fill each with the
+                        // background beside it.
+                        val own = ownOverlayRects()
+                        val masked = if (own.isEmpty()) bounded else {
                             val sx = bounded.width.toFloat() / bitmap.width
                             val sy = bounded.height.toFloat() / bitmap.height
                             bounded.copy(Bitmap.Config.ARGB_8888, true).also { copy ->
-                                val bg = copy.getPixel(
-                                    ((r.left * sx).toInt() - 4).coerceIn(0, copy.width - 1),
-                                    (r.centerY() * sy).toInt().coerceIn(0, copy.height - 1),
-                                )
-                                android.graphics.Canvas(copy).drawRect(
-                                    r.left * sx, r.top * sy, r.right * sx, r.bottom * sy,
-                                    android.graphics.Paint().apply { color = bg },
-                                )
+                                val canvas = android.graphics.Canvas(copy)
+                                for (r in own) {
+                                    val bg = copy.getPixel(
+                                        ((r.left * sx).toInt() - 4).coerceIn(0, copy.width - 1),
+                                        (r.centerY() * sy).toInt().coerceIn(0, copy.height - 1),
+                                    )
+                                    canvas.drawRect(
+                                        r.left * sx, r.top * sy, r.right * sx, r.bottom * sy,
+                                        android.graphics.Paint().apply { color = bg },
+                                    )
+                                }
                             }
-                        } ?: bounded
+                        }
                         masked.compress(Bitmap.CompressFormat.JPEG, SCREENSHOT_JPEG_QUALITY, stream)
                         callback(Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP))
                         if (masked !== bounded) masked.recycle()

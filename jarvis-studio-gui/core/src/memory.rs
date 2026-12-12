@@ -133,6 +133,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 demonstration::compile_demonstration(&recording, &name, &triggers)
             },
         ),
+        "describe_workflow" => run(args, |(workflow, app): (Value, String)| {
+            demonstration::describe_workflow(&workflow, &app)
+        }),
 
         // User skills (skillStore.ts)
         "parse_skill_file" => run(args, |(file_name, raw): (String, String)| {
