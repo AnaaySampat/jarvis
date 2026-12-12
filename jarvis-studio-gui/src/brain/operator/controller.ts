@@ -17,8 +17,21 @@ import type { ToolResult } from "../types";
 export type PhoneRisk = "R0" | "R1" | "R2" | "R3";
 
 /** The user's answer to the up-front consent prompt. `allow_task` is accepted for
- *  the UI's sake and means the same as `allow`: consent covers this one task. */
-export type PhoneApprovalDecision = "allow" | "deny" | "allow_task";
+ *  the UI's sake and means the same as `allow`: consent covers this one task.
+ *  `unanswered`: the prompt went unanswered until its deadline. Not a refusal, and
+ *  never reported as one, but nothing runs on it: read a decision with `approved`. */
+export type PhoneApprovalDecision = "allow" | "deny" | "allow_task" | "unanswered";
+
+/** Why an action didn't run when its prompt went unanswered, after "I didn't send that,
+ *  sir — ". Its error (`approval_unanswered`) makes it "blocked", which Tasks shows under
+ *  Needs you. */
+export const UNANSWERED =
+  "you didn't answer in time. It's under Needs you in Tasks; ask again when you're ready.";
+
+/** Whether a decision lets the action run. Anything but an explicit allow is a no. */
+export function approved(decision: PhoneApprovalDecision): boolean {
+  return decision === "allow" || decision === "allow_task";
+}
 
 export interface PhonePolicyRequest {
   taskId: string;

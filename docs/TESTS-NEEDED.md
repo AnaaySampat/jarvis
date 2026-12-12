@@ -34,6 +34,9 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   "open YouTube" is turned away with "Still working…". While JARVIS reads a long reply, type "torch off": the
   reading goes on. Say "Hey Jarvis, torch on" just as a slow turn is finishing: its reply is read only after you
   stop speaking, and isn't sent as a request.
+- [ ] **An unanswered approval.** "Message Mum I'm on my way", and leave the approval card alone for 90 s: it
+  closes, nothing is sent, the reply says you didn't answer in time (not that you declined), and Tasks lists the
+  request under Needs you. Do the same with "open WhatsApp and send Mum hi": the phone task never starts.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

@@ -29,8 +29,9 @@ import {
 // importantly, a phone task drives another app, so an in-app prompt can sit behind
 // WhatsApp where nobody can see it. Without a deadline that isn't a slow task, it's
 // a permanently wedged one: the operator is stuck inside the await, so it never
-// reaches its own STOP check either, and only a force-stop clears it. A timeout
-// turns the worst case into a clean, honest refusal.
+// reaches its own STOP check either, and only a force-stop clears it. At the deadline
+// the answer is "unanswered", not "deny": nothing runs, the reply says no answer came
+// (never that the user refused), and the request waits under Needs you in Tasks.
 const PROMPT_TIMEOUT_MS = 90_000;
 
 export function useTaskCenter() {
@@ -106,7 +107,7 @@ export function useTaskCenter() {
         if (phoneApprovalResolveRef.current !== settle) return;
         phoneApprovalResolveRef.current = null;
         setPhoneApproval(null);
-        resolve("deny");
+        resolve("unanswered");
       }, PROMPT_TIMEOUT_MS);
       const settle = (decision) => {
         clearTimeout(timer);

@@ -20,6 +20,14 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: an unanswered approval is no longer reported as a refusal.**
+(MASTERPLAN quick win 7, the small part.) A send, call or phone-task prompt nobody answered in 90 s came back as
+"deny", and the reply said "you didn't approve it". It now comes back "unanswered": nothing runs, the reply says "you
+didn't answer in time. It's under Needs you in Tasks; ask again when you're ready.", the request shows there as
+blocked rather than failed, and a remembered contact choice is kept (a decline still forgets it). Open: the job
+doesn't wait on the prompt past 90 s, and the prompt can't be answered later from a notification; that is masterplan
+item 6 and needs F4. Checks: `npm test` 1441 passed; typecheck and lint clean.
+
 **Built 2026-12-12, never run on a device: torch, volume and Do Not Disturb work while JARVIS is busy.**
 (MASTERPLAN quick win 6.) A request that came while a turn was still working was turned away with "Still working on
 your last request". Now a direct command, or a chain of them, whose every step leaves the screen alone runs beside it:

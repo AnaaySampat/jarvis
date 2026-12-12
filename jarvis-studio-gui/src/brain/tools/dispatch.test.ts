@@ -13,6 +13,7 @@ import { dispatch, type DispatchDeps } from "./dispatch";
 import type { Platform } from "../platform";
 import type { BrainConfig } from "../config";
 import { forgetContactChoice, listContactChoices } from "../memory/contactChoices";
+import { agentResult } from "../results";
 
 function makeDeps(onDispatched: DispatchDeps["onDispatched"]) {
   const platform = {
@@ -237,7 +238,7 @@ describe("one-step messages and calls", () => {
 
   function commDeps(opts: {
     lookup?: unknown;
-    decision?: "allow" | "deny" | "allow_task";
+    decision?: "allow" | "deny" | "allow_task" | "unanswered";
     noApprover?: boolean;
   }) {
     const direct = {
@@ -347,7 +348,7 @@ describe("one-step messages and calls", () => {
           }
         : { ok: true, target: person(to) };
 
-    function setup(decision: "allow" | "deny" = "allow") {
+    function setup(decision: "allow" | "deny" | "unanswered" = "allow") {
       const made = commDeps({ decision });
       made.direct.resolveContact.mockImplementation(lookup as never);
       return made;
@@ -399,6 +400,23 @@ describe("one-step messages and calls", () => {
         ok: false,
         error: "ambiguous",
       });
+    });
+
+    it("keeps the answer, and says no answer came, when the approval goes unanswered", async () => {
+      forgetContactChoice("priya");
+      const first = setup();
+      await dispatch({ type: "message", to: "priya", text: "hi" }, first.deps);
+      await dispatch({ type: "message", to: "Priya Shah", text: "hi" }, first.deps);
+
+      const unanswered = setup("unanswered");
+      const res = await dispatch({ type: "message", to: "priya", text: "hi" }, unanswered.deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_unanswered" });
+      expect(res.summary).toMatch(/didn't answer in time/);
+      expect(res.summary).not.toMatch(/approve/);
+      // Blocked, not failed: Tasks shows it under Needs you.
+      expect(agentResult(res).status).toBe("blocked");
+      expect(unanswered.direct.message).not.toHaveBeenCalled();
+      expect(listContactChoices()).toMatchObject([{ key: "priya", name: "Priya Shah" }]);
     });
 
     it("learns nothing from a send that didn't go through", async () => {
@@ -552,5 +570,31 @@ describe("a phone task's declared consequence", () => {
       const { operatorStart } = await start(value);
       expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consequence: "" }));
     }
+  });
+});
+
+describe("a phone task's up-front consent", () => {
+  it("never starts on an unanswered prompt, and says no answer came", async () => {
+    const deps = makeDeps(undefined);
+    const operatorStart = vi.fn(async () => ({
+      ok: false,
+      needsConsent: true,
+      summary: "Needs consent.",
+    }));
+    const finishTask = vi.fn(async () => ({ ok: true, summary: "" }));
+    deps.platform.phone = {
+      isEnabled: async () => true,
+      beginTask: async () => ({ ok: true, summary: "Journaled." }),
+      operatorStart,
+      finishTask,
+      operatorStatus: vi.fn(),
+    } as unknown as Platform["phone"];
+    deps.authorizePhoneAction = vi.fn(async () => "unanswered" as const);
+    const res = await dispatch({ type: "phone_task", goal: "message Priya hi" }, deps);
+    expect(res).toMatchObject({ ok: false, error: "approval_unanswered" });
+    expect(res.summary).toMatch(/didn't answer in time/);
+    expect(operatorStart).toHaveBeenCalledOnce();
+    expect(operatorStart).toHaveBeenCalledWith(expect.objectContaining({ consent: false }));
+    expect(finishTask).toHaveBeenCalledWith(expect.any(String), "failed", res.summary);
   });
 });

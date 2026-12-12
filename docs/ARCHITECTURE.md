@@ -656,7 +656,11 @@ finds the contact (`DirectMatch.pickContact` over every phone row, not the provi
 `LIKE`: any case, accents and emoji dropped, words in any order, family nicknames such as
 mom/mummy/maa, one or two typos; equally good matches are a question, none gets a "did you
 mean"), the approval dialog shows who, which number and what text, and only
-then `comm_action message|call` runs with that approved number. Once the user has
+then `comm_action message|call` runs with that approved number. A prompt nobody answers
+in 90 s (`useTaskCenter.js` `PROMPT_TIMEOUT_MS`) comes back `unanswered`, not `deny`: nothing
+runs (every reader goes through `approved()`, which only an explicit allow passes), the reply
+says no answer came, never that the user refused, and its `approval_unanswered` error makes
+the result "blocked", so the request waits in Tasks under Needs you. Once the user has
 answered "which one?" and that send went through, the answer is offered first for the same
 name next time (`memory/contactChoices.ts`, Rust `memory::contacts`): looked up by its full
 name and shown on the same approval with "as before for …"; declining it forgets the choice. WhatsApp messages go

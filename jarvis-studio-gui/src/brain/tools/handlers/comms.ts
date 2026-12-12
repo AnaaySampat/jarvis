@@ -11,6 +11,7 @@ import {
 } from "../../memory/contactChoices";
 import type { ActionSpec, ToolResult } from "../../types";
 import type { DispatchDeps, Handler } from "./shared";
+import { UNANSWERED, approved } from "../../operator/controller";
 
 export const comm: Handler = (spec, deps) => runComm(deps, spec);
 
@@ -82,7 +83,15 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     ...(calling ? {} : { text }),
     untrustedScreenText: "",
   });
-  if (decision === "deny") {
+  if (decision === "unanswered") {
+    // Not a no: the choice of contact stands.
+    return {
+      ok: false,
+      summary: `I didn't ${calling ? "call" : "send"} that, sir — ${UNANSWERED}`,
+      error: "approval_unanswered",
+    };
+  }
+  if (!approved(decision)) {
     // Maybe it was the other one: don't offer this one for the name again.
     if (usual) forgetContactChoice(to);
     const unlearned = usual ? ` I won't assume “${to}” means ${target.name} next time.` : "";
