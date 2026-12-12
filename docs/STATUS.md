@@ -20,6 +20,16 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: Settings ▸ Voice ▸ Languages I speak.** (MASTERPLAN quick win 11.)
+Speech-to-text forced English on both recognisers, so Hindi or Hinglish came back as an English guess. "English" (the
+default) is unchanged. "English and Hindi" lets Whisper detect the language and prompts it with Roman-script Hinglish,
+so "torch on karo aur volume kam karo" stays the words the core reads (the one-step check knows "karo", "lagao", and
+"aur" joins a chain); Chirp gets `en-IN`. No Hinglish phrase is a direct command yet, so these still go to a model. "Any language"
+lets both detect it (Chirp `auto`). The "Hey Jarvis" clip follows the setting, and a clip written in Devanagari
+("हे जार्विस") now passes the wake check (`stt.ts` `speechOptions`, `wakeword.ts`). Unit tests only. Open: whether
+Whisper keeps Roman letters for a mostly-Hindi request, whether Chirp 2 accepts `auto` and `en-IN` in its region,
+Hinglish direct commands (MASTERPLAN F5), and replies are still spoken by an English voice.
+
 **Built 2026-12-12, never run on a device or compiled for Android here: a "Talk to Jarvis" Quick Settings tile.**
 (MASTERPLAN quick win 10.) Add it from the Quick Settings editor; a tap brings JARVIS up as the sheet over the current
 app, already listening, the way the assistant gesture does, without JARVIS being the assistant app. On a locked phone

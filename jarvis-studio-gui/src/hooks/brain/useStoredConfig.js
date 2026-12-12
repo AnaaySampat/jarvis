@@ -8,6 +8,7 @@ import * as quota from "../../brain/quota";
 import { inTauri } from "../../brain/tools/httpClient";
 import { normalizeWakeSensitivity, setWakeSensitivity } from "../../brain/platform/wakeword";
 import { setSpeechVoice } from "../../brain/platform/webspeech";
+import { SPEECH_LANGUAGES } from "../../brain/platform/stt";
 import { CONFIG_SECRET_FIELDS, hydrateConfigSecrets } from "../../brain/configSecrets";
 import {
   WA_MODES,
@@ -153,6 +154,8 @@ export function useStoredConfig(pushWarning) {
         if (typeof cfg.wake_word === "boolean") next.wakeWord = cfg.wake_word;
         if (wakeSensitivity !== undefined) next.wakeSensitivity = wakeSensitivity;
         if (typeof cfg.tts_voice === "string") next.ttsVoice = cfg.tts_voice.slice(0, 200);
+        if (SPEECH_LANGUAGES.includes(cfg.speech_languages))
+          next.speechLanguages = cfg.speech_languages;
         if (typeof cfg.auto_switch_models === "boolean")
           next.autoSwitchModels = cfg.auto_switch_models;
         saveStored(next);

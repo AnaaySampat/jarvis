@@ -98,6 +98,7 @@ describe("commandAfterWake", () => {
     expect(commandAfterWake("so anyway. Hey Jarvis what's the time")).toBe("what's the time");
     expect(commandAfterWake("Hey Jarvis. Hey Jarvis, pause")).toBe("pause");
     expect(commandAfterWake("Hey Jarvis.")).toBe("");
+    expect(commandAfterWake("हे जार्विस, टॉर्च ऑन करो")).toBe("टॉर्च ऑन करो");
   });
 
   it("is null when the clip has no wake phrase — a false wake", () => {
@@ -110,11 +111,16 @@ describe("commandAfterWake", () => {
 });
 
 describe("wake sensitivity settings", () => {
-  it.each([[undefined, 60], [NaN, 60], [Infinity, 60], [-5, 0], [110, 100], [42.6, 43]])(
-    "normalizes %s to %s", (input, expected) => {
-      expect(normalizeWakeSensitivity(input)).toBe(expected);
-    },
-  );
+  it.each([
+    [undefined, 60],
+    [NaN, 60],
+    [Infinity, 60],
+    [-5, 0],
+    [110, 100],
+    [42.6, 43],
+  ])("normalizes %s to %s", (input, expected) => {
+    expect(normalizeWakeSensitivity(input)).toBe(expected);
+  });
 
   it("waits for the native result and passes a bounded integer", async () => {
     invokeMock.mockResolvedValue({ ok: true, summary: "Saved" });
@@ -146,6 +152,10 @@ describe("heardWakePhrase", () => {
       // Live 2026-09-27, a spoken "Hey Jarvis" came back as these:
       "Kay Jarvis.",
       "A. Jarvis",
+      // With Languages I speak not English-only, Whisper may write a Hindi clip in
+      // Devanagari.
+      "हे जार्विस, टॉर्च ऑन करो",
+      "है जारविस",
     ]) {
       expect(heardWakePhrase(t), t).toBe(true);
     }
@@ -162,6 +172,7 @@ describe("heardWakePhrase", () => {
       "the harvest is late",
       "it's a Jarvis clone",
       "Jarvis.",
+      "जार्विस ऐप",
     ]) {
       expect(heardWakePhrase(t), t).toBe(false);
     }
@@ -175,7 +186,7 @@ describe("the one-clip command", () => {
   function listen(heard: string | Error, busy?: { onBusy: () => Promise<boolean> }) {
     const onCommand = vi.fn();
     const onError = vi.fn();
-    const transcribe = vi.fn(async (_b: Blob, _o?: { prompt?: string }) => {
+    const transcribe = vi.fn(async (_b: Blob, _o?: { wake?: boolean }) => {
       if (heard instanceof Error) throw heard;
       return heard;
     });
@@ -208,7 +219,7 @@ describe("the one-clip command", () => {
     // The hint is the name alone: the command prompt names "Hey JARVIS", and Whisper can
     // echo its prompt on noise — which would pass every false wake.
     const [blob, o] = transcribe.mock.calls[0]!;
-    expect(o).toEqual({ prompt: "Jarvis" });
+    expect(o).toEqual({ wake: true });
     expect(blob.type).toBe("audio/wav");
   });
 

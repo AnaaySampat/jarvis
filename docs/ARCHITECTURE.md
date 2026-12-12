@@ -1001,6 +1001,13 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
 
+What the recognisers are told comes from Settings ▸ Voice ▸ Languages I speak
+(`speech_languages`: `en`, `en-hi` or `auto`), through `speechOptions` in `stt.ts`: Whisper's
+`language` (forced only for English), its prompt for a command and for a "Hey Jarvis" clip,
+and Chirp's language codes. A prompt can come back as the transcript on near-silence, so
+each one is in `isNoiseTranscript`'s echo screen; none of them may be a real request. The
+wake listener reads the setting at each wake, so changing it doesn't restart the engine.
+
 Android's WebView has no `speechSynthesis`, so replies are spoken through the native
 `speak` command. Its voice is the one chosen in Settings ▸ Voice (`tts_voice`, an exact
 name from `list_voices`); with none chosen, the best installed voice for the phone's

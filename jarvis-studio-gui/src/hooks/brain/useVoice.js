@@ -240,6 +240,7 @@ export function useVoice({
           text = await transcribe(blob, {
             groqKey: stored.groqKey,
             vertexSaJson: stored.vertexSaJson,
+            languages: stored.speechLanguages,
           });
         } catch (e) {
           pushWarning("Transcription failed: " + (e?.message || e));
@@ -260,7 +261,15 @@ export function useVoice({
         auto,
       );
     },
-    [stored.groqKey, stored.vertexSaJson, sendHeard, pushWarning, listeningRef, setStatus],
+    [
+      stored.groqKey,
+      stored.vertexSaJson,
+      stored.speechLanguages,
+      sendHeard,
+      pushWarning,
+      listeningRef,
+      setStatus,
+    ],
   );
 
   // startListen's auto-send timer needs finishListen, which is defined after it.
@@ -335,6 +344,11 @@ export function useVoice({
   useEffect(() => {
     wakeHandlersRef.current = { sendHeard, freeToListen };
   }, [sendHeard, freeToListen]);
+  // Read at each wake, so changing Languages I speak doesn't restart the engine.
+  const speechLanguagesRef = useRef(stored.speechLanguages);
+  useEffect(() => {
+    speechLanguagesRef.current = stored.speechLanguages;
+  }, [stored.speechLanguages]);
   const setAlwaysOnMode = useCallback(
     (on) => {
       setStored((prev) => {
@@ -362,7 +376,13 @@ export function useVoice({
         ? {
             groqKey,
             vertexSaJson: saJson,
-            transcribe: (blob, o) => transcribe(blob, { groqKey, vertexSaJson: saJson, ...o }),
+            transcribe: (blob, o) =>
+              transcribe(blob, {
+                groqKey,
+                vertexSaJson: saJson,
+                languages: speechLanguagesRef.current,
+                ...o,
+              }),
             isBusy: () => busyRef.current || listeningRef.current,
             // While the tap-to-talk mic is open it is already recording what's said.
             onBusy: async () =>

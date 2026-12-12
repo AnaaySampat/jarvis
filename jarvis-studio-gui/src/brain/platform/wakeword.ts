@@ -15,14 +15,15 @@ import { transcribe, isNoiseTranscript } from "./stt";
 import { inTauri } from "../tools/httpClient";
 import { base64ToBytes } from "../tools/base64";
 
-const WAKE = /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?j[ae][rv]+i[s5]\b/i;
+const WAKE =
+  /\b(?:hey\s+|ok(?:ay)?\s+|hi\s+)?j[ae][rv]+i[s5]\b|(?:(?:हे|है|हाय|हेलो|ओके)\s*)?(?:जार्विस|जारविस|जार्वेस)/i;
 
 /** "Hey Jarvis" the way a recogniser writes it: a greeting, then the name. Whisper also
  *  spells the name Jervis, Javis or Travis, and hears "Hey" as "Kay" or "A." (live
  *  2026-09-27). A bare "Jarvis" doesn't count — "my Jarvis app" is someone talking ABOUT
  *  JARVIS, which is how the 2026-09-26 false wake started. */
 const WAKE_PHRASE =
-  /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)(?:j|ch|tr)[ae]r?v[aeiu]s\b/i;
+  /(?:\b(?:hey|hi|hay|hei|ay|eh|kay|ok(?:ay)?|hello|yo)\b[\s,.!-]*|\ba[.,!]\s*)(?:j|ch|tr)[ae]r?v[aeiu]s\b|(?:हे|है|हाय|हेलो|ओके)[\s,.!-]*(?:जार्विस|जारविस|जार्वेस)/i;
 
 export function heardWakePhrase(text: string): boolean {
   return WAKE_PHRASE.test(text);
@@ -75,8 +76,8 @@ export interface WakeWordOpts {
   groqKey?: string;
   vertexSaJson?: string; // not used to transcribe (that's in `transcribe`) — only to
   // compute the config signature so syncWakeWord() knows when to restart the engine.
-  /** `prompt: ""` asks for no vocabulary prompt (the wake check needs an unbiased ear). */
-  transcribe?: (blob: Blob, o?: { prompt?: string }) => Promise<string>;
+  /** `wake: true`: a "Hey Jarvis" clip, transcribed with the wake prompt (stt.ts). */
+  transcribe?: (blob: Blob, o?: { wake?: boolean }) => Promise<string>;
   isBusy: () => boolean;
   /** A wake heard while isBusy(): true once JARVIS is free to take it (a reply being read
    *  out was cut short), false to drop it, having told the user why. Never queues. */
@@ -295,10 +296,10 @@ export class WakeWordListener {
       let text = "";
       try {
         const wav = new Blob([base64ToBytes(c.wav)], { type: "audio/wav" });
-        // The hint is the name alone, never the command prompt's "Hey JARVIS": Whisper can
-        // echo its prompt, and an echo of "Jarvis" has no greeting, so it can't pass the
-        // wake check on its own.
-        text = await this.transcribeBlob(wav, { prompt: "Jarvis" });
+        // The wake prompt starts at the name, never the command prompt's "Hey JARVIS":
+        // Whisper can echo its prompt, and an echo with no greeting can't pass the wake
+        // check on its own.
+        text = await this.transcribeBlob(wav, { wake: true });
       } catch (e) {
         this.opts.onError?.((e as Error)?.message || String(e));
         return;
@@ -341,7 +342,7 @@ export class WakeWordListener {
     }
   }
 
-  private transcribeBlob(blob: Blob, o?: { prompt?: string }): Promise<string> {
+  private transcribeBlob(blob: Blob, o?: { wake?: boolean }): Promise<string> {
     if (this.opts.transcribe) return this.opts.transcribe(blob, o);
     const key = (this.opts.groqKey || "").trim();
     if (!key) {

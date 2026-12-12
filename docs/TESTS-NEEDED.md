@@ -52,6 +52,14 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   another app, tap it: the shade closes and JARVIS comes up as the sheet, listening; ask the time. With JARVIS not
   set as the assistant app it still works. On the lock screen, tapping it asks for the unlock first and listens only
   after. With JARVIS swiped from Recents, the tap starts it and it still listens (a cold start).
+- [ ] **Languages I speak.** Settings ▸ Voice ▸ Languages I speak ▸ English and Hindi, save. Tap the mic and say
+  "torch on karo aur volume kam karo": the chat shows it in Roman letters and both happen (through a model: no
+  Hinglish phrase is a direct command yet). "Hey
+  Jarvis, Mummy ko call karo": the transcript is Roman, the call prompt appears. Say a whole sentence in Hindi: note
+  whether it comes back in Roman letters or Devanagari, and that JARVIS answers either way. Switch to Any language
+  and say "Hey Jarvis" then a request in Hindi: if the transcript is Devanagari the wake still counts. With only a
+  Vertex key (no Groq), repeat once per setting: note any error from Chirp. Back on English: an English request
+  works as before.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.
