@@ -22,7 +22,9 @@ from here.
 - **[docs/SECURITY.md](docs/SECURITY.md)** — security status and open findings. Read its
   *Current status* section first.
 - Feature docs: `docs/GESTURE-CONTROLS.md`, `docs/USER_SKILLS.md`, `docs/AGENT_WORKFLOWS.md`;
-  roadmap and its milestone gate: `docs/ECOSYSTEM-PLAN.md`, `docs/acceptance/FOUNDATION.md`.
+  roadmap and its milestone gate: `docs/ECOSYSTEM-PLAN.md`, `docs/acceptance/FOUNDATION.md`;
+  the ranked plan for the next few months (ideas, foundations F0–F6, quick wins, settled
+  disputes): `docs/MASTERPLAN.md`.
   No dated session logs or per-session test plans in `docs/`: pending device checks go in
   `docs/TESTS-NEEDED.md`, results go into STATUS, history is git.
 

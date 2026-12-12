@@ -4,7 +4,8 @@
 task cards, health and diagnostics behind Settings → Advanced → Ecosystem Health → Foundation preview
 (off by default). Its [acceptance gate](acceptance/FOUNDATION.md) is closed: no live runs are
 recorded. Milestones 2–4 are not built; only their shared contract schemas exist, in
-`contracts/ecosystem-v1/`.
+`contracts/ecosystem-v1/`. [MASTERPLAN.md](MASTERPLAN.md) (12 Dec 2026) ranks the ideas for the
+next few months; several are Milestone 2 and 3 work seen from another side, and it notes where.
 
 ## 1. Outcome and agreed approach
 

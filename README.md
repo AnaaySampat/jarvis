@@ -243,6 +243,7 @@ aura-android/
 │   ├── USER_SKILLS.md           ← importing your own task instructions
 │   ├── AGENT_WORKFLOWS.md       ← workflow checkpoint contracts
 │   ├── ECOSYSTEM-PLAN.md        ← the gated roadmap
+│   ├── MASTERPLAN.md            ← the ranked plan for the next few months
 │   ├── acceptance/              ← release-gate procedure and evidence
 │   └── releases/                ← notes for the current version (the release workflow reads them)
 ├── jarvis-studio-gui/           ← the app
