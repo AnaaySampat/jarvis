@@ -456,10 +456,12 @@ internal class CommActionArgs {
 
 @InvokeArg
 internal class NotificationActionArgs {
-    /** read | request_access */
+    /** read | request_access | mark_read | archive | mute (NoticeAct) */
     var action: String = ""
     var app: String = ""
     var from: String = ""
+    /** For a press: every matching notification, not only the newest. */
+    var all: Boolean = false
 }
 
 /** Boundary validation for durable journal content.

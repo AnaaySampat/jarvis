@@ -176,6 +176,9 @@ export interface DirectControl {
   /** A phone call, or a WhatsApp voice/video call when `target.app` is "whatsapp". */
   call(target: ContactTarget, video?: boolean): Promise<ToolResult>;
   readNotifications(app: string, from: string): Promise<ToolResult>;
+  /** Press a notification's Mark as read, Archive or Mute button (`action`: mark_read,
+   *  archive, mute). ok only when the app confirmed every press. */
+  pressNotification(action: string, app: string, from: string, all: boolean): Promise<ToolResult>;
 }
 
 export interface Platform {
@@ -634,7 +637,7 @@ const calendarAction = (action: string, args: Partial<typeof CALENDAR_KEYS> = {}
 
 const DEVICE_KEYS = { value: 0, query: "", app: "", mode: "" };
 const COMM_KEYS = { to: "", text: "", app: "", name: "", number: "", video: false };
-const NOTIFICATION_KEYS = { app: "", from: "" };
+const NOTIFICATION_KEYS = { app: "", from: "", all: false };
 
 interface NativeReply extends NativeActionReply {
   ok?: boolean;
@@ -850,8 +853,8 @@ export const androidPlatform: Platform = {
       );
     if (health?.ok && health.permissions.notificationAccess === false)
       needs(
-        ["read_notifications"],
-        "Call request_tool_access for read_notifications, then grant Notification access.",
+        ["read_notifications", "act_on_notification"],
+        "Call request_tool_access for this tool, then grant Notification access.",
       );
     if (health?.ok && health.sdk < 30)
       availability.take_screenshot = {
@@ -868,7 +871,8 @@ export const androidPlatform: Platform = {
   async requestToolAccess(tool) {
     if (tool === "phone_task" || tool === "run_workflow" || tool === "take_screenshot")
       return androidPlatform.openAccessibilitySettings();
-    if (tool === "read_notifications") return requestNotificationAccess();
+    if (tool === "read_notifications" || tool === "act_on_notification")
+      return requestNotificationAccess();
     if (tool === "read_file" || tool === "list_directory") return pickGrantedFolder();
     if (tool === "manage_schedule") return androidPlatform.calendar.requestPermission();
     return {
@@ -1076,6 +1080,11 @@ export const androidPlatform: Platform = {
       });
       if (!res?.ok) return toResult(res);
       return { ok: true, summary: formatNotifications(res.items ?? []) };
+    },
+    async pressNotification(action, app, from, all) {
+      return toResult(
+        await phoneJson<NativeReply>("notification_action", { action, app, from, all }),
+      );
     },
   },
   openAccessibilitySettings: () => phoneInvoke("open_accessibility_settings"),

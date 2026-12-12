@@ -936,12 +936,15 @@ pub struct CommActionRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationActionRequest {
-    /// read | request_access
+    /// read | request_access | mark_read | archive | mute
     pub action: String,
     #[serde(default)]
     pub app: String,
     #[serde(default)]
     pub from: String,
+    /// For a press: every matching notification, not only the newest.
+    #[serde(default)]
+    pub all: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -60,6 +60,12 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   and say "Hey Jarvis" then a request in Hindi: if the transcript is Devanagari the wake still counts. With only a
   Vertex key (no Groq), repeat once per setting: note any error from Chirp. Back on English: an English request
   works as before.
+- [ ] **Notification buttons.** With unread WhatsApp messages from a group showing, "mark the <group> group as read":
+  the notification goes and WhatsApp shows the chat read; the reply says "Marked as read". With a Gmail notification
+  showing, "archive that email": it goes and the email is in All mail, not the inbox. "Mute the <group> group" on a
+  WhatsApp notification: note whether WhatsApp offers Mute there (if not, the reply says there's no Mute button). With
+  two WhatsApp chats showing, "mark all my WhatsApp messages as read": both go. With the phone in another language,
+  repeat the WhatsApp case and note whether it still works. Notification access off: JARVIS asks for it.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

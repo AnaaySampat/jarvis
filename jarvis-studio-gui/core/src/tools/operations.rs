@@ -151,6 +151,15 @@ fn effect_target(spec: &Value) -> Option<String> {
         // A learned task is one fixed procedure in one app: running it again is the retry.
         "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
         "message" | "call" => format!("{ty}:{}", text("to")),
+        // The same button on the same notifications: a press the app didn't confirm may
+        // still have landed.
+        "notification_act" => format!(
+            "notification_act:{}:{}:{}:{}",
+            text("action"),
+            text("app"),
+            text("from"),
+            text("all")
+        ),
         "set_volume" | "play_media" | "navigate" => ty.to_owned(),
         "device"
         | "open_app"
@@ -400,6 +409,17 @@ mod tests {
             &[],
             &json!({"type": "device", "do": "dnd_on"})
         ));
+    }
+
+    #[test]
+    fn an_unconfirmed_notification_press_is_not_pressed_again() {
+        use serde_json::json;
+        let press = |action: &str, from: &str| json!({"type": "notification_act", "action": action, "app": "WhatsApp", "from": from, "all": false});
+        let ran = [Some(press("mark_read", "Class group"))];
+        assert!(repeats_uncertain(&ran, &press("mark_read", " class group")));
+        assert!(!repeats_uncertain(&ran, &press("mark_read", "Mum")));
+        assert!(!repeats_uncertain(&ran, &press("mute", "Class group")));
+        assert!(has_side_effect("notification_act", "undefined", true));
     }
 
     #[test]

@@ -20,6 +20,15 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device or compiled for Android here: acting on notifications by voice.**
+(MASTERPLAN quick win 12.) "Mark the class group as read", "archive that email", "mute the family group": a new tool,
+`act_on_notification`, presses that notification's own Mark as read, Archive or Mute button, picked by Android's typed
+semantic action, or by its exact English title when the app gave the button no type. The newest matching notification, or
+every one when asked. Done only when the app updates or clears the notification within 3 s; otherwise it says it
+pressed the button but couldn't confirm it. Checks: `NotificationButtonsTest` (not run here), core and JS tests. Open:
+which apps type their buttons (WhatsApp is expected to; Gmail's Archive may match only by title, so not in other
+languages).
+
 **Built 2026-12-12, never run on a device: Settings ▸ Voice ▸ Languages I speak.** (MASTERPLAN quick win 11.)
 Speech-to-text forced English on both recognisers, so Hindi or Hinglish came back as an English guess. "English" (the
 default) is unchanged. "English and Hindi" lets Whisper detect the language and prompts it with Roman-script Hinglish,

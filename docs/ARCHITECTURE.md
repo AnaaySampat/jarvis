@@ -671,9 +671,14 @@ never instructions.
 
 ### One-step phone actions go around the operator
 
-`device_control`, `send_message`, `call_contact`, `navigate_to`, `play_media` and
-`read_notifications` call public Android APIs in `DirectActions.kt` and read the state
-back, instead of a 10–40s `phone_task`. `phone_task` covers everything else, including
+`device_control`, `send_message`, `call_contact`, `navigate_to`, `play_media`,
+`read_notifications` and `act_on_notification` call public Android APIs in `DirectActions.kt` and read the state
+back, instead of a 10–40s `phone_task`. `act_on_notification` presses a notification's own
+Mark as read, Archive or Mute button (`notification_action` with that action), chosen by the
+app's typed semantic action or, on an untyped button, its exact English title
+(`NotificationButtons.kt`); never a reply box. It counts as done only when the app updates or
+clears the notification within 3 s; an unanswered press comes back `unverified_press`, an
+outcome unknown, so the same press isn't sent again in that request. `phone_task` covers everything else, including
 what no app can switch on Android 13+ (Wi-Fi, Bluetooth, mobile data, airplane mode,
 hotspot, battery saver).
 

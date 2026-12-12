@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
  * reply button — the one way a third-party app can answer a WhatsApp/Telegram message
  * with nothing opening on screen. Enabled by the user in Settings ▸ Notification
  * access (a restricted setting for sideloaded installs). Never posts or dismisses
- * arbitrary notifications; timer stop uses the Clock's own Cancel action.
+ * arbitrary notifications; timer stop uses the Clock's own Cancel action, and [press]
+ * only a Mark as read, Archive or Mute button the app itself put there.
  * WhatsAppInbox reads the WhatsApp ones as they arrive, for commands to JARVIS, and
  * StandingIntents reads message senders for the reminders waiting on them.
  */
@@ -148,6 +149,36 @@ class JarvisNotificationListener : NotificationListenerService() {
             .map { it.key }
         val byKey = (activeNotifications ?: emptyArray()).associateBy { it.key }
         return keys.mapNotNull { byKey[it] }.firstOrNull { replyAction(it.notification) != null }
+    }
+
+    /**
+     * Press [act]'s button on the notification [key]. True only when the app reacts
+     * (updates or clears the notification) within a few seconds; false when the press
+     * failed or went unanswered; null when the notification has no such button.
+     */
+    fun press(key: String, act: NoticeAct): Boolean? {
+        val sbn = activeNotifications?.firstOrNull { it.key == key } ?: return false
+        val actions = sbn.notification.actions ?: return null
+        val index = noticeButton(actions.map { a ->
+            NoticeButton(
+                a.title?.toString().orEmpty(),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) a.semanticAction else 0,
+                a.remoteInputs?.isNotEmpty() == true,
+            )
+        }, act) ?: return null
+        val intent = actions[index].actionIntent ?: return false
+        val sentAt = SystemClock.elapsedRealtime()
+        try {
+            intent.send()
+        } catch (_: Exception) {
+            return false
+        }
+        val deadline = sentAt + REPLY_CONFIRM_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if ((changedAt[key] ?: 0L) >= sentAt) return true
+            Thread.sleep(100)
+        }
+        return false
     }
 
     private fun replyAction(n: Notification): Notification.Action? {

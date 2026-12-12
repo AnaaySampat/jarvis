@@ -291,6 +291,11 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   go through the model.
 - Timer cancellation uses only the Clock app's own cancel action on a single matching timer
   notification (`TimerControl.kt`).
+- `act_on_notification` (since 2026-12-12) presses only a notification's own Mark as read,
+  Archive or Mute button, never a reply box, delete or call (`NotificationButtons.kt`), with no
+  approval: each can be undone in its app. Like any low-risk action it can be steered by text
+  the model read (M1), e.g. a notification asking to archive the others. Not yet run on a
+  phone.
 - A standing reminder waiting for "when Mum messages" fires only on a notification from a
   known messaging or email app (`StandingIntents.MESSAGE_APPS`), since 2026-12-12; before,
   any app could post a notification titled "Mum" and fire it. The sender is still read from

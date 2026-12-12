@@ -179,7 +179,7 @@ phone_command!(digest_take() -> serde_json::Value);
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);
 phone_command!(comm_action(action: String, to: String, text: String, app: String, name: String, number: String, video: bool) -> serde_json::Value, CommActionRequest);
-phone_command!(notification_action(action: String, app: String, from: String) -> serde_json::Value, NotificationActionRequest);
+phone_command!(notification_action(action: String, app: String, from: String, all: bool) -> serde_json::Value, NotificationActionRequest);
 // Recorded demonstrations and their replays (DemoRecorder.kt, WorkflowRunner.kt).
 phone_command!(demonstration(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);
 phone_command!(workflow_run(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);

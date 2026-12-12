@@ -188,6 +188,30 @@ export const PHONE_TOOLS: ToolDef[] = [
     lower: (a) => ({ type: "notifications", app: a.app ?? "", from: a.from ?? "" }),
   },
   {
+    name: "act_on_notification",
+    description:
+      "Press a button on a notification showing on the phone, as the user would in the " +
+      "notification shade: mark a chat as read, archive an email, mute a chat. Acts on the " +
+      "newest matching notification, or on every one with all. Only these three; a reply is " +
+      "send_message.",
+    params: {
+      action: str("The button.", ["mark_read", "archive", "mute"]),
+      app: str("Only this app, e.g. 'WhatsApp' or 'Gmail' (optional)."),
+      from: str("Only from this person or chat, e.g. 'Class group' (optional)."),
+      all: bool("Every matching notification, not only the newest (only when the user asks)."),
+    },
+    required: ["action"],
+    group: "notices",
+    native: true,
+    lower: (a) => ({
+      type: "notification_act",
+      action: a.action ?? "",
+      app: a.app ?? "",
+      from: a.from ?? "",
+      all: a.all === true,
+    }),
+  },
+  {
     name: "open_saved_file",
     description: "Open a file JARVIS saved (recording, screenshot, QR…).",
     params: { name: str("Which saved file.") },

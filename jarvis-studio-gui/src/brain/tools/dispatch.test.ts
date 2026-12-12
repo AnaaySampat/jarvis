@@ -598,3 +598,45 @@ describe("a phone task's up-front consent", () => {
     expect(finishTask).toHaveBeenCalledWith(expect.any(String), "failed", res.summary);
   });
 });
+
+describe("pressing a notification's button", () => {
+  function pressDeps(reply: { ok: boolean; summary: string; error?: string }) {
+    const direct = { pressNotification: vi.fn(async () => reply) };
+    const deps = {
+      platform: { direct } as unknown as Platform,
+      config: { tier: "groq", model: "m", keys: { groq: ["k"] } },
+    } as unknown as DispatchDeps;
+    return { deps, direct };
+  }
+  const spec = {
+    type: "notification_act",
+    action: "mark_read",
+    app: "WhatsApp",
+    from: "Class group",
+    all: false,
+  };
+
+  it("presses the one button the call names, on the notification it names", async () => {
+    const { deps, direct } = pressDeps({
+      ok: true,
+      summary: "Marked as read: Class group (WhatsApp).",
+    });
+    const res = await dispatch(spec, deps);
+    expect(direct.pressNotification).toHaveBeenCalledWith(
+      "mark_read",
+      "WhatsApp",
+      "Class group",
+      false,
+    );
+    expect(agentResult(res, "", spec.type).status).toBe("succeeded");
+  });
+
+  it("a press the app never answered is an outcome unknown, not a failure to retry", async () => {
+    const { deps } = pressDeps({
+      ok: false,
+      summary: "I pressed Mark as read on Class group (WhatsApp), but the app didn't confirm it.",
+      error: "unverified_press",
+    });
+    expect(agentResult(await dispatch(spec, deps), "", spec.type).status).toBe("unverified");
+  });
+});

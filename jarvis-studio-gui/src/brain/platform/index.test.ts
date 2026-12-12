@@ -28,8 +28,12 @@ describe("Android durable cancellation polling", () => {
   });
 
   it("preserves native verification evidence across the bridge", async () => {
-    const verification = { status: "verified", method: "android_audio_manager_readback",
-      expected: { streamIndex: 6 }, observed: { streamIndex: 6 } };
+    const verification = {
+      status: "verified",
+      method: "android_audio_manager_readback",
+      expected: { streamIndex: 6 },
+      observed: { streamIndex: 6 },
+    };
     invokeMock.mockResolvedValueOnce({ ok: true, summary: "Volume is 40%.", verification });
     expect(await androidPlatform.system.setVolume(40)).toMatchObject({ ok: true, verification });
   });
@@ -39,12 +43,22 @@ describe("native availability and uncertain outcomes", () => {
   beforeEach(() => {
     invokeMock.mockReset();
     vi.useFakeTimers();
-    Object.defineProperty(globalThis, "window", { configurable: true, value: { __TAURI_INTERNALS__: {} } });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { __TAURI_INTERNALS__: {} },
+    });
   });
-  afterEach(() => { vi.useRealTimers(); Reflect.deleteProperty(globalThis, "window"); });
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(globalThis, "window");
+  });
 
   it("identifies missing access and unsupported Android screen capture", async () => {
-    invokeMock.mockResolvedValue({ ok: true, sdk: 29, permissions: { accessibility: false, notificationAccess: false } });
+    invokeMock.mockResolvedValue({
+      ok: true,
+      sdk: 29,
+      permissions: { accessibility: false, notificationAccess: false },
+    });
     const availability = await androidPlatform.toolAvailability!();
     expect(availability.phone_task?.state).toBe("permission_required");
     expect(availability.read_notifications?.state).toBe("permission_required");
@@ -57,14 +71,21 @@ describe("native availability and uncertain outcomes", () => {
     invokeMock.mockResolvedValue({ ok: true, summary: "Notification access settings opened." });
     const reply = await androidPlatform.requestToolAccess!("read_notifications");
     expect(reply.summary).toContain("settings opened");
-    expect(invokeMock).toHaveBeenCalledWith("plugin:phone|notification_action", expect.objectContaining({ action: "request_access" }));
+    expect(invokeMock).toHaveBeenCalledWith(
+      "plugin:phone|notification_action",
+      expect.objectContaining({ action: "request_access" }),
+    );
   });
 
   it("checks current volume and a delayed original receipt without setting volume twice", async () => {
     let finish!: (r: unknown) => void;
-    invokeMock.mockImplementation((cmd: string) => cmd.endsWith("set_volume")
-      ? new Promise((resolve) => { finish = resolve; })
-      : Promise.resolve({ ok: false, volumeReadback: { streamIndex: 6, maxStreamIndex: 15 } }));
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd.endsWith("set_volume")
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve({ ok: false, volumeReadback: { streamIndex: 6, maxStreamIndex: 15 } }),
+    );
     const pending = androidPlatform.system.setVolume(40);
     await vi.advanceTimersByTimeAsync(15_000);
     const unknown = await pending;
@@ -72,26 +93,54 @@ describe("native availability and uncertain outcomes", () => {
     const checked = await androidPlatform.reconcileOutcome!(unknown.nativeOutcomeId!);
     expect(checked.error).toBe("native_outcome_unknown");
     expect(checked.summary).toContain("40%");
-    finish({ ok: true, summary: "Media volume is 40%.", verification: {
-      status: "verified", method: "android_audio_manager_readback", expected: { streamIndex: 6 }, observed: { streamIndex: 6 },
-    } });
+    finish({
+      ok: true,
+      summary: "Media volume is 40%.",
+      verification: {
+        status: "verified",
+        method: "android_audio_manager_readback",
+        expected: { streamIndex: 6 },
+        observed: { streamIndex: 6 },
+      },
+    });
     await Promise.resolve();
-    expect(await androidPlatform.reconcileOutcome!(unknown.nativeOutcomeId!)).toMatchObject({ ok: true });
-    expect(invokeMock.mock.calls.filter(([cmd]) => cmd === "plugin:phone|set_volume")).toHaveLength(1);
+    expect(await androidPlatform.reconcileOutcome!(unknown.nativeOutcomeId!)).toMatchObject({
+      ok: true,
+    });
+    expect(invokeMock.mock.calls.filter(([cmd]) => cmd === "plugin:phone|set_volume")).toHaveLength(
+      1,
+    );
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("uses a durable verified phone-task receipt after the run registry is lost", async () => {
-    invokeMock.mockResolvedValueOnce({ ok: false, summary: "No such run." })
-      .mockResolvedValueOnce({ ok: true, state: "succeeded", verified: true, result: "Task completed.",
-        verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` });
-    expect(await androidPlatform.reconcileOutcome!("operator:task-1")).toMatchObject({ ok: true, summary: "Task completed." });
-    expect(invokeMock.mock.calls.map(([cmd]) => cmd)).toEqual(["plugin:phone|operator_status", "plugin:phone|task_status"]);
+    invokeMock
+      .mockResolvedValueOnce({ ok: false, summary: "No such run." })
+      .mockResolvedValueOnce({
+        ok: true,
+        state: "succeeded",
+        verified: true,
+        result: "Task completed.",
+        verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+      });
+    expect(await androidPlatform.reconcileOutcome!("operator:task-1")).toMatchObject({
+      ok: true,
+      summary: "Task completed.",
+    });
+    expect(invokeMock.mock.calls.map(([cmd]) => cmd)).toEqual([
+      "plugin:phone|operator_status",
+      "plugin:phone|task_status",
+    ]);
   });
 
   it("does not accept an unsigned durable success claim", async () => {
-    invokeMock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, state: "succeeded", verified: true });
-    expect(await androidPlatform.reconcileOutcome!("operator:task-1")).toMatchObject({ ok: false, error: "native_outcome_unknown" });
+    invokeMock
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, state: "succeeded", verified: true });
+    expect(await androidPlatform.reconcileOutcome!("operator:task-1")).toMatchObject({
+      ok: false,
+      error: "native_outcome_unknown",
+    });
   });
 });
 
@@ -104,7 +153,12 @@ function requiredKeys(): Map<string, string[]> {
       .map((a) => a.trim())
       .filter(Boolean)
       .filter((a) => !/:\s*Option</.test(a))
-      .map((a) => a.split(":")[0]!.trim().replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()));
+      .map((a) =>
+        a
+          .split(":")[0]!
+          .trim()
+          .replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
+      );
     out.set(m[1]!, keys);
   }
   return out;
@@ -113,7 +167,14 @@ function requiredKeys(): Map<string, string[]> {
 describe("every native call sends every key Rust requires", () => {
   beforeEach(() => {
     invokeMock.mockReset();
-    invokeMock.mockResolvedValue({ ok: true, summary: "", name: "Mom", number: "1", route: "chat", app: "whatsapp" });
+    invokeMock.mockResolvedValue({
+      ok: true,
+      summary: "",
+      name: "Mom",
+      number: "1",
+      route: "chat",
+      app: "whatsapp",
+    });
     Object.defineProperty(globalThis, "window", {
       configurable: true,
       value: { __TAURI_INTERNALS__: {} },
@@ -148,6 +209,7 @@ describe("every native call sends every key Rust requires", () => {
       p.direct.message(target, "hi"),
       p.direct.call(target),
       p.direct.readNotifications("", ""),
+      p.direct.pressNotification("mark_read", "WhatsApp", "Class group", false),
     ]);
     const required = requiredKeys();
     const missing: string[] = [];
@@ -158,14 +220,18 @@ describe("every native call sends every key Rust requires", () => {
       for (const k of keys!) if (!(k in (args ?? {}))) missing.push(`${name}.${k}`);
     }
     expect(missing).toEqual([]);
-    expect(invokeMock).toHaveBeenCalledTimes(17);
+    expect(invokeMock).toHaveBeenCalledTimes(18);
   });
 });
 
 describe("notifications as the model reads them", () => {
   it("hides codes only where a code is being talked about", () => {
-    expect(redactCodes("Your OTP is 482913. Don't share it.")).toBe("Your OTP is ••••. Don't share it.");
-    expect(redactCodes("G-551203 is your Google verification code")).toBe("G-•••• is your Google verification code");
+    expect(redactCodes("Your OTP is 482913. Don't share it.")).toBe(
+      "Your OTP is ••••. Don't share it.",
+    );
+    expect(redactCodes("G-551203 is your Google verification code")).toBe(
+      "G-•••• is your Google verification code",
+    );
     expect(redactCodes("Meet at 1930 near gate 4")).toBe("Meet at 1930 near gate 4");
   });
 

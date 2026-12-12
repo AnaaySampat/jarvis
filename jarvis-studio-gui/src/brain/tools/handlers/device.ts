@@ -96,3 +96,10 @@ export const playMedia: Handler = async (spec, deps) => {
 
 export const notifications: Handler = (spec, { platform }) =>
   platform.direct.readNotifications(String(spec.app ?? ""), String(spec.from ?? ""));
+export const notificationAct: Handler = (spec, { platform }) =>
+  platform.direct.pressNotification(
+    String(spec.action ?? ""),
+    String(spec.app ?? ""),
+    String(spec.from ?? ""),
+    spec.all === true,
+  );

@@ -937,11 +937,9 @@ internal object DirectActions {
             )
         }
         if (action == "request_access") return@guarded res(true, "Notification access is already on.")
+        NoticeAct.of(action)?.let { act -> return@guarded pressOn(listener, a, act) }
         if (action != "read") return@guarded res(false, "I don't know the notification action '${a.action}'.")
-        val items = listener.items().filter { item ->
-            (a.app.isBlank() || item.app.contains(a.app.trim(), ignoreCase = true) || item.pkg.contains(a.app.trim(), ignoreCase = true)) &&
-                (a.from.isBlank() || item.title.contains(a.from.trim(), ignoreCase = true))
-        }.take(15)
+        val items = noticesFor(listener, a)
         val list = JSONArray()
         items.forEach { item ->
             list.put(JSObject().apply {
@@ -952,5 +950,51 @@ internal object DirectActions {
             })
         }
         res(true, if (items.isEmpty()) "No notifications." else "${items.size} notifications.").apply { put("items", list) }
+    }
+
+    /** The showing notifications from [a]'s app and person (either may be blank), newest first. */
+    private fun noticesFor(listener: JarvisNotificationListener, a: NotificationActionArgs) =
+        listener.items().filter { item ->
+            (a.app.isBlank() || item.app.contains(a.app.trim(), ignoreCase = true) || item.pkg.contains(a.app.trim(), ignoreCase = true)) &&
+                (a.from.isBlank() || item.title.contains(a.from.trim(), ignoreCase = true))
+        }.take(15)
+
+    /**
+     * Press [act]'s button on the newest matching notification, or on each with `all`.
+     * ok only when every one pressed was confirmed by its app, and none lacked the button.
+     */
+    private fun pressOn(listener: JarvisNotificationListener, a: NotificationActionArgs, act: NoticeAct): JSObject {
+        val matches = noticesFor(listener, a)
+        if (matches.isEmpty()) {
+            val which = listOfNotNull(
+                a.from.trim().takeIf { it.isNotEmpty() }?.let { "from $it" },
+                a.app.trim().takeIf { it.isNotEmpty() }?.let { "in $it" },
+            ).joinToString(" ")
+            return res(false, "No notification ${if (which.isEmpty()) "" else "$which "}is showing.", "no_notification")
+        }
+        val done = mutableListOf<String>()
+        val unanswered = mutableListOf<String>()
+        val noButton = mutableListOf<String>()
+        (if (a.all) matches else matches.take(1)).forEach { item ->
+            val label = if (item.title.isBlank()) item.app else "${item.title} (${item.app})"
+            when (listener.press(item.key, act)) {
+                true -> done += label
+                false -> unanswered += label
+                null -> noButton += label
+            }
+        }
+        val parts = mutableListOf<String>()
+        if (done.isNotEmpty()) parts += "${act.done}: ${done.joinToString("; ")}."
+        if (unanswered.isNotEmpty()) parts += "I pressed ${act.button} on ${unanswered.joinToString("; ")}, but the app didn't confirm it."
+        if (noButton.isNotEmpty()) parts += "There's no ${act.button} button on ${noButton.joinToString("; ")}."
+        val ok = done.isNotEmpty() && unanswered.isEmpty() && noButton.isEmpty()
+        val code = when {
+            ok -> "ok"
+            // "unverified": the core counts it as an outcome unknown, so it isn't pressed again.
+            unanswered.isNotEmpty() -> "unverified_press"
+            done.isNotEmpty() -> "partial"
+            else -> "no_button"
+        }
+        return res(ok, parts.joinToString(" "), code)
     }
 }

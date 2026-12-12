@@ -283,6 +283,10 @@ export const TOOL_GROUPS = {
     blurb: "reading a web page's text (research: the sources a search found)",
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
   },
+  notices: {
+    blurb: "pressing a notification's button: mark a chat read, archive an email, mute a chat",
+    cue: /\b(mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
+  },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",
     cue: /\b(news|headlines|time|date|what day|forget)\b/i,
