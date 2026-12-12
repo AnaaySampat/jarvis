@@ -37,6 +37,12 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
 - [ ] **An unanswered approval.** "Message Mum I'm on my way", and leave the approval card alone for 90 s: it
   closes, nothing is sent, the reply says you didn't answer in time (not that you declined), and Tasks lists the
   request under Needs you. Do the same with "open WhatsApp and send Mum hi": the phone task never starts.
+- [ ] **Failures in plain words.** With airplane mode on, ask "what's the capital of Peru?": "You're offline…" with
+  **Try again**; turn the network back on and tap it: the question is asked again and answered. Put a wrong Groq
+  key as the only key and ask anything: "An API key was refused…" with **Open API keys**, which opens Settings ▸ API
+  Keys. When the free quota runs out (Settings ▸ Routing & Quota shows every route resting), a question gets "I've
+  used up the free quota … should free up in …" with the same button. A phone task whose model calls fail midway
+  says part of it may have run, with **Open Tasks**, never **Try again**.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

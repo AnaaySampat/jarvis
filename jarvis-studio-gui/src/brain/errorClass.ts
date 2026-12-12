@@ -59,7 +59,7 @@ export class ProviderError extends Error {
 const wire = (n: number): number | string => (Number.isFinite(n) ? n : String(n));
 
 /** What the classifiers read from a thrown value (`ErrorFacts` in errors.rs). */
-function factsOf(err: unknown) {
+export function factsOf(err: unknown) {
   const e = err as { message?: unknown; name?: unknown } | null | undefined;
   const name = e?.name;
   return {

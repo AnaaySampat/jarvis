@@ -147,6 +147,20 @@ ladder puts a route whose last reply said its token window can't fit this prompt
 rest (`quota.tokensFirst`, Rust `QuotaBook::tokens_first`: prompt characters / 4, plus 512
 for the reply). The route is still asked if the others can't answer; nothing is dropped.
 
+### When a request ends on an error
+
+A request that throws instead of answering is described in plain words, with one button
+that fixes it (`brain/chatFailure.ts`, Rust `routing/failure.rs`; the screen side is
+`components/chatFix.js`, a context App provides so the chat views don't pass it on). A
+`StoppedError` keeps its own words; when the ladder ran out (`ExhaustedError`) its last
+route's failure says why: spent or resting gets the ladder's own "free quota … should free
+up in …" sentence and **Open API keys**, a refused key the same button, a retired model
+**Open Routing & Quota**, a busy or unreachable one **Try again**; offline says so first. Any
+other error is described, never quoted (a raw error can carry a response body). **Try
+again** resends a plain request only, and never once a step of the request started (its
+reply has a tool activity row): that gets **Open Tasks** and "Part of it may have run". The
+same text, without the button, answers WhatsApp, Telegram and the PC.
+
 ### Slow routes lose their turn
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useContext, useMemo } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
 import { splitCodeFences, splitMarkdownTables } from "../brain/formatting";
@@ -8,6 +8,7 @@ import { DocumentView, InlineMarkdown, MarkdownTable } from "./Markdown";
 const BLOCK_MD = /^\s{0,3}#{1,6}\s+\S|^\s*(?:[-*+]|\d+[.)])\s+\S|^\s*>/m;
 import CodeBlock from "./CodeBlock";
 import { ArtifactCard } from "./Artifacts";
+import { ChatFixContext, FIX_LABELS } from "./chatFix";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
 // reply actually contains a [CHART] block, which most never do. Loading it on
 // demand keeps it out of the startup parse on a phone.
@@ -147,6 +148,19 @@ function FlowchartBlock({ body }) {
 }
 
 /* ── Action result card ───────────────────────────────────────────────────── */
+/** The one button a failed request's reply carries: what fixes it (chatFix.js). Drawn
+ *  only where App can act on it. */
+function FixButton({ card }) {
+  const onFix = useContext(ChatFixContext);
+  const label = FIX_LABELS[card.fix];
+  if (typeof onFix !== "function" || !label) return null;
+  return (
+    <button type="button" className="chat-fix" onClick={() => onFix(card)}>
+      {label}
+    </button>
+  );
+}
+
 function ActionCard({ results, runAction }) {
   const icon = (t) =>
     ({
@@ -356,9 +370,17 @@ export default function ResponseRenderer({ text, actions, runAction }) {
         .map((a) => (
           <ArtifactCard key={a.id} id={a.id} title={a.title} kind={a.kind} />
         ))}
-      {actions?.some((a) => a.type !== "artifact") && (
-        <ActionCard results={actions.filter((a) => a.type !== "artifact")} runAction={runAction} />
+      {actions?.some((a) => a.type !== "artifact" && a.type !== "fix") && (
+        <ActionCard
+          results={actions.filter((a) => a.type !== "artifact" && a.type !== "fix")}
+          runAction={runAction}
+        />
       )}
+      {actions
+        ?.filter((a) => a.type === "fix")
+        .map((a, i) => (
+          <FixButton key={`fix-${i}`} card={a} />
+        ))}
     </div>
   );
 }

@@ -20,6 +20,15 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: failures in plain words, with one fix button.** (MASTERPLAN quick
+win 8.) Every request that ended on an error said "The request ended without a confirmed result. Check its saved
+activity before retrying.", even when the model ladder had its plain "I've used up the free quota … It should free up
+in about 20 minutes." ready. Now the quota sentence shows with **Open API keys**; a refused key, a retired model, busy
+models and being offline each say so, with **Open API keys**, **Open Routing & Quota** or **Try again**; any other
+error is described, not quoted. **Try again** resends a plain request, and is never offered once a step of the
+request started: that reply says part of it may have run and offers **Open Tasks** (core `routing.chat_failure`).
+Checks: `npm test` 1448 passed; typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt.
+
 **Built 2026-12-12, never run on a device: an unanswered approval is no longer reported as a refusal.**
 (MASTERPLAN quick win 7, the small part.) A send, call or phone-task prompt nobody answered in 90 s came back as
 "deny", and the reply said "you didn't approve it". It now comes back "unanswered": nothing runs, the reply says "you

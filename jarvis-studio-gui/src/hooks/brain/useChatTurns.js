@@ -9,7 +9,8 @@ import { WorkflowJournal } from "../../brain/workflow";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
-import { publicChatError } from "../useChatActivity";
+import { isOnline, publicChatError } from "../useChatActivity";
+import { chatFailure } from "../../brain/chatFailure";
 import { fileBase64, shrinkToJpeg } from "./media";
 import {
   BUSY_WARNING,
@@ -172,8 +173,25 @@ export function useChatTurns({
         spoken = out.stopped ? "Stopped." : out.value;
         await chat.finish(spoken);
       } catch (err) {
-        spoken = stop.signal.aborted ? "Stopped." : publicChatError(err);
-        await chat.finish(spoken);
+        if (stop.signal.aborted) {
+          spoken = "Stopped.";
+          await chat.finish(spoken);
+        } else {
+          // In plain words, with the one button that fixes it (brain/chatFailure.ts).
+          // "Try again" resends a plain request only; anything else has no such button.
+          const failure = chatFailure(err, { online: isOnline(), acted: chat.acted?.() ?? true });
+          const resend = !spec && !photo && !file && !routine;
+          const fix =
+            failure.fix === "retry"
+              ? resend
+                ? { fix: "retry", retry: { text: t, ...(display ? { display } : {}) } }
+                : undefined
+              : failure.fix
+                ? { fix: failure.fix }
+                : undefined;
+          spoken = failure.text;
+          await chat.finish(spoken, fix);
+        }
       }
       if (turnAbortRef.current === stop) turnAbortRef.current = null;
       const answeredAt = Date.now();

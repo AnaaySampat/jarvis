@@ -274,6 +274,44 @@ describe("a request typed while JARVIS is busy", () => {
   });
 });
 
+describe("a request that ends on an error", () => {
+  const QUOTA =
+    "I've used up the free quota on every model I can reach, sir. It should free up in about 20 minutes.";
+  const exhausted = (status) =>
+    Object.assign(new Error(QUOTA), {
+      name: "ExhaustedError",
+      lastError: Object.assign(new Error(`groq ${status}`), { name: "ProviderError" }),
+    });
+
+  /** Sends `text` with the brain failing on `error`; the reply's finish call. */
+  async function failWith(error, acted) {
+    const finish = vi.fn(async () => {});
+    props.beginChat.mockResolvedValueOnce({ request: {}, finish, acted: () => acted });
+    props.brainRef.current.ask.mockRejectedValueOnce(error);
+    const { turn } = await type("what's the weather");
+    await act(async () => {
+      await vi.waitFor(() => expect(finish).toHaveBeenCalled());
+    });
+    voice.release?.(); // the reply is read out like any other
+    await act(async () => turn);
+    return finish.mock.calls[0];
+  }
+
+  it("says why in plain words, with the one fix under it", async () => {
+    expect(await failWith(exhausted(429), false)).toEqual([QUOTA, { fix: "keys" }]);
+    expect(await failWith(new TypeError("x is undefined"), false)).toEqual([
+      "Something went wrong before I could answer.",
+      { fix: "retry", retry: { text: "what's the weather" } },
+    ]);
+  });
+
+  it("never offers to try again once a step of the request started", async () => {
+    const [text, fix] = await failWith(new TypeError("x is undefined"), true);
+    expect(text).toMatch(/check Tasks before trying again/);
+    expect(fix).toEqual({ fix: "tasks" });
+  });
+});
+
 describe('a reply while "Hey Jarvis"\'s command is recorded', () => {
   it("is read once the recording ends, so the recording doesn't hear it", async () => {
     props.wakeCaptureRef.current = true;
