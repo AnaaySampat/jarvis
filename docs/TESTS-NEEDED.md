@@ -80,8 +80,8 @@ Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotli
 ## People saved only in WhatsApp (added 2026-12-12)
 
 Build: a release APK with this change, accessibility service and notification access on. Covered by
-`WhatsAppDirectoryTest.kt`, `DirectMatchTest.kt` and `dispatch.test.ts`. Uncompiled here: `DirectActions.kt`,
-`JarvisAccessibilityService.kt`, `JarvisNotificationListener.kt`, `WhatsAppDirectory.learn`.
+`WhatsAppDirectoryTest.kt`, `DirectMatchTest.kt` and `dispatch.test.ts`. The Kotlin compiled in the Build APK
+workflow (run on `8abddc5`); its tests haven't run.
 
 - [ ] **Learned from a notification.** Save someone in WhatsApp only ("Sync contact to phone" off), have them message
   you, then say "message <name> hi": the card shows their name and number, and the message arrives.

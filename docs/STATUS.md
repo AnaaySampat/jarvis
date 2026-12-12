@@ -23,8 +23,8 @@ Keenable backup itself has not run on a device.
 **Built 2026-12-12, never run on a device: a phone task's plan on its card.** (MASTERPLAN quick win 14.) The plan the
 operator's model sends with its first command (2–5 steps) was only one "Plan received" row in the chat and a line cut at
 120 characters in the Tasks feed. The Tasks sheet's card now lists it under Plan, and a replan replaces it. No step is
-ticked off: the operator counts commands, not plan steps. Checks: JS tests; `OperatorCoreTest` gained a `planItems`
-case (not run here).
+ticked off: the operator counts commands, not plan steps. Checks: JS tests; the Kotlin compiled in the Build APK
+workflow (run on `8abddc5`); `OperatorCoreTest` gained a `planItems` case (not run here).
 
 **Built 2026-12-12, never run on a device: "Remember this phrasing?" after the first answer.** (MASTERPLAN quick
 win 13.) A phrasing the direct matcher didn't know waited for the model to answer it the same way twice before it ran
@@ -32,7 +32,8 @@ directly. Now the first such reply carries a chip, "Next time, “shush my phone
 away", and Remember this makes it run directly from the next request. Not tapping it changes nothing: two answers
 still confirm it. Unit and render tests only.
 
-**Built 2026-12-12, never run on a device or compiled for Android here: acting on notifications by voice.**
+**Built 2026-12-12, never run on a device: acting on notifications by voice.** Its Kotlin compiled in the Build APK
+workflow (run on `8abddc5`).
 (MASTERPLAN quick win 12.) "Mark the class group as read", "archive that email", "mute the family group": a new tool,
 `act_on_notification`, presses that notification's own Mark as read, Archive or Mute button, picked by Android's typed
 semantic action, or by its exact English title when the app gave the button no type. The newest matching notification, or
