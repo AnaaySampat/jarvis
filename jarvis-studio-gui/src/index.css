@@ -445,6 +445,14 @@ html.app-mobile #root {
 .chat-fix:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+.chat-learn {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.chat-learn .chat-fix {
+  margin-top: 6px;
+}
 .action-card--fail {
   background: rgba(255, 84, 104, 0.07);
   border-color: rgba(255, 84, 104, 0.28);

@@ -94,6 +94,10 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           if (!storeRef.current.save(replyId, message.toolActivity || [], finished)) warn();
           setMessages((prev) => updateChatToolActivity(prev, replyId, event));
         },
+        // A phrasing to remember (ResponseRenderer LearnChip), at most one per reply.
+        onPhrasing: (p) => {
+          if (!cards.some((c) => c.type === "learn")) cards.push({ type: "learn", ...p });
+        },
         onDispatched: (spec, result) => {
           const made = result?.ok && result.data?.artifact;
           // One card per artifact, however many changes the editor made to it.

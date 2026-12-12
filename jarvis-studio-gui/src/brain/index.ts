@@ -93,6 +93,15 @@ export interface ChatRequestContext {
   /** This request runs the user's saved routine of this name: its text is the routine's
    *  steps, not the user's words (standing reminders, the memory digest). */
   routine?: string;
+  /** A phrasing this request's answer taught, not yet run directly (learnedPhrasings.ts):
+   *  the chat offers to remember it. `does` is its command in words. */
+  onPhrasing?: (p: {
+    phrase: string;
+    name: string;
+    args: Record<string, unknown>;
+    said: string;
+    does: string;
+  }) => void;
   /** STOP for this request alone: aborts its model calls, and the turn runs nothing new
    *  once it fires. Per request, so a later turn clearing the shared phone-STOP flag can
    *  never revive a stopped one. */

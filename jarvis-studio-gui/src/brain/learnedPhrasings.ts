@@ -3,7 +3,8 @@
  * request the direct matcher didn't know goes to the model; when the model answers it with
  * one direct command (a switch, a timer, an alarm, a volume level, opening an app…) that
  * ran, its words are noted with that command. Once the model has answered the same words
- * the same way twice, they run directly, in a chain too. It only ever repeats what the
+ * the same way twice, or the user tapped Remember on the chip the first answer carried
+ * (`confirmPhrasing`), they run directly, in a chain too. It only ever repeats what the
  * model already chose.
  *
  * What may be learned, a request's phrasing and matching it are Rust
@@ -122,6 +123,23 @@ export function learnFrom(
   const entry: StoredPhrasing = { ...learned, said: text.trim(), seen, at: now };
   save([...list.filter((p) => p !== earlier), entry], s);
   return entry;
+}
+
+/**
+ * Run a phrasing directly from now on, without the model answering it the same way again:
+ * the user tapped Remember on its first answer (MASTERPLAN quick win 13). Only while it is
+ * still kept with that command: false once forgotten, or answered another way since.
+ */
+export function confirmPhrasing(learned: Phrasing, s: Store = store()): boolean {
+  const list = listPhrasings(s);
+  const entry = list.find((p) => p.phrase === learned.phrase && sameCommand(p, learned));
+  if (!entry) return false;
+  if (entry.seen < CONFIRMATIONS)
+    save(
+      list.map((p) => (p === entry ? { ...p, seen: CONFIRMATIONS } : p)),
+      s,
+    );
+  return true;
 }
 
 /** Forget one phrasing (Memory ▸ Learned phrasings): the model answers it again. */

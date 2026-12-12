@@ -7,7 +7,7 @@ import { parseSkillFile, saveSkills } from "./skillStore";
 import { WorkflowJournal } from "./workflow";
 import { agentResult } from "./results";
 import { toolActivity } from "./toolActivity";
-import { forgetAllPhrasings } from "./learnedPhrasings";
+import { confirmPhrasing, forgetAllPhrasings } from "./learnedPhrasings";
 import type { DispatchDeps } from "./tools/dispatch";
 
 const runTurn = vi.fn(
@@ -451,6 +451,43 @@ describe("chained direct commands", () => {
     // Someone else's request never uses one.
     await brain.askFromPc("kill the torch");
     expect(runTurn).toHaveBeenCalledTimes(3);
+    forgetAllPhrasings();
+  });
+
+  it("offers to remember a phrasing on its first answer, and runs it directly once told", async () => {
+    forgetAllPhrasings();
+    runTurn.mockClear();
+    const { steps, platform } = phone();
+    const brain = createBrain({ getConfig: () => cfg, memory: new PersistentStore(), platform });
+    runTurn.mockResolvedValueOnce({
+      status: "succeeded",
+      reply: "Do Not Disturb on.",
+      toolResults: [
+        {
+          ok: true,
+          summary: "Do Not Disturb on.",
+          call: { name: "device_control", args: { action: "dnd_on" } },
+        },
+      ],
+      calledTools: ["device_control"],
+    });
+    const offers: Array<{ phrase: string; said: string; does: string }> = [];
+    const request = {
+      userId: "u",
+      replyId: "r",
+      onPhrasing: (p: (typeof offers)[0]) => offers.push(p),
+    };
+    await brain.ask("shush my phone", undefined, undefined, undefined, request);
+    expect(offers).toMatchObject([{ said: "shush my phone", name: "device_control" }]);
+    expect(offers[0].does).toMatch(/do not disturb/i);
+    expect(confirmPhrasing(offers[0] as never)).toBe(true);
+    // No model this time, and nothing more to offer.
+    expect(await brain.ask("shush my phone", undefined, undefined, undefined, request)).toBe(
+      "Do Not Disturb on.",
+    );
+    expect(runTurn).toHaveBeenCalledTimes(1);
+    expect(offers).toHaveLength(1);
+    expect(steps).toEqual(["dnd_on"]);
     forgetAllPhrasings();
   });
 

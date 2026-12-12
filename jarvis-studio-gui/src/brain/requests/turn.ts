@@ -5,8 +5,8 @@
 
 import { configReady } from "../config";
 import { runTurn } from "../loop";
-import { busySafe, directChain, directCommand, isUndo } from "../directCommands";
-import { confirmedPhrasings, learnFrom } from "../learnedPhrasings";
+import { busySafe, directChain, directCommand, directStep, isUndo } from "../directCommands";
+import { CONFIRMATIONS, confirmedPhrasings, learnFrom } from "../learnedPhrasings";
 import { conversationObjective, traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import type { ToolCall } from "../types";
@@ -98,7 +98,22 @@ export async function turn(
   // The request itself, not a "Done" that resumed an earlier one: a phrasing to learn?
   if (instant && conversationObjective(messages) === text) {
     const before = messages.filter((m) => m.role === "assistant" && m.content).at(-1);
-    learnFrom(text, toolResults, before?.content ?? "");
+    const noted = learnFrom(text, toolResults, before?.content ?? "");
+    // The first time: offer to remember it rather than wait for a second answer.
+    if (noted && noted.seen < CONFIRMATIONS && status !== "failed") {
+      const { phrase, name, args, said } = noted;
+      try {
+        request?.onPhrasing?.({
+          phrase,
+          name,
+          args,
+          said,
+          does: directStep({ id: "learned", name, args }),
+        });
+      } catch {
+        /* The chat's chip must never fail the turn. */
+      }
+    }
   }
 
   // ponytail: the photo itself isn't kept (localStorage would fill in a few photos), so a

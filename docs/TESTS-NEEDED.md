@@ -66,6 +66,10 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   WhatsApp notification: note whether WhatsApp offers Mute there (if not, the reply says there's no Mute button). With
   two WhatsApp chats showing, "mark all my WhatsApp messages as read": both go. With the phone in another language,
   repeat the WhatsApp case and note whether it still works. Notification access off: JARVIS asks for it.
+- [ ] **Remember this phrasing.** Type a phrasing JARVIS doesn't know, e.g. "shush my phone": Do Not Disturb comes on
+  and the reply shows "Next time, “shush my phone” can turn Do Not Disturb on straight away" with Remember this. Tap
+  it: "Remembered", and Memory ▸ Learned phrasings lists it as learned. Turn DND off and say it again: it switches at
+  once (no model in the Tasks sheet's timings). A request answered by a chat reply, or by two tools, shows no chip.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useMemo } from "react";
+import { lazy, Suspense, useContext, useMemo, useState } from "react";
 import StateMessage from "./StateMessage";
 import { parseJSON } from "./jsonRepair";
 import { splitCodeFences, splitMarkdownTables } from "../brain/formatting";
@@ -9,6 +9,7 @@ const BLOCK_MD = /^\s{0,3}#{1,6}\s+\S|^\s*(?:[-*+]|\d+[.)])\s+\S|^\s*>/m;
 import CodeBlock from "./CodeBlock";
 import { ArtifactCard } from "./Artifacts";
 import { ChatFixContext, FIX_LABELS } from "./chatFix";
+import { confirmPhrasing } from "../brain/learnedPhrasings";
 // recharts (with its d3/lodash deps) is ~390 kB and only ever renders when a
 // reply actually contains a [CHART] block, which most never do. Loading it on
 // demand keeps it out of the startup parse on a phone.
@@ -160,6 +161,32 @@ function FixButton({ card }) {
     </button>
   );
 }
+
+/** The first time the model answered a phrasing with one direct command: run it straight
+ *  away next time, without waiting for a second answer (learnedPhrasings.ts). */
+function LearnChip({ card }) {
+  const [state, setState] = useState("offer");
+  if (state === "done")
+    return <p className="chat-learn">Remembered. It&apos;s under Memory ▸ Learned phrasings.</p>;
+  if (state === "gone")
+    return <p className="chat-learn">That phrasing isn&apos;t kept any more.</p>;
+  return (
+    <div className="chat-learn">
+      <span>
+        Next time, “{card.said}” can {card.does} straight away.
+      </span>
+      <button
+        type="button"
+        className="chat-fix"
+        onClick={() => setState(confirmPhrasing(card) ? "done" : "gone")}
+      >
+        Remember this
+      </button>
+    </div>
+  );
+}
+
+const CHIPS = new Set(["artifact", "fix", "learn"]);
 
 function ActionCard({ results, runAction }) {
   const icon = (t) =>
@@ -370,16 +397,18 @@ export default function ResponseRenderer({ text, actions, runAction }) {
         .map((a) => (
           <ArtifactCard key={a.id} id={a.id} title={a.title} kind={a.kind} />
         ))}
-      {actions?.some((a) => a.type !== "artifact" && a.type !== "fix") && (
-        <ActionCard
-          results={actions.filter((a) => a.type !== "artifact" && a.type !== "fix")}
-          runAction={runAction}
-        />
+      {actions?.some((a) => !CHIPS.has(a.type)) && (
+        <ActionCard results={actions.filter((a) => !CHIPS.has(a.type))} runAction={runAction} />
       )}
       {actions
         ?.filter((a) => a.type === "fix")
         .map((a, i) => (
           <FixButton key={`fix-${i}`} card={a} />
+        ))}
+      {actions
+        ?.filter((a) => a.type === "learn")
+        .map((a) => (
+          <LearnChip key={`learn-${a.phrase}`} card={a} />
         ))}
     </div>
   );

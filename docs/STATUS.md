@@ -20,6 +20,12 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: "Remember this phrasing?" after the first answer.** (MASTERPLAN quick
+win 13.) A phrasing the direct matcher didn't know waited for the model to answer it the same way twice before it ran
+directly. Now the first such reply carries a chip, "Next time, “shush my phone” can turn Do Not Disturb on straight
+away", and Remember this makes it run directly from the next request. Not tapping it changes nothing: two answers
+still confirm it. Unit and render tests only.
+
 **Built 2026-12-12, never run on a device or compiled for Android here: acting on notifications by voice.**
 (MASTERPLAN quick win 12.) "Mark the class group as read", "archive that email", "mute the family group": a new tool,
 `act_on_notification`, presses that notification's own Mark as read, Archive or Mute button, picked by Android's typed

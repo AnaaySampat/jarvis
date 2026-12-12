@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONFIRMATIONS,
+  confirmPhrasing,
   confirmedPhrasings,
   forgetPhrasing,
   learnFrom,
@@ -37,6 +38,35 @@ describe("learned phrasings", () => {
     });
     // Not yet another phrasing.
     expect(directCommand("kill the dnd", { learned })).toBeUndefined();
+  });
+
+  it("runs a phrasing directly after one answer when the user says to remember it", () => {
+    const s = fakeStore();
+    const off = ran("device_control", { action: "flashlight_off" });
+    const noted = learnFrom("kill the torch", [off], "", 1, s)!;
+    expect(confirmPhrasing(noted, s)).toBe(true);
+    expect(directCommand("kill the torch", { learned: confirmedPhrasings(s) })).toMatchObject({
+      args: { action: "flashlight_off" },
+    });
+    // Once more counts nothing extra.
+    expect(confirmPhrasing(noted, s)).toBe(true);
+    expect(listPhrasings(s)).toMatchObject([{ seen: CONFIRMATIONS }]);
+  });
+
+  it("won't remember a phrasing forgotten, or answered another way, since its chip", () => {
+    const s = fakeStore();
+    const noted = learnFrom(
+      "lumos",
+      [ran("device_control", { action: "flashlight_on" })],
+      "",
+      1,
+      s,
+    )!;
+    learnFrom("lumos", [ran("device_control", { action: "dnd_on" })], "", 2, s);
+    expect(confirmPhrasing(noted, s)).toBe(false);
+    expect(confirmedPhrasings(s)).toEqual([]);
+    forgetPhrasing("lumos", s);
+    expect(confirmPhrasing({ ...noted, args: { action: "dnd_on" } }, s)).toBe(false);
   });
 
   it("starts over when the model answers the same words another way", () => {

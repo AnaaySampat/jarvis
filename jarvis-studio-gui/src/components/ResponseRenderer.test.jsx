@@ -126,3 +126,30 @@ it("draws a failed reply's one fix as a button that hands the fix to the app", a
   expect(view.root.findAll((n) => n.props.className === "chat-fix")).toEqual([]);
   await act(async () => view.unmount());
 });
+
+it("offers to remember a phrasing the first time, and remembers it on a tap", async () => {
+  const { learnFrom, confirmedPhrasings, forgetAllPhrasings } =
+    await import("../brain/learnedPhrasings");
+  forgetAllPhrasings();
+  const noted = learnFrom("kill the torch", [
+    {
+      ok: true,
+      summary: "Done.",
+      call: { name: "device_control", args: { action: "flashlight_off" } },
+    },
+  ]);
+  const card = { type: "learn", ...noted, does: "turn the flashlight off" };
+  let view;
+  await act(async () => {
+    view = create(<ResponseRenderer text="Flashlight off." actions={[card]} />);
+  });
+  expect(words(view.root.findByProps({ className: "chat-learn" }))).toContain(
+    "“kill the torch” can turn the flashlight off straight away",
+  );
+  expect(view.root.findAll((n) => n.props.className === "action-cards")).toEqual([]);
+  await act(async () => view.root.findByProps({ className: "chat-fix" }).props.onClick());
+  expect(confirmedPhrasings()).toMatchObject([{ phrase: noted.phrase }]);
+  expect(words(view.root.findByProps({ className: "chat-learn" }))).toContain("Remembered");
+  await act(async () => view.unmount());
+  forgetAllPhrasings();
+});

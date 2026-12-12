@@ -524,7 +524,10 @@ conversation ("it", "that", "again"), an answer to JARVIS's question, a second p
 condition, negation or later time, a value the command dropped ("torch on for 5 minutes"),
 a value it can't read back exactly as the model called it, and calls. Once the model has
 answered the same phrasing the same way twice it runs directly (and as a chain step), a
-value kind reading its value from the new words. A different answer starts it over.
+value kind reading its value from the new words. A different answer starts it over. The
+first answer also offers it: the turn calls the chat's `onPhrasing`, the reply carries a
+"Remember this" chip (`ResponseRenderer` `LearnChip`), and a tap confirms it at once
+(`confirmPhrasing`, only while it is still kept with that command).
 Memory ▸ Learned phrasings lists them and forgets one. At most 200, on the phone only.
 A request made only of such commands (`directChain`, `language.direct_chain`: two to six
 joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
