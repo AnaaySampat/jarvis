@@ -48,6 +48,10 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   "brightness 20", "undo": auto-brightness is on again. "Mute", "undo": the music is audible at its old level (if it
   stays muted, note it: `set_volume` doesn't lift a mute here). "Undo" with nothing changed in the last 15 minutes:
   answered by the model, nothing switched.
+- [ ] **Quick Settings tile.** Edit Quick Settings: "Talk to Jarvis" (a microphone) is in the list; add it. From
+  another app, tap it: the shade closes and JARVIS comes up as the sheet, listening; ask the time. With JARVIS not
+  set as the assistant app it still works. On the lock screen, tapping it asks for the unlock first and listens only
+  after. With JARVIS swiped from Recents, the tap starts it and it still listens (a cold start).
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

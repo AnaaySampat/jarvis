@@ -20,6 +20,12 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device or compiled for Android here: a "Talk to Jarvis" Quick Settings tile.**
+(MASTERPLAN quick win 10.) Add it from the Quick Settings editor; a tap brings JARVIS up as the sheet over the current
+app, already listening, the way the assistant gesture does, without JARVIS being the assistant app. On a locked phone
+Android asks for the unlock first (`TalkTile.kt`, `AssistInbox.pressFromTile`). Checks: `AssistInboxTest` gained two
+cases (not run here). Open: the tile doesn't show whether JARVIS is listening or busy.
+
 **Built 2026-12-12, never run on a device or compiled for Android here: "undo" puts the last change back.**
 (MASTERPLAN quick win 9.) After "turn on Do Not Disturb", "volume 40", "silent mode", "brightness 80" or
 "auto-rotate off" (direct or through a model), "undo", "undo that", "put it back" or "change it back" within 15

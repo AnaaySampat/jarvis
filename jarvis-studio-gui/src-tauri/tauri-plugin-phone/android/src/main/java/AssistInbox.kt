@@ -64,6 +64,22 @@ object AssistInbox {
     }
 
     /**
+     * The "Talk to Jarvis" tile (TalkTile): a press, and MainActivity comes up as the sheet
+     * ([takeWake]). Process-local, like [surfaceForWake]: only the tile calls it.
+     */
+    fun pressFromTile(now: Long = SystemClock.elapsedRealtime()) {
+        press(now)
+        markWake(now)
+    }
+
+    /** A press whose JARVIS never came up: drop it, and the sheet with it. */
+    @Synchronized
+    fun clearPress() {
+        pressedAt = 0L
+        wakeAt = 0L
+    }
+
+    /**
      * "Hey Jarvis" heard while JARVIS is off screen: bring it up as the sheet. JS's own
      * wake handling then takes the command and answers; the WebView, paused about a
      * minute after JARVIS left the screen, resumes with it. Not on a locked or dark
@@ -90,7 +106,7 @@ object AssistInbox {
         wakeAt = now
     }
 
-    /** True once, when MainActivity is coming up because of [surfaceForWake]. */
+    /** True once, when MainActivity is coming up because of [surfaceForWake] or the tile. */
     @Synchronized
     fun takeWake(now: Long = SystemClock.elapsedRealtime()): Boolean {
         val at = wakeAt

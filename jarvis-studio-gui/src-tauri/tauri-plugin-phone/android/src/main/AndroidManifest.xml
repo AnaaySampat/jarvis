@@ -140,6 +140,22 @@
             </intent-filter>
         </receiver>
 
+        <!-- "Talk to Jarvis" in Quick Settings: JARVIS up as the sheet, listening (TalkTile.kt).
+             Only the system can bind it. -->
+        <service
+            android:name="com.jarvis.phone.TalkTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_talk"
+            android:label="Talk to Jarvis"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
+
         <!-- A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt). -->
         <receiver
             android:name="com.jarvis.phone.ReminderAlarmReceiver"
