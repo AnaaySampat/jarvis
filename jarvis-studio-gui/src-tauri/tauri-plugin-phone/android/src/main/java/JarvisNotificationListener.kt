@@ -168,7 +168,7 @@ class JarvisNotificationListener : NotificationListenerService() {
      * (updates or clears the notification) within a few seconds; false when the press
      * failed or went unanswered; null when the notification has no such button.
      */
-    fun press(key: String, act: NoticeAct): Boolean? {
+    internal fun press(key: String, act: NoticeAct): Boolean? {
         val sbn = activeNotifications?.firstOrNull { it.key == key } ?: return false
         val actions = sbn.notification.actions ?: return null
         val index = noticeButton(actions.map { a ->
