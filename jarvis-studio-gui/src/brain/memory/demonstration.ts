@@ -115,7 +115,15 @@ export function saveDemonstration(
   if (existing && existing.status === "draft") {
     return { ok: false, summary: "A playbook already uses that name; pick another.", problems: [] };
   }
-  return { ...registerWorkflowCandidate(compiled.candidate), problems: [] };
+  return {
+    ...registerWorkflowCandidate({ ...compiled.candidate, appLabel: recording.appLabel }),
+    problems: [],
+  };
+}
+
+/** A saved playbook's steps in the review screen's words (core memory.describe_workflow). */
+export function describeWorkflow(playbook: Playbook): string[] {
+  return coreCall("memory.describe_workflow", playbook, playbook.appLabel ?? "");
 }
 
 const POLL_MS = 400;
@@ -228,7 +236,7 @@ export async function replayWorkflow(
     return {
       ok: true,
       summary: recorded.promoted
-        ? `Done — every step checked. “${workflow.name}” is now verified and can run on its own.`
+        ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`
         : opts.mode === "trial"
           ? `Done — every step checked. ${recorded.summary}`
           : `Done — every step of “${workflow.name}” checked.`,

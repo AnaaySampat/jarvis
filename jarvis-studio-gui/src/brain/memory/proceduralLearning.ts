@@ -247,6 +247,8 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
     updatedAt: timestamp,
     steps: "",
   };
+  const appLabel = cleanLabel(candidate?.appLabel) || existing?.appLabel;
+  if (appLabel) workflow.appLabel = appLabel;
   const validation = validateWorkflow(workflow);
   if (!validation.ok) {
     return {
@@ -259,6 +261,77 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
     ok: true,
     summary: `Registered “${workflow.name}” as candidate revision ${workflow.revision}.`,
     workflow: clone(workflow),
+    promoted: false,
+  };
+}
+
+/** An app label for a card: display only (React escapes it), so just bounded. */
+const cleanLabel = (value: unknown): string =>
+  typeof value === "string" ? value.trim().slice(0, 60) : "";
+
+/**
+ * Rename a playbook or change the phrases that bring it up. The procedure is untouched,
+ * so its revision and verified runs stand. Checked like a new one: same schema, no
+ * consequential words, and no other playbook may already have the name.
+ */
+export function updatePlaybookDetails(
+  workflowId: string,
+  name: string,
+  triggers: string[],
+): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow) return { ok: false, summary: "I don't have that playbook any more." };
+  const cleanName = name.trim();
+  if (!cleanName) return { ok: false, summary: "A playbook needs a name." };
+  const taken = playbooks.some(
+    (item) => item.workflowId !== workflowId && item.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+  if (taken) return { ok: false, summary: `Another playbook is already called “${cleanName}”.` };
+  const cleanTriggers = [...new Set(triggers.map((t) => t.trim()).filter(Boolean))];
+  const edited: Playbook = { ...workflow, name: cleanName, triggers: cleanTriggers };
+  // A prose draft has no typed schema to check; a recorded one must still pass it.
+  if (workflow.status !== "draft" && !validateWorkflow(edited).ok) {
+    return {
+      ok: false,
+      summary:
+        "That name or phrase can't be used: keep it short, and leave out words like send, " +
+        "delete, pay or sign in.",
+    };
+  }
+  edited.updatedAt = Date.now();
+  save(playbooks.map((item) => (item.workflowId === workflowId ? edited : item)));
+  return { ok: true, summary: `Saved “${cleanName}”.`, workflow: clone(edited), promoted: false };
+}
+
+/**
+ * Give a disabled recorded playbook another chance without recording it again: it goes
+ * back to Learning as a new revision, so its earlier verified runs no longer count and it
+ * needs three fresh ones before it may run on its own. For when the run failed because
+ * of the moment (the app opened on another tab, a slow screen), not because the app changed.
+ */
+export function retestWorkflow(workflowId: string): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status !== "disabled" || !workflow.app || !workflow.procedure.length) {
+    return { ok: false, summary: "Only a disabled recorded playbook can be tested again." };
+  }
+  const retry: Playbook = {
+    ...workflow,
+    revision: workflow.revision + 1,
+    status: "candidate",
+    enabled: false,
+    updatedAt: Date.now(),
+  };
+  delete retry.disabledReason;
+  if (!validateWorkflow(retry).ok) {
+    return { ok: false, summary: `“${workflow.name}” has to be recorded again.` };
+  }
+  save(playbooks.map((item) => (item.workflowId === workflowId ? retry : item)));
+  return {
+    ok: true,
+    summary: `“${workflow.name}” is back to learning: test-run it ${REQUIRED_VERIFIED_SUCCESSES} times.`,
+    workflow: clone(retry),
     promoted: false,
   };
 }
@@ -488,7 +561,13 @@ export const hasPromotedWorkflows = (): boolean => runnableWorkflows().length > 
  */
 export function playbooksPromptHint(): string {
   const promoted = runnableWorkflows();
-  if (!promoted.length) return "";
+  // Recorded by demonstration but not runnable: named (no id, nothing else) so "run my
+  // X playbook" gets the reason instead of "what would you like to do with it?" — with
+  // nothing here the model had no run tool and no idea X existed (live, 2026-12-11).
+  // Prose drafts (no app) are never runnable and stay out of the prompt entirely.
+  const runnable = new Set(promoted.map((item) => item.workflowId));
+  const waiting = load().filter((item) => item.app && !runnable.has(item.workflowId));
+  if (!promoted.length && !waiting.length) return "";
   const lines = promoted.map((item) => {
     const parameters =
       item.parameters
@@ -502,11 +581,36 @@ export function playbooksPromptHint(): string {
       `verified_runs=${qualifyingSuccesses(item).length}`
     );
   });
-  return (
-    "\nPromoted workflows the user taught by demonstration. Run one only with run_workflow " +
-    "and its workflow_id when the request is that task; never reconstruct its steps or copy " +
-    "this metadata into phone_task. The native executor resolves fresh selectors and " +
-    "verifies every postcondition:\n" +
-    lines.join("\n")
-  );
+  const notReady = waiting.map((item) => {
+    const left = REQUIRED_VERIFIED_SUCCESSES - qualifyingSuccesses(item).length;
+    const why =
+      item.status === "candidate"
+        ? `needs ${left} more verified test run${left === 1 ? "" : "s"} (Memory ▸ Playbooks ▸ Test run)`
+        : item.status === "disabled"
+          ? "disabled after a failed or changed run; record it again in Memory ▸ Playbooks"
+          : "not runnable on this app version or not verified; test-run it in Memory ▸ Playbooks";
+    return `- name=${JSON.stringify(item.name)}; ${why}`;
+  });
+  const sections = [
+    "PLAYBOOKS\nPlaybooks (also called workflows) are tasks the user taught JARVIS by showing " +
+      "it, in Memory ▸ Playbooks. A request to run, do or start one by name (“run my gym " +
+      "playbook”), or a request that is that task, means run it now, or say why it can't run " +
+      "yet: do not ask what to do with it. manage_playbook never runs anything.",
+  ];
+  if (lines.length) {
+    sections.push(
+      "Ready to run. Run one only with run_workflow and its workflow_id; never reconstruct " +
+        "its steps or copy this metadata into phone_task. The native executor resolves fresh " +
+        "selectors and verifies every postcondition:\n" +
+        lines.join("\n"),
+    );
+  }
+  if (notReady.length) {
+    sections.push(
+      "Recorded but NOT runnable yet. If asked to run one of these, don't run it any other " +
+        "way (not phone_task): tell the user it can't run on its own yet and why:\n" +
+        notReady.join("\n"),
+    );
+  }
+  return "\n" + sections.join("\n");
 }

@@ -148,6 +148,14 @@ Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use C
 - [ ] **Drift.** Change Clock's screen (e.g. different tab open) so a recorded control is missing: the run fails
   honestly and the workflow shows Disabled.
 - [ ] **Model.** After promotion, say the trigger phrase: the chat row reads "Run a learned task", never phone_task.
+- [ ] **"Run my … playbook" (fixed 2026-12-11).** Before it is verified (1/3), say "run my <name> playbook": JARVIS
+  says it needs 2 more test runs in Memory ▸ Playbooks — not "what would you like to do with it?", and no
+  phone_task. After promotion, the same words run it ("Run a learned task" row).
+- [ ] **Easier cards (added 2026-12-11).** Save a recording: its card opens with the steps listed ("Open Clock",
+  "Type into “Label”: your alarm label") and the first test run ready, and says "in Clock", not the package name.
+  The card says how many runs are left and, once verified, "Say “run <name>”". Rename it and change its phrases:
+  a Verified one stays Verified; "send it" as a name is refused. Force a failed run (Clock on another tab): the
+  Disabled card offers Test again, which puts it back to 0/3 without recording again.
 
 ## One definition per tool (added 2026-12-04)
 

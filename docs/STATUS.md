@@ -489,6 +489,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Nightly memory digest: first real run (10-19) saved a guess and a later one re-learned a forgotten fact. Both fixed;
   no overnight run or switch-off test since.
 - Memory view (facts, timeline, saved chats). Learned-playbook promotion not verified live.
+- Playbook cards (12-11): steps read back, app name, what's left before it runs, rename / trigger phrases, Test
+  again for a disabled one, first test run opened after saving. Unit-tested only.
 - Teach by showing (12-09/10): record a task in Memory ▸ Playbooks, review, test-run 3×, then `run_workflow`.
   Emulator-verified (12-10, Clock: record Timer → Stopwatch, review survives a tab switch, re-recording a disabled one,
   three test runs with every step checked → Verified). Not run on a phone; `run_workflow` from the model untested. Known limits: controls with only visible text (no id or

@@ -249,7 +249,7 @@ export const BRAIN_TOOLS: ToolDef[] = [
   {
     name: "manage_playbook",
     description:
-      "Save a named prose reference draft, or list/remove playbooks. Prose drafts are disabled and never executable.",
+      "Save a named prose reference draft, or list/remove playbooks. Never runs a playbook: to run one the user taught by showing, use run_workflow (see PLAYBOOKS). Prose drafts are disabled and never executable.",
     params: {
       action: str("What to do.", ["add", "list", "remove"]),
       name: str("The playbook's name."),

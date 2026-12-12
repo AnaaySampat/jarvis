@@ -143,6 +143,57 @@ fn label(anchor: &Anchor) -> String {
         .replace('_', " ")
 }
 
+/// One step as the user reads it, on the review screen and on a saved playbook's card.
+fn step_line(kind: &str, shown: &str, direction: &str) -> String {
+    match kind {
+        "tap" => format!("Tap “{shown}”"),
+        "long_press" => format!("Long-press “{shown}”"),
+        "set_text" => format!("Type into “{shown}”"),
+        "scroll" => format!("Scroll {direction} in “{shown}”"),
+        other => format!("{other} “{shown}”"),
+    }
+}
+
+/// A parameter's name as words: `alarm_label` → "alarm label".
+fn words(name: &str) -> String {
+    name.replace('_', " ")
+}
+
+/// A saved workflow's steps in the review screen's words, for its card in Memory ▸
+/// Playbooks (the store keeps no prose for a recorded workflow). `app` is the app's
+/// label; empty falls back to its package name. A typed step names what it asks for.
+pub fn describe_workflow(workflow: &Value, app: &str) -> Vec<String> {
+    let Some(Value::Array(procedure)) = workflow.get("procedure") else {
+        return Vec::new();
+    };
+    let text = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or("").to_owned();
+    procedure
+        .iter()
+        .map(|step| {
+            let kind = text(step.get("action"));
+            if kind == "open_app" {
+                let package = text(step.get("packageName"));
+                return format!("Open {}", if app.is_empty() { &package } else { app });
+            }
+            let selector = step.get("selector");
+            let anchor = Anchor {
+                resource_id: text(selector.and_then(|s| s.get("resourceId"))),
+                content_description: text(selector.and_then(|s| s.get("contentDescription"))),
+                count: 1,
+            };
+            let line = step_line(&kind, &label(&anchor), &text(step.get("direction")));
+            match step
+                .get("value")
+                .and_then(|v| v.get("parameter"))
+                .and_then(Value::as_str)
+            {
+                Some(param) => format!("{line}: your {}", words(param)),
+                None => line,
+            }
+        })
+        .collect()
+}
+
 /// A parameter name from the field it fills: `search_src_text` → `search_src_text`,
 /// "Alarm label" → `alarm_label`. Falls back to `text_<n>`. Unique within `taken`.
 fn parameter_name(anchor: &Anchor, n: usize, taken: &HashSet<String>) -> String {
@@ -303,14 +354,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             continue;
         };
         let shown = label(target);
-        let description = match event.kind.as_str() {
-            "tap" => format!("Tap “{shown}”"),
-            "long_press" => format!("Long-press “{shown}”"),
-            "set_text" => format!("Type into “{shown}”"),
-            "scroll" => format!("Scroll {} in “{shown}”", event.direction),
-            other => format!("{other} “{shown}”"),
-        };
-        descriptions.push(description);
+        descriptions.push(step_line(&event.kind, &shown, &event.direction));
         if event.password {
             problems.push(format!(
                 "Step {n} types into a password field. JARVIS never learns passwords."
@@ -598,6 +642,25 @@ mod tests {
     fn unsafe_names_are_caught_by_the_schema() {
         let out = compile_demonstration(&alarm_demo(), "Delete alarms", &[]);
         assert!(out.problems.contains(&"workflow name is unsafe".to_owned()));
+    }
+
+    #[test]
+    fn a_saved_workflow_reads_back_as_its_review_steps() {
+        let c = compile(&alarm_demo());
+        let saved = c.candidate.expect("candidate");
+        let lines = describe_workflow(&saved, "Clock");
+        // Same words as the review screen, plus what a typed step asks for.
+        assert_eq!(lines[0], "Open Clock");
+        assert_eq!(lines.len(), c.steps.len());
+        for (read, reviewed) in lines.iter().zip(&c.steps).skip(1) {
+            assert!(read.starts_with(reviewed.as_str()), "{read} vs {reviewed}");
+        }
+        assert!(lines.iter().any(|l| l.ends_with(": your alarm label")));
+        assert_eq!(
+            describe_workflow(&saved, "")[0],
+            "Open com.google.android.deskclock"
+        );
+        assert!(describe_workflow(&json!({}), "Clock").is_empty());
     }
 
     #[test]
