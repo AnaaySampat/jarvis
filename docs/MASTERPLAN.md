@@ -216,6 +216,10 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 
 ## Quick wins (bugs and small fixes the scouts found)
 
+**Status, 2026-12-12:** all fifteen are built (7 only in its small form: an unanswered approval is no longer a
+refusal; parking one to answer later waits for F4). None has run on a device yet: STATUS.md has what each does and
+what's open, TESTS-NEEDED.md the checks.
+
 1. **Reminders that ring on a later day.** `brain/tools/handlers/schedule.ts:232` says "Nothing will ring for this reminder", yet `RoutineAlarms.kt` already sets exact alarms that survive reboot. S to M. Do first.
 2. **Bind message triggers to the app.** `StandingIntents.kt:124` accepts a message notification from any app and takes the sender from the title, so any app can post one titled "Mum". `WhatsAppInbox.kt:121` already checks the package. S. Security, and every proactive idea depends on it.
 3. **Remember which Priya you meant.** `DirectMatch.pickContact` asks every time two contacts match equally; store the answer and offer it first ("as usual"). S.
