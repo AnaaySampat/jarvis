@@ -659,6 +659,69 @@ class JarvisAccessibilityService : AccessibilityService() {
         return nodeInApp(pkg, viewId, "")?.text?.toString()
     }
 
+    // WhatsApp's search (DirectActions, people saved only in WhatsApp). Ids are tried in
+    // order, since WhatsApp renames them between versions; short ids are [pkg]'s own.
+
+    private fun fullId(pkg: String, viewId: String) = if (viewId.contains(':')) viewId else "$pkg:id/$viewId"
+
+    private fun visibleById(pkg: String, viewIds: List<String>): List<AccessibilityNodeInfo> {
+        val root = rootInActiveWindow ?: return emptyList()
+        if (root.packageName?.toString() != pkg) return emptyList()
+        for (id in viewIds) {
+            val found = root.findAccessibilityNodeInfosByViewId(fullId(pkg, id)).filter { it.isVisibleToUser }
+            if (found.isNotEmpty()) return found
+        }
+        return emptyList()
+    }
+
+    /** Click the first of [viewIds] (or the control described [description]) to appear
+     *  within [timeoutMs]. Blocking — call off the main thread. */
+    fun clickAnyInApp(pkg: String, viewIds: List<String>, description: String, timeoutMs: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var node = visibleById(pkg, viewIds).firstOrNull() ?: nodeInApp(pkg, "", description)
+            while (node != null && !node.isClickable) node = node.parent
+            if (node != null && node.isEnabled) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Thread.sleep(150)
+        }
+        return false
+    }
+
+    /** Put [text] into the first of [viewIds], or else [pkg]'s focused text box. */
+    fun setTextInApp(pkg: String, viewIds: List<String>, text: String, timeoutMs: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val node = visibleById(pkg, viewIds).firstOrNull { it.isEditable }
+                ?: rootInActiveWindow?.takeIf { it.packageName?.toString() == pkg }
+                    ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+            if (node != null) {
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                }
+                return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            }
+            Thread.sleep(150)
+        }
+        return false
+    }
+
+    /** The texts of the visible controls with the first of [viewIds] that has any. */
+    fun textsInApp(pkg: String, viewIds: List<String>): List<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        return visibleById(pkg, viewIds).mapNotNull { it.text?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+    }
+
+    /** Click the one visible control among [viewIds] whose text is exactly [text]. False
+     *  when none is, or more than one (two rows of that name are two people). */
+    fun clickOnlyTextInApp(pkg: String, viewIds: List<String>, text: String): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        val hits = visibleById(pkg, viewIds).filter { it.text?.toString()?.trim() == text }
+        if (hits.size != 1) return false
+        var node: AccessibilityNodeInfo? = hits.single()
+        while (node != null && !node.isClickable) node = node.parent
+        return node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     private fun performGlobalNavigation(
         globalAction: Int,
         label: String,

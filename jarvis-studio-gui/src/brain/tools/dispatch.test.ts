@@ -330,6 +330,20 @@ describe("one-step messages and calls", () => {
     expect(res).toEqual({ ok: true, summary: "Sent to Mom on WhatsApp." });
   });
 
+  it("says a person found only through WhatsApp's search has no number", async () => {
+    const waOnly = { name: "Rahul Gym", number: "", route: "search", app: "whatsapp" };
+    const { deps, direct, authorizePhoneAction } = commDeps({
+      lookup: { ok: true, target: waOnly },
+    });
+    await dispatch({ type: "message", to: "rahul gym", text: "running late" }, deps);
+    expect(authorizePhoneAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: "Rahul Gym (as saved in WhatsApp, no number) on WhatsApp",
+      }),
+    );
+    expect(direct.message).toHaveBeenCalledWith(waOnly, "running late");
+  });
+
   it("sends nothing when the user denies", async () => {
     const { deps, direct } = commDeps({ decision: "deny" });
     const res = await dispatch({ type: "message", to: "mom", text: "hi" }, deps);

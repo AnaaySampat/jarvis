@@ -701,6 +701,19 @@ name and shown on the same approval with "as before for …"; declining it forge
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
 
+People saved only in WhatsApp (no Android contact) are found two more ways:
+- `WhatsAppDirectory.kt` learns name → number from WhatsApp's own notifications (the chat
+  title, and the conversation shortcut id `<number>@s.whatsapp.net`), private chats only,
+  never a number-shaped or "~ name" title (a stranger's own name). `resolve` matches it
+  together with Contacts, so one name with two numbers is still a question. Kept in
+  app-private prefs, at most 500 people.
+- Failing that, for WhatsApp, `resolve` types the name into WhatsApp's own search with the
+  accessibility service and returns the exact name shown, with `route: "search"` and no
+  number; the approval card says so. `message`/`call` then search again, open only the
+  single row with exactly that name, and act only once the chat's title is that name.
+  WhatsApp's view ids are short fallback lists; a screen that doesn't match sends nothing.
+  `route` is a `comm_action` argument for this.
+
 Platform limits (observed 2026-10-18), each answered honestly:
 - WhatsApp refuses the contact "voice/video call" intent, so JARVIS opens the chat and
   presses the call button, counting only a change *into* `MODE_IN_COMMUNICATION`.
@@ -963,6 +976,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AutonomySupervisorService.kt` / `ActiveTaskRegistry.kt` / `NavigationWaitGate.kt` | Task lifecycle; which task may act; an accepted navigation is not a verified one (STOP wins). A dead WebView leaves the task *suspended*, never auto-repeated |
 | `AutonomyBootReceiver.kt` / `AutonomyRecoveryWorker.kt` | Reconcile tasks after reboot or upgrade |
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
+| `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
 | `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed; the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |

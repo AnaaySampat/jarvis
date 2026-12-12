@@ -59,10 +59,14 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   const target = found.target;
   const asBefore = usual ? `, as before for “${to}”` : "";
 
+  // No number: found only through WhatsApp's own search (saved only in WhatsApp), so the
+  // card says so — the name is all native will match, exactly, before it sends.
   const who =
     target.number && target.number !== target.name
       ? `${target.name} (${target.number})`
-      : target.name;
+      : target.route === "search"
+        ? `${target.name} (as saved in WhatsApp, no number)`
+        : target.name;
   const where = calling && app === "phone" ? "" : ` on ${COMM_APP_LABEL[target.app] ?? target.app}`;
   if (!deps.authorizePhoneAction) {
     return {

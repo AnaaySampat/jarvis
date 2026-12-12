@@ -465,6 +465,16 @@ the operator when direct search stays paused (10-24).
 
 **Built / never run**: SMS and phone calls (no SIM), WhatsApp video call, next/previous track.
 
+**Built 2026-12-12, never run on a device (JVM run of `WhatsAppDirectoryTest` and `DirectMatchTest`, vitest; the
+Kotlin was not compiled as a whole, since Google's Maven is unreachable here): people saved only in WhatsApp.**
+"Message Rahul" used to answer "I couldn't find Rahul in your contacts" for anyone WhatsApp knows but Android's
+Contacts doesn't. JARVIS now learns name and number from WhatsApp notifications (`WhatsAppDirectory.kt`) and matches
+them with Contacts, and for anyone never heard from it looks in WhatsApp's own search (accessibility service), then
+messages or calls by opening that exact chat. Unknowns: that WhatsApp's notification shortcut id is the chat's
+`number@s.whatsapp.net` on current versions, and its search screen's view ids (`menuitem_search`/`my_search_bar`,
+`search_input`, `conversations_row_contact_name`, `conversation_contact_name`). If search shows a person's name on
+more than one row (a chat and a message hit), JARVIS refuses as ambiguous rather than guess.
+
 **Built 2026-12-03, unit tests and the Rust checks only: the claim words.** A probe of 39 false "done" replies to
 everyday requests, as a free-text answer (Groq answering in words, a provider that can't be forced) would bring them:
 the action/claim word lists caught 10. They caught 34 after adding errands (pay, book, order, add, cancel, lock, note,

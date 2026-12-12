@@ -929,6 +929,10 @@ pub struct CommActionRequest {
     pub name: String,
     #[serde(default)]
     pub number: String,
+    /// message/call: how `resolve` said to reach them; "search" = found only through
+    /// WhatsApp's own search (no number), so the chat is opened by searching again.
+    #[serde(default)]
+    pub route: String,
     /// call on WhatsApp: a video call instead of voice.
     #[serde(default)]
     pub video: bool,

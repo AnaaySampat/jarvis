@@ -450,6 +450,8 @@ internal class CommActionArgs {
     /** message/call: what `resolve` returned and the user approved. */
     var name: String = ""
     var number: String = ""
+    /** message/call: `resolve`'s route; "search" = found only through WhatsApp's search. */
+    var route: String = ""
     /** call on WhatsApp: video instead of voice. */
     var video: Boolean = false
 }
