@@ -291,6 +291,11 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   go through the model.
 - Timer cancellation uses only the Clock app's own cancel action on a single matching timer
   notification (`TimerControl.kt`).
+- A standing reminder waiting for "when Mum messages" fires only on a notification from a
+  known messaging or email app (`StandingIntents.MESSAGE_APPS`), since 2026-12-12; before,
+  any app could post a notification titled "Mum" and fire it. The sender is still read from
+  the notification as that app shows it, and a fire only posts a reminder, never an effect.
+  Not yet run on a phone.
 
 ### In-app updater
 

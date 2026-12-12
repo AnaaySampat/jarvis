@@ -13,8 +13,9 @@ import org.json.JSONObject
 
 /**
  * The standing intents that wait for something the phone sees while JARVIS is closed:
- * getting home (ArrivalWatcher) and a message from someone (JarvisNotificationListener).
- * "When Mum messages, remind me to ask about Sunday."
+ * getting home (ArrivalWatcher) and a message from someone (JarvisNotificationListener),
+ * in a messaging or email app (MESSAGE_APPS). "When Mum messages, remind me to ask about
+ * Sunday."
  *
  * Nothing is decided here beyond "is it this event, and is it this intent's turn": JS
  * (schedule/intents.ts, the Rust core's `schedule::intents`) owns the list, and hands this
@@ -45,7 +46,38 @@ object StandingIntents {
 
     data class Fire(val seq: Int, val id: String, val at: Long)
 
+    /** The apps whose notifications count as someone messaging you, with the name the
+     *  reminder gives each. Any app can post a notification titled "Mum", so a message
+     *  trigger only believes a messaging or email app (as WhatsAppInbox only believes
+     *  WhatsApp). A fire still only posts a reminder: message content never causes an
+     *  effect. */
+    val MESSAGE_APPS = mapOf(
+        "com.whatsapp" to "WhatsApp",
+        "com.whatsapp.w4b" to "WhatsApp Business",
+        "com.google.android.apps.messaging" to "Messages",
+        "com.samsung.android.messaging" to "Messages",
+        "com.android.mms" to "Messages",
+        "org.telegram.messenger" to "Telegram",
+        "org.telegram.messenger.web" to "Telegram",
+        "org.thunderdog.challegram" to "Telegram X",
+        "org.thoughtcrime.securesms" to "Signal",
+        "com.facebook.orca" to "Messenger",
+        "com.instagram.android" to "Instagram",
+        "com.snapchat.android" to "Snapchat",
+        "com.discord" to "Discord",
+        "com.Slack" to "Slack",
+        "com.microsoft.teams" to "Teams",
+        "com.google.android.apps.dynamite" to "Google Chat",
+        "com.google.android.gm" to "Gmail",
+        "com.microsoft.office.outlook" to "Outlook",
+        "com.samsung.android.email.provider" to "Email",
+    )
+
     // ── Pure (JVM-tested) ──
+
+    /** The name of the messaging app [pkg] is, or null when its notifications can't
+     *  stand for a message from someone. */
+    fun messageApp(pkg: String): String? = MESSAGE_APPS[pkg]
 
     /** JS's list (`schedule.intent_watch`); unreadable rows are dropped. */
     fun parse(json: String?): List<Watch> {
@@ -122,12 +154,12 @@ object StandingIntents {
 
     /** A notification was posted: a message from someone an intent waits for? */
     fun onNotification(ctx: Context, sbn: StatusBarNotification) {
-        if (sbn.packageName == ctx.packageName || sbn.isOngoing) return
-        if (!hasMessage(ctx)) return
+        val app = messageApp(sbn.packageName) ?: return
+        if (sbn.isOngoing || !hasMessage(ctx)) return
         val now = System.currentTimeMillis()
         val senders = senders(sbn.notification, now)
         if (senders.isEmpty()) return
-        fireDue(ctx, "message", now, senders, "${senders.first()} messaged you")
+        fireDue(ctx, "message", now, senders, "${senders.first()} messaged you on $app")
     }
 
     /** Who a message notification is from: the chat's title for a one-to-one chat, each

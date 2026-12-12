@@ -13,6 +13,10 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   "pay rent" notification with sound, its time showing 08:05. Tapping it opens JARVIS.
 - [ ] **Cancelled with its agenda row.** Set one for Friday, then "remove pay rent from Friday's schedule": the reply
   says the notification is cancelled too, and nothing posts on Friday.
+- [ ] **Message triggers only from messaging apps.** "When <a contact> messages, remind me to ask about Sunday."
+  They message you on WhatsApp with JARVIS closed: "Reminder: ask about Sunday", "<contact> messaged you on
+  WhatsApp". A notification from another app with the contact's name as its title (a test notification app, or a
+  calendar event named after them) fires nothing.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

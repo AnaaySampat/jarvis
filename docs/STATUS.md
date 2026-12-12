@@ -20,6 +20,14 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device or compiled for Android here: message triggers bound to messaging
+apps.** (MASTERPLAN quick win 2.) A standing reminder waiting for "when Mum messages" fired on any app's notification
+whose title or sender read "Mum", so any installed app could fire it. It now counts only a notification from a known
+messaging or email app (WhatsApp and Business, Google and Samsung Messages, Telegram, Signal, Messenger, Instagram,
+Snapchat, Discord, Slack, Teams, Google Chat, Gmail, Outlook, Samsung Email: `StandingIntents.MESSAGE_APPS`), and the
+reminder names it ("Mum messaged you on WhatsApp"). Open: a messaging app missing from the list can't fire one, and
+an intent can't yet be tied to one app or conversation. Checks: `StandingIntentsTest` gained a case (not run here).
+
 **Built 2026-12-12, never run on a device or compiled for Android here: reminders on a later day ring.**
 (MASTERPLAN quick win 1.) "Remind me tomorrow at 9" said at 8, or "on Friday at 5pm", used to set nothing that rang:
 the Clock's alarm intent only takes HH:MM and would ring at the next one, so the result said "Nothing will ring".
