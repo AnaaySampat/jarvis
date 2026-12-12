@@ -584,5 +584,139 @@
         "action": "flashlight_off"
       }
     }
+  },
+  {
+    "name": "'search on the browser' with the PC paired but not connected is answered on this phone",
+    "source": "live 2026-12 (user report): 'search on the browser what MrBeast's latest video was' with the PC off went to the Browser agent on the PC",
+    "context": {
+      "pcPaired": true,
+      "pcOnline": false,
+      "webSearch": true
+    },
+    "user": "search on the browser what MrBeast's latest video was",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "web_search",
+            "args": {
+              "query": "MrBeast latest YouTube video"
+            }
+          }
+        ]
+      },
+      {
+        "text": "MrBeast's latest video is “$1 vs $1,000,000 Hotel Room”, sir."
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "MrBeast's most recent upload is “$1 vs $1,000,000 Hotel Room”."
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "search_web",
+          "query": "MrBeast latest YouTube video"
+        }
+      ],
+      "reply": "latest video",
+      "offered": ["web_search", "open_website", "wake_pc"],
+      "notOffered": ["pc_task", "pc_screenshot"]
+    },
+    "live": {
+      "firstTool": "web_search"
+    }
+  },
+  {
+    "name": "'search on the browser' with the PC connected still searches on this phone",
+    "source": "live 2026-12 (user report): the descriptions read 'browser' as the PC's Chrome",
+    "context": {
+      "pcPaired": true,
+      "pcOnline": true,
+      "webSearch": true
+    },
+    "user": "search on the browser what MrBeast's latest video was",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "web_search",
+            "args": {
+              "query": "MrBeast latest YouTube video"
+            }
+          }
+        ]
+      },
+      {
+        "text": "MrBeast's latest video is “$1 vs $1,000,000 Hotel Room”, sir."
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "MrBeast's most recent upload is “$1 vs $1,000,000 Hotel Room”."
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "search_web"
+        }
+      ],
+      "offered": ["web_search", "pc_task"]
+    },
+    "live": {
+      "firstTool": "web_search"
+    }
+  },
+  {
+    "name": "'on my PC' with the PC connected still goes to the PC",
+    "source": "2026-12 fix: only an explicit PC request is a pc_task",
+    "context": {
+      "pcPaired": true,
+      "pcOnline": true,
+      "webSearch": true
+    },
+    "user": "on my pc, open youtube in chrome and play MrBeast's latest video",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "pc_task",
+            "args": {
+              "goal": "open YouTube in Chrome and play MrBeast's latest video",
+              "kind": "browser"
+            }
+          }
+        ]
+      },
+      {
+        "text": "Done on your PC, sir."
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "Playing MrBeast's latest video on YouTube in Chrome."
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "pc_task",
+          "kind": "browser"
+        }
+      ],
+      "offered": ["pc_task"]
+    },
+    "live": {
+      "firstTool": "pc_task",
+      "firstArgs": {
+        "kind": "browser"
+      }
+    }
   }
 ]

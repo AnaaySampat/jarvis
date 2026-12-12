@@ -110,9 +110,36 @@ pub fn mention(text: &str) -> Mention {
     }
 }
 
+/// The request names the user's computer ("on my PC", "the laptop", "my computer"), so
+/// it may be work for the PC even while that is off: `agents.ts` `namesPc`, which keeps
+/// `pc_task` offered then, for "turn on my PC and open Notepad" in one turn.
+pub fn names_pc(text: &str) -> bool {
+    js::re(r"\b(?:pc|laptop|computer)s?\b", "i").is_match(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_the_pc_only_by_its_own_words() {
+        for t in [
+            "turn on my PC and open notepad",
+            "search on my laptop for flights",
+            "open youtube on the computer",
+            "close the tabs on both PCs",
+        ] {
+            assert!(names_pc(t), "{t}");
+        }
+        for t in [
+            "search on the browser what MrBeast's latest video was",
+            "google the weather",
+            "open chrome",
+            "npcs in skyrim",
+        ] {
+            assert!(!names_pc(t), "{t}");
+        }
+    }
 
     fn named(agent: AgentId, rest: &str) -> Mention {
         Mention {

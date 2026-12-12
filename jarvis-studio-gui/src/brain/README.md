@@ -160,7 +160,8 @@ ARCHITECTURE §10 has the rules. On top of them:
 - `phone_task` is the AccessibilityService operator, the analogue of the desktop's
   `computer_*` tools. The loop is Kotlin; see ARCHITECTURE for why.
 - Desktop browser and computer control are not on the phone. `pc_task` forwards the goal
-  to the paired PC.
+  to the paired PC, and is offered only while that PC is connected (or the request names
+  it, so it can be woken first). A web search is `web_search` here, never a PC task.
 - Direct recording is not implemented (reported as unavailable).
 
 ## Rules carried over from the Python brain

@@ -8,7 +8,7 @@
 //! | [`conversation`] | `conversation.ts` — objective, saved traces, replayed history |
 //! | [`reply_checks`] | `loop.ts` → `replyChecks.ts` — claims no tool backs |
 //! | [`task_guidance`] | `taskGuidance.ts` — the guidance pack for a request |
-//! | [`agents`] | `agents.ts` `mention()` — naming an agent |
+//! | [`agents`] | `agents.ts` `mention()`, `namesPc()` — naming an agent, or the PC |
 
 /// The words that join the parts of one request: "torch on and dnd", "dnd, then an
 /// alarm", "also", Hinglish "aur", "phir", "fir". Every splitter and chain check builds on
@@ -103,6 +103,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             task_guidance::task_guidance_for(&text)
         }),
         "mention" => run(args, |(text,): (String,)| agents::mention(&text)),
+        "names_pc" => run(args, |(text,): (String,)| agents::names_pc(&text)),
         "joiners" => Ok(serde_json::json!({
             "joiners": joiners!().split('|').collect::<Vec<_>>(),
             "next": next_words!().split('|').collect::<Vec<_>>(),

@@ -164,6 +164,36 @@ describe("toolPalette", () => {
     expect(toSpec("wake_pc", {})).toEqual({ type: "wake_pc" });
   });
 
+  // Live: "search on the browser what MrBeast's latest video was" went to a PC that
+  // wasn't connected. A paired PC that's off can only be woken.
+  it("offers a PC task only while the paired PC is connected", () => {
+    const cfg = { tier: "groq" as const, model: "x", keys: {}, pinnedLocation: "" };
+    const names = (opts: Parameters<typeof toolPalette>[1]) =>
+      toolPalette(cfg, opts).map((t) => t.name);
+    const off = names({ pcPaired: true, pcOnline: false });
+    expect(off).toContain("wake_pc");
+    expect(off).not.toContain("pc_task");
+    expect(off).not.toContain("pc_screenshot");
+    expect(names({ pcPaired: true, pcOnline: true })).toContain("pc_task");
+    expect(names({ pcPaired: false, pcOnline: true })).not.toContain("pc_task");
+  });
+
+  it("tells the model a browser search is answered on the phone, not by the PC", () => {
+    const describe = (keys: Record<string, string[]>, name: string) =>
+      toolPalette(
+        { tier: "groq" as const, model: "x", keys, pinnedLocation: "" },
+        { pcPaired: true },
+      ).find((t) => t.name === name)?.description ?? "";
+    const pc = describe({ tavily: ["k"] }, "pc_task");
+    expect(pc).toMatch(/only when the user asks for it on their PC/);
+    expect(pc).toMatch(/'search the browser for…'.* is web_search/);
+    // Without a search key, the phone's way to search is opening the search page.
+    expect(describe({}, "pc_task")).toMatch(/is open_website with a Google search URL/);
+    expect(describe({ tavily: ["k"] }, "web_search")).toMatch(
+      /search the browser, Google or the web/,
+    );
+  });
+
   it("only advertises tv_control when a TV is set up, and lowers it to one spec", () => {
     const cfg = { tier: "groq" as const, model: "x", keys: {}, pinnedLocation: "" };
     expect(toolPalette(cfg).some((t) => t.name === "tv_control")).toBe(false);

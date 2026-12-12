@@ -77,6 +77,21 @@ Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotli
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.
 
+## A browser search with the PC off stays on the phone (added 2026-12-12)
+
+Unit and replay tests only. JavaScript-only change: any APK built from this commit or later has it.
+
+- [ ] **PC off.** With the PC paired but off (or JARVIS closed on it), on Auto say "search on the browser what MrBeast's
+  latest video was": JARVIS answers from a web search on the phone. No PC passkey or fingerprint prompt appears and
+  no Browser-agent card shows.
+- [ ] **Browser agent picked, PC off.** Pick Browser in the agent row and ask the same: it runs on the phone, with no
+  PC prompt.
+- [ ] **PC on, plain search.** With the PC connected, ask the same on Auto: still answered on the phone.
+- [ ] **PC on, the PC named.** "On my PC, open YouTube in Chrome": it goes to the PC (passkey, fingerprint, the task
+  runs there).
+- [ ] **PC off, the PC named.** "Turn on my PC and open Notepad" from the home Wi-Fi: `wake_pc` first, then the task on
+  the PC once it's connected. If it can't be woken, JARVIS says so and sends nothing.
+
 ## People saved only in WhatsApp (added 2026-12-12)
 
 Build: a release APK with this change, accessibility service and notification access on. Covered by

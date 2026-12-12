@@ -56,8 +56,9 @@ export const INFO_TOOLS: ToolDef[] = [
     name: "web_search",
     description: ({ cap }) =>
       "Look something up on the web and ANSWER it directly from live search " +
-      "results — no browser opens. Use for current facts (news, prices, " +
-      "scores, 'latest'/'today') and brand info." +
+      "results, on this phone — no browser opens. Use for current facts (news, prices, " +
+      "scores, 'latest'/'today') and brand info, and whenever the user asks to " +
+      "search the browser, Google or the web for something: answer it with this." +
       (cap.placesOk
         ? " To find the NEAREST branch of a brand, use find_places."
         : " Also use it to find WHICH branch of a named brand is nearest."),

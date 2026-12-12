@@ -63,7 +63,9 @@ export const PHONE_TOOLS: ToolDef[] = [
   },
   {
     name: "open_website",
-    description: "Open a URL.",
+    description:
+      "Open a URL in this phone's browser — also a search the user wants to see there " +
+      "(https://www.google.com/search?q=…).",
     params: { url: str("The full URL or domain.") },
     required: ["url"],
     native: true,

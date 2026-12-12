@@ -1242,6 +1242,45 @@ describe("ask with a picked agent (agents.ts)", () => {
     });
   });
 
+  // Live: "search on the browser what MrBeast's latest video was" went to the Browser
+  // agent on a PC that wasn't connected.
+  it("keeps a PC agent's request on the phone while the paired PC is off", async () => {
+    runTurn.mockClear();
+    const runTask = vi.fn();
+    const remote = { runTask, online: () => false };
+    const brain = createBrain({ getConfig: () => cfg, memory: new PersistentStore(), remote });
+    await brain.ask("@browser what was MrBeast's latest video");
+    expect(runTask).not.toHaveBeenCalled();
+    const [messages, tools, , , fullTools] = runTurn.mock.calls[0]!;
+    expect(systemText(messages)).toMatch(/AGENT: BROWSER \(PC NOT AVAILABLE\)/);
+    expect(systemText(messages)).toMatch(/PAIRED PC \(NOT CONNECTED\)/);
+    expect(messages.at(-1)).toMatchObject({ content: "what was MrBeast's latest video" });
+    expect(fullTools!.map((t) => t.name)).not.toContain("pc_task");
+    expect(tools!.map((t) => t.name)).toContain("wake_pc");
+
+    // The ordinary turn: a browser search gets no PC task to reach for…
+    await brain.ask("search on the browser what MrBeast's latest video was");
+    expect(runTurn.mock.calls[1]![4]!.map((t) => t.name)).not.toContain("pc_task");
+    // …but work the user puts on the PC can wake it and then run there.
+    await brain.ask("turn on my pc and open notepad");
+    expect(runTurn.mock.calls[2]![4]!.map((t) => t.name)).toContain("pc_task");
+    expect(runTask).not.toHaveBeenCalled();
+
+    // Connected, the same pick goes to the PC.
+    remote.online = () => true;
+    runTask.mockResolvedValueOnce({
+      ok: true,
+      summary: "It's “$1 vs $1,000,000 Hotel Room”.",
+      data: { proof: { passed: true, evidence_ids: ["observed:youtube-channel"] } },
+    });
+    expect(await brain.ask("@browser what was MrBeast's latest video")).toMatch(/Hotel Room/);
+    expect(runTask).toHaveBeenCalledWith(
+      "what was MrBeast's latest video",
+      "browser",
+      expect.anything(),
+    );
+  });
+
   it("runs research locally with only read tools and saves the reply while a PC is paired", async () => {
     runTurn.mockClear();
     const runTask = vi.fn();

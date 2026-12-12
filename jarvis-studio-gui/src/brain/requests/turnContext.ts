@@ -20,6 +20,7 @@ import { groupsFor, recentToolGroups, toolPalette, turnPalette, toSpec } from ".
 import type { DispatchDeps } from "../tools/dispatch";
 import { informationOnly } from "../tools/operations";
 import { routesFor } from "../routes";
+import { namesPc, pcState } from "../agents";
 import { isCompatProvider } from "../providers/openaiCompat";
 import { taskGuidanceFor } from "../taskGuidance";
 import { skillPromptFor } from "../skillStore";
@@ -74,18 +75,7 @@ export async function buildTurnRequest(
     ? Promise.resolve([] as string[])
     : memory.facts(text, config.vertexServiceAccountJson);
   factsP.catch(() => {}); // awaited below; this only stops an early throw leaving it unhandled
-  const fullTools = toolPalette(config, {
-    pcPaired: deps.remote != null,
-    tvPaired: deps.tv != null,
-    availability: await platform.toolAvailability?.(),
-    imagesAvailable: routesFor(config, "smart", true).some(
-      (route) => !isCompatProvider(route.provider),
-    ),
-  }).filter(
-    (t) =>
-      (!scope?.onlyTools || scope.onlyTools.has(t.name)) &&
-      (!scope?.informationOnly || informationOnly(toSpec(t.name, {}))),
-  );
+  const availability = await platform.toolAvailability?.();
   // Storage keeps 40 turns; the model gets the last 12. Every turn is resent on
   // every call (twice when a tool runs), against free-tier per-minute token caps.
   const history = includeConversation
@@ -95,6 +85,22 @@ export async function buildTurnRequest(
       )
     : [];
   const objective = conversationObjective([...history, { role: "user", content: text }]);
+  const pc = pcState(deps.remote);
+  const fullTools = toolPalette(config, {
+    pcPaired: pc !== "none",
+    // A PC that isn't connected gets no task — unless the request names it ("turn on my
+    // PC and open Notepad"), which can wake it (wake_pc) and then run there.
+    pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
+    tvPaired: deps.tv != null,
+    availability,
+    imagesAvailable: routesFor(config, "smart", true).some(
+      (route) => !isCompatProvider(route.provider),
+    ),
+  }).filter(
+    (t) =>
+      (!scope?.onlyTools || scope.onlyTools.has(t.name)) &&
+      (!scope?.informationOnly || informationOnly(toSpec(t.name, {}))),
+  );
   const tools = turnPalette(
     fullTools,
     new Set([...groupsFor(objective), ...recentToolGroups(history), ...(scope?.groups ?? [])]),
@@ -125,7 +131,7 @@ export async function buildTurnRequest(
     {
       role: "system",
       content:
-        buildSystemPrompt(config, [], deps.remote != null, deps.tv != null, !!scope) +
+        buildSystemPrompt(config, [], pc, deps.tv != null, !!scope) +
         (history.length ? CONVERSATION_CONTEXT : ""),
     },
     ...withToolTrace(history, tools),

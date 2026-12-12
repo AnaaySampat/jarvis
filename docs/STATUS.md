@@ -670,6 +670,11 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Agent mode: the row works; Phone, Research, Files and Content turns ran (10-23/24). Scheduler, Browser, Desktop,
   helper consultation, agent cards and PC-less `read_webpage` research are not verified. See
   [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
+- PC off means phone (12-12; unit and replay tests only). A user report: "search on the browser what MrBeast's latest
+  video was", with the PC off, was handed to the Browser agent on the PC. Now a paired PC that isn't connected is
+  offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
+  say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
+  still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

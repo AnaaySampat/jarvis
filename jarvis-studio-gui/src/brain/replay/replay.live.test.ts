@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { chatOverLadder } from "../ask";
 import type { BrainConfig } from "../config";
 import { buildSystemPrompt } from "../index";
+import type { PcState } from "../agents";
 import { groupsFor, toolPalette, turnPalette } from "../tools/registry";
 import { scoreSelection, selectionReport, type SelectionScore } from "./evaluation";
 import fixtures from "./fixtures.json";
@@ -40,14 +41,22 @@ describe.skipIf(!live)("live model behaviour (replay fixtures)", () => {
     it(
       f.name,
       async () => {
-        const full = toolPalette(cfg, f.context);
+        const pc: PcState = !f.context.pcPaired
+          ? "none"
+          : f.context.pcOnline === false
+            ? "offline"
+            : "online";
+        // The palette as an install with a search key has it; only the first call is
+        // scored, so no search runs on this stand-in.
+        const search = f.context.webSearch && !gemini ? { tavily: ["palette-only"] } : {};
+        const full = toolPalette({ ...cfg, keys: { ...cfg.keys, ...search } }, f.context);
         const tools = turnPalette(full, groupsFor(f.user));
         const started = Date.now();
         const reply = await chatOverLadder(
           [
             {
               role: "system",
-              content: buildSystemPrompt(cfg, [], !!f.context.pcPaired, !!f.context.tvPaired),
+              content: buildSystemPrompt(cfg, [], pc, !!f.context.tvPaired),
             },
             ...(f.history ?? []),
             { role: "user", content: f.user },

@@ -272,6 +272,12 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   the Android app: a browser preview marks it unavailable) and `offered` (when it's on
   offer: a key, a paired PC or TV, a route that sees pictures). A description may be a
   function of the install, as `web_search`'s is.
+- **Paired is not connected.** With a PC paired but not connected (`remote.online()`, read
+  each turn through `agents.ts` `pcState`), only `wake_pc` is offered and the prompt's
+  PAIRED PC section says everything runs on the phone. `pc_task` and `pc_screenshot` stay
+  off unless the request names the PC (`namesPc`, core `language.names_pc`: "turn on my
+  PC and open Notepad" wakes it, then runs there). A browser or web search is never a PC
+  task by itself, PC connected or not: `web_search` on the phone answers it.
 - **Arguments are typed, not sentences.** The builders (`str` with an enum, `int` with a
   range, `bool`, `list` of strings) declare what the model must hand over, and the core
   validator (`validation.rs`) holds every call to it, refusing with a reason the model can
@@ -665,7 +671,9 @@ report `ok` only if a tool ran and every one succeeded. Telegram turns are saved
 Scheduler and Content load their tool groups and brief; nothing is refused. Research is a
 read-only phone turn limited to `web_search`, `read_webpage` and `read_agent_result`, up
 to ten rounds, even with a PC paired. Desktop and Browser send the whole request as one
-`pc_task` through `dispatch`. From an ordinary turn, `consult_agent` (at most two) asks a
+`pc_task` through `dispatch` while the PC is connected. With it off or unpaired they are a
+phone turn whose brief says the PC isn't available (Browser loads the `web` group and
+answers with `web_search`), so nothing is handed to a PC that can't take it. From an ordinary turn, `consult_agent` (at most two) asks a
 helper for information or a draft; helpers can't change anything or recurse. Hand-offs
 appear as chat cards (`agent_message` events). The coordinator stays on the PC.
 

@@ -24,31 +24,38 @@ export const TV_ACTIONS = [
   "task",
 ];
 
-/** Only offered when a PC is actually paired, so the model never reaches for a tool that
- *  can only answer "no PC is paired yet". */
+/** Waking the PC needs only the pairing: it is for when the PC isn't connected. */
 const pcPaired = (f: { pcPaired: boolean }) => f.pcPaired;
+/** A task is offered only while the paired PC is connected, so with it off or asleep the
+ *  model works on this phone instead of handing the PC a job it can't reach. */
+const pcOnline = (f: { pcOnline: boolean }) => f.pcOnline;
 
 /** Remote-control the PC (Phase 3 — forwarded to the Windows backend). */
 export const PC_TOOLS: ToolDef[] = [
   {
     name: "pc_task",
-    description:
-      "Run a WHOLE task on the user's paired Windows PC (desktop apps or the " +
-      "web) via the remote JARVIS. Use for anything that belongs on the " +
-      "computer rather than the phone. Give the complete task. For a " +
-      "screenshot of the PC/laptop use pc_screenshot.",
+    description: ({ cap }) =>
+      "Run a WHOLE task on the user's Windows PC (connected now) via the remote " +
+      "JARVIS. Use it only when the user asks for it on their PC, laptop or computer, " +
+      "or the work needs that computer (its desktop apps, its files). Everything " +
+      "else stays on this phone: a search or look-up — 'search the browser for…', " +
+      "'google…', 'look up…' — is " +
+      (cap.webOk
+        ? "web_search, and a site to show is open_website. "
+        : "open_website with a Google search URL. ") +
+      "Give the complete task. For a screenshot of the PC/laptop use pc_screenshot.",
     params: {
       goal: str("The whole task to run on the PC."),
       kind: str(
-        "Where it runs: 'browser' for anything inside a web browser " +
-          "(YouTube, Gmail, a website); 'computer' for native desktop apps, " +
-          "files, or Windows itself (Notepad, File Explorer, settings). " +
-          "Default 'browser'.",
+        "Where it runs on the PC: 'browser' for a website in the PC's Chrome " +
+          "(YouTube, Gmail, a site the user is signed in to there); 'computer' for " +
+          "native desktop apps, files, or Windows itself (Notepad, File Explorer, " +
+          "settings). Default 'browser'.",
         ["browser", "computer"],
       ),
     },
     required: ["goal"],
-    offered: pcPaired,
+    offered: pcOnline,
     lower: (a) => ({
       type: "pc_task",
       goal: a.goal ?? "",
@@ -61,7 +68,7 @@ export const PC_TOOLS: ToolDef[] = [
       "Capture a screenshot of the paired Windows PC/laptop and show it on this phone. " +
       "The screen-capture approval is answered on this phone. Use this instead of " +
       "take_screenshot when the user means their PC/laptop screen.",
-    offered: pcPaired,
+    offered: pcOnline,
     // A PC task with a fixed goal: it runs, and is journaled, as one.
     lower: () => ({ type: "pc_task", goal: "take a screenshot", kind: "computer" }),
   },
@@ -69,8 +76,9 @@ export const PC_TOOLS: ToolDef[] = [
     name: "wake_pc",
     description:
       "Switch the user's PC on when it's asleep or shut down (Wake-on-LAN), e.g. 'turn " +
-      "on my PC'. Also when a pc_task failed because the PC couldn't be reached: wake " +
-      "it, then retry. Works only from the same home network as the PC.",
+      "on my PC'. Also when the user wants something done on their PC while it isn't " +
+      "connected, or a pc_task failed because the PC couldn't be reached: wake it, then " +
+      "retry. Works only from the same home network as the PC.",
     offered: pcPaired,
     lower: () => ({ type: "wake_pc" }),
   },

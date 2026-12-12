@@ -82,8 +82,11 @@ export function capabilitiesFor(cfg: Pick<Cfg, "tier" | "keys">): Capabilities {
 
 /** Extra runtime facts the palette depends on but the config can't carry. */
 export interface PaletteOpts {
-  /** A Windows PC is paired → advertise `pc_task` (Phase 3). */
+  /** A Windows PC is paired → advertise `wake_pc` (Phase 3). */
   pcPaired?: boolean;
+  /** That PC is connected now → advertise `pc_task` and `pc_screenshot`. Left out, a
+   *  paired PC counts as connected (callers that don't know the link's state). */
+  pcOnline?: boolean;
   /** An Android TV is set up → advertise `tv_control`. */
   tvPaired?: boolean;
   availability?: AvailabilityMap;
@@ -102,6 +105,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
     geminiKey: Boolean(cfg.keys?.gemini?.length),
     imagesAvailable: opts.imagesAvailable !== false,
     pcPaired: !!opts.pcPaired,
+    pcOnline: !!opts.pcPaired && opts.pcOnline !== false,
     tvPaired: !!opts.tvPaired,
   };
   return TOOLS.filter(

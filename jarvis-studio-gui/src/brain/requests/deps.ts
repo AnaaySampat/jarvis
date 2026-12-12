@@ -42,7 +42,7 @@ export function makeDeps(
               };
             }
             const helper = agentById(id);
-            const helperScope = routeFor(helper.id, false);
+            const helperScope = routeFor(helper.id, "none");
             const say = (kind: "ask" | "answer", text: string) =>
               opts.onAgentEvent?.({
                 event: "agent_message",
