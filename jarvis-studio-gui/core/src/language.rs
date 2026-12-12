@@ -68,6 +68,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "direct_step" => run(args, |(step,): (Step,)| direct_commands::describe(&step)),
         "busy_safe" => run(args, |(step,): (Step,)| direct_commands::busy_safe(&step)),
+        "is_undo" => run(args, |(text,): (String,)| direct_commands::is_undo(&text)),
         "names_action" => run(args, |(request, tool, a): (String, String, Args)| {
             one_step::names_action(&request, &tool, &a)
         }),

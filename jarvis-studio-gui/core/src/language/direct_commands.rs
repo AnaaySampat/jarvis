@@ -238,6 +238,42 @@ fn sentences(ran: &[Outcome]) -> String {
 
 /// A step of a chain in words: "turn Do Not Disturb on", "set an alarm for 7:30 AM". What
 /// the step's own journaled run is for, and what a stopped chain's reply says didn't run.
+/// "Undo" and its ways of saying it. "Go back" isn't one: it's the Back button.
+const UNDO: &[(&str, ())] = &[
+    ("undo", ()),
+    ("undo that", ()),
+    ("undo it", ()),
+    ("undo this", ()),
+    ("undo last change", ()),
+    ("undo the last change", ()),
+    ("undo the change", ()),
+    ("undo that change", ()),
+    ("revert", ()),
+    ("revert that", ()),
+    ("revert it", ()),
+    ("put it back", ()),
+    ("put that back", ()),
+    ("change it back", ()),
+    ("change that back", ()),
+    ("set it back", ()),
+    ("turn it back", ()),
+];
+
+/// Whether `text` asks to undo the last change ("undo", "undo that", "put it back",
+/// "change it back", "revert that"), with filler only around it. The brain runs what
+/// restores that change, when it kept one (MASTERPLAN quick win 9).
+pub fn is_undo(text: &str) -> bool {
+    let Some(said) = words::said(text) else {
+        return false;
+    };
+    if said.asks() {
+        return false;
+    }
+    let texts = said.texts();
+    let skip = vec![false; texts.len()];
+    matches!(words::scan(&texts, &skip, UNDO), Some(found) if found.len() == 1)
+}
+
 /// The switches a direct command may flip while a long task (a phone task most of all) is
 /// still running. Each is one system-service call that leaves the screen alone: no media
 /// key (the task may be playing something), no lock, nothing that starts an activity (the
@@ -1016,5 +1052,32 @@ mod tests {
             json!({ "name": "Spotify" })
         )));
         assert!(!busy_safe(&step("call_contact", json!({ "to": "Mum" }))));
+    }
+
+    #[test]
+    fn reads_undo_in_its_own_words_and_nothing_more() {
+        for text in [
+            "undo",
+            "Undo that.",
+            "jarvis undo that please",
+            "put it back",
+            "can you change it back",
+            "revert that now",
+            "undo the last change",
+            "can you undo that?",
+        ] {
+            assert!(is_undo(text), "{text}");
+        }
+        for text in [
+            "undo the message to mum",
+            "go back",
+            "undo?",
+            "put it back on the shelf",
+            "did you undo that?",
+            "undo undo",
+            "",
+        ] {
+            assert!(!is_undo(text), "{text}");
+        }
     }
 }

@@ -43,6 +43,11 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   Keys. When the free quota runs out (Settings ▸ Routing & Quota shows every route resting), a question gets "I've
   used up the free quota … should free up in …" with the same button. A phone task whose model calls fail midway
   says part of it may have run, with **Open Tasks**, never **Try again**.
+- [ ] **Undo.** With the media volume at 30%, "volume 70", then "undo": back to 30%, and "undo" again: 70%. "Turn on
+  Do Not Disturb", "undo that": off. From vibrate, "silent mode", "put it back": vibrate. With auto-brightness on,
+  "brightness 20", "undo": auto-brightness is on again. "Mute", "undo": the music is audible at its old level (if it
+  stays muted, note it: `set_volume` doesn't lift a mute here). "Undo" with nothing changed in the last 15 minutes:
+  answered by the model, nothing switched.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

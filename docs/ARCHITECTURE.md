@@ -539,6 +539,18 @@ so no model can answer them without running the reader; neither asks a model, so
 before the "set up an AI provider" check (picture requests, which need the image model, after it). Other compound requests, and relative, quoted, remote
 or scoped ones, use the normal loop.
 
+"Undo" (`language.is_undo`: "undo", "undo that", "put it back", "change it back",
+"revert that", with filler only) puts back the latest switch or volume change, whichever
+path made it. Native reads the state before each change (`DirectActions.restoring`: Do Not
+Disturb, ringer mode, media volume for steps and mute, brightness or auto-brightness,
+auto-rotate; `set_volume` too) and returns what restores it as `undo`, only when the change
+worked and changed something; the platform turns it into a call (`undoCall`: a
+`device_control` action, or `set_volume`) in the result's `data.undo`, and every dispatch
+through a brain's deps leaves the latest in `requests/undo.ts`. "Undo" within 15 minutes
+runs that call as a direct command, through the same validation and dispatcher; its own
+result carries the way back again, so a second "undo" redoes. With nothing recent to put
+back, "undo" goes to the model like any request. A chain's undo puts back its last step only.
+
 While another turn is still working (or reading its reply), one kind of direct path runs
 beside it instead of being turned away: a direct command or chain whose every step leaves
 the screen alone (`language.busy_safe`: torch, Do Not Disturb, ringer, volume up/down and

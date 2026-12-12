@@ -2244,12 +2244,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val level = args.level.coerceIn(0, 100)
         val vol = (level * max / 100.0).toInt().coerceIn(0, max)
+        // What puts it back ("undo"), read before the change.
+        val before = DirectActions.volumeNow(activity)
+        val wasIndex = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         am.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
         val observed = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         val verified = observed == vol
         val actualPercent = if (max > 0) observed * 100 / max else 0
         invoke.resolve(result(verified, if (verified) "Media volume is $actualPercent%."
             else "The phone's volume did not reach the requested level.").apply {
+            if (verified && before != null && observed != wasIndex) put("undo", before)
             put("verification", JSONObject()
                 .put("status", if (verified) "verified" else "unverified")
                 .put("method", "android_audio_manager_readback")

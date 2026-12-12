@@ -20,6 +20,16 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device or compiled for Android here: "undo" puts the last change back.**
+(MASTERPLAN quick win 9.) After "turn on Do Not Disturb", "volume 40", "silent mode", "brightness 80" or
+"auto-rotate off" (direct or through a model), "undo", "undo that", "put it back" or "change it back" within 15
+minutes restores the state the phone reported just before the change, and a second "undo" redoes it. Native reads that
+state (`DirectActions.restoring`, `PhonePlugin.setVolume`), so a change that changed nothing leaves the earlier one
+undoable. Open: only the last change (a chain's last step); brightness comes back within one step of the 0–255 scale;
+whether `set_volume` lifts a mute on this phone is unchecked; torch, media and alarms have no undo. Checks: `npm test` 1451 passed;
+typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt; `cargo check` of the plugin for desktop and
+`aarch64-linux-android`. The Kotlin was not compiled here.
+
 **Built 2026-12-12, never run on a device: failures in plain words, with one fix button.** (MASTERPLAN quick
 win 8.) Every request that ended on an error said "The request ended without a confirmed result. Check its saved
 activity before retrying.", even when the model ladder had its plain "I've used up the free quota … It should free up

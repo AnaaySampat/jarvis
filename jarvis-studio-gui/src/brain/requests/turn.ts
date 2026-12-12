@@ -5,12 +5,13 @@
 
 import { configReady } from "../config";
 import { runTurn } from "../loop";
-import { busySafe, directChain, directCommand } from "../directCommands";
+import { busySafe, directChain, directCommand, isUndo } from "../directCommands";
 import { confirmedPhrasings, learnFrom } from "../learnedPhrasings";
 import { conversationObjective, traceOf } from "../conversation";
 import type { ChatRequestContext } from "../index";
 import type { ToolCall } from "../types";
 import { makeDeps } from "./deps";
+import { undoFor } from "./undo";
 import { rememberTurn } from "./history";
 import { directChainTurn, directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
 import { buildTurnRequest } from "./turnContext";
@@ -37,6 +38,13 @@ export async function turn(
   // Phrasings learned from the model's own answers (learnedPhrasings.ts): only the user's
   // own requests on the phone use them, and teach them.
   const learned = instant ? confirmedPhrasings() : [];
+  // "Undo", "put it back": the latest switch or volume change, put back (undo.ts). With
+  // nothing recent to put back, the request goes on like any other.
+  const undo = instant && isUndo(text) ? undoFor(ctx) : undefined;
+  if (undo) {
+    const done = await directCommandTurn(ctx, undo, config, deps, text, display, request);
+    if (done) return done;
+  }
   const direct = instant ? directCommand(text, { tv, learned }) : undefined;
   if (direct) {
     const done = await directCommandTurn(ctx, direct, config, deps, text, display, request);

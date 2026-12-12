@@ -474,6 +474,32 @@ describe("chained direct commands", () => {
     expect(runTurn).not.toHaveBeenCalled();
   });
 
+  it('puts the latest change back on "undo", and redoes it on a second', async () => {
+    runTurn.mockClear();
+    const back = (action: string) => ({ id: "undo", name: "device_control", args: { action } });
+    const { steps, platform } = phone();
+    // Native reads the state before each change and says what restores it.
+    platform.direct.device = vi.fn(async ({ action }: { action: string }) => {
+      steps.push(action);
+      return {
+        ok: true,
+        summary: SAID[action] ?? `${action} done.`,
+        data: { undo: back(action === "dnd_on" ? "dnd_off" : "dnd_on") },
+      };
+    });
+    const brain = createBrain({ getConfig: () => cfg, platform });
+    // Nothing changed yet: "undo" is the model's to answer.
+    await brain.ask("undo");
+    expect(runTurn).toHaveBeenCalledTimes(1);
+    expect(steps).toEqual([]);
+
+    await brain.ask("turn on do not disturb");
+    expect(await brain.ask("undo that")).toBe("dnd_off done.");
+    expect(await brain.ask("put it back")).toBe("Do Not Disturb on.");
+    expect(steps).toEqual(["dnd_on", "dnd_off", "dnd_on"]);
+    expect(runTurn).toHaveBeenCalledTimes(1);
+  });
+
   it("runs only switches that leave the screen alone while another turn works", async () => {
     runTurn.mockClear();
     const { steps, platform } = phone();

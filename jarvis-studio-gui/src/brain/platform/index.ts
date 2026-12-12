@@ -6,7 +6,7 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import type { ToolResult } from "../types";
+import type { ToolCall, ToolResult } from "../types";
 import { NATIVE_TOOLS, type AvailabilityMap } from "../tools/availability";
 import { NativeOutcomeTracker, type NativeActionReply } from "./nativeOutcomes";
 import type { OperatorStartResult, OperatorStatus, PhoneController } from "../operator/controller";
@@ -649,8 +649,31 @@ const NO_REPLY: ToolResult = {
   error: "native_outcome_unknown",
 };
 
+/**
+ * The call that puts a change back, from native's `undo` (DirectActions.restoring): a
+ * device action, or a media volume as `set_volume`. Undefined for anything else, so a
+ * malformed one can't become a call. The brain keeps the latest for "undo"
+ * (requests/undo.ts).
+ */
+export function undoCall(undo: unknown): ToolCall | undefined {
+  const u = undo as { kind?: unknown; action?: unknown; value?: unknown; level?: unknown };
+  if (u?.kind === "device" && typeof u.action === "string" && u.action) {
+    return {
+      id: "undo",
+      name: "device_control",
+      args: { action: u.action, ...(typeof u.value === "number" ? { value: u.value } : {}) },
+    };
+  }
+  if (u?.kind === "volume" && typeof u.level === "number" && u.level >= 0 && u.level <= 100) {
+    return { id: "undo", name: "set_volume", args: { level: Math.round(u.level) } };
+  }
+  return undefined;
+}
+
 function toResult(res: NativeReply | null): ToolResult {
   if (!res) return NO_REPLY;
+  const undo = res.ok ? undoCall(res.undo) : undefined;
+  const generation = "generation" in res && typeof res.generation === "number";
   return {
     ok: Boolean(res.ok),
     summary: String(res.summary ?? ""),
@@ -658,8 +681,13 @@ function toResult(res: NativeReply | null): ToolResult {
     ...(res.verification ? { verification: res.verification } : {}),
     ...(res.nativeOutcomeId ? { nativeOutcomeId: res.nativeOutcomeId } : {}),
     ...("eventId" in res && typeof res.eventId === "number" ? { eventId: res.eventId } : {}),
-    ...("generation" in res && typeof res.generation === "number"
-      ? { data: { generation: res.generation } }
+    ...(generation || undo
+      ? {
+          data: {
+            ...(generation ? { generation: (res as { generation: number }).generation } : {}),
+            ...(undo ? { undo } : {}),
+          },
+        }
       : {}),
   };
 }

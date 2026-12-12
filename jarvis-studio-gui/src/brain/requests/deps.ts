@@ -10,6 +10,7 @@ import { agentById, agentMessage, routeFor } from "../agents";
 import { reviewCompletion } from "../completion";
 import type { ChatRequestContext } from "../index";
 import type { BrainContext, TurnScope } from "./context";
+import { noteUndo } from "./undo";
 
 export function makeDeps(
   ctx: BrainContext,
@@ -104,6 +105,7 @@ export function makeDeps(
     ...(request?.signal ? { signal: request.signal } : {}),
     authorizePhoneAction: opts.authorizePhoneAction,
     onDispatched: (spec, result) => {
+      noteUndo(ctx.undo, result);
       try {
         opts.onDispatched?.(spec, result);
       } catch {

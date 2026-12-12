@@ -133,7 +133,18 @@ internal object DirectActions {
 
     fun device(act: Activity, a: DeviceActionArgs): JSObject {
         val action = a.action.trim().lowercase(Locale.ROOT)
-        return guarded(action.replace('_', ' ')) {
+        // What puts this change back, read before it: "undo" runs it (MASTERPLAN quick
+        // win 9). Only on a change that worked, and only when it changed something.
+        val restore = restoring(act, action)
+        val reply = perform(act, action, a)
+        val unchanged = restore != null && restore.optString("action") == action &&
+            (action != "brightness" || restore.optInt("value") == a.value)
+        if (restore != null && !unchanged && reply.optBoolean("ok")) reply.put("undo", restore)
+        return reply
+    }
+
+    private fun perform(act: Activity, action: String, a: DeviceActionArgs): JSObject =
+        guarded(action.replace('_', ' ')) {
             when (action) {
                 "flashlight_on" -> torch(act, true)
                 "flashlight_off" -> torch(act, false)
@@ -171,6 +182,66 @@ internal object DirectActions {
                 "play" -> play(act, a.query, a.app)
                 else -> res(false, "I don't know the device action '${a.action}'.")
             }
+        }
+
+    /**
+     * What puts back the state [action] is about to change, read before it: a device
+     * action (`{kind: "device", action, value?}`) or a media volume (`{kind: "volume",
+     * level}`). Null for an action with nothing to put back, or a state Android won't say.
+     */
+    private fun restoring(ctx: Context, action: String): JSObject? = try {
+        fun device(a: String, value: Int? = null) = JSObject().apply {
+            put("kind", "device")
+            put("action", a)
+            if (value != null) put("value", value)
+        }
+        when (action) {
+            "dnd_on", "dnd_off" -> when (ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> null
+                NotificationManager.INTERRUPTION_FILTER_ALL -> device("dnd_off")
+                else -> device("dnd_on")
+            }
+            "ringer_normal", "ringer_vibrate", "ringer_silent" -> when (audio(ctx).ringerMode) {
+                AudioManager.RINGER_MODE_NORMAL -> device("ringer_normal")
+                AudioManager.RINGER_MODE_VIBRATE -> device("ringer_vibrate")
+                AudioManager.RINGER_MODE_SILENT -> device("ringer_silent")
+                else -> null
+            }
+            "volume_up", "volume_down", "mute", "mute_toggle" -> volumeNow(ctx)
+            "brightness" -> {
+                val cr = ctx.contentResolver
+                if (Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, -1) ==
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                ) {
+                    device("brightness", -1)
+                } else {
+                    // brightness() sets value × 255 / 100, so this comes back within a step.
+                    Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, -1)
+                        .takeIf { it >= 0 }?.let { device("brightness", (it * 100 + 254) / 255) }
+                }
+            }
+            "auto_rotate_on", "auto_rotate_off" ->
+                when (Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, -1)) {
+                    1 -> device("auto_rotate_on")
+                    0 -> device("auto_rotate_off")
+                    else -> null
+                }
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The media volume now, as the level `set_volume` puts back exactly: rounded up,
+     *  since it rounds down (index = level × max / 100). Null when Android has no range. */
+    fun volumeNow(ctx: Context): JSObject? {
+        val am = audio(ctx)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return null
+        val index = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        return JSObject().apply {
+            put("kind", "volume")
+            put("level", (index * 100 + max - 1) / max)
         }
     }
 

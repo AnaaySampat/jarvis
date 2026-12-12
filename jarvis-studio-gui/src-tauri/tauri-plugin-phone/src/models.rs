@@ -97,6 +97,10 @@ pub struct ActionResponse {
     pub generation: Option<i64>,
     #[serde(default)]
     pub verification: Option<serde_json::Value>,
+    /// What puts the change back, read before it (`DirectActions.restoring`): a device
+    /// action or a media volume. Only on a switch or volume change that worked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

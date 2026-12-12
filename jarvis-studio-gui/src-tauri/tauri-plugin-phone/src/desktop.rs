@@ -21,6 +21,7 @@ fn unavailable() -> ActionResponse {
         code: Some("not_on_device".into()),
         generation: None,
         verification: None,
+        undo: None,
     }
 }
 
