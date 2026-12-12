@@ -3,6 +3,17 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Appearance as a menu, and Blip's own page (added 2026-12-11)
+
+Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.
+
+- [ ] **Menu.** ☰ ▸ Appearance opens on a short list (Theme, Colours & style, Background, Home cards, Shortcut
+  bar, Blip), each showing its current setting. A row opens its page; the header's back arrow and Android's back
+  button return to the list, and back again closes it. Reset to defaults is only on the list.
+- [ ] **Blip page.** The big Blip moves, and answers a tap and a hold. Switching "Show on the home screen" off
+  hides it from home and the boot screen; the menu row then says Hidden. The facts match the Blip on the bar,
+  and the eight faces in "What its faces mean" fit two rows of four.
+
 ## Busy after a spoken reply (added 2026-12-11)
 
 Build: a release APK with this change. Covered by `webspeech.test.ts`, `homeData.test.js`, `useChatTurns.test.jsx`,
@@ -129,7 +140,7 @@ Build: a release APK from `claude/sharp-darwin-kbq7wt`. First check it builds: t
   resting mid-task: half-closed eyes.
 - [ ] **Password field.** A task that reaches a login screen (e.g. "open Play Store account sign-in"): fins over
   its visor; TalkBack on Blip says JARVIS won't type in it. The task still refuses to type the password.
-- [ ] **Off.** Customize ▸ Companion off, then run a phone task: no Blip beside the STOP. On again: back.
+- [ ] **Off.** Appearance ▸ Blip off, then run a phone task: no Blip beside the STOP. On again: back.
 - [ ] **Model never sees it.** In logcat, the operator never names Blip or taps its spot on purpose.
 
 ## Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)
@@ -147,7 +158,7 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`.
   fails (e.g. open an app that isn't installed): a sweat drop, no sparkles. A plain question: a nod only.
 - [ ] **Touch.** Tap: a reaction per personality; five quick taps: dizzy; hold: a heart. Nothing else on the bar
   (+, the text field, the orb) is triggered by touching Blip.
-- [ ] **Off, offline, asleep.** Customize ▸ Companion off: gone from home, boot and onboarding; on again: back, same
+- [ ] **Off, offline, asleep.** Appearance ▸ Blip off: gone from home, boot and onboarding; on again: back, same
   look. Airplane mode: it paces with a sweat drop. Left alone 5 minutes (1 at night): it dozes with z's.
 - [ ] **Reduced motion and TalkBack.** With Remove animations on, Blip and the boot screen are still. TalkBack reads
   "Blip, your JARVIS companion…" and nothing else of it.

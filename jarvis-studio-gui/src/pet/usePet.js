@@ -20,7 +20,7 @@ const TAP_WINDOW_MS = 3000;
 // How long the words a tap shows stay up, unless a button in them is used first.
 const SAY_MS = 9000;
 
-/** Whether Blip is switched on (Customize ▸ Companion). */
+/** Whether Blip is switched on (Appearance ▸ Blip). */
 export function usePetEnabled() {
   return useSyncExternalStore(subscribePet, petEnabled, petEnabled);
 }

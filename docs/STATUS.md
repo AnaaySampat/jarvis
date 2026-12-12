@@ -179,7 +179,7 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   Unchecked on a phone: how long the Keystore read keeps it up, and the hand-over from the splash on a cold start.
 - Blip, the home companion (12-10, browser and tests only): a small drone on the home bar, drawn per install from a
   seed, whose mood follows the status, the connection and how the last reply went (pleased only on a reported
-  success). Tap, hold to pet; Customize ▸ Companion turns it off. Also on the boot screen and in onboarding.
+  success). Tap, hold to pet; Appearance ▸ Blip turns it off. Also on the boot screen and in onboarding.
   Unchecked on a phone: frame rate on the bar next to the 3D background, TalkBack, long-press feel.
 - Blip as status light and privacy indicator (12-11, browser and tests only): a badge from the banner's facts
   (app control, PC pairing) or when every model is resting; amber antenna while the mic is open, green dot for
