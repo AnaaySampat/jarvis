@@ -99,6 +99,8 @@ object NativeOperator {
     private class Run(val taskId: String) {
         val steps = CopyOnWriteArrayList<JSONObject>()
         val benched = CopyOnWriteArrayList<JSONObject>()
+        /** The model's latest plan, for the task card. */
+        @Volatile var plan: List<String> = emptyList()
         @Volatile var outcome: OperatorOutcome? = null
     }
 
@@ -211,6 +213,7 @@ object NativeOperator {
                         // The step feed is also logcat's only surviving record of a run.
                         if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                     },
+                    onPlan = { run.plan = it },
                 ),
             )
             val outcome = try {
@@ -272,6 +275,7 @@ object NativeOperator {
             .put("stepCount", steps.size)
             .put("steps", JSONArray(steps.drop(since.coerceIn(0, steps.size))))
             .put("benched", JSONArray(run.benched.toList()))
+            .put("plan", JSONArray(run.plan))
         val o = run.outcome ?: return out.put("done", false)
         return out.put("done", true).put(
             "result",

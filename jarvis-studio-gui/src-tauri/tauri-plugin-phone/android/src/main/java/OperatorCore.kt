@@ -174,6 +174,9 @@ data class OperatorOptions(
     /** Each step-feed line, with what it is as a code (`StepKind`, or the action that
      *  ran) so a reader never has to parse the line's words back. */
     val onStep: (line: String, ok: Boolean, kind: String) -> Unit = { _, _, _ -> },
+    /** The plan the model gave with its first command (or a replan), as its steps: the
+     *  task card shows it (MASTERPLAN quick win 14). */
+    val onPlan: (steps: List<String>) -> Unit = { },
 )
 
 /** What a step-feed line is, beside the action names an executed move reports as. */
@@ -578,7 +581,10 @@ class OperatorLoop(
                 val fresh = planFrom(cmd)
                 // A replan that brought no plan keeps the old one rather than none.
                 if (fresh.isNotEmpty() || !replanning) plan = fresh
-                if (fresh.isNotEmpty()) emit("${if (replanning) "new plan" else "plan"}: ${fresh.replace(Regex("\\s*\\n\\s*"), " → ").take(120)}", kind = StepKind.PLAN)
+                if (fresh.isNotEmpty()) {
+                    emit("${if (replanning) "new plan" else "plan"}: ${fresh.replace(Regex("\\s*\\n\\s*"), " → ").take(120)}", kind = StepKind.PLAN)
+                    opts.onPlan(planItems(cmd))
+                }
                 replanning = false
             }
 
@@ -1515,7 +1521,14 @@ internal const val VERIFY_SYSTEM =
         "The verdict is pass only if every check is met."
 
 /** The plan that rides on the first command: a list (or lines) → up to 5 numbered steps. */
-internal fun planFrom(cmd: JSONObject): String {
+internal fun planFrom(cmd: JSONObject): String =
+    planItems(cmd)
+        .withIndex()
+        .joinToString("\n") { (i, s) -> "${i + 1}. $s" }
+        .take(420)
+
+/** The plan's steps, unnumbered: up to 5, each at most 110 characters. */
+internal fun planItems(cmd: JSONObject): List<String> {
     val items = when (val p = cmd.opt("plan")) {
         is JSONArray -> (0 until p.length()).map { p.optString(it) }
         is String -> p.lines()
@@ -1525,9 +1538,7 @@ internal fun planFrom(cmd: JSONObject): String {
         .map { it.trim().replace(Regex("^(\\d+[.)]|[-•*])\\s*"), "") }
         .filter { it.isNotEmpty() }
         .take(5)
-        .withIndex()
-        .joinToString("\n") { (i, s) -> "${i + 1}. ${s.take(110)}" }
-        .take(420)
+        .map { it.take(110) }
 }
 
 /** The checker's verdict; null = no verdict. [met]/[unmet]: the parts of the goal its

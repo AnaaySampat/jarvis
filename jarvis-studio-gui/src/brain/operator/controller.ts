@@ -119,6 +119,8 @@ export interface OperatorStatus {
   stepCount?: number;
   /** `kind`: what the step is, as a code (OperatorCore.kt StepKind, or the action that ran). */
   steps?: Array<{ line: string; ok: boolean; kind?: string }>;
+  /** The model's latest plan for the task, as its steps (OperatorCore.kt `planItems`). */
+  plan?: string[];
   benched?: NativeBench[];
   result?: {
     ok: boolean;

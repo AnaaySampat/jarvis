@@ -20,6 +20,12 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device: a phone task's plan on its card.** (MASTERPLAN quick win 14.) The plan the
+operator's model sends with its first command (2–5 steps) was only one "Plan received" row in the chat and a line cut at
+120 characters in the Tasks feed. The Tasks sheet's card now lists it under Plan, and a replan replaces it. No step is
+ticked off: the operator counts commands, not plan steps. Checks: JS tests; `OperatorCoreTest` gained a `planItems`
+case (not run here).
+
 **Built 2026-12-12, never run on a device: "Remember this phrasing?" after the first answer.** (MASTERPLAN quick
 win 13.) A phrasing the direct matcher didn't know waited for the model to answer it the same way twice before it ran
 directly. Now the first such reply carries a chip, "Next time, “shush my phone” can turn Do Not Disturb on straight
@@ -45,13 +51,14 @@ lets both detect it (Chirp `auto`). The "Hey Jarvis" clip follows the setting, a
 Whisper keeps Roman letters for a mostly-Hindi request, whether Chirp 2 accepts `auto` and `en-IN` in its region,
 Hinglish direct commands (MASTERPLAN F5), and replies are still spoken by an English voice.
 
-**Built 2026-12-12, never run on a device or compiled for Android here: a "Talk to Jarvis" Quick Settings tile.**
+**Built 2026-12-12, never run on a device: a "Talk to Jarvis" Quick Settings tile.** Its Kotlin compiled in the Build
+APK workflow (run on `5c680b0`).
 (MASTERPLAN quick win 10.) Add it from the Quick Settings editor; a tap brings JARVIS up as the sheet over the current
 app, already listening, the way the assistant gesture does, without JARVIS being the assistant app. On a locked phone
 Android asks for the unlock first (`TalkTile.kt`, `AssistInbox.pressFromTile`). Checks: `AssistInboxTest` gained two
 cases (not run here). Open: the tile doesn't show whether JARVIS is listening or busy.
 
-**Built 2026-12-12, never run on a device or compiled for Android here: "undo" puts the last change back.**
+**Built 2026-12-12, never run on a device: "undo" puts the last change back.**
 (MASTERPLAN quick win 9.) After "turn on Do Not Disturb", "volume 40", "silent mode", "brightness 80" or
 "auto-rotate off" (direct or through a model), "undo", "undo that", "put it back" or "change it back" within 15
 minutes restores the state the phone reported just before the change, and a second "undo" redoes it. Native reads that
@@ -59,7 +66,7 @@ state (`DirectActions.restoring`, `PhonePlugin.setVolume`), so a change that cha
 undoable. Open: only the last change (a chain's last step); brightness comes back within one step of the 0–255 scale;
 whether `set_volume` lifts a mute on this phone is unchecked; torch, media and alarms have no undo. Checks: `npm test` 1451 passed;
 typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt; `cargo check` of the plugin for desktop and
-`aarch64-linux-android`. The Kotlin was not compiled here.
+`aarch64-linux-android`. The Kotlin compiled in the Build APK workflow (run on `3cdea52`); its tests weren't run.
 
 **Built 2026-12-12, never run on a device: failures in plain words, with one fix button.** (MASTERPLAN quick
 win 8.) Every request that ended on an error said "The request ended without a confirmed result. Check its saved
@@ -107,7 +114,7 @@ the question counts, and a choice for someone the name no longer matches is igno
 (`memory/contactChoices.ts`, Rust `memory::contacts`), at most 100. Open: not listed in the Memory view, so the only
 way to forget one is to decline it. Checks: `npm test` and the core's `cargo test`, clippy (both targets) and fmt.
 
-**Built 2026-12-12, never run on a device or compiled for Android here: message triggers bound to messaging
+**Built 2026-12-12, never run on a device: message triggers bound to messaging
 apps.** (MASTERPLAN quick win 2.) A standing reminder waiting for "when Mum messages" fired on any app's notification
 whose title or sender read "Mum", so any installed app could fire it. It now counts only a notification from a known
 messaging or email app (WhatsApp and Business, Google and Samsung Messages, Telegram, Signal, Messenger, Instagram,
@@ -115,7 +122,7 @@ Snapchat, Discord, Slack, Teams, Google Chat, Gmail, Outlook, Samsung Email: `St
 reminder names it ("Mum messaged you on WhatsApp"). Open: a messaging app missing from the list can't fire one, and
 an intent can't yet be tied to one app or conversation. Checks: `StandingIntentsTest` gained a case (not run here).
 
-**Built 2026-12-12, never run on a device or compiled for Android here: reminders on a later day ring.**
+**Built 2026-12-12, never run on a device: reminders on a later day ring.**
 (MASTERPLAN quick win 1.) "Remind me tomorrow at 9" said at 8, or "on Friday at 5pm", used to set nothing that rang:
 the Clock's alarm intent only takes HH:MM and would ring at the next one, so the result said "Nothing will ring".
 JARVIS now keeps these itself (`ReminderAlarms.kt`): one exact alarm for the earliest, a high-priority notification

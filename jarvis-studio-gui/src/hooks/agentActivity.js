@@ -79,6 +79,14 @@ export function reduceAgentEvent(prev, ev, opts = {}) {
             }
           : t,
       );
+    // A phone task's plan, as its steps (handlers/phone.ts): the task card lists it.
+    case "agent_plan":
+      if (!Array.isArray(d.plan)) return prev;
+      return prev.map((t) =>
+        t.id === d.id
+          ? { ...t, outline: d.plan.filter((s) => typeof s === "string").slice(0, 5) }
+          : t,
+      );
     case "agent_shot": {
       const image = toImageSrc(d.image);
       if (!image) return prev;

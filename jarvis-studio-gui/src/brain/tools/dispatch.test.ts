@@ -78,6 +78,57 @@ describe("onDispatched", () => {
       vi.useRealTimers();
     }
   });
+  it("hands the operator's plan to the task card, once per new plan", async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = makeDeps(undefined);
+      const events: Array<{ event: string; data?: Record<string, unknown> }> = [];
+      deps.onAgentEvent = (ev) => events.push(ev);
+      const plans = [
+        [],
+        ["Open Clock", "Tap Alarm"],
+        ["Open Clock", "Tap Alarm"],
+        ["Open Clock", "Tap +"],
+      ];
+      let poll = 0;
+      const operatorStatus = vi.fn(async () => {
+        const plan = plans[Math.min(poll++, plans.length - 1)];
+        return poll > plans.length
+          ? {
+              ok: true,
+              done: true,
+              plan,
+              result: {
+                ok: true,
+                summary: "Alarm set.",
+                error: null,
+                needsApproval: false,
+                acted: true,
+                findings: [],
+                verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+              },
+            }
+          : { ok: true, done: false, steps: [], plan };
+      });
+      deps.platform.phone = {
+        isEnabled: async () => true,
+        beginTask: async () => ({ ok: true, summary: "Journaled." }),
+        operatorStart: async () => ({ ok: true, summary: "Started." }),
+        finishTask: vi.fn(),
+        operatorStatus,
+      };
+      const pending = dispatch({ type: "phone_task", goal: "Set an alarm in Clock" }, deps);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await pending;
+      expect(events.filter((e) => e.event === "agent_plan").map((e) => e.data?.plan)).toEqual([
+        ["Open Clock", "Tap Alarm"],
+        ["Open Clock", "Tap +"],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads a finished phone task as soon as JARVIS comes back to the front, not a poll later", async () => {
     vi.useFakeTimers();
     let onVisible: (() => void) | undefined;

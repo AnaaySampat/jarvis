@@ -1235,6 +1235,9 @@ class OperatorCoreTest {
         assertEquals("1. Open Clock\n2. Start", planFrom(org.json.JSONObject("""{"do":"x","plan":["Open Clock","Start"]}""")))
         assertEquals("1. Open Clock\n2. Start", planFrom(org.json.JSONObject("{\"do\":\"x\",\"plan\":\"1. Open Clock\\n2) Start\"}")))
         assertEquals("", planFrom(org.json.JSONObject("""{"do":"x"}""")))
+        // The task card's copy: the same steps, unnumbered.
+        assertEquals(listOf("Open Clock", "Start"), planItems(org.json.JSONObject("{\"do\":\"x\",\"plan\":\"1. Open Clock\\n2) Start\"}")))
+        assertEquals(5, planItems(org.json.JSONObject("""{"do":"x","plan":["a","b","c","d","e","f"]}""")).size)
     }
 
     @Test fun focusRefusesANonField_andTypeNeedsAFocusedField() {

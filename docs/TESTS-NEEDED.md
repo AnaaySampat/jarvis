@@ -5,7 +5,7 @@ delete it from this list.
 
 ## Masterplan quick wins (added 2026-12-12)
 
-Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SDK), so build the APK first.
+Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotlin; no Kotlin unit test has run. Build the APK first.
 
 - [ ] **A reminder on a later day rings.** At 8:00 say "remind me tomorrow at 8:05 to pay rent" (or set the phone's
   clock to see it sooner): the reply says it'll notify you, nothing is set in the Clock app, and it's on tomorrow's
@@ -70,6 +70,9 @@ Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SD
   and the reply shows "Next time, “shush my phone” can turn Do Not Disturb on straight away" with Remember this. Tap
   it: "Remembered", and Memory ▸ Learned phrasings lists it as learned. Turn DND off and say it again: it switches at
   once (no model in the Tasks sheet's timings). A request answered by a chat reply, or by two tools, shows no chip.
+- [ ] **Plan on the task card.** "Open Clock and set an alarm for 6:45 tomorrow" (a phone task). Open Tasks while it
+  runs: the card shows Plan with 2–5 numbered steps from the model, none ticked. If the task replans (it says "new
+  plan" in its feed), the list changes to the new one.
 - [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
   can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
   reminder replies that nothing will ring.

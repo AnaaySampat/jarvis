@@ -746,6 +746,9 @@ or add a mid-task step that needs the WebView awake.
 
 - **Roles.** One executor call per command (90s ceiling) and an independent completion
   checker. The plan (2–5 checkable steps) rides on the first command, not its own call.
+  Its steps (`planItems`, the latest replan's) go out in `operator_status` `plan`; the
+  phone handler relays a new one as an `agent_plan` event and the Tasks sheet lists it
+  under Plan, with no step marked done: the operator's step count isn't the plan's.
 - **Vision.** A screenshot is attached only when it earns its latency: first look at an
   app (never JARVIS), after a failure, when stuck, after a coordinate tap, on a sparse
   list (< 10 labelled), or on `look`. If the ladder falls to a route with no image in the
