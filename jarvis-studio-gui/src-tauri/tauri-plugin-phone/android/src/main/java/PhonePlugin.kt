@@ -308,6 +308,19 @@ internal class HomeNetworkArgs {
 }
 
 @InvokeArg
+internal class ReminderSetArgs {
+    var id: String = ""
+    var text: String = ""
+    /** Epoch ms of the moment it's for. */
+    var atMillis: Long = 0
+}
+
+@InvokeArg
+internal class ReminderCancelArgs {
+    var id: String = ""
+}
+
+@InvokeArg
 internal class IntentsSyncArgs {
     var watchJson: String = "[]"
 }
@@ -1147,6 +1160,42 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             })
         } catch (e: Exception) {
             invoke.resolve(result(false, "Couldn't schedule routines: ${e.message}"))
+        }
+    }
+
+    /** A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt). The
+     *  reply says what the phone can really do: `exact` false means Android may hold it
+     *  a few minutes, `notifications` false means nothing will show. */
+    @Command
+    fun reminderSet(invoke: Invoke) {
+        val a = invoke.parseArgs(ReminderSetArgs::class.java)
+        if (a.id.isEmpty() || a.text.isBlank() || a.atMillis <= System.currentTimeMillis()) {
+            invoke.resolve(result(false, "That reminder has no text or its time has passed."))
+            return
+        }
+        try {
+            val s = ReminderAlarms.add(activity.applicationContext, a.id, a.text, a.atMillis)
+            invoke.resolve(result(true, "Reminder scheduled (${s.count} waiting).").apply {
+                put("exact", s.exact)
+                put("notifications", s.notifications)
+            })
+        } catch (e: Exception) {
+            invoke.resolve(result(false, "Couldn't schedule the reminder: ${e.message}"))
+        }
+    }
+
+    /** Drop a later-day reminder: its agenda row was removed. `cancelled` false when
+     *  there was none with that id (it had already rung, or was a Clock alarm). */
+    @Command
+    fun reminderCancel(invoke: Invoke) {
+        val a = invoke.parseArgs(ReminderCancelArgs::class.java)
+        try {
+            val dropped = ReminderAlarms.cancel(activity.applicationContext, a.id)
+            invoke.resolve(result(true, if (dropped) "Reminder cancelled." else "No such reminder.").apply {
+                put("cancelled", dropped)
+            })
+        } catch (e: Exception) {
+            invoke.resolve(result(false, "Couldn't cancel the reminder: ${e.message}"))
         }
     }
 

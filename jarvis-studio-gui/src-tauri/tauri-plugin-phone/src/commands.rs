@@ -167,6 +167,9 @@ phone_command!(poll_telegram(since: i32) -> serde_json::Value, TelegramPollReque
 phone_command!(telegram_reply(seq: i32, text: String) -> serde_json::Value, TelegramReplyRequest);
 phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesResponse, ScheduleRoutinesRequest);
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
+// A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt).
+phone_command!(reminder_set(id: String, text: String, at_millis: i64) -> serde_json::Value, ReminderSetRequest);
+phone_command!(reminder_cancel(id: String) -> serde_json::Value, ReminderCancelRequest);
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
 phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
 // The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.

@@ -121,6 +121,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::telegram_reply,
             commands::schedule_routines,
             commands::poll_routine_tap,
+            commands::reminder_set,
+            commands::reminder_cancel,
             commands::intents_sync,
             commands::poll_intent_fires,
             commands::digest_arm,

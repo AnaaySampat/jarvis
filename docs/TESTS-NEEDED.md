@@ -3,6 +3,20 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Masterplan quick wins (added 2026-12-12)
+
+Unit tests and Rust checks only; the Kotlin was not compiled here (no Android SDK), so build the APK first.
+
+- [ ] **A reminder on a later day rings.** At 8:00 say "remind me tomorrow at 8:05 to pay rent" (or set the phone's
+  clock to see it sooner): the reply says it'll notify you, nothing is set in the Clock app, and it's on tomorrow's
+  agenda. Close JARVIS (swipe from Recents, not force-stop) and reboot the phone before it's due: at 8:05 a heads-up
+  "pay rent" notification with sound, its time showing 08:05. Tapping it opens JARVIS.
+- [ ] **Cancelled with its agenda row.** Set one for Friday, then "remove pay rent from Friday's schedule": the reply
+  says the notification is cancelled too, and nothing posts on Friday.
+- [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
+  can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
+  reminder replies that nothing will ring.
+
 ## Appearance as a menu, and Blip's own page (added 2026-12-11)
 
 Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.

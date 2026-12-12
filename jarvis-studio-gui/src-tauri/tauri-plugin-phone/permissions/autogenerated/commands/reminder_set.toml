@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-reminder-set"
+description = "Enables the reminder_set command without any pre-configured scope."
+commands.allow = ["reminder_set"]
+
+[[permission]]
+identifier = "deny-reminder-set"
+description = "Denies the reminder_set command without any pre-configured scope."
+commands.deny = ["reminder_set"]

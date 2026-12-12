@@ -120,9 +120,10 @@ export const BRAIN_TOOLS: ToolDef[] = [
     name: "set_reminder",
     description:
       "Remind the user of something. Adds it to the agenda AND sets a matching timer or " +
-      "alarm in the phone's Clock app. Give in_seconds for 'in 10 minutes', or time (and " +
-      "date for a later day) for 'at 3pm'. For a plain countdown with nothing to remind " +
-      "('5 minute timer') use set_timer instead.",
+      "alarm in the phone's Clock app, or for a time on a later day, a JARVIS notification " +
+      "at that moment. Give in_seconds for 'in 10 minutes', or time (and date for a later " +
+      "day) for 'at 3pm'. For a plain countdown with nothing to remind ('5 minute timer') " +
+      "use set_timer instead.",
     params: {
       text: str("What to remind the user about."),
       in_seconds: int("Seconds from now, for a reminder 'in' some time (up to a day).", 1, 86_400),

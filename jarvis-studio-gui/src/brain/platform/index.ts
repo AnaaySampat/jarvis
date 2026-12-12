@@ -91,6 +91,21 @@ export interface ClockControl {
   showAlarms(): Promise<ToolResult>;
   showTimers(): Promise<ToolResult>;
   dismissTimer(): Promise<ToolResult>;
+  /** A reminder on a later day than an alarm can reach (the Clock's alarm intent takes
+   *  only HH:MM and rings at the next one): JARVIS's own exact alarm posts a notification
+   *  at `atMillis` (ReminderAlarms.kt). Setting the same `id` again replaces it. */
+  remindAt(id: string, text: string, atMillis: number): Promise<LaterReminder>;
+  /** Drop the later-day reminder `id`; true when there was one. */
+  cancelReminder(id: string): Promise<boolean>;
+}
+
+/** What the phone did with a later-day reminder: `exact` false means Android may hold it
+ *  a few minutes; `notifications` false means nothing will show when it's due. */
+export interface LaterReminder {
+  ok: boolean;
+  summary: string;
+  exact: boolean;
+  notifications: boolean;
 }
 
 /**
@@ -971,6 +986,15 @@ export const androidPlatform: Platform = {
     showAlarms: () => clockAction("show_alarms"),
     showTimers: () => clockAction("show_timers"),
     dismissTimer: () => clockAction("dismiss_timer"),
+    remindAt: async (id, text, atMillis) =>
+      (await phoneJson<LaterReminder>("reminder_set", { id, text, atMillis })) ?? {
+        ok: false,
+        summary: "Reminders on a later day are only available in the phone app.",
+        exact: false,
+        notifications: false,
+      },
+    cancelReminder: async (id) =>
+      (await phoneJson<{ cancelled?: boolean }>("reminder_cancel", { id }))?.cancelled === true,
   },
   calendar: {
     add: (title, startMillis, endMillis = 0, notes = "") =>

@@ -119,6 +119,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(telegram_reply(payload: TelegramReplyRequest) -> serde_json::Value, "telegramReply");
     mobile_command!(schedule_routines(payload: ScheduleRoutinesRequest) -> ScheduleRoutinesResponse, "scheduleRoutines");
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
+    mobile_command!(reminder_set(payload: ReminderSetRequest) -> serde_json::Value, "reminderSet");
+    mobile_command!(reminder_cancel(payload: ReminderCancelRequest) -> serde_json::Value, "reminderCancel");
     mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");
     mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
     mobile_command!(digest_arm(payload: DigestArmRequest) -> serde_json::Value, "digestArm");

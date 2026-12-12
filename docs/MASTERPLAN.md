@@ -26,11 +26,13 @@ same work as that plan's later milestones, seen from another side:
 - One assistant across devices (12) builds on Milestone 2's capability routing and artifact
   manifest.
 
-**Open decision: order.** The ecosystem plan holds new daily-work features until the
-[foundation gate](acceptance/FOUNDATION.md) passes, and that gate is still closed. This
-plan's "Now" phase (quick wins, "This", the self-test) does not wait for it. The OpenClaw set
-was built outside the gate at the developer's request (ECOSYSTEM-PLAN §6); whether this
-plan's items go the same way is the developer's call, to be recorded here once made.
+**Order: the quick wins go first, ahead of the gate.** The ecosystem plan holds new
+daily-work features until the [foundation gate](acceptance/FOUNDATION.md) passes, and that
+gate is still closed. On 12 Dec 2026 the developer chose to start with this plan's quick wins
+anyway, as the OpenClaw set was built outside the gate at their request (ECOSYSTEM-PLAN §6).
+Each one built is recorded in [STATUS](STATUS.md), with its device checks in
+[TESTS-NEEDED](TESTS-NEEDED.md). Whether the rest of the "Now" phase ("This", the self-test)
+also goes ahead of the gate is still open.
 
 ---
 

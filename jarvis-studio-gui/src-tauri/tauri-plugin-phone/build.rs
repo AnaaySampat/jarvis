@@ -83,6 +83,8 @@ const COMMANDS: &[&str] = &[
     "telegram_reply",
     "schedule_routines",
     "poll_routine_tap",
+    "reminder_set",
+    "reminder_cancel",
     "intents_sync",
     "poll_intent_fires",
     "digest_arm",

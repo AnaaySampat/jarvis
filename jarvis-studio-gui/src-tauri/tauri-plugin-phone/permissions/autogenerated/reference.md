@@ -83,6 +83,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-telegram-reply`
 - `allow-schedule-routines`
 - `allow-poll-routine-tap`
+- `allow-reminder-set`
+- `allow-reminder-cancel`
 - `allow-intents-sync`
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
@@ -1607,6 +1609,58 @@ Enables the read_file command without any pre-configured scope.
 <td>
 
 Denies the read_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-reminder-cancel`
+
+</td>
+<td>
+
+Enables the reminder_cancel command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-reminder-cancel`
+
+</td>
+<td>
+
+Denies the reminder_cancel command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-reminder-set`
+
+</td>
+<td>
+
+Enables the reminder_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-reminder-set`
+
+</td>
+<td>
+
+Denies the reminder_set command without any pre-configured scope.
 
 </td>
 </tr>

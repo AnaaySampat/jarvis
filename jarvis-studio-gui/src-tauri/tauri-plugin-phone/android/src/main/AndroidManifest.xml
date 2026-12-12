@@ -140,6 +140,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt). -->
+        <receiver
+            android:name="com.jarvis.phone.ReminderAlarmReceiver"
+            android:exported="false" />
+
         <!-- "When I get home" routines: a Wi-Fi network became available (ArrivalWatcher.kt). -->
         <receiver
             android:name="com.jarvis.phone.ArrivalReceiver"

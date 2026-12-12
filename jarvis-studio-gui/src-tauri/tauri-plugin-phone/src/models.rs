@@ -450,6 +450,22 @@ pub struct ArrivalSyncRequest {
     pub names_json: String,
 }
 
+/// A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt): `id` is
+/// JS's (the moment and the text), `at_millis` the moment in epoch ms.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderSetRequest {
+    pub id: String,
+    pub text: String,
+    #[serde(rename = "atMillis")]
+    pub at_millis: i64,
+}
+
+/// Drop the later-day reminder with this id (its agenda row was removed).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderCancelRequest {
+    pub id: String,
+}
+
 /// The armed "when I get home" / "when <person> messages" standing intents, as JSON
 /// (`schedule.intent_watch`), for StandingIntents.kt.
 #[derive(Debug, Clone, Serialize, Deserialize)]

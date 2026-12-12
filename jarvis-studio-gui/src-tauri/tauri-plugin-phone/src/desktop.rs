@@ -241,6 +241,12 @@ impl<R: Runtime> Phone<R> {
     pub fn home_network(&self, _p: HomeNetworkRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Home Wi-Fi is only known on Android.", "homes": 0, "here": false }))
     }
+    pub fn reminder_set(&self, _p: ReminderSetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Reminders on a later day are only available on Android.", "exact": false, "notifications": false }))
+    }
+    pub fn reminder_cancel(&self, _p: ReminderCancelRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Reminders on a later day are only available on Android.", "cancelled": false }))
+    }
     pub fn intents_sync(&self, _p: IntentsSyncRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Standing reminders for getting home or a message are only available on Android.", "homes": 0, "access": false }))
     }

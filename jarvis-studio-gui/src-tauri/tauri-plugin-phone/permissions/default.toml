@@ -82,6 +82,8 @@ permissions = [
     "allow-telegram-reply",
     "allow-schedule-routines",
     "allow-poll-routine-tap",
+    "allow-reminder-set",
+    "allow-reminder-cancel",
     "allow-intents-sync",
     "allow-poll-intent-fires",
     "allow-digest-arm",

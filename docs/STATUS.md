@@ -20,6 +20,20 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-12, never run on a device or compiled for Android here: reminders on a later day ring.**
+(MASTERPLAN quick win 1.) "Remind me tomorrow at 9" said at 8, or "on Friday at 5pm", used to set nothing that rang:
+the Clock's alarm intent only takes HH:MM and would ring at the next one, so the result said "Nothing will ring".
+JARVIS now keeps these itself (`ReminderAlarms.kt`): one exact alarm for the earliest, a high-priority notification
+on the reminders channel when it's due (marked late if Android held it 10 minutes or more), re-armed by
+`AutonomyBootReceiver` after a reboot or an update. It still goes on that day's agenda within the coming week, and
+removing that agenda row cancels it. A date further off notifies too, and the reply says the agenda can't hold it.
+The reply claims success only when the phone says the notification can show; with JARVIS's notifications off, or off
+the phone, it says nothing will ring. Same-day reminders still go to the Clock app. Checks: `npm test` 1424 passed,
+11 skipped; typecheck and lint clean; `cargo check` of the plugin for desktop and `aarch64-linux-android`. The Kotlin
+(`ReminderAlarms.kt`, its `ReminderAlarmsTest`, the two `PhonePlugin` commands) was not compiled: no Android SDK here.
+Open: editing the agenda row's time, or clearing its whole day, leaves the notification at the old time; a reminder
+past the agenda's week can't be cancelled.
+
 **Built 2026-12-11, never run on a device: a reply that never starts speaking no longer keeps JARVIS busy.** Reported
 on the phone: "what is alpha bromo acid" got its answer on screen, then JARVIS still looked busy. The brain answers it
 in one model call; what held the turn was the wait for speech, which sat out its whole length ceiling (49 s for a
@@ -375,8 +389,9 @@ Spot checks while fuzzing the parser then found minutes dropped: "half past 7 pm
 before and after a time, spoken tens ("twenty-one", "seven thirty pm") and spoken days of the month ("the
 twenty-first of March") are now read.
 The Clock alarm intent only takes HH:MM and rings at the next one, so a reminder for a later day sets no alarm: it
-goes on that day's agenda when it's within the week, and the result says nothing will ring. A time that has passed
-today is filed under tomorrow on the agenda, where its alarm rings.
+goes on that day's agenda when it's within the week, and the result said nothing will ring (since 2026-12-12 JARVIS's
+own alarm notifies instead, above). A time that has passed today is filed under tomorrow on the agenda, where its
+alarm rings.
 
 **Built 2026-12-03, unit tests only: weather with no AI key.** "What's the weather?" and "read my notifications"
 answered "Set up an AI provider" when no key was set up, though neither asks a model (the weather source needs no
