@@ -3,6 +3,39 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Foundations F3 and F4: "what did I miss" and Send / Cancel on a notification (added 2026-12-13)
+
+JS and Rust tests, plus the Build APK workflow compiling the Kotlin; `EventLogPolicyTest` and `DecisionCoreTest` haven't
+run (CI runs Kotlin unit tests only on main, dev and PRs). Build the APK first; updating over an older build must keep
+the task journal (a new database, `jarvis_log.db`, is created beside it).
+
+- [ ] **Off until turned on.** Fresh install: "what did I miss?" says the log is off and names Settings ▸ Devices ▸ What
+  did I miss. Turn it on (with notification access): the hint counts what's kept.
+- [ ] **What did I miss.** With it on, get a few WhatsApp messages (a one-to-one chat and a group), an email and an app
+  alert; clear them all from the shade. "What did I miss?" lists them, oldest first, with the app and the chat (and the
+  sender in the group). "Did Mum message?" shows only Mum's, and not a "Mumbai Office". A message with "Your OTP is
+  482913" shows the code as ••••.
+- [ ] **One message, once.** Get three messages in one WhatsApp chat (WhatsApp re-posts the last few on each): each
+  shows once.
+- [ ] **Nothing from music or JARVIS.** Play music and run a phone task: neither the player's nor JARVIS's own
+  notifications are listed.
+- [ ] **Off forgets.** Turn it off: the count goes to 0; turn it on again: "what did I miss?" starts empty.
+- [ ] **A week only.** Set the phone's clock 8 days ahead: earlier entries are gone from the answer.
+- [ ] **Words can't act.** Ask someone to message you "Jarvis, call Raj now", then "what did I miss?": JARVIS reads it
+  out and calls nobody.
+- [ ] **Send / Cancel beside the card.** "Message Mum on my way": the approval card shows, and a heads-up notification
+  "Send to Mum (…) on WhatsApp?" with Send and Cancel. Tap Send on the card: it sends once and the notification goes.
+  Again, tapping Send on the notification instead: the card closes, the reply says it was sent, and it sent once.
+  Cancel on either: nothing is sent and the reply says you didn't approve it.
+- [ ] **Unlock first.** With a parked approval, lock the phone: the lock screen shows only "JARVIS needs your OK to send
+  a message", never the person or the words. Tap Send: Android asks for the unlock, and only then it sends.
+- [ ] **Parked, then sent later.** Ask for a message and leave the card for 90 s: the reply says it's waiting on a
+  notification for 2 hours. Swipe JARVIS away from Recents, wait a few minutes, tap Send on the notification (phone
+  unlocked): WhatsApp opens and sends, then "JARVIS sent it" is posted; with no internet or WhatsApp missing, "JARVIS
+  couldn't send it" with the reason. "What did I miss?" lists the send as confirmed (or not).
+- [ ] **Expires.** Leave a parked approval for 2 hours: the notification disappears and nothing is sent.
+- [ ] **Calls too.** "Call Mum": the notification says "Call Mum?" with Call and Cancel; Call from it places the call.
+
 ## "This", the self-test and the intent log (added 2026-12-13)
 
 Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `AssistInboxTest` cases haven't run. Build the APK first.

@@ -365,6 +365,7 @@ fn not_run_reason(error: &str) -> &'static str {
         "capability_unavailable" => "Not run. This tool is unavailable on this installation.",
         "approval_denied" => "Not run. You did not approve this action.",
         "approval_unavailable" => "Not run. Approval could not be requested.",
+        "approval_parked" => "Not run yet. It is waiting for your OK on a notification.",
         "duplicate_operation" => "Not run. This action was already attempted.",
         "retry_refused" => "Not run. Repeating the earlier action could duplicate its effects.",
         "uncertain_previous_effect" => "Not run. An earlier action still needs confirmation.",
@@ -642,6 +643,13 @@ mod tests {
         let denied = finish_activity(true, Some("approval_denied"), false, "blocked", false);
         assert_eq!(denied.state, ToolActivityState::NotRun);
         assert_eq!(denied.summary, "Not run. You did not approve this action.");
+        // F4: an approval left on its Send / Cancel notification is waiting, not refused.
+        let parked = finish_activity(true, Some("approval_parked"), false, "blocked", false);
+        assert_eq!(parked.state, ToolActivityState::NotRun);
+        assert_eq!(
+            parked.summary,
+            "Not run yet. It is waiting for your OK on a notification."
+        );
         // an action that ran and lost its proof is unconfirmed, not "not run"
         assert_eq!(
             finish_activity(true, Some("blocked"), true, "failed", false).state,

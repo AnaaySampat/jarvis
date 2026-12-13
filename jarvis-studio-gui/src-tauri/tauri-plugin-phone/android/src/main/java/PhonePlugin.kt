@@ -331,6 +331,23 @@ internal class IntentFiresArgs {
 }
 
 @InvokeArg
+internal class DecisionOpenArgs {
+    /** "message" or "call". */
+    var kind: String = ""
+    var title: String = ""
+    var body: String = ""
+    /** The exact comm_action arguments the user approves. */
+    var payloadJson: String = ""
+}
+
+@InvokeArg
+internal class DecisionIdArgs {
+    var id: String = ""
+    /** decision_answer: "send" or "cancel". */
+    var answer: String = ""
+}
+
+@InvokeArg
 internal class EventLogConfigArgs {
     /** "get" reads the switch; "on"/"off" sets it (off also forgets what it kept). */
     var action: String = "get"
@@ -2746,6 +2763,48 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val a = invoke.parseArgs(DigestArmArgs::class.java)
         val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user, a.routesJson)
         invoke.resolve(result(why == null, why ?: "armed"))
+    }
+
+    /** Open a native decision (Decisions.kt, MASTERPLAN F4) and post its Send / Cancel
+     *  notification. Answers its id. */
+    @Command
+    fun decisionOpen(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionOpenArgs::class.java)
+        launchCommand(invoke) {
+            val (id, why) = Decisions.open(activity, a.kind, a.title, a.body, a.payloadJson)
+            invoke.resolve(result(id != null, why ?: "open").apply { put("id", id ?: "") })
+        }
+    }
+
+    /** The in-app card's answer to a decision. The first answer wins; "send" runs the
+     *  approved action here and answers with its own result. */
+    @Command
+    fun decisionAnswer(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionIdArgs::class.java)
+        launchCommand(invoke) {
+            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), "app")
+            invoke.resolve(JSObject().apply { out.keys().forEach { key -> put(key, out.get(key)) } })
+        }
+    }
+
+    /** One decision as it stands (polled while its card is open). */
+    @Command
+    fun decisionStatus(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionIdArgs::class.java)
+        launchCommand(invoke) {
+            val d = Decisions.status(activity, a.id)
+            invoke.resolve(result(d != null, if (d == null) "not_found" else d.optString("state")).apply {
+                put("decision", d ?: JSONObject.NULL)
+            })
+        }
+    }
+
+    /** Decisions answered away from the app (or expired) since the last look, once. */
+    @Command
+    fun decisionTake(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "taken").apply { put("decisions", Decisions.take(activity)) })
+        }
     }
 
     /** The event log's notification switch (EventLog.kt, MASTERPLAN F3). */

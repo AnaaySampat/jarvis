@@ -20,6 +20,31 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-13, never run on a device: one native event log, and "what did I miss".** (MASTERPLAN F3 and idea 5's
+first step, ahead of the foundation gate at the developer's call.) A Room table (`EventLog.kt`, in its own
+`jarvis_log.db`) holds what happened, each entry with its source, time and a verified flag. Its first writer is the
+notification listener: with Settings ▸ Devices ▸ What did I miss on (off by default), each message is kept once, bound to
+its app's package plus its chat (and sender), and any other notification as one alert; ongoing ones, group summaries and
+JARVIS's own are skipped. Capped at 3,000 entries, deleted after 7 days; turning it off deletes them all. Its second
+writer is the decision router below: JARVIS's own sends and calls, verified only on the action's own result. A new
+read-only tool, `what_did_i_miss` (hours, app, person), reads it through `event_log_query`: oldest first, codes hidden,
+labelled as other people's words. It includes notifications already cleared, which `read_notifications` can't. Open: no
+other sources yet (calls, arrivals, calendar, "this"), no views beyond the one tool, no tombstones. Checks: JS and Rust
+tests; the Kotlin compiled in the Build APK workflow; `EventLogPolicyTest` not run here.
+
+**Built 2026-12-13, never run on a device: a native decision object, with Send / Cancel on a notification.** (MASTERPLAN
+F4 and idea 6's first step.) A message or call approval is now a row in native storage (`Decisions.kt`, table
+`decisions`), opened with exactly the person, number and words on the card. Native posts a heads-up notification "Send
+to Mum (…) on WhatsApp?" with Send and Cancel beside the in-app card; both answer the same row by compare-and-set, so the
+first answer wins and the second is told so. Approving runs exactly the approved action natively (the same
+`DirectActions.comm` that `comm_action` runs) and its own result is the reply. The buttons open an activity, so Android
+unlocks first (plus `setAuthenticationRequired` on Android 12+, and a keyguard check); locked, the notification reads
+only "JARVIS needs your OK to send a message". An unanswered card no longer ends the request: after 90 s the reply says
+it's waiting on the notification, which stays answerable for 2 hours (a default not yet confirmed by the developer, as is hiding the person and words on the lock screen), runs the send with the
+WebView asleep, posts "JARVIS sent it" or why not, and is logged in the event log. Phone-task (operator) consent still
+uses the in-app card only. Open: no Edit button, no spoken or PC surface, no question decisions ("which Priya?") yet.
+Checks: JS tests; the Kotlin compiled in the Build APK workflow; `DecisionCoreTest` not run here.
+
 **Built 2026-12-13, never run on a device: "This", JARVIS reads the app it opens over.** (MASTERPLAN idea 3, first
 step.) The assistant gesture, the Talk tile or "Hey Jarvis" over another app now reads that app's words through the
 accessibility service *before* the see-through sheet draws (once it covers the screen Android stops listing the app's
@@ -112,7 +137,7 @@ Checks: `npm test` 1448 passed; typecheck and lint clean; core `cargo test`, cli
 didn't answer in time. It's under Needs you in Tasks; ask again when you're ready.", the request shows there as
 blocked rather than failed, and a remembered contact choice is kept (a decline still forgets it). Open: the job
 doesn't wait on the prompt past 90 s, and the prompt can't be answered later from a notification; that is masterplan
-item 6 and needs F4. Checks: `npm test` 1441 passed; typecheck and lint clean.
+item 6 and needs F4 (for sends and calls F4 has since parked it: see the decision object above). Checks: `npm test` 1441 passed; typecheck and lint clean.
 
 **Built 2026-12-12, never run on a device: torch, volume and Do Not Disturb work while JARVIS is busy.**
 (MASTERPLAN quick win 6.) A request that came while a turn was still working was turned away with "Still working on

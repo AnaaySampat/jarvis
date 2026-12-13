@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-decision-status"
+description = "Enables the decision_status command without any pre-configured scope."
+commands.allow = ["decision_status"]
+
+[[permission]]
+identifier = "deny-decision-status"
+description = "Denies the decision_status command without any pre-configured scope."
+commands.deny = ["decision_status"]

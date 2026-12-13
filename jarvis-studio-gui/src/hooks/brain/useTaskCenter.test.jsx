@@ -14,7 +14,10 @@ vi.mock("../../brain/workflow", () => ({
   },
   subscribeWorkflows: () => () => {},
 }));
-vi.mock("../../brain/platform", () => ({ androidPlatform: { phone: {} } }));
+const decisionStatus = vi.hoisted(() => vi.fn(async () => ({ state: "open" })));
+vi.mock("../../brain/platform", () => ({
+  androidPlatform: { phone: {}, direct: { decisions: { status: decisionStatus } } },
+}));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 vi.mock("../../brain/tools/httpClient", () => ({ inTauri: () => false }));
 
@@ -90,5 +93,25 @@ describe("the approval prompt", () => {
     });
     expect(allowed.decision).toBe("allow");
     expect(dismissed.decision).toBe("deny");
+  });
+
+  it("closes as answered elsewhere once its notification is answered first", async () => {
+    const asked = {};
+    await act(async () => {
+      center
+        .authorizePhoneAction({ ...REQUEST, decisionId: "d1" })
+        .then((d) => (asked.decision = d));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(decisionStatus).toHaveBeenCalledWith("d1");
+    expect(asked.decision).toBeUndefined();
+    decisionStatus.mockResolvedValue({ state: "done" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(asked.decision).toBe("elsewhere");
+    expect(center.phoneApproval).toBeNull();
   });
 });

@@ -704,7 +704,26 @@ then `comm_action message|call` runs with that approved number. A prompt nobody 
 in 90 s (`useTaskCenter.js` `PROMPT_TIMEOUT_MS`) comes back `unanswered`, not `deny`: nothing
 runs (every reader goes through `approved()`, which only an explicit allow passes), the reply
 says no answer came, never that the user refused, and its `approval_unanswered` error makes
-the result "blocked", so the request waits in Tasks under Needs you. Once the user has
+the result "blocked", so the request waits in Tasks under Needs you.
+
+On the phone the same yes is also a **native decision** (`Decisions.kt`, MASTERPLAN F4).
+Before the card opens, `runComm` (`handlers/comms.ts`) calls `decision_open` with exactly the
+person, number and words on the card (the `comm_action` arguments as `payloadJson`); native
+keeps a row in `jarvis_log.db` and posts a heads-up "Send to … on WhatsApp?" with Send and
+Cancel. Both surfaces answer the same row by compare-and-set (first answer wins; the second
+gets `already_…` and the row). The card's answer goes through `decision_answer`, and on
+"send" native runs `DirectActions.comm` itself and replies with its result, so JS never calls
+`comm_action message|call` beside it. The card polls `decision_status` (700 ms, never the
+event bridge) and closes as `elsewhere` if the notification answered first; `runComm` then
+reports the row's own outcome. The notification's buttons open `DecisionActivity`, so
+Android asks for the unlock first (plus `setAuthenticationRequired` and a keyguard check);
+the lock screen shows only "JARVIS needs your OK to send a message". When the card gives up,
+the decision is **parked**, not dropped: the reply is `approval_parked` ("blocked", Needs you),
+and the notification stays answerable for 2 hours (`DecisionCore.PARK_MS`). A late Send runs
+natively with the WebView asleep, posts "JARVIS sent it" or why not, and writes a receipt to
+the event log; JS takes finished rows once with `decision_take` when the app is next
+visible (`brain/decisions.ts`, which only remembers the contact choice). Without a native
+side (browser, desktop) the card alone asks, as before. Once the user has
 answered "which one?" and that send went through, the answer is offered first for the same
 name next time (`memory/contactChoices.ts`, Rust `memory::contacts`): looked up by its full
 name and shown on the same approval with "as before for …"; declining it forgets the choice. WhatsApp messages go
@@ -994,6 +1013,8 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
+| `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query`; `event_log_config` is the switch |
+| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared on the native model ladder (`NativeOperator.complete`) and keeps the reply for `digest_take`. Prompt and routes are memory-only (§7) |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |

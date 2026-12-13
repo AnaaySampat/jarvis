@@ -212,7 +212,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 
 **In order**
 1. **Now (days to 2 weeks):** the quick wins below, "This" (3), the self-test button (F0), and the typed-intent logging (F5 first step). None needs a foundation. *All built by 13 Dec 2026; their device checks are in TESTS-NEEDED.*
-2. **Next (weeks):** F1, F3 and F4 in parallel. Ship the first visible wins on each: a native read-only routine, "what did I miss", and the native Send / Cancel notification.
+2. **Next (weeks):** F1, F3 and F4 in parallel. Ship the first visible wins on each: a native read-only routine, "what did I miss", and the native Send / Cancel notification. *F3's and F4's first wins built 13 Dec 2026 (device checks in TESTS-NEEDED); F1 not started.*
 3. **Then:** F2 (plan runner) and F6 (Atlas traces). Ship compiled routines and the first learned skills.
 4. **After that:** Missions with the JEE goal as the flagship, the chief of staff, the full Pocket Jarvis, earned trust.
 5. **Later:** the Life Graph, one assistant across devices, the Rust core moved fully native, a local model as an optional speed-up, mini-apps, household roles.

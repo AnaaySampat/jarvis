@@ -92,6 +92,10 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-digest-take`
 - `allow-event-log-query`
 - `allow-event-log-config`
+- `allow-decision-open`
+- `allow-decision-answer`
+- `allow-decision-status`
+- `allow-decision-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -494,6 +498,110 @@ Enables the config_secret_set command without any pre-configured scope.
 <td>
 
 Denies the config_secret_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-answer`
+
+</td>
+<td>
+
+Enables the decision_answer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-answer`
+
+</td>
+<td>
+
+Denies the decision_answer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-open`
+
+</td>
+<td>
+
+Enables the decision_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-open`
+
+</td>
+<td>
+
+Denies the decision_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-status`
+
+</td>
+<td>
+
+Enables the decision_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-status`
+
+</td>
+<td>
+
+Denies the decision_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-take`
+
+</td>
+<td>
+
+Enables the decision_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-take`
+
+</td>
+<td>
+
+Denies the decision_take command without any pre-configured scope.
 
 </td>
 </tr>

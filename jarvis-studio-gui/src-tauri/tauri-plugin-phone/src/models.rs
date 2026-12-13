@@ -484,6 +484,32 @@ pub struct IntentFiresRequest {
     pub since: i32,
 }
 
+/// Open a native decision (Decisions.kt): a Send / Cancel notification for a message or
+/// call. `payload_json` is exactly the comm_action arguments the user approves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionOpenRequest {
+    pub kind: String,
+    pub title: String,
+    pub body: String,
+    pub payload_json: String,
+}
+
+/// The in-app card's answer to a decision ("send" or "cancel").
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionAnswerRequest {
+    pub id: String,
+    pub answer: String,
+}
+
+/// One decision as it stands.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionStatusRequest {
+    pub id: String,
+}
+
 /// The event log's notification switch (EventLog.kt): get, on or off.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

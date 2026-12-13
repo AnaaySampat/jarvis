@@ -180,6 +180,12 @@ phone_command!(digest_take() -> serde_json::Value);
 phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32) -> serde_json::Value, EventLogQueryRequest);
 // The event log's notification switch (EventLog.kt): get, on or off.
 phone_command!(event_log_config(action: String) -> serde_json::Value, EventLogConfigRequest);
+// The native decision router (Decisions.kt): a message or call approval answered on a Send /
+// Cancel notification or the in-app card, first answer wins, run natively once approved.
+phone_command!(decision_open(kind: String, title: String, body: String, payload_json: String) -> serde_json::Value, DecisionOpenRequest);
+phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value, DecisionAnswerRequest);
+phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
+phone_command!(decision_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

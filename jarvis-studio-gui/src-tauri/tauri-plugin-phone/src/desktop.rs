@@ -266,6 +266,18 @@ impl<R: Runtime> Phone<R> {
     pub fn event_log_config(&self, _p: EventLogConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "count": 0 }))
     }
+    pub fn decision_open(&self, _p: DecisionOpenRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android.", "id": "" }))
+    }
+    pub fn decision_answer(&self, _p: DecisionAnswerRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android." }))
+    }
+    pub fn decision_status(&self, _p: DecisionStatusRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "not_found", "decision": null }))
+    }
+    pub fn decision_take(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": true, "summary": "taken", "decisions": [] }))
+    }
     unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))

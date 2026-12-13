@@ -10,6 +10,7 @@ import {
   rememberedContact,
 } from "../../memory/contactChoices";
 import type { ActionSpec, ToolResult } from "../../types";
+import type { DecisionRouter, DecisionView } from "../../platform";
 import type { DispatchDeps, Handler } from "./shared";
 import { UNANSWERED, approved } from "../../operator/controller";
 
@@ -76,38 +77,130 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       error: "approval_unavailable",
     };
   }
+  const reason = calling
+    ? `${video ? "video call" : "call"} ${who}${where}${asBefore}`
+    : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`;
+  // The native decision (Decisions.kt, F4): the same yes is asked on a Send / Cancel
+  // notification, which also stays answerable after the card gives up (parked, 2 h).
+  // Native runs exactly this once approved; without a native side the card alone asks.
+  const router = direct.decisions;
+  const payload = calling
+    ? { action: "call", to, ...target, text: "", video }
+    : { action: "message", to, ...target, text, video: false };
+  const decisionId = router
+    ? await router.open(
+        calling ? "call" : "message",
+        calling ? `${video ? "Video call" : "Call"} ${who}${where}?` : `Send to ${who}${where}?`,
+        calling ? (video ? "Video call" : "Voice call") : text,
+        payload,
+      )
+    : null;
   const decision = await deps.authorizePhoneAction({
     taskId: `${spec.type}_${Date.now()}`,
     risk: "R2",
     action: calling ? "call" : "message",
     target: `${who}${where}`,
-    reason: calling
-      ? `${video ? "video call" : "call"} ${who}${where}${asBefore}`
-      : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`,
+    reason,
     ...(calling ? {} : { text }),
     untrustedScreenText: "",
+    ...(decisionId ? { decisionId } : {}),
   });
-  if (decision === "unanswered") {
-    // Not a no: the choice of contact stands.
-    return {
-      ok: false,
-      summary: `I didn't ${calling ? "call" : "send"} that, sir — ${UNANSWERED}`,
-      error: "approval_unanswered",
-    };
-  }
-  if (!approved(decision)) {
+  const verb = calling ? "call" : "send";
+  const denied = (): ToolResult => {
     // Maybe it was the other one: don't offer this one for the name again.
     if (usual) forgetContactChoice(to);
     const unlearned = usual ? ` I won't assume “${to}” means ${target.name} next time.` : "";
     return {
       ok: false,
-      summary: `I didn't ${calling ? "call" : "send"} that, sir — you didn't approve it.${unlearned}`,
+      summary: `I didn't ${verb} that, sir — you didn't approve it.${unlearned}`,
       error: "approval_denied",
     };
+  };
+  if (decision === "unanswered") {
+    // Not a no: the choice of contact stands.
+    if (decisionId)
+      return {
+        ok: false,
+        summary:
+          `I haven't ${calling ? "called" : "sent"} that yet, sir — it's waiting on a notification. ` +
+          `Tap ${calling ? "Call" : "Send"} there in the next 2 hours, with the phone unlocked, or Cancel.`,
+        error: "approval_parked",
+      };
+    return {
+      ok: false,
+      summary: `I didn't ${verb} that, sir — ${UNANSWERED}`,
+      error: "approval_unanswered",
+    };
   }
-  const result = calling ? await direct.call(target, video) : await direct.message(target, text);
-  if (result.ok) noteContactSent(target.name);
-  return result;
+  if (!decisionId || !router) {
+    if (!approved(decision)) return denied();
+    const result = calling ? await direct.call(target, video) : await direct.message(target, text);
+    if (result.ok) noteContactSent(target.name);
+    return result;
+  }
+  // The card's answer goes to the native row; if the notification was answered first,
+  // the row's own outcome is what happened.
+  let view: DecisionView | null = null;
+  if (decision !== "elsewhere") {
+    const res = await router.answer(decisionId, approved(decision) ? "send" : "cancel");
+    if (!String(res.error ?? "").startsWith("already_")) {
+      if (!approved(decision)) return denied();
+      const result: ToolResult = { ...res };
+      delete (result as { decision?: unknown }).decision;
+      if (result.ok) noteContactSent(target.name);
+      return result;
+    }
+    view = res.decision ?? null;
+  }
+  view = await settledDecision(router, decisionId, view);
+  return decisionResult(view, verb, denied, target.name);
+}
+
+/** The decision once it has stopped moving: the notification's send can still be running
+ *  when the card hears it was answered. Polls the row, never the event bridge (§5). */
+async function settledDecision(
+  router: DecisionRouter,
+  id: string,
+  seen: DecisionView | null,
+  timeoutMs = 60_000,
+): Promise<DecisionView | null> {
+  const done = (v: DecisionView | null) =>
+    !!v && ["done", "failed", "declined", "expired"].includes(v.state);
+  let view = seen;
+  const until = Date.now() + timeoutMs;
+  while (!done(view) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 500));
+    view = await router.status(id);
+  }
+  return view;
+}
+
+/** What a decision answered on the notification comes to, on its own row's word. */
+function decisionResult(
+  view: DecisionView | null,
+  verb: string,
+  denied: () => ToolResult,
+  name: string,
+): ToolResult {
+  if (!view || view.state === "approved")
+    return {
+      ok: false,
+      summary: `It was approved on the notification, but the phone hasn't confirmed the ${verb === "call" ? "call" : "message"} yet, sir. Check before trying again.`,
+      error: "native_outcome_unknown",
+    };
+  if (view.state === "declined") return denied();
+  if (view.state === "expired" || view.state === "open")
+    return {
+      ok: false,
+      summary: `I didn't ${verb} that, sir — ${UNANSWERED}`,
+      error: "approval_unanswered",
+    };
+  if (view.ok) noteContactSent(name);
+  return {
+    ok: view.ok,
+    summary: view.summary || (view.ok ? "Done." : `The ${verb} didn't go through.`),
+    ...(view.ok ? {} : { error: "native_action_failed" }),
+  };
 }
 
 const COMM_APP_LABEL: Record<string, string> = { whatsapp: "WhatsApp", sms: "SMS" };

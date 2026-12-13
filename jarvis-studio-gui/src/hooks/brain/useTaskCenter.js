@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../brain/tools/httpClient";
 import { workflowTask } from "../workflowTasks";
 import { coalesced } from "./shared";
+import { collectDecisions } from "../../brain/decisions";
 import {
   ACTIVE_TASK_STATES,
   TERMINAL_TASK_STATES,
@@ -33,6 +34,8 @@ import {
 // the answer is "unanswered", not "deny": nothing runs, the reply says no answer came
 // (never that the user refused), and the request waits under Needs you in Tasks.
 const PROMPT_TIMEOUT_MS = 90_000;
+// How often an open card checks whether its notification was answered first.
+const DECISION_POLL_MS = 700;
 
 export function useTaskCenter() {
   const [agentTasks, setAgentTasks] = useState(loadRecoveredTaskShells);
@@ -109,8 +112,23 @@ export function useTaskCenter() {
         setPhoneApproval(null);
         resolve("unanswered");
       }, PROMPT_TIMEOUT_MS);
+      // A card with a native decision behind it (Decisions.kt, F4) also closes when its
+      // Send / Cancel notification is answered first: polled, never the event bridge (§5).
+      const router = androidPlatform.direct?.decisions;
+      const watch =
+        request.decisionId && router
+          ? setInterval(async () => {
+              const view = await router.status(request.decisionId).catch(() => null);
+              if (!view || view.state === "open") return;
+              if (phoneApprovalResolveRef.current !== settle) return;
+              phoneApprovalResolveRef.current = null;
+              setPhoneApproval(null);
+              settle("elsewhere");
+            }, DECISION_POLL_MS)
+          : null;
       const settle = (decision) => {
         clearTimeout(timer);
+        if (watch) clearInterval(watch);
         resolve(decision);
       };
       phoneApprovalResolveRef.current = settle;
@@ -122,6 +140,18 @@ export function useTaskCenter() {
         text: request.text,
       });
     });
+  }, []);
+
+  // Sends approved later on their notification ran natively; take them when JARVIS is
+  // looked at again (polled on visibility, §5).
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const look = () => {
+      if (document.visibilityState === "visible") void collectDecisions().catch(() => {});
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
   }, []);
 
   const onAgentEvent = useCallback((ev) => {

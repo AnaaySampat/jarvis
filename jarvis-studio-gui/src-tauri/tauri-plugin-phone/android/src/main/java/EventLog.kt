@@ -16,6 +16,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,19 +87,44 @@ abstract class LifeEventDao {
     abstract suspend fun count(): Int
 }
 
-@Database(entities = [LifeEventEntity::class], version = 1, exportSchema = false)
+@Database(entities = [LifeEventEntity::class, DecisionEntity::class], version = 2, exportSchema = false)
 abstract class JarvisLogDatabase : RoomDatabase() {
     abstract fun events(): LifeEventDao
+    abstract fun decisions(): DecisionDao
 
     companion object {
         @Volatile private var instance: JarvisLogDatabase? = null
+
+        /** v2 adds the decision router's table (Decisions.kt, F4); the log is kept. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `decisions` (
+                        `id` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `answeredBy` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL,
+                        `expiresAtMs` INTEGER NOT NULL,
+                        `answeredAtMs` INTEGER NOT NULL,
+                        `resultOk` INTEGER NOT NULL,
+                        `resultSummary` TEXT NOT NULL,
+                        `reported` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )""",
+                )
+            }
+        }
 
         fun get(context: Context): JarvisLogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 JarvisLogDatabase::class.java,
                 "jarvis_log.db",
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }

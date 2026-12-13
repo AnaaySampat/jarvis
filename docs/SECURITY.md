@@ -47,6 +47,15 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   else's message on screen now reaches a full-tool turn without the user pasting it. Sends and
   calls still need approval. The self-test and the typed-intent log only read; the log keeps
   the first 80 characters of each request on the phone until shared.
+- Sends and calls are approved through a native decision (F4, 2026-12-13, not yet run on a phone): the Send / Cancel
+  notification is answered by native code after an unlock, which the WebView can't press, and native runs exactly the
+  action the row holds, once. That closes part of N4. Not all of it: the in-app card's answer still comes through the
+  WebView, `comm_action` can still be called directly, and phone-task consent is still a JS dialog.
+- The event log ("what did I miss", F3, 2026-12-13, not yet run on a phone) keeps notifications (app, chat, sender,
+  text) on the phone for 7 days, only while its switch is on (off by default; off deletes them). It's app-private
+  storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
+  the same exposure as `read_notifications` (M1), now for cleared notifications too. Nothing in the log starts an
+  effect.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -69,8 +78,11 @@ drivable apps.
 
 - `operator_start` takes `consent` as a flag from JS. Native re-derives the risk but
   trusts the flag.
-- Approval for messages and calls (`runComm` in `brain/tools/dispatch.ts`) is also a JS
-  dialog.
+- Approval for messages and calls (`runComm` in `brain/tools/handlers/comms.ts`) is also a JS
+  dialog, though since 2026-12-13 (F4) it is backed by a native decision: its Send / Cancel
+  notification is answered natively after an unlock, and native runs exactly the approved
+  action. The in-app card's answer still comes from the WebView, and `comm_action` is still
+  exposed.
 - Single-action commands (`tap`, `tap_xy`, `set_text`, ...) and `tv_shell`, which takes
   any shell string, remain callable from the WebView.
 

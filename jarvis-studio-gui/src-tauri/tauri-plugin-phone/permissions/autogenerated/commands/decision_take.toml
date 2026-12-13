@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-decision-take"
+description = "Enables the decision_take command without any pre-configured scope."
+commands.allow = ["decision_take"]
+
+[[permission]]
+identifier = "deny-decision-take"
+description = "Denies the decision_take command without any pre-configured scope."
+commands.deny = ["decision_take"]

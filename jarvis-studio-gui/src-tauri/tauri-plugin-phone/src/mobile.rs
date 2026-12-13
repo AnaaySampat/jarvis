@@ -128,6 +128,10 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(digest_take() -> serde_json::Value, "digestTake");
     mobile_command!(event_log_query(payload: EventLogQueryRequest) -> serde_json::Value, "eventLogQuery");
     mobile_command!(event_log_config(payload: EventLogConfigRequest) -> serde_json::Value, "eventLogConfig");
+    mobile_command!(decision_open(payload: DecisionOpenRequest) -> serde_json::Value, "decisionOpen");
+    mobile_command!(decision_answer(payload: DecisionAnswerRequest) -> serde_json::Value, "decisionAnswer");
+    mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
+    mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

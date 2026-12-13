@@ -182,6 +182,41 @@ export interface DirectControl {
   /** The event log since `sinceMs` ("what did I miss", EventLog.kt), labelled as other
    *  people's words. Absent where there is no native log. */
   missed?(sinceMs: number, app: string, from: string): Promise<ToolResult>;
+  /** The native decision router (Decisions.kt, F4): a send or call approved on a Send /
+   *  Cancel notification or the in-app card, first answer wins, run natively once
+   *  approved. Absent where there is no native side. */
+  decisions?: DecisionRouter;
+}
+
+/** One native decision as it stands. */
+export interface DecisionView {
+  id: string;
+  kind: "message" | "call";
+  title: string;
+  body: string;
+  /** open → approved → done | failed; open → declined | expired. */
+  state: "open" | "approved" | "done" | "failed" | "declined" | "expired";
+  /** "app" (the in-app card) or "notification" (tapped on an unlocked phone). */
+  answeredBy: string;
+  expiresAt: number;
+  /** done/failed: what the action itself reported. */
+  ok: boolean;
+  summary: string;
+  payload: Record<string, unknown>;
+}
+
+export interface DecisionRouter {
+  /** Open a decision for exactly this comm_action; its id, or null when it can't. */
+  open(
+    kind: "message" | "call",
+    title: string,
+    body: string,
+    payload: Record<string, unknown>,
+  ): Promise<string | null>;
+  /** The in-app card's answer. "send" runs the action natively and answers with its
+   *  result; an answer that came second gets `error: "already_…"` and the row. */
+  answer(id: string, answer: "send" | "cancel"): Promise<ToolResult & { decision?: DecisionView }>;
+  status(id: string): Promise<DecisionView | null>;
 }
 
 export interface Platform {
@@ -844,6 +879,55 @@ async function missed(sinceMs: number, app: string, from: string): Promise<ToolR
   return { ok: true, summary: formatMissed(items, sinceMs) + note, data: { count: items.length } };
 }
 
+// ── The native decision router (Decisions.kt, MASTERPLAN F4) ──
+
+const decisionRouter: DecisionRouter = {
+  async open(kind, title, body, payload) {
+    const res = await phoneJson<{ ok: boolean; id?: string }>("decision_open", {
+      kind,
+      title,
+      body,
+      payloadJson: JSON.stringify(payload),
+    });
+    return res?.ok && res.id ? res.id : null;
+  },
+  async answer(id, answer) {
+    if (!inTauri()) return { ok: false, summary: "This only works on the device." };
+    const call = () =>
+      invoke<NativeReply & { decision?: DecisionView }>("plugin:phone|decision_answer", {
+        id,
+        answer,
+      });
+    // A send is an effect: bounded and tracked like comm_action, never reissued.
+    const res =
+      answer === "send"
+        ? ((await nativeOutcomes.call(call, PHONE_INVOKE_TIMEOUT_MS)) as NativeReply & {
+            decision?: DecisionView;
+          })
+        : await phoneJson<NativeReply & { decision?: DecisionView }>("decision_answer", {
+            id,
+            answer,
+          });
+    const out: ToolResult & { decision?: DecisionView } = toResult(res);
+    if (res?.decision) out.decision = res.decision;
+    return out;
+  },
+  async status(id) {
+    const res = await phoneJson<{ ok: boolean; decision?: DecisionView | null }>(
+      "decision_status",
+      { id },
+    );
+    return res?.decision ?? null;
+  },
+};
+
+/** Decisions answered away from the app (a late Send on the notification) or expired,
+ *  handed over once (polled, §5). Empty off-device. */
+export async function decisionTake(): Promise<DecisionView[]> {
+  const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_take", {});
+  return res?.decisions ?? [];
+}
+
 const tauriPhone: PhoneController = {
   async isEnabled() {
     if (!inTauri()) return false;
@@ -1178,6 +1262,7 @@ export const androidPlatform: Platform = {
     message: async (target, text) => toResult(await commAction("message", { ...target, text })),
     call: async (target, video = false) => toResult(await commAction("call", { ...target, video })),
     missed,
+    decisions: decisionRouter,
     async readNotifications(app, from) {
       const res = await phoneJson<NativeReply & { items?: Notice[] }>("notification_action", {
         ...NOTIFICATION_KEYS,

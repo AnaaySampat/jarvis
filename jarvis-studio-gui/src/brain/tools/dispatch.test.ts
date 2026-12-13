@@ -311,6 +311,94 @@ describe("one-step messages and calls", () => {
     return { deps, direct, authorizePhoneAction };
   }
 
+  describe("with the native decision router (F4)", () => {
+    function routed(
+      decision: "allow" | "deny" | "unanswered" | "elsewhere",
+      answer: Record<string, unknown> = { ok: true, summary: "Sent to Mom on WhatsApp." },
+      status: Record<string, unknown> | null = null,
+    ) {
+      const made = commDeps({ decision: decision as "allow" });
+      const decisions = {
+        open: vi.fn(async () => "d1"),
+        answer: vi.fn(async () => answer),
+        status: vi.fn(async () => status),
+      };
+      (made.direct as Record<string, unknown>).decisions = decisions;
+      return { ...made, decisions };
+    }
+
+    it("opens exactly the approved send natively, and native runs it on the card's yes", async () => {
+      const { deps, direct, decisions, authorizePhoneAction } = routed("allow");
+      const res = await dispatch({ type: "message", to: "mom", text: "on my way" }, deps);
+      expect(decisions.open).toHaveBeenCalledWith(
+        "message",
+        "Send to Mom (+91 98200 12345) on WhatsApp?",
+        "on my way",
+        expect.objectContaining({
+          action: "message",
+          number: "+91 98200 12345",
+          text: "on my way",
+        }),
+      );
+      expect(authorizePhoneAction).toHaveBeenCalledWith(
+        expect.objectContaining({ decisionId: "d1" }),
+      );
+      expect(decisions.answer).toHaveBeenCalledWith("d1", "send");
+      // One send, natively: never comm_action beside it.
+      expect(direct.message).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: true, summary: "Sent to Mom on WhatsApp." });
+    });
+
+    it("cancels the native decision on the card's no", async () => {
+      const { deps, decisions } = routed("deny", { ok: true, summary: "Cancelled." });
+      const res = await dispatch({ type: "message", to: "mom", text: "hi" }, deps);
+      expect(decisions.answer).toHaveBeenCalledWith("d1", "cancel");
+      expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+    });
+
+    it("parks an unanswered card on its notification instead of refusing", async () => {
+      const { deps, decisions, direct } = routed("unanswered");
+      const res = await dispatch({ type: "message", to: "mom", text: "hi" }, deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_parked" });
+      expect(res.summary).toMatch(/2 hours/);
+      expect(decisions.answer).not.toHaveBeenCalled();
+      expect(direct.message).not.toHaveBeenCalled();
+      expect(agentResult(res).status).toBe("blocked");
+    });
+
+    it("reports what the notification's answer did, on the row's own word", async () => {
+      const done = { state: "done", ok: true, summary: "Sent to Mom on WhatsApp.", payload: {} };
+      const { deps, decisions } = routed("elsewhere", {}, done);
+      const res = await dispatch({ type: "message", to: "mom", text: "hi" }, deps);
+      expect(decisions.answer).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: true, summary: "Sent to Mom on WhatsApp." });
+
+      const failed = routed(
+        "elsewhere",
+        {},
+        { state: "failed", ok: false, summary: "WhatsApp didn't open.", payload: {} },
+      );
+      expect(await dispatch({ type: "message", to: "mom", text: "hi" }, failed.deps)).toMatchObject(
+        {
+          ok: false,
+          summary: "WhatsApp didn't open.",
+        },
+      );
+    });
+
+    it("a card answered second takes the first answer's outcome", async () => {
+      const { deps } = routed("allow", {
+        ok: false,
+        error: "already_declined",
+        decision: { state: "declined", ok: false, summary: "", payload: {} },
+      });
+      expect(await dispatch({ type: "message", to: "mom", text: "hi" }, deps)).toMatchObject({
+        ok: false,
+        error: "approval_denied",
+      });
+    });
+  });
+
   it("looks the person up, asks about exactly that person and text, then sends", async () => {
     const { deps, direct, authorizePhoneAction } = commDeps({});
     const res = await dispatch(
