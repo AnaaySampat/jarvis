@@ -20,6 +20,20 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-13, never run on a device: learning playbooks from phone tasks.** (MASTERPLAN F6 and the App
+Atlas's first step.) Memory ▸ Playbooks ▸ Learn from my phone tasks (off by default) keeps the steps of each phone task
+the checker passes as a forward trace (`OperatorTrace.kt`, `OperatorTraceStore.kt`): which controls it used, by resource
+id and short description, the anchors on each screen and each step's risk; never typed text, the words on screen,
+passwords or coordinates. It also keeps the request's first 120 characters, to name the playbook. Newest 20, for 14
+days, in no-backup storage; turning it off deletes them. The switch says how many recent tasks could become playbooks,
+lists each with its steps or the reasons it can't, and "Make playbook" saves one as a candidate that needs three verified
+test runs, like a recording. New for replays: a row picked by its words ("tap the contact row that says {contact}"),
+learned when a tapped row equalled a value the task typed or a phrase of its goal; Enter in a search box; Back. Refused
+with reasons: steps that needed your OK, a launch partway, Home, coordinate taps, drags, and adding to text already in a
+field. Open: brink replay, self-healing and shadow promotion aren't built; tasks that send or pay can't be learned; no
+trace for a task that failed. Checks: JS and Rust tests; `OperatorTraceTest`, `WorkflowCoreTest`, `OperatorCoreTest` and
+`OperatorChainTest` run here on the JVM (133 passed); the Android parts compiled in the Build APK workflow.
+
 **Built 2026-12-13, never run on a device: one native event log, and "what did I miss".** (MASTERPLAN F3 and idea 5's
 first step, ahead of the foundation gate at the developer's call.) A Room table (`EventLog.kt`, in its own
 `jarvis_log.db`) holds what happened, each entry with its source, time and a verified flag. Its first writer is the

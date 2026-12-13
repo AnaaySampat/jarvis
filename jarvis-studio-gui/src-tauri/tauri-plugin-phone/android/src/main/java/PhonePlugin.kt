@@ -1919,6 +1919,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(result(true, "Recording discarded."))
             }
             "take" -> invoke.resolve(JSObject(DemoRecorder.take().toString()))
+            // Learn from my phone tasks (MASTERPLAN F6): the kept operator traces. Only the
+            // Memory view calls these; file work, so off the main thread.
+            "trace_status", "trace_config", "trace_list", "trace_delete", "trace_clear" -> autonomyScope.launch {
+                invoke.resolve(JSObject(OperatorTraceStore.command(ctx, args.action, options).toString()))
+            }
             else -> invoke.resolve(JSObject(DemoRecorder.status().toString()))
         }
     }

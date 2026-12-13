@@ -5,7 +5,16 @@
 //! never visible text or typed values. Each step's postcondition comes from the
 //! screen the user's NEXT action happened on, which is exactly what has to be true
 //! before the replay can take that action. A typed value becomes a parameter that
-//! the caller supplies on each run. The candidate still has to pass
+//! the caller supplies on each run.
+//!
+//! The same compiler reads an operator trace (MASTERPLAN F6, `OperatorTrace.kt`): what the
+//! operator did on a task the checker passed, recorded at execution time under the same
+//! rules. A trace adds three things a demonstration doesn't have: each step's risk as the
+//! operator's policy judged it (a step that needed the user's OK is never learned), Enter
+//! in a search box, and a "text reference": the tapped row's words equalled a value the
+//! task typed or a phrase of its goal. That becomes a `textEquals` selector, "the row whose
+//! text equals {parameter}", so the words themselves are never stored, only which value
+//! they matched. The candidate still has to pass
 //! [`procedural::validate_workflow`] and collect three verified runs before it can run
 //! on its own.
 
@@ -14,7 +23,7 @@ use super::CONSEQUENCE;
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Longest procedure the schema accepts, including the opening `open_app`.
 const MAX_STEPS: usize = 24;
@@ -37,11 +46,30 @@ fn one() -> u32 {
     1
 }
 
-/// One thing the user did.
+/// The tapped row's words equalled a value of the run (never the words themselves).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextRef {
+    /// `typed` (a value an earlier step typed) or `goal` (a phrase of the task's goal).
+    pub source: String,
+    /// For `typed`: the index, in the recording's events, of the step that typed it.
+    #[serde(default)]
+    pub event: Option<usize>,
+    /// The resource id of the view that showed the words.
+    #[serde(default)]
+    pub resource_id: String,
+    /// How many views with that id showed those words.
+    #[serde(default)]
+    pub count: u32,
+}
+
+/// One thing the user (or, in a trace, the operator) did.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
-    /// `tap`, `long_press`, `set_text` or `scroll`.
+    /// `tap`, `long_press`, `set_text` or `scroll`; a trace adds `open_app`, `back`,
+    /// `press_enter`, and kinds that can't be replayed (`home`, `tap_point`, `drag`,
+    /// `type_more`, `quick_settings`).
     pub kind: String,
     pub package: String,
     /// The control acted on, or `None` when it had no stable anchor.
@@ -55,6 +83,11 @@ pub struct Event {
     /// The anchors visible when it happened.
     #[serde(default)]
     pub before: Vec<Anchor>,
+    /// A trace's step risk as the operator's policy judged it (`R0`–`R3`).
+    #[serde(default)]
+    pub risk: String,
+    #[serde(default)]
+    pub text_ref: Option<TextRef>,
 }
 
 /// What `DemoRecorder.kt` hands over when recording stops.
@@ -73,6 +106,9 @@ pub struct Recording {
     /// The recorder hit its step or time limit and dropped the rest.
     #[serde(default)]
     pub truncated: bool,
+    /// `trace` for an operator trace; empty for a demonstration.
+    #[serde(default)]
+    pub source: String,
 }
 
 /// The compile verdict. `ok` exactly when `problems` is empty and `candidate` is set.
@@ -94,6 +130,15 @@ fn key(anchor: &Anchor) -> (String, String) {
 
 fn has_anchor(anchor: &Anchor) -> bool {
     !anchor.resource_id.is_empty() || !anchor.content_description.is_empty()
+}
+
+/// Enter submits a search, but in a chat box it sends (see `procedural::SEARCH_FIELD`).
+fn search_field(anchor: &Anchor) -> bool {
+    js::test(
+        r"search|query|find|url|omnibox",
+        "i",
+        &format!("{} {}", anchor.resource_id, anchor.content_description),
+    )
 }
 
 fn consequential(anchor: &Anchor) -> bool {
@@ -150,8 +195,20 @@ fn step_line(kind: &str, shown: &str, direction: &str) -> String {
         "long_press" => format!("Long-press “{shown}”"),
         "set_text" => format!("Type into “{shown}”"),
         "scroll" => format!("Scroll {direction} in “{shown}”"),
+        "press_enter" => format!("Press Enter in “{shown}”"),
+        "back" => "Go back".to_owned(),
         other => format!("{other} “{shown}”"),
     }
+}
+
+/// A step that picks a row by its words: "Tap the “title” row that says your contact".
+fn text_line(kind: &str, shown: &str, param: &str) -> String {
+    let verb = if kind == "long_press" {
+        "Long-press"
+    } else {
+        "Tap"
+    };
+    format!("{verb} the “{shown}” row that says your {}", words(param))
 }
 
 /// A parameter's name as words: `alarm_label` → "alarm label".
@@ -181,6 +238,13 @@ pub fn describe_workflow(workflow: &Value, app: &str) -> Vec<String> {
                 content_description: text(selector.and_then(|s| s.get("contentDescription"))),
                 count: 1,
             };
+            if let Some(param) = selector
+                .and_then(|s| s.get("textEquals"))
+                .and_then(|v| v.get("parameter"))
+                .and_then(Value::as_str)
+            {
+                return text_line(&kind, &label(&anchor), param);
+            }
             let line = step_line(&kind, &label(&anchor), &text(step.get("direction")));
             match step
                 .get("value")
@@ -235,10 +299,14 @@ fn parameter_name(anchor: &Anchor, n: usize, taken: &HashSet<String>) -> String 
 }
 
 /// Merge repeats the recorder can't tell apart: one field typed in several
-/// bursts, one list scrolled several times in a row.
-fn coalesce(events: &[Event]) -> Vec<Event> {
+/// bursts, one list scrolled several times in a row. Returns the kept events, the
+/// recorded index of each, and, for every recorded index, the recorded index of the event
+/// it was merged into.
+fn coalesce(events: &[Event]) -> (Vec<Event>, Vec<usize>, Vec<usize>) {
     let mut out: Vec<Event> = Vec::new();
-    for event in events {
+    let mut kept_at: Vec<usize> = Vec::new();
+    let mut alias: Vec<usize> = Vec::with_capacity(events.len());
+    for (i, event) in events.iter().enumerate() {
         if let Some(last) = out.last() {
             let same_target = match (&last.target, &event.target) {
                 (Some(a), Some(b)) => key(a) == key(b),
@@ -249,12 +317,15 @@ fn coalesce(events: &[Event]) -> Vec<Event> {
                 && (event.kind == "set_text"
                     || (event.kind == "scroll" && last.direction == event.direction));
             if repeat {
+                alias.push(*kept_at.last().unwrap_or(&i));
                 continue;
             }
         }
         out.push(event.clone());
+        kept_at.push(i);
+        alias.push(i);
     }
-    out
+    (out, kept_at, alias)
 }
 
 /// The postconditions for a step that changed `before` into `after`. `next` is the
@@ -317,7 +388,15 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                 .into(),
         );
     }
-    let events = coalesce(&recording.events);
+    let (mut events, mut kept_at, alias) = coalesce(&recording.events);
+    // A trace starts by opening the app, which the workflow's own first step does.
+    if events
+        .first()
+        .is_some_and(|e| e.kind == "open_app" && e.package == package)
+    {
+        events.remove(0);
+        kept_at.remove(0);
+    }
     if events.is_empty() {
         problems.push(format!(
             "Nothing was recorded in {app}. Tap through the task once, then finish."
@@ -330,10 +409,19 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             MAX_STEPS - 1
         ));
     }
+    let trace = recording.source == "trace";
 
     let mut parameters: Vec<Value> = Vec::new();
     let mut taken: HashSet<String> = HashSet::new();
     let mut procedure: Vec<Value> = Vec::new();
+    // Recorded index of a typing step → the parameter it became.
+    let mut typed_params: HashMap<usize, String> = HashMap::new();
+    let mut add_parameter = |anchor: &Anchor, parameters: &mut Vec<Value>| {
+        let param = parameter_name(anchor, parameters.len() + 1, &taken);
+        taken.insert(param.clone());
+        parameters.push(json!({"name": param, "type": "text", "required": true}));
+        param
+    };
 
     for (i, event) in events.iter().enumerate() {
         let n = i + 1;
@@ -341,9 +429,178 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             problems.push(format!(
                 "Step {n} happened outside {app}. A learned task has to stay in one app."
             ));
+            descriptions.push("Something in another app".into());
             continue;
         }
-        let Some(target) = event.target.as_ref().filter(|t| has_anchor(t)) else {
+        // What the operator's policy said when it acted. A demonstration has none: the
+        // user did it themselves.
+        let anchor_label = event.target.as_ref().filter(|t| has_anchor(t)).map(label);
+        if ["R2", "R3"].contains(&event.risk.as_str()) {
+            problems.push(format!(
+                "Step {n}{} needed your OK when JARVIS did it, because it can send, pay, share or change something. Steps like that can't be learned.",
+                anchor_label.as_ref().map_or(String::new(), |l| format!(" (“{l}”)"))
+            ));
+            descriptions.push(step_line(
+                &event.kind,
+                anchor_label.as_deref().unwrap_or("a control"),
+                &event.direction,
+            ));
+            continue;
+        }
+        if trace && !["R0", "R1"].contains(&event.risk.as_str()) {
+            problems.push(format!(
+                "Step {n} wasn't checked for risk when JARVIS did it, so it can't be learned."
+            ));
+            descriptions.push(step_line(
+                &event.kind,
+                anchor_label.as_deref().unwrap_or("a control"),
+                &event.direction,
+            ));
+            continue;
+        }
+        match event.kind.as_str() {
+            "open_app" => {
+                problems.push(format!(
+                    "Step {n} opens an app partway through. A learned task has to stay in one app."
+                ));
+                descriptions.push("Open an app".into());
+                continue;
+            }
+            "home" => {
+                problems.push(format!(
+                    "Step {n} goes to the home screen. A learned task has to stay in one app."
+                ));
+                descriptions.push("Go home".into());
+                continue;
+            }
+            "tap_point" | "drag" => {
+                problems.push(format!(
+                    "Step {n} touched a spot on the screen, not a named control, so it can't be replayed reliably."
+                ));
+                descriptions.push("Touch a spot on the screen".into());
+                continue;
+            }
+            "type_more" => {
+                problems.push(format!(
+                    "Step {n} added to text already in a field, so a replay couldn't know the whole value."
+                ));
+                descriptions.push("Type more into a field".into());
+                continue;
+            }
+            "back" => {
+                let after = events.get(i + 1).map_or(&recording.end, |e| &e.before);
+                let next = events.get(i + 1).and_then(|e| e.target.as_ref());
+                descriptions.push(step_line("back", "", ""));
+                procedure.push(json!({
+                    "stepId": format!("s{n}"),
+                    "action": "back",
+                    "postconditions": derived_postconditions(package, &event.before, after, next),
+                }));
+                continue;
+            }
+            _ => {}
+        }
+        if !["tap", "long_press", "set_text", "scroll", "press_enter"]
+            .contains(&event.kind.as_str())
+        {
+            problems.push(format!("Step {n} is an action JARVIS can't replay."));
+            descriptions.push(event.kind.replace('_', " "));
+            continue;
+        }
+
+        let target = event.target.as_ref().filter(|t| has_anchor(t));
+        let plain = target.filter(|t| t.count == 1 && usable(t));
+        // The control has no anchor of its own that names it alone (a list row: every row
+        // shares one id), but its words equalled a value of the run.
+        let by_text = event
+            .text_ref
+            .as_ref()
+            .filter(|_| plain.is_none() && ["tap", "long_press"].contains(&event.kind.as_str()))
+            .filter(|t| !t.resource_id.is_empty());
+        if let Some(text_ref) = by_text {
+            let row = Anchor {
+                resource_id: text_ref.resource_id.clone(),
+                content_description: String::new(),
+                count: text_ref.count,
+            };
+            let shown = label(&row);
+            let param = match text_ref.source.as_str() {
+                "typed" => text_ref
+                    .event
+                    .and_then(|e| alias.get(e))
+                    .and_then(|e| typed_params.get(e))
+                    .cloned(),
+                "goal" => None,
+                _ => {
+                    problems.push(format!("Step {n}: JARVIS can't tell what “{shown}” said."));
+                    descriptions.push(step_line(&event.kind, &shown, ""));
+                    continue;
+                }
+            };
+            let line_param = param.clone().unwrap_or_else(|| words(&shown));
+            descriptions.push(text_line(&event.kind, &shown, &line_param));
+            if event.password {
+                problems.push(format!(
+                    "Step {n} is a password field. JARVIS never learns passwords."
+                ));
+                continue;
+            }
+            if consequential(&row) || target.is_some_and(consequential) {
+                problems.push(format!(
+                    "Step {n} (“{shown}”) sends, deletes, pays, installs or signs in. Those steps can't be learned."
+                ));
+                continue;
+            }
+            if !usable(&row) {
+                problems.push(format!("Step {n}: “{shown}” has an id JARVIS can't store."));
+                continue;
+            }
+            if text_ref.count == 0 {
+                problems.push(format!(
+                    "Step {n}: the “{shown}” row had already left the screen when JARVIS looked, so it can't be checked on a replay."
+                ));
+                continue;
+            }
+            if text_ref.count != 1 {
+                problems.push(format!(
+                    "Step {n}: {} “{shown}” rows said the same thing, so JARVIS couldn't tell which one it picked.",
+                    text_ref.count
+                ));
+                continue;
+            }
+            if text_ref.source == "typed" && param.is_none() {
+                problems.push(format!(
+                    "Step {n} picks the row that says what an earlier step typed, but that typing can't be learned."
+                ));
+                continue;
+            }
+            let param = match param {
+                Some(p) => p,
+                None => {
+                    let p = add_parameter(&row, &mut parameters);
+                    // The review line names the value it asks for.
+                    if let Some(last) = descriptions.last_mut() {
+                        *last = text_line(&event.kind, &shown, &p);
+                    }
+                    p
+                }
+            };
+            let mut sel = selector(package, &row);
+            if let Some(fields) = sel.as_object_mut() {
+                fields.insert("textEquals".into(), json!({ "parameter": param }));
+            }
+            let after = events.get(i + 1).map_or(&recording.end, |e| &e.before);
+            let next = events.get(i + 1).and_then(|e| e.target.as_ref());
+            procedure.push(json!({
+                "stepId": format!("s{n}"),
+                "action": event.kind,
+                "selector": sel,
+                "postconditions": derived_postconditions(package, &event.before, after, next),
+            }));
+            continue;
+        }
+
+        let Some(target) = target else {
             problems.push(format!(
                 "Step {n}: that control has no id or description, so JARVIS couldn't find it again reliably."
             ));
@@ -384,14 +641,16 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             problems.push(format!("Step {n}: “{shown}” has an id JARVIS can't store."));
             continue;
         }
-        if !["tap", "long_press", "set_text", "scroll"].contains(&event.kind.as_str()) {
-            problems.push(format!("Step {n} is an action JARVIS can't replay."));
-            continue;
-        }
         if event.kind == "scroll"
             && !["up", "down", "left", "right"].contains(&event.direction.as_str())
         {
             problems.push(format!("Step {n}: the scroll direction wasn't recorded."));
+            continue;
+        }
+        if event.kind == "press_enter" && !search_field(target) {
+            problems.push(format!(
+                "Step {n} pressed Enter in “{shown}”, which isn't a search box. Enter can send a message there, so it can't be learned."
+            ));
             continue;
         }
 
@@ -402,9 +661,10 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         step.insert("action".into(), json!(event.kind));
         step.insert("selector".into(), selector(package, target));
         if event.kind == "set_text" {
-            let param = parameter_name(target, parameters.len() + 1, &taken);
-            taken.insert(param.clone());
-            parameters.push(json!({"name": param, "type": "text", "required": true}));
+            let param = add_parameter(target, &mut parameters);
+            if let Some(at) = kept_at.get(i) {
+                typed_params.insert(*at, param.clone());
+            }
             step.insert("value".into(), json!({ "parameter": param }));
             step.insert(
                 "postconditions".into(),
@@ -502,6 +762,8 @@ mod tests {
             password: false,
             direction: String::new(),
             before,
+            risk: String::new(),
+            text_ref: None,
         }
     }
 
@@ -513,6 +775,7 @@ mod tests {
             events,
             end,
             truncated: false,
+            source: String::new(),
         }
     }
 
@@ -703,7 +966,238 @@ mod tests {
         a.direction = "down".into();
         let mut b = a.clone();
         b.direction = "up".into();
-        let merged = coalesce(&[a.clone(), a.clone(), b, a]);
+        let (merged, kept_at, alias) = coalesce(&[a.clone(), a.clone(), b, a]);
         assert_eq!(merged.len(), 3);
+        assert_eq!(kept_at, vec![0, 2, 3]);
+        assert_eq!(alias, vec![0, 0, 2, 3]);
+    }
+
+    // ── Operator traces (F6) ──
+
+    fn traced(kind: &str, target: Option<Anchor>, before: Vec<Anchor>, risk: &str) -> Event {
+        Event {
+            risk: risk.into(),
+            ..event(kind, target, before)
+        }
+    }
+
+    fn text_ref(source: &str, event: Option<usize>, id: &str, count: u32) -> Option<TextRef> {
+        Some(TextRef {
+            source: source.into(),
+            event,
+            resource_id: format!("{PKG}:id/{id}"),
+            count,
+        })
+    }
+
+    fn trace(events: Vec<Event>, end: Vec<Anchor>) -> Recording {
+        Recording {
+            source: "trace".into(),
+            ..recording(events, end)
+        }
+    }
+
+    /// Open the app, search for a name, pick the row that says it: every row shares one id.
+    fn search_and_pick() -> Recording {
+        let search = anchor("search_src_text", "Search");
+        let row = Anchor {
+            count: 4,
+            ..anchor("contact_row", "")
+        };
+        let header = anchor("details_header", "");
+        let mut open = traced("open_app", None, vec![], "R0");
+        open.target = None;
+        let mut pick = traced(
+            "tap",
+            Some(row.clone()),
+            vec![search.clone(), row.clone()],
+            "R1",
+        );
+        pick.text_ref = text_ref("typed", Some(2), "contact_name", 1);
+        trace(
+            vec![
+                open,
+                traced("set_text", Some(search.clone()), vec![search.clone()], "R1"),
+                // A second burst into the same box: merged into the first.
+                traced("set_text", Some(search.clone()), vec![search.clone()], "R1"),
+                pick,
+            ],
+            vec![header],
+        )
+    }
+
+    #[test]
+    fn a_trace_picks_the_row_that_says_what_it_typed() {
+        let out = compile(&search_and_pick());
+        assert_eq!(out.problems, Vec::<String>::new());
+        let wf = out.candidate.expect("candidate");
+        let procedure = wf["procedure"].as_array().expect("procedure");
+        // open_app (the trace's own launch folds into s0), one set_text, one tap.
+        assert_eq!(procedure.len(), 3);
+        assert_eq!(procedure[2]["action"], "tap");
+        assert_eq!(
+            procedure[2]["selector"],
+            json!({"packageName": PKG, "resourceId": format!("{PKG}:id/contact_name"),
+                   "textEquals": {"parameter": "search"}})
+        );
+        // Only the typed value is a parameter: the row reuses it.
+        assert_eq!(wf["parameters"].as_array().map(Vec::len), Some(1));
+        assert_eq!(
+            out.steps[2],
+            "Tap the “contact name” row that says your search"
+        );
+        let lines = describe_workflow(&wf, "Clock");
+        assert_eq!(lines[2], out.steps[2]);
+        // No words from the screen anywhere in it, only anchors and parameter names.
+        assert!(!wf.to_string().contains("Mom"));
+    }
+
+    #[test]
+    fn a_goal_phrase_becomes_its_own_parameter() {
+        let row = Anchor {
+            count: 3,
+            ..anchor("title", "")
+        };
+        let mut pick = traced("tap", Some(row.clone()), vec![row.clone()], "R1");
+        pick.text_ref = text_ref("goal", None, "title", 1);
+        let out = compile(&trace(vec![pick], vec![anchor("switch_widget", "")]));
+        assert_eq!(out.problems, Vec::<String>::new());
+        let wf = out.candidate.expect("candidate");
+        assert_eq!(wf["parameters"][0]["name"], "title");
+        assert_eq!(
+            wf["procedure"][1]["selector"]["textEquals"],
+            json!({"parameter": "title"})
+        );
+        assert_eq!(out.steps[1], "Tap the “title” row that says your title");
+    }
+
+    #[test]
+    fn a_text_reference_needs_one_matching_row() {
+        let row = Anchor {
+            count: 3,
+            ..anchor("title", "")
+        };
+        let mut pick = traced("tap", Some(row.clone()), vec![row.clone()], "R1");
+        pick.text_ref = text_ref("goal", None, "title", 2);
+        let out = compile(&trace(vec![pick.clone()], vec![]));
+        assert!(out.problems[0].contains("2 “title” rows said the same thing"));
+        pick.text_ref = text_ref("goal", None, "title", 0);
+        assert!(compile(&trace(vec![pick.clone()], vec![])).problems[0].contains("left the screen"));
+        // A row named by words that sends something is still refused.
+        pick.text_ref = text_ref("goal", None, "send_button", 1);
+        assert!(
+            compile(&trace(vec![pick.clone()], vec![])).problems[0].contains("can't be learned")
+        );
+        // A typed reference to a step that wasn't learnable.
+        pick.text_ref = text_ref("typed", Some(7), "title", 1);
+        assert!(compile(&trace(vec![pick], vec![])).problems[0].contains("earlier step typed"));
+    }
+
+    #[test]
+    fn a_unique_anchor_beats_the_words() {
+        // The control names itself: no parameter needed for its words.
+        let fab = anchor("fab", "Add alarm");
+        let mut tap = traced("tap", Some(fab.clone()), vec![fab.clone()], "R1");
+        tap.text_ref = text_ref("goal", None, "fab", 1);
+        let out = compile(&trace(vec![tap], vec![anchor("hours", "")]));
+        assert_eq!(out.problems, Vec::<String>::new());
+        let wf = out.candidate.expect("candidate");
+        assert!(wf["procedure"][1]["selector"].get("textEquals").is_none());
+        assert_eq!(wf["parameters"], json!([]));
+    }
+
+    #[test]
+    fn a_trace_refuses_what_needed_an_ok_or_wasnt_checked() {
+        let fab = anchor("fab", "Add alarm");
+        let out = compile(&trace(
+            vec![traced("tap", Some(fab.clone()), vec![fab.clone()], "R2")],
+            vec![],
+        ));
+        assert!(out.problems[0].contains("needed your OK"));
+        let out = compile(&trace(
+            vec![traced("tap", Some(fab.clone()), vec![fab.clone()], "")],
+            vec![],
+        ));
+        assert!(out.problems[0].contains("wasn't checked for risk"));
+        // A demonstration has no policy verdict and needs none.
+        let out = compile(&recording(
+            vec![event("tap", Some(fab.clone()), vec![fab])],
+            vec![anchor("hours", "")],
+        ));
+        assert_eq!(out.problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn steps_a_replay_cant_repeat_are_named() {
+        let fab = anchor("fab", "Add alarm");
+        let field = anchor("edit_label", "Alarm label");
+        let kinds = [
+            ("tap_point", "touched a spot"),
+            ("drag", "touched a spot"),
+            ("home", "home screen"),
+            ("open_app", "opens an app partway"),
+            ("type_more", "added to text"),
+            ("quick_settings", "can't replay"),
+        ];
+        for (kind, says) in kinds {
+            let out = compile(&trace(
+                vec![
+                    traced("tap", Some(fab.clone()), vec![fab.clone()], "R1"),
+                    traced(kind, None, vec![], "R0"),
+                ],
+                vec![],
+            ));
+            assert!(
+                out.problems.iter().any(|p| p.contains(says)),
+                "{kind}: {:?}",
+                out.problems
+            );
+        }
+        // Enter outside a search box could send.
+        let out = compile(&trace(
+            vec![traced(
+                "press_enter",
+                Some(field.clone()),
+                vec![field],
+                "R1",
+            )],
+            vec![],
+        ));
+        assert!(out.problems[0].contains("isn't a search box"));
+    }
+
+    #[test]
+    fn back_and_enter_in_a_search_box_compile() {
+        let search = anchor("search_src_text", "Search");
+        let results = anchor("results", "");
+        let out = compile(&trace(
+            vec![
+                traced("set_text", Some(search.clone()), vec![search.clone()], "R1"),
+                traced(
+                    "press_enter",
+                    Some(search.clone()),
+                    vec![search.clone()],
+                    "R1",
+                ),
+                traced("back", None, vec![search.clone(), results.clone()], "R0"),
+            ],
+            vec![search.clone()],
+        ));
+        assert_eq!(out.problems, Vec::<String>::new());
+        assert_eq!(
+            out.steps,
+            vec![
+                "Open Clock",
+                "Type into “Search”",
+                "Press Enter in “Search”",
+                "Go back"
+            ]
+        );
+        let wf = out.candidate.expect("candidate");
+        assert_eq!(wf["procedure"][3]["action"], "back");
+        assert!(wf["procedure"][3].get("selector").is_none());
+        let lines = describe_workflow(&wf, "Clock");
+        assert_eq!(lines[2], "Press Enter in “Search”");
+        assert_eq!(lines[3], "Go back");
     }
 }

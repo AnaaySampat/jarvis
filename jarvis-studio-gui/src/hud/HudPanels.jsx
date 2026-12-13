@@ -13,6 +13,7 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
+import { LearnFromTasks } from "./LearnFromTasks";
 import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
@@ -759,12 +760,20 @@ export function MemoryOverlay({
             )}
 
             {tab === "playbooks" && IS_MOBILE && !q && (
-              <RecordDemonstration
-                onSaved={(id) => {
-                  setJustSaved(id || null);
-                  onMemoryChanged?.();
-                }}
-              />
+              <>
+                <RecordDemonstration
+                  onSaved={(id) => {
+                    setJustSaved(id || null);
+                    onMemoryChanged?.();
+                  }}
+                />
+                <LearnFromTasks
+                  onSaved={(id) => {
+                    setJustSaved(id || null);
+                    onMemoryChanged?.();
+                  }}
+                />
+              </>
             )}
 
             {tab === "conversations" && currentCount > 0 && !q && (

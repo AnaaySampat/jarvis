@@ -17,7 +17,9 @@ export type WorkflowAction =
   | "back"
   | "home"
   | "wait_for"
-  | "read_element";
+  | "read_element"
+  /** The keyboard's Enter in a search field (the schema refuses any other field). */
+  | "press_enter";
 
 export interface AppVersionConstraint {
   packageName: string;
@@ -43,6 +45,10 @@ export interface StableSelector {
   contentDescription?: string;
   testTag?: string;
   role?: "button" | "field" | "list" | "list_item" | "tab" | "switch" | "text";
+  /** "The row whose text equals {parameter}" (MASTERPLAN F6): the control's words must
+   *  equal this run's value of the parameter. Only on a tap, long-press or wait step, and
+   *  only beside a resource id. The words are never stored, only the parameter's name. */
+  textEquals?: ParameterReference;
 }
 
 export type WorkflowCondition =

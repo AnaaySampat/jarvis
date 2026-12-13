@@ -3,6 +3,37 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Foundation F6: learning playbooks from phone tasks (added 2026-12-13)
+
+JS and Rust tests pass, and `OperatorTraceTest`, `WorkflowCoreTest`, `OperatorCoreTest` and `OperatorChainTest` passed on
+the JVM here. `OperatorTraceStore.kt` and the `NativeOperator` and `PhonePlugin` hooks are only compiled (Build APK). Use
+an app with a search box and a list of named rows, such as Contacts or a music app.
+
+- [ ] **Off by default.** Memory ▸ Playbooks shows "Learn from my phone tasks" unticked. Run a phone task: `adb shell
+  run-as com.jarvis.app ls no_backup` shows no `operator_traces_v1.json`.
+- [ ] **A passed task is kept.** Tick it, then ask "open my chat with Mom in WhatsApp" (or "play Arijit Singh on
+  Spotify"). When it's done, the switch says "1 of 1 recent phone task could become a playbook" (or why not).
+- [ ] **A failed or stopped task isn't.** Press STOP partway through a task, and give one that fails: the count doesn't
+  change.
+- [ ] **What the file holds.** `adb shell run-as com.jarvis.app cat no_backup/operator_traces_v1.json`: ids like
+  `com.whatsapp:id/...` and short descriptions only. Not there: the words typed, a message preview, any password, the
+  status bar's ids. The request's words are there (in "goal").
+- [ ] **Make playbook.** Tap Show, then Make playbook on the task: the steps read "Type into …", "Press Enter in …" and
+  "Tap the … row that says your …". Save, then test-run it with another name ("Dad"): it taps
+  Dad's row. After three passed runs it's promoted; the trace is gone from the list once saved.
+- [ ] **Ambiguous or missing row.** Test-run it with a name that isn't there, or one two rows share: the run stops with
+  "isn't on screen" or "several controls match" and taps nothing.
+- [ ] **A risky row is refused.** If the app has a row whose words are "Delete" or "Block", test-run with that value: the
+  run fails with "won't touch" and nothing is tapped.
+- [ ] **Enter only in search.** A task that pressed Enter in a chat's message box shows "presses Enter outside a search
+  field" or "isn't a search box" under Why not, and can't be made a playbook.
+- [ ] **Sends can't be learned.** "Message Mom saying hi" (approved) leaves a trace whose Why not says a step needed your
+  OK.
+- [ ] **Turning it off deletes.** Untick the switch: the file is gone. Forget all and each row's Forget remove them too.
+- [ ] **Expiry.** Set the phone's date 15 days ahead and open Memory ▸ Playbooks: the old traces are gone.
+- [ ] **Hindi names.** In Contacts, a task that typed a Hindi name and tapped it makes a playbook whose replay with
+  another Hindi name taps the right row.
+
 ## Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)
 
 JS and Rust tests pass; the Kotlin is compiled by the Build APK workflow, but `ModelPlanTest`, `RoutineBriefTest` and the
