@@ -17,4 +17,13 @@ describe("agent activity steps", () => {
     // its words name an action ("clicked").
     expect(steps.map(stepIcon)).toEqual(["🧭", "🖱", "✕", "•"]);
   });
+
+  it("keeps a phone task's plan as its steps, the latest replacing the last", () => {
+    let feed = reduceAgentEvent([], { event: "agent_task", data: { id: "t", goal: "g" } });
+    feed = reduceAgentEvent(feed, { event: "agent_plan", data: { id: "t", plan: ["a", "b"] } });
+    feed = reduceAgentEvent(feed, { event: "agent_plan", data: { id: "t", plan: ["c", 4, "d"] } });
+    expect(feed[0].outline).toEqual(["c", "d"]);
+    expect(feed[0].items).toEqual([]);
+    expect(reduceAgentEvent(feed, { event: "agent_plan", data: { id: "t" } })).toBe(feed);
+  });
 });

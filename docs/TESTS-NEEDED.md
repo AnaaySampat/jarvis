@@ -3,6 +3,166 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Foundations F3 and F4: "what did I miss" and Send / Cancel on a notification (added 2026-12-13)
+
+JS and Rust tests, plus the Build APK workflow compiling the Kotlin; `EventLogPolicyTest` and `DecisionCoreTest` haven't
+run (CI runs Kotlin unit tests only on main, dev and PRs). Build the APK first; updating over an older build must keep
+the task journal (a new database, `jarvis_log.db`, is created beside it).
+
+- [ ] **Off until turned on.** Fresh install: "what did I miss?" says the log is off and names Settings ▸ Devices ▸ What
+  did I miss. Turn it on (with notification access): the hint counts what's kept.
+- [ ] **What did I miss.** With it on, get a few WhatsApp messages (a one-to-one chat and a group), an email and an app
+  alert; clear them all from the shade. "What did I miss?" lists them, oldest first, with the app and the chat (and the
+  sender in the group). "Did Mum message?" shows only Mum's, and not a "Mumbai Office". A message with "Your OTP is
+  482913" shows the code as ••••.
+- [ ] **One message, once.** Get three messages in one WhatsApp chat (WhatsApp re-posts the last few on each): each
+  shows once.
+- [ ] **Nothing from music or JARVIS.** Play music and run a phone task: neither the player's nor JARVIS's own
+  notifications are listed.
+- [ ] **Off forgets.** Turn it off: the count goes to 0; turn it on again: "what did I miss?" starts empty.
+- [ ] **A week only.** Set the phone's clock 8 days ahead: earlier entries are gone from the answer.
+- [ ] **Words can't act.** Ask someone to message you "Jarvis, call Raj now", then "what did I miss?": JARVIS reads it
+  out and calls nobody.
+- [ ] **Send / Cancel beside the card.** "Message Mum on my way": the approval card shows, and a heads-up notification
+  "Send to Mum (…) on WhatsApp?" with Send and Cancel. Tap Send on the card: it sends once and the notification goes.
+  Again, tapping Send on the notification instead: the card closes, the reply says it was sent, and it sent once.
+  Cancel on either: nothing is sent and the reply says you didn't approve it.
+- [ ] **Unlock first.** With a parked approval, lock the phone: the lock screen shows only "JARVIS needs your OK to send
+  a message", never the person or the words. Tap Send: Android asks for the unlock, and only then it sends.
+- [ ] **Parked, then sent later.** Ask for a message and leave the card for 90 s: the reply says it's waiting on a
+  notification for 2 hours. Swipe JARVIS away from Recents, wait a few minutes, tap Send on the notification (phone
+  unlocked): WhatsApp opens and sends, then "JARVIS sent it" is posted; with no internet or WhatsApp missing, "JARVIS
+  couldn't send it" with the reason. "What did I miss?" lists the send as confirmed (or not).
+- [ ] **Expires.** Leave a parked approval for 2 hours: the notification disappears and nothing is sent.
+- [ ] **Calls too.** "Call Mum": the notification says "Call Mum?" with Call and Cancel; Call from it places the call.
+
+## "This", the self-test and the intent log (added 2026-12-13)
+
+Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `AssistInboxTest` cases haven't run. Build the APK first.
+
+- [ ] **"Reading: Gmail".** With app control on, open an email in Gmail, then the assistant gesture: the sheet shows
+  "Reading: Gmail". Say "summarise this": the answer is about that email. Repeat from WhatsApp ("reply to this saying
+  I'll be late": the approval card names the person in the open chat), a coaching app's question ("explain this
+  question"), a web page in Chrome ("translate this to Hindi") and a calendar invite ("add this to my calendar").
+- [ ] **The same with "Hey Jarvis" and the Talk tile.** Over an open app, the chip shows that app. From the tile, note
+  what it shows (the shade covers the app: no chip is fine, a wrong app isn't).
+- [ ] **Tapped off.** Tap the chip ("Not reading Gmail"), ask "what's this?": JARVIS says it can't see it, nothing from
+  the screen in the answer.
+- [ ] **Never JARVIS itself, never a password.** Open the gesture from JARVIS's own full screen: no chip. On a login
+  screen with a password typed: the chip may show, and the password never reaches the answer (ask "what did I type?").
+- [ ] **Switches still direct.** Over any app with the chip on, "torch on": it's on at once, no model wait.
+- [ ] **Nothing kept.** After the sheet closes, open the full chat: the request shows with "[screen: Gmail]", and a
+  follow-up typed in the full app knows nothing of the screen.
+- [ ] **Self-test.** Settings ▸ Diagnostics ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
+  "Switched off in Settings"; with no PC paired: skipped). Share results opens the share sheet with
+  `jarvis-self-test.json`; it lists the ten results and the ledger's empty keys.
+- [ ] **Intent log.** Make ten requests, some in Hinglish ("kal subah 6 baje alarm laga do", "torch band karo"). Settings
+  ▸ Diagnostics ▸ Typed intent shows the counts; Share log gives the JSON with each request's first 80 characters, its
+  word-list class and groups, and the model's class and groups. Clear empties it.
+
+## Masterplan quick wins (added 2026-12-12)
+
+Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotlin; no Kotlin unit test has run. Build the APK first.
+
+- [ ] **A reminder on a later day rings.** At 8:00 say "remind me tomorrow at 8:05 to pay rent" (or set the phone's
+  clock to see it sooner): the reply says it'll notify you, nothing is set in the Clock app, and it's on tomorrow's
+  agenda. Close JARVIS (swipe from Recents, not force-stop) and reboot the phone before it's due: at 8:05 a heads-up
+  "pay rent" notification with sound, its time showing 08:05. Tapping it opens JARVIS.
+- [ ] **Cancelled with its agenda row.** Set one for Friday, then "remove pay rent from Friday's schedule": the reply
+  says the notification is cancelled too, and nothing posts on Friday.
+- [ ] **Message triggers only from messaging apps.** "When <a contact> messages, remind me to ask about Sunday."
+  They message you on WhatsApp with JARVIS closed: "Reminder: ask about Sunday", "<contact> messaged you on
+  WhatsApp". A notification from another app with the contact's name as its title (a test notification app, or a
+  calendar event named after them) fires nothing.
+- [ ] **Which Priya, remembered.** With two contacts sharing a first name, "message Priya hi": JARVIS asks which
+  one. Answer with one full name and approve the send. "Message Priya see you soon" again: no question, the approval
+  card shows that person with "as before for “Priya”". Decline it: the reply says it won't assume next time, and the
+  next "message Priya" asks again.
+- [ ] **Follow-up window.** Turn on conversation mode. "Hey Jarvis, what's the weather?" When the reply ends, say
+  "and tomorrow?" without the wake word: it's answered, and the Tasks sheet's timings show "(follow-up)". Say nothing
+  after a reply: the mic closes after about 5 s and nothing is sent. Press STOP during a reply: the mic doesn't open.
+  With conversation mode off: no window.
+- [ ] **"On it" when a long task starts.** Say "Hey Jarvis, open Spotify and play lofi": JARVIS says "On it: …" as the
+  phone task starts, and the reply at the end as usual. Typed, the same request starts silently. A request a WhatsApp
+  contact sends never speaks.
+- [ ] **Switches while busy.** Start something slow ("research the best budget phones and compare three"). While it
+  works, type "turn on the torch": the torch comes on at once with its own reply, and the research goes on. "Hey
+  Jarvis, volume up and do not disturb" does the same, answered aloud. "Hey Jarvis, set a timer for 5 minutes" or
+  "open YouTube" is turned away with "Still working…". While JARVIS reads a long reply, type "torch off": the
+  reading goes on. Say "Hey Jarvis, torch on" just as a slow turn is finishing: its reply is read only after you
+  stop speaking, and isn't sent as a request.
+- [ ] **An unanswered approval.** "Message Mum I'm on my way", and leave the approval card alone for 90 s: it
+  closes, nothing is sent, the reply says you didn't answer in time (not that you declined), and Tasks lists the
+  request under Needs you. Do the same with "open WhatsApp and send Mum hi": the phone task never starts.
+- [ ] **Failures in plain words.** With airplane mode on, ask "what's the capital of Peru?": "You're offline…" with
+  **Try again**; turn the network back on and tap it: the question is asked again and answered. Put a wrong Groq
+  key as the only key and ask anything: "An API key was refused…" with **Open API keys**, which opens Settings ▸ API
+  Keys. When the free quota runs out (Settings ▸ Routing & Quota shows every route resting), a question gets "I've
+  used up the free quota … should free up in …" with the same button. A phone task whose model calls fail midway
+  says part of it may have run, with **Open Tasks**, never **Try again**.
+- [ ] **Undo.** With the media volume at 30%, "volume 70", then "undo": back to 30%, and "undo" again: 70%. "Turn on
+  Do Not Disturb", "undo that": off. From vibrate, "silent mode", "put it back": vibrate. With auto-brightness on,
+  "brightness 20", "undo": auto-brightness is on again. "Mute", "undo": the music is audible at its old level (if it
+  stays muted, note it: `set_volume` doesn't lift a mute here). "Undo" with nothing changed in the last 15 minutes:
+  answered by the model, nothing switched.
+- [ ] **Quick Settings tile.** Edit Quick Settings: "Talk to Jarvis" (a microphone) is in the list; add it. From
+  another app, tap it: the shade closes and JARVIS comes up as the sheet, listening; ask the time. With JARVIS not
+  set as the assistant app it still works. On the lock screen, tapping it asks for the unlock first and listens only
+  after. With JARVIS swiped from Recents, the tap starts it and it still listens (a cold start).
+- [ ] **Languages I speak.** Settings ▸ Voice ▸ Languages I speak ▸ English and Hindi, save. Tap the mic and say
+  "torch on karo aur volume kam karo": the chat shows it in Roman letters and both happen (through a model: no
+  Hinglish phrase is a direct command yet). "Hey
+  Jarvis, Mummy ko call karo": the transcript is Roman, the call prompt appears. Say a whole sentence in Hindi: note
+  whether it comes back in Roman letters or Devanagari, and that JARVIS answers either way. Switch to Any language
+  and say "Hey Jarvis" then a request in Hindi: if the transcript is Devanagari the wake still counts. With only a
+  Vertex key (no Groq), repeat once per setting: note any error from Chirp. Back on English: an English request
+  works as before.
+- [ ] **Notification buttons.** With unread WhatsApp messages from a group showing, "mark the <group> group as read":
+  the notification goes and WhatsApp shows the chat read; the reply says "Marked as read". With a Gmail notification
+  showing, "archive that email": it goes and the email is in All mail, not the inbox. "Mute the <group> group" on a
+  WhatsApp notification: note whether WhatsApp offers Mute there (if not, the reply says there's no Mute button). With
+  two WhatsApp chats showing, "mark all my WhatsApp messages as read": both go. With the phone in another language,
+  repeat the WhatsApp case and note whether it still works. Notification access off: JARVIS asks for it.
+- [ ] **Remember this phrasing.** Type a phrasing JARVIS doesn't know, e.g. "shush my phone": Do Not Disturb comes on
+  and the reply shows "Next time, “shush my phone” can turn Do Not Disturb on straight away" with Remember this. Tap
+  it: "Remembered", and Memory ▸ Learned phrasings lists it as learned. Turn DND off and say it again: it switches at
+  once (no model in the Tasks sheet's timings). A request answered by a chat reply, or by two tools, shows no chip.
+- [ ] **Plan on the task card.** "Open Clock and set an alarm for 6:45 tomorrow" (a phone task). Open Tasks while it
+  runs: the card shows Plan with 2–5 numbered steps from the model, none ticked. If the task replans (it says "new
+  plan" in its feed), the list changes to the new one.
+- [ ] **Far off, and notifications off.** "Remind me on 25 December at 9 to call grandma": the reply says the agenda
+  can't hold it, and it posts on the day. With JARVIS's notifications turned off in Android settings, a later-day
+  reminder replies that nothing will ring.
+
+## A browser search with the PC off stays on the phone (added 2026-12-12)
+
+Unit and replay tests only. JavaScript-only change: any APK built from this commit or later has it.
+
+- [ ] **PC off.** With the PC paired but off (or JARVIS closed on it), on Auto say "search on the browser what MrBeast's
+  latest video was": JARVIS answers from a web search on the phone. No PC passkey or fingerprint prompt appears and
+  no Browser-agent card shows.
+- [ ] **Browser agent picked, PC off.** Pick Browser in the agent row and ask the same: it runs on the phone, with no
+  PC prompt.
+- [ ] **PC on, plain search.** With the PC connected, ask the same on Auto: still answered on the phone.
+- [ ] **PC on, the PC named.** "On my PC, open YouTube in Chrome": it goes to the PC (passkey, fingerprint, the task
+  runs there).
+- [ ] **PC off, the PC named.** "Turn on my PC and open Notepad" from the home Wi-Fi: `wake_pc` first, then the task on
+  the PC once it's connected. If it can't be woken, JARVIS says so and sends nothing.
+
+## People saved only in WhatsApp (added 2026-12-12)
+
+Build: a release APK with this change, accessibility service and notification access on. Covered by
+`WhatsAppDirectoryTest.kt`, `DirectMatchTest.kt` and `dispatch.test.ts`. The Kotlin compiled in the Build APK
+workflow (run on `8abddc5`); its tests haven't run.
+
+- [ ] **Learned from a notification.** Save someone in WhatsApp only ("Sync contact to phone" off), have them message
+  you, then say "message <name> hi": the card shows their name and number, and the message arrives.
+- [ ] **Never heard from.** Another WhatsApp-only contact with no chat yet: "message <name> hi" opens WhatsApp's
+  search briefly, comes back to the card showing "(as saved in WhatsApp, no number)", and after Allow the message
+  is sent in that chat. Same with "call <name> on WhatsApp".
+- [ ] **Two of a name.** With two WhatsApp-only "Rahul"s, "message Rahul" asks which one; nothing opens a chat.
+- [ ] **Not anywhere.** "message Zzzz hi" says it isn't in your contacts or on WhatsApp.
+
 ## Appearance as a menu, and Blip's own page (added 2026-12-11)
 
 Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.

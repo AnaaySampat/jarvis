@@ -21,6 +21,7 @@ fn unavailable() -> ActionResponse {
         code: Some("not_on_device".into()),
         generation: None,
         verification: None,
+        undo: None,
     }
 }
 
@@ -241,6 +242,12 @@ impl<R: Runtime> Phone<R> {
     pub fn home_network(&self, _p: HomeNetworkRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Home Wi-Fi is only known on Android.", "homes": 0, "here": false }))
     }
+    pub fn reminder_set(&self, _p: ReminderSetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Reminders on a later day are only available on Android.", "exact": false, "notifications": false }))
+    }
+    pub fn reminder_cancel(&self, _p: ReminderCancelRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Reminders on a later day are only available on Android.", "cancelled": false }))
+    }
     pub fn intents_sync(&self, _p: IntentsSyncRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Standing reminders for getting home or a message are only available on Android.", "homes": 0, "access": false }))
     }
@@ -252,6 +259,24 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "armed": "", "outcome": null }))
+    }
+    pub fn event_log_query(&self, _p: EventLogQueryRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "items": [] }))
+    }
+    pub fn event_log_config(&self, _p: EventLogConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "count": 0 }))
+    }
+    pub fn decision_open(&self, _p: DecisionOpenRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android.", "id": "" }))
+    }
+    pub fn decision_answer(&self, _p: DecisionAnswerRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android." }))
+    }
+    pub fn decision_status(&self, _p: DecisionStatusRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "not_found", "decision": null }))
+    }
+    pub fn decision_take(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": true, "summary": "taken", "decisions": [] }))
     }
     unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
@@ -280,6 +305,9 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn assist_close(&self, _p: AssistCloseRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "compact": false }))
+    }
+    pub fn assist_screen(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false }))
     }
     pub fn schedule_routines(&self, _p: ScheduleRoutinesRequest) -> crate::Result<ScheduleRoutinesResponse> {
         Ok(ScheduleRoutinesResponse {

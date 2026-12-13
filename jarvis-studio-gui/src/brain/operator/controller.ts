@@ -17,8 +17,24 @@ import type { ToolResult } from "../types";
 export type PhoneRisk = "R0" | "R1" | "R2" | "R3";
 
 /** The user's answer to the up-front consent prompt. `allow_task` is accepted for
- *  the UI's sake and means the same as `allow`: consent covers this one task. */
-export type PhoneApprovalDecision = "allow" | "deny" | "allow_task";
+ *  the UI's sake and means the same as `allow`: consent covers this one task.
+ *  `unanswered`: the prompt went unanswered until its deadline. Not a refusal, and
+ *  never reported as one, but nothing runs on it: read a decision with `approved`.
+ *  `elsewhere`: the native decision behind the card (`decisionId`) was answered on another
+ *  surface (its Send / Cancel notification) first; native ran it or not, and its row says
+ *  which. Nothing runs here on it either. */
+export type PhoneApprovalDecision = "allow" | "deny" | "allow_task" | "unanswered" | "elsewhere";
+
+/** Why an action didn't run when its prompt went unanswered, after "I didn't send that,
+ *  sir — ". Its error (`approval_unanswered`) makes it "blocked", which Tasks shows under
+ *  Needs you. */
+export const UNANSWERED =
+  "you didn't answer in time. It's under Needs you in Tasks; ask again when you're ready.";
+
+/** Whether a decision lets the action run. Anything but an explicit allow is a no. */
+export function approved(decision: PhoneApprovalDecision): boolean {
+  return decision === "allow" || decision === "allow_task";
+}
 
 export interface PhonePolicyRequest {
   taskId: string;
@@ -30,6 +46,9 @@ export interface PhonePolicyRequest {
   text?: string;
   /** Screen-derived text is explicitly untrusted and never grants capabilities. */
   untrustedScreenText: string;
+  /** The native decision (Decisions.kt) this card answers too: the card closes as
+   *  "elsewhere" once its notification is answered first. */
+  decisionId?: string;
 }
 
 /** What a phone task does, as the brain's model declares it from the request in any
@@ -106,6 +125,8 @@ export interface OperatorStatus {
   stepCount?: number;
   /** `kind`: what the step is, as a code (OperatorCore.kt StepKind, or the action that ran). */
   steps?: Array<{ line: string; ok: boolean; kind?: string }>;
+  /** The model's latest plan for the task, as its steps (OperatorCore.kt `planItems`). */
+  plan?: string[];
   benched?: NativeBench[];
   result?: {
     ok: boolean;

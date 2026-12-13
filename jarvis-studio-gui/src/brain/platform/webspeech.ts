@@ -156,11 +156,11 @@ function pickVoice(s: SpeechSynthesis): SpeechSynthesisVoice | null {
 }
 
 export const webSpeechTTS: TextToSpeech = {
-  async speak(text: string): Promise<void> {
+  async speak(text: string): Promise<boolean> {
     // The transcript can contain **bold** and other readable Markdown. Passing
     // it through unchanged makes Android literally say "asterisk asterisk".
     const clean = stripMarkdownForSpeech(text);
-    if (!clean) return;
+    if (!clean) return false;
 
     // On-device: speak through native Android TextToSpeech (the WebView has no
     // speechSynthesis). Hold "speaking" for an estimated duration, interruptible.
@@ -170,27 +170,27 @@ export const webSpeechTTS: TextToSpeech = {
       if (mine !== generation) {
         // Stopped (or replaced) while the call was in flight: make sure it stays quiet.
         invoke("plugin:phone|stop_speaking").catch(() => {});
-        return;
+        return false;
       }
       if (ok) {
-        await new Promise<void>((resolve) => {
+        const played = await new Promise<boolean>((resolve) => {
           let settled = false;
           let sawSpeaking = false;
-          const finish = () => {
+          const finish = (toEnd: boolean) => {
             if (settled) return;
             settled = true;
             clearTimeout(safetyTimer);
             clearTimeout(startTimer);
             clearInterval(poller);
             stopCurrent = null;
-            resolve();
+            resolve(toEnd);
           };
           // Ceiling only — real completion (below) resolves first in the normal
           // case. Guards against an OEM engine that never fires onDone/onError.
-          const safetyTimer = setTimeout(finish, estimateMs(clean));
+          const safetyTimer = setTimeout(() => finish(sawSpeaking), estimateMs(clean));
           // Never started: the engine dropped it (SPEECH_START_GRACE_MS).
           const startTimer = setTimeout(() => {
-            if (!sawSpeaking) finish();
+            if (!sawSpeaking) finish(false);
           }, SPEECH_START_GRACE_MS);
           // onStart can lag a beat behind the speak() call returning, so only treat
           // "not speaking" as completion once we've actually observed it start —
@@ -199,20 +199,21 @@ export const webSpeechTTS: TextToSpeech = {
           const poller = setInterval(() => {
             void pollNativeSpeaking().then((isSpeaking) => {
               if (isSpeaking) sawSpeaking = true;
-              else if (sawSpeaking) finish();
+              else if (sawSpeaking) finish(true);
             });
           }, SPEAK_POLL_MS);
-          stopCurrent = finish;
+          stopCurrent = () => finish(false);
         });
-        return;
+        return played && mine === generation;
       }
       // Native call failed — fall through to the synth path (unlikely on Android).
     }
 
     // Browser-preview path: the Web Speech synthesis API (works in real browsers).
     const s = synth();
-    if (!s) return;
-    await new Promise<void>((resolve) => {
+    if (!s) return false;
+    const mine = generation;
+    const played = await new Promise<boolean>((resolve) => {
       try {
         s.cancel(); // never overlap with a previous utterance
         const u = new SpeechSynthesisUtterance(clean);
@@ -221,21 +222,22 @@ export const webSpeechTTS: TextToSpeech = {
         u.rate = 1.0;
         u.pitch = 1.0;
         let done = false;
-        const finish = () => {
+        const finish = (toEnd: boolean) => {
           if (done) return;
           done = true;
           clearTimeout(timer);
-          resolve();
+          resolve(toEnd);
         };
-        u.onend = finish;
-        u.onerror = finish;
+        u.onend = () => finish(true);
+        u.onerror = () => finish(false);
         // Safety net: if onend never fires (some WebViews/headless), resolve anyway.
-        const timer = setTimeout(finish, Math.min(45000, 2500 + clean.length * 70));
+        const timer = setTimeout(() => finish(true), Math.min(45000, 2500 + clean.length * 70));
         s.speak(u);
       } catch {
-        resolve();
+        resolve(false);
       }
     });
+    return played && mine === generation;
   },
 
   stop(): Promise<void> {

@@ -52,6 +52,21 @@ export function directStep({ name, args }: ToolCall): string {
   return coreCall("language.direct_step", { name, args });
 }
 
+/** Whether a request asks to undo the last change: "undo", "undo that", "put it back",
+ *  "change it back", "revert that", with filler only around it (requests/undo.ts). */
+export function isUndo(text: string): boolean {
+  return coreCall("language.is_undo", text);
+}
+
+/** Whether a direct command may run while JARVIS is still busy with another request: a
+ *  switch that leaves the screen alone (torch, Do Not Disturb, ringer, volume, brightness,
+ *  rotation), a volume level, the time or the day. Never media keys, the lock, a timer or
+ *  an alarm (the Clock app comes forward), an app or a call: a phone task may be driving
+ *  the screen. */
+export function busySafe({ name, args }: ToolCall): boolean {
+  return coreCall("language.busy_safe", { name, args });
+}
+
 /**
  * The reply to a chain, in its receipts' own words, and its status. `ran`: the results of
  * the steps that ran, in order; `notRun`: the calls STOP kept from running, which the reply

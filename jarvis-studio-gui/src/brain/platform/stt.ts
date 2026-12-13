@@ -15,6 +15,46 @@ const WHISPER_MODEL = "whisper-large-v3";
 // Biases spelling/vocabulary toward assistant commands. Whisper can echo its prompt
 // on near-silence, so isNoiseTranscript() screens an exact echo.
 const WHISPER_PROMPT = "Hey JARVIS, a voice command for a phone assistant.";
+// Hinglish in Roman letters: with no language set, Whisper writes in the prompt's script,
+// so "torch on karo aur volume kam karo" stays the words the core reads ("karo", and
+// "aur"/"phir" joining a chain), not Devanagari or an English translation. Not itself a command: an
+// echo is screened as noise, and a real request must never be.
+const HINGLISH_PROMPT = "Hey JARVIS, yeh phone assistant ke liye ek voice command hai.";
+
+/**
+ * Settings ▸ Voice ▸ Languages I speak (MASTERPLAN quick win 11). `en`, the default, is
+ * how it always was: English forced on both recognisers, which turns other speech into
+ * an English guess. `en-hi`: English and Hindi mixed, written in Roman letters. `auto`:
+ * any language, detected. Kept here with the transcript screens, not in the Rust core:
+ * it is what the recogniser is told, before anything reaches the brain.
+ */
+export type SpeechLanguages = "en" | "en-hi" | "auto";
+export const SPEECH_LANGUAGES: SpeechLanguages[] = ["en", "en-hi", "auto"];
+
+/** What each recogniser is told for a setting: Whisper's `language` (none: it detects),
+ *  its prompt for a command and for a "Hey Jarvis" clip, and Chirp's language codes. The
+ *  wake prompt never says "Hey": an echo of it must fail the wake check (wakeword.ts). */
+export function speechOptions(languages: string | undefined): {
+  whisperLanguage: string | null;
+  prompt: string;
+  wakePrompt: string;
+  chirpLanguages: string[];
+} {
+  if (languages === "en-hi")
+    return {
+      whisperLanguage: null,
+      prompt: HINGLISH_PROMPT,
+      wakePrompt: "Jarvis, ek voice command hai.",
+      chirpLanguages: ["en-IN"],
+    };
+  const auto = languages === "auto";
+  return {
+    whisperLanguage: auto ? null : "en",
+    prompt: WHISPER_PROMPT,
+    wakePrompt: "Jarvis",
+    chirpLanguages: [auto ? "auto" : "en-US"],
+  };
+}
 
 /** The first recording container the WebView supports (Whisper accepts all). */
 function pickRecordMime(): string {
@@ -194,6 +234,7 @@ export async function transcribeWithGroq(
   blob: Blob,
   groqKey: string,
   prompt = WHISPER_PROMPT,
+  language: string | null = "en",
 ): Promise<string> {
   const type = blob.type || "";
   const ext = type.includes("wav") ? "wav" : type.includes("mp4") ? "m4a" : "webm";
@@ -201,7 +242,7 @@ export async function transcribeWithGroq(
   form.append("file", blob, `speech.${ext}`);
   form.append("model", WHISPER_MODEL);
   form.append("response_format", "json");
-  form.append("language", "en");
+  if (language) form.append("language", language);
   form.append("temperature", "0");
   if (prompt) form.append("prompt", prompt);
 
@@ -224,6 +265,7 @@ export async function transcribeWithVertex(
   blob: Blob,
   saJson: string,
   region = "us-central1",
+  languageCodes: string[] = ["en-US"],
 ): Promise<string> {
   // Import dynamically to avoid circular deps at module load time
   const { getAccessToken, extractProjectId } = await import("../providers/vertexAuth");
@@ -238,7 +280,7 @@ export async function transcribeWithVertex(
     config: {
       autoDecodingConfig: {},
       model: "chirp_2",
-      languageCodes: ["en-US"],
+      languageCodes,
       features: { enableAutomaticPunctuation: true },
     },
     content: audioBase64,
@@ -288,8 +330,17 @@ export async function transcribeWithVertex(
  */
 export async function transcribe(
   blob: Blob,
-  keys: { groqKey?: string; vertexSaJson?: string; prompt?: string },
+  keys: {
+    groqKey?: string;
+    vertexSaJson?: string;
+    prompt?: string;
+    /** A "Hey Jarvis" clip: the wake prompt, not the command one. */
+    wake?: boolean;
+    /** Settings ▸ Voice ▸ Languages I speak (SpeechLanguages). */
+    languages?: string;
+  },
 ): Promise<string> {
+  const options = speechOptions(keys.languages);
   // The Groq field may hold several keys, one per line; the whole string in the
   // Bearer header broke voice for anyone who pasted more than one.
   const [groqKey] = splitKeys(keys.groqKey);
@@ -301,13 +352,18 @@ export async function transcribe(
   }
   if (groqKey) {
     try {
-      return await transcribeWithGroq(blob, groqKey, keys.prompt);
+      return await transcribeWithGroq(
+        blob,
+        groqKey,
+        keys.prompt ?? (keys.wake ? options.wakePrompt : options.prompt),
+        options.whisperLanguage,
+      );
     } catch (err) {
       if (!saJson) throw err;
       console.warn("Groq STT failed, falling back to Vertex Chirp:", err);
     }
   }
-  return transcribeWithVertex(blob, saJson);
+  return transcribeWithVertex(blob, saJson, undefined, options.chirpLanguages);
 }
 
 /**
@@ -351,8 +407,10 @@ const HALLUCINATION_PHRASES = new Set([
   "see you next time",
 ]);
 
-// The wake word may already be stripped, so match the prompt's tail.
-const PROMPT_ECHO = /^(hey jarvis )?a voice command for a phone assistant$/;
+// The wake word may already be stripped, so match the prompt's tail. Each prompt
+// (speechOptions) can come back on near-silence.
+const PROMPT_ECHO =
+  /^(hey jarvis )?(a voice command for a phone assistant|yeh phone assistant ke liye ek voice command hai|ek voice command hai)$/;
 
 export function isNoiseTranscript(text: string): boolean {
   const norm = (text || "")

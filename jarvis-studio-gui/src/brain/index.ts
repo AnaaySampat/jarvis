@@ -28,7 +28,7 @@ import type { AttachedFile } from "./attachments";
 import { openBrain, type BrainContext } from "./requests/context";
 import { makeDeps } from "./requests/deps";
 import { standalone } from "./requests/standalone";
-import { turn } from "./requests/turn";
+import { alongsideCalls, turn, turnAlongside } from "./requests/turn";
 import {
   askAgent,
   askFromPc,
@@ -49,6 +49,13 @@ export interface Brain {
     agent?: AgentId,
     request?: ChatRequestContext,
   ): Promise<string>;
+  /** Whether a request may run while another turn is still working: a direct command, or
+   *  a chain of them, that leaves the screen alone (torch, volume, Do Not Disturb…:
+   *  directCommands.ts `busySafe`). Nothing is run. */
+  runsAlongside(text: string): boolean;
+  /** Runs such a request: its reply, or undefined (nothing ran) when it isn't one after
+   *  all or a step isn't available. */
+  askAlongside(text: string, request?: ChatRequestContext): Promise<string | undefined>;
   /** A command the paired PC sent (desktop phone_link.py): a turn limited to
    *  FROM_PC_TOOLS. `ok` requires executed tools and verified task completion —
    *  never just the reply's words. */
@@ -86,6 +93,15 @@ export interface ChatRequestContext {
   /** This request runs the user's saved routine of this name: its text is the routine's
    *  steps, not the user's words (standing reminders, the memory digest). */
   routine?: string;
+  /** A phrasing this request's answer taught, not yet run directly (learnedPhrasings.ts):
+   *  the chat offers to remember it. `does` is its command in words. */
+  onPhrasing?: (p: {
+    phrase: string;
+    name: string;
+    args: Record<string, unknown>;
+    said: string;
+    does: string;
+  }) => void;
   /** STOP for this request alone: aborts its model calls, and the turn runs nothing new
    *  once it fires. Per request, so a later turn clearing the shared phone-STOP flag can
    *  never revive a stopped one. */
@@ -128,6 +144,8 @@ export function createBrain(opts: BrainOptions = {}): Brain {
     resumeWorkflow: (id, token, request) => resumeWorkflow(ctx, id, token, request),
     ask: (text, display, images, agent, trace) =>
       askAgent(ctx, text, display, images, agent, trace),
+    runsAlongside: (text) => alongsideCalls(ctx, text) !== undefined,
+    askAlongside: async (text, request) => (await turnAlongside(ctx, text, request))?.reply,
     askFromPc: (text, request) => askFromPc(ctx, text, request),
     askFromWhatsApp: (text, sender, request) => askFromWhatsApp(ctx, text, sender, request),
     askFromTelegram: (text, sender, request) => askFromTelegram(ctx, text, sender, request),

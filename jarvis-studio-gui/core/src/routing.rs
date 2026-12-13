@@ -2,6 +2,7 @@
 //! `"routing.<name>"` (see `bridge::call`).
 //!
 //! * [`errors`] — what a provider failure means (spent, busy, gone, cancelled);
+//! * [`failure`] — what the chat says when a request ends on an error, and its fix;
 //! * [`quota`] — the bench ladder and the provider-header gate, as a [`QuotaBook`]
 //!   the TypeScript shell holds, persists and passes in with `now`;
 //! * [`remap`] — retired-model substitution;
@@ -18,6 +19,7 @@
 
 pub mod catalog;
 pub mod errors;
+pub mod failure;
 pub mod ladder;
 pub mod quota;
 pub mod rank;
@@ -82,6 +84,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "is_retryable" => run(args, |(e,): (ErrorFacts,)| errors::is_retryable(&e)),
         "is_abort" => run(args, |(e,): (ErrorFacts,)| errors::is_abort(&e)),
+        "chat_failure" => run(args, |(f,): (failure::Failure,)| failure::chat_failure(&f)),
         "retry_after_ms_from" => run(
             args,
             |(retry_after, body): (Option<String>, Option<String>)| {

@@ -308,6 +308,19 @@ internal class HomeNetworkArgs {
 }
 
 @InvokeArg
+internal class ReminderSetArgs {
+    var id: String = ""
+    var text: String = ""
+    /** Epoch ms of the moment it's for. */
+    var atMillis: Long = 0
+}
+
+@InvokeArg
+internal class ReminderCancelArgs {
+    var id: String = ""
+}
+
+@InvokeArg
 internal class IntentsSyncArgs {
     var watchJson: String = "[]"
 }
@@ -315,6 +328,37 @@ internal class IntentsSyncArgs {
 @InvokeArg
 internal class IntentFiresArgs {
     var since: Int = 0
+}
+
+@InvokeArg
+internal class DecisionOpenArgs {
+    /** "message" or "call". */
+    var kind: String = ""
+    var title: String = ""
+    var body: String = ""
+    /** The exact comm_action arguments the user approves. */
+    var payloadJson: String = ""
+}
+
+@InvokeArg
+internal class DecisionIdArgs {
+    var id: String = ""
+    /** decision_answer: "send" or "cancel". */
+    var answer: String = ""
+}
+
+@InvokeArg
+internal class EventLogConfigArgs {
+    /** "get" reads the switch; "on"/"off" sets it (off also forgets what it kept). */
+    var action: String = "get"
+}
+
+@InvokeArg
+internal class EventLogQueryArgs {
+    var sinceMs: Long = 0
+    var app: String = ""
+    var from: String = ""
+    var limit: Int = 60
 }
 
 @InvokeArg
@@ -437,16 +481,20 @@ internal class CommActionArgs {
     /** message/call: what `resolve` returned and the user approved. */
     var name: String = ""
     var number: String = ""
+    /** message/call: `resolve`'s route; "search" = found only through WhatsApp's search. */
+    var route: String = ""
     /** call on WhatsApp: video instead of voice. */
     var video: Boolean = false
 }
 
 @InvokeArg
 internal class NotificationActionArgs {
-    /** read | request_access */
+    /** read | request_access | mark_read | archive | mute (NoticeAct) */
     var action: String = ""
     var app: String = ""
     var from: String = ""
+    /** For a press: every matching notification, not only the newest. */
+    var all: Boolean = false
 }
 
 /** Boundary validation for durable journal content.
@@ -1147,6 +1195,42 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             })
         } catch (e: Exception) {
             invoke.resolve(result(false, "Couldn't schedule routines: ${e.message}"))
+        }
+    }
+
+    /** A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt). The
+     *  reply says what the phone can really do: `exact` false means Android may hold it
+     *  a few minutes, `notifications` false means nothing will show. */
+    @Command
+    fun reminderSet(invoke: Invoke) {
+        val a = invoke.parseArgs(ReminderSetArgs::class.java)
+        if (a.id.isEmpty() || a.text.isBlank() || a.atMillis <= System.currentTimeMillis()) {
+            invoke.resolve(result(false, "That reminder has no text or its time has passed."))
+            return
+        }
+        try {
+            val s = ReminderAlarms.add(activity.applicationContext, a.id, a.text, a.atMillis)
+            invoke.resolve(result(true, "Reminder scheduled (${s.count} waiting).").apply {
+                put("exact", s.exact)
+                put("notifications", s.notifications)
+            })
+        } catch (e: Exception) {
+            invoke.resolve(result(false, "Couldn't schedule the reminder: ${e.message}"))
+        }
+    }
+
+    /** Drop a later-day reminder: its agenda row was removed. `cancelled` false when
+     *  there was none with that id (it had already rung, or was a Clock alarm). */
+    @Command
+    fun reminderCancel(invoke: Invoke) {
+        val a = invoke.parseArgs(ReminderCancelArgs::class.java)
+        try {
+            val dropped = ReminderAlarms.cancel(activity.applicationContext, a.id)
+            invoke.resolve(result(true, if (dropped) "Reminder cancelled." else "No such reminder.").apply {
+                put("cancelled", dropped)
+            })
+        } catch (e: Exception) {
+            invoke.resolve(result(false, "Couldn't cancel the reminder: ${e.message}"))
         }
     }
 
@@ -2195,12 +2279,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val level = args.level.coerceIn(0, 100)
         val vol = (level * max / 100.0).toInt().coerceIn(0, max)
+        // What puts it back ("undo"), read before the change.
+        val before = DirectActions.volumeNow(activity)
+        val wasIndex = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         am.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
         val observed = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         val verified = observed == vol
         val actualPercent = if (max > 0) observed * 100 / max else 0
         invoke.resolve(result(verified, if (verified) "Media volume is $actualPercent%."
             else "The phone's volume did not reach the requested level.").apply {
+            if (verified && before != null && observed != wasIndex) put("undo", before)
             put("verification", JSONObject()
                 .put("status", if (verified) "verified" else "unverified")
                 .put("method", "android_audio_manager_readback")
@@ -2677,6 +2765,80 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(result(why == null, why ?: "armed"))
     }
 
+    /** Open a native decision (Decisions.kt, MASTERPLAN F4) and post its Send / Cancel
+     *  notification. Answers its id. */
+    @Command
+    fun decisionOpen(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionOpenArgs::class.java)
+        launchCommand(invoke) {
+            val (id, why) = Decisions.open(activity, a.kind, a.title, a.body, a.payloadJson)
+            invoke.resolve(result(id != null, why ?: "open").apply { put("id", id ?: "") })
+        }
+    }
+
+    /** The in-app card's answer to a decision. The first answer wins; "send" runs the
+     *  approved action here and answers with its own result. */
+    @Command
+    fun decisionAnswer(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionIdArgs::class.java)
+        launchCommand(invoke) {
+            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), "app")
+            invoke.resolve(JSObject().apply { out.keys().forEach { key -> put(key, out.get(key)) } })
+        }
+    }
+
+    /** One decision as it stands (polled while its card is open). */
+    @Command
+    fun decisionStatus(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionIdArgs::class.java)
+        launchCommand(invoke) {
+            val d = Decisions.status(activity, a.id)
+            invoke.resolve(result(d != null, if (d == null) "not_found" else d.optString("state")).apply {
+                put("decision", d ?: JSONObject.NULL)
+            })
+        }
+    }
+
+    /** Decisions answered away from the app (or expired) since the last look, once. */
+    @Command
+    fun decisionTake(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "taken").apply { put("decisions", Decisions.take(activity)) })
+        }
+    }
+
+    /** The event log's notification switch (EventLog.kt, MASTERPLAN F3). */
+    @Command
+    fun eventLogConfig(invoke: Invoke) {
+        val a = invoke.parseArgs(EventLogConfigArgs::class.java)
+        launchCommand(invoke) {
+            when (a.action.trim()) {
+                "on" -> EventLog.setNotificationsOn(activity, true)
+                "off" -> EventLog.setNotificationsOn(activity, false)
+            }
+            val on = EventLog.notificationsOn(activity)
+            invoke.resolve(result(true, if (on) "on" else "off").apply {
+                put("enabled", on)
+                put("access", JarvisNotificationListener.enabled(activity))
+                put("count", EventLog.count(activity))
+            })
+        }
+    }
+
+    /** Logged events since a moment, newest first ("what did I miss"). Read only. */
+    @Command
+    fun eventLogQuery(invoke: Invoke) {
+        val a = invoke.parseArgs(EventLogQueryArgs::class.java)
+        launchCommand(invoke) {
+            val items = EventLog.query(activity, a.sinceMs, a.app, a.from, a.limit)
+            invoke.resolve(result(true, "${items.length()} events").apply {
+                put("enabled", EventLog.notificationsOn(activity))
+                put("access", JarvisNotificationListener.enabled(activity))
+                put("items", items)
+            })
+        }
+    }
+
     /** The armed digest's token and a finished night's outcome, handed over once
      *  (polled, §5 — never the event bridge). */
     @Command
@@ -2819,6 +2981,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject().apply {
             put("pressed", AssistInbox.consume())
             put("compact", AssistInbox.compact)
+        })
+    }
+
+    /** "This": the words of the app JARVIS was opened over, read before the sheet drew
+     *  (AssistInbox.capture). Handed over once; `ok` false when there is none. */
+    @Command
+    fun assistScreen(invoke: Invoke) {
+        val screen = AssistInbox.takeScreen()
+        invoke.resolve(JSObject().apply {
+            put("ok", screen != null)
+            if (screen != null) {
+                put("app", screen.first)
+                put("label", screen.second)
+                put("text", screen.third)
+            }
         })
     }
 

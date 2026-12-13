@@ -131,6 +131,8 @@ export interface TurnState {
   attempted: number;
   /** The repeat guard's count of identical calls in a row (`repeatCheck`). */
   repeatStreak: RepeatStreak;
+  /** The first `reply`'s `class` this turn (intentLog.ts): logged, never acted on. */
+  intentClass?: string;
 }
 
 /** The start of `runTurnSteps`: everything its rounds share. */

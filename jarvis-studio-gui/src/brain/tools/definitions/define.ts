@@ -28,6 +28,8 @@ export interface PaletteFacts {
   imagesAvailable: boolean;
   /** A Windows PC is paired. */
   pcPaired: boolean;
+  /** That PC is connected now, so a task sent to it can run. */
+  pcOnline: boolean;
   /** An Android TV is set up. */
   tvPaired: boolean;
 }

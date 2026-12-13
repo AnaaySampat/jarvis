@@ -97,6 +97,10 @@ pub struct ActionResponse {
     pub generation: Option<i64>,
     #[serde(default)]
     pub verification: Option<serde_json::Value>,
+    /// What puts the change back, read before it (`DirectActions.restoring`): a device
+    /// action or a media volume. Only on a switch or volume change that worked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -450,6 +454,22 @@ pub struct ArrivalSyncRequest {
     pub names_json: String,
 }
 
+/// A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt): `id` is
+/// JS's (the moment and the text), `at_millis` the moment in epoch ms.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderSetRequest {
+    pub id: String,
+    pub text: String,
+    #[serde(rename = "atMillis")]
+    pub at_millis: i64,
+}
+
+/// Drop the later-day reminder with this id (its agenda row was removed).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReminderCancelRequest {
+    pub id: String,
+}
+
 /// The armed "when I get home" / "when <person> messages" standing intents, as JSON
 /// (`schedule.intent_watch`), for StandingIntents.kt.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -462,6 +482,49 @@ pub struct IntentsSyncRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IntentFiresRequest {
     pub since: i32,
+}
+
+/// Open a native decision (Decisions.kt): a Send / Cancel notification for a message or
+/// call. `payload_json` is exactly the comm_action arguments the user approves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionOpenRequest {
+    pub kind: String,
+    pub title: String,
+    pub body: String,
+    pub payload_json: String,
+}
+
+/// The in-app card's answer to a decision ("send" or "cancel").
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionAnswerRequest {
+    pub id: String,
+    pub answer: String,
+}
+
+/// One decision as it stands.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionStatusRequest {
+    pub id: String,
+}
+
+/// The event log's notification switch (EventLog.kt): get, on or off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogConfigRequest {
+    pub action: String,
+}
+
+/// Logged events since a moment, newest first, for an app and a person (read only).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogQueryRequest {
+    pub since_ms: i64,
+    pub app: String,
+    pub from: String,
+    pub limit: i32,
 }
 
 /// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
@@ -909,6 +972,10 @@ pub struct CommActionRequest {
     pub name: String,
     #[serde(default)]
     pub number: String,
+    /// message/call: how `resolve` said to reach them; "search" = found only through
+    /// WhatsApp's own search (no number), so the chat is opened by searching again.
+    #[serde(default)]
+    pub route: String,
     /// call on WhatsApp: a video call instead of voice.
     #[serde(default)]
     pub video: bool,
@@ -916,12 +983,15 @@ pub struct CommActionRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationActionRequest {
-    /// read | request_access
+    /// read | request_access | mark_read | archive | mute
     pub action: String,
     #[serde(default)]
     pub app: String,
     #[serde(default)]
     pub from: String,
+    /// For a press: every matching notification, not only the newest.
+    #[serde(default)]
+    pub all: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -101,7 +101,11 @@ describe("capabilitiesFor", () => {
     expect(palette.some((t) => t.name === "web_search")).toBe(true);
   });
   it("advertises the Keenable search path even without a Gemini or Tavily key", () => {
-    const palette = toolPalette({ tier: "groq", model: "m", keys: { groq: ["g"], keenable: ["k"] } });
+    const palette = toolPalette({
+      tier: "groq",
+      model: "m",
+      keys: { groq: ["g"], keenable: ["k"] },
+    });
     expect(palette.some((t) => t.name === "web_search")).toBe(true);
   });
   it("advertises web_search for a groq tier holding a Gemini key", () => {
@@ -122,14 +126,22 @@ describe("toolPalette", () => {
     expect(palette.map((t) => t.name)).not.toContain("generate_image");
   });
   it("omits screenshot inspection when the selected routes cannot receive its pixels", () => {
-    const palette = toolPalette({ tier: "gemini", model: "m", keys: { gemini: ["g"] } }, { imagesAvailable: false });
+    const palette = toolPalette(
+      { tier: "gemini", model: "m", keys: { gemini: ["g"] } },
+      { imagesAvailable: false },
+    );
     expect(palette.some((tool) => tool.name === "take_screenshot")).toBe(false);
   });
   it("keeps permission setup discoverable and excludes unavailable capabilities", () => {
-    const palette = toolPalette({ tier: "gemini", model: "m", keys: { gemini: ["g"] } }, { availability: {
-      phone_task: { state: "permission_required", reason: "Enable Accessibility first." },
-      take_screenshot: { state: "unavailable", reason: "Not supported on this runtime." },
-    } });
+    const palette = toolPalette(
+      { tier: "gemini", model: "m", keys: { gemini: ["g"] } },
+      {
+        availability: {
+          phone_task: { state: "permission_required", reason: "Enable Accessibility first." },
+          take_screenshot: { state: "unavailable", reason: "Not supported on this runtime." },
+        },
+      },
+    );
     expect(palette.find((t) => t.name === "phone_task")?.description).toContain("ACCESS REQUIRED");
     expect(palette.some((t) => t.name === "request_tool_access")).toBe(true);
     expect(palette.some((t) => t.name === "take_screenshot")).toBe(false);
@@ -143,11 +155,43 @@ describe("toolPalette", () => {
     expect(withoutPc.some((t) => t.name === "pc_screenshot")).toBe(false);
     expect(withPc.some((t) => t.name === "pc_screenshot")).toBe(true);
     expect(toSpec("pc_screenshot", {})).toEqual({
-      type: "pc_task", goal: "take a screenshot", kind: "computer",
+      type: "pc_task",
+      goal: "take a screenshot",
+      kind: "computer",
     });
     expect(withoutPc.some((t) => t.name === "wake_pc")).toBe(false);
     expect(withPc.some((t) => t.name === "wake_pc")).toBe(true);
     expect(toSpec("wake_pc", {})).toEqual({ type: "wake_pc" });
+  });
+
+  // Live: "search on the browser what MrBeast's latest video was" went to a PC that
+  // wasn't connected. A paired PC that's off can only be woken.
+  it("offers a PC task only while the paired PC is connected", () => {
+    const cfg = { tier: "groq" as const, model: "x", keys: {}, pinnedLocation: "" };
+    const names = (opts: Parameters<typeof toolPalette>[1]) =>
+      toolPalette(cfg, opts).map((t) => t.name);
+    const off = names({ pcPaired: true, pcOnline: false });
+    expect(off).toContain("wake_pc");
+    expect(off).not.toContain("pc_task");
+    expect(off).not.toContain("pc_screenshot");
+    expect(names({ pcPaired: true, pcOnline: true })).toContain("pc_task");
+    expect(names({ pcPaired: false, pcOnline: true })).not.toContain("pc_task");
+  });
+
+  it("tells the model a browser search is answered on the phone, not by the PC", () => {
+    const describe = (keys: Record<string, string[]>, name: string) =>
+      toolPalette(
+        { tier: "groq" as const, model: "x", keys, pinnedLocation: "" },
+        { pcPaired: true },
+      ).find((t) => t.name === name)?.description ?? "";
+    const pc = describe({ tavily: ["k"] }, "pc_task");
+    expect(pc).toMatch(/only when the user asks for it on their PC/);
+    expect(pc).toMatch(/'search the browser for…'.* is web_search/);
+    // Without a search key, the phone's way to search is opening the search page.
+    expect(describe({}, "pc_task")).toMatch(/is open_website with a Google search URL/);
+    expect(describe({ tavily: ["k"] }, "web_search")).toMatch(
+      /search the browser, Google or the web/,
+    );
   });
 
   it("only advertises tv_control when a TV is set up, and lowers it to one spec", () => {
@@ -178,7 +222,12 @@ describe("one-step phone tools", () => {
       text: "on my way",
       app: "whatsapp",
     });
-    expect(toSpec("call_contact", { to: "Dad" })).toEqual({ type: "call", to: "Dad", app: "phone", video: false });
+    expect(toSpec("call_contact", { to: "Dad" })).toEqual({
+      type: "call",
+      to: "Dad",
+      app: "phone",
+      video: false,
+    });
     expect(toSpec("call_contact", { to: "Dad", app: "whatsapp", video: true })).toEqual({
       type: "call",
       to: "Dad",
@@ -199,7 +248,9 @@ describe("one-step phone tools", () => {
   });
 
   it("replaces system_control, whose media actions had nothing behind them", () => {
-    const names = toolPalette({ tier: "groq", model: "m", keys: { groq: ["k"] } }).map((t) => t.name);
+    const names = toolPalette({ tier: "groq", model: "m", keys: { groq: ["k"] } }).map(
+      (t) => t.name,
+    );
     expect(names).not.toContain("system_control");
     expect(names).toEqual(
       expect.arrayContaining([
@@ -261,6 +312,18 @@ describe("tool groups", () => {
     expect(names(turnPalette(full, new Set(Object.keys(TOOL_GROUPS))))).not.toContain(LOAD_TOOLS);
   });
 
+  it("offers the notification buttons when the request asks for one", () => {
+    for (const said of [
+      "mark the class group as read",
+      "mark it read",
+      "archive that email",
+      "mute the family group",
+    ])
+      expect(names(turnPalette(full, groupsFor(said))), said).toContain("act_on_notification");
+    for (const said of ["read my notifications", "mute", "read the news", "mark my words"])
+      expect(groupsFor(said).has("notices"), said).toBe(false);
+  });
+
   it("offers the editor only through load_tools, never from the request's words", () => {
     expect(groupsFor("edit my document, change the second line of the essay")).not.toContain(
       "editor",
@@ -301,9 +364,7 @@ describe("recentToolGroups", () => {
 describe("FROM_PC_TOOLS (what a command from the paired PC may use)", () => {
   it("names real tools, and none that messages, calls, reads or drives an app", () => {
     const cfg = { tier: "gemini" as const, model: "", keys: { gemini: ["k"] } };
-    const names = new Set(
-      toolPalette(cfg, { pcPaired: true, tvPaired: true }).map((t) => t.name),
-    );
+    const names = new Set(toolPalette(cfg, { pcPaired: true, tvPaired: true }).map((t) => t.name));
     for (const t of FROM_PC_TOOLS) expect(names.has(t), t).toBe(true);
     const never = [
       "send_message",
@@ -334,7 +395,8 @@ describe("every tool definition", () => {
   });
 
   it("lowers to a spec type the dispatcher has a handler for", () => {
-    for (const tool of TOOLS) expect(ROUTED_TYPES.has(toSpec(tool.name).type), tool.name).toBe(true);
+    for (const tool of TOOLS)
+      expect(ROUTED_TYPES.has(toSpec(tool.name).type), tool.name).toBe(true);
   });
 
   it("only the HUD's own buttons use the spec types no tool lowers to", () => {
@@ -373,7 +435,9 @@ describe("every tool definition", () => {
 
   it("offers native tools only where the Android app runs", () => {
     expect(NATIVE_TOOLS).toEqual(TOOLS.filter((t) => t.native).map((t) => t.name));
-    expect(NATIVE_TOOLS).toEqual(expect.arrayContaining(["phone_task", "set_alarm", "send_message"]));
+    expect(NATIVE_TOOLS).toEqual(
+      expect.arrayContaining(["phone_task", "set_alarm", "send_message"]),
+    );
     expect(NATIVE_TOOLS).not.toContain("web_search");
   });
 

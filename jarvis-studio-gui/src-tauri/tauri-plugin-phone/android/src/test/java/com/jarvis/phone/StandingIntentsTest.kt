@@ -1,6 +1,7 @@
 package com.jarvis.phone
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,5 +39,16 @@ class StandingIntentsTest {
         assertEquals(listOf(home.copy(notBefore = 2 * day, left = 2)), after)
         assertTrue(StandingIntents.due(after, "home", day + 1).isEmpty())
         assertEquals(1, StandingIntents.due(after, "home", 2 * day).size)
+    }
+
+    @Test
+    fun onlyAMessagingAppCanStandForSomeoneMessaging() {
+        assertEquals("WhatsApp", StandingIntents.messageApp("com.whatsapp"))
+        assertEquals("Messages", StandingIntents.messageApp("com.google.android.apps.messaging"))
+        assertEquals("Gmail", StandingIntents.messageApp("com.google.android.gm"))
+        // Any other app can post a notification titled "Mum": it isn't a message.
+        assertNull(StandingIntents.messageApp("com.example.anything"))
+        assertNull(StandingIntents.messageApp("com.jarvis.app"))
+        assertNull(StandingIntents.messageApp(""))
     }
 }

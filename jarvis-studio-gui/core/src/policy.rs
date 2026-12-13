@@ -10,6 +10,8 @@ use crate::language::{joiners, next_words};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod intent;
+
 /// Strength of a model, or what a request needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -35,6 +37,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             is_direct_notification_request(&text)
         }),
         "chat_thinking" => run(args, |(class,): (ModelClass,)| chat_thinking(class)),
+        "intent_diff" => run(args, |(facts,): (intent::IntentFacts,)| {
+            intent::intent_diff(&facts)
+        }),
+        "intent_summary" => run(args, |(entries,): (Vec<intent::LoggedIntent>,)| {
+            intent::intent_summary(&entries)
+        }),
         _ => unknown(name),
     }
 }

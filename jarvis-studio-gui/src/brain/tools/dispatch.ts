@@ -28,6 +28,7 @@ import {
 } from "../toolActivity";
 import { hasSideEffect, informationOnly } from "./operations";
 import { type DispatchDeps, type Handler, notReady } from "./handlers/shared";
+import { approved } from "../operator/controller";
 import * as agents from "./handlers/agents";
 import * as comms from "./handlers/comms";
 import * as device from "./handlers/device";
@@ -92,7 +93,7 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
               authorizePhoneAction: async (request) => {
                 emitToolActivity(deps.onToolActivity, activity, "waiting_for_approval");
                 const decision = await deps.authorizePhoneAction!(request);
-                if (decision !== "deny") emitToolActivity(deps.onToolActivity, activity, "running");
+                if (approved(decision)) emitToolActivity(deps.onToolActivity, activity, "running");
                 return decision;
               },
             }
@@ -164,6 +165,8 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["navigate", device.navigate],
   ["play_media", device.playMedia],
   ["notifications", device.notifications],
+  ["missed", device.missed],
+  ["notification_act", device.notificationAct],
   // Files
   ["open_file", files.openFile],
   ["read_file", files.readFile],

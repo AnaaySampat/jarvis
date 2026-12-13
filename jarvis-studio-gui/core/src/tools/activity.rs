@@ -36,7 +36,7 @@ const STATES: [&str; 8] = [
     "not_run",
 ];
 
-const TITLES: [(&str, &str); 53] = [
+const TITLES: [(&str, &str); 55] = [
     ("web_search", "Search the web"),
     ("read_webpage", "Read a web page"),
     ("get_weather", "Check weather"),
@@ -56,6 +56,8 @@ const TITLES: [(&str, &str); 53] = [
     ("navigate_to", "Start navigation"),
     ("play_media", "Play media"),
     ("read_notifications", "Read notifications"),
+    ("act_on_notification", "Act on a notification"),
+    ("what_did_i_miss", "Check what you missed"),
     ("read_clipboard", "Read clipboard"),
     ("read_file", "Read a file"),
     ("list_directory", "List a folder"),
@@ -95,7 +97,7 @@ const TITLES: [(&str, &str); 53] = [
 /// Action-spec `type` → the tool name the model knows it by: the one reverse of each tool's
 /// lowering (`ToolDef.lower`), also used for the availability gate (`availabilityForSpec`).
 /// A type missing here is shown, and gated, under its own name.
-const NAMES: [(&str, &str); 32] = [
+const NAMES: [(&str, &str); 34] = [
     ("search_web", "web_search"),
     ("weather", "get_weather"),
     ("news", "get_news"),
@@ -109,6 +111,8 @@ const NAMES: [(&str, &str); 32] = [
     ("call", "call_contact"),
     ("navigate", "navigate_to"),
     ("notifications", "read_notifications"),
+    ("notification_act", "act_on_notification"),
+    ("missed", "what_did_i_miss"),
     ("clipboard", "read_clipboard"),
     ("list_dir", "list_directory"),
     ("open_file", "open_saved_file"),
@@ -361,6 +365,7 @@ fn not_run_reason(error: &str) -> &'static str {
         "capability_unavailable" => "Not run. This tool is unavailable on this installation.",
         "approval_denied" => "Not run. You did not approve this action.",
         "approval_unavailable" => "Not run. Approval could not be requested.",
+        "approval_parked" => "Not run yet. It is waiting for your OK on a notification.",
         "duplicate_operation" => "Not run. This action was already attempted.",
         "retry_refused" => "Not run. Repeating the earlier action could duplicate its effects.",
         "uncertain_previous_effect" => "Not run. An earlier action still needs confirmation.",
@@ -638,6 +643,13 @@ mod tests {
         let denied = finish_activity(true, Some("approval_denied"), false, "blocked", false);
         assert_eq!(denied.state, ToolActivityState::NotRun);
         assert_eq!(denied.summary, "Not run. You did not approve this action.");
+        // F4: an approval left on its Send / Cancel notification is waiting, not refused.
+        let parked = finish_activity(true, Some("approval_parked"), false, "blocked", false);
+        assert_eq!(parked.state, ToolActivityState::NotRun);
+        assert_eq!(
+            parked.summary,
+            "Not run yet. It is waiting for your OK on a notification."
+        );
         // an action that ran and lost its proof is unconfirmed, not "not run"
         assert_eq!(
             finish_activity(true, Some("blocked"), true, "failed", false).state,

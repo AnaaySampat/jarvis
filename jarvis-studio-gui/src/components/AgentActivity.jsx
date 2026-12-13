@@ -293,6 +293,18 @@ export default function AgentActivity({
                     </div>
                   )}
 
+                  {/* A phone task's plan from the model (agent_plan). Its progress isn't
+                      tracked against it, so no step is marked done. */}
+                  {!plan.length && task.outline?.length > 0 && (
+                    <div className="activity-notice">
+                      <strong>Plan</strong>
+                      <ol aria-label="Plan">
+                        {task.outline.map((line, i) => (
+                          <li key={`${i}:${line}`}>{line}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                   {plan.length > 0 && (
                     <ol className="activity-plan" aria-label="Current plan">
                       {plan.map((line, index) => (

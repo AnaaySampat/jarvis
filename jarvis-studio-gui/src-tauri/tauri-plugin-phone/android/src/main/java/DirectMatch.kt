@@ -161,6 +161,20 @@ internal object DirectMatch {
         return Pick.One(chosen.first().name, chosen.first().number)
     }
 
+    /**
+     * The best of [names] for what was said, when only names are known (WhatsApp's own
+     * search results): the same ranks as [pickContact], but with no number to tell two
+     * entries apart, two different names at the best rank are a question, and the same
+     * name twice is too (two people saved alike).
+     */
+    fun pickName(query: String, names: List<String>): Pick {
+        val scored = names.map { it to rank(it, query) }.filter { it.second >= 0 }
+        if (scored.isEmpty()) return Pick.None()
+        val best = scored.minOf { it.second }
+        val top = scored.filter { it.second == best }.map { it.first }
+        return if (top.size == 1) Pick.One(top.single(), "") else Pick.Ambiguous(top.distinct().take(5))
+    }
+
     /** Up to three saved names a word or two away from what was said, nearest first. */
     fun closest(query: String, rows: List<PhoneRow>): List<String> {
         val said = queryWords(query).filter { it.length >= 3 }

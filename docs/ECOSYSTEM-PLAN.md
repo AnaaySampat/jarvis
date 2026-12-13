@@ -4,7 +4,8 @@
 task cards, health and diagnostics behind Settings → Advanced → Ecosystem Health → Foundation preview
 (off by default). Its [acceptance gate](acceptance/FOUNDATION.md) is closed: no live runs are
 recorded. Milestones 2–4 are not built; only their shared contract schemas exist, in
-`contracts/ecosystem-v1/`.
+`contracts/ecosystem-v1/`. [MASTERPLAN.md](MASTERPLAN.md) (12 Dec 2026) ranks the ideas for the
+next few months; several are Milestone 2 and 3 work seen from another side, and it notes where.
 
 ## 1. Outcome and agreed approach
 
@@ -231,7 +232,8 @@ and nothing below changes it. In order of value for the cost:
    pure decision and belongs in the Rust core next to `schedule/`; the triggers JARVIS
    already sees (arrival at a place, a WhatsApp notification, a routine) feed it.
    *Built:* core `schedule::intents`, `manage_standing_reminder`, `StandingIntents.kt`.
-   Places are home only (the Wi-Fi `ArrivalWatcher` knows); messages are any app's.
+   Places are home only (the Wi-Fi `ArrivalWatcher` knows); messages come from known
+   messaging and email apps (`MESSAGE_APPS`, since 2026-12-12; any app's before).
 2. **A one-tap setup check ("doctor").** OpenClaw's `doctor` finds and fixes broken
    configuration. JARVIS has the pieces (the home's "Needs you" rows, Ecosystem Health,
    key checks); one "Check my setup" that walks them and offers each fix would cut the

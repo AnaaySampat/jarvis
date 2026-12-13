@@ -22,7 +22,7 @@ describe("About you and the personality", () => {
 
   it("keeps About you out of a turn run for someone else", () => {
     saveProfile({ about: "My PIN hint is the dog's name.", personality: "Be brief." });
-    const theirs = buildSystemPrompt({} as never, [], false, false, true);
+    const theirs = buildSystemPrompt({} as never, [], "none", false, true);
     expect(theirs).toContain("Be brief.");
     expect(theirs).not.toContain("dog's name");
   });

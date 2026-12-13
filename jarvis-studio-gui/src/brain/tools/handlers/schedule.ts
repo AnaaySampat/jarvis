@@ -3,7 +3,12 @@
  * the phone's real Clock (alarms/timers), reminders, and routines.
  */
 
-import { agendaStartMillis, attachCalendarReceipt, runSchedule } from "../../schedule/store";
+import {
+  agendaStartMillis,
+  attachCalendarReceipt,
+  runSchedule,
+  type ScheduleItem,
+} from "../../schedule/store";
 import { resolveReminderWhen } from "../../schedule/reminderTime";
 import { dayName } from "../../schedule/weekdays";
 import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
@@ -16,6 +21,7 @@ import {
   timedRoutineNote,
 } from "../../schedule/routines";
 import { agentResult } from "../../results";
+import type { Platform } from "../../platform";
 import type { ToolResult } from "../../types";
 import type { Handler } from "./shared";
 
@@ -75,6 +81,12 @@ export const schedule: Handler = async (spec, deps) => {
   }
 
   const r = runSchedule(payload);
+  // A later-day reminder's notification goes with its agenda row.
+  const reminder = action === "remove" && r.ok && r.item ? laterReminderId(r.item) : null;
+  const cancelled = reminder ? await platform.clock.cancelReminder(reminder) : false;
+  const summary = cancelled
+    ? `${r.summary} Its reminder notification is cancelled too.`
+    : r.summary;
   if (mirroring && action === "remove" && r.item?.calendarEventId) {
     const removed = await platform.calendar.remove(r.item.calendarEventId);
     if (removed.nativeOutcomeId) {
@@ -83,15 +95,15 @@ export const schedule: Handler = async (spec, deps) => {
         ok: false,
         error: "native_outcome_unknown",
         nativeOutcomeId: reference,
-        summary: `${r.summary} The calendar deletion is unconfirmed.`,
+        summary: `${summary} The calendar deletion is unconfirmed.`,
         reconcileOutcome: async () => {
           const actual = await platform.reconcileOutcome!(reference);
-          return { ...actual, summary: `${r.summary} (${actual.summary})` };
+          return { ...actual, summary: `${summary} (${actual.summary})` };
         },
       };
     }
   }
-  return { ok: r.ok, summary: r.summary };
+  return { ok: r.ok, summary };
 };
 
 // ── Clock: alarms and timers, set in the phone's REAL Clock app ─────────────
@@ -136,7 +148,10 @@ function dayCodes(days: unknown): string[] {
 // ── Reminders — a real Clock alarm, plus an entry on the agenda ─────────────
 // Not an in-app notification: a reminder the user can't see or edit in their
 // Clock, and that dies on reboot, is worse than no reminder. The Clock owns
-// every time-based thing JARVIS sets.
+// every time-based thing JARVIS sets that it can hold. The one thing it can't is a
+// time on a later day (its alarm intent takes only HH:MM): those get JARVIS's own
+// exact alarm (ReminderAlarms.kt, re-armed after a reboot), still on the agenda, and
+// removing the agenda row cancels it.
 export const reminder: Handler = async (spec, { platform }) => {
   const text = String(spec.text ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };
@@ -154,12 +169,12 @@ export const reminder: Handler = async (spec, { platform }) => {
   // The agenda holds the RESOLVED clock time: it sorts and compares this field as HH:MM.
   const at = new Date(parsed.atMillis);
   const hhmm = at.toTimeString().slice(0, 5);
-  if (!parsed.alarmRings) return laterDayReminder(text, at, hhmm, now);
+  if (!parsed.alarmRings) return laterDayReminder(platform, text, at, hhmm, now);
   const agenda = runSchedule({
     do: "add",
     day: agendaDay(at, now) ?? "today",
     time: hhmm,
-    task: `Reminder: ${text}`,
+    task: `${REMINDER_PREFIX}${text}`,
   });
   // A countdown is a TIMER, a time of day is an ALARM. Forcing "in 30 seconds"
   // through an alarm drops the seconds and lands on a minute that has already
@@ -209,30 +224,69 @@ function agendaDay(at: Date, now: Date): string | null {
   return days > 1 && days < 7 ? dayName(at.getDay()) : null;
 }
 
+const REMINDER_PREFIX = "Reminder: ";
+
+/** A later-day reminder's native id: its moment and its text, so the agenda row it
+ *  sits on (date, time, task) is all it takes to find it again. */
+function reminderId(atMillis: number, text: string): string {
+  return `${atMillis}|${text}`;
+}
+
+/** The later-day reminder an agenda row stands for, when it is a reminder row with a
+ *  date and a clock time (a same-day one is a Clock alarm and has no native twin, so
+ *  cancelling its id is a no-op). The moment is local time, as it was set. */
+function laterReminderId(item: ScheduleItem): string | null {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(item.date ?? "");
+  const time = /^(\d{2}):(\d{2})$/.exec(item.time);
+  if (!item.task.startsWith(REMINDER_PREFIX) || !date || !time) return null;
+  const at = new Date(+date[1], +date[2] - 1, +date[3], +time[1], +time[2], 0, 0);
+  return reminderId(at.getTime(), item.task.slice(REMINDER_PREFIX.length));
+}
+
 /**
  * A reminder for a later day than the next time its clock time comes round ("tomorrow
- * at 9" said at 8, "Friday at 5pm"). The Clock app's alarm intent takes only an hour
- * and minute and rings at the next one, so setting it would ring on the wrong day: the
- * old behaviour, which said "set" while the alarm went off today. It goes on the
- * agenda for that day when the agenda can hold it, and the result says nothing will
- * ring.
+ * at 9" said at 8, "Friday at 5pm", "25 December"). The Clock app's alarm intent takes
+ * only an hour and minute and rings at the next one, so setting it would ring on the
+ * wrong day. JARVIS's own exact alarm posts a notification at the moment instead
+ * (ReminderAlarms.kt), and the reminder goes on the agenda for that day when the agenda
+ * can hold it (the coming week). Success only when the phone says the notification can
+ * show; otherwise the result says nothing will ring.
  */
-function laterDayReminder(text: string, at: Date, hhmm: string, now: Date): ToolResult {
+async function laterDayReminder(
+  platform: Platform,
+  text: string,
+  at: Date,
+  hhmm: string,
+  now: Date,
+): Promise<ToolResult> {
   const day = agendaDay(at, now);
-  const agenda = day
-    ? runSchedule({ do: "add", day, time: hhmm, task: `Reminder: ${text}` })
-    : null;
   const label = `${at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${hhmm}`;
+  const set = await platform.clock.remindAt(reminderId(at.getTime(), text), text, at.getTime());
+  const agenda = day
+    ? runSchedule({ do: "add", day, time: hhmm, task: `${REMINDER_PREFIX}${text}` })
+    : null;
   const noted = agenda?.ok ? `${agenda.summary} ` : "";
+  const completed = agenda?.ok ? [agenda.summary] : [];
+  if (set.ok && set.notifications) {
+    const late = set.exact ? "" : " Android may deliver it a few minutes late.";
+    const offAgenda = day ? "" : " It's too far off for the agenda, which covers the coming week.";
+    return {
+      ok: agenda?.ok ?? true,
+      summary: `${noted}I'll notify you on ${label}.${late}${offAgenda}`,
+    };
+  }
+  const why = set.ok
+    ? "JARVIS's notifications are turned off, so it couldn't show"
+    : `I couldn't schedule a notification for it (${set.summary})`;
   return {
     ok: false,
     error: "unverified_reminder",
     summary:
-      `${noted}I haven't set a Clock alarm for it: an alarm only takes a time of day and ` +
-      `would ring at the next ${hhmm}, not on ${label}. Nothing will ring for this reminder.`,
+      `${noted}${why}, and a Clock alarm only takes a time of day, so it would ring at the ` +
+      `next ${hhmm}, not on ${label}. Nothing will ring for this reminder.`,
     data: {
-      completed: agenda?.ok ? [agenda.summary] : [],
-      remaining: [`Set an alarm for ${label}`],
+      completed,
+      remaining: [set.ok ? "Turn on notifications for JARVIS" : `Set a reminder for ${label}`],
     },
   };
 }

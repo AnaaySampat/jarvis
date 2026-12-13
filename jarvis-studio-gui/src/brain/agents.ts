@@ -8,7 +8,9 @@
  * - Phone, Files, Scheduler, Content: a phone turn with that agent's tool groups always
  *   loaded and its brief in the system prompt (the rest stay one load_tools away).
  * - Desktop, Browser: the whole request goes to that agent on the paired PC, as a
- *   pc_task through dispatch like any other (fingerprint first, as always).
+ *   pc_task through dispatch like any other (fingerprint first, as always) — while the
+ *   PC is connected. With it off, asleep or unpaired, the request runs on this phone
+ *   (`offlineBrief`): nothing is handed to a PC that can't take it.
  * - Research: a read-only phone turn that searches and reads sources directly, even
  *   when a PC is paired.
  *
@@ -122,6 +124,34 @@ export function agentById(id: string | undefined): AgentDef {
   return BY_ID.get((id ?? "auto") as AgentId) ?? AGENTS[0]!;
 }
 
+/** The user's PC as the brain sees it: none paired, paired but not connected (off,
+ *  asleep, no network), or connected and able to take a task. */
+export type PcState = "none" | "offline" | "online";
+
+/** The PC's state from the brain's remote link: `online` reads the live connection (a
+ *  link without one, a test's fake, counts as connected). */
+export function pcState(remote: { online?: () => boolean } | null | undefined): PcState {
+  if (!remote) return "none";
+  return (remote.online?.() ?? true) ? "online" : "offline";
+}
+
+/** What a PC agent picked while its PC can't take work does instead: the request on this
+ *  phone, with the reason it isn't on the PC. */
+const offlineBrief = (a: AgentDef, pc: PcState): { groups: string[]; context: string } => {
+  const why =
+    pc === "none" ? "no PC is paired with this phone" : "the PC isn't connected right now";
+  const intro = `AGENT: ${a.name.toUpperCase()} (PC NOT AVAILABLE)\nThe user picked the ${a.name} agent, which works on their Windows PC, but ${why}, so nothing can be sent there.`;
+  return a.pc === "browser"
+    ? {
+        groups: ["web"],
+        context: `${intro} Do the request here on this phone instead: answer a search or look-up with web_search (read_webpage for a page's text), and open a site the user wants to see with open_website. Mention the PC only if the request needed the user's own signed-in browser there.`,
+      }
+    : {
+        groups: [],
+        context: `${intro} If this phone can do the request, do it here with the phone's tools. If it needs the PC itself (its desktop apps or files), say the PC isn't available${pc === "offline" ? " and offer to switch it on (wake_pc)" : ""}.`,
+      };
+};
+
 /** The agents the row shows: the PC's only while one is paired. */
 export function agentsFor(pcPaired: boolean): AgentDef[] {
   return AGENTS.filter((a) => pcPaired || a.pc === undefined || a.id === "research");
@@ -132,6 +162,13 @@ export function agentsFor(pcPaired: boolean): AgentDef[] {
  *  to, are Rust: `core/src/language/agents.rs`. */
 export function mention(text: string): { agent: AgentId | ""; rest: string } {
   return coreCall("language.mention", text ?? "");
+}
+
+/** The request names the user's computer ("on my PC", "the laptop"): while the PC is off,
+ *  only such a request still gets `pc_task`, so "turn on my PC and open Notepad" can wake
+ *  it and then run the task. Rust: `core/src/language/agents.rs` `names_pc`. */
+export function namesPc(text: string): boolean {
+  return coreCall("language.names_pc", text ?? "");
 }
 
 /** The phone's agent for a pc_task kind. */
@@ -163,11 +200,11 @@ export function agentMessage(
   return { from, to, kind, text: flat(text, 300), items: items.map((f) => flat(f, 200)).filter(Boolean).slice(0, 5) };
 }
 
-/** How a picked agent runs a request: on the PC, as a scoped phone turn, or (null) as
- *  the ordinary turn. */
+/** How a picked agent runs a request: on the PC (only while it's connected), as a scoped
+ *  phone turn, or (null) as the ordinary turn. */
 export function routeFor(
   id: AgentId | "",
-  pcPaired: boolean,
+  pc: PcState,
 ):
   | { pc: "computer" | "browser" | "research" }
   | {
@@ -187,7 +224,7 @@ export function routeFor(
       informationOnly: true,
       maxToolRounds: 10,
     };
-  if (a.pc && (pcPaired || a.pc !== "research")) return { pc: a.pc };
+  if (a.pc) return pc === "online" ? { pc: a.pc } : offlineBrief(a, pc);
   if (a.brief) return { groups: a.groups ?? [], context: a.brief };
   return null;
 }

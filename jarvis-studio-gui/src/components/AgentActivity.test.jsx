@@ -34,3 +34,17 @@ it("displays changed-state failures and removes the consumed continuation ticket
   expect(button(view, "Continue remaining work")).toBeUndefined();
   await act(async () => view.unmount());
 });
+
+it("lists a phone task's plan without marking steps done it can't vouch for", async () => {
+  const phone = { id: "native:p", source: "phone", kind: "phone", goal: "Set an alarm", status: "running",
+    currentStep: 7, outline: ["Open Clock", "Tap Alarm"], items: [] };
+  let view;
+  await act(async () => { view = create(<AgentActivity tasks={[phone]} />); });
+  const list = view.root.findByProps({ "aria-label": "Plan" });
+  expect(list.findAllByType("li").map(words)).toEqual(["Open Clock", "Tap Alarm"]);
+  expect(list.findAllByType("li").every((li) => !li.props.className)).toBe(true);
+  // "Step 7", never "of 2": the operator's steps aren't the plan's.
+  expect(words(view.toJSON())).toContain("Step 7");
+  expect(words(view.toJSON())).not.toContain("of 2");
+  await act(async () => view.unmount());
+});

@@ -68,6 +68,9 @@ export interface DispatchDeps {
     ): Promise<ToolResult>;
     /** Wake-on-LAN, then wait for the PC to reconnect (RemotePC.wake). */
     wake?(): Promise<ToolResult>;
+    /** The link is open and authorized now (RemotePC.isOnline). While it isn't, no PC
+     *  task is offered and a picked PC agent works on the phone (agents.ts pcState). */
+    online?(): boolean;
   } | null;
   /** The user's TV (network ADB, remote/tv.ts), or null when none is set up. */
   tv?: TvShell | null;

@@ -248,7 +248,9 @@ export function usePcLink({
   );
 
   // A stable handle for the brain: null when no PC is paired (so `pc_task` isn't
-  // even advertised), else delegates to the live RemotePC instance. dispatch passes
+  // even advertised), else delegates to the live RemotePC instance. `online` is read
+  // each turn: while the link is down only `wake_pc` is offered and a picked PC agent
+  // works on the phone, so nothing is handed to a PC that can't take it. dispatch passes
   // kind ("browser"|"computer") as the 2nd arg — thread it through so a desktop task
   // ("open notepad") actually runs on the desktop instead of being forced into the
   // browser autopilot (which then Google-searches "online notepad" and fails).
@@ -260,6 +262,7 @@ export function usePcLink({
         pcRef.current
           ? pcRef.current.wake(pcWakeRef.current, wolSend)
           : Promise.resolve({ ok: false, summary: "The PC link isn't running." }),
+      online: () => Boolean(pcRef.current?.isOnline),
     };
   }, [pcConfigured, runPcTask]);
 

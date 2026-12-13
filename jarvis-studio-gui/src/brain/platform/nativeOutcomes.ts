@@ -8,6 +8,8 @@ export interface NativeActionReply {
   error?: string;
   nativeOutcomeId?: string;
   verification?: ToolResult["verification"];
+  /** What puts a switch or volume change back (DirectActions.restoring): see `undoCall`. */
+  undo?: unknown;
 }
 
 interface Entry {

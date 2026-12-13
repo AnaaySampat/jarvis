@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { endsOnJoiner, isNoiseTranscript, joinChain, speechEnd, transcribe } from "./stt";
+import {
+  endsOnJoiner,
+  isNoiseTranscript,
+  joinChain,
+  speechEnd,
+  speechOptions,
+  transcribe,
+} from "./stt";
 
 describe("speechEnd", () => {
   const room = (n: number) => Array<number>(n).fill(0.004);
@@ -60,8 +67,10 @@ describe("speechEnd", () => {
   });
   it("doesn't take the noise suppressor settling for speech", () => {
     // Chromium, nothing said, noisy room (2026-11-28).
-    const settling = [0, 0, 0.0145, 0.0153, 0.0113, 0.0103, 0.0086, 0.0076, 0.0068, 0.006, 0.0057,
-      0.0054, 0.005, 0.0047, 0.0044, 0.0041, 0.0034, 0.0038, 0.0039, 0.0039];
+    const settling = [
+      0, 0, 0.0145, 0.0153, 0.0113, 0.0103, 0.0086, 0.0076, 0.0068, 0.006, 0.0057, 0.0054, 0.005,
+      0.0047, 0.0044, 0.0041, 0.0034, 0.0038, 0.0039, 0.0039,
+    ];
     expect(endsAt([...settling, ...Array<number>(80).fill(0.0037)])).toBeGreaterThanOrEqual(79);
   });
   it("never ends on an analyser that reads only zeros", () => {
@@ -73,6 +82,62 @@ describe("isNoiseTranscript", () => {
   it("screens an echo of the Whisper prompt", () => {
     expect(isNoiseTranscript("A voice command for a phone assistant.")).toBe(true);
     expect(isNoiseTranscript("open YouTube")).toBe(false);
+  });
+
+  it("screens an echo of every prompt a language setting uses", () => {
+    for (const languages of ["en", "en-hi", "auto"]) {
+      const { prompt, wakePrompt } = speechOptions(languages);
+      expect(isNoiseTranscript(prompt), prompt).toBe(true);
+      // A wake echo has no greeting, so the wake check drops it; what's left after the
+      // name must not be taken for a command either.
+      expect(isNoiseTranscript(wakePrompt.replace(/^Jarvis,?\s*/, "")), wakePrompt).toBe(true);
+    }
+    expect(isNoiseTranscript("torch on karo aur volume kam karo")).toBe(false);
+    expect(isNoiseTranscript("torch on karo")).toBe(false);
+  });
+});
+
+describe("Languages I speak", () => {
+  it("forces English by default, as before", () => {
+    expect(speechOptions(undefined)).toMatchObject({
+      whisperLanguage: "en",
+      chirpLanguages: ["en-US"],
+    });
+    expect(speechOptions("nonsense")).toEqual(speechOptions("en"));
+  });
+
+  it("lets Whisper detect the language when more than English is spoken", () => {
+    expect(speechOptions("en-hi")).toMatchObject({ whisperLanguage: null });
+    expect(speechOptions("auto")).toMatchObject({
+      whisperLanguage: null,
+      chirpLanguages: ["auto"],
+    });
+  });
+
+  it("asks for Hinglish in Roman letters, so the direct commands can read it", () => {
+    const { prompt, wakePrompt, chirpLanguages } = speechOptions("en-hi");
+    expect(prompt).toMatch(/ke liye ek voice command hai/);
+    expect(prompt).not.toMatch(/[\u0900-\u097F]/);
+    expect(wakePrompt).toMatch(/^Jarvis\b/);
+    expect(chirpLanguages).toEqual(["en-IN"]);
+  });
+
+  it("sends Groq no language for a mixed setting, and the setting's wake prompt", async () => {
+    const forms: FormData[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        forms.push(init?.body as FormData);
+        return new Response(JSON.stringify({ text: "torch on karo" }));
+      }),
+    );
+    await transcribe(new Blob(["x"]), { groqKey: "gsk_a" });
+    await transcribe(new Blob(["x"]), { groqKey: "gsk_a", languages: "en-hi" });
+    await transcribe(new Blob(["x"]), { groqKey: "gsk_a", languages: "en-hi", wake: true });
+    expect(forms.map((f) => f.get("language"))).toEqual(["en", null, null]);
+    expect(forms[0].get("prompt")).toBe(speechOptions("en").prompt);
+    expect(forms[1].get("prompt")).toBe(speechOptions("en-hi").prompt);
+    expect(forms[2].get("prompt")).toBe("Jarvis, ek voice command hai.");
   });
 });
 

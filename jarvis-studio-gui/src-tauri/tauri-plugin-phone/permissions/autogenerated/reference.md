@@ -75,6 +75,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-share`
 - `allow-poll-assist`
 - `allow-assist-close`
+- `allow-assist-screen`
 - `allow-whatsapp-config`
 - `allow-poll-whatsapp`
 - `allow-whatsapp-reply`
@@ -83,10 +84,18 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-telegram-reply`
 - `allow-schedule-routines`
 - `allow-poll-routine-tap`
+- `allow-reminder-set`
+- `allow-reminder-cancel`
 - `allow-intents-sync`
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
 - `allow-digest-take`
+- `allow-event-log-query`
+- `allow-event-log-config`
+- `allow-decision-open`
+- `allow-decision-answer`
+- `allow-decision-status`
+- `allow-decision-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -203,6 +212,32 @@ Enables the assist_close command without any pre-configured scope.
 <td>
 
 Denies the assist_close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-assist-screen`
+
+</td>
+<td>
+
+Enables the assist_screen command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-assist-screen`
+
+</td>
+<td>
+
+Denies the assist_screen command without any pre-configured scope.
 
 </td>
 </tr>
@@ -470,6 +505,110 @@ Denies the config_secret_set command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-decision-answer`
+
+</td>
+<td>
+
+Enables the decision_answer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-answer`
+
+</td>
+<td>
+
+Denies the decision_answer command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-open`
+
+</td>
+<td>
+
+Enables the decision_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-open`
+
+</td>
+<td>
+
+Denies the decision_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-status`
+
+</td>
+<td>
+
+Enables the decision_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-status`
+
+</td>
+<td>
+
+Denies the decision_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-take`
+
+</td>
+<td>
+
+Enables the decision_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-take`
+
+</td>
+<td>
+
+Denies the decision_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-demonstration`
 
 </td>
@@ -593,6 +732,58 @@ Enables the double_tap command without any pre-configured scope.
 <td>
 
 Denies the double_tap command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-event-log-config`
+
+</td>
+<td>
+
+Enables the event_log_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-event-log-config`
+
+</td>
+<td>
+
+Denies the event_log_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-event-log-query`
+
+</td>
+<td>
+
+Enables the event_log_query command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-event-log-query`
+
+</td>
+<td>
+
+Denies the event_log_query command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1607,6 +1798,58 @@ Enables the read_file command without any pre-configured scope.
 <td>
 
 Denies the read_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-reminder-cancel`
+
+</td>
+<td>
+
+Enables the reminder_cancel command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-reminder-cancel`
+
+</td>
+<td>
+
+Denies the reminder_cancel command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-reminder-set`
+
+</td>
+<td>
+
+Enables the reminder_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-reminder-set`
+
+</td>
+<td>
+
+Denies the reminder_set command without any pre-configured scope.
 
 </td>
 </tr>

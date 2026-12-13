@@ -82,8 +82,11 @@ export function capabilitiesFor(cfg: Pick<Cfg, "tier" | "keys">): Capabilities {
 
 /** Extra runtime facts the palette depends on but the config can't carry. */
 export interface PaletteOpts {
-  /** A Windows PC is paired → advertise `pc_task` (Phase 3). */
+  /** A Windows PC is paired → advertise `wake_pc` (Phase 3). */
   pcPaired?: boolean;
+  /** That PC is connected now → advertise `pc_task` and `pc_screenshot`. Left out, a
+   *  paired PC counts as connected (callers that don't know the link's state). */
+  pcOnline?: boolean;
   /** An Android TV is set up → advertise `tv_control`. */
   tvPaired?: boolean;
   availability?: AvailabilityMap;
@@ -102,6 +105,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
     geminiKey: Boolean(cfg.keys?.gemini?.length),
     imagesAvailable: opts.imagesAvailable !== false,
     pcPaired: !!opts.pcPaired,
+    pcOnline: !!opts.pcPaired && opts.pcOnline !== false,
     tvPaired: !!opts.tvPaired,
   };
   return TOOLS.filter(
@@ -200,6 +204,12 @@ export const REPLY_TOOL = fn(
       "True if the text states something about the user's phone, PC or TV as it is now (a " +
         "setting, a value, what's on screen or playing); false for general knowledge and chat.",
     ),
+    // Logged beside the word lists' own class (intentLog.ts, MASTERPLAN F5); steers nothing.
+    class: str(
+      "How demanding the user's request was: chat (a greeting or thanks), normal, or hard " +
+        "(analysis, planning, a long or several-part task).",
+      ["chat", "normal", "hard"],
+    ),
   },
   ["text", "done"],
 );
@@ -282,6 +292,11 @@ export const TOOL_GROUPS = {
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
+  },
+  notices: {
+    blurb:
+      "pressing a notification's button (mark a chat read, archive an email, mute a chat), and what the user missed",
+    cue: /\b(what did i miss|(?:have i |did i )?missed|while i was (?:away|out|asleep|busy)|who (?:messaged|texted|called|wrote to) me|mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
   },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",

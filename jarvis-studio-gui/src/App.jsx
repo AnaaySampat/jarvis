@@ -33,6 +33,7 @@ import { ACTIVE_TASK_STATES, activeTaskBanner } from "./hooks/taskCenter";
 import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
+import { ChatFixContext } from "./components/chatFix";
 
 // Section name (as JARVIS says it) → panels-state key. Module-scope constant —
 // it never changes, so there's no reason to rebuild it on every render.
@@ -144,6 +145,7 @@ export default function App() {
     refreshModels,
     rerankModels,
     repairSetup,
+    selfTest,
     sendMessage,
     activeAgent,
     pickAgent,
@@ -656,6 +658,17 @@ export default function App() {
     },
     [sendMessage],
   );
+  // The button under a failed request's reply (components/chatFix.js): the one fix.
+  const onChatFix = useCallback(
+    (card) => {
+      if (card.fix === "keys") openSettings("keys");
+      else if (card.fix === "routing") openSettings("routing");
+      else if (card.fix === "tasks") setActivityOpen(true);
+      else if (card.fix === "retry" && card.retry?.text)
+        void sendMessage(card.retry.text, card.retry.display);
+    },
+    [openSettings, sendMessage],
+  );
   const toggleAgents = useCallback(() => {
     sendConfig({ agent_mode: !sysInfo.agent_mode });
     notify(sysInfo.agent_mode ? "Simple mode" : "Agent mode: specialists on each request");
@@ -1067,7 +1080,7 @@ export default function App() {
   );
 
   return (
-    <>
+    <ChatFixContext.Provider value={onChatFix}>
       <div className="app-full">
         <GestureWorkspace
           controls={gestures}
@@ -1263,6 +1276,7 @@ export default function App() {
             onRefreshModels={refreshModels}
             onRerankModels={rerankModels}
             onRepairSetup={repairSetup}
+            onSelfTest={selfTest}
             onOpenCustomize={() => {
               setShowSettings(false);
               setCustomizeOpen(true);
@@ -1547,6 +1561,6 @@ export default function App() {
 
       {/* ── Mid-task clarify: the autopilot needs one answer to proceed ── */}
       <ClarifyPrompt key={clarifyRequest?.id} request={clarifyRequest} onRespond={respondClarify} />
-    </>
+    </ChatFixContext.Provider>
   );
 }

@@ -9,7 +9,8 @@ import { coreCall } from "./core";
 
 export interface AttachedFile {
   name: string;
-  kind: "pdf" | "text";
+  /** screen: the words of the app JARVIS was opened over (assistScreen.ts), named by it. */
+  kind: "pdf" | "text" | "screen";
   /** pdf: the file, base64. */
   data?: string;
   /** text: what was read, up to TEXT_CAP characters. */

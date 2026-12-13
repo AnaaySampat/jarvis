@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-decision-open"
+description = "Enables the decision_open command without any pre-configured scope."
+commands.allow = ["decision_open"]
+
+[[permission]]
+identifier = "deny-decision-open"
+description = "Denies the decision_open command without any pre-configured scope."
+commands.deny = ["decision_open"]

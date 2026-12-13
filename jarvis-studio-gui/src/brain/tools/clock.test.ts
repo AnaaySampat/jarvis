@@ -4,7 +4,10 @@
  * The rule these pin down is "no internal timers" — JARVIS must not keep time in
  * its own process, because such a timer is invisible to the user, uneditable, and
  * dies on reboot. So the checks assert the platform CLOCK calls happen, and that a
- * reminder still lands on the agenda alongside its alarm.
+ * reminder still lands on the agenda alongside its alarm. The one exception is a
+ * reminder on a later day, which no Clock alarm can hold: that is the phone's own
+ * exact alarm (remindAt), re-armed after a reboot, on the agenda, and cancelled with
+ * its agenda row.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +25,13 @@ function makeDeps(over: Partial<BrainConfig> = {}) {
     showAlarms: vi.fn(async () => ({ ok: true, summary: "Opened your alarms." })),
     showTimers: vi.fn(async () => ({ ok: true, summary: "Opened your timers." })),
     dismissTimer: vi.fn(async () => ({ ok: true, summary: "Timer dismissed." })),
+    remindAt: vi.fn(async () => ({
+      ok: true,
+      summary: "Reminder scheduled (1 waiting).",
+      exact: true,
+      notifications: true,
+    })),
+    cancelReminder: vi.fn(async () => true),
   };
   const calendar = {
     // eventId is optional on the real interface — the permission-less fallback
@@ -145,7 +155,7 @@ describe("reminders", () => {
     expect(runSchedule({ do: "get", day: "tomorrow" }).summary).toMatch(/1 item/);
   });
 
-  it("never sets an alarm that would ring a day early", async () => {
+  it("never sets an alarm that would ring a day early: the phone's own alarm notifies", async () => {
     // "Tomorrow at 9" said at 8: an HH:MM alarm would ring in an hour. Live-shaped:
     // the TESTS-NEEDED "remind me at 7:30 tomorrow" check.
     at(8);
@@ -156,9 +166,10 @@ describe("reminders", () => {
     );
     expect(clock.setAlarm).not.toHaveBeenCalled();
     expect(clock.setTimer).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ ok: false, error: "unverified_reminder" });
-    expect(r.summary).toMatch(/Nothing will ring/);
-    expect(r.summary).toMatch(/Friday 4 December at 09:00/);
+    const moment = new Date(2026, 11, 4, 9, 0, 0).getTime();
+    expect(clock.remindAt).toHaveBeenCalledWith(`${moment}|pay rent`, "pay rent", moment);
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/I'll notify you on Friday 4 December at 09:00\.$/);
     expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
     expect(runSchedule({ do: "get", day: "today" }).summary).toMatch(/Nothing/);
   });
@@ -171,9 +182,88 @@ describe("reminders", () => {
       deps,
     );
     expect(clock.setAlarm).not.toHaveBeenCalled();
-    expect(r.ok).toBe(false);
+    expect(r.ok).toBe(true);
     expect(r.summary).toMatch(/Monday 7 December at 17:00/);
     expect(runSchedule({ do: "get", day: "monday" }).summary).toMatch(/1 item/);
+  });
+
+  it("says when Android may hold a later-day reminder a few minutes", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    clock.remindAt.mockResolvedValueOnce({
+      ok: true,
+      summary: "Reminder scheduled (1 waiting).",
+      exact: false,
+      notifications: true,
+    });
+    const r = await dispatch(
+      { type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" },
+      deps,
+    );
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/a few minutes late/);
+  });
+
+  it("never claims a later-day reminder whose notification can't show", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    clock.remindAt.mockResolvedValueOnce({
+      ok: true,
+      summary: "Reminder scheduled (1 waiting).",
+      exact: true,
+      notifications: false,
+    });
+    const r = await dispatch(
+      { type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" },
+      deps,
+    );
+    expect(r).toMatchObject({ ok: false, error: "unverified_reminder" });
+    expect(r.summary).toMatch(/notifications are turned off.*Nothing will ring/);
+    expect(r.data).toMatchObject({ remaining: ["Turn on notifications for JARVIS"] });
+    // The agenda entry really was written, so it's reported as done.
+    expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
+  });
+
+  it("files a later-day reminder on the agenda and says nothing rings off the phone", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    clock.remindAt.mockResolvedValueOnce({
+      ok: false,
+      summary: "Reminders on a later day are only available in the phone app.",
+      exact: false,
+      notifications: false,
+    });
+    const r = await dispatch(
+      { type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" },
+      deps,
+    );
+    expect(r).toMatchObject({ ok: false, error: "unverified_reminder" });
+    expect(r.summary).toMatch(/only available in the phone app.*Nothing will ring/);
+    expect(r.summary).toMatch(/Friday 4 December at 09:00/);
+    expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
+  });
+
+  it("cancels a later-day reminder's notification with its agenda row", async () => {
+    at(8);
+    const { clock, deps } = makeDeps({ calendarSync: false });
+    await dispatch({ type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" }, deps);
+    const r = await dispatch(
+      { type: "schedule", do: "remove", day: "friday", match: "pay rent" },
+      deps,
+    );
+    const moment = new Date(2026, 11, 4, 9, 0, 0).getTime();
+    expect(clock.cancelReminder).toHaveBeenCalledWith(`${moment}|pay rent`);
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/notification is cancelled too/);
+  });
+
+  it("leaves reminders alone when an ordinary agenda row goes", async () => {
+    at(8);
+    const { clock, deps } = makeDeps({ calendarSync: false });
+    runSchedule({ do: "add", day: "friday", time: "09:00", task: "dentist" });
+    const r = await dispatch({ type: "schedule", do: "remove", day: "friday", match: "dentist" }, deps);
+    expect(r.ok).toBe(true);
+    expect(clock.cancelReminder).not.toHaveBeenCalled();
   });
 
   it("sets the alarm when tomorrow's time is the next one round", async () => {
@@ -188,7 +278,7 @@ describe("reminders", () => {
     expect(runSchedule({ do: "get", day: "friday" }).summary).toMatch(/1 item/);
   });
 
-  it("says plainly that a date weeks away gets no alarm and no agenda slot", async () => {
+  it("notifies on a date weeks away, and says the agenda can't hold it", async () => {
     at(8);
     const { clock, deps } = makeDeps();
     const r = await dispatch(
@@ -196,9 +286,10 @@ describe("reminders", () => {
       deps,
     );
     expect(clock.setAlarm).not.toHaveBeenCalled();
-    expect(r.ok).toBe(false);
-    expect(r.summary).toMatch(/^I haven't set a Clock alarm/);
-    expect(r.summary).toMatch(/Friday 25 December at 09:00/);
+    expect(clock.remindAt).toHaveBeenCalledOnce();
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/^I'll notify you on Friday 25 December at 09:00\./);
+    expect(r.summary).toMatch(/too far off for the agenda/);
   });
 
   it("uses a TIMER for a countdown, never an alarm", async () => {

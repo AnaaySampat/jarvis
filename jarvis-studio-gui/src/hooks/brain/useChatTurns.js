@@ -9,9 +9,17 @@ import { WorkflowJournal } from "../../brain/workflow";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
-import { publicChatError } from "../useChatActivity";
+import { screenFile } from "../../brain/assistScreen";
+import { isOnline, publicChatError } from "../useChatActivity";
+import { chatFailure } from "../../brain/chatFailure";
 import { fileBase64, shrinkToJpeg } from "./media";
-import { BUSY_WARNING, PC_COMMAND_WAIT_MS, SPEECH_STOP_WAIT_MS, settleOrStop } from "./shared";
+import {
+  BUSY_WARNING,
+  PC_COMMAND_WAIT_MS,
+  SPEECH_STOP_WAIT_MS,
+  WAKE_CAPTURE_WAIT_MS,
+  settleOrStop,
+} from "./shared";
 
 export function useChatTurns({
   brainRef,
@@ -19,6 +27,8 @@ export function useChatTurns({
   userInteractedRef,
   mutedRef,
   voiceMarksRef,
+  spokenTurnRef,
+  wakeCaptureRef,
   phoneTaskStopRef,
   turnAbortRef,
   storedRef,
@@ -68,16 +78,47 @@ export function useChatTurns({
   const replySpeakingRef = useRef(false);
 
   /** `options`: `action` (a spec to run instead of asking), `file` (an attachment),
-   *  `routine` (the name of the saved routine this turn runs). Resolves false at once when
-   *  nothing was sent (empty, or JARVIS is still working on the last request, which a
-   *  warning says), else true once the turn is over. */
+   *  `routine` (the name of the saved routine this turn runs), `onReplySpoken` (called once
+   *  the turn is over when its reply was read out to the end: not muted, stopped or cut
+   *  short). Resolves false at once when nothing was sent (empty, or JARVIS is still
+   *  working on the last request, which a warning says), else true once the turn is over. */
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, options = {}) => {
-      const { action, file, routine } = options;
+      const { action, routine, onReplySpoken } = options;
+      // From the assistant sheet with its "Reading: <app>" chip on, what was on screen
+      // rides along ("This", assistScreen.ts). Never with another attachment, an action
+      // or a request for the PC.
+      const file = options.file ?? (!action && !photo && !targetPc ? screenFile() : undefined);
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
       if (!t || !brainRef.current) return false;
+      // A switch that leaves the screen alone (torch, volume, Do Not Disturb: brain
+      // runsAlongside) runs beside a turn still working or reading its reply, which goes
+      // on. Only a plain request: not a routine, a photo, a file, a shared link or the PC.
+      const plain =
+        !display &&
+        !photo &&
+        !action &&
+        (!file || file.kind === "screen") &&
+        !targetPc &&
+        !pcCommandModeRef.current &&
+        !searchNextRef.current;
+      if (busyRef.current && plain && brainRef.current.runsAlongside?.(t)) {
+        const chat = await beginChat(t);
+        let reply;
+        try {
+          reply = await brainRef.current.askAlongside(t, chat.request);
+        } catch (err) {
+          reply = publicChatError(err);
+        }
+        // Not available after all (a step didn't validate): nothing ran.
+        await chat.finish(reply ?? BUSY_WARNING);
+        // Said aloud, answered aloud, unless the working turn is reading its own reply.
+        if (voice && reply && !mutedRef.current && !replySpeakingRef.current)
+          void webSpeechTTS.speak(reply);
+        return true;
+      }
       if (busyRef.current && replySpeakingRef.current) {
         // Only reading its reply: stop, and go once that turn lets go.
         void webSpeechTTS.stop();
@@ -104,13 +145,15 @@ export function useChatTurns({
       turnAbortRef.current = stop;
       userInteractedRef.current = true;
       busyRef.current = true;
+      // A long task this turn starts says so aloud only when the user spoke (useBrain).
+      if (spokenTurnRef) spokenTurnRef.current = Boolean(voice);
       setStatus("thinking");
       const onPc = !action && (targetPc || pcCommandModeRef.current);
       const spec =
         action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
       // History keeps that a file was attached, never what it said (attachments.ts).
       const chat = await beginChat(
-        file ? `${t} [file attached: ${file.name}]` : t,
+        file ? `${t} [${file.kind === "screen" ? "screen" : "file attached"}: ${file.name}]` : t,
         display || (onPc ? `💻 On your PC: ${t}` : undefined),
         photo,
         false,
@@ -135,14 +178,37 @@ export function useChatTurns({
         spoken = out.stopped ? "Stopped." : out.value;
         await chat.finish(spoken);
       } catch (err) {
-        spoken = stop.signal.aborted ? "Stopped." : publicChatError(err);
-        await chat.finish(spoken);
+        if (stop.signal.aborted) {
+          spoken = "Stopped.";
+          await chat.finish(spoken);
+        } else {
+          // In plain words, with the one button that fixes it (brain/chatFailure.ts).
+          // "Try again" resends a plain request only; anything else has no such button.
+          const failure = chatFailure(err, { online: isOnline(), acted: chat.acted?.() ?? true });
+          const resend = !spec && !photo && !file && !routine;
+          const fix =
+            failure.fix === "retry"
+              ? resend
+                ? { fix: "retry", retry: { text: t, ...(display ? { display } : {}) } }
+                : undefined
+              : failure.fix
+                ? { fix: failure.fix }
+                : undefined;
+          spoken = failure.text;
+          await chat.finish(spoken, fix);
+        }
       }
       if (turnAbortRef.current === stop) turnAbortRef.current = null;
       const answeredAt = Date.now();
-      // A stopped turn is not read out: STOP means quiet.
-      const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
+      let heardToEnd;
       try {
+        // "Hey Jarvis" heard while this turn worked: its command is still being recorded,
+        // and a reply read now would be recorded with it. Read once the recording ends.
+        const until = Date.now() + WAKE_CAPTURE_WAIT_MS;
+        while (wakeCaptureRef?.current && Date.now() < until && !stop.signal.aborted)
+          await new Promise((r) => setTimeout(r, 50));
+        // A stopped turn is not read out: STOP means quiet.
+        const speaks = !mutedRef.current && Boolean(spoken) && !stop.signal.aborted;
         // Speech first: the timing line reads the whole journal, and the answer shouldn't
         // wait on diagnostics.
         const speakingAt = speaks ? Date.now() : undefined;
@@ -166,12 +232,14 @@ export function useChatTurns({
         } catch {
           /* Timing is diagnostics only. */
         }
-        await speech;
+        heardToEnd = (await speech) === true;
       } finally {
         replySpeakingRef.current = false;
+        if (spokenTurnRef) spokenTurnRef.current = false;
         busyRef.current = false;
         setStatus("idle");
       }
+      if (heardToEnd && !stop.signal.aborted) onReplySpoken?.();
       return true;
     },
     [
@@ -179,6 +247,8 @@ export function useChatTurns({
       setSearchNext,
       pushWarning,
       voiceMarksRef,
+      spokenTurnRef,
+      wakeCaptureRef,
       busyRef,
       brainRef,
       phoneTaskStopRef,

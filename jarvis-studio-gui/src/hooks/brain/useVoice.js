@@ -7,7 +7,8 @@
  *             it the wanted config and never tears it down (CLAUDE.md rule 6). */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { closeAssist, pollAssist } from "../../brain/platform";
+import { assistScreen, closeAssist, pollAssist } from "../../brain/platform";
+import { clearScreen, setScreen } from "../../brain/assistScreen";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import {
   MicRecorder,
@@ -28,6 +29,10 @@ const MAX_LISTEN_MS = 30_000;
 // the rest comes at once or not at all. The wake capture's own no-speech limit, not
 // tap-to-talk's 8 s, which a false "…then." would sit through before being sent.
 const CHAIN_NO_SPEECH_MS = 4_000;
+// Conversation mode's follow-up window: after a spoken reply to a spoken request, the mic
+// stays open this long for a reply ("and tomorrow?") with no second "Hey Jarvis". Nothing
+// said in it closes it quietly, and nothing is sent or transcribed.
+const FOLLOW_UP_NO_SPEECH_MS = 5_000;
 
 export function useSpeech({ setStatus, busyRef, listeningRef, listenStartingRef }) {
   const [muted, setMutedState] = useState(false);
@@ -73,6 +78,7 @@ export function useVoice({
   listeningRef,
   listenStartingRef,
   voiceMarksRef,
+  wakeCaptureRef,
   sendMessage,
   pushWarning,
   warmUp,
@@ -84,13 +90,21 @@ export function useVoice({
   const finishListenRef = useRef(null);
   // The first part of a chain the speaker paused in, while the mic records the rest.
   const chainRef = useRef(null);
+  // True while the mic is open for a follow-up (FOLLOW_UP_NO_SPEECH_MS), not a request.
+  const followUpRef = useRef(false);
+  // Read when a reply finishes: the setting at that moment, not when the turn began.
+  const conversationRef = useRef(false);
+  useEffect(() => {
+    conversationRef.current = Boolean(stored.conversationMode);
+  }, [stored.conversationMode]);
 
   // ── Voice input (push-to-talk → mic → Groq Whisper → brain) ────────────────
   // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
   // callers leave it off and call finishListen on release. `chain`: the first part of a
   // chain cut by a pause; finishListen sends it with what this recording hears.
+  // `followUp`: the window after a spoken reply (FOLLOW_UP_NO_SPEECH_MS).
   const startListen = useCallback(
-    async ({ autoSend, chain } = {}) => {
+    async ({ autoSend, chain, followUp } = {}) => {
       if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
       if (!stored.groqKey && !stored.vertexSaJson) {
         pushWarning(
@@ -110,13 +124,14 @@ export function useVoice({
         }
         listeningRef.current = true;
         chainRef.current = chain || null;
+        followUpRef.current = Boolean(followUp);
         setStatus("listening");
         // The user talks for a few seconds: time enough to open the model's connection.
         warmUp?.();
         if (autoSend)
           micRef.current.onSpeechEnd(
             (end) => void finishListenRef.current?.({ auto: true, end }),
-            chain ? CHAIN_NO_SPEECH_MS : undefined,
+            chain ? CHAIN_NO_SPEECH_MS : followUp ? FOLLOW_UP_NO_SPEECH_MS : undefined,
           );
         // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
         // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
@@ -156,6 +171,7 @@ export function useVoice({
     const wasListening = listeningRef.current;
     listeningRef.current = false;
     chainRef.current = null; // cancelled: the first part goes too
+    followUpRef.current = false;
     if (wasListening && micRef.current) {
       try {
         await micRef.current.stop();
@@ -173,6 +189,8 @@ export function useVoice({
   // (2026-12-04, "chained commands hardly work"): the mic opens again at once, as for
   // tap-to-talk, and finishListen sends both parts as one request. A second tap or a
   // released hold is the user's own end and isn't second-guessed.
+  // In conversation mode a reply read out to the end opens the mic again for a follow-up
+  // (FOLLOW_UP_NO_SPEECH_MS), while JARVIS is on screen (a hidden WebView can't record).
   const sendHeard = useCallback(
     async (text, heard, cut) => {
       if (cut && endsOnJoiner(text)) {
@@ -184,7 +202,13 @@ export function useVoice({
         return;
       }
       voiceMarksRef.current = heard;
-      await sendMessage(text); // appends the user bubble + asks the brain
+      // Appends the user bubble + asks the brain.
+      await sendMessage(text, undefined, undefined, false, {
+        onReplySpoken: () => {
+          if (conversationRef.current && document.visibilityState === "visible")
+            void startListen({ autoSend: true, followUp: true });
+        },
+      });
     },
     [startListen, sendMessage, setStatus, voiceMarksRef],
   );
@@ -197,6 +221,8 @@ export function useVoice({
       const heardAt = Date.now();
       const chain = chainRef.current;
       chainRef.current = null;
+      const followUp = followUpRef.current;
+      followUpRef.current = false;
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
       setStatus("thinking");
@@ -207,13 +233,15 @@ export function useVoice({
         /* ignore */
       }
       let text = "";
-      // Nothing said after a chain's first part: don't pay the recogniser to invent the rest.
-      const silent = Boolean(chain && end && !end.heard);
+      // Nothing said after a chain's first part, or in a follow-up window: don't pay the
+      // recogniser to invent something.
+      const silent = Boolean((chain || followUp) && end && !end.heard);
       if (blob && (stored.groqKey || stored.vertexSaJson) && !silent) {
         try {
           text = await transcribe(blob, {
             groqKey: stored.groqKey,
             vertexSaJson: stored.vertexSaJson,
+            languages: stored.speechLanguages,
           });
         } catch (e) {
           pushWarning("Transcription failed: " + (e?.message || e));
@@ -225,11 +253,24 @@ export function useVoice({
       if (chain) text = joinChain(chain, text);
       await sendHeard(
         text,
-        { heardAt, transcribedAt: Date.now(), silenceMs: end?.silenceMs ?? 0 },
+        {
+          heardAt,
+          transcribedAt: Date.now(),
+          silenceMs: end?.silenceMs ?? 0,
+          ...(followUp ? { followUp: true } : {}),
+        },
         auto,
       );
     },
-    [stored.groqKey, stored.vertexSaJson, sendHeard, pushWarning, listeningRef, setStatus],
+    [
+      stored.groqKey,
+      stored.vertexSaJson,
+      stored.speechLanguages,
+      sendHeard,
+      pushWarning,
+      listeningRef,
+      setStatus,
+    ],
   );
 
   // startListen's auto-send timer needs finishListen, which is defined after it.
@@ -246,12 +287,18 @@ export function useVoice({
   // A voice request that comes while JARVIS is busy (the assistant button, "Hey Jarvis"):
   // a reply being spoken stops, so the request can be heard; a turn still working says
   // so, and the request is dropped, never queued. True once JARVIS is free to listen.
-  const freeToListen = useCallback(async () => {
-    webSpeechTTS.stop(); // over a spoken reply: stop talking and listen
-    if (busyRef.current) await new Promise((resolve) => setTimeout(resolve, 200));
-    if (busyRef.current) pushWarning(BUSY_WARNING);
-    return !busyRef.current;
-  }, [busyRef, pushWarning]);
+  // `wake`: "Hey Jarvis", whose command native records whatever JS says: it goes ahead
+  // over a working turn too, for sendMessage to run if it's a switch that may run
+  // alongside (torch, volume, Do Not Disturb) or turn away with the warning if not.
+  const freeToListen = useCallback(
+    async ({ wake = false } = {}) => {
+      webSpeechTTS.stop(); // over a spoken reply: stop talking and listen
+      if (busyRef.current) await new Promise((resolve) => setTimeout(resolve, 200));
+      if (busyRef.current && !wake) pushWarning(BUSY_WARNING);
+      return wake || !busyRef.current;
+    },
+    [busyRef, pushWarning],
+  );
 
   // The phone's assistant button (AssistInbox.kt): JARVIS comes forward already listening,
   // as a sheet over the app the user was in (`assistCompact`). The sheet is polled from
@@ -259,11 +306,28 @@ export function useVoice({
   // there's no voice key. Native drops a press after 20 s, and so does this.
   const [assistCompact, setAssistCompact] = useState(false);
   const assistPressRef = useRef(0);
+  const compactRef = useRef(false);
   useEffect(() => {
+    // "This": a sheet that opens takes what native read of the app under it; one that
+    // closes drops it (assistScreen.ts).
+    const sheet = (compact) => {
+      if (compact === compactRef.current) return;
+      compactRef.current = compact;
+      if (!compact) return clearScreen();
+      void assistScreen()
+        .then((screen) => {
+          if (compactRef.current) setScreen(screen);
+        })
+        .catch(() => setScreen(null));
+    };
     const tick = async () => {
       // Native leaves the sheet whenever JARVIS leaves the screen (MainActivity.onStop).
-      if (document.visibilityState !== "visible") return setAssistCompact(false);
+      if (document.visibilityState !== "visible") {
+        sheet(false);
+        return setAssistCompact(false);
+      }
       const { pressed, compact } = await pollAssist();
+      sheet(compact);
       setAssistCompact(compact);
       if (pressed) assistPressRef.current = Date.now();
       if (!assistPressRef.current || !secretsReady || !brainRef.current) return;
@@ -298,6 +362,11 @@ export function useVoice({
   useEffect(() => {
     wakeHandlersRef.current = { sendHeard, freeToListen };
   }, [sendHeard, freeToListen]);
+  // Read at each wake, so changing Languages I speak doesn't restart the engine.
+  const speechLanguagesRef = useRef(stored.speechLanguages);
+  useEffect(() => {
+    speechLanguagesRef.current = stored.speechLanguages;
+  }, [stored.speechLanguages]);
   const setAlwaysOnMode = useCallback(
     (on) => {
       setStored((prev) => {
@@ -325,17 +394,29 @@ export function useVoice({
         ? {
             groqKey,
             vertexSaJson: saJson,
-            transcribe: (blob, o) => transcribe(blob, { groqKey, vertexSaJson: saJson, ...o }),
+            transcribe: (blob, o) =>
+              transcribe(blob, {
+                groqKey,
+                vertexSaJson: saJson,
+                languages: speechLanguagesRef.current,
+                ...o,
+              }),
             isBusy: () => busyRef.current || listeningRef.current,
             // While the tap-to-talk mic is open it is already recording what's said.
             onBusy: async () =>
               !listeningRef.current &&
               !listenStartingRef.current &&
-              Boolean(await wakeHandlersRef.current?.freeToListen()) &&
+              Boolean(await wakeHandlersRef.current?.freeToListen({ wake: true })) &&
               !listeningRef.current,
+            // While the command is recorded a working turn holds its reply (useChatTurns),
+            // and gets its "thinking" back after.
             onStatus: (s) => {
+              wakeCaptureRef.current = s === "listening";
               if (s === "listening") setStatus("listening");
-              else setStatus((cur) => (cur === "listening" ? "idle" : cur));
+              else
+                setStatus((cur) =>
+                  cur === "listening" ? (busyRef.current ? "thinking" : "idle") : cur,
+                );
             },
             // The wake capture always ends by itself (a pause, nothing said, its ceiling),
             // so a command that stops on a joiner listens on for the rest (sendHeard).
@@ -357,6 +438,7 @@ export function useVoice({
     busyRef,
     listeningRef,
     listenStartingRef,
+    wakeCaptureRef,
     setStatus,
   ]);
 

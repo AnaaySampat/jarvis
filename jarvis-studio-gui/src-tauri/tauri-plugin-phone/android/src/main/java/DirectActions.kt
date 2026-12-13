@@ -133,7 +133,18 @@ internal object DirectActions {
 
     fun device(act: Activity, a: DeviceActionArgs): JSObject {
         val action = a.action.trim().lowercase(Locale.ROOT)
-        return guarded(action.replace('_', ' ')) {
+        // What puts this change back, read before it: "undo" runs it (MASTERPLAN quick
+        // win 9). Only on a change that worked, and only when it changed something.
+        val restore = restoring(act, action)
+        val reply = perform(act, action, a)
+        val unchanged = restore != null && restore.optString("action") == action &&
+            (action != "brightness" || restore.optInt("value") == a.value)
+        if (restore != null && !unchanged && reply.optBoolean("ok")) reply.put("undo", restore)
+        return reply
+    }
+
+    private fun perform(act: Activity, action: String, a: DeviceActionArgs): JSObject =
+        guarded(action.replace('_', ' ')) {
             when (action) {
                 "flashlight_on" -> torch(act, true)
                 "flashlight_off" -> torch(act, false)
@@ -171,6 +182,66 @@ internal object DirectActions {
                 "play" -> play(act, a.query, a.app)
                 else -> res(false, "I don't know the device action '${a.action}'.")
             }
+        }
+
+    /**
+     * What puts back the state [action] is about to change, read before it: a device
+     * action (`{kind: "device", action, value?}`) or a media volume (`{kind: "volume",
+     * level}`). Null for an action with nothing to put back, or a state Android won't say.
+     */
+    private fun restoring(ctx: Context, action: String): JSObject? = try {
+        fun device(a: String, value: Int? = null) = JSObject().apply {
+            put("kind", "device")
+            put("action", a)
+            if (value != null) put("value", value)
+        }
+        when (action) {
+            "dnd_on", "dnd_off" -> when (ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> null
+                NotificationManager.INTERRUPTION_FILTER_ALL -> device("dnd_off")
+                else -> device("dnd_on")
+            }
+            "ringer_normal", "ringer_vibrate", "ringer_silent" -> when (audio(ctx).ringerMode) {
+                AudioManager.RINGER_MODE_NORMAL -> device("ringer_normal")
+                AudioManager.RINGER_MODE_VIBRATE -> device("ringer_vibrate")
+                AudioManager.RINGER_MODE_SILENT -> device("ringer_silent")
+                else -> null
+            }
+            "volume_up", "volume_down", "mute", "mute_toggle" -> volumeNow(ctx)
+            "brightness" -> {
+                val cr = ctx.contentResolver
+                if (Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, -1) ==
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                ) {
+                    device("brightness", -1)
+                } else {
+                    // brightness() sets value × 255 / 100, so this comes back within a step.
+                    Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, -1)
+                        .takeIf { it >= 0 }?.let { device("brightness", (it * 100 + 254) / 255) }
+                }
+            }
+            "auto_rotate_on", "auto_rotate_off" ->
+                when (Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, -1)) {
+                    1 -> device("auto_rotate_on")
+                    0 -> device("auto_rotate_off")
+                    else -> null
+                }
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The media volume now, as the level `set_volume` puts back exactly: rounded up,
+     *  since it rounds down (index = level × max / 100). Null when Android has no range. */
+    fun volumeNow(ctx: Context): JSObject? {
+        val am = audio(ctx)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return null
+        val index = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        return JSObject().apply {
+            put("kind", "volume")
+            put("level", (index * 100 + max - 1) / max)
         }
     }
 
@@ -503,7 +574,7 @@ internal object DirectActions {
         when (a.action.trim().lowercase(Locale.ROOT)) {
             "resolve" -> resolve(act, a.to, appOf(a.app))
             "message" -> message(act, a)
-            "call" -> if (appOf(a.app) == "whatsapp") whatsappCall(act, a.name, a.number, a.video) else call(act, a.name, a.number)
+            "call" -> if (appOf(a.app) == "whatsapp") whatsappCall(act, a.name, a.number, a.route, a.video) else call(act, a.name, a.number)
             else -> res(false, "I don't know the contact action '${a.action}'.")
         }
     }
@@ -562,7 +633,12 @@ internal object DirectActions {
         if (app == "phone" && DirectMatch.isDigitsOnly(who) && isEmergencyNumber(act, who)) {
             return candidate(who, who, "call", app)
         }
+        // People saved only in WhatsApp, learned from its notifications (WhatsAppDirectory),
+        // are matched together with Contacts: one name in both with two numbers is a question.
+        val learned = WhatsAppDirectory.rows(WhatsAppDirectory.all(act))
         if (!granted(act, android.Manifest.permission.READ_CONTACTS)) {
+            val pick = DirectMatch.pickContact(who, learned)
+            if (pick is DirectMatch.Pick.One) return candidate(pick.name, pick.number, route(pick.name), app)
             if (!askOnce(act, android.Manifest.permission.READ_CONTACTS, 110)) openAppSettings(act)
             return res(
                 false,
@@ -570,23 +646,148 @@ internal object DirectActions {
                 "needs_permission",
             )
         }
-        return when (val pick = DirectMatch.pickContact(who, contactRows(act))) {
+        return when (val pick = DirectMatch.pickContact(who, contactRows(act) + learned)) {
             is DirectMatch.Pick.One -> candidate(pick.name, pick.number, route(pick.name), app)
             is DirectMatch.Pick.Ambiguous -> res(
                 false,
                 "More than one contact matches \"$who\": ${pick.names.joinToString(", ")}. Which one?",
                 "ambiguous",
             ).apply { put("names", JSONArray(pick.names)) }
-            is DirectMatch.Pick.None -> {
+            is DirectMatch.Pick.None -> when {
                 // A WhatsApp group (or a chat not in Contacts) can still be answered from its notification.
-                if (app == "whatsapp" && notificationReplyTarget(app, who) != null) candidate(who, "", "notification", app)
-                else if (pick.closest.isNotEmpty()) res(
-                    false,
-                    "I couldn't find \"$who\" in your contacts. Did you mean ${pick.closest.joinToString(" or ")}?",
-                    "not_found",
-                ).apply { put("names", JSONArray(pick.closest)) }
-                else res(false, "I couldn't find \"$who\" in your contacts.", "not_found")
+                app == "whatsapp" && notificationReplyTarget(app, who) != null -> candidate(who, "", "notification", app)
+                // Saved only in WhatsApp and never heard from: look in WhatsApp's own search.
+                app == "whatsapp" -> findInWhatsApp(act, who, pick.closest)
+                else -> notInContacts(who, pick.closest)
             }
+        }
+    }
+
+    private fun notInContacts(who: String, closest: List<String>, where: String = "your contacts"): JSObject =
+        if (closest.isNotEmpty()) res(
+            false,
+            "I couldn't find \"$who\" in $where. Did you mean ${closest.joinToString(" or ")}?",
+            "not_found",
+        ).apply { put("names", JSONArray(closest)) }
+        else res(false, "I couldn't find \"$who\" in $where.", "not_found")
+
+    // ── WhatsApp's own search, for people saved only in WhatsApp ────────────────
+    // No app can read WhatsApp's contact list, so JARVIS types the name into WhatsApp's
+    // search, the way the user would. `resolve` reads the results (nothing is sent) and
+    // returns the exact name shown; the user approves that name; `message`/`call` then
+    // search again, open only the one row with exactly that name, and act only once the
+    // chat's own title is that name. WhatsApp renames its view ids between versions, so
+    // each is a short list, and a screen that doesn't match fails with nothing sent.
+
+    private val WA_SEARCH_BUTTON = listOf("menuitem_search", "my_search_bar", "search_bar", "search_icon")
+    private val WA_SEARCH_BOX = listOf("search_input", "search_src_text", "search_view_edit_text")
+    /** Result rows: chats first, then contacts without a chat. One tier is read at a time,
+     *  so a person listed in both isn't mistaken for two people of the same name. */
+    private val WA_CHAT_ROWS = listOf("conversations_row_contact_name")
+    private val WA_CONTACT_ROWS = listOf("contactpicker_row_name")
+    private val WA_CHAT_TITLE = listOf("conversation_contact_name")
+
+    /** WhatsApp from its home screen (never a chat left open), its search open, [query] typed. */
+    private fun openWhatsAppSearch(act: Activity, svc: JarvisAccessibilityService, pkg: String, query: String): Boolean {
+        val home = act.packageManager.getLaunchIntentForPackage(pkg)
+            ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
+        if (!open(act, home)) return false
+        if (!svc.clickAnyInApp(pkg, WA_SEARCH_BUTTON, "Search", 3_000)) return false
+        return svc.setTextInApp(pkg, WA_SEARCH_BOX, query, 1_500)
+    }
+
+    /** The search results once they stop changing: the chat rows, or else the contact rows. */
+    private fun whatsappResults(svc: JarvisAccessibilityService, pkg: String): Pair<List<String>, List<String>> {
+        var last: Pair<List<String>, List<String>> = emptyList<String>() to emptyList()
+        waitFor(2_000) {
+            val now = svc.textsInApp(pkg, WA_CHAT_ROWS) to svc.textsInApp(pkg, WA_CONTACT_ROWS)
+            val settled = (now.first.isNotEmpty() || now.second.isNotEmpty()) && now == last
+            last = now
+            if (!settled) Thread.sleep(200)
+            settled
+        }
+        return last
+    }
+
+    private fun whatsappForSearch(act: Activity): Pair<JarvisAccessibilityService, String>? {
+        val svc = JarvisAccessibilityService.instance ?: return null
+        if (svc.isDeviceLocked()) return null
+        val pkg = WHATSAPP.firstOrNull { installed(act, it) && !suspended(act, it) } ?: return null
+        return svc to pkg
+    }
+
+    private fun findInWhatsApp(act: Activity, who: String, closest: List<String>): JSObject {
+        val (svc, pkg) = whatsappForSearch(act) ?: return notInContacts(who, closest).apply {
+            if (JarvisAccessibilityService.instance == null) {
+                put(
+                    "summary",
+                    "${getString("summary")} If they're saved only in WhatsApp, switch on JARVIS's accessibility service and I can look there too.",
+                )
+            }
+        }
+        val query = DirectMatch.queryWords(who).joinToString(" ").ifEmpty { who }
+        val (chats, contacts) = try {
+            if (!openWhatsAppSearch(act, svc, pkg, query)) {
+                return res(false, "I couldn't find \"$who\" in your contacts, and WhatsApp's search didn't open for me.", "not_found")
+            }
+            whatsappResults(svc, pkg)
+        } finally {
+            runBlocking { NativeOperator.bringToFront(act) }
+        }
+        val pick = DirectMatch.pickName(who, chats).takeUnless { it is DirectMatch.Pick.None }
+            ?: DirectMatch.pickName(who, contacts)
+        return when (pick) {
+            is DirectMatch.Pick.One -> candidate(pick.name, "", "search", "whatsapp")
+            is DirectMatch.Pick.Ambiguous -> res(
+                false,
+                "More than one WhatsApp chat matches \"$who\": ${pick.names.joinToString(", ")}. Which one?",
+                "ambiguous",
+            ).apply { put("names", JSONArray(pick.names)) }
+            is DirectMatch.Pick.None -> notInContacts(who, closest, "your contacts or on WhatsApp")
+        }
+    }
+
+    /**
+     * Open the chat with exactly [name] through WhatsApp's search. Null when it's open
+     * and its title is [name]; otherwise why not (and nothing was typed anywhere).
+     */
+    private fun openChatBySearch(act: Activity, svc: JarvisAccessibilityService, pkg: String, name: String): String? {
+        if (!openWhatsAppSearch(act, svc, pkg, name)) return "WhatsApp's search didn't open for me"
+        val (chats, contacts) = whatsappResults(svc, pkg)
+        val inChats = chats.count { it == name }
+        val rows = when {
+            inChats > 1 -> return "WhatsApp has more than one chat called $name"
+            inChats == 1 -> WA_CHAT_ROWS
+            contacts.count { it == name } == 1 -> WA_CONTACT_ROWS
+            else -> return "WhatsApp's search didn't show exactly one $name"
+        }
+        if (!svc.clickOnlyTextInApp(pkg, rows, name)) return "I couldn't open $name's chat in WhatsApp"
+        val opened = waitFor(2_500) { svc.textsInApp(pkg, WA_CHAT_TITLE).any { DirectMatch.titleMatches(it, name) } }
+        return if (opened) null else "the chat WhatsApp opened didn't show $name's name, so I stopped"
+    }
+
+    /** A message to someone found only through WhatsApp's search (route "search"). */
+    private fun whatsappChatBySearch(act: Activity, name: String, text: String): JSObject {
+        val (svc, pkg) = whatsappForSearch(act)
+            ?: return res(false, "I can't reach $name: their WhatsApp chat needs JARVIS's accessibility service and an unlocked phone. Nothing was sent.", "not_sent")
+        openChatBySearch(act, svc, pkg, name)?.let { why ->
+            runBlocking { NativeOperator.bringToFront(act) }
+            return res(false, "I didn't send it: $why. Nothing was sent.", "not_sent")
+        }
+        if (!svc.setTextInApp(pkg, listOf("entry"), text, 1_500)) {
+            runBlocking { NativeOperator.bringToFront(act) }
+            return res(false, "I opened your chat with $name but couldn't type the message. Nothing was sent.", "not_sent")
+        }
+        val tapped = svc.clickInApp(pkg, "send", "Send", 1_500)
+        val sent = tapped && waitFor(2_000) {
+            val box = svc.textInApp(pkg, "entry")
+            box != null && !box.contains(text.take(24))
+        }
+        runBlocking { NativeOperator.bringToFront(act) }
+        return when {
+            sent -> res(true, "Sent to $name on WhatsApp.")
+            tapped -> res(false, "I pressed Send, but couldn't confirm the message left. Check your chat with $name.", "unverified")
+            else -> res(false, "WhatsApp didn't show a Send button in $name's chat. The message is typed there but not sent.", "typed_not_sent")
         }
     }
 
@@ -639,7 +840,10 @@ internal object DirectActions {
         if (app != "whatsapp") {
             return res(false, "There's no notification from $name on $app to reply to any more.", "no_notification")
         }
-        if (a.number.isBlank()) return res(false, "I don't have a phone number for $name to open a WhatsApp chat.", "not_found")
+        if (a.number.isBlank()) {
+            if (a.route == "search") return whatsappChatBySearch(act, a.name, text)
+            return res(false, "I don't have a phone number for $name to open a WhatsApp chat.", "not_found")
+        }
         return whatsappChat(act, name, a.number, text)
     }
 
@@ -788,7 +992,8 @@ internal object DirectActions {
      * matched to the approved number's WhatsApp id, so it can't ring someone else.
      * Started = the phone's audio enters call mode, not "the intent didn't throw".
      */
-    private fun whatsappCall(act: Activity, name: String, number: String, video: Boolean): JSObject {
+    private fun whatsappCall(act: Activity, name: String, number: String, route: String, video: Boolean): JSObject {
+        if (number.isBlank() && route == "search") return whatsappCallBySearch(act, name, video)
         if (number.isBlank()) return res(false, "I don't have a phone number for $name.", "not_found")
         val pkg = WHATSAPP.firstOrNull { installed(act, it) } ?: return res(false, "WhatsApp isn't installed.", "unsupported")
         if (suspended(act, pkg)) return pausedApp("WhatsApp")
@@ -802,15 +1007,8 @@ internal object DirectActions {
             arrayOf(mime, "$digits@s.whatsapp.net"),
             null,
         )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
-        val am = audio(act)
+        val inCall = callWatch(act)
         val kind = if (video) "video call" else "call"
-        // Every wait below stays inside the JS side's 15 s ceiling (PHONE_INVOKE_TIMEOUT_MS).
-        // JARVIS's own mic puts the phone in the same mode (seen in the audio log
-        // 2026-10-18), so only a change INTO call mode counts as the call starting.
-        val wasInCommunication = am.mode == AudioManager.MODE_IN_COMMUNICATION
-        val inCall = { ms: Long ->
-            !wasInCommunication && waitFor(ms) { am.mode == AudioManager.MODE_IN_COMMUNICATION }
-        }
         if (rowId != null) {
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, rowId), mime)
@@ -830,7 +1028,33 @@ internal object DirectActions {
         if (!open(act, Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits")).setPackage(pkg))) {
             return res(false, "WhatsApp wouldn't open.")
         }
-        val pressed = svc.clickInApp(pkg, "", if (video) "Video call" else "Voice call", 5_000)
+        return pressCallButton(act, svc, pkg, name, video, inCall, 5_000)
+    }
+
+    /**
+     * Whether the phone goes into call mode within the given ms. Every wait stays inside
+     * the JS side's 15 s ceiling (PHONE_INVOKE_TIMEOUT_MS). JARVIS's own mic puts the phone
+     * in the same mode (seen in the audio log 2026-10-18), so only a change INTO call mode
+     * counts as the call starting.
+     */
+    private fun callWatch(act: Activity): (Long) -> Boolean {
+        val am = audio(act)
+        val wasInCommunication = am.mode == AudioManager.MODE_IN_COMMUNICATION
+        return { ms -> !wasInCommunication && waitFor(ms) { am.mode == AudioManager.MODE_IN_COMMUNICATION } }
+    }
+
+    /** In an open WhatsApp chat: press its voice/video call button, and say only what happened. */
+    private fun pressCallButton(
+        act: Activity,
+        svc: JarvisAccessibilityService,
+        pkg: String,
+        name: String,
+        video: Boolean,
+        inCall: (Long) -> Boolean,
+        findMs: Long,
+    ): JSObject {
+        val kind = if (video) "video call" else "call"
+        val pressed = svc.clickInApp(pkg, "", if (video) "Video call" else "Voice call", findMs)
         if (pressed && !inCall(3_000)) {
             // Some versions ask "Start voice call?" first.
             svc.clickInApp(pkg, "android:id/button1", "", 1_500)
@@ -844,6 +1068,19 @@ internal object DirectActions {
         } else {
             res(false, "WhatsApp didn't show a $kind button for $name — they may not be on WhatsApp. No call was made.", "not_on_whatsapp")
         }
+    }
+
+    /** A WhatsApp call to someone found only through WhatsApp's search (route "search"). */
+    private fun whatsappCallBySearch(act: Activity, name: String, video: Boolean): JSObject {
+        val kind = if (video) "video call" else "call"
+        val (svc, pkg) = whatsappForSearch(act)
+            ?: return res(false, "I can't reach $name: their WhatsApp chat needs JARVIS's accessibility service and an unlocked phone. No call was made.", "not_sent")
+        val inCall = callWatch(act)
+        openChatBySearch(act, svc, pkg, name)?.let { why ->
+            runBlocking { NativeOperator.bringToFront(act) }
+            return res(false, "I didn't start the $kind: $why. No call was made.", "not_sent")
+        }
+        return pressCallButton(act, svc, pkg, name, video, inCall, 2_000)
     }
 
     // ── Notifications ───────────────────────────────────────────────────────────
@@ -866,11 +1103,9 @@ internal object DirectActions {
             )
         }
         if (action == "request_access") return@guarded res(true, "Notification access is already on.")
+        NoticeAct.of(action)?.let { act -> return@guarded pressOn(listener, a, act) }
         if (action != "read") return@guarded res(false, "I don't know the notification action '${a.action}'.")
-        val items = listener.items().filter { item ->
-            (a.app.isBlank() || item.app.contains(a.app.trim(), ignoreCase = true) || item.pkg.contains(a.app.trim(), ignoreCase = true)) &&
-                (a.from.isBlank() || item.title.contains(a.from.trim(), ignoreCase = true))
-        }.take(15)
+        val items = noticesFor(listener, a)
         val list = JSONArray()
         items.forEach { item ->
             list.put(JSObject().apply {
@@ -881,5 +1116,51 @@ internal object DirectActions {
             })
         }
         res(true, if (items.isEmpty()) "No notifications." else "${items.size} notifications.").apply { put("items", list) }
+    }
+
+    /** The showing notifications from [a]'s app and person (either may be blank), newest first. */
+    private fun noticesFor(listener: JarvisNotificationListener, a: NotificationActionArgs) =
+        listener.items().filter { item ->
+            (a.app.isBlank() || item.app.contains(a.app.trim(), ignoreCase = true) || item.pkg.contains(a.app.trim(), ignoreCase = true)) &&
+                (a.from.isBlank() || item.title.contains(a.from.trim(), ignoreCase = true))
+        }.take(15)
+
+    /**
+     * Press [act]'s button on the newest matching notification, or on each with `all`.
+     * ok only when every one pressed was confirmed by its app, and none lacked the button.
+     */
+    private fun pressOn(listener: JarvisNotificationListener, a: NotificationActionArgs, act: NoticeAct): JSObject {
+        val matches = noticesFor(listener, a)
+        if (matches.isEmpty()) {
+            val which = listOfNotNull(
+                a.from.trim().takeIf { it.isNotEmpty() }?.let { "from $it" },
+                a.app.trim().takeIf { it.isNotEmpty() }?.let { "in $it" },
+            ).joinToString(" ")
+            return res(false, "No notification ${if (which.isEmpty()) "" else "$which "}is showing.", "no_notification")
+        }
+        val done = mutableListOf<String>()
+        val unanswered = mutableListOf<String>()
+        val noButton = mutableListOf<String>()
+        (if (a.all) matches else matches.take(1)).forEach { item ->
+            val label = if (item.title.isBlank()) item.app else "${item.title} (${item.app})"
+            when (listener.press(item.key, act)) {
+                true -> done += label
+                false -> unanswered += label
+                null -> noButton += label
+            }
+        }
+        val parts = mutableListOf<String>()
+        if (done.isNotEmpty()) parts += "${act.done}: ${done.joinToString("; ")}."
+        if (unanswered.isNotEmpty()) parts += "I pressed ${act.button} on ${unanswered.joinToString("; ")}, but the app didn't confirm it."
+        if (noButton.isNotEmpty()) parts += "There's no ${act.button} button on ${noButton.joinToString("; ")}."
+        val ok = done.isNotEmpty() && unanswered.isEmpty() && noButton.isEmpty()
+        val code = when {
+            ok -> "ok"
+            // "unverified": the core counts it as an outcome unknown, so it isn't pressed again.
+            unanswered.isNotEmpty() -> "unverified_press"
+            done.isNotEmpty() -> "partial"
+            else -> "no_button"
+        }
+        return res(ok, parts.joinToString(" "), code)
     }
 }

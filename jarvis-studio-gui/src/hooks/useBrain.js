@@ -30,6 +30,7 @@
  * interrupted runs.
  */
 
+import { runSelfTest } from "../brain/selfTest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrain } from "../brain";
 import { createStore } from "../brain/memory/store";
@@ -54,6 +55,8 @@ import { useSpeech, useVoice } from "./brain/useVoice";
 import { useDevicePanels } from "./brain/useDevicePanels";
 import { useModels } from "./brain/useModels";
 import { preconnect } from "../brain/providers/preconnect";
+import { taskStartLine } from "../brain/taskStartLine";
+import { webSpeechTTS } from "../brain/platform/webspeech";
 import { restingFor } from "../brain/routes";
 
 export { loadPcConfigFromStore, sanitizePcConfig, sanitizeTvConfig } from "./brain/storage";
@@ -94,6 +97,10 @@ export function useBrain() {
   const listenStartingRef = useRef(false);
   // How a spoken request was heard (turn timings): set by voice, read by sendMessage.
   const voiceMarksRef = useRef(null);
+  // True while a turn whose request the user spoke is running (useChatTurns).
+  const spokenTurnRef = useRef(false);
+  // True while "Hey Jarvis"'s command is being recorded (useVoice): a turn's reply waits.
+  const wakeCaptureRef = useRef(false);
   // One memory with the PC: set by useMemorySync, once the memory view exists.
   const syncMemoryRef = useRef(null);
   const memorySyncedRef = useRef(null);
@@ -146,7 +153,20 @@ export function useBrain() {
     userInteractedRef,
   });
 
-  const { onAgentEvent, taskPlatform, authorizePhoneAction } = tasks;
+  const { onAgentEvent: showAgentEvent, taskPlatform, authorizePhoneAction } = tasks;
+  // A long task started on a spoken request says so at once ("On it: open Spotify."), so
+  // a minute's work isn't met with silence. Only for a request the user spoke, never one
+  // from WhatsApp, Telegram or the PC, and not while muted or listening.
+  const onAgentEvent = useCallback(
+    (ev) => {
+      showAgentEvent(ev);
+      if (!spokenTurnRef.current || mutedRef.current) return;
+      if (listeningRef.current || listenStartingRef.current) return;
+      const line = taskStartLine(ev);
+      if (line) void webSpeechTTS.speak(line);
+    },
+    [showAgentEvent, mutedRef],
+  );
   useEffect(() => {
     brainRef.current = createBrain({
       getConfig: () => toBrainConfig(storedRef.current),
@@ -179,6 +199,8 @@ export function useBrain() {
     userInteractedRef,
     mutedRef,
     voiceMarksRef,
+    spokenTurnRef,
+    wakeCaptureRef,
     phoneTaskStopRef,
     turnAbortRef,
     storedRef,
@@ -271,6 +293,7 @@ export function useBrain() {
     listeningRef,
     listenStartingRef,
     voiceMarksRef,
+    wakeCaptureRef,
     sendMessage,
     pushWarning,
     warmUp,
@@ -307,6 +330,7 @@ export function useBrain() {
       wake_word: stored.wakeWord !== false,
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
       tts_voice: stored.ttsVoice || "",
+      speech_languages: stored.speechLanguages || "en",
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: "android",
       platform: "android",
@@ -409,6 +433,15 @@ export function useBrain() {
     refreshModels,
     rerankModels,
     repairSetup,
+    // Settings ▸ Diagnostics ▸ Run self-test (brain/selfTest.ts): read-only checks, the one
+    // dispatch being get_time through the brain's own entry.
+    selfTest: (inputs) =>
+      runSelfTest({
+        ...inputs,
+        executeAction: brainRef.current
+          ? (spec) => brainRef.current.executeAction(spec)
+          : undefined,
+      }),
     sendMessage,
     warmUp,
     sendCommand: chat.sendCommand,

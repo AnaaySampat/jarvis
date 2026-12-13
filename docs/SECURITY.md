@@ -31,10 +31,31 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   output, with `trust` off (*Newer surfaces ▸ Math in replies*).
 - On a phone with no SIM, a WhatsApp message to a contact saved without a country code can
   go to a number in the wrong country (N8).
+- Messages to people saved only in WhatsApp (2026-12-12, not yet run on a phone): names and
+  numbers learned from WhatsApp notifications stay in app-private prefs (no backup), and only
+  names the user saved are learned, never a stranger's "~ name". Someone found only through
+  WhatsApp's search has no number to show, so the approval card says "as saved in WhatsApp,
+  no number", and the send opens only the single chat whose title is exactly that name.
 - Two new ways in, both off until turned on and not yet checked on a phone: the user's own
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which holds
   model keys and the user's recent words in native memory for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- "This" (2026-12-13, not yet run on a phone): opening the assistant sheet over an app reads
+  that app's words (password fields skipped) and, while the sheet's "Reading: <app>" chip is
+  on, sends them to the chat model with each request from the sheet, as a labelled untrusted
+  note. They stay in memory until the sheet closes and aren't saved. This widens M1: someone
+  else's message on screen now reaches a full-tool turn without the user pasting it. Sends and
+  calls still need approval. The self-test and the typed-intent log only read; the log keeps
+  the first 80 characters of each request on the phone until shared.
+- Sends and calls are approved through a native decision (F4, 2026-12-13, not yet run on a phone): the Send / Cancel
+  notification is answered by native code after an unlock, which the WebView can't press, and native runs exactly the
+  action the row holds, once. That closes part of N4. Not all of it: the in-app card's answer still comes through the
+  WebView, `comm_action` can still be called directly, and phone-task consent is still a JS dialog.
+- The event log ("what did I miss", F3, 2026-12-13, not yet run on a phone) keeps notifications (app, chat, sender,
+  text) on the phone for 7 days, only while its switch is on (off by default; off deletes them). It's app-private
+  storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
+  the same exposure as `read_notifications` (M1), now for cleared notifications too. Nothing in the log starts an
+  effect.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -47,7 +68,9 @@ pages, search results, notifications, messages, files and the clipboard. The sys
 marks it as data, notification text is labelled and codes redacted, sends and calls need
 approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). A file the user
 attaches (PDF or text) arrives in its own note labelled untrusted data, never as the request,
-and isn't kept in history (`attachments.ts`); the turn still has the full tool set. None of
+and isn't kept in history (`attachments.ts`); so does what was on screen when the assistant
+sheet opened ("This", kind `screen`, on by default, a chip turns it off); the turn still has
+the full tool set. None of
 that stops a model from being steered into a low-risk action. There is no allow-list of
 drivable apps.
 
@@ -55,8 +78,11 @@ drivable apps.
 
 - `operator_start` takes `consent` as a flag from JS. Native re-derives the risk but
   trusts the flag.
-- Approval for messages and calls (`runComm` in `brain/tools/dispatch.ts`) is also a JS
-  dialog.
+- Approval for messages and calls (`runComm` in `brain/tools/handlers/comms.ts`) is also a JS
+  dialog, though since 2026-12-13 (F4) it is backed by a native decision: its Send / Cancel
+  notification is answered natively after an unlock, and native runs exactly the approved
+  action. The in-app card's answer still comes from the WebView, and `comm_action` is still
+  exposed.
 - Single-action commands (`tap`, `tap_xy`, `set_text`, ...) and `tv_shell`, which takes
   any shell string, remain callable from the WebView.
 
@@ -291,6 +317,16 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   go through the model.
 - Timer cancellation uses only the Clock app's own cancel action on a single matching timer
   notification (`TimerControl.kt`).
+- `act_on_notification` (since 2026-12-12) presses only a notification's own Mark as read,
+  Archive or Mute button, never a reply box, delete or call (`NotificationButtons.kt`), with no
+  approval: each can be undone in its app. Like any low-risk action it can be steered by text
+  the model read (M1), e.g. a notification asking to archive the others. Not yet run on a
+  phone.
+- A standing reminder waiting for "when Mum messages" fires only on a notification from a
+  known messaging or email app (`StandingIntents.MESSAGE_APPS`), since 2026-12-12; before,
+  any app could post a notification titled "Mum" and fire it. The sender is still read from
+  the notification as that app shows it, and a fire only posts a reminder, never an effect.
+  Not yet run on a phone.
 
 ### In-app updater
 

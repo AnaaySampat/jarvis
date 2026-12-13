@@ -22,7 +22,9 @@ import EcosystemHealth from "./EcosystemHealth";
 import AboutYou from "./AboutYou";
 import SetupCheck from "./SetupCheck";
 import UpdateSettings from "./UpdateSettings";
+import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 import StateMessage from "./StateMessage";
+import EventLogSettings from "./EventLogSettings";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -38,6 +40,26 @@ const FALLBACK_GROUPS = [
 
 const MOBILE_FALLBACK_GROUPS = [
   { label: "Auto", opts: [{ value: "auto", label: "Auto — pick the best free-tier model" }] },
+];
+
+// Settings ▸ Voice ▸ Languages I speak: what speech-to-text listens for (stt.ts
+// speechOptions). The values are SPEECH_LANGUAGES there.
+const SPEECH_LANGUAGE_OPTS = [
+  {
+    value: "en",
+    label: "English",
+    hint: "Speech is written as English, even when a word isn't.",
+  },
+  {
+    value: "en-hi",
+    label: "English and Hindi",
+    hint: "Hinglish is written in Roman letters, the way you'd type it: “torch on karo aur volume kam karo”.",
+  },
+  {
+    value: "auto",
+    label: "Any language (detect it)",
+    hint: "Each request is written in the language you spoke. Instant phone commands are English only; anything else is answered by the AI model.",
+  },
 ];
 
 const TTS_OPTS = [
@@ -312,6 +334,7 @@ export default function Settings({
   onRefreshModels,
   onRerankModels,
   onRepairSetup,
+  onSelfTest,
   onOpenCustomize,
   gestureControls,
   onOpenHandsFree,
@@ -367,6 +390,7 @@ export default function Settings({
   );
   const [wakeWordOn, setWakeWordOn] = useState(sysInfo.wake_word !== false);
   const [ttsVoice, setTtsVoice] = useState(sysInfo.tts_voice ?? "");
+  const [speechLanguages, setSpeechLanguages] = useState(sysInfo.speech_languages || "en");
   const [wakeSensitivity, setWakeSensitivity] = useState(
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
@@ -495,6 +519,7 @@ export default function Settings({
     if (IS_MOBILE) cfg.wake_word = wakeWordOn;
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
     if (IS_MOBILE) cfg.tts_voice = ttsVoice;
+    if (IS_MOBILE) cfg.speech_languages = speechLanguages;
     if (IS_MOBILE) {
       cfg.pc_commands = pcCommands;
       cfg.wa_mode = waMode;
@@ -1005,6 +1030,23 @@ export default function Settings({
               <p className="sp-desc">
                 Higher catches quieter speech but can trigger more often. Lower is stricter.
                 Default: 60. Applies when you save changes.
+              </p>
+            </Field>
+            <Field label="Languages I speak">
+              <select
+                className="sp-input"
+                aria-label="Languages I speak"
+                value={speechLanguages}
+                onChange={(e) => setSpeechLanguages(e.target.value)}
+              >
+                {SPEECH_LANGUAGE_OPTS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <p className="sp-desc">
+                {SPEECH_LANGUAGE_OPTS.find((o) => o.value === speechLanguages)?.hint}
               </p>
             </Field>
             <VoicePicker value={ttsVoice} onChange={setTtsVoice} />
@@ -1639,6 +1681,8 @@ export default function Settings({
           </button>
         </Field>
       </Group>
+      {IS_MOBILE && <SelfTestGroup onRun={onSelfTest} sysInfo={sysInfo} pcState={pcState} />}
+      {IS_MOBILE && <IntentLogGroup />}
     </>
   );
 
@@ -1828,8 +1872,9 @@ export default function Settings({
         id: "linked",
         title: "Devices",
         icon: "phone",
-        desc: "Your PC, your TV, WhatsApp and Telegram.",
-        words: "pc windows whatsapp telegram bot paired remote tv television pair",
+        desc: "Your PC, your TV, WhatsApp, Telegram and what you missed.",
+        words:
+          "pc windows whatsapp telegram bot paired remote tv television pair missed notifications log",
         value:
           waMode !== "off" && telegramOn
             ? "WhatsApp, Telegram"
@@ -1846,6 +1891,7 @@ export default function Settings({
             {linkedPage}
             {whatsappGroup}
             {telegramGroup}
+            <EventLogSettings />
           </>
         ),
       },
@@ -1868,7 +1914,8 @@ export default function Settings({
         title: "Ecosystem Health",
         icon: "wrench",
         desc: "Connections, permissions, readiness and private diagnostics.",
-        words: "health diagnostics permissions background compatibility version debug",
+        words:
+          "health diagnostics permissions background compatibility version debug self-test self test intent log",
         value: "",
         tone: null,
         body: diagnosticsPage,

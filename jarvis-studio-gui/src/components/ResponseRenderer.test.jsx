@@ -11,6 +11,7 @@ vi.mock("../brain/platform", () => ({
 vi.mock("katex/dist/katex.min.css", () => ({}));
 
 import ResponseRenderer from "./ResponseRenderer";
+import { ChatFixContext } from "./chatFix";
 
 // Markdown.jsx loads KaTeX lazily. Load it here first: in a full parallel run the first
 // load of its ~270 kB took longer than the math tests' 50 ms wait, and they saw the raw TeX.
@@ -94,4 +95,61 @@ it("shows TeX KaTeX can't read as written, and never runs markup in it", async (
   const raw = view.root.findAll((n) => n.props.className === "math-raw");
   expect(raw.map((n) => words(n.children))).toEqual(["$\\frac{1}{$"]);
   await act(async () => view.unmount());
+});
+
+it("draws a failed reply's one fix as a button that hands the fix to the app", async () => {
+  const fixes = [];
+  const actions = [{ type: "fix", fix: "retry", retry: { text: "weather in Pune" } }];
+  let view;
+  await act(async () => {
+    view = create(
+      <ChatFixContext.Provider value={(card) => fixes.push(card)}>
+        <ResponseRenderer
+          text="The AI models didn't answer just now. Try again in a moment."
+          actions={actions}
+        />
+      </ChatFixContext.Provider>,
+    );
+  });
+  const button = view.root.findByProps({ className: "chat-fix" });
+  expect(words(button)).toBe("Try again");
+  // Not an action card: nothing claims it ran or failed.
+  expect(view.root.findAll((n) => n.props.className === "action-cards")).toEqual([]);
+  await act(async () => button.props.onClick());
+  expect(fixes).toEqual(actions);
+  await act(async () => view.unmount());
+
+  // Where nothing can act on it, no button.
+  await act(async () => {
+    view = create(<ResponseRenderer text="x" actions={actions} />);
+  });
+  expect(view.root.findAll((n) => n.props.className === "chat-fix")).toEqual([]);
+  await act(async () => view.unmount());
+});
+
+it("offers to remember a phrasing the first time, and remembers it on a tap", async () => {
+  const { learnFrom, confirmedPhrasings, forgetAllPhrasings } =
+    await import("../brain/learnedPhrasings");
+  forgetAllPhrasings();
+  const noted = learnFrom("kill the torch", [
+    {
+      ok: true,
+      summary: "Done.",
+      call: { name: "device_control", args: { action: "flashlight_off" } },
+    },
+  ]);
+  const card = { type: "learn", ...noted, does: "turn the flashlight off" };
+  let view;
+  await act(async () => {
+    view = create(<ResponseRenderer text="Flashlight off." actions={[card]} />);
+  });
+  expect(words(view.root.findByProps({ className: "chat-learn" }))).toContain(
+    "“kill the torch” can turn the flashlight off straight away",
+  );
+  expect(view.root.findAll((n) => n.props.className === "action-cards")).toEqual([]);
+  await act(async () => view.root.findByProps({ className: "chat-fix" }).props.onClick());
+  expect(confirmedPhrasings()).toMatchObject([{ phrase: noted.phrase }]);
+  expect(words(view.root.findByProps({ className: "chat-learn" }))).toContain("Remembered");
+  await act(async () => view.unmount());
+  forgetAllPhrasings();
 });

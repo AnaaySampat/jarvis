@@ -12,6 +12,7 @@ import { WorkflowJournal, type Workflow } from "../workflow";
 import { WorkflowRecovery } from "../recovery";
 import { LocationService } from "../tools/location";
 import type { BrainOptions, ChatRequestContext } from "../index";
+import type { UndoSlot } from "./undo";
 
 /** Shapes one turn: limits it (askFromPc) or focuses it (a picked agent, agents.ts). */
 export interface TurnScope {
@@ -58,6 +59,8 @@ export interface BrainContext {
   location: (pinned: string | undefined) => LocationService;
   /** requests/turn.ts `turn`, bound to this brain (a consultation runs one). */
   turn: TurnFn;
+  /** The latest switch or volume change and what puts it back (requests/undo.ts). */
+  undo: UndoSlot;
 }
 
 /** How long one location fix serves later requests. Without a pin it is an IP lookup that
@@ -106,5 +109,14 @@ export function openBrain(opts: BrainOptions): Omit<BrainContext, "turn"> {
       "Workflow recovery could not read storage. Check saved tasks before running actions.",
     );
   }
-  return { opts, getConfig, memory, platform, journal, recovery, location: locationSource() };
+  return {
+    opts,
+    getConfig,
+    memory,
+    platform,
+    journal,
+    recovery,
+    location: locationSource(),
+    undo: {},
+  };
 }

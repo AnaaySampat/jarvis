@@ -147,6 +147,20 @@ ladder puts a route whose last reply said its token window can't fit this prompt
 rest (`quota.tokensFirst`, Rust `QuotaBook::tokens_first`: prompt characters / 4, plus 512
 for the reply). The route is still asked if the others can't answer; nothing is dropped.
 
+### When a request ends on an error
+
+A request that throws instead of answering is described in plain words, with one button
+that fixes it (`brain/chatFailure.ts`, Rust `routing/failure.rs`; the screen side is
+`components/chatFix.js`, a context App provides so the chat views don't pass it on). A
+`StoppedError` keeps its own words; when the ladder ran out (`ExhaustedError`) its last
+route's failure says why: spent or resting gets the ladder's own "free quota … should free
+up in …" sentence and **Open API keys**, a refused key the same button, a retired model
+**Open Routing & Quota**, a busy or unreachable one **Try again**; offline says so first. Any
+other error is described, never quoted (a raw error can carry a response body). **Try
+again** resends a plain request only, and never once a step of the request started (its
+reply has a tool activity row): that gets **Open Tasks** and "Part of it may have run". The
+same text, without the button, answers WhatsApp, Telegram and the PC.
+
 ### Slow routes lose their turn
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over
@@ -258,6 +272,12 @@ process (`gemini-7`, `mistral-12`), so two rounds of one request never share one
   the Android app: a browser preview marks it unavailable) and `offered` (when it's on
   offer: a key, a paired PC or TV, a route that sees pictures). A description may be a
   function of the install, as `web_search`'s is.
+- **Paired is not connected.** With a PC paired but not connected (`remote.online()`, read
+  each turn through `agents.ts` `pcState`), only `wake_pc` is offered and the prompt's
+  PAIRED PC section says everything runs on the phone. `pc_task` and `pc_screenshot` stay
+  off unless the request names the PC (`namesPc`, core `language.names_pc`: "turn on my
+  PC and open Notepad" wakes it, then runs there). A browser or web search is never a PC
+  task by itself, PC connected or not: `web_search` on the phone answers it.
 - **Arguments are typed, not sentences.** The builders (`str` with an enum, `int` with a
   range, `bool`, `list` of strings) declare what the model must hand over, and the core
   validator (`validation.rs`) holds every call to it, refusing with a reason the model can
@@ -378,6 +398,8 @@ phone (txt, md, csv, json…, first 20,000 characters). Either way its contents 
 their own system note labelled untrusted data, before the request, so the last user
 message (the objective, the palette, every claim check) stays the user's words, and the
 saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file again.
+What was on screen when the assistant sheet opened rides the same path as kind `"screen"`
+(§5, "This").
 
 ### What a turn checks
 
@@ -510,7 +532,10 @@ conversation ("it", "that", "again"), an answer to JARVIS's question, a second p
 condition, negation or later time, a value the command dropped ("torch on for 5 minutes"),
 a value it can't read back exactly as the model called it, and calls. Once the model has
 answered the same phrasing the same way twice it runs directly (and as a chain step), a
-value kind reading its value from the new words. A different answer starts it over.
+value kind reading its value from the new words. A different answer starts it over. The
+first answer also offers it: the turn calls the chat's `onPhrasing`, the reply carries a
+"Remember this" chip (`ResponseRenderer` `LearnChip`), and a tap confirms it at once
+(`confirmPhrasing`, only while it is still kept with that command).
 Memory ▸ Learned phrasings lists them and forgets one. At most 200, on the phone only.
 A request made only of such commands (`directChain`, `language.direct_chain`: two to six
 joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
@@ -524,6 +549,29 @@ Plain local weather and notification-read requests likewise go straight through 
 so no model can answer them without running the reader; neither asks a model, so both run
 before the "set up an AI provider" check (picture requests, which need the image model, after it). Other compound requests, and relative, quoted, remote
 or scoped ones, use the normal loop.
+
+"Undo" (`language.is_undo`: "undo", "undo that", "put it back", "change it back",
+"revert that", with filler only) puts back the latest switch or volume change, whichever
+path made it. Native reads the state before each change (`DirectActions.restoring`: Do Not
+Disturb, ringer mode, media volume for steps and mute, brightness or auto-brightness,
+auto-rotate; `set_volume` too) and returns what restores it as `undo`, only when the change
+worked and changed something; the platform turns it into a call (`undoCall`: a
+`device_control` action, or `set_volume`) in the result's `data.undo`, and every dispatch
+through a brain's deps leaves the latest in `requests/undo.ts`. "Undo" within 15 minutes
+runs that call as a direct command, through the same validation and dispatcher; its own
+result carries the way back again, so a second "undo" redoes. With nothing recent to put
+back, "undo" goes to the model like any request. A chain's undo puts back its last step only.
+
+While another turn is still working (or reading its reply), one kind of direct path runs
+beside it instead of being turned away: a direct command or chain whose every step leaves
+the screen alone (`language.busy_safe`: torch, Do Not Disturb, ringer, volume up/down and
+level, mute, brightness, auto-rotate, the time and the day). Never media keys (a phone task
+may be playing something), the lock, timers or alarms (their Clock intents bring the Clock
+app forward), an app or a call: a phone task may be driving the screen. The brain's
+`runsAlongside` decides before any chat bubble exists, `askAlongside` runs it through
+`directCommandTurn`/`directChainTurn` like any direct path, and `useChatTurns.sendMessage`
+tries it first for a plain request (not a routine, photo, file, shared link or PC command).
+The working turn's reply, if it is being read, goes on.
 
 ### Saved-task recovery
 
@@ -625,7 +673,9 @@ report `ok` only if a tool ran and every one succeeded. Telegram turns are saved
 Scheduler and Content load their tool groups and brief; nothing is refused. Research is a
 read-only phone turn limited to `web_search`, `read_webpage` and `read_agent_result`, up
 to ten rounds, even with a PC paired. Desktop and Browser send the whole request as one
-`pc_task` through `dispatch`. From an ordinary turn, `consult_agent` (at most two) asks a
+`pc_task` through `dispatch` while the PC is connected. With it off or unpaired they are a
+phone turn whose brief says the PC isn't available (Browser loads the `web` group and
+answers with `web_search`), so nothing is handed to a PC that can't take it. From an ordinary turn, `consult_agent` (at most two) asks a
 helper for information or a draft; helpers can't change anything or recurse. Hand-offs
 appear as chat cards (`agent_message` events). The coordinator stays on the PC.
 
@@ -634,9 +684,14 @@ never instructions.
 
 ### One-step phone actions go around the operator
 
-`device_control`, `send_message`, `call_contact`, `navigate_to`, `play_media` and
-`read_notifications` call public Android APIs in `DirectActions.kt` and read the state
-back, instead of a 10–40s `phone_task`. `phone_task` covers everything else, including
+`device_control`, `send_message`, `call_contact`, `navigate_to`, `play_media`,
+`read_notifications` and `act_on_notification` call public Android APIs in `DirectActions.kt` and read the state
+back, instead of a 10–40s `phone_task`. `act_on_notification` presses a notification's own
+Mark as read, Archive or Mute button (`notification_action` with that action), chosen by the
+app's typed semantic action or, on an untyped button, its exact English title
+(`NotificationButtons.kt`); never a reply box. It counts as done only when the app updates or
+clears the notification within 3 s; an unanswered press comes back `unverified_press`, an
+outcome unknown, so the same press isn't sent again in that request. `phone_task` covers everything else, including
 what no app can switch on Android 13+ (Wi-Fi, Bluetooth, mobile data, airplane mode,
 hotspot, battery saver).
 
@@ -645,9 +700,48 @@ finds the contact (`DirectMatch.pickContact` over every phone row, not the provi
 `LIKE`: any case, accents and emoji dropped, words in any order, family nicknames such as
 mom/mummy/maa, one or two typos; equally good matches are a question, none gets a "did you
 mean"), the approval dialog shows who, which number and what text, and only
-then `comm_action message|call` runs with that approved number. WhatsApp messages go
+then `comm_action message|call` runs with that approved number. A prompt nobody answers
+in 90 s (`useTaskCenter.js` `PROMPT_TIMEOUT_MS`) comes back `unanswered`, not `deny`: nothing
+runs (every reader goes through `approved()`, which only an explicit allow passes), the reply
+says no answer came, never that the user refused, and its `approval_unanswered` error makes
+the result "blocked", so the request waits in Tasks under Needs you.
+
+On the phone the same yes is also a **native decision** (`Decisions.kt`, MASTERPLAN F4).
+Before the card opens, `runComm` (`handlers/comms.ts`) calls `decision_open` with exactly the
+person, number and words on the card (the `comm_action` arguments as `payloadJson`); native
+keeps a row in `jarvis_log.db` and posts a heads-up "Send to … on WhatsApp?" with Send and
+Cancel. Both surfaces answer the same row by compare-and-set (first answer wins; the second
+gets `already_…` and the row). The card's answer goes through `decision_answer`, and on
+"send" native runs `DirectActions.comm` itself and replies with its result, so JS never calls
+`comm_action message|call` beside it. The card polls `decision_status` (700 ms, never the
+event bridge) and closes as `elsewhere` if the notification answered first; `runComm` then
+reports the row's own outcome. The notification's buttons open `DecisionActivity`, so
+Android asks for the unlock first (plus `setAuthenticationRequired` and a keyguard check);
+the lock screen shows only "JARVIS needs your OK to send a message". When the card gives up,
+the decision is **parked**, not dropped: the reply is `approval_parked` ("blocked", Needs you),
+and the notification stays answerable for 2 hours (`DecisionCore.PARK_MS`). A late Send runs
+natively with the WebView asleep, posts "JARVIS sent it" or why not, and writes a receipt to
+the event log; JS takes finished rows once with `decision_take` when the app is next
+visible (`brain/decisions.ts`, which only remembers the contact choice). Without a native
+side (browser, desktop) the card alone asks, as before. Once the user has
+answered "which one?" and that send went through, the answer is offered first for the same
+name next time (`memory/contactChoices.ts`, Rust `memory::contacts`): looked up by its full
+name and shown on the same approval with "as before for …"; declining it forgets the choice. WhatsApp messages go
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
+
+People saved only in WhatsApp (no Android contact) are found two more ways:
+- `WhatsAppDirectory.kt` learns name → number from WhatsApp's own notifications (the chat
+  title, and the conversation shortcut id `<number>@s.whatsapp.net`), private chats only,
+  never a number-shaped or "~ name" title (a stranger's own name). `resolve` matches it
+  together with Contacts, so one name with two numbers is still a question. Kept in
+  app-private prefs, at most 500 people.
+- Failing that, for WhatsApp, `resolve` types the name into WhatsApp's own search with the
+  accessibility service and returns the exact name shown, with `route: "search"` and no
+  number; the approval card says so. `message`/`call` then search again, open only the
+  single row with exactly that name, and act only once the chat's title is that name.
+  WhatsApp's view ids are short fallback lists; a screen that doesn't match sends nothing.
+  `route` is a `comm_action` argument for this.
 
 Platform limits (observed 2026-10-18), each answered honestly:
 - WhatsApp refuses the contact "voice/video call" intent, so JARVIS opens the chat and
@@ -694,6 +788,9 @@ or add a mid-task step that needs the WebView awake.
 
 - **Roles.** One executor call per command (90s ceiling) and an independent completion
   checker. The plan (2–5 checkable steps) rides on the first command, not its own call.
+  Its steps (`planItems`, the latest replan's) go out in `operator_status` `plan`; the
+  phone handler relays a new one as an `agent_plan` event and the Tasks sheet lists it
+  under Plan, with no step marked done: the operator's step count isn't the plan's.
 - **Vision.** A screenshot is attached only when it earns its latency: first look at an
   app (never JARVIS), after a failure, when stuck, after a coordinate tap, on a sparse
   list (< 10 labelled), or on `look`. If the ladder falls to a route with no image in the
@@ -844,7 +941,7 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
-| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it |
+| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it; `assist_screen` hands over, once, the words of the app the sheet opened over ("This", below) |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Telegram message | `poll_telegram`, 1.5s while on; also the listener's state and who asked to be let in |
 | Standing reminder fired | `poll_intent_fires`, on mount and on becoming visible; `seq` survives restarts |
@@ -875,13 +972,19 @@ only the name (a full wake phrase as prompt can be echoed back), and that transc
 also the wake check: a greeting must precede the name (`heardWakePhrase`,
 `commandAfterWake`). A failed transcription drops the command. The command goes out as a
 spoken request (`spoken`, with its turn timings), the same way as tap-to-talk. A wake heard
-while JARVIS is busy gets what the assistant button gets (`freeToListen` in `useVoice.js`):
-a reply being spoken stops and the wake goes ahead; a turn still working shows "Still
-working on your last request — STOP cancels it." Nothing is queued. A typed request is
-handled the same way, in `useChatTurns.sendMessage` itself: over a reply being read it
-stops the reading, waits up to 1.5 s (`SPEECH_STOP_WAIT_MS`) for that turn to end and goes;
-otherwise it gets the warning and `sendMessage` resolves false, which the home bar, the chat
-box and the routine gesture read to keep the typed text or report the routine as not run.
+while JARVIS is busy (`freeToListen({ wake: true })` in `useVoice.js`): a reply being spoken
+stops, and the wake goes ahead even over a turn still working, since native records the
+command anyway; `sendMessage` then runs it beside that turn if it may (§3 "Direct paths",
+`busy_safe`) or turns it away. While the command is recorded (`wakeCaptureRef`, between
+the wake's "listening" and "idle"), a working turn that finishes holds its reply for up to
+16 s, or the recording would hear it. The assistant button still refuses over a working
+turn: its own mic (`startListen`) doesn't open while JARVIS is busy. A typed request is
+handled in `useChatTurns.sendMessage` itself: a busy-safe one runs beside the busy turn;
+otherwise, over a reply being read it stops the reading, waits up to 1.5 s
+(`SPEECH_STOP_WAIT_MS`) for that turn to end and goes; otherwise it gets "Still working on
+your last request — STOP cancels it." and `sendMessage` resolves false, which the home bar,
+the chat box and the routine gesture read to keep the typed text or report the routine as
+not run. Nothing is queued.
 Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
@@ -902,14 +1005,19 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AutonomySupervisorService.kt` / `ActiveTaskRegistry.kt` / `NavigationWaitGate.kt` | Task lifecycle; which task may act; an accepted navigation is not a verified one (STOP wins). A dead WebView leaves the task *suspended*, never auto-repeated |
 | `AutonomyBootReceiver.kt` / `AutonomyRecoveryWorker.kt` | Reconcile tasks after reboot or upgrade |
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
+| `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
-| `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app |
+| `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
+| `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed; the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
-| `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
+| `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
+| `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query`; `event_log_config` is the switch |
+| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared on the native model ladder (`NativeOperator.complete`) and keeps the reply for `digest_take`. Prompt and routes are memory-only (§7) |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
+| `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
@@ -949,6 +1057,13 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
 
+What the recognisers are told comes from Settings ▸ Voice ▸ Languages I speak
+(`speech_languages`: `en`, `en-hi` or `auto`), through `speechOptions` in `stt.ts`: Whisper's
+`language` (forced only for English), its prompt for a command and for a "Hey Jarvis" clip,
+and Chirp's language codes. A prompt can come back as the transcript on near-silence, so
+each one is in `isNoiseTranscript`'s echo screen; none of them may be a real request. The
+wake listener reads the setting at each wake, so changing it doesn't restart the engine.
+
 Android's WebView has no `speechSynthesis`, so replies are spoken through the native
 `speak` command. Its voice is the one chosen in Settings ▸ Voice (`tts_voice`, an exact
 name from `list_voices`); with none chosen, the best installed voice for the phone's
@@ -983,12 +1098,35 @@ wake engine never gives up the mic for this: its own `AudioRecord` and the WebVi
 while the mic is open is ignored (it is already being recorded). A second tap or a released
 hold is the user's own end and is sent as it is.
 
+In conversation mode a spoken request whose reply was read out to the end (`speak()`
+resolves true; not muted, stopped, cut short or never started) opens the mic once more for a
+follow-up (`onReplySpoken` → `startListen({ followUp })`, 5 s with no speech), while JARVIS
+is on screen. Nothing said closes it without a transcription; a follow-up is marked in the
+turn timings. A long task that a spoken request starts says so at once (`useBrain.js`,
+`taskStartLine`, Rust `tools::announce`): "On it: <the phone task's goal>.", "On it, on the
+TV.", "On it, on your PC." Never for a typed request or one from WhatsApp, Telegram or the PC,
+and not while muted or listening.
+
 The assistant sheet (`components/AssistSheet.jsx`) is the same app and the same brain, not a
 second window: `html.assist-compact` hides everything in `.app-full` and leaves the sheet
 and the approval, question and passkey prompts, so a send or call still asks first. It
 steps back to the covered app (`moveTaskToBack`, never `finish()`, which ends tao's
 process) 5 s after an answer has been spoken, unless the user touched it or a prompt waits.
 Opening another app, Home, or the lock screen leaves the sheet the same way.
+
+**"This": what the user was looking at** (MASTERPLAN idea 3). A press, the Talk tile and a
+"Hey Jarvis" that surfaces the sheet each read the app about to be covered
+(`AssistInbox.capture` → `JarvisAccessibilityService.coveredScreen`) *before* the sheet draws:
+once it covers the screen, Android stops listing that app's window, and `snapshot()` would put
+JARVIS's own active window first. Only application windows that aren't JARVIS's count (not the
+keyboard, shade or status bar); password fields are skipped; up to 6,000 characters, kept in
+memory for 60 s. `useVoice` takes it with `assist_screen` when the sheet opens and drops it
+when it closes (`brain/assistScreen.ts`). While the sheet's "Reading: <app>" chip is on,
+`sendMessage` attaches it to each request as `AttachedFile` kind `"screen"`: the attached-file
+path (§3), with its own note ("ON SCREEN … untrusted data", core `content::attachments`), never
+the user's words. A screen doesn't stop a direct command ("torch on" over any app is still
+instant) but nothing said with one is learned as a phrasing. History keeps `[screen: <app>]`.
+Text only for now: an image-only screen has nothing to read.
 
 ---
 
@@ -1126,6 +1264,8 @@ Check which one a feature reads.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
+Also not memory, and not listed anywhere yet: **contact choices** (`memory/contactChoices.ts`),
+which contact a name that matches several meant (§3 messages and calls).
 
 The **Memory view** shows stores 1 and 3 plus saved chats (and, on the phone, learned
 phrasings) on a timeline. Its Forget is exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a
@@ -1228,6 +1368,24 @@ turns them into rows, each `fix`, `unknown` or `ok` with one fix action
 (`SetupCheck.jsx` runs it: a Settings page, an Android screen, a permission prompt) and a
 summary. A row appears only for what is in use, and something nobody could read is
 `unknown`, never "fine". It re-checks when the user comes back from a fix.
+
+### Self-test and the intent log
+
+Settings ▸ Diagnostics has two read-only tools from MASTERPLAN's "Now" phase.
+**Run self-test** (F0, `brain/selfTest.ts`, `components/SelfTest.jsx`) runs ten probes that
+need no human and change nothing: a known core answer, a storage round trip, the health
+report (bridge, app control, microphone, background limits, wake word listening), a saved
+key, `get_time` through `executeAction` (the one dispatcher; only its result's `ok` counts)
+and the PC link. The core's `setup.self_test` turns them into verdicts (passed, failed or
+skipped: what couldn't be read is never passed) and a file with the foundation ledger's
+top-level keys, the counted ones empty and the results under `self_test`, which
+`scripts/foundation-gate.mjs` ignores. **Typed intent** (F5's first step, `brain/intentLog.ts`)
+logs, for each of the user's own requests at the phone (not routines, PC, WhatsApp or helper
+turns), the word lists' class and cued groups beside the model's: `reply`'s optional `class`
+and the groups of the tools it called or loaded (`TurnResult.intent`). The core's
+`policy.intent_diff` and `intent_summary` compare them. Two weeks, 600 entries, the first
+80 characters of each request, localStorage only. It steers nothing. Both share their JSON
+through `artifact_action` ("share").
 
 ### Standing reminders
 
@@ -1422,9 +1580,10 @@ them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s 
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
 `mobile/screenConfig.ts`); `content` and `providers` in part. Two domains were born here
 rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), and `setup`, the
-setup check (§8). So were some decisions inside ported domains: standing reminders
+setup check and the self-test's verdicts (§8). So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), the user's own profile text (`memory::profile`), the overnight
-digest's night (`memory.overnight_plan`) and the repeated-call grades (`tools::repeat`). Provider request bodies and reply parsing
+digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the
+typed-intent comparison (`policy::intent`). Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map

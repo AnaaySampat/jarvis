@@ -75,6 +75,12 @@ preview (off by default). Turning that preview on by default, or shipping Milest
 needs this gate to pass first. Unit-test fixtures in `scripts/foundation-gate.test.mjs` are
 synthetic and must never be copied into that ledger as live results.
 
+The app's Settings ▸ Diagnostics ▸ Run self-test shares a `jarvis-self-test.json` with this
+ledger's top-level keys, the counted ones left empty and its results under `self_test`, which
+the gate doesn't read. It is scripted on-device evidence (permissions, the bridge, one
+read-only tool), useful beside a live run's notes, never a live run: don't copy its results
+into `runs`.
+
 Set `build_id` to an immutable identifier for **both** candidate binaries/source
 revisions (including the Android APK SHA-256). Every record must use that exact
 identifier. Each live run has a unique opaque `id`, `kind: "live"`, one workflow ID,

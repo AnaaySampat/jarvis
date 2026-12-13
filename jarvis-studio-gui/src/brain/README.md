@@ -41,6 +41,8 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders) | `schedule/` |
 | `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
 | `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
+| `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS) | `setup/self_test.rs` |
+| `intentLog.ts` (typed intent beside the word lists; storage stays TS) | `policy/intent.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
 | `directCommands.ts`, `oneStep.ts`, `conversation.ts`, `schedule/reminderTime.ts` (the words; `Date` stays TS), `taskGuidance.ts`, `agents.ts` `mention`, `replyChecks.ts` (re-exported by `loop.ts`) | `language/` |
@@ -160,7 +162,8 @@ ARCHITECTURE §10 has the rules. On top of them:
 - `phone_task` is the AccessibilityService operator, the analogue of the desktop's
   `computer_*` tools. The loop is Kotlin; see ARCHITECTURE for why.
 - Desktop browser and computer control are not on the phone. `pc_task` forwards the goal
-  to the paired PC.
+  to the paired PC, and is offered only while that PC is connected (or the request names
+  it, so it can be woken first). A web search is `web_search` here, never a PC task.
 - Direct recording is not implemented (reported as unavailable).
 
 ## Rules carried over from the Python brain

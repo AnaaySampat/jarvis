@@ -10,7 +10,12 @@ import { benchFromNative } from "../../ask";
 import { nativeRoutes } from "../../operator/nativeRoutes";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
-import { PHONE_CONSEQUENCES, type PhoneConsequence } from "../../operator/controller";
+import {
+  PHONE_CONSEQUENCES,
+  type PhoneConsequence,
+  UNANSWERED,
+  approved,
+} from "../../operator/controller";
 import { replayWorkflow } from "../../memory/demonstration";
 
 export const phoneTask: Handler = (spec, deps) =>
@@ -198,12 +203,20 @@ export async function runPhone(
           untrustedScreenText: "",
         })
       : "deny";
-    if (decision === "deny") {
-      return giveUp({
-        ok: false,
-        summary: "I didn't run that, sir — you didn't approve it.",
-        error: "approval_denied",
-      });
+    if (!approved(decision)) {
+      return giveUp(
+        decision === "unanswered"
+          ? {
+              ok: false,
+              summary: `I didn't run that, sir — ${UNANSWERED}`,
+              error: "approval_unanswered",
+            }
+          : {
+              ok: false,
+              summary: "I didn't run that, sir — you didn't approve it.",
+              error: "approval_denied",
+            },
+      );
     }
     started = await phone.operatorStart({
       taskId,
@@ -232,6 +245,7 @@ export async function runPhone(
   let since = 0;
   let misses = 0;
   let stopSent = false;
+  let planSent = "";
   for (;;) {
     await pollPause(OPERATOR_POLL_MS);
     if (!stopSent && deps.shouldStopPhoneTask?.()) {
@@ -263,6 +277,14 @@ export async function runPhone(
       });
     }
     since += st.steps?.length ?? 0;
+    // The task card shows the model's plan (MASTERPLAN quick win 14), new or replanned.
+    const plan = (Array.isArray(st.plan) ? st.plan : []).filter(
+      (s): s is string => typeof s === "string" && s.trim() !== "",
+    );
+    if (plan.length && JSON.stringify(plan) !== planSent) {
+      planSent = JSON.stringify(plan);
+      deps.onAgentEvent?.({ event: "agent_plan", data: { id, plan } });
+    }
     if (!st.done || !st.result) continue;
 
     for (const b of st.benched ?? []) benchFromNative(b);

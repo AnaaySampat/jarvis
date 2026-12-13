@@ -110,6 +110,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(poll_share() -> ShareResponse, "pollShare");
     mobile_command!(poll_assist() -> serde_json::Value, "pollAssist");
     mobile_command!(assist_close(payload: AssistCloseRequest) -> serde_json::Value, "assistClose");
+    mobile_command!(assist_screen() -> serde_json::Value, "assistScreen");
     mobile_command!(companion_config(payload: CompanionConfigRequest) -> ActionResponse, "companionConfig");
     mobile_command!(whatsapp_config(payload: WhatsAppConfigRequest) -> serde_json::Value, "whatsappConfig");
     mobile_command!(poll_whatsapp(payload: WhatsAppPollRequest) -> serde_json::Value, "pollWhatsapp");
@@ -119,10 +120,18 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(telegram_reply(payload: TelegramReplyRequest) -> serde_json::Value, "telegramReply");
     mobile_command!(schedule_routines(payload: ScheduleRoutinesRequest) -> ScheduleRoutinesResponse, "scheduleRoutines");
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
+    mobile_command!(reminder_set(payload: ReminderSetRequest) -> serde_json::Value, "reminderSet");
+    mobile_command!(reminder_cancel(payload: ReminderCancelRequest) -> serde_json::Value, "reminderCancel");
     mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");
     mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
     mobile_command!(digest_arm(payload: DigestArmRequest) -> serde_json::Value, "digestArm");
     mobile_command!(digest_take() -> serde_json::Value, "digestTake");
+    mobile_command!(event_log_query(payload: EventLogQueryRequest) -> serde_json::Value, "eventLogQuery");
+    mobile_command!(event_log_config(payload: EventLogConfigRequest) -> serde_json::Value, "eventLogConfig");
+    mobile_command!(decision_open(payload: DecisionOpenRequest) -> serde_json::Value, "decisionOpen");
+    mobile_command!(decision_answer(payload: DecisionAnswerRequest) -> serde_json::Value, "decisionAnswer");
+    mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
+    mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

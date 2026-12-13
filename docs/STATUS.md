@@ -20,6 +20,177 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-13, never run on a device: one native event log, and "what did I miss".** (MASTERPLAN F3 and idea 5's
+first step, ahead of the foundation gate at the developer's call.) A Room table (`EventLog.kt`, in its own
+`jarvis_log.db`) holds what happened, each entry with its source, time and a verified flag. Its first writer is the
+notification listener: with Settings ▸ Devices ▸ What did I miss on (off by default), each message is kept once, bound to
+its app's package plus its chat (and sender), and any other notification as one alert; ongoing ones, group summaries and
+JARVIS's own are skipped. Capped at 3,000 entries, deleted after 7 days; turning it off deletes them all. Its second
+writer is the decision router below: JARVIS's own sends and calls, verified only on the action's own result. A new
+read-only tool, `what_did_i_miss` (hours, app, person), reads it through `event_log_query`: oldest first, codes hidden,
+labelled as other people's words. It includes notifications already cleared, which `read_notifications` can't. Open: no
+other sources yet (calls, arrivals, calendar, "this"), no views beyond the one tool, no tombstones. Checks: JS and Rust
+tests; the Kotlin compiled in the Build APK workflow; `EventLogPolicyTest` not run here.
+
+**Built 2026-12-13, never run on a device: a native decision object, with Send / Cancel on a notification.** (MASTERPLAN
+F4 and idea 6's first step.) A message or call approval is now a row in native storage (`Decisions.kt`, table
+`decisions`), opened with exactly the person, number and words on the card. Native posts a heads-up notification "Send
+to Mum (…) on WhatsApp?" with Send and Cancel beside the in-app card; both answer the same row by compare-and-set, so the
+first answer wins and the second is told so. Approving runs exactly the approved action natively (the same
+`DirectActions.comm` that `comm_action` runs) and its own result is the reply. The buttons open an activity, so Android
+unlocks first (plus `setAuthenticationRequired` on Android 12+, and a keyguard check); locked, the notification reads
+only "JARVIS needs your OK to send a message". An unanswered card no longer ends the request: after 90 s the reply says
+it's waiting on the notification, which stays answerable for 2 hours (a default not yet confirmed by the developer, as is hiding the person and words on the lock screen), runs the send with the
+WebView asleep, posts "JARVIS sent it" or why not, and is logged in the event log. Phone-task (operator) consent still
+uses the in-app card only. Open: no Edit button, no spoken or PC surface, no question decisions ("which Priya?") yet.
+Checks: JS tests; the Kotlin compiled in the Build APK workflow; `DecisionCoreTest` not run here.
+
+**Built 2026-12-13, never run on a device: "This", JARVIS reads the app it opens over.** (MASTERPLAN idea 3, first
+step.) The assistant gesture, the Talk tile or "Hey Jarvis" over another app now reads that app's words through the
+accessibility service *before* the see-through sheet draws (once it covers the screen Android stops listing the app's
+window). JARVIS's own windows, the keyboard, the shade and password fields are left out. The sheet shows a
+"Reading: Gmail" chip; while it's on, each request from the sheet carries the words as a labelled untrusted note
+(`kind: "screen"`), the same path as an attached file; a tap turns it off. The words stay in memory until the sheet
+closes and are never saved: history keeps "[screen: Gmail]". A direct command said over an app ("torch on") still runs
+directly; it just isn't learned as a phrasing. Open: text only, no screenshot for image-only screens yet; without app
+control nothing is read; "that summary" from an earlier turn isn't a named thing yet. Checks: JS, Rust; the Kotlin
+compiled in the Build APK workflow (run on `d30ff50`); `AssistInboxTest` gained three cases (not run here: CI runs
+Kotlin unit tests only on main, dev and PRs).
+
+**Built 2026-12-13, never run on a device: the self-test.** (MASTERPLAN F0, first step.) Settings ▸ Diagnostics ▸ Run
+self-test runs ten checks that need nothing from the user and change nothing: the Rust core, a storage round trip, the
+Android bridge, app control, the microphone, background limits, the wake word, a provider key, one tool through the
+dispatcher (`get_time`) and the PC link. Share results saves them as JSON with the foundation ledger's keys, the counted
+ones empty and the results under `self_test`, which `scripts/foundation-gate.mjs` doesn't read: it can't stand in for live
+runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: the overnight runs, torch and timer
+read-backs and replay cases of idea 11 need F1.
+
+**Built 2026-12-13, never run on a device: typed intent, logged.** (MASTERPLAN F5, first step.) The `reply` tool gained
+an optional `class` (chat, normal, hard). For each request the user makes at the phone, Settings ▸ Diagnostics ▸ Typed
+intent logs what the word lists decided (`taskModelClass`, the `TOOL_GROUPS` cues) beside the model's class and the
+groups it called or loaded, with where they disagree (core `policy.intent_diff` / `intent_summary`). Two weeks, up to 600
+entries, the first 80 characters of each request, on the phone only; Share and Clear. Nothing acts on it. Open: the class
+only arrives on turns that end in `reply` (a turn that ends on a tool's own receipt has none); `groups` on the first
+forced call, and language and risk, are for after a week of data. JS and Rust tests only.
+
+**Built 2026-12-12, never run on a device: a phone task's plan on its card.** (MASTERPLAN quick win 14.) The plan the
+operator's model sends with its first command (2–5 steps) was only one "Plan received" row in the chat and a line cut at
+120 characters in the Tasks feed. The Tasks sheet's card now lists it under Plan, and a replan replaces it. No step is
+ticked off: the operator counts commands, not plan steps. Checks: JS tests; the Kotlin compiled in the Build APK
+workflow (run on `8abddc5`); `OperatorCoreTest` gained a `planItems` case (not run here).
+
+**Built 2026-12-12, never run on a device: "Remember this phrasing?" after the first answer.** (MASTERPLAN quick
+win 13.) A phrasing the direct matcher didn't know waited for the model to answer it the same way twice before it ran
+directly. Now the first such reply carries a chip, "Next time, “shush my phone” can turn Do Not Disturb on straight
+away", and Remember this makes it run directly from the next request. Not tapping it changes nothing: two answers
+still confirm it. Unit and render tests only.
+
+**Built 2026-12-12, never run on a device: acting on notifications by voice.** Its Kotlin compiled in the Build APK
+workflow (run on `8abddc5`).
+(MASTERPLAN quick win 12.) "Mark the class group as read", "archive that email", "mute the family group": a new tool,
+`act_on_notification`, presses that notification's own Mark as read, Archive or Mute button, picked by Android's typed
+semantic action, or by its exact English title when the app gave the button no type. The newest matching notification, or
+every one when asked. Done only when the app updates or clears the notification within 3 s; otherwise it says it
+pressed the button but couldn't confirm it. Checks: `NotificationButtonsTest` (not run here), core and JS tests. Open:
+which apps type their buttons (WhatsApp is expected to; Gmail's Archive may match only by title, so not in other
+languages).
+
+**Built 2026-12-12, never run on a device: Settings ▸ Voice ▸ Languages I speak.** (MASTERPLAN quick win 11.)
+Speech-to-text forced English on both recognisers, so Hindi or Hinglish came back as an English guess. "English" (the
+default) is unchanged. "English and Hindi" lets Whisper detect the language and prompts it with Roman-script Hinglish,
+so "torch on karo aur volume kam karo" stays the words the core reads (the one-step check knows "karo", "lagao", and
+"aur" joins a chain); Chirp gets `en-IN`. No Hinglish phrase is a direct command yet, so these still go to a model. "Any language"
+lets both detect it (Chirp `auto`). The "Hey Jarvis" clip follows the setting, and a clip written in Devanagari
+("हे जार्विस") now passes the wake check (`stt.ts` `speechOptions`, `wakeword.ts`). Unit tests only. Open: whether
+Whisper keeps Roman letters for a mostly-Hindi request, whether Chirp 2 accepts `auto` and `en-IN` in its region,
+Hinglish direct commands (MASTERPLAN F5), and replies are still spoken by an English voice.
+
+**Built 2026-12-12, never run on a device: a "Talk to Jarvis" Quick Settings tile.** Its Kotlin compiled in the Build
+APK workflow (run on `5c680b0`).
+(MASTERPLAN quick win 10.) Add it from the Quick Settings editor; a tap brings JARVIS up as the sheet over the current
+app, already listening, the way the assistant gesture does, without JARVIS being the assistant app. On a locked phone
+Android asks for the unlock first (`TalkTile.kt`, `AssistInbox.pressFromTile`). Checks: `AssistInboxTest` gained two
+cases (not run here). Open: the tile doesn't show whether JARVIS is listening or busy.
+
+**Built 2026-12-12, never run on a device: "undo" puts the last change back.**
+(MASTERPLAN quick win 9.) After "turn on Do Not Disturb", "volume 40", "silent mode", "brightness 80" or
+"auto-rotate off" (direct or through a model), "undo", "undo that", "put it back" or "change it back" within 15
+minutes restores the state the phone reported just before the change, and a second "undo" redoes it. Native reads that
+state (`DirectActions.restoring`, `PhonePlugin.setVolume`), so a change that changed nothing leaves the earlier one
+undoable. Open: only the last change (a chain's last step); brightness comes back within one step of the 0–255 scale;
+whether `set_volume` lifts a mute on this phone is unchecked; torch, media and alarms have no undo. Checks: `npm test` 1451 passed;
+typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt; `cargo check` of the plugin for desktop and
+`aarch64-linux-android`. The Kotlin compiled in the Build APK workflow (run on `3cdea52`); its tests weren't run.
+
+**Built 2026-12-12, never run on a device: failures in plain words, with one fix button.** (MASTERPLAN quick
+win 8.) Every request that ended on an error said "The request ended without a confirmed result. Check its saved
+activity before retrying.", even when the model ladder had its plain "I've used up the free quota … It should free up
+in about 20 minutes." ready. Now the quota sentence shows with **Open API keys**; a refused key, a retired model, busy
+models and being offline each say so, with **Open API keys**, **Open Routing & Quota** or **Try again**; any other
+error is described, not quoted. **Try again** resends a plain request, and is never offered once a step of the
+request started: that reply says part of it may have run and offers **Open Tasks** (core `routing.chat_failure`).
+Checks: `npm test` 1448 passed; typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt.
+
+**Built 2026-12-12, never run on a device: an unanswered approval is no longer reported as a refusal.**
+(MASTERPLAN quick win 7, the small part.) A send, call or phone-task prompt nobody answered in 90 s came back as
+"deny", and the reply said "you didn't approve it". It now comes back "unanswered": nothing runs, the reply says "you
+didn't answer in time. It's under Needs you in Tasks; ask again when you're ready.", the request shows there as
+blocked rather than failed, and a remembered contact choice is kept (a decline still forgets it). Open: the job
+doesn't wait on the prompt past 90 s, and the prompt can't be answered later from a notification; that is masterplan
+item 6 and needs F4 (for sends and calls F4 has since parked it: see the decision object above). Checks: `npm test` 1441 passed; typecheck and lint clean.
+
+**Built 2026-12-12, never run on a device: torch, volume and Do Not Disturb work while JARVIS is busy.**
+(MASTERPLAN quick win 6.) A request that came while a turn was still working was turned away with "Still working on
+your last request". Now a direct command, or a chain of them, whose every step leaves the screen alone runs beside it:
+torch, Do Not Disturb, ringer modes, volume (up, down, mute, a level), brightness, auto-rotate, the time and the day
+(core `language.busy_safe`). Typed, or after "Hey Jarvis" (the wake now goes ahead over a working turn; anything
+else it hears is turned away as before, once transcribed). A reply being read goes on, and a working turn that
+finishes while a "Hey Jarvis" command is being recorded holds its reply until the recording ends. Unlike the plan,
+timers and alarms stay out: their Clock intents bring the Clock app forward, over a phone task's screen. Open: the
+assistant button and tap-to-talk still refuse while busy (their mic doesn't open then). Checks: `npm test` 1437 passed; typecheck
+and lint clean; core `cargo test`, clippy (both targets) and fmt.
+
+**Built 2026-12-12, never run on a device: a follow-up window, and a spoken line when a long task starts.**
+(MASTERPLAN quick wins 4 and 5.) In conversation mode, after JARVIS has read a reply to a spoken request to the end,
+the mic stays open 5 s for a follow-up ("and tomorrow?") with no second "Hey Jarvis"; saying nothing closes it without
+a speech-to-text call, and a stopped or muted reply opens nothing. Requests caught this way show "(follow-up)" in the
+Tasks sheet's timings, which is how to measure how often the window catches a real one. A phone, TV or PC task started
+by a spoken request now says so at once: "On it: <the task's goal>." (cut at a clause), "On it, on the TV.", "On it, on
+your PC." Typed requests and turns from WhatsApp, Telegram or the PC stay silent. Checks: `npm test` 1431 passed;
+typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt. Open: the window only opens while JARVIS is
+on screen (a hidden WebView can't record), so not with the screen off.
+
+**Built 2026-12-12, never run on a device: JARVIS remembers which contact you meant.** (MASTERPLAN quick win 3.)
+"Message Priya" with a Priya Shah and a Priya Mehta saved asked "which one?" every time. Once you've answered and
+that message or call went through, the answer is offered first for "Priya" next time, on the same approval card
+("…, as before for “Priya”"); declining it forgets the choice and says so. Only an answer sent within 10 minutes of
+the question counts, and a choice for someone the name no longer matches is ignored. Kept on the phone only
+(`memory/contactChoices.ts`, Rust `memory::contacts`), at most 100. Open: not listed in the Memory view, so the only
+way to forget one is to decline it. Checks: `npm test` and the core's `cargo test`, clippy (both targets) and fmt.
+
+**Built 2026-12-12, never run on a device: message triggers bound to messaging
+apps.** (MASTERPLAN quick win 2.) A standing reminder waiting for "when Mum messages" fired on any app's notification
+whose title or sender read "Mum", so any installed app could fire it. It now counts only a notification from a known
+messaging or email app (WhatsApp and Business, Google and Samsung Messages, Telegram, Signal, Messenger, Instagram,
+Snapchat, Discord, Slack, Teams, Google Chat, Gmail, Outlook, Samsung Email: `StandingIntents.MESSAGE_APPS`), and the
+reminder names it ("Mum messaged you on WhatsApp"). Open: a messaging app missing from the list can't fire one, and
+an intent can't yet be tied to one app or conversation. Checks: `StandingIntentsTest` gained a case (not run here).
+
+**Built 2026-12-12, never run on a device: reminders on a later day ring.**
+(MASTERPLAN quick win 1.) "Remind me tomorrow at 9" said at 8, or "on Friday at 5pm", used to set nothing that rang:
+the Clock's alarm intent only takes HH:MM and would ring at the next one, so the result said "Nothing will ring".
+JARVIS now keeps these itself (`ReminderAlarms.kt`): one exact alarm for the earliest, a high-priority notification
+on the reminders channel when it's due (marked late if Android held it 10 minutes or more), re-armed by
+`AutonomyBootReceiver` after a reboot or an update. It still goes on that day's agenda within the coming week, and
+removing that agenda row cancels it. A date further off notifies too, and the reply says the agenda can't hold it.
+The reply claims success only when the phone says the notification can show; with JARVIS's notifications off, or off
+the phone, it says nothing will ring. Same-day reminders still go to the Clock app. Checks: `npm test` 1424 passed,
+11 skipped; typecheck and lint clean; `cargo check` of the plugin for desktop and `aarch64-linux-android`. The Kotlin
+(`ReminderAlarms.kt`, the two `PhonePlugin` commands) compiled in the Build APK workflow (run on `d6e8701`); its
+`ReminderAlarmsTest` has not been run anywhere.
+Open: editing the agenda row's time, or clearing its whole day, leaves the notification at the old time; a reminder
+past the agenda's week can't be cancelled.
+
 **Built 2026-12-11, never run on a device: a reply that never starts speaking no longer keeps JARVIS busy.** Reported
 on the phone: "what is alpha bromo acid" got its answer on screen, then JARVIS still looked busy. The brain answers it
 in one model call; what held the turn was the wait for speech, which sat out its whole length ceiling (49 s for a
@@ -348,6 +519,16 @@ the operator when direct search stays paused (10-24).
 
 **Built / never run**: SMS and phone calls (no SIM), WhatsApp video call, next/previous track.
 
+**Built 2026-12-12, never run on a device (JVM run of `WhatsAppDirectoryTest` and `DirectMatchTest`, vitest; the
+Kotlin was not compiled as a whole, since Google's Maven is unreachable here): people saved only in WhatsApp.**
+"Message Rahul" used to answer "I couldn't find Rahul in your contacts" for anyone WhatsApp knows but Android's
+Contacts doesn't. JARVIS now learns name and number from WhatsApp notifications (`WhatsAppDirectory.kt`) and matches
+them with Contacts, and for anyone never heard from it looks in WhatsApp's own search (accessibility service), then
+messages or calls by opening that exact chat. Unknowns: that WhatsApp's notification shortcut id is the chat's
+`number@s.whatsapp.net` on current versions, and its search screen's view ids (`menuitem_search`/`my_search_bar`,
+`search_input`, `conversations_row_contact_name`, `conversation_contact_name`). If search shows a person's name on
+more than one row (a chat and a message hit), JARVIS refuses as ambiguous rather than guess.
+
 **Built 2026-12-03, unit tests and the Rust checks only: the claim words.** A probe of 39 false "done" replies to
 everyday requests, as a free-text answer (Groq answering in words, a provider that can't be forced) would bring them:
 the action/claim word lists caught 10. They caught 34 after adding errands (pay, book, order, add, cancel, lock, note,
@@ -375,8 +556,9 @@ Spot checks while fuzzing the parser then found minutes dropped: "half past 7 pm
 before and after a time, spoken tens ("twenty-one", "seven thirty pm") and spoken days of the month ("the
 twenty-first of March") are now read.
 The Clock alarm intent only takes HH:MM and rings at the next one, so a reminder for a later day sets no alarm: it
-goes on that day's agenda when it's within the week, and the result says nothing will ring. A time that has passed
-today is filed under tomorrow on the agenda, where its alarm rings.
+goes on that day's agenda when it's within the week, and the result said nothing will ring (since 2026-12-12 JARVIS's
+own alarm notifies instead, above). A time that has passed today is filed under tomorrow on the agenda, where its
+alarm rings.
 
 **Built 2026-12-03, unit tests only: weather with no AI key.** "What's the weather?" and "read my notifications"
 answered "Set up an AI provider" when no key was set up, though neither asks a model (the weather source needs no
@@ -541,6 +723,11 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Agent mode: the row works; Phone, Research, Files and Content turns ran (10-23/24). Scheduler, Browser, Desktop,
   helper consultation, agent cards and PC-less `read_webpage` research are not verified. See
   [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
+- PC off means phone (12-12; unit and replay tests only). A user report: "search on the browser what MrBeast's latest
+  video was", with the PC off, was handed to the Browser agent on the PC. Now a paired PC that isn't connected is
+  offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
+  say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
+  still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

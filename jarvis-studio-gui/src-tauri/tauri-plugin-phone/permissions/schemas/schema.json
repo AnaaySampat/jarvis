@@ -343,6 +343,18 @@
           "markdownDescription": "Denies the assist_close command without any pre-configured scope."
         },
         {
+          "description": "Enables the assist_screen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assist-screen",
+          "markdownDescription": "Enables the assist_screen command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assist_screen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assist-screen",
+          "markdownDescription": "Denies the assist_screen command without any pre-configured scope."
+        },
+        {
           "description": "Enables the back command without any pre-configured scope.",
           "type": "string",
           "const": "allow-back",
@@ -463,6 +475,54 @@
           "markdownDescription": "Denies the config_secret_set command without any pre-configured scope."
         },
         {
+          "description": "Enables the decision_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-decision-answer",
+          "markdownDescription": "Enables the decision_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the decision_answer command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-decision-answer",
+          "markdownDescription": "Denies the decision_answer command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the decision_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-decision-open",
+          "markdownDescription": "Enables the decision_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the decision_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-decision-open",
+          "markdownDescription": "Denies the decision_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the decision_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-decision-status",
+          "markdownDescription": "Enables the decision_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the decision_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-decision-status",
+          "markdownDescription": "Denies the decision_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the decision_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-decision-take",
+          "markdownDescription": "Enables the decision_take command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the decision_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-decision-take",
+          "markdownDescription": "Denies the decision_take command without any pre-configured scope."
+        },
+        {
           "description": "Enables the demonstration command without any pre-configured scope.",
           "type": "string",
           "const": "allow-demonstration",
@@ -521,6 +581,30 @@
           "type": "string",
           "const": "deny-double-tap",
           "markdownDescription": "Denies the double_tap command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the event_log_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-event-log-config",
+          "markdownDescription": "Enables the event_log_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the event_log_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-event-log-config",
+          "markdownDescription": "Denies the event_log_config command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the event_log_query command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-event-log-query",
+          "markdownDescription": "Enables the event_log_query command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the event_log_query command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-event-log-query",
+          "markdownDescription": "Denies the event_log_query command without any pre-configured scope."
         },
         {
           "description": "Enables the get_device_stats command without any pre-configured scope.",
@@ -991,6 +1075,30 @@
           "markdownDescription": "Denies the read_file command without any pre-configured scope."
         },
         {
+          "description": "Enables the reminder_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reminder-cancel",
+          "markdownDescription": "Enables the reminder_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reminder_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reminder-cancel",
+          "markdownDescription": "Denies the reminder_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reminder_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reminder-set",
+          "markdownDescription": "Enables the reminder_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reminder_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reminder-set",
+          "markdownDescription": "Denies the reminder_set command without any pre-configured scope."
+        },
+        {
           "description": "Enables the request_overlay_permission command without any pre-configured scope.",
           "type": "string",
           "const": "allow-request-overlay-permission",
@@ -1363,10 +1471,10 @@
           "markdownDescription": "Denies the workflow_run command without any pre-configured scope."
         },
         {
-          "description": "Allows the JARVIS brain to drive the phone via the AccessibilityService.\n#### This default permission set includes:\n\n- `allow-app-update`\n- `allow-is-enabled`\n- `allow-health-status`\n- `allow-health-export`\n- `allow-artifact-action`\n- `allow-observe`\n- `allow-tap`\n- `allow-tap-xy`\n- `allow-long-press`\n- `allow-double-tap`\n- `allow-set-text`\n- `allow-type-text`\n- `allow-scroll`\n- `allow-back`\n- `allow-home`\n- `allow-swipe`\n- `allow-open-app`\n- `allow-close-app`\n- `allow-open-url`\n- `allow-set-volume`\n- `allow-set-wake-sensitivity`\n- `allow-read-clipboard`\n- `allow-open-system-settings`\n- `allow-open-accessibility-settings`\n- `allow-speak`\n- `allow-stop-speaking`\n- `allow-poll-speaking`\n- `allow-list-voices`\n- `allow-start-gesture-recognition`\n- `allow-stop-gesture-recognition`\n- `allow-poll-gesture-recognition`\n- `allow-take-gesture-photo`\n- `allow-start-wake-word`\n- `allow-stop-wake-word`\n- `allow-poll-wake-word`\n- `allow-show-stop-overlay`\n- `allow-hide-stop-overlay`\n- `allow-poll-stop-overlay`\n- `allow-request-overlay-permission`\n- `allow-get-device-stats`\n- `allow-capture-screenshot`\n- `allow-pick-folder`\n- `allow-list-directory`\n- `allow-read-file`\n- `allow-clock-action`\n- `allow-calendar-action`\n- `allow-task-begin`\n- `allow-task-checkpoint`\n- `allow-task-finish`\n- `allow-task-cancel`\n- `allow-task-status`\n- `allow-operator-start`\n- `allow-operator-status`\n- `allow-config-secret-set`\n- `allow-config-secret-get`\n- `allow-config-secret-delete`\n- `allow-identity-info`\n- `allow-identity-sign-auth`\n- `allow-identity-sign-envelope`\n- `allow-identity-sign-pairing`\n- `allow-identity-verify-host-challenge`\n- `allow-identity-verify-host-envelope`\n- `allow-tv-shell`\n- `allow-tv-capture`\n- `allow-wol-send`\n- `allow-media-now`\n- `allow-arrival-sync`\n- `allow-home-network`\n- `allow-poll-share`\n- `allow-poll-assist`\n- `allow-assist-close`\n- `allow-whatsapp-config`\n- `allow-poll-whatsapp`\n- `allow-whatsapp-reply`\n- `allow-telegram-config`\n- `allow-poll-telegram`\n- `allow-telegram-reply`\n- `allow-schedule-routines`\n- `allow-poll-routine-tap`\n- `allow-intents-sync`\n- `allow-poll-intent-fires`\n- `allow-digest-arm`\n- `allow-digest-take`\n- `allow-device-action`\n- `allow-comm-action`\n- `allow-notification-action`\n- `allow-demonstration`\n- `allow-workflow-run`\n- `allow-companion-config`",
+          "description": "Allows the JARVIS brain to drive the phone via the AccessibilityService.\n#### This default permission set includes:\n\n- `allow-app-update`\n- `allow-is-enabled`\n- `allow-health-status`\n- `allow-health-export`\n- `allow-artifact-action`\n- `allow-observe`\n- `allow-tap`\n- `allow-tap-xy`\n- `allow-long-press`\n- `allow-double-tap`\n- `allow-set-text`\n- `allow-type-text`\n- `allow-scroll`\n- `allow-back`\n- `allow-home`\n- `allow-swipe`\n- `allow-open-app`\n- `allow-close-app`\n- `allow-open-url`\n- `allow-set-volume`\n- `allow-set-wake-sensitivity`\n- `allow-read-clipboard`\n- `allow-open-system-settings`\n- `allow-open-accessibility-settings`\n- `allow-speak`\n- `allow-stop-speaking`\n- `allow-poll-speaking`\n- `allow-list-voices`\n- `allow-start-gesture-recognition`\n- `allow-stop-gesture-recognition`\n- `allow-poll-gesture-recognition`\n- `allow-take-gesture-photo`\n- `allow-start-wake-word`\n- `allow-stop-wake-word`\n- `allow-poll-wake-word`\n- `allow-show-stop-overlay`\n- `allow-hide-stop-overlay`\n- `allow-poll-stop-overlay`\n- `allow-request-overlay-permission`\n- `allow-get-device-stats`\n- `allow-capture-screenshot`\n- `allow-pick-folder`\n- `allow-list-directory`\n- `allow-read-file`\n- `allow-clock-action`\n- `allow-calendar-action`\n- `allow-task-begin`\n- `allow-task-checkpoint`\n- `allow-task-finish`\n- `allow-task-cancel`\n- `allow-task-status`\n- `allow-operator-start`\n- `allow-operator-status`\n- `allow-config-secret-set`\n- `allow-config-secret-get`\n- `allow-config-secret-delete`\n- `allow-identity-info`\n- `allow-identity-sign-auth`\n- `allow-identity-sign-envelope`\n- `allow-identity-sign-pairing`\n- `allow-identity-verify-host-challenge`\n- `allow-identity-verify-host-envelope`\n- `allow-tv-shell`\n- `allow-tv-capture`\n- `allow-wol-send`\n- `allow-media-now`\n- `allow-arrival-sync`\n- `allow-home-network`\n- `allow-poll-share`\n- `allow-poll-assist`\n- `allow-assist-close`\n- `allow-assist-screen`\n- `allow-whatsapp-config`\n- `allow-poll-whatsapp`\n- `allow-whatsapp-reply`\n- `allow-telegram-config`\n- `allow-poll-telegram`\n- `allow-telegram-reply`\n- `allow-schedule-routines`\n- `allow-poll-routine-tap`\n- `allow-reminder-set`\n- `allow-reminder-cancel`\n- `allow-intents-sync`\n- `allow-poll-intent-fires`\n- `allow-digest-arm`\n- `allow-digest-take`\n- `allow-event-log-query`\n- `allow-event-log-config`\n- `allow-decision-open`\n- `allow-decision-answer`\n- `allow-decision-status`\n- `allow-decision-take`\n- `allow-device-action`\n- `allow-comm-action`\n- `allow-notification-action`\n- `allow-demonstration`\n- `allow-workflow-run`\n- `allow-companion-config`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Allows the JARVIS brain to drive the phone via the AccessibilityService.\n#### This default permission set includes:\n\n- `allow-app-update`\n- `allow-is-enabled`\n- `allow-health-status`\n- `allow-health-export`\n- `allow-artifact-action`\n- `allow-observe`\n- `allow-tap`\n- `allow-tap-xy`\n- `allow-long-press`\n- `allow-double-tap`\n- `allow-set-text`\n- `allow-type-text`\n- `allow-scroll`\n- `allow-back`\n- `allow-home`\n- `allow-swipe`\n- `allow-open-app`\n- `allow-close-app`\n- `allow-open-url`\n- `allow-set-volume`\n- `allow-set-wake-sensitivity`\n- `allow-read-clipboard`\n- `allow-open-system-settings`\n- `allow-open-accessibility-settings`\n- `allow-speak`\n- `allow-stop-speaking`\n- `allow-poll-speaking`\n- `allow-list-voices`\n- `allow-start-gesture-recognition`\n- `allow-stop-gesture-recognition`\n- `allow-poll-gesture-recognition`\n- `allow-take-gesture-photo`\n- `allow-start-wake-word`\n- `allow-stop-wake-word`\n- `allow-poll-wake-word`\n- `allow-show-stop-overlay`\n- `allow-hide-stop-overlay`\n- `allow-poll-stop-overlay`\n- `allow-request-overlay-permission`\n- `allow-get-device-stats`\n- `allow-capture-screenshot`\n- `allow-pick-folder`\n- `allow-list-directory`\n- `allow-read-file`\n- `allow-clock-action`\n- `allow-calendar-action`\n- `allow-task-begin`\n- `allow-task-checkpoint`\n- `allow-task-finish`\n- `allow-task-cancel`\n- `allow-task-status`\n- `allow-operator-start`\n- `allow-operator-status`\n- `allow-config-secret-set`\n- `allow-config-secret-get`\n- `allow-config-secret-delete`\n- `allow-identity-info`\n- `allow-identity-sign-auth`\n- `allow-identity-sign-envelope`\n- `allow-identity-sign-pairing`\n- `allow-identity-verify-host-challenge`\n- `allow-identity-verify-host-envelope`\n- `allow-tv-shell`\n- `allow-tv-capture`\n- `allow-wol-send`\n- `allow-media-now`\n- `allow-arrival-sync`\n- `allow-home-network`\n- `allow-poll-share`\n- `allow-poll-assist`\n- `allow-assist-close`\n- `allow-whatsapp-config`\n- `allow-poll-whatsapp`\n- `allow-whatsapp-reply`\n- `allow-telegram-config`\n- `allow-poll-telegram`\n- `allow-telegram-reply`\n- `allow-schedule-routines`\n- `allow-poll-routine-tap`\n- `allow-intents-sync`\n- `allow-poll-intent-fires`\n- `allow-digest-arm`\n- `allow-digest-take`\n- `allow-device-action`\n- `allow-comm-action`\n- `allow-notification-action`\n- `allow-demonstration`\n- `allow-workflow-run`\n- `allow-companion-config`"
+          "markdownDescription": "Allows the JARVIS brain to drive the phone via the AccessibilityService.\n#### This default permission set includes:\n\n- `allow-app-update`\n- `allow-is-enabled`\n- `allow-health-status`\n- `allow-health-export`\n- `allow-artifact-action`\n- `allow-observe`\n- `allow-tap`\n- `allow-tap-xy`\n- `allow-long-press`\n- `allow-double-tap`\n- `allow-set-text`\n- `allow-type-text`\n- `allow-scroll`\n- `allow-back`\n- `allow-home`\n- `allow-swipe`\n- `allow-open-app`\n- `allow-close-app`\n- `allow-open-url`\n- `allow-set-volume`\n- `allow-set-wake-sensitivity`\n- `allow-read-clipboard`\n- `allow-open-system-settings`\n- `allow-open-accessibility-settings`\n- `allow-speak`\n- `allow-stop-speaking`\n- `allow-poll-speaking`\n- `allow-list-voices`\n- `allow-start-gesture-recognition`\n- `allow-stop-gesture-recognition`\n- `allow-poll-gesture-recognition`\n- `allow-take-gesture-photo`\n- `allow-start-wake-word`\n- `allow-stop-wake-word`\n- `allow-poll-wake-word`\n- `allow-show-stop-overlay`\n- `allow-hide-stop-overlay`\n- `allow-poll-stop-overlay`\n- `allow-request-overlay-permission`\n- `allow-get-device-stats`\n- `allow-capture-screenshot`\n- `allow-pick-folder`\n- `allow-list-directory`\n- `allow-read-file`\n- `allow-clock-action`\n- `allow-calendar-action`\n- `allow-task-begin`\n- `allow-task-checkpoint`\n- `allow-task-finish`\n- `allow-task-cancel`\n- `allow-task-status`\n- `allow-operator-start`\n- `allow-operator-status`\n- `allow-config-secret-set`\n- `allow-config-secret-get`\n- `allow-config-secret-delete`\n- `allow-identity-info`\n- `allow-identity-sign-auth`\n- `allow-identity-sign-envelope`\n- `allow-identity-sign-pairing`\n- `allow-identity-verify-host-challenge`\n- `allow-identity-verify-host-envelope`\n- `allow-tv-shell`\n- `allow-tv-capture`\n- `allow-wol-send`\n- `allow-media-now`\n- `allow-arrival-sync`\n- `allow-home-network`\n- `allow-poll-share`\n- `allow-poll-assist`\n- `allow-assist-close`\n- `allow-assist-screen`\n- `allow-whatsapp-config`\n- `allow-poll-whatsapp`\n- `allow-whatsapp-reply`\n- `allow-telegram-config`\n- `allow-poll-telegram`\n- `allow-telegram-reply`\n- `allow-schedule-routines`\n- `allow-poll-routine-tap`\n- `allow-reminder-set`\n- `allow-reminder-cancel`\n- `allow-intents-sync`\n- `allow-poll-intent-fires`\n- `allow-digest-arm`\n- `allow-digest-take`\n- `allow-event-log-query`\n- `allow-event-log-config`\n- `allow-decision-open`\n- `allow-decision-answer`\n- `allow-decision-status`\n- `allow-decision-take`\n- `allow-device-action`\n- `allow-comm-action`\n- `allow-notification-action`\n- `allow-demonstration`\n- `allow-workflow-run`\n- `allow-companion-config`"
         }
       ]
     }

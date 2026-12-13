@@ -157,6 +157,7 @@ phone_command!(home_network(action: String) -> serde_json::Value, HomeNetworkReq
 phone_command!(poll_share() -> ShareResponse);
 phone_command!(poll_assist() -> serde_json::Value);
 phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest);
+phone_command!(assist_screen() -> serde_json::Value);
 phone_command!(companion_config(enabled: bool, shell: String, eye: String) -> ActionResponse, CompanionConfigRequest);
 phone_command!(whatsapp_config(enabled: bool, allowed: String) -> serde_json::Value, WhatsAppConfigRequest);
 phone_command!(poll_whatsapp(since: i32) -> serde_json::Value, WhatsAppPollRequest);
@@ -167,16 +168,29 @@ phone_command!(poll_telegram(since: i32) -> serde_json::Value, TelegramPollReque
 phone_command!(telegram_reply(seq: i32, text: String) -> serde_json::Value, TelegramReplyRequest);
 phone_command!(schedule_routines(routines_json: String) -> ScheduleRoutinesResponse, ScheduleRoutinesRequest);
 phone_command!(poll_routine_tap() -> RoutineTapResponse);
+// A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt).
+phone_command!(reminder_set(id: String, text: String, at_millis: i64) -> serde_json::Value, ReminderSetRequest);
+phone_command!(reminder_cancel(id: String) -> serde_json::Value, ReminderCancelRequest);
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
 phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
 // The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
 phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String, routes_json: String) -> serde_json::Value, DigestArmRequest);
 phone_command!(digest_take() -> serde_json::Value);
+// Logged events since a moment, newest first, for an app and a person (read only).
+phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32) -> serde_json::Value, EventLogQueryRequest);
+// The event log's notification switch (EventLog.kt): get, on or off.
+phone_command!(event_log_config(action: String) -> serde_json::Value, EventLogConfigRequest);
+// The native decision router (Decisions.kt): a message or call approval answered on a Send /
+// Cancel notification or the in-app card, first answer wins, run natively once approved.
+phone_command!(decision_open(kind: String, title: String, body: String, payload_json: String) -> serde_json::Value, DecisionOpenRequest);
+phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value, DecisionAnswerRequest);
+phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
+phone_command!(decision_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);
-phone_command!(comm_action(action: String, to: String, text: String, app: String, name: String, number: String, video: bool) -> serde_json::Value, CommActionRequest);
-phone_command!(notification_action(action: String, app: String, from: String) -> serde_json::Value, NotificationActionRequest);
+phone_command!(comm_action(action: String, to: String, text: String, app: String, name: String, number: String, route: String, video: bool) -> serde_json::Value, CommActionRequest);
+phone_command!(notification_action(action: String, app: String, from: String, all: bool) -> serde_json::Value, NotificationActionRequest);
 // Recorded demonstrations and their replays (DemoRecorder.kt, WorkflowRunner.kt).
 phone_command!(demonstration(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);
 phone_command!(workflow_run(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);

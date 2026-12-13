@@ -4,14 +4,16 @@ import { resultId } from "../brain/results";
 import { receiptOf } from "../brain/artifacts";
 import { screenshotArtifacts } from "../brain/remote/pc";
 import { finishChatToolReply, updateChatToolActivity } from "./chatToolActivity";
-/** What the chat shows for a request that threw: a StoppedError's own message (its code
- *  says it is one), else a generic line, since other errors aren't written for the user. */
-export function publicChatError(error) {
-  if (STOP_CODES.has(error?.code) && error?.message) return String(error.message);
-  return "The request ended without a confirmed result. Check its saved activity before retrying.";
+import { chatFailure } from "../brain/chatFailure";
+/** What the chat shows for a request that threw (brain/chatFailure.ts): a StoppedError's
+ *  or the route ladder's own sentence, else a plain description, since other errors
+ *  aren't written for the user. `acted`: a step of the request started, so it isn't
+ *  offered again; when unknown, true. */
+export function publicChatError(error, acted = true) {
+  return chatFailure(error, { online: isOnline(), acted }).text;
 }
-/** errorClass.ts StopCode. */
-const STOP_CODES = new Set(["task_state_changed", "no_provider"]);
+/** navigator.onLine, true where there is none. */
+export const isOnline = () => globalThis.navigator?.onLine !== false;
 
 const CARD_TOOLS = new Set(["make_artifact", "edit_artifact"]);
 
@@ -92,6 +94,10 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           if (!storeRef.current.save(replyId, message.toolActivity || [], finished)) warn();
           setMessages((prev) => updateChatToolActivity(prev, replyId, event));
         },
+        // A phrasing to remember (ResponseRenderer LearnChip), at most one per reply.
+        onPhrasing: (p) => {
+          if (!cards.some((c) => c.type === "learn")) cards.push({ type: "learn", ...p });
+        },
         onDispatched: (spec, result) => {
           const made = result?.ok && result.data?.artifact;
           // One card per artifact, however many changes the editor made to it.
@@ -128,9 +134,11 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           }
         },
       };
-      const finish = async (text) => {
+      // `fix`: the one button a failed request's reply carries (ResponseRenderer FixButton).
+      const finish = async (text, fix) => {
         finished = true;
-        const reply = { id: replyId, role: "jarvis", text, actions: cards, finalized: true };
+        const actions = fix ? [...cards, { type: "fix", ...fix }] : cards;
+        const reply = { id: replyId, role: "jarvis", text, actions, finalized: true };
         message = finishChatToolReply([message], reply)[0];
         if (!storeRef.current.save(replyId, message.toolActivity || [], true)) warn();
         setMessages((prev) =>
@@ -151,7 +159,10 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           warn();
         }
       };
-      return { request, finish };
+      // A step of this request started (a tool activity row): trying it again could
+      // repeat it.
+      const acted = () => (message.toolActivity?.length ?? 0) > 0;
+      return { request, finish, acted };
     },
     [memoryRef, setMessages, warn],
   );

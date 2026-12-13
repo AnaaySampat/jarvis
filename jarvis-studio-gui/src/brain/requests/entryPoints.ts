@@ -12,7 +12,7 @@ import {
   FROM_WHATSAPP_TOOLS,
   toolPalette,
 } from "../tools/registry";
-import { type AgentId, mention, routeFor } from "../agents";
+import { type AgentId, mention, pcState, routeFor } from "../agents";
 import { continuationTools } from "../recovery";
 import type { ChatRequestContext } from "../index";
 import { makeDeps } from "./deps";
@@ -42,7 +42,8 @@ export async function askAgent(
   const named = mention(text);
   const request = named.agent ? named.rest : text;
   const shown = display ?? (named.agent ? text : undefined);
-  const route = routeFor(named.agent || agent || "auto", opts.remote != null);
+  // A PC agent hands over only while the PC is connected; otherwise it's a phone turn.
+  const route = routeFor(named.agent || agent || "auto", pcState(opts.remote));
   if (route && "pc" in route) {
     // The whole request goes to that agent on the PC, through dispatch like any
     // pc_task (remote.runTask asks for the fingerprint first).
@@ -143,9 +144,11 @@ export async function resumeWorkflow(
     // that could repeat them under a different tool name or rewritten goal.
     const allowed = continuationTools(
       run,
-      toolPalette(getConfig(), { pcPaired: !!opts.remote, tvPaired: !!opts.tv }).map(
-        (tool) => tool.name,
-      ),
+      toolPalette(getConfig(), {
+        pcPaired: !!opts.remote,
+        pcOnline: pcState(opts.remote) === "online",
+        tvPaired: !!opts.tv,
+      }).map((tool) => tool.name),
     );
     return (
       await ctx.turn(

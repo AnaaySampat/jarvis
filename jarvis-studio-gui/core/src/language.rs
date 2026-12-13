@@ -8,7 +8,7 @@
 //! | [`conversation`] | `conversation.ts` — objective, saved traces, replayed history |
 //! | [`reply_checks`] | `loop.ts` → `replyChecks.ts` — claims no tool backs |
 //! | [`task_guidance`] | `taskGuidance.ts` — the guidance pack for a request |
-//! | [`agents`] | `agents.ts` `mention()` — naming an agent |
+//! | [`agents`] | `agents.ts` `mention()`, `namesPc()` — naming an agent, or the PC |
 
 /// The words that join the parts of one request: "torch on and dnd", "dnd, then an
 /// alarm", "also", Hinglish "aur", "phir", "fir". Every splitter and chain check builds on
@@ -67,6 +67,8 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             direct_commands::chain_reply(&ran, &not_run)
         }),
         "direct_step" => run(args, |(step,): (Step,)| direct_commands::describe(&step)),
+        "busy_safe" => run(args, |(step,): (Step,)| direct_commands::busy_safe(&step)),
+        "is_undo" => run(args, |(text,): (String,)| direct_commands::is_undo(&text)),
         "names_action" => run(args, |(request, tool, a): (String, String, Args)| {
             one_step::names_action(&request, &tool, &a)
         }),
@@ -101,6 +103,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             task_guidance::task_guidance_for(&text)
         }),
         "mention" => run(args, |(text,): (String,)| agents::mention(&text)),
+        "names_pc" => run(args, |(text,): (String,)| agents::names_pc(&text)),
         "joiners" => Ok(serde_json::json!({
             "joiners": joiners!().split('|').collect::<Vec<_>>(),
             "next": next_words!().split('|').collect::<Vec<_>>(),
