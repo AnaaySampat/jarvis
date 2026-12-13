@@ -8,6 +8,7 @@
 //! store stay in TypeScript; the lists and maps they hold are passed in and the new
 //! ones returned.
 
+use super::plan;
 use super::{
     clamp_trimmed, clock_time, day_name, js_number, js_number_of, js_string_of, lenient_number,
     lenient_string, lenient_text, truthy, DAY_NAMES, WEEKDAYS,
@@ -142,6 +143,11 @@ pub struct Routine {
     pub extra: Map<String, Value>,
 }
 
+/// The extra field a routine keeps its briefing switch in.
+const BRIEF: &str = "brief";
+/// The extra field a routine keeps its "run with JARVIS closed" switch in (F2).
+const BACKGROUND: &str = "background";
+
 impl Routine {
     fn is_pc(&self) -> bool {
         self.origin.as_deref() == Some("pc")
@@ -149,6 +155,31 @@ impl Routine {
     /// The time, when there is one (an empty string counts as none).
     fn timed(&self) -> Option<&str> {
         self.time.as_deref().filter(|t| !t.is_empty())
+    }
+    /// The user asked for a read-only briefing in its notification. Kept in the routine's
+    /// extra fields (a `brief: true`), so a store or PC that doesn't know it passes it on.
+    fn brief(&self) -> bool {
+        self.extra
+            .get(BRIEF)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+    /// The user asked for it to run by itself at its time, with JARVIS closed
+    /// (MASTERPLAN F2). Kept in the extra fields like [`Routine::brief`]. Only the
+    /// routine form sets it.
+    fn background(&self) -> bool {
+        self.extra
+            .get(BACKGROUND)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+    /// The plan the phone's native runner takes for it: switched on, timed, this
+    /// phone's, and its words compile ([`plan::compile_routine`]). `None` = tap-to-run.
+    fn native_plan(&self) -> Option<Value> {
+        if !self.background() || self.is_pc() || self.timed().is_none() {
+            return None;
+        }
+        plan::compile_routine(&self.prompt)
     }
 }
 
@@ -194,6 +225,12 @@ pub struct Alarm {
     pub minute: f64,
     pub days: Vec<u8>,
     pub last_run: String,
+    /// A read-only briefing in its notification (`RoutineBrief.kt`, MASTERPLAN F1).
+    pub brief: bool,
+    /// The typed plan `PlanRunner.kt` runs at its time with JARVIS closed (F2), when the
+    /// user switched that on and its words compile. Absent: the usual tap-to-run notice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Value>,
 }
 
 /// The timed routines for the native alarm scheduler. The PC's are left out: its clock
@@ -210,6 +247,8 @@ pub fn routine_alarms(list: &[Routine]) -> Vec<Alarm> {
                 minute: js_number(&js::utf16_slice(time, 3, usize::MAX)),
                 days,
                 last_run: r.last_run.clone().unwrap_or_default(),
+                brief: r.brief(),
+                plan: r.native_plan(),
             })
         })
         .collect()
@@ -358,6 +397,14 @@ pub struct AddInput {
     /// Run it on getting home instead of at a time.
     #[serde(default)]
     pub at_home: bool,
+    /// Fill its notification in with a read-only briefing (the routine form's switch).
+    /// Absent: an edit keeps what the routine had (a spoken edit doesn't know it).
+    #[serde(default)]
+    pub brief: Option<bool>,
+    /// Run it by itself at its time with JARVIS closed, when its words compile to a plan
+    /// (the routine form's switch, F2). Absent keeps what it was, as for `brief`.
+    #[serde(default)]
+    pub background: Option<bool>,
 }
 
 /// A `days` list as the tools declare it (weekday codes, [`WEEKDAYS`]) → the stored
@@ -431,6 +478,15 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         .iter()
         .position(|r| r.name.to_lowercase() == key)
         .map(|i| list.remove(i));
+    // Only a timed routine has a notice of its own to fill in at its time.
+    let brief = time.is_some()
+        && input
+            .brief
+            .unwrap_or_else(|| prev.as_ref().is_some_and(Routine::brief));
+    let background = time.is_some()
+        && input
+            .background
+            .unwrap_or_else(|| prev.as_ref().is_some_and(Routine::background));
     let origin = if home {
         "phone".to_owned()
     } else {
@@ -438,6 +494,13 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         prev.and_then(|p| p.origin)
             .unwrap_or_else(|| "phone".to_owned())
     };
+    let mut extra = Map::new();
+    if brief {
+        extra.insert(BRIEF.to_owned(), Value::Bool(true));
+    }
+    if background {
+        extra.insert(BACKGROUND.to_owned(), Value::Bool(true));
+    }
     let routine = Routine {
         name: name.clone(),
         prompt,
@@ -447,7 +510,7 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         trigger: home.then(|| "home".to_owned()),
         updated_at: Some(now_ms),
         origin: Some(origin),
-        extra: Map::new(),
+        extra,
     };
     list.push(routine.clone());
     let summary = if home {
@@ -587,6 +650,9 @@ pub fn due_routines(
         .filter(|(_, r)| {
             if r.is_pc() {
                 return false; // the PC's clock fires it
+            }
+            if r.native_plan().is_some() {
+                return false; // the phone's plan runner fires it (F2), never a second time here
             }
             let Some(time) = r.timed() else {
                 return false;
@@ -905,6 +971,8 @@ mod tests {
             time: None,
             days: Vec::new(),
             at_home: false,
+            brief: None,
+            background: None,
         })
     }
 
@@ -949,8 +1017,96 @@ mod tests {
         assert_eq!(alarms.len(), 1);
         assert_eq!(
             serde_json::to_value(&alarms).ok(),
-            Some(json!([{"name":"a","hour":18.0,"minute":5.0,"days":[0,6],"lastRun":""}]))
+            Some(
+                json!([{"name":"a","hour":18.0,"minute":5.0,"days":[0,6],"lastRun":"","brief":false}])
+            )
         );
+    }
+
+    #[test]
+    fn briefing_switch_rides_in_extra_and_reaches_the_alarm() {
+        let base = json!({"name": "Morning", "prompt": "weather and agenda", "time": "07:30"});
+        let mut on = base.clone();
+        on["brief"] = json!(true);
+        let saved = add_routine(Vec::new(), &input(on), 1.0);
+        let list = saved.list.unwrap_or_default();
+        assert_eq!(list[0].extra.get("brief"), Some(&json!(true)));
+        assert!(routine_alarms(&list)[0].brief);
+        // A spoken edit doesn't know the switch: it keeps it.
+        let kept = add_routine(list.clone(), &input(base.clone()), 2.0)
+            .list
+            .unwrap_or_default();
+        assert!(routine_alarms(&kept)[0].brief);
+        // The form turning it off clears it.
+        let mut off = base;
+        off["brief"] = json!(false);
+        let cleared = add_routine(kept, &input(off), 3.0).list.unwrap_or_default();
+        assert!(cleared[0].extra.get("brief").is_none());
+        assert!(!routine_alarms(&cleared)[0].brief);
+        // An untimed or at-home routine has no notice of its own to brief in.
+        let home = json!({"name": "Home", "prompt": "lights", "time": "07:30", "at_home": true, "brief": true});
+        let saved = add_routine(Vec::new(), &input(home), 4.0);
+        assert!(saved
+            .routine
+            .is_some_and(|r| r.extra.get("brief").is_none()));
+    }
+
+    #[test]
+    fn background_switch_gives_the_alarm_a_plan_only_when_the_words_compile() {
+        let base = json!({"name": "Bedtime", "prompt": "turn on do not disturb and set volume to 10", "time": "22:30"});
+        let mut on = base.clone();
+        on["background"] = json!(true);
+        let list = add_routine(Vec::new(), &input(on.clone()), 1.0)
+            .list
+            .unwrap_or_default();
+        assert_eq!(list[0].extra.get("background"), Some(&json!(true)));
+        let alarm = &routine_alarms(&list)[0];
+        assert_eq!(
+            alarm.plan.as_ref().map(|p| p["steps"][0]["action"].clone()),
+            Some(json!("dnd_on"))
+        );
+        // Off (the default): no plan, the usual tap-to-run notice.
+        let plain = add_routine(Vec::new(), &input(base.clone()), 1.0)
+            .list
+            .unwrap_or_default();
+        assert!(routine_alarms(&plain)[0].plan.is_none());
+        assert!(
+            serde_json::to_value(routine_alarms(&plain)).is_ok_and(|v| v[0].get("plan").is_none())
+        );
+        // A spoken edit keeps the switch; words that need the model leave no plan.
+        let mut model = base.clone();
+        model["prompt"] = json!("read me the news and turn on dnd");
+        let kept = add_routine(list.clone(), &input(model), 2.0)
+            .list
+            .unwrap_or_default();
+        assert_eq!(kept[0].extra.get("background"), Some(&json!(true)));
+        assert!(routine_alarms(&kept)[0].plan.is_none());
+        // No time: nothing fires it by itself.
+        let mut untimed = on;
+        untimed["time"] = json!("");
+        let saved = add_routine(Vec::new(), &input(untimed), 3.0);
+        assert!(saved
+            .routine
+            .is_some_and(|r| r.extra.get("background").is_none()));
+    }
+
+    #[test]
+    fn a_routine_the_phone_runs_by_itself_is_never_due_here_too() {
+        let mut r = routine("Bedtime", Some("22:30"), "daily");
+        r.prompt = "turn on do not disturb".into();
+        r.extra.insert("background".into(), json!(true));
+        let minutes = 22.0 * 60.0 + 31.0;
+        assert!(due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0).is_empty());
+        // Words the plan can't take: due as before, and it runs as a brain turn.
+        r.prompt = "turn on dnd and tell me a joke".into();
+        assert_eq!(
+            due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0),
+            vec![0]
+        );
+        // Switched off: due as before.
+        r.prompt = "turn on do not disturb".into();
+        r.extra.remove("background");
+        assert_eq!(due_routines(&[r], "2026-12-13", minutes, 0, 120.0), vec![0]);
     }
 
     #[test]

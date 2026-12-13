@@ -184,6 +184,115 @@ internal object DirectActions {
             }
         }
 
+    // ── With nobody watching (PlanRunner, MASTERPLAN F2) ───────────────────────────
+
+    /**
+     * One of a compiled plan's device switches (PlanCore.SWITCHES), run with JARVIS closed
+     * and nobody looking. The same Android calls as [device], with one difference: where
+     * [device] would open a settings screen for a missing grant, this only says so
+     * (`needs_access`), because nobody is there to switch anything on and an activity
+     * started from the background is refused anyway. No volume panel either.
+     */
+    fun quietDevice(ctx: Context, action: String): JSObject = guarded(action.replace('_', ' ')) {
+        val policy = ctx.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+        when (action) {
+            "flashlight_on" -> torch(ctx, true)
+            "flashlight_off" -> torch(ctx, false)
+            "dnd_on", "dnd_off" ->
+                if (!policy) quietNeeds("Do Not Disturb access") else dnd(ctx, action == "dnd_on")
+            "ringer_normal" -> quietRinger(ctx, AudioManager.RINGER_MODE_NORMAL, "Ringer on.", policy)
+            "ringer_vibrate" -> quietRinger(ctx, AudioManager.RINGER_MODE_VIBRATE, "Phone set to vibrate.", policy)
+            "ringer_silent" -> quietRinger(ctx, AudioManager.RINGER_MODE_SILENT, "Phone silenced.", policy)
+            "volume_up", "volume_down" -> {
+                val am = audio(ctx)
+                am.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    if (action == "volume_up") AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    0,
+                )
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                res(true, "Media volume is now ${if (max > 0) am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max else 0}%.")
+            }
+            "auto_rotate_on", "auto_rotate_off" ->
+                if (!Settings.System.canWrite(ctx)) quietNeeds("permission to change system settings")
+                else autoRotate(ctx, action == "auto_rotate_on")
+            else -> res(false, "A routine can't do '$action' by itself.", "not_allowed")
+        }
+    }
+
+    /** A plan's media volume, set and read back ([PhonePlugin.setVolume] without the undo). */
+    fun quietVolume(ctx: Context, level: Int): JSObject = guarded("set the volume") {
+        val am = audio(ctx)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val vol = (level.coerceIn(0, 100) * max / 100.0).toInt().coerceIn(0, max)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, vol, 0)
+        val observed = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        if (observed == vol) res(true, "Media volume is ${if (max > 0) observed * 100 / max else 0}%.")
+        else res(false, "The phone's volume did not reach ${level.coerceIn(0, 100)}%.")
+    }
+
+    private fun quietNeeds(what: String) = res(
+        false,
+        "JARVIS needs $what to do that with the app closed. Open JARVIS and run the routine once to allow it.",
+        "needs_access",
+    )
+
+    private fun quietRinger(ctx: Context, mode: Int, okText: String, policy: Boolean): JSObject {
+        val am = audio(ctx)
+        if (am.ringerMode == mode) return res(true, okText)
+        // Going to or from silent changes Do Not Disturb state, which needs its access.
+        if (!policy && (mode == AudioManager.RINGER_MODE_SILENT || am.ringerMode == AudioManager.RINGER_MODE_SILENT)) {
+            return quietNeeds("Do Not Disturb access")
+        }
+        try {
+            am.ringerMode = mode
+        } catch (_: SecurityException) {
+            return quietNeeds("Do Not Disturb access")
+        }
+        return if (waitFor(1_000) { am.ringerMode == mode }) res(true, okText)
+        else res(false, "Android didn't take that ringer change.")
+    }
+
+    /**
+     * Who a plan's call step means, found with nobody to ask: a number as said, or exactly
+     * one match in Contacts (when already allowed) and the people learned from WhatsApp.
+     * Unlike [resolve] it never asks for a permission, opens Settings or searches inside
+     * WhatsApp, and it refuses an emergency number outright: a routine never dials one.
+     * The answer only names someone; the call itself still waits for the user's OK
+     * (Decisions.kt).
+     */
+    fun quietResolve(ctx: Context, to: String, app: String): JSObject = guarded("find $to") { findQuietly(ctx, to, appOf(app)) }
+
+    private fun findQuietly(ctx: Context, to: String, app: String): JSObject {
+        val who = to.trim()
+        if (who.isEmpty()) return res(false, "The routine didn't say who to call.")
+        if (app != "phone" && app != "whatsapp") return res(false, "A routine can only call by phone or WhatsApp.", "unsupported")
+        val route = { name: String ->
+            if (app == "phone") "call" else if (notificationReplyTarget(app, name) != null) "notification" else "chat"
+        }
+        val emergency = res(false, "A routine never calls an emergency number by itself.", "emergency")
+        if (DirectMatch.looksLikeNumber(who) || DirectMatch.isDigitsOnly(who)) {
+            if (isEmergencyNumber(ctx, who)) return emergency
+            if (DirectMatch.looksLikeNumber(who)) return candidate(who, who, route(who), app)
+        }
+        val learned = WhatsAppDirectory.rows(WhatsAppDirectory.all(ctx))
+        val contacts = granted(ctx, android.Manifest.permission.READ_CONTACTS)
+        val rows = if (contacts) contactRows(ctx) + learned else learned
+        return when (val pick = DirectMatch.pickContact(who, rows)) {
+            is DirectMatch.Pick.One ->
+                if (isEmergencyNumber(ctx, pick.number)) emergency
+                else candidate(pick.name, pick.number, route(pick.name), app)
+            is DirectMatch.Pick.Ambiguous -> res(
+                false,
+                "More than one contact matches \"$who\": ${pick.names.joinToString(", ")}.",
+                "ambiguous",
+            )
+            is DirectMatch.Pick.None ->
+                if (!contacts) res(false, "I couldn't find \"$who\" without Contacts access.", "needs_permission")
+                else notInContacts(who, pick.closest)
+        }
+    }
+
     /**
      * What puts back the state [action] is about to change, read before it: a device
      * action (`{kind: "device", action, value?}`) or a media volume (`{kind: "volume",

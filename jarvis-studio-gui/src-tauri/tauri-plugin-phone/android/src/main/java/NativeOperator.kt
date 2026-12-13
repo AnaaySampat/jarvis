@@ -143,17 +143,20 @@ object NativeOperator {
     }.getOrDefault(emptyList())
 
     /**
-     * One plain model call on [routes] — the overnight memory digest (OvernightDigest.kt):
+     * One plain model call on [routes] — the overnight memory digest (OvernightDigest.kt)
+     * and a routine's background briefing (RoutineBrief.kt), both through ModelPlan.complete:
      * the same ladder, pacing, hedging and failover as a task step, with no task to STOP.
-     * Routes benched on the way go to [onBench], for the brain's quota table. Throws when
-     * no route answers.
+     * [heldMs] keeps a route out for that long first (ModelPlan's quota ledger; index by
+     * route, 0 = ready). Routes benched on the way go to [onBench], for the brain's quota
+     * table. Throws when no route answers.
      */
     suspend fun complete(
         routes: List<RouteSpec>,
         system: String,
         user: String,
+        heldMs: List<Long> = emptyList(),
         onBench: (JSONObject) -> Unit,
-    ): String = HttpLadderModel(routes, onBench, onWait = {}, shouldStop = { false })
+    ): String = HttpLadderModel(routes, onBench, onWait = {}, shouldStop = { false }, heldMs = heldMs)
         .next(system, user, emptyList(), OperatorLoop.MODEL_TIMEOUT_MS)
 
     /** Starts the task; returns null on success or the reason it could not start. */
@@ -528,6 +531,7 @@ object NativeOperator {
         private val onBench: (JSONObject) -> Unit,
         private val onWait: (String) -> Unit,
         private val shouldStop: suspend () -> Boolean,
+        heldMs: List<Long> = emptyList(),
     ) : OperatorModelClient {
         companion object {
             /** The route that last beat the ladder's first choice in a hedge ("provider/model#key"),
@@ -552,7 +556,9 @@ object NativeOperator {
         }
 
         override val wantsImages = routes.firstOrNull()?.format == "gemini"
-        private val pacer = RoutePacer(routes.size) { SystemClock.elapsedRealtime() }
+        private val pacer = RoutePacer(routes.size) { SystemClock.elapsedRealtime() }.apply {
+            heldMs.forEachIndexed { i, ms -> hold(i, ms) }
+        }
         /** Hedged requests outlive the call that lost the race until they're cut off. */
         private val hedgeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

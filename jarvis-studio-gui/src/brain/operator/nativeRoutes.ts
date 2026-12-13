@@ -1,8 +1,8 @@
 /**
- * The model routes native code may call itself — the phone operator (OperatorCore.kt)
- * and the overnight memory digest (OvernightDigest.kt) — best first, each resolved to a
- * concrete URL + auth by its provider. Native code only shapes the request body, and
- * holds these in memory only: they carry keys.
+ * The model routes the phone operator (OperatorCore.kt) calls while JARVIS is open, best
+ * first, each resolved to a concrete URL + auth by its provider. Native code only shapes
+ * the request body, and holds these in memory only: they carry keys. Work that runs with
+ * JARVIS closed uses the keyless model plan instead (modelPlan.ts, MASTERPLAN F1).
  */
 
 import type { BrainConfig } from "../config";

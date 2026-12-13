@@ -528,8 +528,8 @@ pub struct EventLogQueryRequest {
 }
 
 /// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
-/// (epoch ms) while charging and online. An empty `user` cancels. `routes_json` carries
-/// keys and stays in native memory only.
+/// (epoch ms) while charging and online. An empty `user` cancels. No routes: the job
+/// uses the synced model plan (`model_plan_sync`), so no key travels with it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DigestArmRequest {
     pub token: String,
@@ -538,8 +538,16 @@ pub struct DigestArmRequest {
     pub end: i64,
     pub system: String,
     pub user: String,
-    #[serde(rename = "routesJson")]
-    pub routes_json: String,
+}
+
+/// The keyless model plan (ModelPlan.kt, MASTERPLAN F1): routes with the key written as a
+/// placeholder plus the Keystore secret and fingerprint that pick it; and the briefing
+/// place (RoutineBrief.kt), blank to forget it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelPlanSyncRequest {
+    pub plan_json: String,
+    pub place_json: String,
 }
 
 /// Leave the assistant sheet: `full` shows the whole app, otherwise JARVIS steps back.

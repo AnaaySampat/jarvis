@@ -174,8 +174,11 @@ phone_command!(reminder_cancel(id: String) -> serde_json::Value, ReminderCancelR
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
 phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
 // The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
-phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String, routes_json: String) -> serde_json::Value, DigestArmRequest);
+phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String) -> serde_json::Value, DigestArmRequest);
 phone_command!(digest_take() -> serde_json::Value);
+// The keyless model plan background calls use (ModelPlan.kt, MASTERPLAN F1), and where a
+// routine briefing gets its weather (RoutineBrief.kt). Answers native's benches since.
+phone_command!(model_plan_sync(plan_json: String, place_json: String) -> serde_json::Value, ModelPlanSyncRequest);
 // Logged events since a moment, newest first, for an app and a person (read only).
 phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32) -> serde_json::Value, EventLogQueryRequest);
 // The event log's notification switch (EventLog.kt): get, on or off.
@@ -186,6 +189,8 @@ phone_command!(decision_open(kind: String, title: String, body: String, payload_
 phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value, DecisionAnswerRequest);
 phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
 phone_command!(decision_take() -> serde_json::Value);
+// The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.
+phone_command!(plan_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

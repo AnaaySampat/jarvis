@@ -98,4 +98,27 @@ class RoutineAlarmsTest {
         assertEquals(scheduled, RoutineAlarms.fromJson(RoutineAlarms.toJson(scheduled)))
         assertEquals(emptyList<RoutineAlarms.Entry>(), RoutineAlarms.fromJson("not json"))
     }
+
+    @Test fun theBriefingSwitchRoundTrips() {
+        val list = RoutineAlarms.fromJson(
+            """[{"name":"morning","hour":7,"minute":30,"days":[1],"lastRun":"","brief":true},
+               {"name":"bedtime","hour":22,"minute":0,"days":[1],"lastRun":""}]""",
+        )
+        assertEquals(listOf(true, false), list.map { it.brief })
+        assertEquals(list, RoutineAlarms.fromJson(RoutineAlarms.toJson(list)))
+    }
+
+    @Test fun aPlanRoundTripsAndOnlyAnObjectCounts() {
+        val plan = """{"version":2,"strategy":"plan-runner","source":"routine","steps":[{"kind":"device","action":"dnd_on","says":"turn Do Not Disturb on"}]}"""
+        val list = RoutineAlarms.fromJson(
+            """[{"name":"quiet","hour":22,"minute":0,"days":[1],"lastRun":"","plan":$plan},
+               {"name":"odd","hour":22,"minute":0,"days":[1],"lastRun":"","plan":"text"},
+               {"name":"plain","hour":22,"minute":0,"days":[1],"lastRun":""}]""",
+        )
+        assertEquals("dnd_on", PlanCore.steps(list[0].plan)?.single()?.let { (it as PlanCore.Step.Device).action })
+        assertEquals(listOf("", ""), list.drop(1).map { it.plan })
+        val again = RoutineAlarms.fromJson(RoutineAlarms.toJson(list))
+        assertEquals(PlanCore.check(list[0].plan), PlanCore.check(again[0].plan))
+        assertEquals(listOf("", ""), again.drop(1).map { it.plan })
+    }
 }

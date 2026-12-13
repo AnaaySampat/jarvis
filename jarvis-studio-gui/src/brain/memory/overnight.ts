@@ -8,16 +8,16 @@
  * window, only while charging and online, and keeps the model's reply. The next time
  * JARVIS opens, the reply is applied here — no second call.
  *
- * The routes (they carry keys) and the prompt (the user's own words) live in native
- * memory only. If Android restarts the app in between, the job finds nothing and the
- * in-app digest does the night as before; so does a night the phone wasn't charging.
- * Which night to arm is core/src/memory/digest.rs (`overnight_plan`).
+ * No key travels with the job (MASTERPLAN F1): the phone calls the routes in its model
+ * plan (operator/modelPlan.ts → ModelPlan.kt) with keys from the Keystore. The prompt
+ * (the user's own words) is kept encrypted on the phone, so the job survives Android
+ * restarting the app, and is deleted once the night is over. A night the phone wasn't
+ * charging is done in-app as before. Which night to arm is core/src/memory/digest.rs
+ * (`overnight_plan`).
  */
 
 import { coreCall } from "../core";
-import type { BrainConfig } from "../config";
 import { benchFromNative } from "../ask";
-import { nativeRoutes } from "../operator/nativeRoutes";
 import { digestArm, digestTake } from "../platform";
 import {
   applyDigest,
@@ -73,7 +73,7 @@ function token(): string {
 }
 
 /** What collectOvernight found: what the digest added (null = nothing to apply),
- *  whether native still holds the armed job (false after a restart: arm again), and
+ *  whether native still holds the armed job (false once it ran or was lost: arm again), and
  *  whether there is a native side at all (false in a browser). */
 export interface Collected {
   result: DigestResult | null;
@@ -107,7 +107,8 @@ export async function collectOvernight(memory: MemoryStore, saJson?: string): Pr
  */
 export async function armOvernight(
   memory: MemoryStore,
-  cfg: BrainConfig,
+  /** Routes the phone can call with its own keys (the last model-plan sync's `usable`). */
+  planRoutes: number,
   stillArmed: boolean,
   now: Date = new Date(),
 ): Promise<"armed" | "same" | "cancelled" | "failed"> {
@@ -131,17 +132,16 @@ export async function armOvernight(
         end: 0,
         system: "",
         user: "",
-        routesJson: "",
       });
     clearPending();
     return "cancelled" as const;
   };
-  if (!plan || !prepared?.read) return cancel();
+  // No route the phone can call with its own keys (none set, or all changed since):
+  // nothing could run tonight, so the app does the night instead.
+  if (!plan || !prepared?.read || !(planRoutes > 0)) return cancel();
   if (stillArmed && mine?.night === plan.night && mine.hashes.join() === prepared.hashes.join()) {
     return "same";
   }
-  const routes = await nativeRoutes(cfg);
-  if (!routes.length) return cancel();
   const t = token();
   const res = await digestArm({
     token: t,
@@ -150,7 +150,6 @@ export async function armOvernight(
     end: at(plan.night, plan.endHour),
     system: prepared.system,
     user: prepared.user,
-    routesJson: JSON.stringify(routes),
   });
   if (!res?.ok) {
     clearPending();

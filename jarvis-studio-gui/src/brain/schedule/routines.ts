@@ -20,10 +20,12 @@
 import { coreCall } from "../core";
 import { makeKV, readJson, writeJson } from "../memory/store";
 import {
+  type PlanRun,
   type RoutineAlarm,
   type RoutineSchedule,
   scheduleRoutineAlarms,
   syncArrivals,
+  takePlanRuns,
 } from "../platform";
 import { localISODate } from "./store";
 
@@ -44,6 +46,13 @@ export interface Routine {
   /** The device whose clock fires it when timed: a routine synced from the PC is
    *  listed and runs by name here, but its time is the PC's. Absent = this phone. */
   origin?: "phone" | "pc";
+  /** Timed only: fill its notification in with a read-only briefing, weather and
+   *  today's calendar (RoutineBrief.kt, MASTERPLAN F1). Set from the form. */
+  brief?: boolean;
+  /** Timed only: the phone runs it by itself at its time, with JARVIS closed, when its
+   *  words compile to safe steps (PlanRunner.kt, MASTERPLAN F2). Set from the form;
+   *  off by default. */
+  background?: boolean;
 }
 
 export interface RoutineResult {
@@ -124,6 +133,12 @@ export function syncRoutineAlarms(): void {
   schedule(load());
 }
 
+/** Whether any routine this phone fires asks for a briefing, so the phone needs a
+ *  place to fetch weather for. */
+export function wantsBriefing(list: Routine[] = load()): boolean {
+  return routineAlarms(list).some((a) => a.brief);
+}
+
 /** getDay() indexes a spec covers, or null when the spec isn't understood. The form
  *  reads a saved spec back into its day picker with it. */
 export function parseDays(spec: string): Set<number> | null {
@@ -185,6 +200,10 @@ export function addRoutine(input: {
   days?: string[];
   /** Run it on getting home instead of at a time. */
   at_home?: boolean;
+  /** The form's briefing switch; absent (a spoken edit) keeps what it was. */
+  brief?: boolean;
+  /** The form's "run with JARVIS closed" switch; absent keeps what it was. */
+  background?: boolean;
 }): RoutineResult {
   const before = load();
   const res = coreCall<{ ok: boolean; summary: string; routine?: Routine; list?: Routine[] }>(
@@ -276,6 +295,38 @@ export function dueRoutines(now: Date = new Date()): Routine[] {
     CATCH_UP_MIN,
   );
   return due.map((i) => list[i]!);
+}
+
+/** One step of a plan the phone runs by itself, as the core compiled it. */
+export interface PlanStep {
+  kind: "device" | "volume" | "call";
+  /** The step in words: "Turning on Do Not Disturb", "Calling Mom". */
+  says: string;
+}
+
+/** The plan the phone would run for these words with JARVIS closed, or null when any
+ *  part needs JARVIS itself (the model, a timer, an app, a question). The same compiler
+ *  the alarm list uses (schedule/plan.rs), so the form's preview is what will run. */
+export function routinePlan(prompt: string): { steps: PlanStep[] } | null {
+  return coreCall("schedule.routine_plan", prompt);
+}
+
+/** Routines the phone ran by itself while JARVIS was closed count as that day's run,
+ *  so the WebView never runs one a second time. */
+export async function syncPlanRuns(take: () => Promise<PlanRun[]> = takePlanRuns): Promise<number> {
+  const runs = await take();
+  if (!runs.length) return 0;
+  const list = load();
+  let changed = 0;
+  for (const run of runs) {
+    const r = list.find((x) => x.name === run.name);
+    if (r && /^\d{4}-\d{2}-\d{2}$/.test(run.date) && !(r.lastRun && r.lastRun >= run.date)) {
+      r.lastRun = run.date;
+      changed++;
+    }
+  }
+  if (changed) save(list);
+  return changed;
 }
 
 export function markRoutineRan(name: string, now: Date = new Date()): void {

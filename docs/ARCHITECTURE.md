@@ -1007,7 +1007,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
 | `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
-| `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine; a tap does, as an ordinary turn. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
+| `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine itself; a tap does, as an ordinary turn, except a routine whose alarm carries a compiled plan, which goes to `PlanRunner.kt`. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
 | `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed; the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
@@ -1015,7 +1015,11 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query`; `event_log_config` is the switch |
 | `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
-| `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared on the native model ladder (`NativeOperator.complete`) and keeps the reply for `digest_take`. Prompt and routes are memory-only (§7) |
+| `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
+| `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
+| `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
+| `PlanRunner.kt` / `PlanCore.kt` | The native plan runner (MASTERPLAN F2). A timed routine switched to "Run with JARVIS closed" whose words compile (core `schedule::plan`, `schedule.routine_plan`) carries a typed plan in its alarm entry. At the time, a WorkManager job reads it with `PlanCore.check` and the core's `schedule.check_plan` over JNI (`RustCore.kt`); both must agree. It begins one task per routine per day in the task store (plan in `typedPlanJson`, idempotency key = task id), runs device and volume steps through `DirectActions.quiet*` (no settings screens), checkpoints each step with a typed code, and finishes `succeeded` with a deterministic receipt or `failed`. A call step resolves the contact and opens a `Decisions.kt` decision; the task waits in `policy_check` until `Decisions` reports the answer (`PlanRunner.onDecision`; expiry is checked by `PlanExpireWorker`). Late by over 30 minutes, or refused by a reader: the usual tap-to-run notice. Runs are handed to JS once with `plan_take`, which marks the routine run for the day. `PlanCore` is pure and JVM-tested |
+| `RustCore.kt` | The JNI spike: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. Never throws; `null` when the library can't load (JVM unit tests), and callers fall back to their Kotlin reader |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
@@ -1285,13 +1289,15 @@ requests, so nothing JARVIS read or was sent can plant a fact; it adds, never de
 remembered and forgotten at that moment), so the call can happen elsewhere:
 
 - **Overnight, while charging** (`memory/overnight.ts`, phone). Each time JARVIS steps back
-  (the WebView has about a minute left), the prepared call, the night's window and the model
-  routes go to `OvernightDigest.kt` (`digest_arm`; the core's `memory.overnight_plan` picks
-  tonight's 02:00–06:00 window or tomorrow's). Re-arming is skipped while native still holds
-  the same messages. One WorkManager job, charging and online, makes the call; the next
-  open takes the reply (`digest_take`), applies it and feeds any benched route to the quota
-  table. Keys and the prompt stay in native memory, so an app restart loses the night
-  ("lost"), as does a night that never charged ("missed").
+  (the WebView has about a minute left), the app first syncs the keyless model plan
+  (`model_plan_sync`, MASTERPLAN F1), then the prepared call and the night's window go to
+  `OvernightDigest.kt` (`digest_arm`; the core's `memory.overnight_plan` picks tonight's
+  02:00–06:00 window or tomorrow's). With no route the phone can call, nothing is armed.
+  Re-arming is skipped while native still holds the same messages. One WorkManager job,
+  charging and online, makes the call with keys from the Keystore; the next open takes the
+  reply (`digest_take`), applies it and feeds any benched route to the quota table. The job
+  is kept encrypted on the phone, so it survives an app restart; a night that never charged
+  is "missed", and the in-app digest does it.
 - **In the app**, otherwise: the first idle moment after 03:00 with JARVIS open, on the
   active model. `memory.digest_due` leaves the night to an armed overnight job until 06:00.
 
@@ -1609,6 +1615,17 @@ core now owns: `RoutePacer.kt` restates the bench windows of `routing/quota.rs` 
 `rlib` into the Android process over JNI would remove those copies, at the cost of `unsafe`
 FFI, a panic that kills the process instead of a WASM instance `core.ts` can replace, and a
 harder JVM test setup. That wants a measured spike, not a rewrite.
+
+**The JNI spike (F2, 2026-12-13).** On Android the Tauri shell now also depends on the
+core as an `rlib` (`src-tauri/Cargo.toml`, Android target only) and exports one JNI
+function, `core_jni.rs`, which takes the same `{"op","args"}` JSON as `coreCall` and
+answers with the bridge's `{"ok"}`/`{"err"}`. `RustCore.kt` loads the library and calls
+it; its first user is the plan runner, which has the Rust plan reader confirm the Kotlin
+one. Measured on a host build of the same entry point: 8 µs for a warm `check_plan` call.
+The rules above still hold (one door, pure, no panics); a panic would abort the process,
+because release builds use `panic = "abort"`. The debug arm64 APK artifact grew by about
+7 MB (76.7 → 83.8 MB). Not measured yet: the call on a phone and the release build's growth. A JVM test loads a host build when one is given
+(`-Djava.library.path=…`), and checks the fallback otherwise.
 
 Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy
 --all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown -- -D

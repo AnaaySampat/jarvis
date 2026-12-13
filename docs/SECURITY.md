@@ -37,9 +37,41 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   WhatsApp's search has no number to show, so the approval card says "as saved in WhatsApp,
   no number", and the send opens only the single chat whose title is exactly that name.
 - Two new ways in, both off until turned on and not yet checked on a phone: the user's own
-  Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which holds
-  model keys and the user's recent words in native memory for one night (*Newer surfaces ▸
+  Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which keeps
+  the user's recent words on the phone, encrypted, for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- Background model calls (F1, 2026-12-13, not yet run on a phone) send no key over the
+  bridge and write none anywhere new. The app syncs a keyless plan (`model_plan_sync`): each
+  route's URL and headers with `{key}` in one auth header, the Keystore secret's name and a
+  16-hex fingerprint of the key (SHA-256, nothing to recover a key from). `ModelPlan.kt`
+  reads the key from `SecureSecretStore` (H2) at call time and puts it into that header,
+  in memory, for that request. A row is dropped if its secret isn't a model provider's, its
+  URL isn't https, the key would go anywhere but one `Authorization: Bearer` or
+  `x-goog-api-key` header, or its host isn't that provider's own (a Gemini key only to
+  Google's hosts, a Groq key only to api.groq.com, and so on). A changed or deleted key
+  drops its row until the next sync. Logs carry route ids only. The plan itself (URLs,
+  models, fingerprints) and a quota ledger (route ids and times) sit in app-private
+  preferences. A routine's briefing sends today's calendar titles (labelled as data) and
+  the weather to the chat model, and the place, rounded to about 1 km, to Open-Meteo; the
+  place is kept only while a routine asks for a briefing, and the briefing is hidden on a
+  locked screen. It only reads: no tool runs from it.
+- Routines that run with JARVIS closed (F2, 2026-12-13, not yet run on a phone) are off
+  until the routine's form turns them on, and run only a closed list of steps: Do Not
+  Disturb, flashlight, ringer, auto-rotate, volume, and at most one call, last. Anything
+  else in the words (the model, a message, an app, a timer) leaves the routine to a tap.
+  The plan is built by the Rust core from the user's own routine text and read again by
+  two strict readers (Kotlin, and the Rust core over JNI) that must agree; unknown keys,
+  kinds, actions or a call before the end refuse the whole plan. Steps use the same
+  Android calls a direct command does, but never open a settings screen: a missing grant
+  stops the plan and says which. A call is never placed by the runner: it opens an F4
+  decision (Send / Cancel, unlock first, two hours), and an emergency number is refused
+  outright. Each run is one task in the task store, keyed by routine and day, so a second
+  alarm, a reboot or a clock change can't run it twice; an interrupted run is never
+  resumed. The journal keeps typed codes only (`plan.check`, `plan.step`, `plan.wait`),
+  never words. The result notification is hidden on the lock screen. The JNI entry point
+  (`core_jni.rs`) passes one JSON string each way into the same pure core the WebView uses;
+  the core denies `unwrap`/`panic!`, and a panic would end the process (release builds
+  abort) rather than reach Kotlin.
 - "This" (2026-12-13, not yet run on a phone): opening the assistant sheet over an app reads
   that app's words (password fields skipped) and, while the sheet's "Reading: <app>" chip is
   on, sends them to the chat model with each request from the sheet, as a labelled untrusted
@@ -186,8 +218,9 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   lists `FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` / `FROM_TELEGRAM_TOOLS` (the same as
   WhatsApp's; `brain/tools/registry.ts`). See below for what a listed contact can still do.
 - **Operator credentials in native memory.** For one phone task, model route URLs and auth
-  headers cross the bridge in `operator_start`. They are not journaled or logged. The
-  overnight digest does the same for one night (`digest_arm`), below.
+  headers cross the bridge in `operator_start`. They are not journaled or logged. Background
+  calls (the overnight digest, routine briefings) no longer take keys over the bridge: they
+  read them from the Keystore (`ModelPlan.kt`), above.
 - **Release builds allow cleartext traffic**, because pairing uses `ws://` inside a
   Tailscale tunnel with a signed handshake.
 - **TV control uses network ADB** (see below).
@@ -293,9 +326,10 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 ### Overnight memory digest
 
 - When JARVIS steps back, `digest_arm` hands native code the night's digest prompt (the
-  user's own recent messages, the remembered and forgotten facts) and the model routes,
-  which carry keys. Both are held in memory only (`OvernightDigest.kt`), never written; an
-  app restart loses them and the night falls back to the in-app digest.
+  user's own recent messages, the remembered and forgotten facts). Since F1 (2026-12-13) no
+  routes or keys go with it: the job calls the synced keyless plan. The prompt is kept on
+  the phone encrypted under its own non-exportable Keystore key (`jarvis.digest.job.v1`), so
+  it survives an app restart, and is deleted once the night is done, missed or failed.
 - The model's reply (at most five short facts) is kept in app-private preferences until
   JARVIS next opens, then applied and deleted. Facts the user forgot in the meantime are
   still refused: the check runs when the reply is applied.

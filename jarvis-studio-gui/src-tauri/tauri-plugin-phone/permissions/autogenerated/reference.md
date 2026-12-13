@@ -90,12 +90,14 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
 - `allow-digest-take`
+- `allow-model-plan-sync`
 - `allow-event-log-query`
 - `allow-event-log-config`
 - `allow-decision-open`
 - `allow-decision-answer`
 - `allow-decision-status`
 - `allow-decision-take`
+- `allow-plan-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -1259,6 +1261,32 @@ Denies the media_now command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-model-plan-sync`
+
+</td>
+<td>
+
+Enables the model_plan_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-model-plan-sync`
+
+</td>
+<td>
+
+Denies the model_plan_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-notification-action`
 
 </td>
@@ -1486,6 +1514,32 @@ Enables the pick_folder command without any pre-configured scope.
 <td>
 
 Denies the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-plan-take`
+
+</td>
+<td>
+
+Enables the plan_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-plan-take`
+
+</td>
+<td>
+
+Denies the plan_take command without any pre-configured scope.
 
 </td>
 </tr>

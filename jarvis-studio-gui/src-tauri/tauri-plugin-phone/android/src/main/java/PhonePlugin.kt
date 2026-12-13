@@ -369,7 +369,12 @@ internal class DigestArmArgs {
     var end: Long = 0
     var system: String = ""
     var user: String = ""
-    var routesJson: String = "[]"
+}
+
+@InvokeArg
+internal class ModelPlanArgs {
+    var planJson: String = "[]"
+    var placeJson: String = ""
 }
 
 @InvokeArg
@@ -2756,13 +2761,36 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** Arm tonight's memory digest, or cancel it with no `user` (OvernightDigest.kt).
-     *  The prompt and the routes (keys) stay in memory only. */
+    /** Arm tonight's memory digest, or cancel it with no `user` (OvernightDigest.kt). Its
+     *  routes come from the synced model plan (model_plan_sync, MASTERPLAN F1); the job is
+     *  kept Keystore-encrypted until its night is over. */
     @Command
     fun digestArm(invoke: Invoke) {
         val a = invoke.parseArgs(DigestArmArgs::class.java)
-        val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user, a.routesJson)
-        invoke.resolve(result(why == null, why ?: "armed"))
+        launchCommand(invoke) {
+            val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user)
+            invoke.resolve(result(why == null, why ?: "armed"))
+        }
+    }
+
+    /** Store the keyless model plan background calls use (ModelPlan.kt, MASTERPLAN F1) and
+     *  where routine briefings get their weather (RoutineBrief.kt; blank = forget it).
+     *  Answers how many routes have a key in the Keystore now, and the benches native
+     *  calls learned since the last sync, for the brain's quota table. */
+    @Command
+    fun modelPlanSync(invoke: Invoke) {
+        val a = invoke.parseArgs(ModelPlanArgs::class.java)
+        launchCommand(invoke) {
+            val (kept, usable) = ModelPlan.sync(activity, a.planJson)
+            // "keep": a briefing still wants a place, but the app couldn't look one up.
+            if (a.placeJson != RoutineBrief.KEEP_PLACE) RoutineBrief.setPlace(activity, a.placeJson)
+            val benches = NativeQuota.takePending(activity)
+            invoke.resolve(result(true, "$usable of $kept routes ready").apply {
+                put("routes", kept)
+                put("usable", usable)
+                put("benches", benches)
+            })
+        }
     }
 
     /** Open a native decision (Decisions.kt, MASTERPLAN F4) and post its Send / Cancel
@@ -2804,6 +2832,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun decisionTake(invoke: Invoke) {
         launchCommand(invoke) {
             invoke.resolve(result(true, "taken").apply { put("decisions", Decisions.take(activity)) })
+        }
+    }
+
+    /** Routines PlanRunner ran with JARVIS closed (MASTERPLAN F2), handed over once, so
+     *  JS counts each as that day's run and never runs it a second time. */
+    @Command
+    fun planTake(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "taken").apply { put("runs", PlanRunner.take(activity)) })
         }
     }
 

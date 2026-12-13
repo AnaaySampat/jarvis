@@ -8,7 +8,13 @@
 import { useState, useEffect, useRef, useId } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import Icon from "../components/Icon";
-import { listRoutines, parseDays, routineWhen, saveRoutine } from "../brain/schedule/routines";
+import {
+  listRoutines,
+  parseDays,
+  routinePlan,
+  routineWhen,
+  saveRoutine,
+} from "../brain/schedule/routines";
 import { intentTrigger, listIntents } from "../brain/schedule/intents";
 import { readinessRows, runRoutine } from "./homeData";
 import { localISODate } from "../brain/schedule/store";
@@ -872,6 +878,13 @@ function RoutineForm({ routine, onSaved, onCancel }) {
   const [steps, setSteps] = useState(routine?.prompt || "");
   const [time, setTime] = useState(routine?.time || "");
   const [home, setHome] = useState(routine?.trigger === "home");
+  // Its notification filled in with a read-only briefing (RoutineBrief.kt, MASTERPLAN F1).
+  const [brief, setBrief] = useState(routine?.brief === true);
+  // Runs by itself at its time with JARVIS closed, when every step compiles to a safe
+  // native one (PlanRunner.kt, MASTERPLAN F2). Off unless the user turns it on.
+  const [background, setBackground] = useState(routine?.background === true);
+  // What the phone would run, from the same compiler the alarm list uses.
+  const plan = background && steps.trim() ? routinePlan(steps) : null;
   const [mode, setMode] = useState(savedMode);
   const [picked, setPicked] = useState(savedMode === "custom" ? savedSet : new Set());
   const [error, setError] = useState("");
@@ -897,7 +910,15 @@ function RoutineForm({ routine, onSaved, onCancel }) {
   const submit = (e) => {
     e.preventDefault();
     const res = saveRoutine(
-      { name, prompt: steps, time: home ? "" : time, days, at_home: home },
+      {
+        name,
+        prompt: steps,
+        time: home ? "" : time,
+        days,
+        at_home: home,
+        brief: !home && !!time && brief,
+        background: !home && !!time && background,
+      },
       routine?.name,
     );
     if (res.ok) onSaved(res.routine);
@@ -966,6 +987,48 @@ function RoutineForm({ routine, onSaved, onCancel }) {
                   options={WEEK.map((i) => [i, dayLabel(i).slice(0, 2), dayLabel(i)])}
                   onPick={toggleDay}
                 />
+              )}
+              <Seg
+                label="How the steps run"
+                value={background ? "self" : "tap"}
+                options={[
+                  ["tap", "When I tap"],
+                  ["self", "Run with JARVIS closed"],
+                ]}
+                onPick={(v) => edit(setBackground)(v === "self")}
+              />
+              {background &&
+                (plan ? (
+                  <p className="rt-note">
+                    At the time, the phone does this by itself:{" "}
+                    {plan.steps.map((s) => s.says).join(", then ")}. A call still waits for your OK
+                    on a notification.
+                  </p>
+                ) : (
+                  <p className="rt-note">
+                    These steps need JARVIS open, so you&apos;ll get the usual notification to tap.
+                    Only switches like Do Not Disturb, the flashlight, the ringer and volume, and a
+                    call you approve, run by themselves.
+                  </p>
+                ))}
+              <Seg
+                label="Notification"
+                value={brief ? "brief" : "plain"}
+                options={[
+                  ["plain", "Just remind me"],
+                  ["brief", "Brief me"],
+                ]}
+                onPick={(v) => edit(setBrief)(v === "brief")}
+              />
+              {brief && (
+                <p className="rt-note">
+                  At the time, the notification also shows the weather and today&apos;s calendar,
+                  written by your model even with JARVIS closed. It only reads;{" "}
+                  {plan
+                    ? "it comes with what the steps did."
+                    : "the steps still run when you tap it."}{" "}
+                  Hidden on the lock screen.
+                </p>
               )}
             </>
           )}
