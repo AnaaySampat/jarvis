@@ -109,6 +109,70 @@ describe("teaching by demonstration", () => {
     expect(playbooksPromptHint()).not.toContain(wf.workflowId);
   });
 
+  it("records a message playbook that stops before Send and says nothing was sent", async () => {
+    const W = "com.whatsapp";
+    const search = { resourceId: `${W}:id/search_input`, contentDescription: "", count: 1 };
+    const row = { resourceId: `${W}:id/conversations_row_contact_name`, contentDescription: "" };
+    const entry = { resourceId: `${W}:id/entry`, contentDescription: "", count: 1 };
+    const send = { resourceId: `${W}:id/send`, contentDescription: "Send", count: 1 };
+    const r: Recording = {
+      package: W,
+      appLabel: "WhatsApp",
+      versionCode: 100,
+      truncated: false,
+      events: [
+        { kind: "set_text", package: W, target: search, before: [search] },
+        // The row was gone before the recorder could read it: named by its words.
+        {
+          kind: "tap",
+          package: W,
+          target: null,
+          before: [search, { ...row, count: 3 }],
+          textRef: { source: "typed", event: 0, resourceId: row.resourceId, count: 1 },
+        },
+        { kind: "tap", package: W, target: entry, before: [entry, send] },
+        { kind: "set_text", package: W, target: entry, before: [entry, send] },
+        { kind: "tap", package: W, target: send, before: [entry, send] },
+      ],
+      end: [entry, send],
+    };
+    const compiled = compileDemonstration(r, "Message dad", []);
+    expect(compiled.problems).toEqual([]);
+    expect(compiled.steps.at(-1)).toBe("Leave “Send” for you to press");
+    const saved = saveDemonstration(r, `Message dad ${Date.now()}`, []);
+    expect(saved.ok).toBe(true);
+    const wf = saved.workflow!;
+    expect(wf.handoff).toEqual({ label: "Send" });
+    expect(JSON.stringify(wf.procedure)).not.toContain("send");
+    expect(wf.parameters.map((p) => p.name)).toEqual(["search_input", "message"]);
+
+    workflowRun.mockImplementation(async (action: string, options: Record<string, unknown>) => {
+      if (action === "env") return { ok: true, packageName: W, versionCode: 100, versionName: "2" };
+      if (action === "start") return { ok: true };
+      if (action === "status") {
+        const runId = options.runId as string;
+        return {
+          ok: true,
+          done: true,
+          steps: [],
+          result: {
+            ok: true,
+            kind: "succeeded",
+            summary: "ok",
+            receipt: { ...receipt(runId, wf.revision), packageName: W, versionName: "2" },
+          },
+        };
+      }
+      return { ok: true };
+    });
+    const out = await replayWorkflow(
+      wf.workflowId,
+      { search_input: "Dad", message: "Hi" },
+      { mode: "trial" },
+    );
+    expect(out.summary).toContain("Nothing was sent: “Send” in WhatsApp is left for you to press.");
+  });
+
   it("refuses an unlearnable recording with the reasons", () => {
     const r = recording();
     (r.events[1] as { password: boolean }).password = true;

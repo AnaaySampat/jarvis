@@ -3,6 +3,26 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Recording a "message someone on WhatsApp" playbook (added 2026-12-13)
+
+Fixes a report on 3.2.0-rc.1: a recorded WhatsApp message playbook showed "tap: an unnamed control" for the contact
+row and for Send, and couldn't be saved. JS and Rust tests pass; the Kotlin (`DemoMatchingTest`, the new
+`WorkflowCoreTest` case) runs in CI. Use a chat you don't mind getting a test message, or your own number.
+
+- [ ] **It saves.** Memory ▸ Playbooks ▸ Record ▸ WhatsApp. Tap search, type the contact's **whole** name, tap their
+  row, tap the message box, type a short message, press Send, Finish. The review lists: Open WhatsApp, Type into
+  "search input", Tap the "…contact name" row that says your search input, Tap "entry", Type into "entry", Leave
+  "Send" for you to press. No red warnings; Save works. The pill counted one step per field, not one per letter.
+- [ ] **Warnings point at the right line.** Record again but type only part of the name: the warning is numbered
+  like the line it's about (the row's line, not the one above it) and says to type the full name.
+- [ ] **Test run stops before Send.** Test-run it with a contact and a message: WhatsApp opens the chat with the
+  message typed and stays in front (JARVIS doesn't come back over it). Nothing is sent until you press Send. The
+  result says "Nothing was sent: "Send" in WhatsApp is left for you to press." Three of these verify it.
+- [ ] **Run by voice.** After it's verified, say "run <name> for <contact> saying <message>": it stops at the typed
+  message the same way, and JARVIS never says it sent anything.
+- [ ] **No names kept.** `adb logcat -s JarvisDemo` during recording shows no contact name or message text; the saved
+  playbook (Memory ▸ Playbooks ▸ Show steps) names only controls, never the contact or the words.
+
 ## Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)
 
 JS and Rust tests pass and the Build APK workflow compiles the Kotlin. `PlanCoreTest`, `RustCoreTest` and the new

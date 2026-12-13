@@ -227,21 +227,27 @@ export async function replayWorkflow(
     }
   }
 
+  // The tap the playbook leaves to the user (Send): never pressed, so say so plainly.
+  const app = workflow.appLabel || workflow.app?.packageName || "the app";
+  const handoff = workflow.handoff?.label
+    ? ` Nothing was sent: “${workflow.handoff.label}” in ${app} is left for you to press.`
+    : "";
   if (result.ok && result.receipt) {
     const recorded = recordVerifiedWorkflowSuccess(workflowId, result.receipt);
     if (!recorded.ok) {
       return {
         ok: false,
-        summary: `“${workflow.name}” ran, but its evidence didn't pass verification (${recorded.summary}), so it doesn't count.`,
+        summary: `“${workflow.name}” ran, but its evidence didn't pass verification (${recorded.summary}), so it doesn't count.${handoff}`,
       };
     }
     return {
       ok: true,
-      summary: recorded.promoted
-        ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`
-        : opts.mode === "trial"
-          ? `Done — every step checked. ${recorded.summary}`
-          : `Done — every step of “${workflow.name}” checked.`,
+      summary:
+        (recorded.promoted
+          ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`
+          : opts.mode === "trial"
+            ? `Done — every step checked. ${recorded.summary}`
+            : `Done — every step of “${workflow.name}” checked.`) + handoff,
       promoted: recorded.promoted,
     };
   }

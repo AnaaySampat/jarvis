@@ -211,6 +211,22 @@ fn text_line(kind: &str, shown: &str, param: &str) -> String {
     format!("{verb} the “{shown}” row that says your {}", words(param))
 }
 
+/// The last tap a playbook leaves to the user: "Leave “Send” for you to press".
+fn handoff_line(shown: &str) -> String {
+    format!("Leave “{shown}” for you to press")
+}
+
+/// A step JARVIS couldn't name: "Tap an unnamed control".
+fn unnamed_line(kind: &str) -> String {
+    match kind {
+        "tap" => "Tap an unnamed control".to_owned(),
+        "long_press" => "Long-press an unnamed control".to_owned(),
+        "set_text" => "Type into an unnamed control".to_owned(),
+        "scroll" => "Scroll an unnamed control".to_owned(),
+        other => format!("{} an unnamed control", other.replace('_', " ")),
+    }
+}
+
 /// A parameter's name as words: `alarm_label` → "alarm label".
 fn words(name: &str) -> String {
     name.replace('_', " ")
@@ -224,7 +240,7 @@ pub fn describe_workflow(workflow: &Value, app: &str) -> Vec<String> {
         return Vec::new();
     };
     let text = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or("").to_owned();
-    procedure
+    let mut lines: Vec<String> = procedure
         .iter()
         .map(|step| {
             let kind = text(step.get("action"));
@@ -255,7 +271,15 @@ pub fn describe_workflow(workflow: &Value, app: &str) -> Vec<String> {
                 None => line,
             }
         })
-        .collect()
+        .collect();
+    if let Some(label) = workflow
+        .get("handoff")
+        .and_then(|h| h.get("label"))
+        .and_then(Value::as_str)
+    {
+        lines.push(handoff_line(label));
+    }
+    lines
 }
 
 /// A parameter name from the field it fills: `search_src_text` → `search_src_text`,
@@ -281,6 +305,15 @@ fn parameter_name(anchor: &Anchor, n: usize, taken: &HashSet<String>) -> String 
         .chars()
         .take(40)
         .collect();
+    // A chat's message box asks for "your message", not "your entry".
+    if js::test(
+        r"^(entry|compose|composer|message|msg|chat input|message input|input message|reply|compose text|message text)$",
+        "i",
+        &name.replace('_', " "),
+    ) && !taken.contains("message")
+    {
+        return "message".to_owned();
+    }
     let sensitive = js::test(
         r"\b(password|passcode|pin|otp|token|secret|credential|api key|card|cvv|account number|auth)\b",
         "i",
@@ -416,6 +449,8 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
     let mut procedure: Vec<Value> = Vec::new();
     // Recorded index of a typing step → the parameter it became.
     let mut typed_params: HashMap<usize, String> = HashMap::new();
+    // The label of a last tap the playbook leaves to the user (Send).
+    let mut handoff: Option<String> = None;
     let mut add_parameter = |anchor: &Anchor, parameters: &mut Vec<Value>| {
         let param = parameter_name(anchor, parameters.len() + 1, &taken);
         taken.insert(param.clone());
@@ -425,9 +460,11 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
 
     for (i, event) in events.iter().enumerate() {
         let n = i + 1;
+        // The number the review screen shows: its line 1 is "Open <app>".
+        let at = i + 2;
         if event.package != package {
             problems.push(format!(
-                "Step {n} happened outside {app}. A learned task has to stay in one app."
+                "Step {at} happened outside {app}. A learned task has to stay in one app."
             ));
             descriptions.push("Something in another app".into());
             continue;
@@ -437,7 +474,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         let anchor_label = event.target.as_ref().filter(|t| has_anchor(t)).map(label);
         if ["R2", "R3"].contains(&event.risk.as_str()) {
             problems.push(format!(
-                "Step {n}{} needed your OK when JARVIS did it, because it can send, pay, share or change something. Steps like that can't be learned.",
+                "Step {at}{} needed your OK when JARVIS did it, because it can send, pay, share or change something. Steps like that can't be learned.",
                 anchor_label.as_ref().map_or(String::new(), |l| format!(" (“{l}”)"))
             ));
             descriptions.push(step_line(
@@ -449,7 +486,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         }
         if trace && !["R0", "R1"].contains(&event.risk.as_str()) {
             problems.push(format!(
-                "Step {n} wasn't checked for risk when JARVIS did it, so it can't be learned."
+                "Step {at} wasn't checked for risk when JARVIS did it, so it can't be learned."
             ));
             descriptions.push(step_line(
                 &event.kind,
@@ -461,28 +498,28 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         match event.kind.as_str() {
             "open_app" => {
                 problems.push(format!(
-                    "Step {n} opens an app partway through. A learned task has to stay in one app."
+                    "Step {at} opens an app partway through. A learned task has to stay in one app."
                 ));
                 descriptions.push("Open an app".into());
                 continue;
             }
             "home" => {
                 problems.push(format!(
-                    "Step {n} goes to the home screen. A learned task has to stay in one app."
+                    "Step {at} goes to the home screen. A learned task has to stay in one app."
                 ));
                 descriptions.push("Go home".into());
                 continue;
             }
             "tap_point" | "drag" => {
                 problems.push(format!(
-                    "Step {n} touched a spot on the screen, not a named control, so it can't be replayed reliably."
+                    "Step {at} touched a spot on the screen, not a named control, so it can't be replayed reliably."
                 ));
                 descriptions.push("Touch a spot on the screen".into());
                 continue;
             }
             "type_more" => {
                 problems.push(format!(
-                    "Step {n} added to text already in a field, so a replay couldn't know the whole value."
+                    "Step {at} added to text already in a field, so a replay couldn't know the whole value."
                 ));
                 descriptions.push("Type more into a field".into());
                 continue;
@@ -503,7 +540,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         if !["tap", "long_press", "set_text", "scroll", "press_enter"]
             .contains(&event.kind.as_str())
         {
-            problems.push(format!("Step {n} is an action JARVIS can't replay."));
+            problems.push(format!("Step {at} is an action JARVIS can't replay."));
             descriptions.push(event.kind.replace('_', " "));
             continue;
         }
@@ -532,7 +569,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                     .cloned(),
                 "goal" => None,
                 _ => {
-                    problems.push(format!("Step {n}: JARVIS can't tell what “{shown}” said."));
+                    problems.push(format!("Step {at}: JARVIS can't tell what “{shown}” said."));
                     descriptions.push(step_line(&event.kind, &shown, ""));
                     continue;
                 }
@@ -541,36 +578,38 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             descriptions.push(text_line(&event.kind, &shown, &line_param));
             if event.password {
                 problems.push(format!(
-                    "Step {n} is a password field. JARVIS never learns passwords."
+                    "Step {at} is a password field. JARVIS never learns passwords."
                 ));
                 continue;
             }
             if consequential(&row) || target.is_some_and(consequential) {
                 problems.push(format!(
-                    "Step {n} (“{shown}”) sends, deletes, pays, installs or signs in. Those steps can't be learned."
+                    "Step {at} (“{shown}”) sends, deletes, pays, installs or signs in. Those steps can't be learned."
                 ));
                 continue;
             }
             if !usable(&row) {
-                problems.push(format!("Step {n}: “{shown}” has an id JARVIS can't store."));
+                problems.push(format!(
+                    "Step {at}: “{shown}” has an id JARVIS can't store."
+                ));
                 continue;
             }
             if text_ref.count == 0 {
                 problems.push(format!(
-                    "Step {n}: the “{shown}” row had already left the screen when JARVIS looked, so it can't be checked on a replay."
+                    "Step {at}: the “{shown}” row had already left the screen when JARVIS looked, so it can't be checked on a replay."
                 ));
                 continue;
             }
             if text_ref.count != 1 {
                 problems.push(format!(
-                    "Step {n}: {} “{shown}” rows said the same thing, so JARVIS couldn't tell which one it picked.",
+                    "Step {at}: {} “{shown}” rows said the same thing, so JARVIS couldn't tell which one it picked.",
                     text_ref.count
                 ));
                 continue;
             }
             if text_ref.source == "typed" && param.is_none() {
                 problems.push(format!(
-                    "Step {n} picks the row that says what an earlier step typed, but that typing can't be learned."
+                    "Step {at} picks the row that says what an earlier step typed, but that typing can't be learned."
                 ));
                 continue;
             }
@@ -601,55 +640,75 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         }
 
         let Some(target) = target else {
-            problems.push(format!(
-                "Step {n}: that control has no id or description, so JARVIS couldn't find it again reliably."
-            ));
-            descriptions.push(format!(
-                "{}: an unnamed control",
-                event.kind.replace('_', " ")
-            ));
+            problems.push(if ["tap", "long_press"].contains(&event.kind.as_str()) {
+                format!(
+                    "Step {at}: JARVIS couldn't name what you tapped (it has no id or description, or it was gone before JARVIS could look). If it's a row you searched for, type its full name in the search so JARVIS can pick the row that says it."
+                )
+            } else {
+                format!(
+                    "Step {at}: that control has no id or description, so JARVIS couldn't find it again reliably."
+                )
+            });
+            descriptions.push(unnamed_line(&event.kind));
             continue;
         };
         let shown = label(target);
         descriptions.push(step_line(&event.kind, &shown, &event.direction));
         if event.password {
             problems.push(format!(
-                "Step {n} types into a password field. JARVIS never learns passwords."
+                "Step {at} types into a password field. JARVIS never learns passwords."
             ));
             continue;
         }
         if consequential(target) {
+            // The last tap of a demonstration, on Send and the like: the playbook does
+            // everything up to it and leaves that one tap to the user, every run. It is
+            // never stored as a step, so a replay can't press it.
+            if !trace
+                && event.kind == "tap"
+                && i + 1 == events.len()
+                && js::utf16_len(&shown) <= 40
+                && !shown.chars().any(|c| c <= '\u{1f}')
+            {
+                if let Some(last) = descriptions.last_mut() {
+                    *last = handoff_line(&shown);
+                }
+                handoff = Some(shown);
+                continue;
+            }
             problems.push(format!(
-                "Step {n} (“{shown}”) sends, deletes, pays, installs or signs in. Those steps can't be learned."
+                "Step {at} (“{shown}”) sends, deletes, pays, installs or signs in. JARVIS never presses that itself. If it's the last thing you do, finish recording right after it: the playbook then stops there and leaves that tap to you."
             ));
             continue;
         }
         if target.count == 0 {
             problems.push(format!(
-                "Step {n}: “{shown}” had already left the screen when JARVIS looked, so it can't be checked on a replay."
+                "Step {at}: “{shown}” had already left the screen when JARVIS looked, so it can't be checked on a replay."
             ));
             continue;
         }
         if target.count != 1 {
             problems.push(format!(
-                "Step {n}: {} controls on that screen look like “{shown}”, so JARVIS couldn't tell which one you meant.",
+                "Step {at}: {} controls on that screen look like “{shown}”, so JARVIS couldn't tell which one you meant.",
                 target.count
             ));
             continue;
         }
         if !usable(target) {
-            problems.push(format!("Step {n}: “{shown}” has an id JARVIS can't store."));
+            problems.push(format!(
+                "Step {at}: “{shown}” has an id JARVIS can't store."
+            ));
             continue;
         }
         if event.kind == "scroll"
             && !["up", "down", "left", "right"].contains(&event.direction.as_str())
         {
-            problems.push(format!("Step {n}: the scroll direction wasn't recorded."));
+            problems.push(format!("Step {at}: the scroll direction wasn't recorded."));
             continue;
         }
         if event.kind == "press_enter" && !search_field(target) {
             problems.push(format!(
-                "Step {n} pressed Enter in “{shown}”, which isn't a search box. Enter can send a message there, so it can't be learned."
+                "Step {at} pressed Enter in “{shown}”, which isn't a search box. Enter can send a message there, so it can't be learned."
             ));
             continue;
         }
@@ -706,7 +765,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         json!({"stepId": "s0", "action": "open_app", "packageName": package, "postconditions": opened}),
     );
 
-    let candidate = json!({
+    let mut candidate = json!({
         "name": js::trim(name),
         "triggers": triggers.iter().map(|t| js::trim(t)).filter(|t| !t.is_empty()).collect::<Vec<_>>(),
         "app": {"packageName": package, "minVersionCode": recording.version_code},
@@ -717,6 +776,10 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         "risk": "R1",
         "idempotency": "verify_before_retry",
     });
+
+    if let (Some(label), Some(fields)) = (handoff, candidate.as_object_mut()) {
+        fields.insert("handoff".into(), json!({ "label": label }));
+    }
 
     if problems.is_empty() {
         let mut playbook = candidate.as_object().cloned().unwrap_or_default();
@@ -869,7 +932,10 @@ mod tests {
         let out = compile(&demo);
         assert!(!out.ok);
         assert!(out.candidate.is_none());
-        assert!(out.problems[0].starts_with("Step 1: that control has no id"));
+        // Numbered as the review screen lists them: line 1 is "Open Clock".
+        assert!(out.problems[0].starts_with("Step 2: JARVIS couldn't name what you tapped"));
+        assert!(out.problems[1].starts_with("Step 3: 3 controls"));
+        assert_eq!(out.steps[1], "Tap an unnamed control");
         assert!(out.problems[1].contains("3 controls on that screen"));
         assert!(out.problems[2].contains("password field"));
     }
@@ -877,8 +943,26 @@ mod tests {
     #[test]
     fn consequential_steps_and_other_apps_are_refused() {
         let send = anchor("send_button", "");
-        let mut r = recording(vec![event("tap", Some(send.clone()), vec![send])], vec![]);
-        assert!(compile(&r).problems[0].contains("can't be learned"));
+        let fab = anchor("fab", "Add alarm");
+        // Send, then something else: JARVIS would have to press Send itself.
+        let mut r = recording(
+            vec![
+                event("tap", Some(send.clone()), vec![send.clone()]),
+                event("tap", Some(fab.clone()), vec![fab.clone()]),
+            ],
+            vec![],
+        );
+        let out = compile(&r);
+        assert!(out.problems[0].starts_with("Step 2 (“send button”)"));
+        assert!(out.problems[0].contains("never presses that itself"));
+        // A trace never leaves a step to the user: a send there needed an OK.
+        let t = trace(
+            vec![traced("tap", Some(send.clone()), vec![send], "R1")],
+            vec![],
+        );
+        assert!(compile(&t).problems[0].contains("never presses"));
+        r.events.truncate(1);
+        r.events[0].target = Some(anchor("fab", "Add alarm"));
         r.events[0].target = Some(anchor("fab", "Add alarm"));
         r.events[0].package = "com.android.settings".into();
         assert!(compile(&r).problems[0].contains("outside Clock"));
@@ -1199,5 +1283,114 @@ mod tests {
         let lines = describe_workflow(&wf, "Clock");
         assert_eq!(lines[2], "Press Enter in “Search”");
         assert_eq!(lines[3], "Go back");
+    }
+
+    // ── Messaging someone (WhatsApp) ──
+
+    /// Search for a contact, open their chat by the row that says the name, type a
+    /// message, press Send. The row and Send were gone before the recorder could read
+    /// them; it named the row by the words it showed (the value step 1 typed).
+    fn message_demo() -> Recording {
+        let search = anchor("search_input", "");
+        let row = anchor("conversations_row_contact_name", "");
+        let entry = anchor("entry", "");
+        let send = anchor("send", "Send");
+        let mut pick = event("tap", None, vec![search.clone(), row.clone()]);
+        pick.text_ref = Some(TextRef {
+            source: "typed".into(),
+            event: Some(1),
+            resource_id: row.resource_id.clone(),
+            count: 1,
+        });
+        recording(
+            vec![
+                event("set_text", Some(search.clone()), vec![search.clone()]),
+                event("set_text", Some(search.clone()), vec![search.clone()]),
+                pick,
+                event(
+                    "tap",
+                    Some(entry.clone()),
+                    vec![entry.clone(), send.clone()],
+                ),
+                event(
+                    "set_text",
+                    Some(entry.clone()),
+                    vec![entry.clone(), send.clone()],
+                ),
+                event("tap", Some(send.clone()), vec![entry.clone(), send.clone()]),
+            ],
+            vec![entry, send],
+        )
+    }
+
+    #[test]
+    fn a_message_playbook_stops_before_send_and_leaves_it_to_you() {
+        let out = compile(&message_demo());
+        assert_eq!(out.problems, Vec::<String>::new());
+        assert_eq!(
+            out.steps,
+            vec![
+                "Open Clock",
+                "Type into “search input”",
+                "Tap the “conversations row contact name” row that says your search input",
+                "Tap “entry”",
+                "Type into “entry”",
+                "Leave “Send” for you to press",
+            ]
+        );
+        let wf = out.candidate.expect("candidate");
+        // Send is never a step: only its label, for the card.
+        assert_eq!(wf["handoff"], json!({"label": "Send"}));
+        assert!(!wf["procedure"].to_string().contains("send"));
+        let procedure = wf["procedure"].as_array().expect("procedure");
+        assert_eq!(procedure.len(), 5);
+        assert_eq!(
+            procedure[2]["selector"]["textEquals"],
+            json!({"parameter": "search_input"})
+        );
+        assert_eq!(procedure[4]["value"], json!({"parameter": "message"}));
+        assert_eq!(
+            wf["parameters"],
+            json!([
+                {"name": "search_input", "type": "text", "required": true},
+                {"name": "message", "type": "text", "required": true}
+            ])
+        );
+        let lines = describe_workflow(&wf, "WhatsApp");
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some("Leave “Send” for you to press")
+        );
+        assert_eq!(lines.len(), out.steps.len());
+    }
+
+    #[test]
+    fn a_step_left_to_you_must_be_a_bare_label() {
+        let wf = compile(&message_demo()).candidate.expect("candidate");
+        let mut playbook = wf.as_object().cloned().unwrap_or_default();
+        playbook.insert("schemaVersion".into(), json!(2));
+        playbook.insert("workflowId".into(), json!("wf_demo"));
+        playbook.insert("revision".into(), json!(1));
+        let ok = procedural::validate_workflow(&Value::Object(playbook.clone()), true);
+        assert!(ok.ok, "{:?}", ok.errors);
+        playbook.insert(
+            "handoff".into(),
+            json!({"label": "Send", "selector": {"resourceId": "send"}}),
+        );
+        let bad = procedural::validate_workflow(&Value::Object(playbook), true);
+        assert!(bad
+            .errors
+            .contains(&"the step left to you is malformed".to_owned()));
+    }
+
+    #[test]
+    fn a_message_box_asks_for_your_message() {
+        let taken = HashSet::new();
+        assert_eq!(parameter_name(&anchor("entry", ""), 1, &taken), "message");
+        assert_eq!(parameter_name(&anchor("", "Message"), 1, &taken), "message");
+        assert_eq!(
+            parameter_name(&anchor("entry_point", ""), 1, &taken),
+            "entry_point"
+        );
     }
 }

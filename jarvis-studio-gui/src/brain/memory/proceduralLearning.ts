@@ -249,6 +249,7 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
   };
   const appLabel = cleanLabel(candidate?.appLabel) || existing?.appLabel;
   if (appLabel) workflow.appLabel = appLabel;
+  if (candidate?.handoff) workflow.handoff = clone(candidate.handoff);
   const validation = validateWorkflow(workflow);
   if (!validation.ok) {
     return {

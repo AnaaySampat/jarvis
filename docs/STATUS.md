@@ -731,7 +731,9 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Teach by showing (12-09/10): record a task in Memory ▸ Playbooks, review, test-run 3×, then `run_workflow`.
   Emulator-verified (12-10, Clock: record Timer → Stopwatch, review survives a tab switch, re-recording a disabled one,
   three test runs with every step checked → Verified). Not run on a phone; `run_workflow` from the model untested. Known limits: controls with only visible text (no id or
-  description) can't be learned; a scroll replays as a whole-screen swipe, not on the recorded list; a tapped
+  description) can't be learned, except a row that says a value typed earlier in the recording (12-13, after a
+  WhatsApp message playbook failed on 3.2.0-rc.1; the playbook now stops before Send and leaves it to you; not yet
+  re-tested on the phone); a scroll replays as a whole-screen swipe, not on the recorded list; a tapped
   control whose description changes (a count, a time) drifts and turns the workflow off.
 - "bedtime" starter never run.
 - Standing reminders (12-11): `manage_standing_reminder`, the HUD card, and native home and message triggers. Never
