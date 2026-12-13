@@ -177,6 +177,9 @@ data class OperatorOptions(
     /** The plan the model gave with its first command (or a replan), as its steps: the
      *  task card shows it (MASTERPLAN quick win 14). */
     val onPlan: (steps: List<String>) -> Unit = { },
+    /** The policy's risk for the step about to run, before it runs: the operator trace
+     *  (OperatorTrace.kt, MASTERPLAN F6) keeps it so a step that needed an OK is never learned. */
+    val onPolicy: (risk: String) -> Unit = { },
 )
 
 /** What a step-feed line is, beside the action names an executed move reports as. */
@@ -739,6 +742,7 @@ class OperatorLoop(
             if (journal.isStopped()) return cancelled(steps, "Stopped before the next action, sir.")
 
             val policy = classifyAction(opts.goal, cmd, cur, goalRisk)
+            opts.onPolicy(policy.risk)
             if (policy.risk == "R2" || policy.risk == "R3") {
                 // Mid-task approval is impossible: JARVIS's UI is behind the driven app.
                 // R2 passes only on the up-front consent; R3 always stops for a human.

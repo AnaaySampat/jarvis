@@ -39,6 +39,8 @@ export interface Recording {
   events: unknown[];
   end: unknown[];
   truncated: boolean;
+  /** `trace` for an operator trace (operatorTraces.ts); absent for a demonstration. */
+  source?: string;
 }
 
 export interface RecordingStatus {

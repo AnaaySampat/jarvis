@@ -30,13 +30,21 @@ data class WfSelector(
     val resourceId: String = "",
     val contentDescription: String = "",
     val testTag: String = "",
+    /** `textEquals`: "the row whose text equals {parameter}" (MASTERPLAN F6). The control's
+     *  words must equal this run's value of the parameter; the workflow stores only the
+     *  parameter's name. Only on a tap, long-press or wait step, beside a resource id. */
+    val textParameter: String = "",
+    /** The run's value for [textParameter], bound by [WorkflowRun] (never stored). */
+    val textValue: String = "",
 ) {
     /** Every field the selector names must match; unnamed fields are ignored. A test tag
-     *  reaches the tree as a resource id (Compose's testTagsAsResourceId). */
+     *  reaches the tree as a resource id (Compose's testTagsAsResourceId). A text selector
+     *  with no value bound matches nothing. */
     fun matches(node: OpNode): Boolean =
         (resourceId.isEmpty() || node.id == resourceId) &&
             (contentDescription.isEmpty() || node.description == contentDescription) &&
-            (testTag.isEmpty() || node.id == testTag || node.id.endsWith(":id/$testTag"))
+            (testTag.isEmpty() || node.id == testTag || node.id.endsWith(":id/$testTag")) &&
+            (textParameter.isEmpty() || textMatches(node, wordsKey(textValue)))
 
     fun label(): String = contentDescription.ifEmpty { resourceId.substringAfter(":id/").ifEmpty { testTag } }
 }
@@ -78,14 +86,23 @@ data class Workflow(
         fun parse(json: JSONObject): Workflow {
             val app = json.optJSONObject("app") ?: throw IllegalArgumentException("no app constraint")
             val pkg = app.optString("packageName").ifEmpty { throw IllegalArgumentException("no package") }
-            fun selector(o: JSONObject?): WfSelector {
+            fun selector(o: JSONObject?, textOk: Boolean = false): WfSelector {
                 o ?: throw IllegalArgumentException("missing selector")
+                val text = if (o.has("textEquals")) {
+                    require(textOk) { "a text selector here" }
+                    o.optJSONObject("textEquals")?.optString("parameter").orEmpty().ifEmpty {
+                        throw IllegalArgumentException("textEquals without a parameter")
+                    }
+                } else ""
                 val s = WfSelector(
                     o.optString("packageName"),
                     o.optString("resourceId"),
                     o.optString("contentDescription"),
                     o.optString("testTag"),
+                    textParameter = text,
                 )
+                // Words alone could be anywhere on screen: the row must be a view the app named.
+                require(text.isEmpty() || s.resourceId.isNotEmpty()) { "a text selector without a resource id" }
                 require(s.packageName == pkg) { "selector for another app" }
                 require(s.resourceId.isNotEmpty() || s.contentDescription.isNotEmpty() || s.testTag.isNotEmpty()) {
                     "selector without an anchor"
@@ -119,11 +136,19 @@ data class Workflow(
                 val o = procedure.getJSONObject(i)
                 val action = o.optString("action")
                 require(action in SUPPORTED_ACTIONS) { "unsupported action $action" }
+                if (action == "press_enter") {
+                    // Enter in a chat box sends: only a search field's (procedural.rs agrees).
+                    val sel = o.optJSONObject("selector")
+                    val named = listOf("resourceId", "contentDescription", "testTag").joinToString(" ") { sel?.optString(it).orEmpty() }
+                    require(SEARCH_FIELD.containsMatchIn(named)) { "Enter outside a search field" }
+                }
                 WfStep(
                     stepId = o.optString("stepId"),
                     action = action,
                     packageName = o.optString("packageName"),
-                    selector = if (action in SELECTOR_ACTIONS) selector(o.optJSONObject("selector")) else null,
+                    selector = if (action in SELECTOR_ACTIONS) {
+                        selector(o.optJSONObject("selector"), textOk = action in TEXT_SELECTOR_ACTIONS)
+                    } else null,
                     parameter = o.optJSONObject("value")?.optString("parameter").orEmpty(),
                     direction = o.optString("direction"),
                     postconditions = conditions(o.optJSONArray("postconditions")).also {
@@ -146,7 +171,9 @@ data class Workflow(
             )
         }
 
-        val SELECTOR_ACTIONS = setOf("tap", "long_press", "set_text", "clear_text", "scroll", "wait_for")
+        val SELECTOR_ACTIONS = setOf("tap", "long_press", "set_text", "clear_text", "scroll", "wait_for", "press_enter")
+        val TEXT_SELECTOR_ACTIONS = setOf("tap", "long_press", "wait_for")
+        val SEARCH_FIELD = Regex("search|query|find|url|omnibox", RegexOption.IGNORE_CASE)
         // read_element is in the schema but returns data, which a replay has nowhere to put.
         val SUPPORTED_ACTIONS = SELECTOR_ACTIONS + setOf("open_app", "back", "home")
     }
@@ -245,7 +272,7 @@ class WorkflowRun(
         }
         if (step.action == "back") return device.back().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
         if (step.action == "home") return device.home().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
-        val selector = step.selector ?: return null
+        val selector = step.selector?.let(::bound) ?: return null
         val (node, obs, drift) = resolve(selector, before)
         if (node == null) {
             val (reason, why) = when (drift) {
@@ -256,17 +283,32 @@ class WorkflowRun(
             return OpResult(false, why, reason) to failed(step, "drift", why, reason)
         }
         if (step.action == "wait_for") return OpResult(true, "found") to null
+        // A row picked by its words is only as safe as the words the run supplied: the
+        // operator's own policy judges it as it would a tap the model asked for.
+        if (selector.textParameter.isNotEmpty()) {
+            val cmd = JSONObject().put("do", step.action).put("target", node.index)
+            val risk = classifyAction("", cmd, obs, "R1").risk
+            if (risk !in setOf("R0", "R1")) {
+                val why = "the row it names could send, pay or change something, so a playbook won't touch it"
+                return OpResult(false, why, "policy_blocked") to failed(step, "execution_failed", why)
+            }
+        }
         val target = OpTarget(node.index, obs.generation, node.windowId, obs.app, node.selector)
         val r = when (step.action) {
             "tap" -> device.tap(target)
             "long_press" -> device.longPress(target)
             "set_text" -> device.setText(target, params[step.parameter].orEmpty())
             "clear_text" -> device.setText(target, "")
+            "press_enter" -> device.pressEnter(target)
             "scroll" -> device.scroll(step.direction)
             else -> OpResult(false, "Unsupported action ${step.action}.")
         }
         return r to if (r.ok) null else failed(step, "execution_failed", r.summary)
     }
+
+    /** [s] with this run's value for its text parameter, if it has one. */
+    private fun bound(s: WfSelector): WfSelector =
+        if (s.textParameter.isEmpty()) s else s.copy(textValue = params[s.textParameter].orEmpty())
 
     /** The one control [selector] names, waiting [resolveTimeoutMs] for a loading screen.
      *  Returns (node, its observation, drift reason when none). */
@@ -340,12 +382,14 @@ class WorkflowRun(
 
     private fun describe(step: WfStep): String = when (step.action) {
         "open_app" -> "Open ${step.packageName}"
-        "tap" -> "Tap “${step.selector?.label()}”"
-        "long_press" -> "Long-press “${step.selector?.label()}”"
+        "tap", "long_press" -> step.selector?.takeIf { it.textParameter.isNotEmpty() }
+            ?.let { "${if (step.action == "tap") "Tap" else "Long-press"} the “${it.label()}” row that says your ${it.textParameter.replace('_', ' ')}" }
+            ?: "${if (step.action == "tap") "Tap" else "Long-press"} “${step.selector?.label()}”"
         "set_text" -> "Type ${step.parameter} into “${step.selector?.label()}”"
         "clear_text" -> "Clear “${step.selector?.label()}”"
         "scroll" -> "Scroll ${step.direction}"
         "wait_for" -> "Wait for “${step.selector?.label()}”"
+        "press_enter" -> "Press Enter in “${step.selector?.label()}”"
         else -> step.action
     }
 

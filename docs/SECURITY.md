@@ -276,6 +276,28 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   only, so the user's review of the steps is the check in another language) are refused at
   compile time; the model can run only a
   promoted one, by id, with parameters that fill typed fields.
+- **Learning from phone tasks (F6, 2026-12-13, not yet run on a phone).** Off by default
+  (Memory ▸ Playbooks ▸ Learn from my phone tasks). When on, `OperatorTrace.kt` notes
+  every action the operator took that worked, in the app it acted in (never JARVIS's own):
+  the control's resource id (only an id the app or Android gave it) and its description
+  only when that reads like a control's name (40 characters or fewer, five words or fewer,
+  no digits or line breaks, not a value the task typed), the same anchors for the screen,
+  and the step's risk. Never kept: typed text, text on screen, coordinates, password
+  fields (skipped), other windows (status bar, keyboard). It also keeps the task's request
+  (first 120 characters) to name the playbook, which can hold a person's name or a
+  message's words. A tapped row's own words are never kept: only "it equalled the value
+  typed at step N" or "it equalled a phrase of the request". Only tasks the checker
+  passed are kept, in `noBackupFilesDir` (no cloud backup), newest 20, deleted after 14
+  days; turning the switch off deletes them all; each can be forgotten. A trace never
+  becomes a workflow without the user pressing Make playbook, and the workflow then needs
+  three verified test runs. Steps that needed the user's OK (R2/R3) or have no recorded
+  risk are refused at compile time.
+- **Text rows.** A learned step can pick "the row with this id whose words equal
+  {parameter}". Since the run supplies those words, `WorkflowCore.kt` runs the operator's
+  own `classifyAction` on the matched row before touching it and fails the run (nothing
+  tapped) unless it's R0/R1; the row must also be the only one with that id saying those
+  words. Enter is replayed only in a field named like a search box, because Enter in a
+  chat box sends. Both checks rest on English words, like N5.
 
 ### TV control (network ADB)
 

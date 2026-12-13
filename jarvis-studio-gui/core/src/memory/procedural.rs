@@ -38,7 +38,13 @@ const SELECTOR_ACTIONS: &[&str] = &[
     "scroll",
     "wait_for",
     "read_element",
+    "press_enter",
 ];
+/// Actions whose selector may name its control by the words it shows (`textEquals`).
+const TEXT_SELECTOR_ACTIONS: &[&str] = &["tap", "long_press", "wait_for"];
+/// Enter submits a search, but in a chat box it sends: it is learnable only in a field
+/// whose own anchor says it is a search or address box.
+const SEARCH_FIELD: &str = r"search|query|find|url|omnibox";
 const SENSITIVE_PARAMETER: &str =
     r"\b(password|passcode|pin|otp|token|secret|credential|api key|card|cvv|account number|auth)\b";
 const BANNED_KEYS: &[&str] = &[
@@ -208,7 +214,16 @@ struct Scope<'a> {
     parameters: &'a [Option<Value>],
 }
 
-fn validate_selector(value: Option<&Value>, scope: &Scope, at: &str, errors: &mut Vec<String>) {
+/// `text_ok`: the selector may carry `textEquals`, a declared parameter the control's
+/// words must equal at run time (MASTERPLAN F6: "the row whose text equals {parameter}").
+/// The words themselves are never stored, only the parameter's name.
+fn validate_selector(
+    value: Option<&Value>,
+    scope: &Scope,
+    at: &str,
+    errors: &mut Vec<String>,
+    text_ok: bool,
+) {
     let Some(Value::Object(selector)) = value else {
         errors.push(format!("{at} needs a stable selector"));
         return;
@@ -220,8 +235,24 @@ fn validate_selector(value: Option<&Value>, scope: &Scope, at: &str, errors: &mu
         "testTag",
         "role",
     ];
-    if selector.keys().any(|k| !ALLOWED.contains(&k.as_str())) {
+    let allowed = |k: &str| ALLOWED.contains(&k) || (text_ok && k == "textEquals");
+    if selector.keys().any(|k| !allowed(k)) {
         errors.push(format!("{at} contains a non-stable selector field"));
+    }
+    if text_ok && selector.contains_key("textEquals") {
+        validate_parameter_ref(
+            selector.get("textEquals"),
+            scope,
+            &format!("{at}.textEquals"),
+            errors,
+        );
+        // Words alone could be anywhere on screen (a button saying the same thing): the
+        // row must also be a control the app named.
+        if !truthy(selector.get("resourceId")) {
+            errors.push(format!(
+                "{at} matches by text, so it needs a resource id too"
+            ));
+        }
     }
     if !strict_eq(selector.get("packageName"), Some(scope.package)) {
         errors.push(format!("{at} package does not match the workflow"));
@@ -311,6 +342,7 @@ fn validate_condition(value: Option<&Value>, scope: &Scope, at: &str, errors: &m
         scope,
         &format!("{at}.selector"),
         errors,
+        false,
     );
     if kind == "element_state" {
         let state_ok = ELEMENT_STATES.contains(&js_string(get(condition, "state")).as_str());
@@ -415,7 +447,21 @@ fn validate_step(
             scope,
             &format!("{at}.selector"),
             errors,
+            TEXT_SELECTOR_ACTIONS.contains(&action.as_str()),
         );
+        if action == "press_enter" {
+            let selector = step.get("selector");
+            let named = ["resourceId", "contentDescription", "testTag"]
+                .iter()
+                .filter_map(|k| as_str(get_in(selector, k)))
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !js::test(SEARCH_FIELD, "i", &named) {
+                errors.push(format!(
+                    "{at} presses Enter outside a search field, where it could send"
+                ));
+            }
+        }
     } else if step.contains_key("selector") {
         errors.push(format!("{at} does not accept a selector"));
     }
@@ -749,6 +795,71 @@ mod tests {
         );
         assert!(
             errors.contains(&"parameter names cannot represent secrets or credentials".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_row_named_by_a_parameter() {
+        let row = |extra: Value| {
+            let mut sel = json!({"packageName": "com.example.app",
+                "resourceId": "com.example.app:id/title",
+                "textEquals": {"parameter": "query"}});
+            for (k, v) in extra.as_object().unwrap() {
+                sel[k] = v.clone();
+            }
+            sel
+        };
+        let mut wf = workflow();
+        wf["procedure"][1] = json!({"stepId": "pick", "action": "tap", "selector": row(json!({})),
+            "postconditions": [present()]});
+        assert_eq!(errors_of(&wf), Vec::<String>::new());
+
+        // The words need a named control under them, and a declared parameter.
+        wf["procedure"][1]["selector"] = json!({"packageName": "com.example.app",
+            "contentDescription": "Notes", "textEquals": {"parameter": "query"}});
+        assert!(errors_of(&wf).contains(
+            &"procedure[1].selector matches by text, so it needs a resource id too".to_owned()
+        ));
+        wf["procedure"][1]["selector"] = row(json!({"textEquals": {"parameter": "nope"}}));
+        assert!(errors_of(&wf).contains(
+            &"procedure[1].selector.textEquals must reference one declared parameter".to_owned()
+        ));
+        // A literal is captured text, not a parameter.
+        wf["procedure"][1]["selector"] = row(json!({"textEquals": "Mom"}));
+        assert!(!errors_of(&wf).is_empty());
+
+        // Only a step that picks a control may name it by its words: never set_text, never
+        // a postcondition.
+        let mut wf = workflow();
+        wf["procedure"][0]["selector"] = row(json!({}));
+        assert!(errors_of(&wf)
+            .contains(&"procedure[0].selector contains a non-stable selector field".to_owned()));
+        let mut wf = workflow();
+        wf["procedure"][0]["postconditions"] =
+            json!([{"kind": "element_present", "selector": row(json!({}))}]);
+        assert!(errors_of(&wf).contains(
+            &"procedure[0].postconditions[0].selector contains a non-stable selector field"
+                .to_owned()
+        ));
+    }
+
+    #[test]
+    fn enter_only_in_a_search_field() {
+        let mut wf = workflow();
+        wf["procedure"][1] = json!({"stepId": "go", "action": "press_enter", "selector": selector(),
+            "postconditions": [present()]});
+        assert_eq!(errors_of(&wf), Vec::<String>::new());
+        wf["procedure"][1]["selector"] =
+            json!({"packageName": "com.example.app", "resourceId": "com.example.app:id/entry"});
+        assert!(errors_of(&wf).contains(
+            &"procedure[1] presses Enter outside a search field, where it could send".to_owned()
+        ));
+        wf["procedure"][1]
+            .as_object_mut()
+            .unwrap()
+            .remove("selector");
+        assert!(
+            errors_of(&wf).contains(&"procedure[1].selector needs a stable selector".to_owned())
         );
     }
 

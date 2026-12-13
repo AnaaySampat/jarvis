@@ -200,8 +200,12 @@ object NativeOperator {
                 },
                 shouldStop = { journal.isStopped() },
             )
+            // Learn from my phone tasks (MASTERPLAN F6): when the user turned it on, every
+            // action that worked is traced as it happens; only a checker-passed run is kept.
+            val trace = if (OperatorTraceStore.enabled(app)) OperatorTrace(goal, app.packageName) else null
+            val device: OperatorDevice = AccessibilityDevice(app).let { d -> trace?.let { TracingDevice(d, it) } ?: d }
             val loop = OperatorLoop(
-                AccessibilityDevice(app),
+                device,
                 model,
                 journal,
                 OperatorOptions(
@@ -217,6 +221,7 @@ object NativeOperator {
                         if (ok) Log.i(TAG, line) else Log.w(TAG, line)
                     },
                     onPlan = { run.plan = it },
+                    onPolicy = { risk -> trace?.risk = risk },
                 ),
             )
             val outcome = try {
@@ -232,6 +237,14 @@ object NativeOperator {
                 OperatorOutcome(false, "The phone task ended, but its result couldn't be saved: ${e.message}", "journal_failed")
             }
             Log.i(TAG, "task $taskId finished ok=${final.ok} error=${final.error}: ${final.summary}")
+            // final.ok means the checker's receipt was well-formed AND the journal committed it.
+            if (final.ok && trace != null) {
+                try {
+                    OperatorTraceStore.save(app, trace, goal)
+                } catch (e: Exception) {
+                    Log.w(TAG, "the task's trace couldn't be kept: ${e.message}")
+                }
+            }
             // The WebView that would normally hide the STOP overlay may be paused
             // right now; don't leave it floating over the app the task just drove.
             withContext(Dispatchers.Main) {

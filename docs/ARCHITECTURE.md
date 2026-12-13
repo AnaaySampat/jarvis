@@ -1026,6 +1026,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
 | `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
+| `OperatorTrace.kt` / `OperatorTraceStore.kt` | The forward operator trace (MASTERPLAN F6). With Memory ▸ Playbooks ▸ Learn from my phone tasks on (off by default), `NativeOperator` wraps its device in `TracingDevice`, which notes each action that worked the way `DemoRecorder` does (resource id and vetted description of the control, the anchors on screen, the policy's risk for the step via `OperatorOptions.onPolicy`). When the checker passes the task, `OperatorTraceStore` keeps the trace on the phone (`noBackupFilesDir`, newest 20, 14 days; turning the switch off deletes them all). `demonstration trace_*` lists and deletes them. Where a tapped row's words equal a value the task typed or a phrase of its goal, the trace keeps only that fact (`textRef`), which compiles to a text-row selector. Pure parts JVM-tested (`OperatorTraceTest`) |
 | `CompanionMood.kt` / `CompanionOverlay.kt` | Blip beside the STOP during a phone task (§8 Startup screen and Blip): its own not-touchable overlay window whose face follows the steps the loop reports (`onStep`, `onWait`) and whether the last observation held a password field. `companion_config` stores its on/off switch and look in SharedPreferences, since the WebView is paused by then. The face table is plain Kotlin, tested on a JVM |
 | `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
@@ -1265,6 +1266,26 @@ Check which one a feature reads.
    prompt's PLAYBOOKS section lists promoted ones by id and recorded-but-unverified or
    disabled ones by name and reason only (no id, no steps), so "run my X playbook" either
    runs or says why it can't; prose drafts never enter the prompt.
+   A second producer (MASTERPLAN F6, 2026-12-13) is **learning from phone tasks**
+   (`memory/operatorTraces.ts`, `hud/LearnFromTasks.jsx`): with its switch on, each phone
+   task the checker passes leaves a forward trace (`OperatorTrace.kt`) in the shape of a
+   recording (`source: "trace"`), and the same `memory.compile_demonstration` compiles it,
+   so the switch can say how many recent tasks could become playbooks and offer "Make
+   playbook" on each. A trace adds three things a demonstration doesn't need: each step's
+   risk (a step that needed the user's OK, or one with no risk recorded, is refused), the
+   leading launch (dropped: the run's precondition is the app), and **text rows**. A
+   tapped row with no unique anchor whose words equalled a value the task typed (or a
+   phrase of its goal) compiles to `{resourceId, textEquals: {parameter}}`: "the row with
+   this id whose words equal the parameter", the typed value's parameter or a new one.
+   `WorkflowCore.kt` matches it by `wordsKey` (case, punctuation and spacing ignored, any
+   script), requires exactly one such row like any selector, allows it only on tap, long
+   press and wait_for and never in a condition, and runs the operator's own
+   `classifyAction` on the row before touching it, since the run supplies the words.
+   `press_enter` is learnable only in a field whose id or description says search, query,
+   find, url or omnibox (procedural.rs and WorkflowCore agree), and `back` compiles; a
+   launch partway, Home, coordinate taps, drags and adding to a field's existing text are
+   refused with the reason. A made playbook starts as a candidate and needs three verified
+   test runs like a recorded one; the trace is deleted once it's saved.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
