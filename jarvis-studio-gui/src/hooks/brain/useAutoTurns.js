@@ -9,6 +9,7 @@ import {
   dueRoutines,
   markRoutineRan,
   routineTurn,
+  syncPlanRuns,
   syncRoutineAlarms,
   tappedRoutine,
 } from "../../brain/schedule/routines";
@@ -37,8 +38,11 @@ export function useAutoTurns({
   // count against their intents when it comes back; the native list is refreshed once.
   useEffect(() => {
     syncStandingIntents();
+    // Routines the phone ran by itself (PlanRunner.kt, F2) count as that day's run too.
     const count = () => {
-      if (document.visibilityState === "visible") void syncIntentFires();
+      if (document.visibilityState !== "visible") return;
+      void syncIntentFires();
+      void syncPlanRuns();
     };
     count();
     document.addEventListener("visibilitychange", count);

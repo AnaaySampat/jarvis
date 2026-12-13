@@ -39,6 +39,13 @@ tauri-plugin-global-shortcut = "2"
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-biometric = "2"
 
+# Android-only: the Rust core (../core) linked into the app's own library, so native
+# code can call it over JNI while the WebView sleeps (src/core_jni.rs, MASTERPLAN F2's
+# JNI spike). `jni` is already in the tree through tao/wry.
+[target.'cfg(target_os = "android")'.dependencies]
+jarvis-core = { path = "../core" }
+jni = "0.21"
+
 # Windows Job Object APIs — used to tie the spawned Python backend's lifetime to
 # this GUI process so it can't orphan (and lock the installer) on a crash/kill.
 # 0.59 is already in the tree via Tauri, so this adds no extra build.

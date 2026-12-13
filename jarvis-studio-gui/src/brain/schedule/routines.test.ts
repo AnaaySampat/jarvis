@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // The native scheduler (RoutineAlarms.kt): null = off-device, as in the browser.
 const schedule = vi.hoisted(() => vi.fn(async (_list: unknown[]): Promise<unknown> => null));
 const arrivals = vi.hoisted(() => vi.fn(async (_names: string[]): Promise<unknown> => null));
-vi.mock("../platform", () => ({ scheduleRoutineAlarms: schedule, syncArrivals: arrivals }));
+const planRuns = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
+vi.mock("../platform", () => ({
+  scheduleRoutineAlarms: schedule,
+  syncArrivals: arrivals,
+  takePlanRuns: planRuns,
+}));
 
 import {
   addRoutine,
@@ -16,8 +21,10 @@ import {
   homeRoutines,
   routineAlarms,
   routineWhen,
+  routinePlan,
   routinesPromptHint,
   saveRoutine,
+  syncPlanRuns,
   tappedRoutine,
   timedRoutineNote,
   wantsBriefing,
@@ -95,6 +102,41 @@ describe("native routine alarms", () => {
     expect(listRoutines().find((r) => r.name === "morning")?.brief).toBe(true);
     addRoutine({ name: "morning", prompt: "z", time: "07:45", brief: false });
     expect(wantsBriefing()).toBe(false);
+  });
+  it("hands the phone a plan only for a timed routine switched to run by itself whose words all compile", () => {
+    addRoutine({
+      name: "quiet",
+      prompt: "turn on do not disturb and set volume to 20",
+      time: "22:00",
+    });
+    expect(schedule.mock.lastCall?.[0]).toEqual([
+      expect.not.objectContaining({ plan: expect.anything() }),
+    ]);
+    addRoutine({
+      name: "quiet",
+      prompt: "turn on do not disturb and set volume to 20",
+      time: "22:00",
+      background: true,
+    });
+    const alarm = (schedule.mock.lastCall?.[0] as { plan?: { steps: { kind: string }[] } }[])[0]!;
+    expect(alarm.plan?.steps.map((s) => s.kind)).toEqual(["device", "volume"]);
+    // A spoken edit keeps the switch; words that need the model leave it to a tap.
+    addRoutine({ name: "quiet", prompt: "read me the news", time: "22:00" });
+    expect(listRoutines()[0]?.background).toBe(true);
+    expect(schedule.mock.lastCall?.[0]).toEqual([
+      expect.not.objectContaining({ plan: expect.anything() }),
+    ]);
+    // While the phone runs it, the WebView never runs it again.
+    addRoutine({
+      name: "quiet",
+      prompt: "turn on do not disturb",
+      time: "08:00",
+      background: true,
+    });
+    expect(dueRoutines(at(8, 5))).toEqual([]);
+    // A routine that runs on asking (no time) never gets one.
+    addRoutine({ name: "asked", prompt: "turn on do not disturb", background: true });
+    expect(listRoutines().find((r) => r.name === "asked")?.background).toBeUndefined();
   });
   it("only promises a notification the phone said it can post", async () => {
     const r = addRoutine({ name: "check", prompt: "say the time", time: "19:21" }).routine!;
@@ -288,5 +330,33 @@ describe("when I get home", () => {
         { name: "c", prompt: "x", days: "daily", time: "08:00" },
       ]),
     ).toEqual([{ name: "a", lastRun: "" }]);
+  });
+});
+
+describe("routines the phone runs by itself", () => {
+  it("previews the same plan the alarm gets, and none when a step needs JARVIS", () => {
+    expect(routinePlan("turn on the flashlight and call Mom")?.steps).toEqual([
+      expect.objectContaining({ kind: "device", says: "turn the flashlight on" }),
+      expect.objectContaining({ kind: "call", to: "Mom" }),
+    ]);
+    expect(routinePlan("turn on do not disturb and tell me the weather")).toBeNull();
+    expect(routinePlan("set a timer for 5 minutes")).toBeNull();
+  });
+  it("counts a native run as that day's run, once, and ignores unknown names and bad dates", async () => {
+    addRoutine({ name: "quiet", prompt: "turn on do not disturb", time: "08:00" });
+    planRuns.mockResolvedValueOnce([
+      { name: "quiet", date: "2026-09-30", ok: true, summary: "", at: 0 },
+      { name: "gone", date: "2026-09-30", ok: true, summary: "", at: 0 },
+      { name: "quiet", date: "yesterday", ok: true, summary: "", at: 0 },
+    ]);
+    expect(await syncPlanRuns()).toBe(1);
+    expect(listRoutines()[0]?.lastRun).toBe("2026-09-30");
+    expect(dueRoutines(at(8, 5))).toEqual([]);
+    // An older run never moves lastRun back.
+    planRuns.mockResolvedValueOnce([
+      { name: "quiet", date: "2026-09-29", ok: true, summary: "", at: 0 },
+    ]);
+    expect(await syncPlanRuns()).toBe(0);
+    expect(listRoutines()[0]?.lastRun).toBe("2026-09-30");
   });
 });

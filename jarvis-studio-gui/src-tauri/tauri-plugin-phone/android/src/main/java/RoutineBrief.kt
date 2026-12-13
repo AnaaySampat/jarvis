@@ -306,26 +306,33 @@ object RoutineBrief {
     }
 
     internal suspend fun run(ctx: Context, name: String, date: String, at: Long) {
-        val now = System.currentTimeMillis()
-        if (now - at > STALE_MS) return
+        if (System.currentTimeMillis() - at > STALE_MS) return
         // Tapped (the routine is running in JARVIS now) or swiped away: nothing to fill in.
         if (!RoutineAlarms.showing(ctx, name)) return
+        val text = compose(ctx) ?: return
+        if (!RoutineAlarms.showing(ctx, name)) return
+        RoutineAlarms.post(ctx, name, date, "Time for $name", text)
+        Log.i(TAG, "briefing posted for $name")
+    }
+
+    /** The briefing text as of now: one model call over the weather and the rest of
+     *  today's calendar, or the plain facts without a model. Null when there are no facts
+     *  at all. Also used by PlanRunner for a routine that runs by itself (F2). */
+    internal suspend fun compose(ctx: Context): String? {
+        val now = System.currentTimeMillis()
         val tz = TimeZone.getDefault()
         val h24 = DateFormat.is24HourFormat(ctx)
         val p = place(ctx)
         val (w, events) = withContext(Dispatchers.IO) { (p?.let { weather(it) }) to agenda(ctx, now, tz) }
-        if (w == null && events == null) return
-        val text = try {
+        if (w == null && events == null) return null
+        return try {
             cleanReply(ModelPlan.complete(ctx, SYSTEM, facts(w, p, events, tz, h24)))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "briefing call failed, plain facts instead: ${e.message}")
             null
-        } ?: fallback(w, p, events, tz, h24) ?: return
-        if (!RoutineAlarms.showing(ctx, name)) return
-        RoutineAlarms.post(ctx, name, date, "Time for $name", text)
-        Log.i(TAG, "briefing posted for $name")
+        } ?: fallback(w, p, events, tz, h24)
     }
 }
 

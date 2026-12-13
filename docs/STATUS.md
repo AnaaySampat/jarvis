@@ -20,6 +20,26 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
+F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
+"Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
+itself (Do Not Disturb, the flashlight, the ringer, auto-rotate, volume, and at most one call, last), the core compiles
+the words into a typed plan (`schedule/plan.rs`, the same parser as direct commands) and the form shows what will run.
+At the time, the alarm hands the plan to `PlanRunner.kt` instead of posting "tap to run": it checks the plan twice (a
+Kotlin reader, and the Rust core's own reader called over JNI, which must agree), records it as a task in the existing
+task store with its plan in the unused plan field, runs each step with the same Android calls a direct command uses,
+journals each step, and posts what it did ("Do Not Disturb is on. Volume set to 20%."). A call is never placed by
+itself: it becomes the F4 Send / Cancel notification, and the plan waits until it's answered or expires after two hours.
+A routine runs at most once a day, stops at the first step that fails, never resumes after being interrupted, and falls
+back to the usual tap-to-run notice when it's more than 30 minutes late or a reader refuses the plan. Words that need
+the model, a timer, an alarm or an app still need a tap. JNI spike: the core links into the app's native library on
+Android (`src-tauri/src/core_jni.rs`, `RustCore.kt`), and a host build answered `check_plan` in 8 µs warm through the
+same JNI entry point. The Build APK workflow's debug arm64 APK artifact grew from 76.7 MB (F1) to 83.8 MB, about 7 MB
+for the core linked natively (unstripped debug; the release growth and the call on a phone are not measured yet). Open: learned phrasings aren't
+used in plans; a plan can't run a model turn or open an app; nothing yet uses the runner except routines. Checks: JS
+and Rust tests; Kotlin compiled in the Build APK workflow; `PlanCoreTest`, `RustCoreTest` (against a host build of the
+JNI library) and the new `RoutineAlarmsTest` case passed in a standalone JVM harness, not in Gradle.
+
 **Built 2026-12-13, never run on a device: learning playbooks from phone tasks.** (MASTERPLAN F6 and the App
 Atlas's first step.) Memory ▸ Playbooks ▸ Learn from my phone tasks (off by default) keeps the steps of each phone task
 the checker passes as a forward trace (`OperatorTrace.kt`, `OperatorTraceStore.kt`): which controls it used, by resource

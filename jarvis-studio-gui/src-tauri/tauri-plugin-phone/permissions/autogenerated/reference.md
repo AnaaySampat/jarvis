@@ -97,6 +97,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-decision-answer`
 - `allow-decision-status`
 - `allow-decision-take`
+- `allow-plan-take`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -1513,6 +1514,32 @@ Enables the pick_folder command without any pre-configured scope.
 <td>
 
 Denies the pick_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-plan-take`
+
+</td>
+<td>
+
+Enables the plan_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-plan-take`
+
+</td>
+<td>
+
+Denies the plan_take command without any pre-configured scope.
 
 </td>
 </tr>

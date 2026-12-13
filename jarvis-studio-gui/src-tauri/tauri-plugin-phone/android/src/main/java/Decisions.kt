@@ -244,6 +244,7 @@ object Decisions {
         val row = dao.get(id) ?: return JSONObject().put("ok", false).put("summary", "The decision vanished.")
         if (next == "declined") {
             Log.i(TAG, "decision $id declined by $by")
+            planAnswered(ctx, id, "declined", false, "")
             return JSONObject().put("ok", true).put("summary", "Cancelled.").put("decision", DecisionCore.toJson(row, now))
         }
         val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
@@ -256,6 +257,7 @@ object Decisions {
         val summary = result.optString("summary")
         dao.finish(id, if (ok) "done" else "failed", ok, summary)
         Log.i(TAG, "decision $id approved by $by: ok=$ok")
+        planAnswered(ctx, id, if (ok) "done" else "failed", ok, summary)
         // F3's log: JARVIS's own effect, verified only on the action's own word.
         EventLog.receipt(
             ctx,
@@ -271,13 +273,27 @@ object Decisions {
         return JSONObject(result.toString()).put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
     }
 
+    /** A routine's plan waiting on this decision (PlanRunner, F2) is told how it ended.
+     *  Never lets the plan's bookkeeping change the decision's own answer. */
+    private suspend fun planAnswered(ctx: Context, id: String, state: String, ok: Boolean, summary: String) {
+        try {
+            PlanRunner.onDecision(ctx, id, state, ok, summary)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "plan update for $id failed: ${e.message}")
+        }
+    }
+
     private fun failure(summary: String) = JSONObject().put("ok", false).put("summary", summary)
 
     /** Expire what's past its time and take its notification down. */
     private suspend fun sweep(ctx: Context, now: Long) {
         val dao = dao(ctx)
-        dao.expiring(now).forEach { cancelNotification(ctx, it.id) }
+        val expiring = dao.expiring(now)
+        expiring.forEach { cancelNotification(ctx, it.id) }
         dao.expire(now)
+        // Only the ones this sweep really expired: an answer may have landed in between.
+        expiring.filter { dao.get(it.id)?.state == "expired" }.forEach { planAnswered(ctx, it.id, "expired", false, "") }
     }
 
     fun ensureChannel(ctx: Context) {

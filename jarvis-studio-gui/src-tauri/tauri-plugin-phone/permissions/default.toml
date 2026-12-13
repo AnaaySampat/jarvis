@@ -96,6 +96,7 @@ permissions = [
     "allow-decision-answer",
     "allow-decision-status",
     "allow-decision-take",
+    "allow-plan-take",
     "allow-device-action",
     "allow-comm-action",
     "allow-notification-action",

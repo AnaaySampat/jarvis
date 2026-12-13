@@ -133,6 +133,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(decision_answer(payload: DecisionAnswerRequest) -> serde_json::Value, "decisionAnswer");
     mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
     mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
+    mobile_command!(plan_take() -> serde_json::Value, "planTake");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

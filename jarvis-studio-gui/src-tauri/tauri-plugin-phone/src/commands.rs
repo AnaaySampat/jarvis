@@ -189,6 +189,8 @@ phone_command!(decision_open(kind: String, title: String, body: String, payload_
 phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value, DecisionAnswerRequest);
 phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
 phone_command!(decision_take() -> serde_json::Value);
+// The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.
+phone_command!(plan_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

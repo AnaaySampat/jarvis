@@ -2840,6 +2840,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Routines PlanRunner ran with JARVIS closed (MASTERPLAN F2), handed over once, so
+     *  JS counts each as that day's run and never runs it a second time. */
+    @Command
+    fun planTake(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "taken").apply { put("runs", PlanRunner.take(activity)) })
+        }
+    }
+
     /** The event log's notification switch (EventLog.kt, MASTERPLAN F3). */
     @Command
     fun eventLogConfig(invoke: Invoke) {
