@@ -11,6 +11,10 @@
 //   the same way — `#[cfg(desktop)]`, not a runtime platform check. See
 //   ../../../docs/ARCHITECTURE.md §8.
 
+// The Rust core over JNI for native code that runs with the WebView asleep (F2's spike).
+#[cfg(target_os = "android")]
+mod core_jni;
+
 use std::process::Child;
 use std::sync::Mutex;
 

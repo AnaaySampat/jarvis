@@ -374,6 +374,9 @@ export interface RoutineAlarm {
   lastRun: string;
   /** Fill the notification in with a read-only briefing (RoutineBrief.kt). */
   brief: boolean;
+  /** The typed plan the phone runs by itself at the time (PlanRunner.kt, MASTERPLAN
+   *  F2); absent for a routine that waits for a tap. */
+  plan?: unknown;
 }
 
 /** The native scheduler's reply. `exact` false = Android may hold the alarm a few
@@ -976,6 +979,23 @@ const decisionRouter: DecisionRouter = {
     return res?.decision ?? null;
   },
 };
+
+/** A routine the phone ran by itself while JARVIS was closed (PlanRunner.kt). `ok`
+ *  false: it stopped partway, and `summary` says how far it got. */
+export interface PlanRun {
+  name: string;
+  date: string;
+  ok: boolean;
+  summary: string;
+  at: number;
+}
+
+/** Routines the phone ran by itself since the last look, handed over once (polled, §5).
+ *  Empty off-device. */
+export async function takePlanRuns(): Promise<PlanRun[]> {
+  const res = await phoneJson<{ runs?: PlanRun[] }>("plan_take", {});
+  return res?.runs ?? [];
+}
 
 /** Decisions answered away from the app (a late Send on the notification) or expired,
  *  handed over once (polled, §5). Empty off-device. */

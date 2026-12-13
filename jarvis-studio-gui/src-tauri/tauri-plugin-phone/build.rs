@@ -97,6 +97,7 @@ const COMMANDS: &[&str] = &[
     "decision_answer",
     "decision_status",
     "decision_take",
+    "plan_take",
     "device_action",
     "comm_action",
     "notification_action",

@@ -21,7 +21,8 @@ import java.util.TimeZone
  * its timed routines here on every change (scheduleRoutines), this keeps ONE exact alarm
  * for the earliest, and when it fires posts "Time for <name>".
  *
- * Nothing runs here. Tapping the notification opens JARVIS, the WebView reads the tap
+ * Nothing runs here, except a routine the user switched to run with JARVIS closed whose
+ * words compiled to a typed plan: that one goes to PlanRunner (MASTERPLAN F2). Tapping the notification opens JARVIS, the WebView reads the tap
  * (pollRoutineTap) and runs the routine as an ordinary brain turn, so every step still
  * goes through dispatch. An untapped notification never counts as a run.
  *
@@ -44,7 +45,9 @@ object RoutineAlarms {
     /** One timed routine. [days] are JS getDay() numbers (0 = Sunday); [lastRun] is the
      *  local date it last ran, and that day is skipped, as in dueRoutines; [at] is the
      *  next fire time in epoch ms, -1 when there is none. [brief]: the user asked for a
-     *  read-only briefing in its notification (RoutineBrief.kt, MASTERPLAN F1). */
+     *  read-only briefing in its notification (RoutineBrief.kt, MASTERPLAN F1). [plan]:
+     *  the typed plan the core compiled for a routine the user lets run with JARVIS
+     *  closed (schedule/plan.rs, MASTERPLAN F2), as JSON; empty for a tap-to-run one. */
     data class Entry(
         val name: String,
         val hour: Int,
@@ -53,6 +56,7 @@ object RoutineAlarms {
         val lastRun: String,
         val at: Long = -1,
         val brief: Boolean = false,
+        val plan: String = "",
     )
 
     data class Tap(val seq: Int, val name: String, val date: String)
@@ -108,6 +112,7 @@ object RoutineAlarms {
             else Entry(
                 name, o.optInt("hour", -1), o.optInt("minute", -1), days, o.optString("lastRun"),
                 o.optLong("at", -1), o.optBoolean("brief", false),
+                o.optJSONObject("plan")?.toString() ?: "",
             )
         }
     }
@@ -117,6 +122,7 @@ object RoutineAlarms {
             .put("name", e.name).put("hour", e.hour).put("minute", e.minute)
             .put("days", JSONArray(e.days.sorted())).put("lastRun", e.lastRun).put("at", e.at)
             .put("brief", e.brief)
+            .apply { runCatching { JSONObject(e.plan) }.getOrNull()?.let { put("plan", it) } }
     }).toString()
 
     /** Every routine's next fire time from [now]; ones that never fire are dropped. */
@@ -168,6 +174,12 @@ object RoutineAlarms {
         val (due, rolled) = fire(load(context), System.currentTimeMillis(), tz)
         due.forEach {
             val date = isoDate(it.at, tz)
+            if (it.plan.isNotEmpty()) {
+                // Runs by itself (PlanRunner, F2); it falls back to the notice below when
+                // it's late or the plan isn't one both readers accept.
+                PlanRunner.enqueue(context, it.name, date, it.at, it.plan, it.brief)
+                return@forEach
+            }
             // The notice rings on time either way; a briefing only fills it in after.
             notice(context, it, date)
             if (it.brief) RoutineBrief.enqueue(context, it.name, date, it.at)

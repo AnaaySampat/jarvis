@@ -55,6 +55,23 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   the weather to the chat model, and the place, rounded to about 1 km, to Open-Meteo; the
   place is kept only while a routine asks for a briefing, and the briefing is hidden on a
   locked screen. It only reads: no tool runs from it.
+- Routines that run with JARVIS closed (F2, 2026-12-13, not yet run on a phone) are off
+  until the routine's form turns them on, and run only a closed list of steps: Do Not
+  Disturb, flashlight, ringer, auto-rotate, volume, and at most one call, last. Anything
+  else in the words (the model, a message, an app, a timer) leaves the routine to a tap.
+  The plan is built by the Rust core from the user's own routine text and read again by
+  two strict readers (Kotlin, and the Rust core over JNI) that must agree; unknown keys,
+  kinds, actions or a call before the end refuse the whole plan. Steps use the same
+  Android calls a direct command does, but never open a settings screen: a missing grant
+  stops the plan and says which. A call is never placed by the runner: it opens an F4
+  decision (Send / Cancel, unlock first, two hours), and an emergency number is refused
+  outright. Each run is one task in the task store, keyed by routine and day, so a second
+  alarm, a reboot or a clock change can't run it twice; an interrupted run is never
+  resumed. The journal keeps typed codes only (`plan.check`, `plan.step`, `plan.wait`),
+  never words. The result notification is hidden on the lock screen. The JNI entry point
+  (`core_jni.rs`) passes one JSON string each way into the same pure core the WebView uses;
+  the core denies `unwrap`/`panic!`, and a panic would end the process (release builds
+  abort) rather than reach Kotlin.
 - "This" (2026-12-13, not yet run on a phone): opening the assistant sheet over an app reads
   that app's words (password fields skipped) and, while the sheet's "Reading: <app>" chip is
   on, sends them to the chat model with each request from the sheet, as a labelled untrusted

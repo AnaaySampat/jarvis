@@ -135,6 +135,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::decision_answer,
             commands::decision_status,
             commands::decision_take,
+            commands::plan_take,
             commands::device_action,
             commands::comm_action,
             commands::notification_action,
