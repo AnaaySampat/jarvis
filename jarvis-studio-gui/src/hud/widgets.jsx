@@ -872,6 +872,8 @@ function RoutineForm({ routine, onSaved, onCancel }) {
   const [steps, setSteps] = useState(routine?.prompt || "");
   const [time, setTime] = useState(routine?.time || "");
   const [home, setHome] = useState(routine?.trigger === "home");
+  // Its notification filled in with a read-only briefing (RoutineBrief.kt, MASTERPLAN F1).
+  const [brief, setBrief] = useState(routine?.brief === true);
   const [mode, setMode] = useState(savedMode);
   const [picked, setPicked] = useState(savedMode === "custom" ? savedSet : new Set());
   const [error, setError] = useState("");
@@ -897,7 +899,14 @@ function RoutineForm({ routine, onSaved, onCancel }) {
   const submit = (e) => {
     e.preventDefault();
     const res = saveRoutine(
-      { name, prompt: steps, time: home ? "" : time, days, at_home: home },
+      {
+        name,
+        prompt: steps,
+        time: home ? "" : time,
+        days,
+        at_home: home,
+        brief: !home && !!time && brief,
+      },
       routine?.name,
     );
     if (res.ok) onSaved(res.routine);
@@ -966,6 +975,22 @@ function RoutineForm({ routine, onSaved, onCancel }) {
                   options={WEEK.map((i) => [i, dayLabel(i).slice(0, 2), dayLabel(i)])}
                   onPick={toggleDay}
                 />
+              )}
+              <Seg
+                label="Notification"
+                value={brief ? "brief" : "plain"}
+                options={[
+                  ["plain", "Just remind me"],
+                  ["brief", "Brief me"],
+                ]}
+                onPick={(v) => edit(setBrief)(v === "brief")}
+              />
+              {brief && (
+                <p className="rt-note">
+                  At the time, the notification also shows the weather and today&apos;s calendar,
+                  written by your model even with JARVIS closed. It only reads; the steps still run
+                  when you tap it. Hidden on the lock screen.
+                </p>
               )}
             </>
           )}

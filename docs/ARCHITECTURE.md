@@ -1015,7 +1015,9 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query`; `event_log_config` is the switch |
 | `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
-| `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared on the native model ladder (`NativeOperator.complete`) and keeps the reply for `digest_take`. Prompt and routes are memory-only (§7) |
+| `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
+| `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
+| `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
@@ -1285,13 +1287,15 @@ requests, so nothing JARVIS read or was sent can plant a fact; it adds, never de
 remembered and forgotten at that moment), so the call can happen elsewhere:
 
 - **Overnight, while charging** (`memory/overnight.ts`, phone). Each time JARVIS steps back
-  (the WebView has about a minute left), the prepared call, the night's window and the model
-  routes go to `OvernightDigest.kt` (`digest_arm`; the core's `memory.overnight_plan` picks
-  tonight's 02:00–06:00 window or tomorrow's). Re-arming is skipped while native still holds
-  the same messages. One WorkManager job, charging and online, makes the call; the next
-  open takes the reply (`digest_take`), applies it and feeds any benched route to the quota
-  table. Keys and the prompt stay in native memory, so an app restart loses the night
-  ("lost"), as does a night that never charged ("missed").
+  (the WebView has about a minute left), the app first syncs the keyless model plan
+  (`model_plan_sync`, MASTERPLAN F1), then the prepared call and the night's window go to
+  `OvernightDigest.kt` (`digest_arm`; the core's `memory.overnight_plan` picks tonight's
+  02:00–06:00 window or tomorrow's). With no route the phone can call, nothing is armed.
+  Re-arming is skipped while native still holds the same messages. One WorkManager job,
+  charging and online, makes the call with keys from the Keystore; the next open takes the
+  reply (`digest_take`), applies it and feeds any benched route to the quota table. The job
+  is kept encrypted on the phone, so it survives an app restart; a night that never charged
+  is "missed", and the in-app digest does it.
 - **In the app**, otherwise: the first idle moment after 03:00 with JARVIS open, on the
   active model. `memory.digest_due` leaves the night to an armed overnight job until 06:00.
 

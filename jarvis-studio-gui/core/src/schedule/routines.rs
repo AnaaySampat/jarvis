@@ -142,6 +142,9 @@ pub struct Routine {
     pub extra: Map<String, Value>,
 }
 
+/// The extra field a routine keeps its briefing switch in.
+const BRIEF: &str = "brief";
+
 impl Routine {
     fn is_pc(&self) -> bool {
         self.origin.as_deref() == Some("pc")
@@ -149,6 +152,14 @@ impl Routine {
     /// The time, when there is one (an empty string counts as none).
     fn timed(&self) -> Option<&str> {
         self.time.as_deref().filter(|t| !t.is_empty())
+    }
+    /// The user asked for a read-only briefing in its notification. Kept in the routine's
+    /// extra fields (a `brief: true`), so a store or PC that doesn't know it passes it on.
+    fn brief(&self) -> bool {
+        self.extra
+            .get(BRIEF)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
     }
 }
 
@@ -194,6 +205,8 @@ pub struct Alarm {
     pub minute: f64,
     pub days: Vec<u8>,
     pub last_run: String,
+    /// A read-only briefing in its notification (`RoutineBrief.kt`, MASTERPLAN F1).
+    pub brief: bool,
 }
 
 /// The timed routines for the native alarm scheduler. The PC's are left out: its clock
@@ -210,6 +223,7 @@ pub fn routine_alarms(list: &[Routine]) -> Vec<Alarm> {
                 minute: js_number(&js::utf16_slice(time, 3, usize::MAX)),
                 days,
                 last_run: r.last_run.clone().unwrap_or_default(),
+                brief: r.brief(),
             })
         })
         .collect()
@@ -358,6 +372,10 @@ pub struct AddInput {
     /// Run it on getting home instead of at a time.
     #[serde(default)]
     pub at_home: bool,
+    /// Fill its notification in with a read-only briefing (the routine form's switch).
+    /// Absent: an edit keeps what the routine had (a spoken edit doesn't know it).
+    #[serde(default)]
+    pub brief: Option<bool>,
 }
 
 /// A `days` list as the tools declare it (weekday codes, [`WEEKDAYS`]) → the stored
@@ -431,6 +449,11 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         .iter()
         .position(|r| r.name.to_lowercase() == key)
         .map(|i| list.remove(i));
+    // Only a timed routine has a notice of its own to fill in at its time.
+    let brief = time.is_some()
+        && input
+            .brief
+            .unwrap_or_else(|| prev.as_ref().is_some_and(Routine::brief));
     let origin = if home {
         "phone".to_owned()
     } else {
@@ -438,6 +461,10 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         prev.and_then(|p| p.origin)
             .unwrap_or_else(|| "phone".to_owned())
     };
+    let mut extra = Map::new();
+    if brief {
+        extra.insert(BRIEF.to_owned(), Value::Bool(true));
+    }
     let routine = Routine {
         name: name.clone(),
         prompt,
@@ -447,7 +474,7 @@ pub fn add_routine(before: Vec<Routine>, input: &AddInput, now_ms: f64) -> Added
         trigger: home.then(|| "home".to_owned()),
         updated_at: Some(now_ms),
         origin: Some(origin),
-        extra: Map::new(),
+        extra,
     };
     list.push(routine.clone());
     let summary = if home {
@@ -905,6 +932,7 @@ mod tests {
             time: None,
             days: Vec::new(),
             at_home: false,
+            brief: None,
         })
     }
 
@@ -949,8 +977,38 @@ mod tests {
         assert_eq!(alarms.len(), 1);
         assert_eq!(
             serde_json::to_value(&alarms).ok(),
-            Some(json!([{"name":"a","hour":18.0,"minute":5.0,"days":[0,6],"lastRun":""}]))
+            Some(
+                json!([{"name":"a","hour":18.0,"minute":5.0,"days":[0,6],"lastRun":"","brief":false}])
+            )
         );
+    }
+
+    #[test]
+    fn briefing_switch_rides_in_extra_and_reaches_the_alarm() {
+        let base = json!({"name": "Morning", "prompt": "weather and agenda", "time": "07:30"});
+        let mut on = base.clone();
+        on["brief"] = json!(true);
+        let saved = add_routine(Vec::new(), &input(on), 1.0);
+        let list = saved.list.unwrap_or_default();
+        assert_eq!(list[0].extra.get("brief"), Some(&json!(true)));
+        assert!(routine_alarms(&list)[0].brief);
+        // A spoken edit doesn't know the switch: it keeps it.
+        let kept = add_routine(list.clone(), &input(base.clone()), 2.0)
+            .list
+            .unwrap_or_default();
+        assert!(routine_alarms(&kept)[0].brief);
+        // The form turning it off clears it.
+        let mut off = base;
+        off["brief"] = json!(false);
+        let cleared = add_routine(kept, &input(off), 3.0).list.unwrap_or_default();
+        assert!(cleared[0].extra.get("brief").is_none());
+        assert!(!routine_alarms(&cleared)[0].brief);
+        // An untimed or at-home routine has no notice of its own to brief in.
+        let home = json!({"name": "Home", "prompt": "lights", "time": "07:30", "at_home": true, "brief": true});
+        let saved = add_routine(Vec::new(), &input(home), 4.0);
+        assert!(saved
+            .routine
+            .is_some_and(|r| r.extra.get("brief").is_none()));
     }
 
     #[test]

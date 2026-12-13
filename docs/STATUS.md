@@ -32,6 +32,20 @@ labelled as other people's words. It includes notifications already cleared, whi
 other sources yet (calls, arrivals, calendar, "this"), no views beyond the one tool, no tombstones. Checks: JS and Rust
 tests; the Kotlin compiled in the Build APK workflow; `EventLogPolicyTest` not run here.
 
+**Built 2026-12-13, never run on a device: native model calls, and a routine that briefs you.** (MASTERPLAN F1 and its
+first win.) Native code now makes model calls on its own with JARVIS closed. Each time JARVIS steps back, it hands the
+phone a keyless plan (`operator/modelPlan.ts` → `model_plan_sync` → `ModelPlan.kt`): the routes in the usual order,
+each with its URL and headers and `{key}` where the key goes, the Keystore secret that holds it and a fingerprint of
+which key. At call time the phone reads the key from the Keystore and puts it into that one header for that one
+request. A native quota ledger keeps benches across calls and restarts, and hands them back to the app's quota table
+at the next sync. The overnight digest now uses this plan, and its job is kept encrypted on the phone, so an app
+restart no longer loses the night. First win: a timed routine set to "Brief me" in its form (off by default) still rings
+on time, then its notification is filled in with today's weather and what's left on the calendar, written by one model
+call (plain facts if no model answers). It only reads; the routine still runs only when tapped, and the briefing is
+hidden on the lock screen. Open: Vertex with a service account isn't in the plan (its token is minted in the app); the
+phone operator still takes keyed routes from the app while open; a plan made before a key change waits for the next
+step-back. Checks: JS and Rust tests; Kotlin compiled in the Build APK workflow; the new Kotlin unit tests not run here.
+
 **Built 2026-12-13, never run on a device: a native decision object, with Send / Cancel on a notification.** (MASTERPLAN
 F4 and idea 6's first step.) A message or call approval is now a row in native storage (`Decisions.kt`, table
 `decisions`), opened with exactly the person, number and words on the card. Native posts a heads-up notification "Send

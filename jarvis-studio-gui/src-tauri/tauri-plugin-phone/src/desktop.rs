@@ -260,6 +260,9 @@ impl<R: Runtime> Phone<R> {
     pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "armed": "", "outcome": null }))
     }
+    pub fn model_plan_sync(&self, _p: ModelPlanSyncRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Background model calls only run on Android.", "routes": 0, "usable": 0, "benches": [] }))
+    }
     pub fn event_log_query(&self, _p: EventLogQueryRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "items": [] }))
     }

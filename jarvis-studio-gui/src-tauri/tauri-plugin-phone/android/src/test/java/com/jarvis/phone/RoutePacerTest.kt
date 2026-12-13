@@ -77,4 +77,23 @@ class RoutePacerTest {
         assertEquals(60.0, RoutePacer.durationSeconds("60")!!, 1e-9)
         assertNull(RoutePacer.durationSeconds(""))
     }
+
+    @Test fun benchLengthsAreOneTableForTasksAndBackgroundCalls() {
+        assertEquals(RoutePacer.GONE, RoutePacer.benchMs(401, "", null))
+        assertEquals(RoutePacer.GONE, RoutePacer.benchMs(429, "requests per day (RPD)", null))
+        assertEquals(6_300L, RoutePacer.benchMs(429, groqTpm, 6_300))
+        assertEquals(20_000L, RoutePacer.benchMs(500, "", null))
+    }
+
+    @Test fun aHoldKeepsARouteOutUntilItRunsOut() {
+        val p = pacer()
+        p.hold(1, 5_000)
+        assertEquals(5_000L, p.readyIn(1, 1))
+        p.hold(1, 1_000) // a shorter hold never shortens one already there
+        assertEquals(5_000L, p.readyIn(1, 1))
+        p.hold(7, 5_000) // out of range: ignored
+        clock += 5_000
+        assertEquals(0L, p.readyIn(1, 1))
+        assertEquals(0L, p.readyIn(0, 1))
+    }
 }

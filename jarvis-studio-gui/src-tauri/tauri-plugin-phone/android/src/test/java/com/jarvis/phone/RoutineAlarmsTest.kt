@@ -98,4 +98,13 @@ class RoutineAlarmsTest {
         assertEquals(scheduled, RoutineAlarms.fromJson(RoutineAlarms.toJson(scheduled)))
         assertEquals(emptyList<RoutineAlarms.Entry>(), RoutineAlarms.fromJson("not json"))
     }
+
+    @Test fun theBriefingSwitchRoundTrips() {
+        val list = RoutineAlarms.fromJson(
+            """[{"name":"morning","hour":7,"minute":30,"days":[1],"lastRun":"","brief":true},
+               {"name":"bedtime","hour":22,"minute":0,"days":[1],"lastRun":""}]""",
+        )
+        assertEquals(listOf(true, false), list.map { it.brief })
+        assertEquals(list, RoutineAlarms.fromJson(RoutineAlarms.toJson(list)))
+    }
 }

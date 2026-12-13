@@ -90,6 +90,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
 - `allow-digest-take`
+- `allow-model-plan-sync`
 - `allow-event-log-query`
 - `allow-event-log-config`
 - `allow-decision-open`
@@ -1252,6 +1253,32 @@ Enables the media_now command without any pre-configured scope.
 <td>
 
 Denies the media_now command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-model-plan-sync`
+
+</td>
+<td>
+
+Enables the model_plan_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-model-plan-sync`
+
+</td>
+<td>
+
+Denies the model_plan_sync command without any pre-configured scope.
 
 </td>
 </tr>

@@ -372,6 +372,8 @@ export interface RoutineAlarm {
   minute: number;
   days: number[];
   lastRun: string;
+  /** Fill the notification in with a read-only briefing (RoutineBrief.kt). */
+  brief: boolean;
 }
 
 /** The native scheduler's reply. `exact` false = Android may hold the alarm a few
@@ -435,8 +437,9 @@ export function pollIntentFires(
 // ── The overnight memory digest (OvernightDigest.kt) ──
 
 /** One digest model call for native code to make in a night window, charging and
- *  online. `start`/`end` are epoch ms; `routesJson` carries keys and stays in native
- *  memory only. An empty `user` cancels the armed job. */
+ *  online. `start`/`end` are epoch ms. No keys travel here: the phone takes its routes
+ *  from the model plan (`modelPlanSync`) and its keys from the Keystore. An empty
+ *  `user` cancels the armed job. */
 export interface DigestArm {
   token: string;
   night: string;
@@ -444,7 +447,6 @@ export interface DigestArm {
   end: number;
   system: string;
   user: string;
-  routesJson: string;
 }
 
 /** What a finished overnight digest left behind. */
@@ -452,7 +454,8 @@ export interface DigestOutcome {
   token: string;
   night: string;
   /** done (reply holds the model's answer), failed, missed (the window closed before
-   *  the phone was charging and online), lost (the app was restarted since arming). */
+   *  the phone was charging and online), lost (the job was replaced or its encrypted
+   *  file could not be read). */
   state: "done" | "failed" | "missed" | "lost";
   reply: string;
   error: string;
@@ -470,6 +473,59 @@ export interface DigestOutcome {
 /** Arm (or, with no `user`, cancel) the overnight digest. Null off-device. */
 export function digestArm(arm: DigestArm): Promise<{ ok: boolean; summary: string } | null> {
   return phoneJson("digest_arm", { ...arm });
+}
+
+// ── Background model calls (ModelPlan.kt, MASTERPLAN F1) ──
+
+/** One model route as the phone keeps it, with no key in it: `{key}` stands where the
+ *  key goes in one auth header, `secret` names the Keystore secret and `keyIndex` which
+ *  of its keys, and `fingerprint` (first 16 hex of the key's SHA-256) lets the phone
+ *  drop the row when that key has changed since. `readyAt` = epoch ms the app's quota
+ *  table holds it until (0 = ready). */
+export interface ModelPlanRoute {
+  provider: string;
+  model: string;
+  keyIndex: number;
+  url: string;
+  headers: Record<string, string>;
+  secret: string;
+  fingerprint: string;
+  format: "openai" | "gemini";
+  maxTokensField?: string;
+  reasoningEffort?: string;
+  readyAt: number;
+}
+
+/** A failure a background call hit (same shape the operator reports). */
+export interface ModelBench {
+  provider: string;
+  model: string;
+  keyIndex: number;
+  status: number;
+  detail: string;
+  retryAfterMs: number | null;
+}
+
+/** The phone's answer to a plan sync: how many rows it kept and how many it can use
+ *  now (key present and unchanged), and the benches background calls hit since. */
+export interface ModelPlanState {
+  ok: boolean;
+  summary: string;
+  routes: number;
+  usable: number;
+  benches: ModelBench[];
+}
+
+/** Hand the phone the keyless route plan and, when a routine asks for a briefing, the
+ *  place to fetch weather for ("" forgets it). Null off-device. */
+export function modelPlanSync(
+  plan: ModelPlanRoute[],
+  place: string,
+): Promise<ModelPlanState | null> {
+  return phoneJson<ModelPlanState>("model_plan_sync", {
+    planJson: JSON.stringify(plan),
+    placeJson: place,
+  });
 }
 
 /** The token of the job armed in native memory ("" = none: never armed, or the app

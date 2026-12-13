@@ -89,6 +89,7 @@ permissions = [
     "allow-poll-intent-fires",
     "allow-digest-arm",
     "allow-digest-take",
+    "allow-model-plan-sync",
     "allow-event-log-query",
     "allow-event-log-config",
     "allow-decision-open",

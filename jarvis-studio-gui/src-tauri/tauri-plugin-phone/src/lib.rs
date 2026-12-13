@@ -128,6 +128,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::poll_intent_fires,
             commands::digest_arm,
             commands::digest_take,
+            commands::model_plan_sync,
             commands::event_log_query,
             commands::event_log_config,
             commands::decision_open,

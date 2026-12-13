@@ -33,6 +33,20 @@ class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
             Regex("(?:try again|retry) in ((?:\\d+(?:\\.\\d+)?\\s*(?:ms|s|m|h)\\s*)+)", RegexOption.IGNORE_CASE)
         private val DURATION_PART_RE = Regex("(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)")
 
+        /** How long a call that failed with [status] keeps its route out: [GONE] for the
+         *  rest of a task (a bad key, a missing model, a spent day). */
+        fun benchMs(status: Int, detail: String, retryAfterMs: Long?): Long = when (status) {
+            // 400: the body is built per provider/model (thinking knobs, token field), so
+            // one model rejecting it says nothing about the next — skip it for this task.
+            400, 401, 403, 404, 410 -> GONE // won't recover within a task
+            429, 413 -> when (limitWindow(detail)) {
+                "minute" -> (retryAfterMs ?: MINUTE_DEFAULT_MS).coerceIn(MINUTE_MIN_MS, MINUTE_MAX_MS)
+                "day" -> GONE
+                else -> retryAfterMs?.coerceAtMost(MINUTE_MAX_MS) ?: UNKNOWN_QUOTA_MS
+            }
+            else -> TRANSIENT_MS // busy / timeout / network: a short breather
+        }
+
         /** "minute", "day", or null when the body doesn't say (errorClass.limitWindow). */
         fun limitWindow(detail: String): String? {
             val msg = detail.lowercase()
@@ -65,6 +79,14 @@ class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
     }
 
     private val benchedUntil = LongArray(routeCount)
+
+    /** Keep [route] out for [forMs] from now, unless it is already out for longer: a bench
+     *  learned before this call (ModelPlan's ledger, MASTERPLAN F1). */
+    fun hold(route: Int, forMs: Long) {
+        if (route !in 0 until routeCount || forMs <= 0) return
+        val until = if (forMs >= GONE) GONE else now() + forMs
+        if (until > benchedUntil[route]) benchedUntil[route] = until
+    }
     private val tokensLeft = arrayOfNulls<Long>(routeCount)
     private val tokensResetAt = LongArray(routeCount)
 
@@ -90,17 +112,7 @@ class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
     /** Bench [route] after a failed call; returns the bench length. A missing model is
      *  missing for every key, so [sameModel] routes are benched with it on a 404. */
     fun noteFailure(route: Int, status: Int, detail: String, retryAfterMs: Long?, sameModel: List<Int> = emptyList()): Long {
-        val forMs = when (status) {
-            // 400: the body is built per provider/model (thinking knobs, token field), so
-            // one model rejecting it says nothing about the next — skip it for this task.
-            400, 401, 403, 404, 410 -> GONE // won't recover within a task
-            429, 413 -> when (limitWindow(detail)) {
-                "minute" -> (retryAfterMs ?: MINUTE_DEFAULT_MS).coerceIn(MINUTE_MIN_MS, MINUTE_MAX_MS)
-                "day" -> GONE
-                else -> retryAfterMs?.coerceAtMost(MINUTE_MAX_MS) ?: UNKNOWN_QUOTA_MS
-            }
-            else -> TRANSIENT_MS // busy / timeout / network: a short breather
-        }
+        val forMs = benchMs(status, detail, retryAfterMs)
         val until = if (forMs >= GONE) GONE else now() + forMs
         benchedUntil[route] = until
         if (status == 404 || status == 410) sameModel.forEach { benchedUntil[it] = until }

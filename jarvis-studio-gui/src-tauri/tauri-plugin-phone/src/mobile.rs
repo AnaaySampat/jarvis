@@ -126,6 +126,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
     mobile_command!(digest_arm(payload: DigestArmRequest) -> serde_json::Value, "digestArm");
     mobile_command!(digest_take() -> serde_json::Value, "digestTake");
+    mobile_command!(model_plan_sync(payload: ModelPlanSyncRequest) -> serde_json::Value, "modelPlanSync");
     mobile_command!(event_log_query(payload: EventLogQueryRequest) -> serde_json::Value, "eventLogQuery");
     mobile_command!(event_log_config(payload: EventLogConfigRequest) -> serde_json::Value, "eventLogConfig");
     mobile_command!(decision_open(payload: DecisionOpenRequest) -> serde_json::Value, "decisionOpen");

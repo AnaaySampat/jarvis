@@ -21,6 +21,9 @@ internal class SecureSecretStore(
     private val context: Context,
     private val keyAlias: String = DEFAULT_KEY_ALIAS,
     private val preferencesName: String = DEFAULT_PREFS,
+    /** The names this store takes. Another store (its own key and file) passes its own,
+     *  e.g. OvernightDigest's job, so nothing else can land beside the provider keys. */
+    private val allowedNames: Set<String> = ALLOWED_NAMES,
 ) {
     companion object {
         private const val KEYSTORE = "AndroidKeyStore"
@@ -29,7 +32,7 @@ internal class SecureSecretStore(
         private const val VERSION = "v1"
         private const val MAX_SECRET_BYTES = 256 * 1024
         private const val GCM_TAG_BITS = 128
-        private val ALLOWED_NAMES = setOf(
+        internal val ALLOWED_NAMES = setOf(
             "geminiKey", "groqKey", "vertexSaJson", "openrouterKey", "mistralKey", "nvidiaKey",
             "tavilyKey", "keenableKey", "telegramToken",
         )
@@ -66,7 +69,7 @@ internal class SecureSecretStore(
     }
 
     private fun checkedName(name: String): String = name.trim().also {
-        require(it in ALLOWED_NAMES) { "unsupported secret name" }
+        require(it in allowedNames) { "unsupported secret name" }
     }
 
     private fun aad(name: String): ByteArray =

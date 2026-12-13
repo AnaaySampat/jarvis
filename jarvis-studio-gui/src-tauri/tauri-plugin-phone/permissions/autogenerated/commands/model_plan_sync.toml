@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-model-plan-sync"
+description = "Enables the model_plan_sync command without any pre-configured scope."
+commands.allow = ["model_plan_sync"]
+
+[[permission]]
+identifier = "deny-model-plan-sync"
+description = "Denies the model_plan_sync command without any pre-configured scope."
+commands.deny = ["model_plan_sync"]

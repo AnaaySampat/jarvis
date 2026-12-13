@@ -31,28 +31,16 @@ vi.mock("../platform", () => ({
     return { armed: native.armed, outcome };
   }),
 }));
-vi.mock("../operator/nativeRoutes", () => ({
-  nativeRoutes: vi.fn(async () => [
-    {
-      provider: "gemini",
-      model: "m",
-      keyIndex: 0,
-      url: "https://x",
-      headers: {},
-      format: "gemini",
-    },
-  ]),
-}));
 const benched = vi.hoisted(() => [] as unknown[]);
 vi.mock("../ask", () => ({ benchFromNative: (b: unknown) => void benched.push(b) }));
 
 import { createStore } from "./store";
 import { digestDue, prepareDigest, runDigest, setDigestEnabled } from "./digest";
 import { armOvernight, collectOvernight, overnightNight } from "./overnight";
-import type { BrainConfig } from "../config";
 
 const memory = createStore();
-const cfg = {} as BrainConfig;
+/** Routes the phone can call with its own keys (the model-plan sync's `usable`). */
+const cfg = 1;
 const evening = new Date(2026, 11, 1, 22, 0);
 const morning = new Date(2026, 11, 2, 8, 0);
 const lastArm = () => native.arms[native.arms.length - 1];
@@ -90,13 +78,14 @@ describe("overnight memory digest", () => {
       new Date(2026, 11, 2, 6).getTime(),
     ]);
     expect(arm.user).toBe((await prepareDigest(memory)).user);
-    expect(JSON.parse(String(arm.routesJson))).toHaveLength(1);
-    // The prompt and keys went to native memory; the app keeps only the hashes.
+    // No key travels with the job: the phone uses its own plan and Keystore.
+    expect(Object.keys(arm).sort()).toEqual(["end", "night", "start", "system", "token", "user"]);
+    // The prompt went to the phone; the app keeps only the hashes.
     const kept = stored.get("jarvis.android.digest.pending.v1") ?? "";
     expect(Object.keys(JSON.parse(kept)).sort()).toEqual(["hashes", "night", "read", "token"]);
     // Nothing changed and native still holds it: no second arm.
     expect(await armOvernight(memory, cfg, true, evening)).toBe("same");
-    // A restart lost it: arm again.
+    // The phone no longer holds it (it ran, or its file was lost): arm again.
     expect(await armOvernight(memory, cfg, false, evening)).toBe("armed");
     expect(native.arms).toHaveLength(2);
   });
@@ -139,6 +128,13 @@ describe("overnight memory digest", () => {
     ];
     await collectOvernight(memory);
     expect(benched).toHaveLength(1);
+  });
+
+  it("cancels when the phone has no route with a key", async () => {
+    await memory.appendTurn({ role: "user", content: "I'm vegetarian" });
+    expect(await armOvernight(memory, cfg, false, evening)).toBe("armed");
+    expect(await armOvernight(memory, 0, true, evening)).toBe("cancelled");
+    expect(lastArm().user).toBe("");
   });
 
   it("cancels when switched off or nothing is new", async () => {

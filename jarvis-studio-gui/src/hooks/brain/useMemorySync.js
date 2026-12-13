@@ -14,7 +14,11 @@ import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
 import { describeWorkflow } from "../../brain/memory/demonstration";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
 import { directStep } from "../../brain/directCommands";
-import { syncRoutineAlarms } from "../../brain/schedule/routines";
+import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
+import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
+import { benchFromNative } from "../../brain/ask";
+import { LocationService } from "../../brain/tools/location";
+import { tempUnit, windUnit } from "../../brain/wmoCodes";
 import { configReady } from "../../brain/config";
 import { makeProvider } from "../../brain/providers";
 import { MEMORY_SYNC_KEY, kv, toBrainConfig } from "./storage";
@@ -156,8 +160,19 @@ export function useMemorySync({
         const night = await collectOvernight(memoryRef.current, cfg.vertexServiceAccountJson);
         await learned(night.result);
         if (document.visibilityState !== "visible") {
-          // About a minute before Android pauses this WebView: arm tonight's job.
-          if (night.native) await armOvernight(memoryRef.current, cfg, night.armed);
+          // About a minute before Android pauses this WebView: hand the phone the
+          // keyless model plan its background calls use (MASTERPLAN F1), then arm
+          // tonight's job on it.
+          if (night.native) {
+            const place = await briefingPlace(
+              cfg,
+              wantsBriefing(),
+              (pinned) => new LocationService(pinned).coords(),
+              () => ({ temp: tempUnit().param, wind: windUnit().param }),
+            );
+            const plan = await syncModelPlan(cfg, place, benchFromNative);
+            await armOvernight(memoryRef.current, plan?.usable ?? 0, night.armed);
+          }
           return;
         }
         if (!digestDue(new Date(), overnightNight())) return;

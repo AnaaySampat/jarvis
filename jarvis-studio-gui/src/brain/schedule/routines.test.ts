@@ -20,6 +20,7 @@ import {
   saveRoutine,
   tappedRoutine,
   timedRoutineNote,
+  wantsBriefing,
 } from "./routines";
 
 // 2026-09-30 is a Wednesday.
@@ -61,7 +62,7 @@ describe("native routine alarms", () => {
       days: ["mon", "tue", "wed", "thu", "fri"],
     });
     expect(schedule).toHaveBeenLastCalledWith([
-      { name: "brief", hour: 7, minute: 30, days: [1, 2, 3, 4, 5], lastRun: "" },
+      { name: "brief", hour: 7, minute: 30, days: [1, 2, 3, 4, 5], lastRun: "", brief: false },
     ]);
     claimRoutine("brief", at(9, 0));
     expect(schedule.mock.lastCall?.[0]).toEqual([
@@ -76,7 +77,24 @@ describe("native routine alarms", () => {
         { name: "a", prompt: "x", time: "18:05", days: "sun,sat" },
         { name: "b", prompt: "x", days: "daily" },
       ]),
-    ).toEqual([{ name: "a", hour: 18, minute: 5, days: [0, 6], lastRun: "" }]);
+    ).toEqual([{ name: "a", hour: 18, minute: 5, days: [0, 6], lastRun: "", brief: false }]);
+  });
+  it("carries the form's briefing switch to the alarm, and asks for a place only then", () => {
+    addRoutine({ name: "plain", prompt: "x", time: "07:00" });
+    expect(wantsBriefing()).toBe(false);
+    addRoutine({ name: "morning", prompt: "y", time: "07:30", brief: true });
+    expect(schedule.mock.lastCall?.[0]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "plain", brief: false }),
+        expect.objectContaining({ name: "morning", brief: true }),
+      ]),
+    );
+    expect(wantsBriefing()).toBe(true);
+    // A spoken edit doesn't know the switch and keeps it.
+    addRoutine({ name: "morning", prompt: "z", time: "07:45" });
+    expect(listRoutines().find((r) => r.name === "morning")?.brief).toBe(true);
+    addRoutine({ name: "morning", prompt: "z", time: "07:45", brief: false });
+    expect(wantsBriefing()).toBe(false);
   });
   it("only promises a notification the phone said it can post", async () => {
     const r = addRoutine({ name: "check", prompt: "say the time", time: "19:21" }).routine!;
@@ -175,7 +193,12 @@ describe("remove / claim", () => {
 
 describe("dueRoutines", () => {
   beforeEach(() => {
-    addRoutine({ name: "brief", prompt: "x", time: "08:00", days: ["mon", "tue", "wed", "thu", "fri"] });
+    addRoutine({
+      name: "brief",
+      prompt: "x",
+      time: "08:00",
+      days: ["mon", "tue", "wed", "thu", "fri"],
+    });
   });
   it("is due from its time until the catch-up window closes", () => {
     expect(dueRoutines(at(7, 59))).toHaveLength(0);

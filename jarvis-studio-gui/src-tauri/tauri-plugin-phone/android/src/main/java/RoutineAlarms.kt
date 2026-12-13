@@ -43,7 +43,8 @@ object RoutineAlarms {
 
     /** One timed routine. [days] are JS getDay() numbers (0 = Sunday); [lastRun] is the
      *  local date it last ran, and that day is skipped, as in dueRoutines; [at] is the
-     *  next fire time in epoch ms, -1 when there is none. */
+     *  next fire time in epoch ms, -1 when there is none. [brief]: the user asked for a
+     *  read-only briefing in its notification (RoutineBrief.kt, MASTERPLAN F1). */
     data class Entry(
         val name: String,
         val hour: Int,
@@ -51,6 +52,7 @@ object RoutineAlarms {
         val days: Set<Int>,
         val lastRun: String,
         val at: Long = -1,
+        val brief: Boolean = false,
     )
 
     data class Tap(val seq: Int, val name: String, val date: String)
@@ -103,7 +105,10 @@ object RoutineAlarms {
             val d = o.optJSONArray("days") ?: JSONArray()
             val days = (0 until d.length()).map { d.optInt(it, -1) }.filter { it in 0..6 }.toSet()
             if (name.isEmpty()) null
-            else Entry(name, o.optInt("hour", -1), o.optInt("minute", -1), days, o.optString("lastRun"), o.optLong("at", -1))
+            else Entry(
+                name, o.optInt("hour", -1), o.optInt("minute", -1), days, o.optString("lastRun"),
+                o.optLong("at", -1), o.optBoolean("brief", false),
+            )
         }
     }
 
@@ -111,6 +116,7 @@ object RoutineAlarms {
         JSONObject()
             .put("name", e.name).put("hour", e.hour).put("minute", e.minute)
             .put("days", JSONArray(e.days.sorted())).put("lastRun", e.lastRun).put("at", e.at)
+            .put("brief", e.brief)
     }).toString()
 
     /** Every routine's next fire time from [now]; ones that never fire are dropped. */
@@ -160,7 +166,12 @@ object RoutineAlarms {
     fun onAlarm(context: Context) {
         val tz = TimeZone.getDefault()
         val (due, rolled) = fire(load(context), System.currentTimeMillis(), tz)
-        due.forEach { notice(context, it, isoDate(it.at, tz)) }
+        due.forEach {
+            val date = isoDate(it.at, tz)
+            // The notice rings on time either way; a briefing only fills it in after.
+            notice(context, it, date)
+            if (it.brief) RoutineBrief.enqueue(context, it.name, date, it.at)
+        }
         store(context, rolled)
         arm(context, rolled)
     }
@@ -208,9 +219,19 @@ object RoutineAlarms {
     private fun notice(context: Context, e: Entry, date: String) =
         post(context, e.name, date, "Time for ${e.name}")
 
+    /** Is routine [name]'s notification still showing (not yet tapped or swiped away)? */
+    fun showing(context: Context, name: String): Boolean = try {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.activeNotifications.any { it.id == NOTIFICATION_ID && it.tag == tag(name) }
+    } catch (_: Exception) {
+        false
+    }
+
     /** The routine notification: tapping it opens JARVIS, which runs routine [name] for
-     *  [date] (takeTap → pollRoutineTap). Also posted by ArrivalWatcher on getting home. */
-    fun post(context: Context, name: String, date: String, title: String) {
+     *  [date] (takeTap → pollRoutineTap). Also posted by ArrivalWatcher on getting home.
+     *  [brief] replaces the "tap" line with a briefing (RoutineBrief.kt), posted silently
+     *  over the notice that already rang. */
+    fun post(context: Context, name: String, date: String, title: String, brief: String = "") {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_NAME, name)
@@ -222,7 +243,7 @@ object RoutineAlarms {
             context, tag(name).hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(context, PhonePlugin.REMINDER_CHANNEL_ID)
+        val b = NotificationCompat.Builder(context, PhonePlugin.REMINDER_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText("Tap and JARVIS runs it.")
@@ -230,7 +251,22 @@ object RoutineAlarms {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)
-            .build()
+        if (brief.isNotBlank()) {
+            b.setContentText(brief)
+                .setStyle(NotificationCompat.BigTextStyle().bigText("$brief\n\nTap and JARVIS runs it."))
+                // The briefing is the user's calendar and weather: hidden on a locked screen.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, PhonePlugin.REMINDER_CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle(title)
+                        .setContentText("Your briefing is ready.")
+                        .build(),
+                )
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+        }
+        val n = b.build()
         try {
             NotificationManagerCompat.from(context).notify(tag(name), NOTIFICATION_ID, n)
         } catch (ex: SecurityException) {

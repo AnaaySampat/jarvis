@@ -90,6 +90,7 @@ const COMMANDS: &[&str] = &[
     "poll_intent_fires",
     "digest_arm",
     "digest_take",
+    "model_plan_sync",
     "event_log_query",
     "event_log_config",
     "decision_open",

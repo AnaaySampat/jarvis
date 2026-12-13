@@ -44,6 +44,9 @@ export interface Routine {
   /** The device whose clock fires it when timed: a routine synced from the PC is
    *  listed and runs by name here, but its time is the PC's. Absent = this phone. */
   origin?: "phone" | "pc";
+  /** Timed only: fill its notification in with a read-only briefing, weather and
+   *  today's calendar (RoutineBrief.kt, MASTERPLAN F1). Set from the form. */
+  brief?: boolean;
 }
 
 export interface RoutineResult {
@@ -124,6 +127,12 @@ export function syncRoutineAlarms(): void {
   schedule(load());
 }
 
+/** Whether any routine this phone fires asks for a briefing, so the phone needs a
+ *  place to fetch weather for. */
+export function wantsBriefing(list: Routine[] = load()): boolean {
+  return routineAlarms(list).some((a) => a.brief);
+}
+
 /** getDay() indexes a spec covers, or null when the spec isn't understood. The form
  *  reads a saved spec back into its day picker with it. */
 export function parseDays(spec: string): Set<number> | null {
@@ -185,6 +194,8 @@ export function addRoutine(input: {
   days?: string[];
   /** Run it on getting home instead of at a time. */
   at_home?: boolean;
+  /** The form's briefing switch; absent (a spoken edit) keeps what it was. */
+  brief?: boolean;
 }): RoutineResult {
   const before = load();
   const res = coreCall<{ ok: boolean; summary: string; routine?: Routine; list?: Routine[] }>(

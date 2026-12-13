@@ -78,7 +78,7 @@ Share a **YouTube or Netflix link** to JARVIS from Android's Share menu and it p
 
 **Tell it about yourself.** Under **Settings → About you**, write what JARVIS should always know about you, and pick or write its personality: Classic, Friendly, Brief or Coach.
 
-Got stuff you ask for all the time? Make it a named routine like **"movie night"** or **"bedtime"**. Run it by voice or from the home screen's **+** menu, and edit the steps and schedules right in the app. Timed routines can ping you even when JARVIS is closed, and you just tap the notification to run them. A synced timed routine keeps running on the device where it started.
+Got stuff you ask for all the time? Make it a named routine like **"movie night"** or **"bedtime"**. Run it by voice or from the home screen's **+** menu, and edit the steps and schedules right in the app. Timed routines can ping you even when JARVIS is closed, and you just tap the notification to run them. Pick **Brief me** on a timed routine and its notification also shows the weather and what's left on today's calendar, written by your model with JARVIS closed (it only reads; your keys stay in the phone's Keystore). A synced timed routine keeps running on the device where it started.
 
 **"When I get home, turn on the TV and play lofi."** Arrival routines spot your home Wi-Fi and send you a tap-to-run notification. No location permission needed.
 
