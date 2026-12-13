@@ -54,6 +54,7 @@ object AssistInbox {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) != true
         ) return false
+        capture(context)
         press(SystemClock.elapsedRealtime())
         return true
     }
@@ -67,7 +68,12 @@ object AssistInbox {
      * The "Talk to Jarvis" tile (TalkTile): a press, and MainActivity comes up as the sheet
      * ([takeWake]). Process-local, like [surfaceForWake]: only the tile calls it.
      */
-    fun pressFromTile(now: Long = SystemClock.elapsedRealtime()) {
+    fun pressFromTile(context: Context) {
+        capture(context)
+        pressFromTile(SystemClock.elapsedRealtime())
+    }
+
+    internal fun pressFromTile(now: Long) {
         press(now)
         markWake(now)
     }
@@ -77,6 +83,56 @@ object AssistInbox {
     fun clearPress() {
         pressedAt = 0L
         wakeAt = 0L
+        screen = null
+    }
+
+    // ── "This": what the user was looking at (MASTERPLAN idea 3) ──
+
+    /** The most screen text handed to JS: about 1,500 tokens. */
+    private const val SCREEN_CHARS = 6_000
+    /** A capture older than this is not what the user is looking at now. */
+    private const val SCREEN_FRESH_MS = 60_000L
+
+    private data class Screen(val app: String, val label: String, val text: String, val at: Long)
+
+    private var screen: Screen? = null
+
+    /**
+     * Read the app JARVIS is about to cover, now, before the sheet draws: once it does,
+     * Android no longer lists that app's window (JarvisAccessibilityService.coveredScreen).
+     * Needs app control (the accessibility service); without it, or with JARVIS itself on
+     * screen, nothing is kept. Kept in memory only, until JS takes it ([takeScreen]).
+     */
+    private fun capture(context: Context) {
+        val read = try {
+            JarvisAccessibilityService.instance?.coveredScreen(SCREEN_CHARS)
+        } catch (_: RuntimeException) {
+            null
+        }
+        val label = read?.let {
+            try {
+                val pm = context.packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(it.app, 0)).toString()
+            } catch (_: Exception) {
+                it.app
+            }
+        }
+        keepScreen(read?.app, label ?: "", read?.text ?: "", SystemClock.elapsedRealtime())
+    }
+
+    /** Keep a capture (nothing when [app] is null: an older one must not stand in for it). */
+    @Synchronized
+    internal fun keepScreen(app: String?, label: String, text: String, at: Long) {
+        screen = app?.let { Screen(it, label.ifBlank { it }, text, at) }
+    }
+
+    /** The capture, once (`assist_screen`): app package, its name, and its words. */
+    @Synchronized
+    fun takeScreen(now: Long = SystemClock.elapsedRealtime()): Triple<String, String, String>? {
+        val s = screen ?: return null
+        screen = null
+        if (now - s.at > SCREEN_FRESH_MS) return null
+        return Triple(s.app, s.label, s.text)
     }
 
     /**
@@ -93,6 +149,7 @@ object AssistInbox {
         if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) return
         if (context.getSystemService(PowerManager::class.java)?.isInteractive != true) return
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        capture(context)
         markWake(SystemClock.elapsedRealtime())
         try {
             context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

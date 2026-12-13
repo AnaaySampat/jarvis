@@ -288,6 +288,51 @@ class JarvisAccessibilityService : AccessibilityService() {
         return Snapshot(app, out, generation, activeWindowId, SystemClock.elapsedRealtime())
     }
 
+    /** What [coveredScreen] read: the app's package, and its visible words, one per line. */
+    data class CoveredScreen(val app: String, val text: String)
+
+    /**
+     * "This" (MASTERPLAN idea 3): the words of the app the user is looking at, read when
+     * they call JARVIS over it (AssistInbox), before the see-through sheet draws. Once the
+     * sheet covers the screen Android stops listing the app's window, and [snapshot] puts
+     * JARVIS's own active window first and labels it with JARVIS's package. So this reads
+     * only app windows that aren't JARVIS's: not the keyboard, the notification shade or
+     * the status bar. Password fields are left out. Null when no other app is on screen.
+     */
+    fun coveredScreen(maxChars: Int): CoveredScreen? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        val own = packageName
+        val root = try {
+            windows
+                .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                .sortedWith(compareByDescending<android.view.accessibility.AccessibilityWindowInfo> { it.isActive }
+                    .thenByDescending { it.isFocused })
+                .mapNotNull { it.root }
+                .firstOrNull { it.packageName?.toString().let { pkg -> !pkg.isNullOrEmpty() && pkg != own } }
+        } catch (_: Exception) {
+            null
+        } ?: rootInActiveWindow?.takeIf { it.packageName?.toString().let { pkg -> !pkg.isNullOrEmpty() && pkg != own } }
+            ?: return null
+        val nodes = ArrayList<NodeRef>()
+        walk(root, nodes, root.windowId, "0")
+        val lines = LinkedHashSet<String>()
+        for (node in nodes) {
+            if (node.password) continue
+            for (words in listOf(node.text, node.description)) {
+                if (words.isNotBlank()) lines.add(words.replace(Regex("\\s+"), " "))
+            }
+        }
+        val text = buildString {
+            for (line in lines) {
+                if (length + line.length + 1 > maxChars) break
+                if (isNotEmpty()) append('\n')
+                append(line)
+            }
+        }
+        if (text.isBlank()) return null
+        return CoveredScreen(root.packageName.toString(), text)
+    }
+
     private fun walk(
         node: AccessibilityNodeInfo?,
         out: ArrayList<NodeRef>,

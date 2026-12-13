@@ -288,6 +288,9 @@ impl<R: Runtime> Phone<R> {
     pub fn assist_close(&self, _p: AssistCloseRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "compact": false }))
     }
+    pub fn assist_screen(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false }))
+    }
     pub fn schedule_routines(&self, _p: ScheduleRoutinesRequest) -> crate::Result<ScheduleRoutinesResponse> {
         Ok(ScheduleRoutinesResponse {
             ok: false,

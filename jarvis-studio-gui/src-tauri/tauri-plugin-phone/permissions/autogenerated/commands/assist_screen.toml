@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-assist-screen"
+description = "Enables the assist_screen command without any pre-configured scope."
+commands.allow = ["assist_screen"]
+
+[[permission]]
+identifier = "deny-assist-screen"
+description = "Denies the assist_screen command without any pre-configured scope."
+commands.deny = ["assist_screen"]

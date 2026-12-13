@@ -2879,6 +2879,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         })
     }
 
+    /** "This": the words of the app JARVIS was opened over, read before the sheet drew
+     *  (AssistInbox.capture). Handed over once; `ok` false when there is none. */
+    @Command
+    fun assistScreen(invoke: Invoke) {
+        val screen = AssistInbox.takeScreen()
+        invoke.resolve(JSObject().apply {
+            put("ok", screen != null)
+            if (screen != null) {
+                put("app", screen.first)
+                put("label", screen.second)
+                put("text", screen.third)
+            }
+        })
+    }
+
     /** Leave the sheet: `full` turns it into the whole app, otherwise JARVIS steps back
      *  to the app it was opened over (moveTaskToBack; onStop then makes it opaque). */
     @Command

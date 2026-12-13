@@ -74,6 +74,7 @@ const COMMANDS: &[&str] = &[
     "poll_share",
     "poll_assist",
     "assist_close",
+    "assist_screen",
     "companion_config",
     "whatsapp_config",
     "poll_whatsapp",

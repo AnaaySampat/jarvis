@@ -29,7 +29,7 @@ class TalkTile : TileService() {
     private fun open() {
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        AssistInbox.pressFromTile()
+        AssistInbox.pressFromTile(this)
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 startActivityAndCollapse(

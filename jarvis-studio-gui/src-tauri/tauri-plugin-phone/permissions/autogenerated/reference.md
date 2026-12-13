@@ -75,6 +75,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-share`
 - `allow-poll-assist`
 - `allow-assist-close`
+- `allow-assist-screen`
 - `allow-whatsapp-config`
 - `allow-poll-whatsapp`
 - `allow-whatsapp-reply`
@@ -205,6 +206,32 @@ Enables the assist_close command without any pre-configured scope.
 <td>
 
 Denies the assist_close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-assist-screen`
+
+</td>
+<td>
+
+Enables the assist_screen command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-assist-screen`
+
+</td>
+<td>
+
+Denies the assist_screen command without any pre-configured scope.
 
 </td>
 </tr>

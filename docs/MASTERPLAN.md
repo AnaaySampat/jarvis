@@ -31,8 +31,10 @@ daily-work features until the [foundation gate](acceptance/FOUNDATION.md) passes
 gate is still closed. On 12 Dec 2026 the developer chose to start with this plan's quick wins
 anyway, as the OpenClaw set was built outside the gate at their request (ECOSYSTEM-PLAN §6).
 Each one built is recorded in [STATUS](STATUS.md), with its device checks in
-[TESTS-NEEDED](TESTS-NEEDED.md). Whether the rest of the "Now" phase ("This", the self-test)
-also goes ahead of the gate is still open.
+[TESTS-NEEDED](TESTS-NEEDED.md). On 13 Dec 2026 the developer chose the same for the rest of
+the "Now" phase: "This" (idea 3), the self-test button (F0) and the typed-intent logging (the
+first step of F5) are built ahead of the gate too. The foundations after them (F1–F6) are not
+covered by that choice.
 
 ---
 
