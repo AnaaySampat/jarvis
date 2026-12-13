@@ -36,8 +36,8 @@ Grant Do Not Disturb access to JARVIS first (it's what most of these switch).
 - [ ] **Task store.** On a debug build, `adb shell run-as` and the `jarvis_autonomy_v2.db` database show one task
   `plan-…` per run with state `succeeded` or `failed`, its plan in the plan field, and journal checkpoints `plan.check`
   and `plan.step` with codes only, no words.
-- [ ] **APK size.** Compare this build's APK with the F1 build's: the growth is the Rust core linked natively. Record
-  it in STATUS.
+- [ ] **APK size.** The debug APK grew about 7 MB; compare a release build of this branch with the F1 release build
+  and record the growth in STATUS.
 
 ## Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)
 

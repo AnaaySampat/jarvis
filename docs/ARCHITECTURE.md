@@ -1623,8 +1623,8 @@ answers with the bridge's `{"ok"}`/`{"err"}`. `RustCore.kt` loads the library an
 it; its first user is the plan runner, which has the Rust plan reader confirm the Kotlin
 one. Measured on a host build of the same entry point: 8 µs for a warm `check_plan` call.
 The rules above still hold (one door, pure, no panics); a panic would abort the process,
-because release builds use `panic = "abort"`. Not measured yet: the call on a phone and
-how much the APK grows. A JVM test loads a host build when one is given
+because release builds use `panic = "abort"`. The debug arm64 APK artifact grew by about
+7 MB (76.7 → 83.8 MB). Not measured yet: the call on a phone and the release build's growth. A JVM test loads a host build when one is given
 (`-Djava.library.path=…`), and checks the fallback otherwise.
 
 Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy

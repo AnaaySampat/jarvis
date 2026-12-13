@@ -34,7 +34,8 @@ A routine runs at most once a day, stops at the first step that fails, never res
 back to the usual tap-to-run notice when it's more than 30 minutes late or a reader refuses the plan. Words that need
 the model, a timer, an alarm or an app still need a tap. JNI spike: the core links into the app's native library on
 Android (`src-tauri/src/core_jni.rs`, `RustCore.kt`), and a host build answered `check_plan` in 8 µs warm through the
-same JNI entry point; the APK size change and the call on a phone are not measured yet. Open: learned phrasings aren't
+same JNI entry point. The Build APK workflow's debug arm64 APK artifact grew from 76.7 MB (F1) to 83.8 MB, about 7 MB
+for the core linked natively (unstripped debug; the release growth and the call on a phone are not measured yet). Open: learned phrasings aren't
 used in plans; a plan can't run a model turn or open an app; nothing yet uses the runner except routines. Checks: JS
 and Rust tests; Kotlin compiled in the Build APK workflow; `PlanCoreTest`, `RustCoreTest` (against a host build of the
 JNI library) and the new `RoutineAlarmsTest` case passed in a standalone JVM harness, not in Gradle.
