@@ -96,6 +96,17 @@ export const playMedia: Handler = async (spec, deps) => {
 
 export const notifications: Handler = (spec, { platform }) =>
   platform.direct.readNotifications(String(spec.app ?? ""), String(spec.from ?? ""));
+/** "What did I miss": the native event log (EventLog.kt), read only. */
+export const missed: Handler = (spec, { platform }) => {
+  const hours = Math.min(168, Math.max(1, Number(spec.hours) || 24));
+  const read = platform.direct.missed;
+  if (!read)
+    return Promise.resolve({
+      ok: false,
+      summary: "The event log only runs in the Android app.",
+    });
+  return read(Date.now() - hours * 3_600_000, String(spec.app ?? ""), String(spec.from ?? ""));
+};
 export const notificationAct: Handler = (spec, { platform }) =>
   platform.direct.pressNotification(
     String(spec.action ?? ""),

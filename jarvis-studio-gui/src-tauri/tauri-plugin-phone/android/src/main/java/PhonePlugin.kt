@@ -331,6 +331,20 @@ internal class IntentFiresArgs {
 }
 
 @InvokeArg
+internal class EventLogConfigArgs {
+    /** "get" reads the switch; "on"/"off" sets it (off also forgets what it kept). */
+    var action: String = "get"
+}
+
+@InvokeArg
+internal class EventLogQueryArgs {
+    var sinceMs: Long = 0
+    var app: String = ""
+    var from: String = ""
+    var limit: Int = 60
+}
+
+@InvokeArg
 internal class DigestArmArgs {
     var token: String = ""
     var night: String = ""
@@ -2732,6 +2746,38 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         val a = invoke.parseArgs(DigestArmArgs::class.java)
         val why = OvernightDigest.arm(activity, a.token, a.night, a.start, a.end, a.system, a.user, a.routesJson)
         invoke.resolve(result(why == null, why ?: "armed"))
+    }
+
+    /** The event log's notification switch (EventLog.kt, MASTERPLAN F3). */
+    @Command
+    fun eventLogConfig(invoke: Invoke) {
+        val a = invoke.parseArgs(EventLogConfigArgs::class.java)
+        launchCommand(invoke) {
+            when (a.action.trim()) {
+                "on" -> EventLog.setNotificationsOn(activity, true)
+                "off" -> EventLog.setNotificationsOn(activity, false)
+            }
+            val on = EventLog.notificationsOn(activity)
+            invoke.resolve(result(true, if (on) "on" else "off").apply {
+                put("enabled", on)
+                put("access", JarvisNotificationListener.enabled(activity))
+                put("count", EventLog.count(activity))
+            })
+        }
+    }
+
+    /** Logged events since a moment, newest first ("what did I miss"). Read only. */
+    @Command
+    fun eventLogQuery(invoke: Invoke) {
+        val a = invoke.parseArgs(EventLogQueryArgs::class.java)
+        launchCommand(invoke) {
+            val items = EventLog.query(activity, a.sinceMs, a.app, a.from, a.limit)
+            invoke.resolve(result(true, "${items.length()} events").apply {
+                put("enabled", EventLog.notificationsOn(activity))
+                put("access", JarvisNotificationListener.enabled(activity))
+                put("items", items)
+            })
+        }
     }
 
     /** The armed digest's token and a finished night's outcome, handed over once

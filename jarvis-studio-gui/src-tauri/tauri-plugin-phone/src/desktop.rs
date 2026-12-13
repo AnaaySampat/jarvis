@@ -260,6 +260,12 @@ impl<R: Runtime> Phone<R> {
     pub fn digest_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "armed": "", "outcome": null }))
     }
+    pub fn event_log_query(&self, _p: EventLogQueryRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "items": [] }))
+    }
+    pub fn event_log_config(&self, _p: EventLogConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "count": 0 }))
+    }
     unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))

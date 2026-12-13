@@ -484,6 +484,23 @@ pub struct IntentFiresRequest {
     pub since: i32,
 }
 
+/// The event log's notification switch (EventLog.kt): get, on or off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogConfigRequest {
+    pub action: String,
+}
+
+/// Logged events since a moment, newest first, for an app and a person (read only).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogQueryRequest {
+    pub since_ms: i64,
+    pub app: String,
+    pub from: String,
+    pub limit: i32,
+}
+
 /// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
 /// (epoch ms) while charging and online. An empty `user` cancels. `routes_json` carries
 /// keys and stays in native memory only.

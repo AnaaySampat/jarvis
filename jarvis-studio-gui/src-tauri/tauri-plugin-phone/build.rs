@@ -90,6 +90,8 @@ const COMMANDS: &[&str] = &[
     "poll_intent_fires",
     "digest_arm",
     "digest_take",
+    "event_log_query",
+    "event_log_config",
     "device_action",
     "comm_action",
     "notification_action",

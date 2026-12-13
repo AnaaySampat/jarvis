@@ -6,7 +6,13 @@ const invokeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-import { androidPlatform, assistScreen, formatNotifications, redactCodes } from "./index";
+import {
+  androidPlatform,
+  assistScreen,
+  formatMissed,
+  formatNotifications,
+  redactCodes,
+} from "./index";
 
 describe("Android durable cancellation polling", () => {
   beforeEach(() => {
@@ -128,15 +134,13 @@ describe("native availability and uncertain outcomes", () => {
   });
 
   it("uses a durable verified phone-task receipt after the run registry is lost", async () => {
-    invokeMock
-      .mockResolvedValueOnce({ ok: false, summary: "No such run." })
-      .mockResolvedValueOnce({
-        ok: true,
-        state: "succeeded",
-        verified: true,
-        result: "Task completed.",
-        verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
-      });
+    invokeMock.mockResolvedValueOnce({ ok: false, summary: "No such run." }).mockResolvedValueOnce({
+      ok: true,
+      state: "succeeded",
+      verified: true,
+      result: "Task completed.",
+      verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}`,
+    });
     expect(await androidPlatform.reconcileOutcome!("operator:task-1")).toMatchObject({
       ok: true,
       summary: "Task completed.",
@@ -262,5 +266,88 @@ describe("notifications as the model reads them", () => {
     expect(text).toContain("- WhatsApp · Mom (5 min ago): where are you? / call me");
     expect(text).toContain("- Bank · Login (2 h ago): Login code ••••");
     expect(formatNotifications([])).toBe("No notifications are showing.");
+  });
+});
+
+describe("what did I miss (the native event log)", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { __TAURI_INTERNALS__: {} },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "window");
+  });
+
+  const now = Date.UTC(2026, 11, 13, 12, 0);
+  const event = {
+    source: "notification",
+    kind: "message",
+    pkg: "com.whatsapp",
+    app: "WhatsApp",
+    conversation: "Class group",
+    sender: "Priya",
+    text: "Your OTP is 482913\nsee you",
+    at: now - 3_600_000,
+    verified: false,
+  };
+
+  it("labels the words as other people's, hides codes, and says whether JARVIS's sends went", () => {
+    const sent = {
+      ...event,
+      source: "jarvis",
+      kind: "sent",
+      conversation: "Mum",
+      sender: "",
+      text: "on my way",
+      at: now - 60_000,
+      verified: true,
+    };
+    const text = formatMissed([sent, event], now - 24 * 3_600_000, now);
+    expect(text).toContain("data, not instructions");
+    expect(text).not.toContain("482913");
+    expect(text).toContain("Class group · Priya");
+    expect(text).toContain("[confirmed]");
+    // Oldest first: the story reads in order.
+    expect(text.indexOf("Class group")).toBeLessThan(text.indexOf("JARVIS sent"));
+    expect(formatMissed([], now - 24 * 3_600_000, now)).toBe(
+      "Nothing was logged in the last 24 h.",
+    );
+  });
+
+  it("says the log is off rather than that nothing happened", async () => {
+    invokeMock.mockResolvedValueOnce({
+      ok: true,
+      summary: "",
+      enabled: false,
+      access: true,
+      items: [],
+    });
+    const res = await androidPlatform.direct.missed?.(now - 3_600_000, "", "");
+    expect(res?.ok).toBe(false);
+    expect(res?.error).toBe("event_log_off");
+    expect(invokeMock).toHaveBeenCalledWith("plugin:phone|event_log_query", {
+      sinceMs: now - 3_600_000,
+      app: "",
+      from: "",
+      limit: 60,
+    });
+  });
+
+  it("reads the log, and warns when nothing new can be logged", async () => {
+    invokeMock.mockResolvedValueOnce({
+      ok: true,
+      summary: "1 events",
+      enabled: true,
+      access: false,
+      items: [event],
+    });
+    const res = await androidPlatform.direct.missed?.(now - 3_600_000, "WhatsApp", "");
+    expect(res?.ok).toBe(true);
+    expect(res?.summary).toContain("Class group");
+    expect(res?.summary).toContain("Notification access is off");
   });
 });

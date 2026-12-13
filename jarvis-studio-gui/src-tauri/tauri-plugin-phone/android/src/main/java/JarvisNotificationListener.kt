@@ -106,6 +106,12 @@ class JarvisNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             android.util.Log.w("JarvisNotifications", "standing intent check failed: ${e.message}")
         }
+        // The event log ("what did I miss"), only while its switch is on (EventLog.kt).
+        try {
+            sbn?.let { EventLog.onPosted(this, it) }
+        } catch (e: Exception) {
+            android.util.Log.w("JarvisNotifications", "event log failed: ${e.message}")
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

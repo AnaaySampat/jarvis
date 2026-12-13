@@ -48,6 +48,7 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
             | "time"
             | "day"
             | "notifications"
+            | "missed"
             | "screenshot"
     )
 }
@@ -345,6 +346,7 @@ mod tests {
         // Reads, but not for a helper: the device, the user's place, another helper.
         for ty in [
             "notifications",
+            "missed",
             "clipboard",
             "screenshot",
             "places",

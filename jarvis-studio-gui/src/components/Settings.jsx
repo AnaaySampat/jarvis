@@ -24,6 +24,7 @@ import SetupCheck from "./SetupCheck";
 import UpdateSettings from "./UpdateSettings";
 import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 import StateMessage from "./StateMessage";
+import EventLogSettings from "./EventLogSettings";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -1871,8 +1872,9 @@ export default function Settings({
         id: "linked",
         title: "Devices",
         icon: "phone",
-        desc: "Your PC, your TV, WhatsApp and Telegram.",
-        words: "pc windows whatsapp telegram bot paired remote tv television pair",
+        desc: "Your PC, your TV, WhatsApp, Telegram and what you missed.",
+        words:
+          "pc windows whatsapp telegram bot paired remote tv television pair missed notifications log",
         value:
           waMode !== "off" && telegramOn
             ? "WhatsApp, Telegram"
@@ -1889,6 +1891,7 @@ export default function Settings({
             {linkedPage}
             {whatsappGroup}
             {telegramGroup}
+            <EventLogSettings />
           </>
         ),
       },

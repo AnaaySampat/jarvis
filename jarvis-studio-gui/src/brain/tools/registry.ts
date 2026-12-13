@@ -294,8 +294,9 @@ export const TOOL_GROUPS = {
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
   },
   notices: {
-    blurb: "pressing a notification's button: mark a chat read, archive an email, mute a chat",
-    cue: /\b(mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
+    blurb:
+      "pressing a notification's button (mark a chat read, archive an email, mute a chat), and what the user missed",
+    cue: /\b(what did i miss|(?:have i |did i )?missed|while i was (?:away|out|asleep|busy)|who (?:messaged|texted|called|wrote to) me|mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
   },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",

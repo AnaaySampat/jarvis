@@ -176,6 +176,10 @@ phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRe
 // The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
 phone_command!(digest_arm(token: String, night: String, start: i64, end: i64, system: String, user: String, routes_json: String) -> serde_json::Value, DigestArmRequest);
 phone_command!(digest_take() -> serde_json::Value);
+// Logged events since a moment, newest first, for an app and a person (read only).
+phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32) -> serde_json::Value, EventLogQueryRequest);
+// The event log's notification switch (EventLog.kt): get, on or off.
+phone_command!(event_log_config(action: String) -> serde_json::Value, EventLogConfigRequest);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

@@ -90,6 +90,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
 - `allow-digest-take`
+- `allow-event-log-query`
+- `allow-event-log-config`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -622,6 +624,58 @@ Enables the double_tap command without any pre-configured scope.
 <td>
 
 Denies the double_tap command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-event-log-config`
+
+</td>
+<td>
+
+Enables the event_log_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-event-log-config`
+
+</td>
+<td>
+
+Denies the event_log_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-event-log-query`
+
+</td>
+<td>
+
+Enables the event_log_query command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-event-log-query`
+
+</td>
+<td>
+
+Denies the event_log_query command without any pre-configured scope.
 
 </td>
 </tr>
