@@ -2,6 +2,7 @@ import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../hooks/useAndroidBack", () => ({ useAndroidBack: vi.fn() }));
 import AssistSheet, { CLOSE_AFTER_MS, IDLE_CLOSE_MS } from "./AssistSheet";
+import { clearScreen, screenFile, setScreen } from "../brain/assistScreen";
 
 let view;
 const old = [{ role: "jarvis", text: "An earlier answer" }];
@@ -17,6 +18,7 @@ const text = () => JSON.stringify(view.toJSON());
 beforeEach(() => vi.useFakeTimers());
 afterEach(async () => {
   await act(async () => view?.unmount());
+  clearScreen();
   vi.useRealTimers();
 });
 
@@ -106,4 +108,20 @@ it("opens the whole app on request and shows a warning raised while it was up", 
   const open = view.root.findAllByType("button").find((b) => b.children.includes("Open JARVIS"));
   await act(async () => open.props.onClick());
   expect(onClose).toHaveBeenCalledWith(true);
+});
+
+it("shows the app it reads, and a tap stops sending what's on screen", async () => {
+  await act(async () => {
+    view = create(sheet({ status: "listening", onClose: vi.fn() }));
+  });
+  expect(text()).not.toContain("Reading");
+  await act(async () => setScreen({ app: "com.google.android.gm", label: "Gmail", text: "Hi" }));
+  expect(text()).toContain("Reading: Gmail");
+  expect(screenFile()).toEqual({ name: "Gmail", kind: "screen", text: "Hi" });
+  const chip = view.root.findByProps({ className: "as-screen is-on" });
+  await act(async () => chip.props.onClick());
+  expect(text()).toContain("Not reading Gmail");
+  expect(screenFile()).toBeUndefined();
+  await act(async () => clearScreen());
+  expect(text()).not.toContain("Gmail");
 });

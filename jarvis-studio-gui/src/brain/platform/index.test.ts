@@ -6,7 +6,7 @@ const invokeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
-import { androidPlatform, formatNotifications, redactCodes } from "./index";
+import { androidPlatform, assistScreen, formatNotifications, redactCodes } from "./index";
 
 describe("Android durable cancellation polling", () => {
   beforeEach(() => {
@@ -25,6 +25,20 @@ describe("Android durable cancellation polling", () => {
     invokeMock.mockRejectedValueOnce(new Error("bridge unavailable"));
 
     await expect(androidPlatform.phone.isTaskCancelled?.("task-1")).resolves.toBe(true);
+  });
+
+  it("takes what was on screen only when native read some words", async () => {
+    invokeMock.mockResolvedValueOnce({ ok: true, app: "com.whatsapp", label: "", text: "Hi" });
+    expect(await assistScreen()).toEqual({
+      app: "com.whatsapp",
+      label: "com.whatsapp",
+      text: "Hi",
+    });
+    expect(invokeMock).toHaveBeenLastCalledWith("plugin:phone|assist_screen", {});
+    invokeMock.mockResolvedValueOnce({ ok: false });
+    expect(await assistScreen()).toBeNull();
+    invokeMock.mockResolvedValueOnce({ ok: true, app: "a", label: "A", text: "  " });
+    expect(await assistScreen()).toBeNull();
   });
 
   it("preserves native verification evidence across the bridge", async () => {

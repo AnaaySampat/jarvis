@@ -398,6 +398,8 @@ phone (txt, md, csv, json…, first 20,000 characters). Either way its contents 
 their own system note labelled untrusted data, before the request, so the last user
 message (the objective, the palette, every claim check) stays the user's words, and the
 saved turn keeps only `[file attached: name]`. A follow-up doesn't see the file again.
+What was on screen when the assistant sheet opened rides the same path as kind `"screen"`
+(§5, "This").
 
 ### What a turn checks
 
@@ -920,7 +922,7 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
-| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it |
+| Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it; `assist_screen` hands over, once, the words of the app the sheet opened over ("This", below) |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Telegram message | `poll_telegram`, 1.5s while on; also the listener's state and who asked to be let in |
 | Standing reminder fired | `poll_intent_fires`, on mount and on becoming visible; `seq` survives restarts |
@@ -1090,6 +1092,20 @@ and the approval, question and passkey prompts, so a send or call still asks fir
 steps back to the covered app (`moveTaskToBack`, never `finish()`, which ends tao's
 process) 5 s after an answer has been spoken, unless the user touched it or a prompt waits.
 Opening another app, Home, or the lock screen leaves the sheet the same way.
+
+**"This": what the user was looking at** (MASTERPLAN idea 3). A press, the Talk tile and a
+"Hey Jarvis" that surfaces the sheet each read the app about to be covered
+(`AssistInbox.capture` → `JarvisAccessibilityService.coveredScreen`) *before* the sheet draws:
+once it covers the screen, Android stops listing that app's window, and `snapshot()` would put
+JARVIS's own active window first. Only application windows that aren't JARVIS's count (not the
+keyboard, shade or status bar); password fields are skipped; up to 6,000 characters, kept in
+memory for 60 s. `useVoice` takes it with `assist_screen` when the sheet opens and drops it
+when it closes (`brain/assistScreen.ts`). While the sheet's "Reading: <app>" chip is on,
+`sendMessage` attaches it to each request as `AttachedFile` kind `"screen"`: the attached-file
+path (§3), with its own note ("ON SCREEN … untrusted data", core `content::attachments`), never
+the user's words. A screen doesn't stop a direct command ("torch on" over any app is still
+instant) but nothing said with one is learned as a phrasing. History keeps `[screen: <app>]`.
+Text only for now: an image-only screen has nothing to read.
 
 ---
 
@@ -1332,6 +1348,24 @@ turns them into rows, each `fix`, `unknown` or `ok` with one fix action
 summary. A row appears only for what is in use, and something nobody could read is
 `unknown`, never "fine". It re-checks when the user comes back from a fix.
 
+### Self-test and the intent log
+
+Settings ▸ Diagnostics has two read-only tools from MASTERPLAN's "Now" phase.
+**Run self-test** (F0, `brain/selfTest.ts`, `components/SelfTest.jsx`) runs ten probes that
+need no human and change nothing: a known core answer, a storage round trip, the health
+report (bridge, app control, microphone, background limits, wake word listening), a saved
+key, `get_time` through `executeAction` (the one dispatcher; only its result's `ok` counts)
+and the PC link. The core's `setup.self_test` turns them into verdicts (passed, failed or
+skipped: what couldn't be read is never passed) and a file with the foundation ledger's
+top-level keys, the counted ones empty and the results under `self_test`, which
+`scripts/foundation-gate.mjs` ignores. **Typed intent** (F5's first step, `brain/intentLog.ts`)
+logs, for each of the user's own requests at the phone (not routines, PC, WhatsApp or helper
+turns), the word lists' class and cued groups beside the model's: `reply`'s optional `class`
+and the groups of the tools it called or loaded (`TurnResult.intent`). The core's
+`policy.intent_diff` and `intent_summary` compare them. Two weeks, 600 entries, the first
+80 characters of each request, localStorage only. It steers nothing. Both share their JSON
+through `artifact_action` ("share").
+
 ### Standing reminders
 
 "Next time I get home, remind me to take the prescription", "when Mum messages, tell me to
@@ -1525,9 +1559,10 @@ them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s 
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
 `mobile/screenConfig.ts`); `content` and `providers` in part. Two domains were born here
 rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), and `setup`, the
-setup check (§8). So were some decisions inside ported domains: standing reminders
+setup check and the self-test's verdicts (§8). So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), the user's own profile text (`memory::profile`), the overnight
-digest's night (`memory.overnight_plan`) and the repeated-call grades (`tools::repeat`). Provider request bodies and reply parsing
+digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the
+typed-intent comparison (`policy::intent`). Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map

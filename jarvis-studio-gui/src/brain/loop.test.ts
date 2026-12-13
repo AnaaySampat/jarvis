@@ -1578,6 +1578,21 @@ describe("runTurn — load_tools", () => {
     expect(out.toolResults).toHaveLength(2);
     expect(out.reply).toBe("Two meetings tomorrow, sir.");
     expect(out.calledTools).toEqual(["load_tools", "manage_schedule", "manage_schedule"]);
+    // What the model needed, for the intent log: the group it loaded and called from.
+    expect(out.intent).toEqual({ groups: ["planner"] });
+  });
+
+  it("reports the class the model's reply gave, for the intent log", async () => {
+    replies.push(call("r", "reply", { text: "Hello, sir.", done: false, class: "chat" }));
+    const out = await runTurn(
+      [{ role: "user", content: "namaste" }],
+      turnPalette(full, new Set()),
+      deps,
+      undefined,
+      full,
+    );
+    expect(out.reply).toBe("Hello, sir.");
+    expect(out.intent).toEqual({ class: "chat", groups: [] });
   });
 
   it("answers a load of an unknown group with the failure", async () => {

@@ -477,6 +477,19 @@ export async function pollAssist(): Promise<{ pressed: boolean; compact: boolean
   return { pressed: s?.pressed === true, compact: s?.compact === true };
 }
 
+/** "This": the words of the app the sheet was opened over, read natively before it drew
+ *  (AssistInbox.capture). Handed over once; null when there is none (no app control, or
+ *  JARVIS itself was on screen). */
+export async function assistScreen(): Promise<{ app: string; label: string; text: string } | null> {
+  const s = await phoneJson<{ ok?: boolean; app?: string; label?: string; text?: string }>(
+    "assist_screen",
+    {},
+  );
+  if (s?.ok !== true || typeof s.text !== "string" || !s.text.trim()) return null;
+  const app = typeof s.app === "string" ? s.app : "";
+  return { app, label: typeof s.label === "string" && s.label ? s.label : app, text: s.text };
+}
+
 /** Leave the assistant sheet: `full` shows the whole app; otherwise JARVIS steps back to
  *  the app it was opened over. Resolves whether the sheet is still showing. */
 export async function closeAssist(full: boolean): Promise<boolean> {

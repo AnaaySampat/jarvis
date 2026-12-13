@@ -20,6 +20,34 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-13, never run on a device: "This", JARVIS reads the app it opens over.** (MASTERPLAN idea 3, first
+step.) The assistant gesture, the Talk tile or "Hey Jarvis" over another app now reads that app's words through the
+accessibility service *before* the see-through sheet draws (once it covers the screen Android stops listing the app's
+window). JARVIS's own windows, the keyboard, the shade and password fields are left out. The sheet shows a
+"Reading: Gmail" chip; while it's on, each request from the sheet carries the words as a labelled untrusted note
+(`kind: "screen"`), the same path as an attached file; a tap turns it off. The words stay in memory until the sheet
+closes and are never saved: history keeps "[screen: Gmail]". A direct command said over an app ("torch on") still runs
+directly; it just isn't learned as a phrasing. Open: text only, no screenshot for image-only screens yet; without app
+control nothing is read; "that summary" from an earlier turn isn't a named thing yet. Checks: JS, Rust; the Kotlin
+compiled in the Build APK workflow (run on `d30ff50`); `AssistInboxTest` gained three cases (not run here: CI runs
+Kotlin unit tests only on main, dev and PRs).
+
+**Built 2026-12-13, never run on a device: the self-test.** (MASTERPLAN F0, first step.) Settings ▸ Diagnostics ▸ Run
+self-test runs ten checks that need nothing from the user and change nothing: the Rust core, a storage round trip, the
+Android bridge, app control, the microphone, background limits, the wake word, a provider key, one tool through the
+dispatcher (`get_time`) and the PC link. Share results saves them as JSON with the foundation ledger's keys, the counted
+ones empty and the results under `self_test`, which `scripts/foundation-gate.mjs` doesn't read: it can't stand in for live
+runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: the overnight runs, torch and timer
+read-backs and replay cases of idea 11 need F1.
+
+**Built 2026-12-13, never run on a device: typed intent, logged.** (MASTERPLAN F5, first step.) The `reply` tool gained
+an optional `class` (chat, normal, hard). For each request the user makes at the phone, Settings ▸ Diagnostics ▸ Typed
+intent logs what the word lists decided (`taskModelClass`, the `TOOL_GROUPS` cues) beside the model's class and the
+groups it called or loaded, with where they disagree (core `policy.intent_diff` / `intent_summary`). Two weeks, up to 600
+entries, the first 80 characters of each request, on the phone only; Share and Clear. Nothing acts on it. Open: the class
+only arrives on turns that end in `reply` (a turn that ends on a tool's own receipt has none); `groups` on the first
+forced call, and language and risk, are for after a week of data. JS and Rust tests only.
+
 **Built 2026-12-12, never run on a device: a phone task's plan on its card.** (MASTERPLAN quick win 14.) The plan the
 operator's model sends with its first command (2–5 steps) was only one "Plan received" row in the chat and a line cut at
 120 characters in the Tasks feed. The Tasks sheet's card now lists it under Plan, and a replan replaces it. No step is

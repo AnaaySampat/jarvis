@@ -2591,6 +2591,21 @@ html.app-mobile .state-msg-title {
   font-weight: 500;
   color: var(--text-pri);
 }
+/* Self-test results and the intent log's numbers (SelfTest.jsx). */
+.sp-selftest {
+  margin: 0;
+  padding: 0 0 0 2px;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-sec);
+}
+.sp-selftest-passed > span {
+  color: var(--accent);
+}
+.sp-selftest-failed > span {
+  color: #ff6b6b;
+}
 .sp-desc {
   font-size: 12.5px;
   line-height: 1.55;

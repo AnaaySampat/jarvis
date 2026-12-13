@@ -48,10 +48,19 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
       count(run.metrics, "empty_retries");
       out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
     }
+    noteIntentClass(turn, out);
     return asAnswer(out);
   } finally {
     count(run.metrics, "choosing_ms", Date.now() - started);
   }
+}
+
+/** The model's own read of the request's class, from its first `reply` that gives one
+ *  (MASTERPLAN F5's logging: intentLog.ts compares it with the word lists). */
+function noteIntentClass(turn: TurnState, out: LLMReply): void {
+  if (turn.intentClass) return;
+  const said = out.toolCalls.find((c) => c.name === REPLY && typeof c.args?.class === "string");
+  if (said) turn.intentClass = String(said.args!.class);
 }
 
 /** The ladder ran out on a 400: the last model's reply to this request failed, not its quota. */

@@ -15,6 +15,8 @@ import { undoFor } from "./undo";
 import { rememberTurn } from "./history";
 import { directChainTurn, directCommandTurn, directImageTurn, directReadTurn } from "./directPaths";
 import { buildTurnRequest } from "./turnContext";
+import { recordIntent } from "../intentLog";
+import { taskModelClass } from "../modelPolicy";
 import type { BrainContext, TurnOutput, TurnScope } from "./context";
 
 export async function turn(
@@ -32,7 +34,9 @@ export async function turn(
 
   const file = request?.file;
   // With a photo or a file attached the request is about that, never an instant command.
-  const attached = Boolean(images?.length || file);
+  // What was on screen (assistScreen.ts) rides along with every request from the assistant
+  // sheet, so "torch on" said there stays one: it only stops a phrasing being learned.
+  const attached = Boolean(images?.length || (file && file.kind !== "screen"));
   const instant = !scope && !attached;
   const tv = deps.tv != null;
   // Phrasings learned from the model's own answers (learnedPhrasings.ts): only the user's
@@ -77,7 +81,7 @@ export async function turn(
   const image = instant ? directImageTurn(ctx, deps, text, display, request) : undefined;
   if (image) return await image;
 
-  const { messages, tools, fullTools } = await buildTurnRequest(
+  const { messages, tools, fullTools, cued, recent } = await buildTurnRequest(
     ctx,
     config,
     deps,
@@ -88,15 +92,28 @@ export async function turn(
     includeConversation,
   );
 
-  const { reply, toolResults, status } = await runTurn(
+  const { reply, toolResults, status, intent } = await runTurn(
     messages,
     tools,
     deps,
     opts.onFallback,
     fullTools,
   );
+  // The user's own requests at the phone: the word lists' read beside the model's (F5's
+  // logging; it steers nothing). Not a routine's steps, nor a PC, WhatsApp or helper turn.
+  if (!scope && !request?.routine) {
+    const objective = conversationObjective(messages);
+    recordIntent({
+      words: objective,
+      regexClass: taskModelClass(objective),
+      cued,
+      recent,
+      ...(intent?.class ? { modelClass: intent.class } : {}),
+      used: intent?.groups ?? [],
+    });
+  }
   // The request itself, not a "Done" that resumed an earlier one: a phrasing to learn?
-  if (instant && conversationObjective(messages) === text) {
+  if (instant && !file && conversationObjective(messages) === text) {
     const before = messages.filter((m) => m.role === "assistant" && m.content).at(-1);
     const noted = learnFrom(text, toolResults, before?.content ?? "");
     // The first time: offer to remember it rather than wait for a second answer.
@@ -128,7 +145,7 @@ export async function turn(
       // Only a marker: the file's text isn't the user's words (the nightly digest learns
       // from those) and would be resent with every later request.
       content: file
-        ? `${text} [file attached: ${file.name}]`
+        ? `${text} [${file.kind === "screen" ? "screen" : "file attached"}: ${file.name}]`
         : images?.length
           ? `${text} [photo attached]`
           : text,

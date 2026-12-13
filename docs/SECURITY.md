@@ -40,6 +40,13 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which holds
   model keys and the user's recent words in native memory for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- "This" (2026-12-13, not yet run on a phone): opening the assistant sheet over an app reads
+  that app's words (password fields skipped) and, while the sheet's "Reading: <app>" chip is
+  on, sends them to the chat model with each request from the sheet, as a labelled untrusted
+  note. They stay in memory until the sheet closes and aren't saved. This widens M1: someone
+  else's message on screen now reaches a full-tool turn without the user pasting it. Sends and
+  calls still need approval. The self-test and the typed-intent log only read; the log keeps
+  the first 80 characters of each request on the phone until shared.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -52,7 +59,9 @@ pages, search results, notifications, messages, files and the clipboard. The sys
 marks it as data, notification text is labelled and codes redacted, sends and calls need
 approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). A file the user
 attaches (PDF or text) arrives in its own note labelled untrusted data, never as the request,
-and isn't kept in history (`attachments.ts`); the turn still has the full tool set. None of
+and isn't kept in history (`attachments.ts`); so does what was on screen when the assistant
+sheet opened ("This", kind `screen`, on by default, a chip turns it off); the turn still has
+the full tool set. None of
 that stops a model from being steered into a low-risk action. There is no allow-list of
 drivable apps.
 

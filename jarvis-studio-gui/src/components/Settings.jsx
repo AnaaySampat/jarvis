@@ -22,6 +22,7 @@ import EcosystemHealth from "./EcosystemHealth";
 import AboutYou from "./AboutYou";
 import SetupCheck from "./SetupCheck";
 import UpdateSettings from "./UpdateSettings";
+import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 import StateMessage from "./StateMessage";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
@@ -332,6 +333,7 @@ export default function Settings({
   onRefreshModels,
   onRerankModels,
   onRepairSetup,
+  onSelfTest,
   onOpenCustomize,
   gestureControls,
   onOpenHandsFree,
@@ -1678,6 +1680,8 @@ export default function Settings({
           </button>
         </Field>
       </Group>
+      {IS_MOBILE && <SelfTestGroup onRun={onSelfTest} sysInfo={sysInfo} pcState={pcState} />}
+      {IS_MOBILE && <IntentLogGroup />}
     </>
   );
 
@@ -1907,7 +1911,8 @@ export default function Settings({
         title: "Ecosystem Health",
         icon: "wrench",
         desc: "Connections, permissions, readiness and private diagnostics.",
-        words: "health diagnostics permissions background compatibility version debug",
+        words:
+          "health diagnostics permissions background compatibility version debug self-test self test intent log",
         value: "",
         tone: null,
         body: diagnosticsPage,

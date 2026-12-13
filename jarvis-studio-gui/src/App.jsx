@@ -145,6 +145,7 @@ export default function App() {
     refreshModels,
     rerankModels,
     repairSetup,
+    selfTest,
     sendMessage,
     activeAgent,
     pickAgent,
@@ -1275,6 +1276,7 @@ export default function App() {
             onRefreshModels={refreshModels}
             onRerankModels={rerankModels}
             onRepairSetup={repairSetup}
+            onSelfTest={selfTest}
             onOpenCustomize={() => {
               setShowSettings(false);
               setCustomizeOpen(true);

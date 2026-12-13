@@ -3,6 +3,30 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## "This", the self-test and the intent log (added 2026-12-13)
+
+Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `AssistInboxTest` cases haven't run. Build the APK first.
+
+- [ ] **"Reading: Gmail".** With app control on, open an email in Gmail, then the assistant gesture: the sheet shows
+  "Reading: Gmail". Say "summarise this": the answer is about that email. Repeat from WhatsApp ("reply to this saying
+  I'll be late": the approval card names the person in the open chat), a coaching app's question ("explain this
+  question"), a web page in Chrome ("translate this to Hindi") and a calendar invite ("add this to my calendar").
+- [ ] **The same with "Hey Jarvis" and the Talk tile.** Over an open app, the chip shows that app. From the tile, note
+  what it shows (the shade covers the app: no chip is fine, a wrong app isn't).
+- [ ] **Tapped off.** Tap the chip ("Not reading Gmail"), ask "what's this?": JARVIS says it can't see it, nothing from
+  the screen in the answer.
+- [ ] **Never JARVIS itself, never a password.** Open the gesture from JARVIS's own full screen: no chip. On a login
+  screen with a password typed: the chip may show, and the password never reaches the answer (ask "what did I type?").
+- [ ] **Switches still direct.** Over any app with the chip on, "torch on": it's on at once, no model wait.
+- [ ] **Nothing kept.** After the sheet closes, open the full chat: the request shows with "[screen: Gmail]", and a
+  follow-up typed in the full app knows nothing of the screen.
+- [ ] **Self-test.** Settings ▸ Diagnostics ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
+  "Switched off in Settings"; with no PC paired: skipped). Share results opens the share sheet with
+  `jarvis-self-test.json`; it lists the ten results and the ledger's empty keys.
+- [ ] **Intent log.** Make ten requests, some in Hinglish ("kal subah 6 baje alarm laga do", "torch band karo"). Settings
+  ▸ Diagnostics ▸ Typed intent shows the counts; Share log gives the JSON with each request's first 80 characters, its
+  word-list class and groups, and the model's class and groups. Clear empties it.
+
 ## Masterplan quick wins (added 2026-12-12)
 
 Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotlin; no Kotlin unit test has run. Build the APK first.

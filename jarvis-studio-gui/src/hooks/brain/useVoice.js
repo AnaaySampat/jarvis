@@ -7,7 +7,8 @@
  *             it the wanted config and never tears it down (CLAUDE.md rule 6). */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { closeAssist, pollAssist } from "../../brain/platform";
+import { assistScreen, closeAssist, pollAssist } from "../../brain/platform";
+import { clearScreen, setScreen } from "../../brain/assistScreen";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import {
   MicRecorder,
@@ -305,11 +306,28 @@ export function useVoice({
   // there's no voice key. Native drops a press after 20 s, and so does this.
   const [assistCompact, setAssistCompact] = useState(false);
   const assistPressRef = useRef(0);
+  const compactRef = useRef(false);
   useEffect(() => {
+    // "This": a sheet that opens takes what native read of the app under it; one that
+    // closes drops it (assistScreen.ts).
+    const sheet = (compact) => {
+      if (compact === compactRef.current) return;
+      compactRef.current = compact;
+      if (!compact) return clearScreen();
+      void assistScreen()
+        .then((screen) => {
+          if (compactRef.current) setScreen(screen);
+        })
+        .catch(() => setScreen(null));
+    };
     const tick = async () => {
       // Native leaves the sheet whenever JARVIS leaves the screen (MainActivity.onStop).
-      if (document.visibilityState !== "visible") return setAssistCompact(false);
+      if (document.visibilityState !== "visible") {
+        sheet(false);
+        return setAssistCompact(false);
+      }
       const { pressed, compact } = await pollAssist();
+      sheet(compact);
       setAssistCompact(compact);
       if (pressed) assistPressRef.current = Date.now();
       if (!assistPressRef.current || !secretsReady || !brainRef.current) return;

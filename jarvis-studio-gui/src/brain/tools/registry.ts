@@ -204,6 +204,12 @@ export const REPLY_TOOL = fn(
       "True if the text states something about the user's phone, PC or TV as it is now (a " +
         "setting, a value, what's on screen or playing); false for general knowledge and chat.",
     ),
+    // Logged beside the word lists' own class (intentLog.ts, MASTERPLAN F5); steers nothing.
+    class: str(
+      "How demanding the user's request was: chat (a greeting or thanks), normal, or hard " +
+        "(analysis, planning, a long or several-part task).",
+      ["chat", "normal", "hard"],
+    ),
   },
   ["text", "done"],
 );

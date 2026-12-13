@@ -55,6 +55,10 @@ export interface TurnRequest {
   tools: ToolDeclaration[];
   /** The whole palette load_tools can add from. */
   fullTools: ToolDeclaration[];
+  /** The groups the request's words cued, and the ones the last two answers used: what
+   *  the word lists decided, for the intent log (intentLog.ts). */
+  cued: string[];
+  recent: string[];
 }
 
 export async function buildTurnRequest(
@@ -101,10 +105,9 @@ export async function buildTurnRequest(
       (!scope?.onlyTools || scope.onlyTools.has(t.name)) &&
       (!scope?.informationOnly || informationOnly(toSpec(t.name, {}))),
   );
-  const tools = turnPalette(
-    fullTools,
-    new Set([...groupsFor(objective), ...recentToolGroups(history), ...(scope?.groups ?? [])]),
-  );
+  const cued = [...groupsFor(objective)];
+  const recent = [...new Set(recentToolGroups(history))];
+  const tools = turnPalette(fullTools, new Set([...cued, ...recent, ...(scope?.groups ?? [])]));
   const facts = await factsP;
   // A standing reminder waiting for these words (or this routine) fires now: counted
   // once, here, for the user's own requests only, never a scoped one (WhatsApp, the PC).
@@ -164,5 +167,5 @@ export async function buildTurnRequest(
         : {}),
     },
   ];
-  return { messages, tools, fullTools };
+  return { messages, tools, fullTools, cued, recent };
 }

@@ -2,8 +2,9 @@
 // assistant gesture (AssistInbox.kt makes the window see-through). App hides the full UI
 // while it shows (html.assist-compact); approval and question prompts still show over it,
 // so a request that needs a tap is never stranded behind the sheet.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "./Icon";
+import { onScreenChange, screenState, setScreenOn } from "../brain/assistScreen";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import "./assist-sheet.css";
@@ -24,6 +25,14 @@ const plain = (text) =>
     .replace(/\s+/g, " ")
     .trim();
 const latest = (items, role) => [...items].reverse().find((m) => m.role === role);
+
+// screenState() returns a new object each call: compare by value for the store.
+let lastScreen = null;
+function screenSnapshot() {
+  const next = screenState();
+  if (next?.label !== lastScreen?.label || next?.on !== lastScreen?.on) lastScreen = next;
+  return lastScreen;
+}
 
 /**
  * `onClose(full)`: full opens the whole app, otherwise JARVIS steps back to the app it
@@ -52,6 +61,9 @@ export default function AssistSheet({
     setStart({ ...start, messages: messages.length });
   }
   const [touched, setTouched] = useState(false);
+  // "This": the app under the sheet, read before it drew (assistScreen.ts). While the chip
+  // is on, each request from here carries its words; a tap turns that off.
+  const screen = useSyncExternalStore(onScreenChange, screenSnapshot);
   const fresh = messages.slice(start.messages);
   const ask = latest(fresh, "user");
   const reply = latest(fresh, "jarvis");
@@ -99,6 +111,22 @@ export default function AssistSheet({
         {ask && <p className="as-ask">{plain(ask.text)}</p>}
         {replyText && <p className="as-reply">{replyText}</p>}
         {warning && <p className="as-warn">{warning.text}</p>}
+        {screen && (
+          <button
+            type="button"
+            className={`as-screen${screen.on ? " is-on" : ""}`}
+            aria-pressed={screen.on}
+            onClick={() => setScreenOn(!screen.on)}
+            title={
+              screen.on
+                ? "JARVIS reads what's on screen with your request. Tap to stop."
+                : "Tap to let JARVIS read what's on screen with your request."
+            }
+          >
+            <Icon name={screen.on ? "eye" : "eyeOff"} size={14} />
+            {screen.on ? `Reading: ${screen.label}` : `Not reading ${screen.label}`}
+          </button>
+        )}
         <div className="as-actions">
           <button type="button" className="as-open" onClick={() => onClose(true)}>
             Open JARVIS

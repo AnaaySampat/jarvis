@@ -38,6 +38,7 @@ import {
   settleTurn,
 } from "./turn/finish";
 import { NOT_REVIEWED } from "./completion";
+import { groupOf } from "./tools/registry";
 
 // The reply checks moved to replyChecks.ts (their logic is Rust); importers keep this path.
 export {
@@ -57,6 +58,9 @@ export interface TurnResult {
   calledTools: string[];
   /** Ended on one verified action's own receipt (oneStep.ts): no completion review. */
   settled?: boolean;
+  /** What the model made of the request (intentLog.ts): `reply`'s class, and the tool
+   *  groups it called from or loaded. Logged only. */
+  intent?: { class?: string; groups: string[] };
 }
 
 /**
@@ -120,6 +124,12 @@ export async function runTurn(
       applyVerdict(output, run, objective, verdict, verificationStarted, turn);
     }
     settleTurn(output, run, objective, scopedDeps, turn);
+    output.intent = {
+      ...(turn.intentClass ? { class: turn.intentClass } : {}),
+      groups: [
+        ...new Set([...turn.calledTools.flatMap((name) => groupOf(name) ?? []), ...turn.loaded]),
+      ],
+    };
     return output;
   } catch (error) {
     run.reason = "Execution interrupted. Inspect completed and pending work before retrying.";

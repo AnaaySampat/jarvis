@@ -12,6 +12,8 @@ use crate::bridge::{run, unknown, CoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod self_test;
+
 /// The phone's own answers, each absent when it couldn't be read.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -86,6 +88,12 @@ pub struct Report {
 pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
     match name {
         "check" => run(args, |(facts,): (Facts,)| check(&facts)),
+        "self_test" => run(
+            args,
+            |(probes, build_id, at): (self_test::Probes, String, String)| {
+                self_test::evidence(&probes, &build_id, &at)
+            },
+        ),
         _ => unknown(name),
     }
 }

@@ -9,6 +9,7 @@ import { WorkflowJournal } from "../../brain/workflow";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
+import { screenFile } from "../../brain/assistScreen";
 import { isOnline, publicChatError } from "../useChatActivity";
 import { chatFailure } from "../../brain/chatFailure";
 import { fileBase64, shrinkToJpeg } from "./media";
@@ -83,7 +84,11 @@ export function useChatTurns({
    *  working on the last request, which a warning says), else true once the turn is over. */
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, options = {}) => {
-      const { action, file, routine, onReplySpoken } = options;
+      const { action, routine, onReplySpoken } = options;
+      // From the assistant sheet with its "Reading: <app>" chip on, what was on screen
+      // rides along ("This", assistScreen.ts). Never with another attachment, an action
+      // or a request for the PC.
+      const file = options.file ?? (!action && !photo && !targetPc ? screenFile() : undefined);
       let t = (text || "").trim();
       const voice = voiceMarksRef.current;
       voiceMarksRef.current = null;
@@ -95,7 +100,7 @@ export function useChatTurns({
         !display &&
         !photo &&
         !action &&
-        !file &&
+        (!file || file.kind === "screen") &&
         !targetPc &&
         !pcCommandModeRef.current &&
         !searchNextRef.current;
@@ -148,7 +153,7 @@ export function useChatTurns({
         action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
       // History keeps that a file was attached, never what it said (attachments.ts).
       const chat = await beginChat(
-        file ? `${t} [file attached: ${file.name}]` : t,
+        file ? `${t} [${file.kind === "screen" ? "screen" : "file attached"}: ${file.name}]` : t,
         display || (onPc ? `💻 On your PC: ${t}` : undefined),
         photo,
         false,

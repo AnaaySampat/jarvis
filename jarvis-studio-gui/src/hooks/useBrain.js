@@ -30,6 +30,7 @@
  * interrupted runs.
  */
 
+import { runSelfTest } from "../brain/selfTest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrain } from "../brain";
 import { createStore } from "../brain/memory/store";
@@ -432,6 +433,15 @@ export function useBrain() {
     refreshModels,
     rerankModels,
     repairSetup,
+    // Settings ▸ Diagnostics ▸ Run self-test (brain/selfTest.ts): read-only checks, the one
+    // dispatch being get_time through the brain's own entry.
+    selfTest: (inputs) =>
+      runSelfTest({
+        ...inputs,
+        executeAction: brainRef.current
+          ? (spec) => brainRef.current.executeAction(spec)
+          : undefined,
+      }),
     sendMessage,
     warmUp,
     sendCommand: chat.sendCommand,

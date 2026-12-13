@@ -34,7 +34,10 @@ Each one built is recorded in [STATUS](STATUS.md), with its device checks in
 [TESTS-NEEDED](TESTS-NEEDED.md). On 13 Dec 2026 the developer chose the same for the rest of
 the "Now" phase: "This" (idea 3), the self-test button (F0) and the typed-intent logging (the
 first step of F5) are built ahead of the gate too. The foundations after them (F1–F6) are not
-covered by that choice.
+covered by that choice. All three are now built (STATUS, 13 Dec), none run on a device yet. The F5 step
+differs from its wording below in one way: the model's class rides on `reply` (logged when a turn ends in it), and
+the groups it needed are read from the tools it called or loaded, rather than a `groups` field on the first forced
+call, so no schema is added to every tool before a week of data says it's worth it.
 
 ---
 
@@ -208,7 +211,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 - F6 → App Atlas (2), compiled routines, self-healing skills, skill capsules.
 
 **In order**
-1. **Now (days to 2 weeks):** the quick wins below, "This" (3), the self-test button (F0), and the typed-intent logging (F5 first step). None needs a foundation.
+1. **Now (days to 2 weeks):** the quick wins below, "This" (3), the self-test button (F0), and the typed-intent logging (F5 first step). None needs a foundation. *All built by 13 Dec 2026; their device checks are in TESTS-NEEDED.*
 2. **Next (weeks):** F1, F3 and F4 in parallel. Ship the first visible wins on each: a native read-only routine, "what did I miss", and the native Send / Cancel notification.
 3. **Then:** F2 (plan runner) and F6 (Atlas traces). Ship compiled routines and the first learned skills.
 4. **After that:** Missions with the JEE goal as the flagship, the chief of staff, the full Pocket Jarvis, earned trust.

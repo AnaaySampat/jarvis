@@ -97,6 +97,26 @@ html.assist-compact .update-overlay {
   color: #ffb648;
   font-size: 14px;
 }
+/* "Reading: Gmail": what's on screen goes with the request; a tap turns it off. */
+.as-screen {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font: inherit;
+  font-size: 13px;
+}
+.as-screen.is-on {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
 .as-actions {
   display: flex;
   align-items: center;
