@@ -151,6 +151,9 @@ export interface ContactTarget {
   app: string;
 }
 
+export type SavedAttachment =
+  { ok: true; path: string; name: string; bytes: number } | { ok: false; summary: string };
+
 /** A failed lookup: `names` are the contacts it was torn between ("ambiguous") or the
  *  nearest saved names ("not_found"), when native gave them. */
 export type ContactLookup =
@@ -172,7 +175,11 @@ export interface Notice {
 export interface DirectControl {
   device(spec: DeviceActionSpec): Promise<ToolResult>;
   resolveContact(to: string, app: string): Promise<ContactLookup>;
-  message(target: ContactTarget, text: string): Promise<ToolResult>;
+  /** `file`: a path `saveAttachment` returned, attached on WhatsApp for the user to send. */
+  message(target: ContactTarget, text: string, file?: string): Promise<ToolResult>;
+  /** A file JARVIS made, written as a real file a message can attach (Outbox.kt). Nothing
+   *  is shared or sent. Absent where there is no native side. */
+  saveAttachment?(name: string, content: string): Promise<SavedAttachment>;
   /** A phone call, or a WhatsApp voice/video call when `target.app` is "whatsapp". */
   call(target: ContactTarget, video?: boolean): Promise<ToolResult>;
   readNotifications(app: string, from: string): Promise<ToolResult>;
@@ -746,7 +753,16 @@ const calendarAction = (action: string, args: Partial<typeof CALENDAR_KEYS> = {}
   phoneInvoke("calendar_action", { ...CALENDAR_KEYS, ...args, action });
 
 const DEVICE_KEYS = { value: 0, query: "", app: "", mode: "" };
-const COMM_KEYS = { to: "", text: "", app: "", name: "", number: "", route: "", video: false };
+const COMM_KEYS = {
+  to: "",
+  text: "",
+  app: "",
+  name: "",
+  number: "",
+  route: "",
+  video: false,
+  file: "",
+};
 const NOTIFICATION_KEYS = { app: "", from: "", all: false };
 
 interface NativeReply extends NativeActionReply {
@@ -1335,7 +1351,22 @@ export const androidPlatform: Platform = {
         },
       };
     },
-    message: async (target, text) => toResult(await commAction("message", { ...target, text })),
+    message: async (target, text, file = "") =>
+      toResult(await commAction("message", { ...target, text, file })),
+    async saveAttachment(name, content) {
+      const res = await phoneJson<NativeReply & { path?: string; name?: string; bytes?: number }>(
+        "artifact_action",
+        { action: "save", name, content },
+      );
+      if (!res?.ok || !res.path)
+        return { ok: false, summary: res?.summary || "I couldn't save it as a file." };
+      return {
+        ok: true,
+        path: String(res.path),
+        name: String(res.name ?? name),
+        bytes: Number(res.bytes ?? 0),
+      };
+    },
     call: async (target, video = false) => toResult(await commAction("call", { ...target, video })),
     missed,
     decisions: decisionRouter,

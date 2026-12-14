@@ -112,19 +112,29 @@ export const PHONE_TOOLS: ToolDef[] = [
       "says text/SMS or names another app. Call it straight away — don't ask in chat " +
       "first: JARVIS shows its own on-screen confirmation with the exact person, number " +
       "and text. Other apps (Telegram, Instagram…) only work as a reply to a " +
-      "notification from that person.",
+      "notification from that person. To send a page, document or code JARVIS made with " +
+      "make_artifact, put its artifact id in `file` (WhatsApp only, one file per call; " +
+      "`text` then is an optional note). WhatsApp opens with the file attached and the " +
+      "user taps Send there, so it is attached, not sent: never say a file was sent. No " +
+      "other file can be attached (no photos, downloads or phone files), so don't text a " +
+      "summary instead and call that sending the file.",
     params: {
       to: str("Who: the contact's name as the user said it, or a phone number."),
-      text: str("The exact message to send."),
+      text: str("The exact message to send. With `file`: an optional note to go with it."),
       app: str("Which app: 'whatsapp' (default), 'sms', or another messaging app's name."),
+      file: str(
+        "WhatsApp only: the id of an artifact JARVIS made (from make_artifact's " +
+          "'(artifact <id>)'), to attach as a file. Omit for a text message.",
+      ),
     },
-    required: ["to", "text"],
+    required: ["to"],
     native: true,
     lower: (a) => ({
       type: "message",
       to: a.to ?? "",
       text: a.text ?? "",
       app: a.app ?? "whatsapp",
+      ...(a.file ? { file: a.file } : {}),
     }),
   },
   {

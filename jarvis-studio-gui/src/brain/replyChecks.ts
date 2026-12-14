@@ -20,6 +20,16 @@ export function claimedWithoutActing(userText: string, reply: string, ranTools: 
   return coreCall("language.claimed_without_acting", userText, reply, ranTools);
 }
 
+/**
+ * "Said the file was sent": the user asked to send something, and a sentence of the reply
+ * says a file, document or page was sent or shared. No tool sends a file by itself:
+ * send_message can only attach one JARVIS made, and the user taps WhatsApp's Send
+ * (trace 2026-12-14, prompt 1). The caller decides what the model is told.
+ */
+export function claimsFileSent(userText: string, reply: string): boolean {
+  return coreCall("language.claims_file_sent", userText, reply);
+}
+
 /** What tools returned on earlier turns: the results history replays (conversation.ts
  *  withToolTrace) before the current request. */
 export function pastResults(messages: ChatMessage[]): string[] {

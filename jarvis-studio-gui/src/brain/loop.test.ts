@@ -481,7 +481,12 @@ describe("validated and deduplicated execution", () => {
     results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."));
     replies.push(
       { text: "", toolCalls: [call("a", "set_alarm", { hour: 7, minute: 0 })] },
-      { text: "", toolCalls: [call("b", "phone_task", { goal: "open Clock, set a 7am alarm" , consequence: "change" })] },
+      {
+        text: "",
+        toolCalls: [
+          call("b", "phone_task", { goal: "open Clock, set a 7am alarm", consequence: "change" }),
+        ],
+      },
       { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
       answer,
     );
@@ -496,7 +501,12 @@ describe("validated and deduplicated execution", () => {
   it("runs no other change after a phone task with an unknown outcome, and says so", async () => {
     results.push({ ok: false, summary: "Lost the phone task mid-way.", error: "operator_lost" });
     replies.push(
-      { text: "", toolCalls: [call("a", "phone_task", { goal: "order my usual on Swiggy" , consequence: "external" })] },
+      {
+        text: "",
+        toolCalls: [
+          call("a", "phone_task", { goal: "order my usual on Swiggy", consequence: "external" }),
+        ],
+      },
       { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
       { text: "Ordered, and Do Not Disturb is on.", toolCalls: [] },
     );
@@ -571,7 +581,7 @@ describe("validated and deduplicated execution", () => {
       {
         text: "",
         toolCalls: [
-          call("b", "phone_task", { goal: "Set the seven o'clock alarm" , consequence: "change" }),
+          call("b", "phone_task", { goal: "Set the seven o'clock alarm", consequence: "change" }),
           call("c", "get_time", {}),
         ],
       },
@@ -1118,7 +1128,9 @@ describe("runTurn — said it did it but didn't", () => {
       },
       {
         text: "",
-        toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective, consequence: "look" } }],
+        toolCalls: [
+          { id: "fresh-imei", name: "phone_task", args: { goal: objective, consequence: "look" } },
+        ],
       },
       { text: "Here is the verified phone result.", toolCalls: [] },
     );
@@ -1172,7 +1184,12 @@ describe("runTurn — said it did it but didn't", () => {
     // Live 2026-09-23: the model copied an earlier turn instead of calling phone_task.
     replies.push(
       { text: "I've opened Android's Accessibility settings.", toolCalls: [] },
-      { text: "", toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find storage", consequence: "look" } }] },
+      {
+        text: "",
+        toolCalls: [
+          { id: "c1", name: "phone_task", args: { goal: "find storage", consequence: "look" } },
+        ],
+      },
       { text: "55.2 GB is used.", toolCalls: [] },
     );
     const out = await ask("On my phone, open Settings and find how much storage is used");
@@ -1220,6 +1237,50 @@ describe("runTurn — said it did it but didn't", () => {
     // The recheck round made no call, so the one action still ends the turn on its receipt.
     expect(seen).toHaveLength(2);
     expect(out.reply).toBe("Flashlight off.");
+  });
+
+  describe("a file said to be sent (trace 2026-12-14, prompt 1)", () => {
+    const request = "Make a document about fighter jets and send that file to Dad on WhatsApp";
+    const send = (args: Record<string, unknown>) => ({
+      text: "",
+      toolCalls: [{ id: "s", name: "send_message", args: { to: "Dad", ...args } }],
+    });
+
+    it("rechecks a text summary called sending the file", async () => {
+      results.push({
+        ok: true,
+        summary: "Sent to Dad on WhatsApp.",
+        status: "succeeded",
+      } as ToolResult);
+      replies.push(
+        send({ text: "Fighter jets: a summary" }),
+        { text: "I've sent the document to Dad on WhatsApp.", toolCalls: [] },
+        { text: "I texted Dad a summary; the document itself wasn't attached.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(seen.at(-1)!.at(-1)).toMatch(/no file was\s+attached/);
+      expect(out.reply).toBe("I texted Dad a summary; the document itself wasn't attached.");
+    });
+
+    it("tells the model an attached file still waits on the user's Send", async () => {
+      const attached =
+        "I opened WhatsApp with Fighter-jets.html attached for Dad. It isn't sent yet: check it's Dad's chat and tap Send.";
+      results.push({
+        ok: true,
+        summary: attached,
+        status: "succeeded",
+        data: { attached: "Fighter-jets.html", sent: false },
+      } as ToolResult);
+      replies.push(
+        send({ file: "lq3x9a2b" }),
+        { text: "Done, the HTML page has been sent to Dad.", toolCalls: [] },
+        { text: "Done, the HTML page has been sent to Dad.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(seen.at(-1)!.at(-1)).toMatch(/only attached/);
+      // Said twice: the attach step's own words are the answer.
+      expect(out.reply).toBe(attached);
+    });
   });
 
   it("checks only once", async () => {
@@ -1461,7 +1522,13 @@ describe("runTurn — answered about the phone without looking", () => {
       { text: "Phone info: Android 14.", toolCalls: [] },
       {
         text: "",
-        toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find the Android version", consequence: "look" } }],
+        toolCalls: [
+          {
+            id: "c1",
+            name: "phone_task",
+            args: { goal: "find the Android version", consequence: "look" },
+          },
+        ],
       },
       { text: "Android 16.", toolCalls: [] },
     );
@@ -1477,13 +1544,21 @@ describe("runTurn — answered about the phone without looking", () => {
       {
         text: "",
         toolCalls: [
-          { id: "r", name: "reply", args: { text: "बैटरी 80% है।", done: false, about_device: true } },
+          {
+            id: "r",
+            name: "reply",
+            args: { text: "बैटरी 80% है।", done: false, about_device: true },
+          },
         ],
       },
       {
         text: "",
         toolCalls: [
-          { id: "c1", name: "phone_task", args: { goal: "read the battery level", consequence: "look" } },
+          {
+            id: "c1",
+            name: "phone_task",
+            args: { goal: "read the battery level", consequence: "look" },
+          },
         ],
       },
       { text: "बैटरी 64% है।", toolCalls: [] },
@@ -1497,7 +1572,9 @@ describe("runTurn — answered about the phone without looking", () => {
   it("not for general knowledge the label says isn't about the device", async () => {
     replies.push({
       text: "",
-      toolCalls: [{ id: "r", name: "reply", args: { text: "८८४८ मीटर।", done: false, about_device: false } }],
+      toolCalls: [
+        { id: "r", name: "reply", args: { text: "८८४८ मीटर।", done: false, about_device: false } },
+      ],
     });
     const out = await ask("एवरेस्ट कितना ऊँचा है?");
     expect(dispatched).toEqual([]);
@@ -1741,7 +1818,7 @@ describe("runTurn — several commands in one request", () => {
     });
     replies.push(
       step("a", "set_alarm", { hour: 6, minute: 0 }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth", consequence: "change" }),
       done,
     );
     const out = await ask("set an alarm for 6am and turn on bluetooth");
@@ -1758,8 +1835,8 @@ describe("runTurn — several commands in one request", () => {
       data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` },
     });
     replies.push(
-      step("a", "phone_task", { goal: "Turn on Wi-Fi" , consequence: "change" }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
+      step("a", "phone_task", { goal: "Turn on Wi-Fi", consequence: "change" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth", consequence: "change" }),
       { text: "Wi-Fi and Bluetooth are on.", toolCalls: [] },
     );
     const out = await ask("turn on wifi and bluetooth");

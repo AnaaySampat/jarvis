@@ -81,6 +81,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "claimed_without_acting" => run(args, |(user, reply, ran): (String, String, bool)| {
             reply_checks::claimed_without_acting(&user, &reply, ran)
         }),
+        "claims_file_sent" => run(args, |(user, reply): (String, String)| {
+            reply_checks::claims_file_sent(&user, &reply)
+        }),
         "past_results" => run(args, |(messages,): (Vec<ChatMessage>,)| {
             reply_checks::past_results(&messages)
         }),

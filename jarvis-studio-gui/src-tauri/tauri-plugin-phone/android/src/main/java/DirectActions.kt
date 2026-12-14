@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.SearchManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -32,6 +33,7 @@ import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import android.view.KeyEvent
 import androidx.core.app.ActivityCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import app.tauri.plugin.JSObject
 import java.util.Locale
@@ -935,6 +937,8 @@ internal object DirectActions {
     }
 
     private fun message(act: Activity, a: CommActionArgs): JSObject {
+        // A file goes before any reply-by-notification: a notification reply carries words only.
+        if (a.file.isNotBlank()) return whatsappFile(act, a)
         val text = a.text.trim()
         if (text.isEmpty()) return res(false, "What should the message say?")
         val app = appOf(a.app)
@@ -1019,6 +1023,55 @@ internal object DirectActions {
             sent -> res(true, "Sent to $name on WhatsApp.")
             tapped -> res(false, "I pressed Send, but couldn't confirm the message left. Check your chat with $name.", "unverified")
             else -> res(false, "WhatsApp didn't show a Send button — $name may not be on WhatsApp. Nothing was sent.", "not_sent")
+        }
+    }
+
+    /**
+     * A file JARVIS made (Outbox.kt), handed to WhatsApp as an attachment: ACTION_SEND with
+     * a FileProvider URI, aimed at the approved number's chat (WhatsApp's "jid" extra). Click-
+     * to-chat links carry words only, so this is the one way in for a file.
+     *
+     * JARVIS doesn't press Send here: WhatsApp's preview screen is left for the user's tap,
+     * and the result says the file is attached and not sent. Without a number (a group, or
+     * someone saved only in WhatsApp) WhatsApp asks which chat, and the user picks it.
+     */
+    private fun whatsappFile(act: Activity, a: CommActionArgs): JSObject {
+        val name = a.name.ifBlank { a.number }.ifBlank { "them" }
+        if (appOf(a.app) != "whatsapp") {
+            return res(false, "I can only attach a file on WhatsApp. Nothing was sent.", "unsupported")
+        }
+        val file = Outbox.find(act.cacheDir, a.file)
+            ?: return res(false, "The file I made for $name isn't on the phone any more, so nothing was attached or sent. Ask me to send it again.", "file_missing")
+        if (JarvisAccessibilityService.instance?.isDeviceLocked() == true) {
+            return res(false, "The phone is locked, so I couldn't open WhatsApp. Nothing was attached or sent.", "device_locked")
+        }
+        val pkg = WHATSAPP.firstOrNull { installed(act, it) } ?: return res(false, "WhatsApp isn't installed.", "unsupported")
+        if (suspended(act, pkg)) return pausedApp("WhatsApp")
+        val digits = if (a.number.isBlank()) null else {
+            internationalDigits(act, a.number)
+                ?: return res(false, "I couldn't turn ${a.number} into an international number for WhatsApp. Nothing was attached or sent.", "bad_number")
+        }
+        val uri = FileProvider.getUriForFile(act, "${act.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setPackage(pkg)
+            .setType(Outbox.mimeOf(file.name))
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The grant travels with the ClipData on Android 10+; EXTRA_STREAM alone may not carry it.
+        send.clipData = ClipData.newRawUri(file.name, uri)
+        if (a.text.isNotBlank()) send.putExtra(Intent.EXTRA_TEXT, a.text.trim())
+        if (digits != null) send.putExtra("jid", "$digits@s.whatsapp.net")
+        if (!open(act, send)) {
+            return res(false, "WhatsApp wouldn't take ${file.name}. Nothing was attached or sent.", "not_sent")
+        }
+        val summary = if (digits != null) {
+            "I opened WhatsApp with ${file.name} attached for $name. It isn't sent yet: check it's $name's chat and tap Send."
+        } else {
+            "I opened WhatsApp with ${file.name} attached. It isn't sent yet: pick $name's chat and tap Send."
+        }
+        return res(true, summary).apply {
+            put("attached", file.name)
+            put("sent", false)
         }
     }
 
