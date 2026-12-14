@@ -33,30 +33,18 @@ const BUSY_LINE = {
   speaking: "Speaking…",
 };
 
-/** What was asked here since this screen opened (or since Clear), each request with its
- *  answer once there is one. Only the latest used to show, so a follow-up made the photo
- *  it was about vanish (2026-11-30). A chat restored at launch, a new chat or a reset
- *  replaces the whole list (its first message changes); a request only appends to it (its
- *  message and the reply, two at most). So home opens on the greeting, not on yesterday's
- *  answer. Status can't mark the start: an instant command answers without it ever
- *  leaving idle. */
-function useThread(messages) {
-  const [seen, setSeen] = useState({ first: messages[0], since: messages.length });
-  let { since } = seen;
-  if (messages[0] !== seen.first) {
-    // A first request into an empty chat, not a saved one-exchange chat restored at launch:
-    // restored messages arrive finalized (useChatActivity.restore), a new request doesn't.
-    const appended = seen.first === undefined && messages.length <= 2 && !messages[0]?.finalized;
-    since = appended ? 0 : messages.length;
-    setSeen({ first: messages[0], since });
-  }
-  const clear = () => setSeen({ first: messages[0], since: messages.length });
+/** The whole chat, each request with its answer once there is one: the same chat the
+ *  Conversation screen shows, saved requests from before a restart included. It used to
+ *  hold only what was asked since the screen opened, so older requests were missing from
+ *  the home (2026-12-14). A chat with no request yet (empty, or only the greeting) shows
+ *  the greeting instead; so does a new chat. */
+function chatThread(messages) {
   const thread = [];
-  for (const m of messages.slice(since)) {
+  for (const m of messages) {
     if (m.role === "user") thread.push({ q: m, a: null });
     else if (m.role === "jarvis" && thread.length) thread[thread.length - 1].a = m;
   }
-  return { thread, clear };
+  return thread;
 }
 
 export default function PhoneHome({
@@ -75,8 +63,11 @@ export default function PhoneHome({
   activeGoal,
   onOpenTasks,
   onStopTask,
+  onNewChat,
+  onOpenHistory,
+  hasHistory = false,
 }) {
-  const { thread, clear } = useThread(messages);
+  const thread = chatThread(messages);
   const listening = status === "listening";
   const end = useRef(null);
   const latest = thread[thread.length - 1];
@@ -137,9 +128,17 @@ export default function PhoneHome({
             <button type="button" onClick={onOpenChat}>
               Open chat
             </button>
-            <button type="button" onClick={clear}>
-              Clear
-            </button>
+            {onOpenHistory && (
+              <button type="button" onClick={onOpenHistory}>
+                Recent chats
+              </button>
+            )}
+            {/* Saves this chat to Recent chats and starts an empty one, on both screens. */}
+            {onNewChat && (
+              <button type="button" onClick={onNewChat}>
+                New chat
+              </button>
+            )}
           </div>
         )}
         <span ref={end} aria-hidden="true" />
@@ -206,6 +205,13 @@ export default function PhoneHome({
           </li>
         ))}
       </ul>
+      {hasHistory && onOpenHistory && (
+        <div className="ph-after">
+          <button type="button" onClick={onOpenHistory}>
+            Recent chats
+          </button>
+        </div>
+      )}
     </section>
   );
 }

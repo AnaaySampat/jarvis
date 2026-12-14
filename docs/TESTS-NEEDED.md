@@ -3,9 +3,10 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
-## Tools used on the home screen (added 2026-12-14)
+## Tools used and chat history on the home screen (added 2026-12-14)
 
-Build: an APK from `claude/one-chat-tools-on-home`. JS tests pass; no Rust or Kotlin change.
+Build: an APK from `claude/one-chat-tools-on-home`. JS tests pass; no Rust or Kotlin change. Clear on the home is now
+New chat (it saves the chat to Recent chats instead of only hiding it from the home).
 
 - [ ] **While it works.** From the home bar, ask "make a calculator using html and send it to Papa on WhatsApp".
   Under your request the home shows "Tools used" with "Make a page, document or code" Running, and "Working on it…"
@@ -16,6 +17,12 @@ Build: an APK from `claude/one-chat-tools-on-home`. JS tests pass; no Rust or Ko
 - [ ] **A phone task.** "open YouTube and search lofi": the home row shows View tasks and Stop task while it runs;
   Stop task stops it.
 - [ ] **Earlier requests.** Ask a follow-up: the first request's tools stay above it, folded to "N completed".
+- [ ] **History on the home.** With a chat going, close JARVIS fully and reopen it: the home shows that chat's earlier
+  requests and answers, the same ones the Conversation screen shows, not the greeting.
+- [ ] **Recent chats from the home.** Tap Recent chats under an answer (or under the greeting, once a chat is saved):
+  the chat screen opens on the list of saved chats. Open one: it shows on the home and in the chat screen.
+- [ ] **New chat.** Tap New chat on the home: the old chat moves to Recent chats and both screens start empty, the
+  home on the greeting.
 
 ## Sending a file JARVIS made on WhatsApp (added 2026-12-14)
 

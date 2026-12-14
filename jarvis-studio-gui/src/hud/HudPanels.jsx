@@ -1231,6 +1231,7 @@ export function ChatOverlay({
   onRefreshConversations,
   onClearConversations,
   prefill, // {text, n}: text to drop into the box (from Capabilities); n makes repeats count
+  historyAsk, // {n}: the home's Recent chats; opens on the history list; n makes repeats count
   onListen, // phone: the composer's mic (the HUD's mic button is hidden under this sheet)
   conversationMode,
   onConversationMode,
@@ -1262,6 +1263,17 @@ export function ChatOverlay({
   useEffect(() => {
     if (open && prefill?.text) inputRef.current?.focus();
   }, [open, prefill]);
+  // The home's Recent chats opens this sheet on its list of saved chats.
+  const [seenHistoryAsk, setSeenHistoryAsk] = useState(historyAsk);
+  if (historyAsk !== seenHistoryAsk) {
+    setSeenHistoryAsk(historyAsk);
+    if (historyAsk) {
+      setConfirmClear(false);
+      setConfirmDel(null);
+      setHistQuery("");
+      setHistOpen(true);
+    }
+  }
 
   const startNewChat = () => {
     onNewChat?.();

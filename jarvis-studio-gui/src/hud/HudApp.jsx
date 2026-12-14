@@ -226,6 +226,14 @@ export function JarvisHUD({
   // example twice count as a new prefill.
   const [prefill, setPrefill] = useState(null);
   const [guideOpen, setGuideOpen] = useState(false); // AppControlGuide
+  // Recent chats, asked for from the home: the chat sheet opens on its history list.
+  // `n` makes a second ask count after the list was left.
+  const [historyAsk, setHistoryAsk] = useState(null);
+  const openHistory = useCallback(() => {
+    onRefreshConversations?.();
+    setHistoryAsk((prev) => ({ n: (prev?.n ?? 0) + 1 }));
+    setChatOpen(true);
+  }, [onRefreshConversations, setChatOpen]);
   const tryExample = useCallback(
     (text) => {
       setPrefill((prev) => ({ text, n: (prev?.n ?? 0) + 1 }));
@@ -447,6 +455,9 @@ export function JarvisHUD({
               activeGoal={activeTask?.goal}
               onOpenTasks={onOpenTasks}
               onStopTask={onStopTask}
+              onNewChat={onNewChat}
+              onOpenHistory={openHistory}
+              hasHistory={conversations.length > 0}
             />
             {(column("left").length > 0 || column("right").length > 0) && (
               <div className="ph-cards">
@@ -654,6 +665,7 @@ export function JarvisHUD({
         onRefreshConversations={onRefreshConversations}
         onClearConversations={onClearConversations}
         prefill={prefill}
+        historyAsk={historyAsk}
         providerRequired={Boolean(sysInfo?.needs_setup)}
         onSetupProvider={() => onOpenSettings("keys")}
         onListen={onListen}
