@@ -222,12 +222,11 @@ describe("chains of direct commands", () => {
     alarm.ok = alarm.result.ok;
     expect(directChainReply([alarm, ran(true, "Do Not Disturb on.")], [])).toEqual({
       reply:
-        "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on.",
+        "Here's where that stands, sir: Not confirmed: Sent the 07:00 alarm request to your Clock app. Do Not Disturb on.",
       status: "unverified",
     });
     expect(directChainReply([ran(false, "No flashlight."), ran(true, "Volume up.")], [])).toEqual({
-      reply:
-        "I couldn't finish all of that, sir. Here's what I did get: (failed) No flashlight. — Volume up.",
+      reply: "I couldn't finish all of that, sir. Failed: No flashlight. Volume up.",
       status: "failed",
     });
   });
@@ -236,7 +235,7 @@ describe("chains of direct commands", () => {
     const notRun = [{ id: "direct", name: "device_control", args: { action: "dnd_on" } }];
     expect(directChainReply([ran(true, "Flashlight on.")], notRun)).toEqual({
       reply:
-        "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so this didn't run: turn Do Not Disturb on.",
+        "I couldn't finish all of that, sir. Flashlight on. Stopped, so this didn't run: turn Do Not Disturb on.",
       status: "partial",
     });
     expect(directChainReply([], notRun)).toEqual({

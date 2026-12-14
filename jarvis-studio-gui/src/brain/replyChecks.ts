@@ -64,6 +64,12 @@ export function answeredTvWithoutLooking(userText: string, ranTools: boolean): b
 
 /** What the tools returned, when the model can't be asked to put it in words (or its words
  *  can't be trusted over them). `unfinished`: something the request asked for didn't run. */
+/** Steps that didn't happen: failed or refused, not merely unconfirmed (as `partialReply`
+ *  labels them "Failed:" or "Not done:"). */
+export function missedSteps(results: ToolResult[]): number {
+  return results.filter((r) => r.ok !== true && r.result?.status !== "unverified").length;
+}
+
 export function partialReply(results: ToolResult[], unfinished: boolean): string {
   const outcomes = results.map(({ ok, summary, result }) => ({
     ok,

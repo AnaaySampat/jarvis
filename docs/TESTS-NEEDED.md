@@ -3,6 +3,21 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The file send, after the 3.2.0-rc.2 phone test (added 2026-12-14)
+
+On rc.2, "Make a calculator using html and send it to Papa on whatsapp" made the page, then the send failed with
+"I couldn't turn "Calculator" into a file to attach (Saved Calculator.html)". The file was saved; the Rust bridge
+dropped its path on the way back, and would also have dropped the file on the way to WhatsApp. Both are fixed, and
+`src/nativeBridge.test.js` now fails when a field Kotlin reads or returns is missing in Rust. Run these with the
+section below.
+
+- [ ] **The phone-test prompt.** "Make a calculator using html and send it to Papa on whatsapp": the card asks to
+  send Calculator.html to Papa; tap Send: WhatsApp opens with the file attached, and you press Send there.
+- [ ] **A failed send reads short.** Force a failure (for example "send that page to Papa by SMS"): the reply is plain
+  sentences, such as "I couldn't finish all of that, sir. Made the web page "Calculator". Failed: …", with no
+  "(artifact …)" id, no "(failed)" tag, no dashes, and no "Still unconfirmed" line repeating the failed step.
+- [ ] **Spoken.** With voice replies on, the same reply reads aloud cleanly.
+
 ## Tools used and chat history on the home screen (added 2026-12-14)
 
 Build: an APK from `claude/one-chat-tools-on-home`. JS tests pass; no Rust or Kotlin change. Clear on the home is now

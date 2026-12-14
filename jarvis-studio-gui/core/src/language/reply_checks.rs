@@ -258,16 +258,33 @@ impl Outcome {
         self.ok != Some(true) && self.status.as_deref() == Some("unverified")
     }
 
+    /// Words the reply is read aloud in, not a bracketed tag.
     fn label(&self) -> &'static str {
         if self.ok == Some(true) {
             ""
         } else if self.unconfirmed() {
-            "(unconfirmed) "
+            "Not confirmed: "
         } else if self.status.as_deref() == Some("blocked") {
-            "(not done) "
+            "Not done: "
         } else {
-            "(failed) "
+            "Failed: "
         }
+    }
+
+    /// Didn't happen: failed or refused (an unconfirmed step may have).
+    pub fn missed(&self) -> bool {
+        self.ok != Some(true) && !self.unconfirmed()
+    }
+}
+
+/// One result as a spoken sentence: an artifact's id and card note dropped, and a full
+/// stop added so the next result reads as a new sentence.
+fn sentence(text: &str) -> String {
+    let text = crate::content::artifacts::spoken_receipt(text);
+    if text.is_empty() || js::test(r"[.!?…]$", "", &text) {
+        text
+    } else {
+        format!("{text}.")
     }
 }
 
@@ -291,12 +308,12 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
         .iter()
         .skip(said.len().saturating_sub(MAX_RESULTS))
         .map(|r| {
-            let summary = r.said();
+            let summary = sentence(r.said());
             format!(
                 "{}{}{}",
                 r.label(),
-                js::utf16_slice(summary, 0, MAX_QUOTED),
-                if js::utf16_len(summary) > MAX_QUOTED {
+                js::utf16_slice(&summary, 0, MAX_QUOTED),
+                if js::utf16_len(&summary) > MAX_QUOTED {
                     "…"
                 } else {
                     ""
@@ -314,12 +331,11 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
     if quoted.is_empty() {
         "I worked on that but couldn't fully finish it.".to_owned()
     } else if settled {
-        format!("Here's where that stands, sir: {}", quoted.join(" — "))
+        format!("Here's where that stands, sir: {}", quoted.join(" "))
     } else {
-        format!(
-            "I couldn't finish all of that, sir. Here's what I did get: {}",
-            quoted.join(" — ")
-        )
+        // Plain sentences, read aloud as they are: "(failed)" tags and dashes read badly
+        // (2026-12-14 phone test), and a failure isn't "what I did get".
+        format!("I couldn't finish all of that, sir. {}", quoted.join(" "))
     }
 }
 
@@ -568,10 +584,35 @@ mod tests {
                 ],
                 true
             ),
-            "I couldn't finish all of that, sir. Here's what I did get: a — (failed) b — c — d — e — f"
+            "I couldn't finish all of that, sir. a. Failed: b. c. d. e. f."
         );
         let long = partial_reply(&[outcome(true, &"x".repeat(900))], true);
         assert!(long.ends_with(&format!("{}…", "x".repeat(800))));
+    }
+
+    #[test]
+    fn a_made_file_and_a_failed_send_read_as_two_short_sentences() {
+        // The 2026-12-14 phone test: "Make a calculator using html and send it to Papa".
+        let made = Outcome {
+            ok: Some(true),
+            summary: Some(crate::content::artifacts::receipt(
+                crate::content::artifacts::Kind::Page,
+                "",
+                "Calculator",
+                "mxn7yd02uy17",
+                false,
+            )),
+            status: None,
+        };
+        let send = Outcome {
+            ok: Some(false),
+            summary: Some("I couldn't attach “Calculator”, so nothing was sent.".into()),
+            status: Some("failed".into()),
+        };
+        assert_eq!(
+            partial_reply(&[made, send], true),
+            "I couldn't finish all of that, sir. Made the web page \"Calculator\". Failed: I couldn't attach “Calculator”, so nothing was sent."
+        );
     }
 
     #[test]
@@ -590,17 +631,17 @@ mod tests {
         // Everything ran: where it stands, not a failure.
         assert_eq!(
             partial_reply(&[alarm.clone(), dnd.clone()], false),
-            "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on."
+            "Here's where that stands, sir: Not confirmed: Sent the 07:00 alarm request to your Clock app. Do Not Disturb on."
         );
         // A step that didn't run, failed or was refused still opens with that.
         assert!(partial_reply(&[alarm.clone(), dnd.clone()], true).starts_with("I couldn't finish"));
         let denied = outcome(false, "You didn't approve it.", "blocked");
         assert_eq!(
             partial_reply(&[denied, dnd.clone()], false),
-            "I couldn't finish all of that, sir. Here's what I did get: (not done) You didn't approve it. — Do Not Disturb on."
+            "I couldn't finish all of that, sir. Not done: You didn't approve it. Do Not Disturb on."
         );
         let broken = outcome(false, "No torch on this phone.", "failed");
         assert!(partial_reply(&[alarm, broken], false)
-            .ends_with("(unconfirmed) Sent the 07:00 alarm request to your Clock app. — (failed) No torch on this phone."));
+            .ends_with("Not confirmed: Sent the 07:00 alarm request to your Clock app. Failed: No torch on this phone."));
     }
 }

@@ -473,7 +473,7 @@ describe("validated and deduplicated execution", () => {
     expect(dispatched).toEqual(["clock", "device"]);
     // Not "couldn't finish", and the alarm isn't called failed: it ran, unconfirmed.
     expect(out.reply).toBe(
-      "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on.",
+      "Here's where that stands, sir: Not confirmed: Sent the 07:00 alarm request to your Clock app. Do Not Disturb on.",
     );
   });
 
@@ -1203,7 +1203,7 @@ describe("runTurn — said it did it but didn't", () => {
     results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
     replies.push(
       {
-        text: "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Still unconfirmed: switch off the torch",
+        text: "I couldn't finish all of that, sir. Flashlight on. Still unconfirmed: switch off the torch",
         toolCalls: [],
       },
       {
@@ -1280,6 +1280,49 @@ describe("runTurn — said it did it but didn't", () => {
       expect(seen.at(-1)!.at(-1)).toMatch(/only attached/);
       // Said twice: the attach step's own words are the answer.
       expect(out.reply).toBe(attached);
+    });
+
+    it("says a made page and a failed send in two short sentences (phone test 2026-12-14)", async () => {
+      results.push(
+        {
+          ok: true,
+          summary:
+            'Made the web page "Calculator" (artifact mxn7yd02uy17). It\'s in the chat as a card: tap it to open it.',
+          status: "succeeded",
+        } as ToolResult,
+        {
+          ok: false,
+          summary: "I couldn't attach “Calculator”, so nothing was sent.",
+          error: "file_unavailable",
+        } as ToolResult,
+      );
+      replies.push(
+        {
+          text: "",
+          toolCalls: [
+            {
+              id: "m",
+              name: "make_artifact",
+              args: { kind: "page", title: "Calculator", request: "a calculator in HTML" },
+            },
+          ],
+        },
+        send({ file: "Calculator" }),
+        { text: "Done, sir.", toolCalls: [] },
+      );
+      const verifyCompletion = vi.fn(async () => ({
+        status: "partial" as const,
+        completed: ["Calculator page"],
+        remaining: ["Send it to Papa on WhatsApp"],
+      }));
+      const out = await runTurn(
+        [{ role: "user", content: "Make a calculator using html and send it to Papa on whatsapp" }],
+        full,
+        { ...deps, verifyCompletion },
+      );
+      expect(out.reply).toBe(
+        "I couldn't finish all of that, sir. Made the web page \"Calculator\". Failed: I couldn't attach “Calculator”, so nothing was sent.",
+      );
     });
   });
 
@@ -1446,9 +1489,7 @@ describe("runTurn — out of tool rounds", () => {
       full,
       { ...deps, maxToolRounds: 3 },
     );
-    expect(out.reply).toMatch(
-      /^I couldn't finish all of that, sir\. Here's what I did get: Found it: 55\.2 GB used\./,
-    );
+    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. Found it: 55\.2 GB used\./);
     expect(dispatched).toHaveLength(3); // the fourth call was never run
   });
 
@@ -1482,7 +1523,7 @@ describe("runTurn — out of tool rounds", () => {
     const out = await ask("dnd on, torch on, volume to 30, a 5 minute timer and play lofi");
     expect(dispatched).toEqual(["device", "device", "set_volume", "clock", "play_media"]);
     expect(out.reply).toBe(
-      "Here's where that stands, sir: Do Not Disturb on. — Flashlight on. — Volume at 30%. — (unconfirmed) Sent the 5 minute timer request to your Clock app. — Playing lofi.",
+      "Here's where that stands, sir: Do Not Disturb on. Flashlight on. Volume at 30%. Not confirmed: Sent the 5 minute timer request to your Clock app. Playing lofi.",
     );
     expect(out.status).toBe("unverified");
   });
@@ -1510,7 +1551,7 @@ describe("runTurn — out of tool rounds", () => {
       "dnd on, torch on, volume to 30, a 5 minute timer, play lofi, brightness 40 and lock the phone",
     );
     expect(dispatched).toHaveLength(6);
-    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. Here's what I did get: /);
+    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. /);
     expect(out.reply).toContain("Brightness 40%.");
   });
 });
@@ -1824,7 +1865,7 @@ describe("runTurn — several commands in one request", () => {
     const out = await ask("set an alarm for 6am and turn on bluetooth");
     expect(dispatched).toEqual(["clock", "phone_task"]);
     expect(out.reply).toBe(
-      "Here's where that stands, sir: (unconfirmed) Sent the 06:00 alarm request to your Clock app. — Bluetooth is on.",
+      "Here's where that stands, sir: Not confirmed: Sent the 06:00 alarm request to your Clock app. Bluetooth is on.",
     );
   });
 
@@ -1841,9 +1882,7 @@ describe("runTurn — several commands in one request", () => {
     );
     const out = await ask("turn on wifi and bluetooth");
     expect(dispatched).toEqual(["phone_task"]);
-    expect(out.reply).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: Wi-Fi is on.",
-    );
+    expect(out.reply).toBe("I couldn't finish all of that, sir. Wi-Fi is on.");
     expect(out.status).not.toBe("succeeded");
   });
 
@@ -1866,7 +1905,7 @@ describe("runTurn — several commands in one request", () => {
     );
     expect(verifyCompletion).toHaveBeenCalledOnce();
     expect(out.reply).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: (unconfirmed) Sent the 10 minute timer request to your Clock app. Still unconfirmed: Turn on Do Not Disturb",
+      "I couldn't finish all of that, sir. Not confirmed: Sent the 10 minute timer request to your Clock app. Still unconfirmed: Turn on Do Not Disturb",
     );
   });
 
@@ -1890,7 +1929,7 @@ describe("runTurn — several commands in one request", () => {
       ...deps,
       verifyCompletion: async () => NOT_REVIEWED,
     });
-    expect(out.reply).toBe("Here's where that stands, sir: Do Not Disturb on. — Flashlight on.");
+    expect(out.reply).toBe("Here's where that stands, sir: Do Not Disturb on. Flashlight on.");
     expect(out.status).toBe("unverified");
   });
 

@@ -96,7 +96,8 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     if (!saved.ok)
       return {
         ok: false,
-        summary: `I couldn't turn “${outgoing.title}” into a file to attach (${saved.summary.replace(/\.$/, "")}). Nothing was sent.`,
+        summary: `I couldn't attach “${outgoing.title}”, so nothing was sent.`,
+        data: { reason: saved.summary },
         error: "file_unavailable",
       };
     file = {
