@@ -44,6 +44,9 @@ export interface PhonePolicyRequest {
   reason: string;
   /** A message's exact words, shown in full on the prompt (send_message only). */
   text?: string;
+  /** A file a message attaches (send_message's `file`): its name and what it is, shown on
+   *  the prompt so the yes names the file. */
+  file?: string;
   /** Screen-derived text is explicitly untrusted and never grants capabilities. */
   untrustedScreenText: string;
   /** The native decision (Decisions.kt) this card answers too: the card closes as

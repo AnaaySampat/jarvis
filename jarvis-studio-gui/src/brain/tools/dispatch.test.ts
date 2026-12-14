@@ -14,6 +14,7 @@ import type { Platform } from "../platform";
 import type { BrainConfig } from "../config";
 import { forgetContactChoice, listContactChoices } from "../memory/contactChoices";
 import { agentResult } from "../results";
+import { saveArtifact } from "../artifacts";
 
 function makeDeps(onDispatched: DispatchDeps["onDispatched"]) {
   const platform = {
@@ -310,6 +311,131 @@ describe("one-step messages and calls", () => {
     } as unknown as DispatchDeps;
     return { deps, direct, authorizePhoneAction };
   }
+
+  describe("attaching a file JARVIS made (trace 2026-12-14, prompt 1)", () => {
+    const now = Date.now();
+    async function made() {
+      await saveArtifact({
+        id: "jetpage1",
+        title: "Fighter jet parts",
+        kind: "page",
+        content: "<!DOCTYPE html><h1>Jet</h1>",
+        created: now,
+        updated: now,
+      });
+      await saveArtifact({
+        id: "jetdoc01",
+        title: "How a fighter jet works",
+        kind: "doc",
+        content: "# Engines\n\nThrust **pushes**.",
+        created: now,
+        updated: now,
+      });
+    }
+    function filed(decision: "allow" | "deny" = "allow") {
+      const base = commDeps({ decision });
+      const saveAttachment = vi.fn(async (name: string, content: string) => ({
+        ok: true as const,
+        path: `/cache/artifacts/outbox/x/${name}`,
+        name,
+        bytes: content.length,
+      }));
+      const decisions = {
+        open: vi.fn(async () => "d1"),
+        answer: vi.fn(async () => ({
+          ok: true,
+          summary:
+            "I opened WhatsApp with Fighter-jet-parts.html attached for Mom. It isn't sent yet: check it's Mom's chat and tap Send.",
+        })),
+        status: vi.fn(async () => null),
+      };
+      Object.assign(base.direct, { saveAttachment, decisions });
+      return { ...base, saveAttachment, decisions };
+    }
+
+    it("asks about exactly that file and person, and reports it attached, not sent", async () => {
+      await made();
+      const { deps, decisions, saveAttachment, authorizePhoneAction } = filed();
+      const res = await dispatch({ type: "message", to: "mom", text: "", file: "jetpage1" }, deps);
+      expect(saveAttachment).toHaveBeenCalledWith(
+        "Fighter-jet-parts.html",
+        "<!DOCTYPE html><h1>Jet</h1>",
+      );
+      expect(decisions.open).toHaveBeenCalledWith(
+        "message",
+        "Send Fighter-jet-parts.html to Mom (+91 98200 12345) on WhatsApp?",
+        "File: Fighter-jet-parts.html (web page, 27 bytes). You tap Send in WhatsApp.",
+        expect.objectContaining({
+          action: "message",
+          number: "+91 98200 12345",
+          file: "/cache/artifacts/outbox/x/Fighter-jet-parts.html",
+          fileName: "Fighter-jet-parts.html",
+        }),
+      );
+      expect(authorizePhoneAction).toHaveBeenCalledWith(
+        expect.objectContaining({ file: "Fighter-jet-parts.html (web page, 27 bytes)" }),
+      );
+      expect(authorizePhoneAction.mock.calls[0]![0]).not.toHaveProperty("text");
+      expect(res).toMatchObject({
+        ok: true,
+        data: { attached: "Fighter-jet-parts.html", sent: false },
+      });
+      expect(res.summary).toMatch(/isn't sent yet/);
+    });
+
+    it("sends a document as a page any phone opens, found by its title too", async () => {
+      await made();
+      const { deps, saveAttachment } = filed();
+      await dispatch(
+        { type: "message", to: "mom", text: "for you", file: "how a fighter jet works" },
+        deps,
+      );
+      const [name, content] = saveAttachment.mock.calls[0]!;
+      expect(name).toBe("How-a-fighter-jet-works.html");
+      expect(content).toMatch(/^<!DOCTYPE html>/);
+      expect(content).toContain("<strong>pushes</strong>");
+    });
+
+    it("refuses what JARVIS didn't make before anyone is looked up", async () => {
+      const { deps, direct, saveAttachment } = filed();
+      const res = await dispatch(
+        { type: "message", to: "mom", text: "", file: "holiday photo" },
+        deps,
+      );
+      expect(res).toMatchObject({ ok: false, error: "file_not_found" });
+      expect(res.summary).toMatch(/nothing was sent/);
+      expect(direct.resolveContact).not.toHaveBeenCalled();
+      expect(saveAttachment).not.toHaveBeenCalled();
+    });
+
+    it("attaches on WhatsApp only, and only where a file can be written", async () => {
+      await made();
+      const sms = filed();
+      expect(
+        await dispatch(
+          { type: "message", to: "mom", text: "", file: "jetpage1", app: "sms" },
+          sms.deps,
+        ),
+      ).toMatchObject({ ok: false, error: "unsupported" });
+      const noNative = commDeps({});
+      expect(
+        await dispatch({ type: "message", to: "mom", text: "", file: "jetpage1" }, noNative.deps),
+      ).toMatchObject({ ok: false, error: "capability_unavailable" });
+      expect(noNative.direct.message).not.toHaveBeenCalled();
+    });
+
+    it("a no leaves nothing attached", async () => {
+      await made();
+      const { deps } = filed("deny");
+      deps.platform.direct.decisions!.answer = vi.fn(async () => ({
+        ok: true,
+        summary: "Cancelled.",
+      }));
+      const res = await dispatch({ type: "message", to: "mom", text: "", file: "jetpage1" }, deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+      expect(res.data).toBeUndefined();
+    });
+  });
 
   describe("with the native decision router (F4)", () => {
     function routed(

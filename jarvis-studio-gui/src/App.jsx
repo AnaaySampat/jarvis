@@ -1505,6 +1505,7 @@ export default function App() {
                   : "Call "}
               <strong>{phoneApproval.target}</strong>?
             </div>
+            {phoneApproval.file && <div className="perm-quote">📎 {phoneApproval.file}</div>}
             {phoneApproval.text && <div className="perm-quote">“{phoneApproval.text}”</div>}
             <div className="perm-actions">
               <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>

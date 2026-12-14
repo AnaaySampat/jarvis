@@ -170,7 +170,7 @@ internal class HealthExportArgs {
 @InvokeArg
 internal class ArtifactArgs {
     var action: String = ""
-    /** open: the title over the page. share: the file name. */
+    /** open: the title over the page. share, save: the file name. */
     var name: String = ""
     var content: String = ""
 }
@@ -490,6 +490,8 @@ internal class CommActionArgs {
     var route: String = ""
     /** call on WhatsApp: video instead of voice. */
     var video: Boolean = false
+    /** message on WhatsApp: a file JARVIS made, as Outbox.save wrote it (its path). */
+    var file: String = ""
 }
 
 @InvokeArg
@@ -1694,10 +1696,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                     ArtifactViewer.print(activity, args.name, args.content)
                     invoke.resolve(result(true, "Choose Save as PDF to keep ${args.name}."))
                 }
+                // A real file to attach to a message (Outbox.kt); nothing is shared or sent.
+                "save" -> {
+                    val file = Outbox.save(activity.cacheDir, args.name, args.content)
+                    invoke.resolve(
+                        result(true, "Saved ${file.name}.").apply {
+                            put("path", file.absolutePath)
+                            put("name", file.name)
+                            put("bytes", file.length())
+                        },
+                    )
+                }
                 else -> invoke.resolve(result(false, "Unknown artifact action: ${args.action}."))
             }
         } catch (_: Exception) {
-            val verb = when (args.action) { "share" -> "shared"; "print" -> "printed"; else -> "opened" }
+            val verb = when (args.action) { "share" -> "shared"; "print" -> "printed"; "save" -> "saved as a file"; else -> "opened" }
             invoke.resolve(result(false, "It couldn't be $verb."))
         }
     }

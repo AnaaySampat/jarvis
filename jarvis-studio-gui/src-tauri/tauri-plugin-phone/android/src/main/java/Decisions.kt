@@ -121,9 +121,10 @@ object DecisionCore {
     /** A new open row, or null when [kind] or the payload can't be a decision. */
     fun open(id: String, kind: String, title: String, body: String, payload: JSONObject, now: Long): DecisionEntity? {
         if (kind !in KINDS || title.isBlank()) return null
-        // The payload must be exactly the action the card names: a message carries its words.
+        // The payload must be exactly the action the card names: a message carries its words,
+        // or a file JARVIS made (sent as a WhatsApp attachment, with or without words).
         if (payload.optString("action") != kind) return null
-        if (kind == "message" && payload.optString("text").isBlank()) return null
+        if (kind == "message" && payload.optString("text").isBlank() && !attachesFile(payload)) return null
         return DecisionEntity(
             id = id,
             kind = kind,
@@ -140,6 +141,11 @@ object DecisionCore {
             reported = false,
         )
     }
+
+    /** A message that hands a file to WhatsApp instead of sending words: the user still taps
+     *  Send in WhatsApp, so its outcome is "attached", never "sent". */
+    fun attachesFile(payload: JSONObject): Boolean =
+        payload.optString("action") == "message" && payload.optString("file").isNotBlank()
 
     /** What the lock screen shows instead of the person and the words. */
     fun lockedText(kind: String): String =
@@ -179,6 +185,17 @@ object DecisionCore {
         number = payload.optString("number")
         route = payload.optString("route")
         video = payload.optBoolean("video")
+        file = payload.optString("file")
+    }
+
+    /** The result notification's title for an answer given away from the app. */
+    fun resultTitle(kind: String, attaches: Boolean, ok: Boolean): String = when {
+        ok && kind == "call" -> "JARVIS placed the call"
+        ok && attaches -> "JARVIS attached the file: tap Send in WhatsApp"
+        ok -> "JARVIS sent it"
+        kind == "call" -> "JARVIS couldn't place the call"
+        attaches -> "JARVIS couldn't attach the file"
+        else -> "JARVIS couldn't send it"
     }
 }
 
@@ -259,14 +276,21 @@ object Decisions {
         Log.i(TAG, "decision $id approved by $by: ok=$ok")
         planAnswered(ctx, id, if (ok) "done" else "failed", ok, summary)
         // F3's log: JARVIS's own effect, verified only on the action's own word.
+        // A file is only attached: the user's tap on WhatsApp's Send is not seen, so it is
+        // never logged as verified.
+        val attaches = DecisionCore.attachesFile(payload)
         EventLog.receipt(
             ctx,
             if (row.kind == "call") "call" else "sent",
             "",
             payload.optString("app"),
             payload.optString("name"),
-            if (row.kind == "call") row.body else payload.optString("text"),
-            ok,
+            when {
+                row.kind == "call" -> row.body
+                attaches -> listOf("File: ${payload.optString("fileName")}", payload.optString("text")).filter { it.isNotBlank() }.joinToString("\n")
+                else -> payload.optString("text")
+            },
+            ok && !attaches,
         )
         // The app's turn reports its own answer; one answered elsewhere says so here.
         if (by != "app") postResult(ctx, row, ok, summary)
@@ -369,12 +393,8 @@ object Decisions {
 
     private fun postResult(ctx: Context, row: DecisionEntity, ok: Boolean, summary: String) {
         try {
-            val title = when {
-                ok && row.kind == "call" -> "JARVIS placed the call"
-                ok -> "JARVIS sent it"
-                row.kind == "call" -> "JARVIS couldn't place the call"
-                else -> "JARVIS couldn't send it"
-            }
+            val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
+            val title = DecisionCore.resultTitle(row.kind, DecisionCore.attachesFile(payload), ok)
             val n = NotificationCompat.Builder(ctx, PhonePlugin.REMINDER_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)

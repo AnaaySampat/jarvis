@@ -188,6 +188,43 @@ pub fn answered_phone_without_looking(user_text: &str, ran_tools: bool) -> bool 
     !ran_tools && js::test(PHONE_REF, "i", user_text)
 }
 
+/// A request to send or share something: the only time a "sent the file" claim is checked.
+const SEND_ASK: &str = r"\b(send|share|forward|whatsapp|message|text|mail|email)\b";
+
+/// A thing that goes as a file, not as words in a message.
+const FILE_NOUN: &str = concat!(
+    r"\b(?:file|files|document|documents|doc|docs|pdf|html|web ?page|page|attachment|",
+    r"artifact|report|spreadsheet|presentation|slides|photo|picture|image)\b"
+);
+
+/// A sending verb in the past or perfect: the deed claimed as done.
+const SENT_VERB: &str =
+    r"\b(?:sent|shared|forwarded|delivered|emailed|mailed|whatsapped|on its way|went through)\b";
+
+/// Words that make a sentence say it was not sent ("it isn't sent yet", "I couldn't send").
+const NEGATION: &str = concat!(
+    r"\b(?:not|never|no|nothing|cannot|unable|yet to|instead of)\b|n['’]t\b|",
+    // An attached file waiting on the user's tap is the honest wording.
+    r"\btap (?:send|the send)\b|\bwaiting\b"
+);
+
+/// "Said the file went when it didn't": the user asked to send something, and the reply
+/// has a sentence that says a file (document, page…) was sent, while no attach step ran
+/// this turn (`attached` false), or one ran and only attached it for the user to send.
+/// Trace 2026-12-14 (prompt 1, a fighter-jet document to send to Dad): send_message
+/// took words only, so a model could text a summary and say "Sent the document to Dad".
+/// A file attached on WhatsApp still waits on the user's own tap on Send, so a "sent"
+/// claim is false either way; `attached` only changes the note the model gets.
+pub fn claims_file_sent(user_text: &str, reply: &str) -> bool {
+    if !js::test(SEND_ASK, "i", user_text) {
+        return false;
+    }
+    js::re(r"[^.!?\n]+", "g").find_iter(reply).any(|m| {
+        let s = m.as_str();
+        js::test(FILE_NOUN, "i", s) && js::test(SENT_VERB, "i", s) && !js::test(NEGATION, "i", s)
+    })
+}
+
 /// A question or request about the TV. Live 2026-10-19 on a fallback model (Groq
 /// qwen3.8-27b): "what's on my TV right now?" got "there's nothing playing on the
 /// TV" with no tool call, while the TV wasn't even reachable.
@@ -289,6 +326,41 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_claimed_as_sent_is_caught() {
+        let ask = "make a document on fighter jets and send that file to dad on WhatsApp";
+        assert!(claims_file_sent(
+            ask,
+            "Done. I've sent the document to Dad on WhatsApp."
+        ));
+        assert!(claims_file_sent(
+            ask,
+            "The HTML page has been shared with Dad."
+        ));
+        assert!(claims_file_sent(
+            ask,
+            "Made both. Dad now has the file: sent on WhatsApp!"
+        ));
+        // Honest wordings pass.
+        assert!(!claims_file_sent(
+            ask,
+            "The document is attached in Dad's WhatsApp chat. It isn't sent yet: tap Send there."
+        ));
+        assert!(!claims_file_sent(
+            ask,
+            "I couldn't send the file itself, so nothing went to Dad."
+        ));
+        assert!(!claims_file_sent(
+            ask,
+            "I sent Dad a text summary on WhatsApp."
+        ));
+        // Only checked when the user asked to send something.
+        assert!(!claims_file_sent(
+            "what did I do yesterday?",
+            "You sent the report to Priya."
+        ));
+    }
 
     #[test]
     fn claims_without_acting() {

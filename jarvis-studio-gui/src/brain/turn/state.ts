@@ -106,6 +106,8 @@ export interface TurnState {
   callHistory: CallRecord[];
   lastRefusal: ToolResult | undefined;
   claimChecked: boolean;
+  /** The "said the file was sent" recheck (answerChecks.ts) has been given. */
+  fileClaimChecked: boolean;
   phoneActedAndFailed: boolean;
   completedPhoneTask: ToolResult | undefined;
   uncertainEffect: boolean;
@@ -182,6 +184,7 @@ export function newTurnState(
     callHistory,
     lastRefusal: undefined,
     claimChecked: false,
+    fileClaimChecked: false,
     phoneActedAndFailed: false,
     completedPhoneTask: undefined,
     uncertainEffect,

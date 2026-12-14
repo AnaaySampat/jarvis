@@ -3,6 +3,36 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Sending a file JARVIS made on WhatsApp (added 2026-12-14)
+
+Build: an APK from `claude/whatsapp-file-send`. JS, Rust and `OutboxTest` pass; `DecisionCoreTest` and the Kotlin
+compile run in CI and the Build APK workflow. JARVIS attaches the file and opens WhatsApp; you press WhatsApp's Send.
+WhatsApp's `jid` extra (which opens the right chat) isn't documented, so note whether it works on your WhatsApp
+version.
+
+- [ ] **A page to Dad.** Ask JARVIS to make a small web page, then "send that file to Dad on WhatsApp". The card says
+  "Send <name>.html to Dad on WhatsApp?" and shows the file with its size. Tap Send: WhatsApp opens on Dad's chat with
+  the file attached and not sent. JARVIS's reply says it's attached and not sent yet. Press Send in WhatsApp: Dad
+  gets the file.
+- [ ] **Chat picker.** If WhatsApp shows its chat picker instead of Dad's chat, record that the `jid` extra was
+  ignored; pick Dad and send. Same for a contact saved only in WhatsApp (no number): the picker is expected there.
+- [ ] **A document.** Make a document, send it the same way: it goes as a `.html` file, and Dad can open it in a
+  browser and read it.
+- [ ] **A note with it.** "send the page to Dad and say check this out": record whether the words show as the
+  caption, and whether WhatsApp drops them for a file.
+- [ ] **From the notification.** Leave the card, lock the phone, unlock, tap Send on the "Send <name> to Dad on
+  WhatsApp?" notification: WhatsApp opens with the file attached. The result notification says "JARVIS attached the
+  file: tap Send in WhatsApp", never "sent".
+- [ ] **Cancel.** Tap Cancel on the card or the notification: WhatsApp doesn't open and nothing is attached.
+- [ ] **Locked.** Tap Send on the notification while the phone is locked: it says to unlock; nothing opens.
+- [ ] **Not WhatsApp.** "send that page to Dad by SMS": JARVIS says it can only attach files on WhatsApp; nothing
+  opens.
+- [ ] **A file it didn't make.** "send my holiday photos to Dad on WhatsApp": JARVIS says it can only attach a page,
+  document or code it made; no card.
+- [ ] **File gone.** Approve a send, then clear JARVIS's cache in Settings before approving a second parked one: the
+  result says the file is no longer there; WhatsApp doesn't open.
+- [ ] **Never "sent".** After any of the above, the reply and the activity log say "attached", not "sent".
+
 ## Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)
 
 JS and Rust tests pass and the Build APK workflow compiles the Kotlin. `PlanCoreTest`, `RustCoreTest` and the new
