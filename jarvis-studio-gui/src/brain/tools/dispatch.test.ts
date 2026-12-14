@@ -375,7 +375,7 @@ describe("one-step messages and calls", () => {
       expect(authorizePhoneAction).toHaveBeenCalledWith(
         expect.objectContaining({ file: "Fighter-jet-parts.html (web page, 27 bytes)" }),
       );
-      expect(authorizePhoneAction.mock.calls[0]![0]).not.toHaveProperty("text");
+      expect((authorizePhoneAction.mock.calls[0] as unknown[])[0]).not.toHaveProperty("text");
       expect(res).toMatchObject({
         ok: true,
         data: { attached: "Fighter-jet-parts.html", sent: false },
