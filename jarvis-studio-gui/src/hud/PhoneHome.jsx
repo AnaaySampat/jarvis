@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
+import ChatToolActivity from "../components/ChatToolActivity";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
 import "../components/mobile-app-bar.css";
@@ -72,6 +73,8 @@ export default function PhoneHome({
   onOpenChat,
   agentRow,
   activeGoal,
+  onOpenTasks,
+  onStopTask,
 }) {
   const { thread, clear } = useThread(messages);
   const listening = status === "listening";
@@ -81,6 +84,22 @@ export default function PhoneHome({
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
   }, [thread.length, latest?.a]);
+
+  // The tools a reply used (running, done or failed), the same list the chat shows, so
+  // what JARVIS is doing is on the home screen too, not only behind Open chat (2026-12-14).
+  const tools = (m) => (
+    <>
+      <ChatToolActivity
+        rows={m.toolActivity}
+        finished={m.finalized === true}
+        onOpenTasks={onOpenTasks}
+        onStopTask={onStopTask}
+      />
+      {m.activityUnavailable && (
+        <p className="chat-tools-overview">Saved tool activity is no longer available.</p>
+      )}
+    </>
+  );
 
   if (latest) {
     const answer = latest.a;
@@ -93,17 +112,22 @@ export default function PhoneHome({
             <p className="ph-q">{plain(q.text)}</p>
             {a && (
               <div className="ph-a ph-a--earlier">
+                {tools(a)}
                 <ResponseRenderer text={a.text} actions={a.actions} runAction={runAction} />
               </div>
             )}
           </div>
         ))}
         <p className="ph-q">{plain(latest.q.text)}</p>
-        {answer && (said || answer.actions?.length) ? (
+        {answer && (said || answer.actions?.length || answer.toolActivity?.length) ? (
           <div className={`ph-a ph-a--${size}`} aria-live="polite">
+            {tools(answer)}
             <ResponseRenderer text={answer.text} actions={answer.actions} runAction={runAction} />
           </div>
-        ) : (
+        ) : null}
+        {/* Until the reply's words come: under its tools while they run. A reply that
+            ended with tools only (all failed, say) has no words to wait for. */}
+        {!(answer && (said || answer.actions?.length || answer.finalized)) && (
           <p className="ph-wait" role="status">
             {(status === "working" && activeGoal) || BUSY_LINE[status] || "Thinking…"}
           </p>

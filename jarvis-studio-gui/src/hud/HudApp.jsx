@@ -445,6 +445,8 @@ export function JarvisHUD({
               onOpenChat={() => setChatOpen(true)}
               agentRow={agentRow}
               activeGoal={activeTask?.goal}
+              onOpenTasks={onOpenTasks}
+              onStopTask={onStopTask}
             />
             {(column("left").length > 0 || column("right").length > 0) && (
               <div className="ph-cards">

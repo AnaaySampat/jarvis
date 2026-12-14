@@ -227,3 +227,67 @@ it("the + holds a photo, a web search for the next request, and the routines on 
   expect(more.onSearchNext).toHaveBeenLastCalledWith(false);
   await act(async () => view.unmount());
 });
+
+// The tools a reply runs used to show only in the chat: home said "Thinking…" while
+// make_artifact ran and send_message failed (2026-12-14).
+it("shows the tools a reply uses on the home, running and then failed", async () => {
+  const onStopTask = vi.fn();
+  const home = (props) => (
+    <PhoneHome
+      status="working"
+      messages={[]}
+      onAsk={vi.fn()}
+      runAction={vi.fn()}
+      onStopTask={onStopTask}
+      {...props}
+    />
+  );
+  const ask = { role: "user", text: "make a calculator and send it to Papa" };
+  const row = (state, extra = {}) => ({
+    id: "t1",
+    tool: "make_artifact",
+    title: "Make a page, document or code",
+    state,
+    input: "Inputs kept private",
+    at: 1,
+    startedAt: 1,
+    ...extra,
+  });
+  let view;
+  await act(async () => {
+    view = create(home());
+  });
+  const running = { role: "jarvis", text: "", streaming: true, toolActivity: [row("running")] };
+  await act(async () => view.update(home({ messages: [ask, running] })));
+  expect(text(view)).toContain("Tools used");
+  expect(text(view)).toContain("make_artifact");
+  expect(text(view)).toContain("Running");
+  expect(text(view)).toContain("Working on it…"); // still waiting for the words
+
+  const failed = {
+    role: "jarvis",
+    text: "I couldn't send it.",
+    finalized: true,
+    toolActivity: [
+      row("completed", { elapsedMs: 10 }),
+      {
+        ...row("failed", { elapsedMs: 3 }),
+        id: "t2",
+        tool: "send_message",
+        title: "Send a message",
+      },
+    ],
+  };
+  await act(async () => view.update(home({ status: "idle", messages: [ask, failed] })));
+  expect(text(view)).toContain("send_message");
+  expect(text(view)).toContain("Failed");
+  expect(text(view)).toContain("I couldn't send it.");
+  expect(text(view)).not.toContain("Thinking…");
+
+  // tools only, no words: nothing left to wait for once it's over
+  const toolsOnly = { ...failed, text: "" };
+  await act(async () => view.update(home({ status: "idle", messages: [ask, toolsOnly] })));
+  expect(text(view)).toContain("send_message");
+  expect(text(view)).not.toContain("Thinking…");
+  await act(async () => view.unmount());
+});
