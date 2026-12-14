@@ -27,6 +27,24 @@ pub struct HealthExportRequest { pub diagnostics_json: String }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
 
+/// artifact_action's reply. `save` (Outbox.save) adds the file it wrote: every field the
+/// TS reads has to be named here, or serde drops it on the way and the attach fails.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtifactResponse {
+    pub ok: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// save: the file's path inside the outbox, passed back to comm_action as `file`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<i64>,
+}
+
 /// On-screen bounds in device pixels.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bounds {
@@ -987,6 +1005,9 @@ pub struct CommActionRequest {
     /// call on WhatsApp: a video call instead of voice.
     #[serde(default)]
     pub video: bool,
+    /// message on WhatsApp: a file JARVIS made, as artifact_action `save` returned its path.
+    #[serde(default)]
+    pub file: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1023,7 +1044,7 @@ pub struct ClockActionRequest {
 
 #[cfg(test)]
 mod action_response_tests {
-    use super::{ActionResponse, StopOverlayStateResponse};
+    use super::{ActionResponse, ArtifactResponse, CommActionRequest, StopOverlayStateResponse};
     use serde_json::json;
 
     #[test]
@@ -1044,6 +1065,25 @@ mod action_response_tests {
             "ok": true, "summary": "Opened an app."
         })).unwrap();
         assert!(reply.verification.is_none());
+    }
+
+    #[test]
+    fn a_saved_file_survives_the_rust_bridge() {
+        let saved = json!({
+            "ok": true, "summary": "Saved Calculator.html.",
+            "path": "/data/cache/artifacts/outbox/x/Calculator.html",
+            "name": "Calculator.html", "bytes": 2048
+        });
+        let reply: ArtifactResponse = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(serde_json::to_value(reply).unwrap(), saved);
+    }
+
+    #[test]
+    fn a_file_to_attach_reaches_kotlin() {
+        let ask: CommActionRequest = serde_json::from_value(json!({
+            "action": "message", "to": "Papa", "app": "whatsapp", "file": "/outbox/x/a.html"
+        })).unwrap();
+        assert_eq!(serde_json::to_value(ask).unwrap()["file"], "/outbox/x/a.html");
     }
 
     #[test]
