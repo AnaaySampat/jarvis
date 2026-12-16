@@ -78,7 +78,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   note. They stay in memory until the sheet closes and aren't saved. This widens M1: someone
   else's message on screen now reaches a full-tool turn without the user pasting it. Sends and
   calls still need approval. The self-test and the typed-intent log only read; the log keeps
-  the first 80 characters of each request on the phone until shared.
+  the first 80 characters of each request on the phone until shared. The overnight self-test
+  (2026-12-16, off by default, not yet run on a phone) runs with JARVIS closed: its one change
+  is a media-volume step it puts back (never while anything plays), it calls no model, keeps its
+  files in no-backup storage, and its notice is hidden on the lock screen.
 - Sends and calls are approved through a native decision (F4, 2026-12-13, not yet run on a phone): the Send / Cancel
   notification is answered by native code after an unlock, which the WebView can't press, and native runs exactly the
   action the row holds, once. That closes part of N4. Not all of it: the in-app card's answer still comes through the

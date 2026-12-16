@@ -20,6 +20,32 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run on a device: the overnight self-test.** (MASTERPLAN idea 11, first slice.) Settings ▸
+Diagnostics has a switch under Run self-test, "Also run it overnight" (off by default). When it's on, a WorkManager job
+(charging, device idle) wakes once a night between 01:00 and 05:00 local and, only with the screen off, runs the checks
+that are safe with nobody watching and JARVIS closed (`SelfTestNight.kt`, pure parts in `SelfTestNightCore.kt`). Fifteen
+rows: the Rust core over JNI, a no-backup file round trip, the Kotlin and Rust plan readers on two known plans, app
+control, microphone, background limits, the wake word (a failure only if JARVIS last started it), background model routes
+with a readable key (no model call), and the media volume: one step down (up from the bottom, never to or from 0), set
+through a routine's own `DirectActions.quietVolume`, read back, put back and read again. Not while anything plays, a call
+is up, or the stream is muted or fixed; the original is committed first, so a process death still gets it put back on
+the next wake, unless someone moved it since. Six rows are always skipped with their reason: the torch, a timer, the
+tool dispatcher and the PC link (app only), the TV link and playbooks. The verdicts, the file and the notice are the
+core's (`setup.overnight_test`); with no core, the night is a failure, never a pass. The file is the button's shape
+(`trigger: "overnight"`, `night`), the last 7 kept in no-backup storage; the gate doesn't count it. Settings shows "Last
+night: 9 passed, 6 skipped" with the rows and Share that night. A night with a failure leaves a notification at 08:00:
+silent, hidden on the lock screen. Once a night; a night stopped partway (unplugged, picked up, process death) is recorded
+as stopped and never run again. New bridge command `self_test_nightly` (get, on, off); `start_wake_word` and
+`stop_wake_word` now note whether the wake word is wanted. Open: the torch and timer read-backs (they'd light or ring),
+the TV and PC links, Atlas skills against their anchors, replay cases, the nightly reflection, the competence ledger and
+the weekly report; WorkManager's idle constraint may never be met on some phones (not measured); the night's result isn't
+shown anywhere but Settings; the wake word row is skipped until JARVIS has started or stopped the wake word once after
+updating. Checks: `npm test` 1588 passed; typecheck and lint clean; core `cargo test` (429), clippy (both targets) and
+fmt; `SelfTestNightCoreTest`, `PlanCoreTest` and `RustCoreTest` passed in a standalone JVM harness against a host build
+of the JNI library (23 tests, 14 new), not in Gradle; `SelfTestNight.kt` type-checked with kotlinc against hand-written
+Android stubs only; the plugin's Rust `cargo check`ed for `aarch64-linux-android`. The real Android compile is the Build
+APK workflow's.
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
@@ -110,8 +136,8 @@ self-test runs ten checks that need nothing from the user and change nothing: th
 Android bridge, app control, the microphone, background limits, the wake word, a provider key, one tool through the
 dispatcher (`get_time`) and the PC link. Share results saves them as JSON with the foundation ledger's keys, the counted
 ones empty and the results under `self_test`, which `scripts/foundation-gate.mjs` doesn't read: it can't stand in for live
-runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: the overnight runs, torch and timer
-read-backs and replay cases of idea 11 need F1.
+runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: torch and timer read-backs and replay
+cases of idea 11 (the overnight run is built: 2026-12-16, above).
 
 **Built 2026-12-13, never run on a device: typed intent, logged.** (MASTERPLAN F5, first step.) The `reply` tool gained
 an optional `class` (chat, normal, hard). For each request the user makes at the phone, Settings ▸ Diagnostics ▸ Typed
