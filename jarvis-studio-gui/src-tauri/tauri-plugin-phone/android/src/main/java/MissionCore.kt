@@ -27,6 +27,7 @@ object MissionCore {
     private val ID = Regex("^ms-[a-z0-9-]{4,40}$")
     private val DAYS = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
     private val MONTHS = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
 
     fun validId(id: String): Boolean = ID.matches(id)
 
@@ -132,8 +133,10 @@ object MissionCore {
     fun getDay(ms: Long, tz: TimeZone): Int =
         Calendar.getInstance(tz).apply { timeInMillis = ms }.get(Calendar.DAY_OF_WEEK) - 1
 
-    fun tickFacts(today: String, getDay: Int, lateMs: Long, manual: Boolean): JSONObject =
-        JSONObject().put("today", today).put("getDay", getDay).put("lateMs", lateMs.coerceAtLeast(0)).put("manual", manual)
+    /** [now]: the read window runs back to the last check that judged (0 = by days). */
+    fun tickFacts(today: String, getDay: Int, lateMs: Long, manual: Boolean, now: Long = 0): JSONObject =
+        JSONObject().put("today", today).put("getDay", getDay).put("lateMs", lateMs.coerceAtLeast(0))
+            .put("manual", manual).put("now", now.coerceAtLeast(0))
 
     fun clock(ms: Long, tz: TimeZone, h24: Boolean): String {
         val c = Calendar.getInstance(tz).apply { timeInMillis = ms }
@@ -184,7 +187,9 @@ object MissionCore {
     fun calendarRead(state: String, events: List<Event>?, tz: TimeZone, h24: Boolean): JSONObject {
         val out = JSONArray()
         events.orEmpty().sortedWith(compareBy({ it.begin }, { !it.allDay })).forEach { e ->
-            val c = Calendar.getInstance(tz).apply { timeInMillis = e.begin }
+            // An all-day event begins at midnight UTC (CalendarContract), so its day is
+            // read in UTC: west of Greenwich the local day would be the one before.
+            val c = Calendar.getInstance(if (e.allDay) UTC else tz).apply { timeInMillis = e.begin }
             val day = DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]
             out.put(JSONObject().put("title", e.title).put("when", if (e.allDay) "$day, all day" else at(e.begin, tz, h24)))
         }

@@ -162,6 +162,18 @@ describe("adding a mission", () => {
     expect(r).toEqual({ ok: false, summary: "The phone's core isn't loaded." });
   });
 
+  it("isn't offered by a shell without the phone's store", async () => {
+    // The desktop build's plugin answers every mission command with ok: false.
+    native.list.mockImplementation(async () => ({
+      ok: false,
+      summary: "Missions only run on Android.",
+      missions: [],
+    }));
+    const r = await previewMission(coaching, {}, NOW);
+    expect(r).toMatchObject({ ok: false });
+    expect(r.summary).toContain("need the JARVIS app on Android");
+  });
+
   it("is a phone feature", async () => {
     native.list.mockImplementation(async () => null);
     native.log.mockImplementation(async () => null);

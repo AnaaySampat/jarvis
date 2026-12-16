@@ -43,8 +43,13 @@ mission "stop the timetable one" means) is the core's (`schedule::mission`); Kot
 library a mission is neither saved nor checked. Open: web search (the masterplan's first source) is cut, since the
 phone has no grounded search of its own; one message filter per mission; no mail, PC or "this" sources; no editing
 (stop it and add a new one); the event log and notification access are checked when it's previewed, and a check that
-finds them off says so in its log. Checks: core `cargo test` 441 passed (19 for missions), both clippy targets clean;
-`npm test` 1605 passed, 14 skipped; lint 0 problems; typecheck. `MissionCoreTest` (with a round trip through a host
+finds them off says so in its log. A review the same day fixed: a check now reads back to the start of the last check
+that judged (it read only whole days, so after a 09:00 Check now the hours to that evening were never read; a failed
+check's messages now roll into the next), a late check and the next day's overlapping no longer leave a claim behind
+to read "Interrupted", an answer saying "I’ve sent" (curly apostrophe) or "I have already replied" is caught as a
+claimed action, a message can't close the fence it's quoted in, all-day events are named by their own day west of
+UTC, and the desktop shell no longer previews a mission it can't save. Checks: core `cargo test` 442 passed (20 for
+missions), both clippy targets clean; `npm test` 1606 passed, 14 skipped; lint 0 problems; typecheck. `MissionCoreTest` (with a round trip through a host
 build of the JNI library), `RustCoreTest` and `PlanCoreTest` passed in a standalone JVM harness, not in Gradle;
 `Missions.kt` type-checked there against stubs shaped like the Android APIs. The Kotlin has not been compiled by
 Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlugin.kt`, the manifest receiver and

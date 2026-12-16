@@ -1468,11 +1468,14 @@ by default, 90 at most) and a budget of one model call per check. At most five r
   again (`mission_valid`: exact keys, normalised values, a fresh id, the five-mission cap).
 - **A check** (`Missions.check`): core `mission_tick` (once a day, on its days or on Check
   now, skipped and logged as late after two hours, expired after its last day, with the
-  read window since the last check, at most a week) → a task-store task keyed by mission
+  read window back to the start of the last check that judged, to the hour, or by days
+  before the first; a failed, skipped or interrupted check covers nothing; at most a
+  week) → a task-store task keyed by mission
   and day → a `started` claim in the log (it sets the day's last run, so nothing checks
   twice; left behind by a lost process it reads "Interrupted" and is never resumed) → read
   → `mission_prompt` (messages kept only from other apps, matching the keywords, newest 40,
-  codes redacted as `redactCodes` does, fenced and labelled as other people's words;
+  codes redacted as `redactCodes` does, fenced and labelled as other people's words, a
+  `<<<`/`>>>` inside them broken so they can't close the fence;
   nothing read means no model call) → one `ModelPlan.complete` → `mission_reply` (a typed
   on track / needs attention / done with a note and a report; anything else, or an answer
   that claims JARVIS did something, is a failed check) → `mission_record` → `mission_notice`

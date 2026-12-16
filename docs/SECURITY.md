@@ -90,7 +90,7 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   effect.
 - Missions (idea 4, 2026-12-16, not yet run on a phone) read with JARVIS closed: once a day, a mission's own message
   filter over the event log (above) and/or the calendar go to the chat model, fenced and labelled as other people's
-  words, for one call. Read-only by construction: the check runs no tool, its answer is only shown, an answer that says
+  words (a fence marker inside them is broken, so they can't close it), for one call. Read-only by construction: the check runs no tool, its answer is only shown, an answer that says
   JARVIS sent, replied, booked or changed anything is discarded, and "looks done" never stops a mission by itself, so
   injected text can at most mislead a report (M1), never act. A mission is saved only after a preview the user saw in an
   earlier request; missions and their logs (reports written from those messages) sit in app-private preferences, and

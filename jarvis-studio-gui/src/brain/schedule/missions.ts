@@ -133,10 +133,11 @@ function newId(now: number): string {
   return `ms-${now.toString(36)}-${Math.random().toString(36).slice(2, 8).padEnd(4, "0")}`;
 }
 
-/** The phone's missions, newest last; null off-device. */
+/** The phone's missions, newest last; null off-device, or where the shell has no native
+ *  store (the desktop build answers `ok: false`) or couldn't read it. */
 export async function listMissions(): Promise<Mission[] | null> {
   const res = await missionList();
-  if (!res) return null;
+  if (!res?.ok) return null;
   return Array.isArray(res.missions) ? (res.missions as Mission[]) : [];
 }
 

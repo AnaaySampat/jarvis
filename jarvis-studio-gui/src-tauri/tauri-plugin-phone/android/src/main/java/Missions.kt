@@ -153,7 +153,7 @@ object Missions {
         val tz = TimeZone.getDefault()
         val m = synchronized(lock) { MissionCore.find(load(ctx), id) } ?: return false to "No such mission."
         val date = MissionCore.isoDate(now, tz)
-        val tick = coreObject("mission_tick", m, MissionCore.tickFacts(date, MissionCore.getDay(now, tz), 0, true))
+        val tick = coreObject("mission_tick", m, MissionCore.tickFacts(date, MissionCore.getDay(now, tz), 0, true, now))
             ?: return false to NO_CORE
         if (tick.optBoolean("expire")) {
             expire(ctx, id, now)
@@ -279,7 +279,7 @@ object Missions {
         val tz = TimeZone.getDefault()
         val m = synchronized(lock) { MissionCore.find(load(ctx), id) } ?: return
         val tick = coreObject(
-            "mission_tick", m, MissionCore.tickFacts(date, MissionCore.getDay(at, tz), if (manual) 0 else now - at, manual),
+            "mission_tick", m, MissionCore.tickFacts(date, MissionCore.getDay(at, tz), if (manual) 0 else now - at, manual, now),
         ) ?: return plain(ctx, id, "A mission check couldn't run: $NO_CORE")
         if (tick.optBoolean("expire")) return expire(ctx, id, now)
         if (!tick.optBoolean("run")) {
@@ -370,7 +370,9 @@ object Missions {
         } else {
             dao.finishWithoutSuccess(taskId, "failed", PlanCore.safeCode(code.ifEmpty { "failed" }), t)
         }
-        val done = record(ctx, id, MissionCore.entry(date, t, update)) ?: return
+        // Dated when it began to read, not when the model answered: the next check reads
+        // back to here, so nothing that came in during the model call goes unread.
+        val done = record(ctx, id, MissionCore.entry(date, now, update)) ?: return
         notify(ctx, done, update)
         Log.i(TAG, "$id: checked for $date: $status ${code.ifEmpty { "" }}".trim())
     }

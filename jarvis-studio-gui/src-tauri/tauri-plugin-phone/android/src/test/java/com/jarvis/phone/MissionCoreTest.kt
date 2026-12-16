@@ -117,6 +117,11 @@ class MissionCoreTest {
         assertEquals("Wed 6:00 PM", cal.getJSONArray("items").getJSONObject(1).getString("when"))
         assertEquals("Wed 16 Dec, 18:00", MissionCore.now(1_797_444_000_000L, utc, true))
         assertEquals(0L, MissionCore.tickFacts("2026-12-16", 3, -5, false).getLong("lateMs"))
+        assertEquals(1_797_444_000_000L, MissionCore.tickFacts("2026-12-16", 3, 0, false, 1_797_444_000_000L).getLong("now"))
+        // An all-day event begins at midnight UTC; west of Greenwich it's still its own day.
+        val newYork = TimeZone.getTimeZone("America/New_York")
+        val allDay = MissionCore.calendarRead("ok", listOf(MissionCore.Event("Holiday", 1_797_379_200_000L, true)), newYork, true)
+        assertEquals("Wed, all day", allDay.getJSONArray("items").getJSONObject(0).getString("when"))
         val got = MissionCore.gathered("now", 24, read, null)
         assertFalse(got.has("calendar"))
         assertEquals(24, got.getInt("hours"))
@@ -197,6 +202,10 @@ class MissionCoreTest {
         assertTrue(notice.getBoolean("alert"))
         assertTrue(notice.getString("text").startsWith("Needs you:"))
         assertFalse(notice.getString("public").contains("18:30"))
+
+        // The next check reads back to when this one began, to the hour (here 26 h, not 24).
+        val window = ask("mission_tick", done, MissionCore.tickFacts("2026-12-17", 4, 0, true, at + 26 * 3_600_000L)) as JSONObject
+        assertEquals(26, window.getInt("hours"))
 
         // A mission past its last day expires instead of checking.
         val after = ask("mission_tick", done, MissionCore.tickFacts("2027-01-16", 6, 0, false)) as JSONObject

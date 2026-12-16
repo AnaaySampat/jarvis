@@ -22,6 +22,9 @@ The Kotlin hasn't been compiled by Gradle yet: let the Build APK workflow compil
   an on-track report is silent). `adb logcat -s Missions` shows `checked for <date>`. The card's log has the entry.
 - [ ] **Once a day.** Press Check now after it checked: it says it already checked today. Change the time zone and back:
   no second check.
+- [ ] **Check now leaves no gap.** Press Check now in the morning, then have a matching message posted in the
+  afternoon. That evening's check is skipped (it already checked today); the next evening's check reports the
+  afternoon message.
 - [ ] **Nothing new costs nothing.** With no new matching messages and no calendar source, the check logs "Nothing new
   since the last check" and no model call is made (no route benched or used in the logcat).
 - [ ] **Without a model.** Remove the keys (or go over quota) and Check now: the log says it couldn't check because no
