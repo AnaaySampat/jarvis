@@ -12,6 +12,7 @@ import {
   formatMissed,
   formatNotifications,
   redactCodes,
+  selfTestNightly,
 } from "./index";
 
 describe("Android durable cancellation polling", () => {
@@ -239,6 +240,14 @@ describe("every native call sends every key Rust requires", () => {
     }
     expect(missing).toEqual([]);
     expect(invokeMock).toHaveBeenCalledTimes(18);
+  });
+
+  it("covers the overnight self-test's switch", async () => {
+    await selfTestNightly("get");
+    const [cmd, args] = invokeMock.mock.calls[0] as [string, Record<string, unknown>];
+    expect(cmd).toBe("plugin:phone|self_test_nightly");
+    expect(requiredKeys().get("self_test_nightly")).toEqual(["action"]);
+    expect(args).toEqual({ action: "get" });
   });
 });
 
