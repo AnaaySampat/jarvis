@@ -43,6 +43,7 @@ pub mod routing;
 pub mod schedule;
 pub mod setup;
 pub mod tools;
+pub mod voice;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
