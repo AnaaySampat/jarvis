@@ -98,6 +98,16 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
               },
             }
           : {}),
+        ...(deps.askPhoneChoice
+          ? {
+              askPhoneChoice: async (request) => {
+                emitToolActivity(deps.onToolActivity, activity, "waiting_for_approval");
+                const answer = await deps.askPhoneChoice!(request);
+                emitToolActivity(deps.onToolActivity, activity, "running");
+                return answer;
+              },
+            }
+          : {}),
       });
     }
     if (result.ok && result.verification) {

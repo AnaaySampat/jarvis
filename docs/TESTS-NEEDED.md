@@ -184,6 +184,23 @@ the release workflow). Needs at least one Gemini or Groq key set in Settings.
 - [ ] **Benches come back.** Use a key that's over its daily limit: after a briefing or night hits it, the next open
   skips that route in chat without first failing on it.
 
+## "Which Priya?" as a question decision (added 2026-12-16)
+
+Needs two contacts that share a first name (here Priya Shah and Priya Mehta), and the APK from this change.
+
+- [ ] **Card and notification.** "Message Priya on my way": a "Which Priya?" card with a button per person and Cancel,
+  and a notification with the same buttons. Tap Priya Mehta on the card: the notification goes, and the usual "Send to
+  Priya Mehta (…) on WhatsApp?" card follows. Nothing was sent before that Send.
+- [ ] **Notification first.** Again, tap a name on the notification instead (phone unlocked): the card closes and the
+  Send card for that person follows.
+- [ ] **Cancel.** Cancel on either: nothing is sent and no Send card follows.
+- [ ] **Lock screen.** With the question open, lock the phone: only "JARVIS has a question for you", no names.
+- [ ] **Parked, picked later.** Leave the card 90 s: the reply says to pick on the notification within 2 hours. Swipe
+  JARVIS away, tap a name on the notification: a "Send to … on WhatsApp?" notification appears; Send sends it once.
+- [ ] **Four or more matches.** With four Rahuls saved, "call Rahul": the card lists all four; the notification says
+  "Open JARVIS to choose" and has no buttons.
+- [ ] **Remembered.** After picking and sending, "message Priya" again goes straight to "… as before for “Priya”".
+
 ## Foundations F3 and F4: "what did I miss" and Send / Cancel on a notification (added 2026-12-13)
 
 JS and Rust tests, plus the Build APK workflow compiling the Kotlin; `EventLogPolicyTest` and `DecisionCoreTest` haven't

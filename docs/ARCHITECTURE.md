@@ -723,7 +723,25 @@ and the notification stays answerable for 2 hours (`DecisionCore.PARK_MS`). A la
 natively with the WebView asleep, posts "JARVIS sent it" or why not, and writes a receipt to
 the event log; JS takes finished rows once with `decision_take` when the app is next
 visible (`brain/decisions.ts`, which only remembers the contact choice). Without a native
-side (browser, desktop) the card alone asks, as before. Once the user has
+side (browser, desktop) the card alone asks, as before.
+
+A name that matches several people is a **question decision** (kind `question`, same table,
+same commands; no new bridge command). `runComm`'s `askWhichOne` asks core
+`memory.contact_question` for the wording ("Which Priya?", 2 to 5 people, each once), opens
+`decision_open("question", …)` with `{action: "question", query, options, then}` and shows a
+"Which Priya?" card through `deps.askPhoneChoice` (`useTaskCenter.js`, the same 90 s deadline
+and 700 ms status poll as the approval card). The notification has one button per person when
+three or fewer fit (with Cancel when there's room), otherwise "Open JARVIS to choose"; locked,
+it reads only "JARVIS has a question for you". Answers are `pick:N` or `cancel`, by
+compare-and-set (`DecisionDao.pick` writes the state and the name together); the row's
+`choice` is the name picked. A pick sends nothing: `runComm` looks the person up again by their
+full saved name and goes on to the usual Send / Cancel. When the card gives up, JS answers
+`park` (`question_parked`, Needs you): a later pick on the notification makes native look
+the person up itself (`DirectActions.quietResolve`) and open the Send / Cancel decision for the
+same words (`DecisionCore.chained`), so the job is parked, never dropped. Only a WhatsApp
+message with words or a phone/WhatsApp call is carried on (`DecisionCore.chainable`); for
+anything else a late pick only posts "Ask JARVIS again". Without `askPhoneChoice` (no UI)
+the lookup's `ambiguous` goes back to the model, which asks in chat. Once the user has
 answered "which one?" and that send went through, the answer is offered first for the same
 name next time (`memory/contactChoices.ts`, Rust `memory::contacts`): looked up by its full
 name and shown on the same approval with "as before for …"; declining it forgets the choice. WhatsApp messages go
@@ -1016,7 +1034,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query`; `event_log_config` is the switch |
-| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
+| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
 | `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
 | `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
