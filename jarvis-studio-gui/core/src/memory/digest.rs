@@ -71,17 +71,17 @@ pub fn fact_core(text: &str) -> String {
 
 /// Pull the (at most five) facts out of a model reply: JSON `{"facts": [...]}`
 /// anywhere in the text, each one squashed to a single line of at most 200 units.
-pub fn parse_facts(reply: &str) -> Vec<String> {
-    let Some(found) = js::re(r"\{[\s\S]*\}", "").find(reply) else {
-        return Vec::new();
-    };
+/// `None` when the reply holds no such object: that is a failed read, not "nothing to
+/// learn", and the digest must not mark the messages read over it.
+pub fn parse_facts(reply: &str) -> Option<Vec<String>> {
+    let found = js::re(r"\{[\s\S]*\}", "").find(reply)?;
     let Ok(Value::Object(data)) = serde_json::from_str::<Value>(found.as_str()) else {
-        return Vec::new();
+        return None;
     };
     let Some(Value::Array(facts)) = data.get("facts") else {
-        return Vec::new();
+        return None;
     };
-    facts
+    let facts = facts
         .iter()
         .filter_map(Value::as_str)
         .filter(|f| !js::trim(f).is_empty())
@@ -90,7 +90,8 @@ pub fn parse_facts(reply: &str) -> Vec<String> {
             js::utf16_slice(js::trim(&squashed), 0, 200)
         })
         .take(MAX_FACTS)
-        .collect()
+        .collect();
+    Some(facts)
 }
 
 /// A message not yet digested, with its hash.
@@ -241,12 +242,25 @@ mod tests {
     #[test]
     fn parse_facts_is_forgiving_and_bounded() {
         let reply = "Sure!\n```json\n{\"facts\": [\"  My dog\\nis Rex \", 3, \"\", \"b\"]}\n```";
-        assert_eq!(parse_facts(reply), vec!["My dog is Rex", "b"]);
-        assert!(parse_facts("no json").is_empty());
-        assert!(parse_facts("{broken").is_empty());
-        assert!(parse_facts("{\"facts\": \"nope\"}").is_empty());
+        assert_eq!(
+            parse_facts(reply),
+            Some(vec!["My dog is Rex".into(), "b".into()])
+        );
         let many = r#"{"facts": ["1","2","3","4","5","6","7"]}"#;
-        assert_eq!(parse_facts(many).len(), 5);
+        assert_eq!(parse_facts(many).map(|f| f.len()), Some(5));
+    }
+
+    #[test]
+    fn parse_facts_tells_garbage_from_nothing_to_learn() {
+        // A valid empty answer: read, nothing new.
+        assert_eq!(parse_facts(r#"{"facts": []}"#), Some(vec![]));
+        assert_eq!(parse_facts(r#"{"facts": [3, ""]}"#), Some(vec![]));
+        // No readable answer at all: not the same thing.
+        assert_eq!(parse_facts("no json"), None);
+        assert_eq!(parse_facts("{broken"), None);
+        assert_eq!(parse_facts("{\"facts\": \"nope\"}"), None);
+        assert_eq!(parse_facts(r#"{"other": []}"#), None);
+        assert_eq!(parse_facts("[1, 2]"), None);
     }
 
     #[test]

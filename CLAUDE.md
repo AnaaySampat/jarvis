@@ -30,17 +30,7 @@ from here.
 
 ## Commands
 
-All commands run from `jarvis-studio-gui/`:
-
-```
-npm run dev              # Vite dev server (browser preview, no native plugins)
-npm run typecheck        # tsc --noEmit
-npm run lint             # eslint .
-npm run format           # prettier --write .
-npm test                 # vitest run (all *.test.ts)
-npx vitest run path/to/file.test.ts   # single test file
-npm run build            # vite build (web bundle only)
-```
+All commands run from `jarvis-studio-gui/` (npm scripts: its `package.json`).
 
 Vite and Vitest build the Rust core first (`core/build.mjs`, which adds the
 `wasm32-unknown-unknown` target on first use). Rust core checks, from `jarvis-studio-gui/core/`:
@@ -115,9 +105,9 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
    singleton (`syncWakeWord()`, keyed by a config-hash signature) on purpose — StrictMode's
    mount→unmount→remount was killing the engine mid-boot. (§8)
 
-7. **`quota.ts` mirrors the desktop's `llm/quota.py`, with one gap.** Per-minute vs per-day
-   bench windows exist on both; the capped transient ladder (20s → 2m → 10m for a route
-   that keeps timing out) is phone-only — the desktop still uses a flat 20s. (§2)
+7. **`quota.ts` mirrors the desktop's `llm/quota.py`.** Per-minute vs per-day bench
+   windows and the capped transient ladder (20s → 2m → 10m for a route that keeps timing
+   out) exist on both; change one, change the other. (§2)
 
 8. **"Memory" is ambiguous here — check which store.** Keyword recall
    (`memory/store.ts`), semantic/embedding recall (`memory/vectorStore.ts`), and verified

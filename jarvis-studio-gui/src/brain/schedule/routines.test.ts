@@ -28,6 +28,7 @@ import {
   tappedRoutine,
   timedRoutineNote,
   wantsBriefing,
+  unmarkRoutineRan,
 } from "./routines";
 
 // 2026-09-30 is a Wednesday.
@@ -358,5 +359,27 @@ describe("routines the phone runs by itself", () => {
     ]);
     expect(await syncPlanRuns()).toBe(0);
     expect(listRoutines()[0]?.lastRun).toBe("2026-09-30");
+  });
+});
+
+describe("a routine run that failed", () => {
+  it("is due again, once a day, and a later day's mark is left alone", () => {
+    addRoutine({ name: "gym", prompt: "b", time: "07:00" });
+    addRoutine({ name: "news", prompt: "c", time: "07:00" });
+    const prev = markRoutineRan("gym", at(7, 1));
+    expect(prev).toBeUndefined();
+    expect(dueRoutines(at(7, 2))).toHaveLength(1); // news only
+    expect(unmarkRoutineRan("gym", prev, at(7, 2))).toBe(true);
+    expect(listRoutines().find((r) => r.name === "gym")?.lastRun).toBeUndefined();
+    expect(dueRoutines(at(7, 3)).map((r) => r.name)).toContain("gym");
+    // Another routine's retry doesn't reset this one's.
+    const prevNews = markRoutineRan("news", at(7, 3));
+    expect(unmarkRoutineRan("news", prevNews, at(7, 3))).toBe(true);
+    // Fails again the same day: stays marked.
+    markRoutineRan("gym", at(7, 4));
+    expect(unmarkRoutineRan("gym", undefined, at(7, 5))).toBe(false);
+    expect(dueRoutines(at(7, 6)).map((r) => r.name)).not.toContain("gym");
+    // Nothing to hand back if the mark isn't today's (a rename or another day's run).
+    expect(unmarkRoutineRan("gym", undefined, new Date(2026, 9, 1, 7, 5))).toBe(false);
   });
 });

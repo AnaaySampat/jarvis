@@ -34,7 +34,9 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $variant = if ($Debug) { "debug" } else { "release" }
-    $apkDir = Join-Path $AndroidGen "app\build\outputs\apk\$Target\$variant"
+    # Tauri writes every --target build to the universal/ folder (app-universal-<variant>.apk);
+    # there is no per-ABI folder, so -Target arm64 used to report "No APK found".
+    $apkDir = Join-Path $AndroidGen "app\build\outputs\apk\universal\$variant"
     $apk = Get-ChildItem -Path $apkDir -Filter "*.apk" -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notmatch "-unsigned" } |
         Sort-Object LastWriteTime -Descending |

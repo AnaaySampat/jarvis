@@ -358,14 +358,19 @@ export default function Settings({
     () => IS_MOBILE && ADVANCED_IDS.includes(initialPage),
   );
 
+  // With unsaved edits the first close (Back, Esc, ✕ or a tap outside) only warns, so a
+  // stray tap can't throw away a pasted key (as on the desktop). `requestClose` is
+  // declared below, where `dirty` is known; these handlers only run after render.
+  const [closeArmed, setCloseArmed] = useState(false);
+
   // Android back: leave the page first, then close Settings.
-  useAndroidBack(true, () => (!wide && page ? setPage(null) : onClose()));
+  useAndroidBack(true, () => (!wide && page ? setPage(null) : requestClose()));
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && requestClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  });
 
   // Prefer the backend's per-key discovered list; fall back to the curated set
   // until it lands. Both share the {label, opts:[{value,label}]} shape.
@@ -550,6 +555,10 @@ export default function Settings({
   const cfgNow = JSON.stringify(buildCfg());
   const [cfgOnOpen] = useState(cfgNow);
   const dirty = cfgNow !== cfgOnOpen;
+  function requestClose() {
+    if (dirty && !closeArmed) setCloseArmed(true);
+    else onClose();
+  }
 
   const handleSave = async () => {
     if (saving) return;
@@ -1084,7 +1093,7 @@ export default function Settings({
         )}
         <div className="sp-field sp-row">
           <span className="sp-label">Wake phrase</span>
-          <span className="sp-value sp-mono">{sysInfo.wakeWord || "hey_jarvis"}</span>
+          <span className="sp-value">“Hey Jarvis”</span>
         </div>
       </Group>
       {IS_MOBILE && (
@@ -1761,7 +1770,7 @@ export default function Settings({
         title: "Voice",
         icon: "volume",
         desc: "How JARVIS sounds, wakes up and speaks up on its own.",
-        words: "wake word speech tts hey jarvis",
+        words: "wake word speech tts hey jarvis mic microphone assistant gesture digital assistant",
         value: IS_MOBILE
           ? wakeWordOn
             ? "Wake word on"
@@ -1915,7 +1924,7 @@ export default function Settings({
         icon: "wrench",
         desc: "Connections, permissions, readiness and private diagnostics.",
         words:
-          "health diagnostics permissions background compatibility version debug self-test self test intent log",
+          "health diagnostics permissions background compatibility version debug self-test self test intent log update updates beta logs export report",
         value: "",
         tone: null,
         body: diagnosticsPage,
@@ -1952,7 +1961,7 @@ export default function Settings({
   const drilled = !wide && current;
 
   return (
-    <div className="settings-overlay" onClick={onClose}>
+    <div className="settings-overlay" onClick={requestClose}>
       <div
         className={`sp ${wide ? "sp--wide" : ""}`}
         role="dialog"
@@ -1969,7 +1978,12 @@ export default function Settings({
           ) : (
             <h2 className="sp-title">Settings</h2>
           )}
-          <button type="button" className="sp-close" onClick={onClose} aria-label="Close settings">
+          <button
+            type="button"
+            className="sp-close"
+            onClick={requestClose}
+            aria-label="Close settings"
+          >
             <Icon name="close" size={18} />
           </button>
         </header>
@@ -2060,7 +2074,12 @@ export default function Settings({
 
         <footer className="sp-foot">
           <span className="sp-foot-note" aria-live="polite">
-            {saveError || (dirty ? "Unsaved changes" : "")}
+            {saveError ||
+              (closeArmed && dirty
+                ? "Unsaved changes — close again to discard them, or save"
+                : dirty
+                  ? "Unsaved changes"
+                  : "")}
           </span>
           <button
             type="button"

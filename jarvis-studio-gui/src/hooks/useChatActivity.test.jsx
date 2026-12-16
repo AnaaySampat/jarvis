@@ -180,3 +180,9 @@ it("shows a coded stop's own words and keeps every other error generic", () => {
   expect(generic).not.toContain("AI provider");
   expect(publicChatError(new Error("HTTP 500 at https://internal/route"))).toBe(generic);
 });
+
+it("passes the ladder's own offline and rejected-key sentences through", async () => {
+  const { ExhaustedError, OFFLINE_REPLY, KEY_REJECTED_REPLY } = await import("../brain/ask");
+  expect(publicChatError(new ExhaustedError(OFFLINE_REPLY), false)).toBe(OFFLINE_REPLY);
+  expect(publicChatError(new ExhaustedError(KEY_REJECTED_REPLY), false)).toBe(KEY_REJECTED_REPLY);
+});

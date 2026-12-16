@@ -305,6 +305,24 @@ and clippy (host and wasm32) clean; `npm run dev` and `vite preview` booted in C
 **JS checks, run 2026-12-04:** `npm test` 1328 passed, 11 skipped (live-model tests); typecheck, lint and web build
 clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
 
+**Emulator, 2026-12-16** (debug x86_64 APK of the uncommitted `fix/review-2026-12-10` tree, before it was ported onto
+3.2.0-rc.3; `jarvis_test` AVD, installed over the existing app): it starts to the phone home with the 3D background, the
+pinned city's weather and no core-load warning. Low battery passes: the emulator's virtual battery (`adb emu power
+capacity 15` + `ac off`) stops the 3D background (0 changed pixels between frames 1.5 s apart); plugged in at 15%, or at
+25% unplugged, it moves again. `dumpsys battery set level` can't fake this: `getIntProperty(CAPACITY)` reads the
+hardware value, so use `adb emu power`. Mute stays on across a WebView reload. The process itself couldn't be
+restarted: JARVIS's foreground service survives a swipe from Recents and `am kill`. The run stopped there because the
+laptop overheated. Second run (2 cores, 2 GB, no audio, Grid background): mute survived a real cold start (new process
+after an emulator reboot). With Google TTS disabled (`pm disable-user com.google.android.tts`), `plugin:phone|speak`
+still returns `ok` and `poll_speaking` never turns true. JARVIS went back to idle 3–5 s after each answer ("what time is
+it" ×4, "set a timer for 2 minutes"), so the stuck-"Speaking" part is fixed. **The text-to-speech warning never
+appeared** (watched every 200 ms, each time in a fresh WebView session). One cause, from the code: a short reply's
+length ceiling (`estimateMs`, 1500 + 80/char) ended the wait before the no-start timer and cleared it. The port (main
+already had its own 10 s start grace, `SPEECH_START_GRACE_MS`) now warns when either ends the wait with nothing spoken.
+That doesn't explain the 86-character timer reply, which the branch's 3 s timer should have caught, so the cause is
+still open. This emulator has no Groq/Vertex key, so voice input stops at "Voice input needs…" and the mic-refused check
+couldn't run. The Play Store updating Android System WebView killed JARVIS once mid-test (not a JARVIS crash).
+
 **Built 2026-11-28, never run on a device:** PC/WhatsApp requests kept out of model history and the digest; shared
 links dispatched without a model turn; TV mute reported only from a read-back; "RC3"-style tags sorted correctly; one OK
 press on a Netflix show page that doesn't autoplay.
@@ -416,8 +434,8 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   content-provider queries per file), `open_app` for a name that misses (rebuilds the launcher list, ~3 s), the
   wake-word models loading on every 8-minute recycle, and the update check holding its lock through network I/O while
   app start and the update notification wait on it.
-- Device GPS never works: no location permission is declared, so weather and places use a pinned place or IP
-  geolocation, and the GPS code in `App.jsx` and `tools/location.ts` is dead on a phone.
+- No device GPS: no location permission is declared, so weather and places use a pinned place or IP geolocation.
+  The WebView GPS code that could only be refused was removed from `App.jsx` and `tools/location.ts` (12-10).
 
 ## Chat, models and tools
 
@@ -554,9 +572,9 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 **Open**
 - No mid-task approval or "ask the user": steps needing approval suspend the task.
 - On a phone that lacks a requested setting, the task fails honestly but slowly (about 90 s).
-- The journal deadline JS sets (450 s, `dispatch.ts`) and the operator's 420 s budget don't leave room for its
-  verification, which has no cap: a task verified done after 450 s is reported as rejected by the journal (12-01,
-  from the code).
+- The journal deadline JS sets (1140 s, `operator/limits.ts`, used by `handlers/phone.ts`) now covers the approval
+  wait, the operator's 420 s budget and verification's model calls (built 12-10, not run on a device). Verification
+  itself still has no hard cap: a model read that sits in rate waits across several routes can outlast it.
 
 ## One-step phone actions
 
@@ -843,8 +861,8 @@ reboot recovery, data retention, Android 7/8) is pending.
   gate on plain tags, so a stable tag reaches every user after the workflow's source checks and whatever was checked by
   hand on the test phone. The gate still holds the Foundation preview (off by default) and the later milestones.
 - Published APKs carry an Android debug certificate (SHA-256 `99b9ab96...31370`). Since 2026-11-28 that same key lives
-  in a password-protected keystore outside the repo (local release build checked; the workflow has not run with the new
-  GitHub secrets). Never replace or lose it.
+  in a password-protected keystore outside the repo (local release build checked; the release workflow has signed with
+  it from the GitHub secrets since v3.1.0). Never replace or lose it.
 - **Before January 2027:** register `com.jarvis.app` for Android developer verification with this key. Google's global
   rollout starts then; unregistered apps will need an advanced install flow or ADB, including for updates.
 - Play Protect: one report (2026-10-29) of a sideload blocked as "App blocked to protect your device", matching Google's

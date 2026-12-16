@@ -8,7 +8,16 @@ import { catalogModels, setCatalog, setCatalogStorage } from "./providers/catalo
 const chat = vi.fn();
 vi.mock("./providers", () => ({ providerFor: () => ({ chat }) }));
 
-const { chatOverLadder, ExhaustedError, rejectsTools, fastFirst, noteLatency, resetLatency } = await import("./ask");
+const {
+  chatOverLadder,
+  ExhaustedError,
+  rejectsTools,
+  fastFirst,
+  noteLatency,
+  resetLatency,
+  OFFLINE_REPLY,
+  KEY_REJECTED_REPLY,
+} = await import("./ask");
 
 describe("fastFirst", () => {
   const r = (model: string) => ({ provider: "gemini", model, keyIndex: 0 });
@@ -82,6 +91,50 @@ describe("chatOverLadder under a per-minute limit", () => {
       chatOverLadder([{ role: "user", content: "hello" }], [], cfg),
     ).rejects.toBeInstanceOf(ExhaustedError);
     expect(chat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("chatOverLadder says why it gave up", () => {
+  beforeEach(() => {
+    quota.setStorage(fakeKV());
+    quota.reset();
+    chat.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says offline, not quota, when the phone has no connection", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    // A transport failure (retryable: the route is benched and the ladder runs out).
+    chat.mockRejectedValue(new ProviderError("Network request to api.groq.com failed", { status: 0 }));
+    const err = await chatOverLadder([{ role: "user", content: "hello" }], [], cfg).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ExhaustedError);
+    expect((err as Error).message).toBe(OFFLINE_REPLY);
+  });
+
+  it("says the key was rejected, on that turn and on the next one that finds it parked", async () => {
+    chat.mockRejectedValue(new ProviderError("groq 401", { status: 401, detail: "Invalid API Key" }));
+    const ask = () =>
+      chatOverLadder([{ role: "user", content: "hello" }], [], cfg).catch((e: unknown) => e);
+    expect(((await ask()) as Error).message).toBe(KEY_REJECTED_REPLY);
+    expect(chat).toHaveBeenCalledTimes(1);
+    // Benched for the day: the next turn asks nothing and still names the key.
+    expect(((await ask()) as Error).message).toBe(KEY_REJECTED_REPLY);
+    expect(chat).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the quota wording once saving keys clears the bench and quota is the reason", async () => {
+    chat.mockRejectedValueOnce(new ProviderError("groq 401", { status: 401, detail: "bad key" }));
+    await chatOverLadder([{ role: "user", content: "hello" }], [], cfg).catch(() => {});
+    quota.clear();
+    chat.mockRejectedValue(
+      new ProviderError("groq 429", { status: 429, detail: "requests per day (RPD): Limit 1000" }),
+    );
+    const err = await chatOverLadder([{ role: "user", content: "hello" }], [], cfg).catch(
+      (e: unknown) => e,
+    );
+    expect((err as Error).message).toMatch(/free quota/);
   });
 });
 

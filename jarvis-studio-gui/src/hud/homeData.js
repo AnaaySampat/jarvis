@@ -11,6 +11,21 @@ const PC_READOUT = {
   unauthorized: ["Pairing rejected", "warn"],
 };
 
+/** Under this, on battery, the 3D background stops drawing (the HUD's other motion stays). */
+export const LOW_BATTERY_PCT = 20;
+/** The phone is low and not charging. An unknown level (null) is not low. */
+export function lowBattery(d) {
+  return d?.batteryPct != null && d.batteryPct < LOW_BATTERY_PCT && !d.charging;
+}
+
+/** "Hey Jarvis" is actually listening: switched on, and a key that can transcribe (Groq or
+ *  Vertex; useVoice only starts the engine with one). */
+export function wakeActive(sysInfo = {}) {
+  return (
+    sysInfo.wake_word !== false && Boolean(sysInfo.has_groq_key || sysInfo.has_vertex_sa)
+  );
+}
+
 /** What a request depends on, one row each; `need`/`go` word the ones that can need the user
  *  (the phone home shows those as a line: "App control is off" … "Allow"). */
 export function readinessRows({
@@ -22,8 +37,12 @@ export function readinessRows({
   onOpenSettings,
   onOpenRemote,
   onOpenAppControl,
+  offline = false,
+  onOpenNetwork,
 }) {
-  const wake = sysInfo.wake_word !== false;
+  const wake = wakeActive(sysInfo);
+  // Only once the Keystore keys are read (undefined until then): no false alarm at launch.
+  const noProvider = sysInfo.needs_setup === true;
   const ranked = sysInfo.routing?.models?.length ?? 0;
   const pinned = sysInfo.model_override !== "auto" && sysInfo.model_override;
   const [pcText, pcTone] = pcConfig ? PC_READOUT[pcState] || PC_READOUT.offline : PC_READOUT.idle;
@@ -47,9 +66,19 @@ export function readinessRows({
     {
       icon: "spark",
       label: "Model",
-      value: pinned || (ranked ? `Auto · ${ranked} models` : "Auto"),
-      tone: "on",
-      onClick: () => onOpenSettings("models"),
+      value: noProvider
+        ? "No AI provider"
+        : offline
+          ? "Offline"
+          : pinned || (ranked ? `Auto · ${ranked} models` : "Auto"),
+      // Only "warn" rows reach the home screen (the phone's notes, the Needs-you card).
+      tone: noProvider || offline ? "warn" : "on",
+      onClick:
+        offline && !noProvider && onOpenNetwork
+          ? onOpenNetwork
+          : () => onOpenSettings(noProvider ? "keys" : "models"),
+      need: noProvider ? "No AI provider is set up" : "You're offline, so I can't answer",
+      go: noProvider ? "Add a key" : "Wi-Fi",
     },
     {
       icon: "monitor",

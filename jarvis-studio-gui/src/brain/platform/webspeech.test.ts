@@ -16,7 +16,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("../tools/httpClient", () => ({ inTauri: () => true }));
 
-const { webSpeechTTS, SPEECH_START_GRACE_MS } = await import("./webspeech");
+const { webSpeechTTS, onSpeechTrouble, SPEECH_START_GRACE_MS, NO_START_WARNING } = await import(
+  "./webspeech"
+);
 
 const ANSWER =
   "An alpha-bromo acid is a carboxylic acid with a bromine atom on the alpha carbon. ".repeat(8);
@@ -80,4 +82,21 @@ it("STOP ends the wait at once", async () => {
     if (t >= 1_000) void webSpeechTTS.stop();
   });
   expect(ms).toBeLessThan(1_200);
+});
+
+it("says once a session that speech never started, short reply or long", async () => {
+  startAfter = 0;
+  speakingFor = 0;
+  const trouble = vi.fn();
+  onSpeechTrouble(trouble);
+  try {
+    // A short reply's length ceiling ends the wait before the start grace does.
+    expect(await held("It's 7:05.")).toBeLessThan(SPEECH_START_GRACE_MS);
+    expect(trouble).toHaveBeenCalledWith(NO_START_WARNING);
+    polls = 0;
+    expect(await held(ANSWER)).toBeLessThanOrEqual(SPEECH_START_GRACE_MS + 200);
+    expect(trouble).toHaveBeenCalledOnce();
+  } finally {
+    onSpeechTrouble(null);
+  }
 });

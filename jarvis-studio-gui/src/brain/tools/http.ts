@@ -450,6 +450,8 @@ interface OverpassResp {
     center?: { lat?: number; lon?: number };
     tags?: Record<string, string>;
   }>;
+  /** Overpass's note on a query it cut short ("runtime error: Query timed out …"). */
+  remark?: string;
 }
 
 /** Run an Overpass QL query as a GET (no preflight), racing the mirrors. */
@@ -459,6 +461,11 @@ async function overpass(queryBody: string): Promise<OverpassResp> {
     OVERPASS_ENDPOINTS.map(async (base) => {
       const data = await getJson<OverpassResp>(base + suffix, { timeoutMs: 18000 });
       if (!Array.isArray(data.elements)) throw new Error("Invalid maps response");
+      // A mirror that gave up (our [timeout:12], or its memory cap) still answers 200, with
+      // no elements and a remark saying so. That isn't "nothing nearby": let another
+      // mirror's real answer win, or the search say it couldn't reach the maps.
+      if (!data.elements.length && /runtime error|timed out|out of memory/i.test(data.remark ?? ""))
+        throw new Error(`Overpass gave up: ${data.remark}`);
       return data;
     }),
   );

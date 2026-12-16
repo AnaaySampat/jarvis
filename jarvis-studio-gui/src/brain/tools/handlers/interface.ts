@@ -84,11 +84,12 @@ async function setLocation(
   const p = place.trim();
   if (!p) return { ok: false, summary: "Which place should I pin, sir?" };
   location.setPinned(p);
-  // Confirm it resolves so we don't silently pin an un-geocodable name.
+  // Confirm the PIN resolves so we don't silently pin an un-geocodable name. A fix from
+  // GPS or the IP (the resolver's fallbacks) is not that place: no pin, and say so.
   const coords = await location.coords();
-  if (!coords) {
+  if (coords?.source !== "pin") {
     location.clearPinned();
-    return { ok: false, summary: `I couldn't find “${p}” on the map, sir.` };
+    return { ok: false, summary: `I couldn't find “${p}” on the map, sir, so I haven't pinned it.` };
   }
   return { ok: true, summary: `Pinned your location to ${coords.place || p}, sir.` };
 }

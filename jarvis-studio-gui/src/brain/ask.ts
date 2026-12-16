@@ -32,6 +32,22 @@ import { EXTRA_PROVIDERS, isCompatProvider } from "./providers/openaiCompat";
 import { markNoTools } from "./modelRanker";
 import { markWarm, warmRoutes } from "./providers/preconnect";
 import { coreCall } from "./core";
+import { isOffline } from "./tools/httpClient";
+
+/** The ladder's answer when the phone has no connection: every route fails as a network
+ *  error, which is no reason to quote a quota wait. Same words as httpClient's. */
+export const OFFLINE_REPLY = "You're offline — I can't reach the internet right now.";
+/** Every route left is parked because its provider rejected the key (401/403). */
+export const KEY_REJECTED_REPLY =
+  "Your AI provider rejected the API key, sir. Check or replace it in Settings, then ask again.";
+
+/** Routes whose key the provider rejected. A rejected route is benched for a day, so the
+ *  next turn finds it unusable without asking it; this is how that turn still knows why.
+ *  A route that answers is forgotten here, and saving keys clears the bench. */
+const rejectedKeys = new Set<string>();
+const routeKey = (r: quota.Route) => `${r.provider}/${r.model}#${r.keyIndex}`;
+const keyRejected = (err: unknown) =>
+  err instanceof ProviderError && (err.status === 401 || err.status === 403);
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
 export class ExhaustedError extends Error {
@@ -53,6 +69,8 @@ export class ExhaustedError extends Error {
 function benchRoute(route: quota.Route, err: unknown): boolean {
   const detail = err instanceof ProviderError ? err.detail : String((err as Error)?.message ?? err);
   quota.learnLimit(route, detail);
+  if (keyRejected(err)) rejectedKeys.add(routeKey(route));
+  else rejectedKeys.delete(routeKey(route)); // parked for another reason now
 
   // Google retires model ids and names the replacement in the 404 itself. Record
   // it so routesFor() substitutes the live id from the next turn onward, instead
@@ -158,9 +176,19 @@ function attemptError(err: unknown): string {
  */
 function exhausted(
   cfg: BrainConfig,
-  attemptedModel = cfg.model,
+  routes: quota.Route[],
   lastError: unknown = null,
 ): ExhaustedError {
+  const attemptedModel = routes[0]?.model ?? cfg.model;
+  // The quota sentence is only true when quota is the reason: offline, or every route
+  // parked over a rejected key, says what actually stops the turn.
+  if (isOffline()) return new ExhaustedError(OFFLINE_REPLY, lastError);
+  if (
+    routes.length &&
+    routes.every((r) => rejectedKeys.has(routeKey(r)) && !quota.usable(r))
+  ) {
+    return new ExhaustedError(KEY_REJECTED_REPLY, lastError);
+  }
   // Leave a trace. "I've used up the free quota on every model I can reach" is the
   // single most common way a phone task dies, and until now it logged NOTHING —
   // the route that failed, why, and how long it is parked for were all invisible,
@@ -244,7 +272,7 @@ export async function chatOverLadder(
     const reply = await tryRoutes(quota.tokensFirst(routes, promptChars));
     if (reply) return reply;
   }
-  throw exhausted(cfg, allRoutes[0]?.model, lastError);
+  throw exhausted(cfg, allRoutes, lastError);
 
   /**
    * Ask the routes in order, never waiting on one slow or failed request alone: when the
@@ -394,6 +422,7 @@ export async function chatOverLadder(
   }
 
   function reportAnswer(route: quota.Route, first: quota.Route, ms: number): void {
+    rejectedKeys.delete(routeKey(route));
     // A chat turn's latency was invisible: a phone command sometimes sat 27–34s before
     // its task started (2026-09-26), with no log saying which route took that long.
     console.info(

@@ -17,6 +17,10 @@ import {
   approved,
 } from "../../operator/controller";
 import { replayWorkflow } from "../../memory/demonstration";
+// Journal deadline: consent wait + the operator's hard ceiling + its completion check
+// (operator/limits.ts). The journal rejects every checkpoint past it, so a short one
+// silently capped the operator's time extensions, then rejected finished tasks.
+import { OPERATOR_JOURNAL_DEADLINE_MS } from "../../operator/limits";
 
 export const phoneTask: Handler = (spec, deps) =>
   runPhone(deps, String(spec.goal ?? ""), String(spec.consequence ?? ""), spec.stayInApp === true);
@@ -75,10 +79,6 @@ function pollPause(ms: number): Promise<void> {
 }
 /** Consecutive failed status reads before giving up on a task we can't see. */
 const OPERATOR_POLL_FAILURES = 20;
-/** Journal deadline: the operator's hard wall-clock ceiling plus headroom. The
- *  journal rejects every checkpoint past it, so the old soft 180s deadline here
- *  silently capped the operator's adaptive time extensions. */
-const OPERATOR_JOURNAL_DEADLINE_MS = 450_000;
 
 const A11Y_OFF_SUMMARY =
   "I can't control your phone yet, sir — I don't have Accessibility access, so I can't " +

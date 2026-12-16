@@ -135,6 +135,9 @@ export function useBrain() {
     busyRef,
     listeningRef,
     listenStartingRef,
+    stored,
+    setStored,
+    pushWarning,
   });
   const { stopPhoneTask, stopTask, stopAllTasks } = useTaskStops({
     journaledPhone: tasks.journaledPhone,
@@ -297,6 +300,7 @@ export function useBrain() {
     sendMessage,
     pushWarning,
     warmUp,
+    speak,
   });
   const panels = useDevicePanels({ stored, setStored, pushWarning });
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
@@ -473,7 +477,6 @@ export function useBrain() {
     deleteConversation: convo.deleteConversation,
     listConversations: convo.listConversations,
     clearConversations: convo.clearConversations,
-    sendLocation: panels.sendLocation,
     sendManualLocation: panels.sendManualLocation,
     respondPermission: pc.respondPermission,
     respondClarify: pc.respondClarify,

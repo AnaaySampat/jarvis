@@ -228,6 +228,40 @@ export class MicRecorder {
   }
 }
 
+/** A recogniser's HTTP failure. The message is plain words for a toast ("Transcription
+ *  failed: …"); the raw body stays in `detail` for logs. */
+export class SttError extends Error {
+  constructor(
+    readonly provider: "Groq" | "Google Speech",
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(sttReason(provider, status, detail));
+    this.name = "SttError";
+  }
+}
+
+/** A failed transcription in a few words: never the provider's raw JSON. */
+function sttReason(provider: string, status: number, detail: string): string {
+  if (status === 401 || status === 403)
+    return `${provider} rejected the API key — check it in Settings.`;
+  if (status === 429) return `${provider}'s speech limit is used up for now — try again shortly.`;
+  if (status >= 500) return `${provider}'s speech service is having trouble (HTTP ${status}).`;
+  const why = detail.match(/"message"\s*:\s*"([^"]{1,80})/)?.[1]?.replace(/\s+/g, " ");
+  return `${provider} couldn't read the recording (HTTP ${status}${why ? `: ${why}` : ""}).`;
+}
+
+/** What a transcription failure says to the user: the plain reason, never raw transport
+ *  or provider text. */
+export function sttErrorText(err: unknown): string {
+  if (err instanceof SttError) return err.message;
+  const msg = String((err as Error)?.message ?? err ?? "");
+  if (/^You're offline/.test(msg)) return msg;
+  if (/^Network request|failed to fetch|timed? ?out|abort/i.test(msg))
+    return "I couldn't reach the speech service — check the connection and try again.";
+  return msg.length > 160 ? `${msg.slice(0, 157)}…` : msg;
+}
+
 /** Transcribe a recorded audio blob to text via Groq Whisper Large v3. `prompt: ""`
  *  sends none — the wake check needs Whisper unbiased toward writing "Hey JARVIS". */
 export async function transcribeWithGroq(
@@ -254,7 +288,7 @@ export async function transcribeWithGroq(
     }),
   );
   if (!res.ok) {
-    throw new Error(`Groq STT ${res.status}: ${await res.text()}`);
+    throw new SttError("Groq", res.status, (await res.text()).slice(0, 400));
   }
   const json = (await res.json()) as { text?: string } | null;
   return (json?.text || "").trim();
@@ -300,8 +334,7 @@ export async function transcribeWithVertex(
   );
 
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`Cloud STT ${res.status}: ${detail.slice(0, 200)}`);
+    throw new SttError("Google Speech", res.status, (await res.text()).slice(0, 400));
   }
 
   const json = (await res.json()) as {
@@ -343,14 +376,15 @@ export async function transcribe(
   const options = speechOptions(keys.languages);
   // The Groq field may hold several keys, one per line; the whole string in the
   // Bearer header broke voice for anyone who pasted more than one.
-  const [groqKey] = splitKeys(keys.groqKey);
+  const groqKeys = splitKeys(keys.groqKey);
   const saJson = (keys.vertexSaJson || "").trim();
-  if (!groqKey && !saJson) {
+  if (!groqKeys.length && !saJson) {
     throw new Error(
       "Voice needs either a Vertex AI service account (recommended) or a Groq API key. Add one in Settings.",
     );
   }
-  if (groqKey) {
+  let failure: unknown;
+  for (const groqKey of groqKeys) {
     try {
       return await transcribeWithGroq(
         blob,
@@ -359,9 +393,15 @@ export async function transcribe(
         options.whisperLanguage,
       );
     } catch (err) {
-      if (!saJson) throw err;
-      console.warn("Groq STT failed, falling back to Vertex Chirp:", err);
+      failure = err;
+      // Another key only helps when this one was refused or its limit is spent; a bad
+      // recording or a dead connection fails the same on every key.
+      if (!(err instanceof SttError && [401, 403, 429].includes(err.status))) break;
     }
+  }
+  if (failure !== undefined) {
+    if (!saJson) throw failure;
+    console.warn("Groq STT failed, falling back to Vertex Chirp:", failure);
   }
   return transcribeWithVertex(blob, saJson, undefined, options.chirpLanguages);
 }
