@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readJson, writeJson } from "../../brain/memory/store";
+import { noteApproval } from "../../brain/memory/approvals";
 import { wolSend } from "../../brain/platform";
 import { RemotePC, sanitizeWakeTargets } from "../../brain/remote/pc";
 import { TaskPasskeyPrompt } from "../../brain/remote/taskPasskeyPrompt";
@@ -302,6 +303,8 @@ export function usePcLink({
         return false;
       }
       const accepted = pc.respondPermission(id, approved);
+      // Recorded only once the PC took the answer (memory/approvals.ts).
+      if (accepted) noteApproval({ kind: "pc", app: "pc", yes: Boolean(approved), via: "app" });
       if (accepted) setPermissionRequest(null);
       else {
         // The exact challenge is gone (expired or superseded) — leaving the dialog

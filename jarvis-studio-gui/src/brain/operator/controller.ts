@@ -47,6 +47,10 @@ export interface PhonePolicyRequest {
   /** A file a message attaches (send_message's `file`): its name and what it is, shown on
    *  the prompt so the yes names the file. */
   file?: string;
+  /** Who a message or call goes to and the app's id ("whatsapp", "sms", "phone"), for the
+   *  approval ledger (memory/approvals.ts); never shown or trusted for anything else. */
+  contact?: string;
+  app?: string;
   /** Screen-derived text is explicitly untrusted and never grants capabilities. */
   untrustedScreenText: string;
   /** The native decision (Decisions.kt) this card answers too: the card closes as

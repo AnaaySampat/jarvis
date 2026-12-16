@@ -2,9 +2,11 @@
  * Decisions answered while JARVIS wasn't looking (Decisions.kt, MASTERPLAN F4): a
  * parked send approved later on its notification ran natively, and native already
  * posted its result. What's left for JS is what it would have done after the send:
- * remember which contact a name meant, only when the send went through.
+ * remember which contact a name meant, only when the send went through, and record the
+ * answer in the approval ledger (memory/approvals.ts). An expired one was never answered.
  */
 
+import { noteApproval } from "./memory/approvals";
 import { noteContactSent } from "./memory/contactChoices";
 import { decisionTake, type DecisionView } from "./platform";
 
@@ -16,6 +18,16 @@ export async function collectDecisions(
   for (const d of done) {
     const name = String(d.payload?.name ?? "");
     if (d.state === "done" && d.ok && name) noteContactSent(name);
+    // Native hands over only decisions answered away from the app (the card's own answers
+    // are recorded where it was tapped), so nothing is counted twice.
+    if (d.state !== "expired")
+      noteApproval({
+        kind: d.kind,
+        contact: name,
+        app: String(d.payload?.app ?? ""),
+        yes: d.state !== "declined",
+        via: d.answeredBy || "notification",
+      });
   }
   return done;
 }

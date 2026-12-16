@@ -148,6 +148,8 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     risk: "R2",
     action: calling ? "call" : "message",
     target: `${who}${where}`,
+    contact: target.name,
+    app: target.app,
     reason,
     ...(calling || !text ? {} : { text }),
     ...(file ? { file: file.label } : {}),

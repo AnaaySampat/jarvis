@@ -162,7 +162,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Grounding (verified).** R0 to R3 policy and up-front consent in `OperatorCore.kt`; receipts in `workflow.ts`; but approval is enforced in JavaScript and the bridge trusts the WebView (SECURITY N4). The message and call approval dialog lives in `App.jsx`; `DirectActions.kt:498` only runs after it.
 **Depends on.** F4 (native approvals) must land before any "stop asking" rule, or auto-approval widens the N4 hole.
 **Size.** L.
-**First step.** Record every consent decision (kind, contact, app, yes or no) in a local ledger and show a read-only "What you usually approve" page. No behaviour changes until you turn a row into a rule.
+**First step.** Record every consent decision (kind, contact, app, yes or no) in a local ledger and show a read-only "What you usually approve" page. No behaviour changes until you turn a row into a rule. *Built 16 Dec 2026 (`memory/approvals.ts`, Memory ▸ Approvals); not yet run on a phone.*
 
 ### 11. Jarvis tests Jarvis: the learning flywheel
 **What it is.** Overnight while charging, Jarvis runs safe scripted checks on the real phone (torch with read-back, a timer set and cancelled, volume, the TV and PC links, the top Atlas skills against their anchors) and writes evidence in the format `docs/acceptance/` already uses. Real failures become sanitised replay cases (opt-in); a nightly reflection turns failures and corrections into at most three typed lessons; a competence ledger tracks what actually works per app and model and routes by it ("this usually takes me 40 seconds"). A weekly developer report groups failures by cause with the replay case attached.

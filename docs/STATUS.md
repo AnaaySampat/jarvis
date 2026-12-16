@@ -208,6 +208,17 @@ your PC." Typed requests and turns from WhatsApp, Telegram or the PC stay silent
 typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt. Open: the window only opens while JARVIS is
 on screen (a hidden WebView can't record), so not with the screen off.
 
+**Built 2026-12-16, never run on a device: the approval ledger and Memory ▸ Approvals.** (MASTERPLAN idea 10,
+earned trust, first step.) Every yes or no you give a Send or Call card, a phone task's up-front consent, a Send /
+Cancel notification answered away from the app, or the PC action dialog is recorded on the phone (kind, contact,
+app, where answered; never the message's words; at most 500, `memory/approvals.ts`, Rust `memory::approvals`).
+Memory ▸ Approvals lists what you usually approve, one row per kind, contact and app ("Messages to Mum on WhatsApp",
+"Always yes (14)" or "3 yes in a row"), most approvals in a row first. Read-only: nothing changes how JARVIS asks.
+A card that timed out or closed because its task ended isn't counted, nor is a notification that expired. Open:
+no way to turn a row into a rule yet (waits on F4's native approvals), no daily cap or undo window, a phone task is
+one row with no app or contact, PC actions are one row, and the list can't be cleared. Checks: `npm test` (1584
+passed), typecheck and lint clean; core `cargo test`, clippy (both targets) and fmt.
+
 **Built 2026-12-12, never run on a device: JARVIS remembers which contact you meant.** (MASTERPLAN quick win 3.)
 "Message Priya" with a Priya Shah and a Priya Mehta saved asked "which one?" every time. Once you've answered and
 that message or call went through, the answer is offered first for "Priya" next time, on the same approval card

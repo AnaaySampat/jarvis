@@ -509,6 +509,13 @@ const MEM_KINDS = [
           color: "#e8b86e",
           note: "Ways you say a quick command that JARVIS learned from its AI model's answers. Once the model has answered one the same way twice, it runs instantly with no model. Forget one if it does the wrong thing.",
         },
+        {
+          key: "approvals",
+          kind: "approval",
+          label: "Approvals",
+          color: "#c49bf0",
+          note: "What you usually approve: every Send, Call, phone task and PC action you said yes or no to, kept on this phone. Only a record for now. JARVIS still asks every time.",
+        },
       ]
     : []),
 ];
@@ -526,7 +533,16 @@ const memTitle = (key, x) =>
       ? x.title
       : key === "phrasings"
         ? x.said
-        : x.name;
+        : key === "approvals"
+          ? x.label
+          : x.name;
+
+/** An approvals row's badge: "Always yes (14)", "12 yes in a row", or the plain counts. */
+function approvalBadge(a) {
+  if (!a.no) return `Always yes (${a.yes})`;
+  if (!a.yes) return `Always no (${a.no})`;
+  return a.streak >= 2 ? `${a.streak} yes in a row` : `${a.yes} yes · ${a.no} no`;
+}
 
 function memDate(ts) {
   if (!ts) return "";
@@ -565,6 +581,7 @@ export function MemoryOverlay({
     playbooks: m.playbooks || [],
     conversations: m.conversations || [],
     phrasings: m.phrasings || [],
+    approvals: m.approvals || [],
   };
 
   useEffect(() => {
@@ -818,6 +835,8 @@ export function MemoryOverlay({
                       "No saved chats. Starting a new chat saves the current one here.",
                     phrasings:
                       "Nothing learned yet. When the AI model answers a quick command said your own way, JARVIS notes it here.",
+                    approvals:
+                      "No answers yet. Each time you tap Send, Call, Approve or Deny on a JARVIS card, it's noted here.",
                   }[tab]
                 }
               </p>
@@ -876,6 +895,17 @@ export function MemoryOverlay({
                       <span className="memx-badge">{p.learned ? "Learned" : "Seen once"}</span>
                       <span className="memx-meta">{memDate(p.ts)}</span>
                       {forgetBtn("phrasing", p.id)}
+                    </div>
+                  </li>
+                ))}
+
+              {tab === "approvals" &&
+                list.map((a) => (
+                  <li key={a.id} {...row(a.id)}>
+                    <div className="memx-row">
+                      <span className="memx-text">{a.label}</span>
+                      <span className="memx-badge">{approvalBadge(a)}</span>
+                      <span className="memx-meta">{memDate(a.ts)}</span>
                     </div>
                   </li>
                 ))}

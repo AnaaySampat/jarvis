@@ -1,5 +1,6 @@
 /* The keyword memory store (memory/store.ts) as the user sees and shares it: the
- * Memory view (facts, playbooks, saved chats, learned phrasings — remember/forget), one memory with the
+ * Memory view (facts, playbooks, saved chats, learned phrasings — remember/forget — and the
+ * read-only approvals list), one memory with the
  * paired PC (memory/sync.ts ↔ desktop memory_sync.py), and the nightly digest
  * (memory/digest.ts). Not the vector store or procedural learning (CLAUDE.md rule 8),
  * though playbooks are listed and forgotten from here. */
@@ -14,6 +15,7 @@ import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
 import { describeWorkflow } from "../../brain/memory/demonstration";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
 import { directStep } from "../../brain/directCommands";
+import { usualApprovals } from "../../brain/memory/approvals";
 import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
 import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
 import { benchFromNative } from "../../brain/ask";
@@ -78,6 +80,15 @@ export function useMemorySync({
         does: directStep({ id: "learned", name: p.name, args: p.args }),
         learned: p.seen >= CONFIRMATIONS,
         ts: p.at,
+      })),
+      // Phone only, read-only: the approval ledger (memory/approvals.ts).
+      approvals: usualApprovals().map((a) => ({
+        id: a.id,
+        label: a.label,
+        yes: a.yes,
+        no: a.no,
+        streak: a.streak,
+        ts: a.last,
       })),
       now: Date.now(),
     });
