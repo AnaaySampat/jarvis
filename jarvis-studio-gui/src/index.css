@@ -1709,6 +1709,20 @@ html.app-mobile .state-msg-title {
 .hud-warn button:hover {
   background: rgba(255, 182, 72, 0.2);
 }
+/* A thumb-sized target for the close button (44px), without growing the toast. */
+.hud-warn .hud-warn-x {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -12px -12px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hud-warn-count {
+  font-weight: 600;
+  opacity: 0.8;
+}
 .hud-warn .hud-warn-act {
   font-family: var(--mono);
   font-size: 12.5px;

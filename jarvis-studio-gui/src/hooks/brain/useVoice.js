@@ -7,14 +7,15 @@
  *             it the wanted config and never tears it down (CLAUDE.md rule 6). */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { assistScreen, closeAssist, pollAssist } from "../../brain/platform";
+import { androidPlatform, assistScreen, closeAssist, pollAssist } from "../../brain/platform";
 import { clearScreen, setScreen } from "../../brain/assistScreen";
-import { webSpeechTTS } from "../../brain/platform/webspeech";
+import { onSpeechTrouble, webSpeechTTS } from "../../brain/platform/webspeech";
 import {
   MicRecorder,
   endsOnJoiner,
   isNoiseTranscript,
   joinChain,
+  sttErrorText,
   transcribe,
 } from "../../brain/platform/stt";
 import { syncWakeWord } from "../../brain/platform/wakeword";
@@ -33,17 +34,50 @@ const CHAIN_NO_SPEECH_MS = 4_000;
 // stays open this long for a reply ("and tomorrow?") with no second "Hey Jarvis". Nothing
 // said in it closes it quietly, and nothing is sent or transcribed.
 const FOLLOW_UP_NO_SPEECH_MS = 5_000;
+/** Said and shown when the mic was opened and nothing came of it. */
+export const NOT_HEARD = "Didn't catch that.";
+/** The warning's button for a refused microphone: JARVIS's own page in Android settings. */
+const OPEN_PERMISSIONS = {
+  label: "Open permissions",
+  run: () => void androidPlatform.system.control("app_permissions"),
+};
 
-export function useSpeech({ setStatus, busyRef, listeningRef, listenStartingRef }) {
-  const [muted, setMutedState] = useState(false);
-  const mutedRef = useRef(false); // read inside async sendMessage (state would be stale)
+export function useSpeech({
+  setStatus,
+  busyRef,
+  listeningRef,
+  listenStartingRef,
+  stored,
+  setStored,
+  pushWarning,
+}) {
+  // Mute survives a restart: it's kept in the stored config like the other switches.
+  const [muted, setMutedState] = useState(() => stored?.muted === true);
+  const mutedRef = useRef(stored?.muted === true); // read inside async sendMessage
 
-  const setMute = useCallback((next) => {
-    const v = Boolean(next);
-    mutedRef.current = v;
-    setMutedState(v);
-    if (v) webSpeechTTS.stop(); // muting mid-sentence cuts current speech
-  }, []);
+  const setMute = useCallback(
+    (next) => {
+      const v = Boolean(next);
+      mutedRef.current = v;
+      setMutedState(v);
+      if (v) webSpeechTTS.stop(); // muting mid-sentence cuts current speech
+      setStored?.((prev) => {
+        if ((prev.muted === true) === v) return prev;
+        const saved = { ...prev, muted: v };
+        saveStored(saved);
+        return saved;
+      });
+    },
+    [setStored],
+  );
+
+  // A phone whose speech engine never starts talking (webspeech.ts gives up after a few
+  // seconds instead of showing "Speaking" for minutes) says so once.
+  useEffect(() => {
+    if (!pushWarning) return undefined;
+    onSpeechTrouble(pushWarning);
+    return () => onSpeechTrouble(null);
+  }, [pushWarning]);
   const stopSpeech = useCallback(() => {
     webSpeechTTS.stop();
     setStatus("idle");
@@ -82,6 +116,7 @@ export function useVoice({
   sendMessage,
   pushWarning,
   warmUp,
+  speak,
 }) {
   const micRef = useRef(null); // MicRecorder (push-to-talk)
   const listenGenerationRef = useRef(0);
@@ -142,7 +177,7 @@ export function useVoice({
         }, MAX_LISTEN_MS);
         return true;
       } catch (e) {
-        pushWarning("Couldn't access the microphone: " + (e?.message || e));
+        pushWarning("Couldn't access the microphone: " + (e?.message || e), OPEN_PERMISSIONS);
         listeningRef.current = false;
         setStatus("idle");
         return false;
@@ -233,6 +268,7 @@ export function useVoice({
         /* ignore */
       }
       let text = "";
+      let failed = false;
       // Nothing said after a chain's first part, or in a follow-up window: don't pay the
       // recogniser to invent something.
       const silent = Boolean((chain || followUp) && end && !end.heard);
@@ -244,7 +280,8 @@ export function useVoice({
             languages: stored.speechLanguages,
           });
         } catch (e) {
-          pushWarning("Transcription failed: " + (e?.message || e));
+          failed = true;
+          pushWarning("Transcription failed: " + sttErrorText(e));
         }
       }
       // An auto-send may have heard nothing: don't send what Whisper invents for silence.
@@ -261,6 +298,13 @@ export function useVoice({
         },
         auto,
       );
+      // The mic was opened and nothing came of it: say so, rather than go quiet (a failed
+      // transcription has already said why). Not for a follow-up window, which closes
+      // quietly when nothing is said in it.
+      if (!text && !failed && !followUp) {
+        pushWarning(NOT_HEARD);
+        void speak?.(NOT_HEARD);
+      }
     },
     [
       stored.groqKey,
@@ -270,6 +314,7 @@ export function useVoice({
       pushWarning,
       listeningRef,
       setStatus,
+      speak,
     ],
   );
 
@@ -360,8 +405,8 @@ export function useVoice({
   // through a ref that always holds the current ones.
   const wakeHandlersRef = useRef(null);
   useEffect(() => {
-    wakeHandlersRef.current = { sendHeard, freeToListen };
-  }, [sendHeard, freeToListen]);
+    wakeHandlersRef.current = { sendHeard, freeToListen, startListen };
+  }, [sendHeard, freeToListen, startListen]);
   // Read at each wake, so changing Languages I speak doesn't restart the engine.
   const speechLanguagesRef = useRef(stored.speechLanguages);
   useEffect(() => {
@@ -426,6 +471,13 @@ export function useVoice({
             },
             onError: (msg) => pushWarning(`Wake word: ${msg}`),
             onFatal: (msg) => pushWarning(`“Hey Jarvis” stopped: ${msg}`),
+            onMicDenied: () =>
+              pushWarning(
+                "“Hey Jarvis” needs the microphone. Allow it in JARVIS's permissions.",
+                OPEN_PERMISSIONS,
+              ),
+            // "Hey Jarvis" and a pause: open the mic for the command, as a tap would.
+            onWakeOnly: () => void wakeHandlersRef.current?.startListen({ autoSend: true }),
           }
         : null;
     syncWakeWord(wanted);

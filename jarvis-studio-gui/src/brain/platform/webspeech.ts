@@ -130,6 +130,20 @@ const SPEAK_POLL_MS = 150;
  * a network voice.
  */
 export const SPEECH_START_GRACE_MS = 10_000;
+export const NO_START_WARNING =
+  "The phone's text-to-speech didn't start talking. Check the phone's text-to-speech settings; replies still show as text.";
+let onTrouble: ((message: string) => void) | null = null;
+let warnedNoStart = false;
+/** Where a speech problem is reported (the HUD's warnings), once per session. */
+export function onSpeechTrouble(fn: ((message: string) => void) | null): void {
+  onTrouble = fn;
+}
+/** The wait ended with the engine never having started: say so, once a session. */
+function reportNoStart(): void {
+  if (warnedNoStart || !onTrouble) return;
+  warnedNoStart = true;
+  onTrouble(NO_START_WARNING);
+}
 
 /** True when the WebView actually has a usable TTS voice. */
 export function ttsAvailable(): boolean {
@@ -187,10 +201,17 @@ export const webSpeechTTS: TextToSpeech = {
           };
           // Ceiling only — real completion (below) resolves first in the normal
           // case. Guards against an OEM engine that never fires onDone/onError.
-          const safetyTimer = setTimeout(() => finish(sawSpeaking), estimateMs(clean));
-          // Never started: the engine dropped it (SPEECH_START_GRACE_MS).
+          // A short reply's ceiling comes before the start grace: it ending with nothing
+          // ever spoken is the same never-started case (the 12-16 emulator run).
+          const safetyTimer = setTimeout(() => {
+            if (!sawSpeaking) reportNoStart();
+            finish(sawSpeaking);
+          }, estimateMs(clean));
+          // Never started: the engine dropped it, or can't talk at all (SPEECH_START_GRACE_MS).
           const startTimer = setTimeout(() => {
-            if (!sawSpeaking) finish(false);
+            if (sawSpeaking) return;
+            reportNoStart();
+            finish(false);
           }, SPEECH_START_GRACE_MS);
           // onStart can lag a beat behind the speak() call returning, so only treat
           // "not speaking" as completion once we've actually observed it start —

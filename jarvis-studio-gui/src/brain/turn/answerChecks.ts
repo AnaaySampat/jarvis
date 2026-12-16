@@ -10,8 +10,10 @@ import {
   answeredPhoneWithoutLooking,
   answeredTvWithoutLooking,
   claimedWithoutActing,
+  claimsFileSent,
   restatesPastResult,
 } from "../replyChecks";
+import type { ToolResult } from "../types";
 import type { TurnResult } from "../loop";
 import type { TurnState } from "./state";
 
@@ -44,6 +46,24 @@ const DEVICE_CHECK_NOTE =
   "PC or TV, but you called no tool in this turn, so it didn't come from the device. Call the " +
   "tool that reads it now (a phone tool or phone_task, pc_task, tv_control). Otherwise answer " +
   "again without stating anything about the device you haven't read.";
+
+const FILE_ATTACHED_NOTE =
+  "(Automatic check, not from the user.) Your reply says a file was sent, but it was only " +
+  "attached: WhatsApp is open with it, and the user still has to tap Send there. Answer " +
+  "again and say that, without saying it was sent.";
+
+const FILE_NOT_ATTACHED_NOTE =
+  "(Automatic check, not from the user.) Your reply says a file was sent, but no file was " +
+  "attached this turn: send_message sent words only, or nothing. Answer again saying " +
+  "plainly what did happen. To attach a page, document or code you made, call " +
+  "send_message with its artifact id as `file`; nothing else can be attached.";
+
+/** The attach steps this turn: send_message results that put a file in a chat. */
+function attachedFiles(results: ToolResult[]): ToolResult[] {
+  return results.filter(
+    (r) => r.ok && typeof (r.data as { attached?: unknown } | undefined)?.attached === "string",
+  );
+}
 
 /** Which recheck an unlooked-at device answer gets, if any. The model's own `about_device`
  *  label works in any language; the English words about the request still catch what the
@@ -84,6 +104,29 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
     convo.push({ role: "assistant", content: reply.text });
     convo.push({ role: "user", content: note });
     return "recheck";
+  }
+  // A file "sent" is never true here (the user taps WhatsApp's Send), so it gets its own
+  // recheck, even after tools ran; a second such claim is replaced by what the tools said.
+  if (claimsFileSent(userText, reply.text)) {
+    const attached = attachedFiles(toolResults);
+    if (!turn.fileClaimChecked) {
+      turn.fileClaimChecked = true;
+      count(run.metrics, "rechecks");
+      console.warn("[turn] reply said a file was sent — rechecking");
+      convo.push({ role: "assistant", content: reply.text });
+      convo.push({
+        role: "user",
+        content: attached.length ? FILE_ATTACHED_NOTE : FILE_NOT_ATTACHED_NOTE,
+      });
+      return "recheck";
+    }
+    return {
+      reply: attached.length
+        ? attached.map((r) => r.summary).join(" ")
+        : "No file went out: nothing was attached this time, and I can only attach a page, document or code I made.",
+      toolResults,
+      calledTools,
+    };
   }
   if (turn.claimChecked && (claimed || deviceNote(turn, reply, ranTools) !== null)) {
     run.reason = "The assistant claimed an action without an execution result.";

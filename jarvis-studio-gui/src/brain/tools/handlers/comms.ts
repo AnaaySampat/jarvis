@@ -9,6 +9,7 @@ import {
   noteContactSent,
   rememberedContact,
 } from "../../memory/contactChoices";
+import { documentHtml, fileName, getArtifact, listArtifacts, type Artifact } from "../../artifacts";
 import type { ActionSpec, ToolResult } from "../../types";
 import type { DecisionRouter, DecisionView } from "../../platform";
 import type { DispatchDeps, Handler } from "./shared";
@@ -30,12 +31,14 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   const calling = spec.type === "call";
   const to = String(spec.to ?? "").trim();
   const text = String(spec.text ?? "").trim();
+  const fileRef = calling ? "" : String(spec.file ?? "").trim();
   if (!to)
     return {
       ok: false,
       summary: calling ? "Who should I call, sir?" : "Who should I message, sir?",
     };
-  if (!calling && !text) return { ok: false, summary: "What should the message say, sir?" };
+  if (!calling && !text && !fileRef)
+    return { ok: false, summary: "What should the message say, sir?" };
 
   const direct = deps.platform.direct;
   const app = calling
@@ -43,6 +46,9 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       ? "whatsapp"
       : "phone"
     : String(spec.app ?? "whatsapp");
+  // A file JARVIS made, found before anyone is looked up: a wrong one stops here.
+  const outgoing = fileRef ? await attachment(fileRef, app) : null;
+  if (outgoing && !outgoing.ok) return outgoing.refusal;
   const video = calling && app === "whatsapp" && spec.video === true;
   let found = await direct.resolveContact(to, app);
   // "Which Priya?" answered before: offer that one, by its full name, to the same approval.
@@ -77,21 +83,63 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       error: "approval_unavailable",
     };
   }
+  // The file is written out only now, for exactly the send the user is about to approve.
+  let file: { path: string; label: string; name: string } | null = null;
+  if (outgoing?.ok) {
+    if (!direct.saveAttachment)
+      return {
+        ok: false,
+        summary: "I can only attach files on the phone, sir. Nothing was sent.",
+        error: "capability_unavailable",
+      };
+    const saved = await direct.saveAttachment(outgoing.name, outgoing.content);
+    if (!saved.ok)
+      return {
+        ok: false,
+        summary: `I couldn't attach “${outgoing.title}”, so nothing was sent.`,
+        data: { reason: saved.summary },
+        error: "file_unavailable",
+      };
+    file = {
+      path: saved.path,
+      name: saved.name,
+      label: `${saved.name} (${outgoing.what}, ${sizeLabel(saved.bytes)})`,
+    };
+  }
   const reason = calling
     ? `${video ? "video call" : "call"} ${who}${where}${asBefore}`
-    : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`;
+    : file
+      ? `attach ${file.label}${text ? ` with “${text.slice(0, 200)}”` : ""} for ${who}${where}${asBefore}`
+      : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`;
   // The native decision (Decisions.kt, F4): the same yes is asked on a Send / Cancel
   // notification, which also stays answerable after the card gives up (parked, 2 h).
   // Native runs exactly this once approved; without a native side the card alone asks.
   const router = direct.decisions;
   const payload = calling
     ? { action: "call", to, ...target, text: "", video }
-    : { action: "message", to, ...target, text, video: false };
+    : {
+        action: "message",
+        to,
+        ...target,
+        text,
+        video: false,
+        ...(file ? { file: file.path, fileName: file.name } : {}),
+      };
   const decisionId = router
     ? await router.open(
         calling ? "call" : "message",
-        calling ? `${video ? "Video call" : "Call"} ${who}${where}?` : `Send to ${who}${where}?`,
-        calling ? (video ? "Video call" : "Voice call") : text,
+        calling
+          ? `${video ? "Video call" : "Call"} ${who}${where}?`
+          : file
+            ? `Send ${file.name} to ${who}${where}?`
+            : `Send to ${who}${where}?`,
+        calling
+          ? video
+            ? "Video call"
+            : "Voice call"
+          : file
+            ? [`File: ${file.label}. You tap Send in WhatsApp.`, text].filter(Boolean).join("\n")
+            : text,
         payload,
       )
     : null;
@@ -101,7 +149,8 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     action: calling ? "call" : "message",
     target: `${who}${where}`,
     reason,
-    ...(calling ? {} : { text }),
+    ...(calling || !text ? {} : { text }),
+    ...(file ? { file: file.label } : {}),
     untrustedScreenText: "",
     ...(decisionId ? { decisionId } : {}),
   });
@@ -132,11 +181,28 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       error: "approval_unanswered",
     };
   }
+  // An attached file waits on the user's own tap on WhatsApp's Send: the result says it is
+  // attached, never sent, so no reply can turn it into "Sent to Dad" (rule 3).
+  const marked = (result: ToolResult): ToolResult =>
+    file && result.ok
+      ? {
+          ...result,
+          data: {
+            ...((result.data as Record<string, unknown> | undefined) ?? {}),
+            attached: file.name,
+            sent: false,
+          },
+        }
+      : result;
   if (!decisionId || !router) {
     if (!approved(decision)) return denied();
-    const result = calling ? await direct.call(target, video) : await direct.message(target, text);
+    const result = calling
+      ? await direct.call(target, video)
+      : file
+        ? await direct.message(target, text, file.path)
+        : await direct.message(target, text);
     if (result.ok) noteContactSent(target.name);
-    return result;
+    return marked(result);
   }
   // The card's answer goes to the native row; if the notification was answered first,
   // the row's own outcome is what happened.
@@ -148,12 +214,72 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       const result: ToolResult = { ...res };
       delete (result as { decision?: unknown }).decision;
       if (result.ok) noteContactSent(target.name);
-      return result;
+      return marked(result);
     }
     view = res.decision ?? null;
   }
   view = await settledDecision(router, decisionId, view);
-  return decisionResult(view, verb, denied, target.name);
+  return marked(decisionResult(view, verb, denied, target.name));
+}
+
+/** A file to attach, or the refusal that stops the send before anyone is looked up. */
+type Outgoing =
+  | { ok: true; title: string; name: string; content: string; what: string }
+  | { ok: false; refusal: ToolResult };
+
+async function attachment(ref: string, app: string): Promise<Outgoing> {
+  if (app !== "whatsapp")
+    return {
+      ok: false,
+      refusal: {
+        ok: false,
+        summary: "I can only attach a file on WhatsApp, sir. Nothing was sent.",
+        error: "unsupported",
+      },
+    };
+  const made = await findArtifact(ref);
+  if (!made)
+    return {
+      ok: false,
+      refusal: {
+        ok: false,
+        summary:
+          `I can't find “${ref}” among the pages, documents and code I've made, so nothing ` +
+          "was sent. I can only attach something I made; photos and other files on the phone " +
+          "can't be attached.",
+        error: "file_not_found",
+      },
+    };
+  return { ok: true, title: made.title, ...attachmentOf(made) };
+}
+
+/** The artifact `ref` names: its id from make_artifact's receipt, or else its exact title. */
+async function findArtifact(ref: string): Promise<Artifact | undefined> {
+  const byId = await getArtifact(ref).catch(() => undefined);
+  if (byId) return byId;
+  const want = ref.toLowerCase();
+  const all = await listArtifacts().catch(() => [] as Artifact[]);
+  return all.find((a) => a.title.trim().toLowerCase() === want);
+}
+
+/**
+ * What the other person gets: a document as a readable web page (any phone opens one, few
+ * open Markdown), a page as it is, code as its source file.
+ */
+export function attachmentOf(a: Artifact): { name: string; content: string; what: string } {
+  if (a.kind === "doc")
+    return {
+      name: fileName({ title: a.title, kind: "page" }),
+      content: documentHtml(a.title, a.content),
+      what: "document",
+    };
+  return { name: fileName(a), content: a.content, what: a.kind === "page" ? "web page" : "code" };
+}
+
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${Math.max(bytes, 1)} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /** The decision once it has stopped moving: the notification's send can still be running

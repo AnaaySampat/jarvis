@@ -81,6 +81,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "claimed_without_acting" => run(args, |(user, reply, ran): (String, String, bool)| {
             reply_checks::claimed_without_acting(&user, &reply, ran)
         }),
+        "claims_file_sent" => run(args, |(user, reply): (String, String)| {
+            reply_checks::claims_file_sent(&user, &reply)
+        }),
         "past_results" => run(args, |(messages,): (Vec<ChatMessage>,)| {
             reply_checks::past_results(&messages)
         }),
@@ -182,7 +185,7 @@ mod tests {
                 ])
             ),
             Ok(json!({
-                "reply": "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so this didn't run: set an alarm for 7:00 AM.",
+                "reply": "I couldn't finish all of that, sir. Flashlight on. Stopped, so this didn't run: set an alarm for 7:00 AM.",
                 "status": "partial"
             }))
         );
@@ -222,9 +225,7 @@ mod tests {
                 "language.partial_reply",
                 json!([[{"ok": null, "summary": null}, {"summary": "x"}, {"ok": true}], true])
             ),
-            Ok(json!(
-                "I couldn't finish all of that, sir. Here's what I did get: (failed) x"
-            ))
+            Ok(json!("I couldn't finish all of that, sir. Failed: x."))
         );
     }
 }

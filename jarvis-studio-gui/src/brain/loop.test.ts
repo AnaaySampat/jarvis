@@ -473,7 +473,7 @@ describe("validated and deduplicated execution", () => {
     expect(dispatched).toEqual(["clock", "device"]);
     // Not "couldn't finish", and the alarm isn't called failed: it ran, unconfirmed.
     expect(out.reply).toBe(
-      "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on.",
+      "Here's where that stands, sir: Not confirmed: Sent the 07:00 alarm request to your Clock app. Do Not Disturb on.",
     );
   });
 
@@ -481,7 +481,12 @@ describe("validated and deduplicated execution", () => {
     results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."));
     replies.push(
       { text: "", toolCalls: [call("a", "set_alarm", { hour: 7, minute: 0 })] },
-      { text: "", toolCalls: [call("b", "phone_task", { goal: "open Clock, set a 7am alarm" , consequence: "change" })] },
+      {
+        text: "",
+        toolCalls: [
+          call("b", "phone_task", { goal: "open Clock, set a 7am alarm", consequence: "change" }),
+        ],
+      },
       { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
       answer,
     );
@@ -496,7 +501,12 @@ describe("validated and deduplicated execution", () => {
   it("runs no other change after a phone task with an unknown outcome, and says so", async () => {
     results.push({ ok: false, summary: "Lost the phone task mid-way.", error: "operator_lost" });
     replies.push(
-      { text: "", toolCalls: [call("a", "phone_task", { goal: "order my usual on Swiggy" , consequence: "external" })] },
+      {
+        text: "",
+        toolCalls: [
+          call("a", "phone_task", { goal: "order my usual on Swiggy", consequence: "external" }),
+        ],
+      },
       { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
       { text: "Ordered, and Do Not Disturb is on.", toolCalls: [] },
     );
@@ -571,7 +581,7 @@ describe("validated and deduplicated execution", () => {
       {
         text: "",
         toolCalls: [
-          call("b", "phone_task", { goal: "Set the seven o'clock alarm" , consequence: "change" }),
+          call("b", "phone_task", { goal: "Set the seven o'clock alarm", consequence: "change" }),
           call("c", "get_time", {}),
         ],
       },
@@ -1118,7 +1128,9 @@ describe("runTurn — said it did it but didn't", () => {
       },
       {
         text: "",
-        toolCalls: [{ id: "fresh-imei", name: "phone_task", args: { goal: objective, consequence: "look" } }],
+        toolCalls: [
+          { id: "fresh-imei", name: "phone_task", args: { goal: objective, consequence: "look" } },
+        ],
       },
       { text: "Here is the verified phone result.", toolCalls: [] },
     );
@@ -1172,7 +1184,12 @@ describe("runTurn — said it did it but didn't", () => {
     // Live 2026-09-23: the model copied an earlier turn instead of calling phone_task.
     replies.push(
       { text: "I've opened Android's Accessibility settings.", toolCalls: [] },
-      { text: "", toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find storage", consequence: "look" } }] },
+      {
+        text: "",
+        toolCalls: [
+          { id: "c1", name: "phone_task", args: { goal: "find storage", consequence: "look" } },
+        ],
+      },
       { text: "55.2 GB is used.", toolCalls: [] },
     );
     const out = await ask("On my phone, open Settings and find how much storage is used");
@@ -1186,7 +1203,7 @@ describe("runTurn — said it did it but didn't", () => {
     results.push({ ok: true, summary: "Flashlight off.", status: "succeeded" } as ToolResult);
     replies.push(
       {
-        text: "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Still unconfirmed: switch off the torch",
+        text: "I couldn't finish all of that, sir. Flashlight on. Still unconfirmed: switch off the torch",
         toolCalls: [],
       },
       {
@@ -1220,6 +1237,93 @@ describe("runTurn — said it did it but didn't", () => {
     // The recheck round made no call, so the one action still ends the turn on its receipt.
     expect(seen).toHaveLength(2);
     expect(out.reply).toBe("Flashlight off.");
+  });
+
+  describe("a file said to be sent (trace 2026-12-14, prompt 1)", () => {
+    const request = "Make a document about fighter jets and send that file to Dad on WhatsApp";
+    const send = (args: Record<string, unknown>) => ({
+      text: "",
+      toolCalls: [{ id: "s", name: "send_message", args: { to: "Dad", ...args } }],
+    });
+
+    it("rechecks a text summary called sending the file", async () => {
+      results.push({
+        ok: true,
+        summary: "Sent to Dad on WhatsApp.",
+        status: "succeeded",
+      } as ToolResult);
+      replies.push(
+        send({ text: "Fighter jets: a summary" }),
+        { text: "I've sent the document to Dad on WhatsApp.", toolCalls: [] },
+        { text: "I texted Dad a summary; the document itself wasn't attached.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(seen.at(-1)!.at(-1)).toMatch(/no file was\s+attached/);
+      expect(out.reply).toBe("I texted Dad a summary; the document itself wasn't attached.");
+    });
+
+    it("tells the model an attached file still waits on the user's Send", async () => {
+      const attached =
+        "I opened WhatsApp with Fighter-jets.html attached for Dad. It isn't sent yet: check it's Dad's chat and tap Send.";
+      results.push({
+        ok: true,
+        summary: attached,
+        status: "succeeded",
+        data: { attached: "Fighter-jets.html", sent: false },
+      } as ToolResult);
+      replies.push(
+        send({ file: "lq3x9a2b" }),
+        { text: "Done, the HTML page has been sent to Dad.", toolCalls: [] },
+        { text: "Done, the HTML page has been sent to Dad.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(seen.at(-1)!.at(-1)).toMatch(/only attached/);
+      // Said twice: the attach step's own words are the answer.
+      expect(out.reply).toBe(attached);
+    });
+
+    it("says a made page and a failed send in two short sentences (phone test 2026-12-14)", async () => {
+      results.push(
+        {
+          ok: true,
+          summary:
+            'Made the web page "Calculator" (artifact mxn7yd02uy17). It\'s in the chat as a card: tap it to open it.',
+          status: "succeeded",
+        } as ToolResult,
+        {
+          ok: false,
+          summary: "I couldn't attach “Calculator”, so nothing was sent.",
+          error: "file_unavailable",
+        } as ToolResult,
+      );
+      replies.push(
+        {
+          text: "",
+          toolCalls: [
+            {
+              id: "m",
+              name: "make_artifact",
+              args: { kind: "page", title: "Calculator", request: "a calculator in HTML" },
+            },
+          ],
+        },
+        send({ file: "Calculator" }),
+        { text: "Done, sir.", toolCalls: [] },
+      );
+      const verifyCompletion = vi.fn(async () => ({
+        status: "partial" as const,
+        completed: ["Calculator page"],
+        remaining: ["Send it to Papa on WhatsApp"],
+      }));
+      const out = await runTurn(
+        [{ role: "user", content: "Make a calculator using html and send it to Papa on whatsapp" }],
+        full,
+        { ...deps, verifyCompletion },
+      );
+      expect(out.reply).toBe(
+        "I couldn't finish all of that, sir. Made the web page \"Calculator\". Failed: I couldn't attach “Calculator”, so nothing was sent.",
+      );
+    });
   });
 
   it("checks only once", async () => {
@@ -1385,9 +1489,7 @@ describe("runTurn — out of tool rounds", () => {
       full,
       { ...deps, maxToolRounds: 3 },
     );
-    expect(out.reply).toMatch(
-      /^I couldn't finish all of that, sir\. Here's what I did get: Found it: 55\.2 GB used\./,
-    );
+    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. Found it: 55\.2 GB used\./);
     expect(dispatched).toHaveLength(3); // the fourth call was never run
   });
 
@@ -1421,7 +1523,7 @@ describe("runTurn — out of tool rounds", () => {
     const out = await ask("dnd on, torch on, volume to 30, a 5 minute timer and play lofi");
     expect(dispatched).toEqual(["device", "device", "set_volume", "clock", "play_media"]);
     expect(out.reply).toBe(
-      "Here's where that stands, sir: Do Not Disturb on. — Flashlight on. — Volume at 30%. — (unconfirmed) Sent the 5 minute timer request to your Clock app. — Playing lofi.",
+      "Here's where that stands, sir: Do Not Disturb on. Flashlight on. Volume at 30%. Not confirmed: Sent the 5 minute timer request to your Clock app. Playing lofi.",
     );
     expect(out.status).toBe("unverified");
   });
@@ -1449,7 +1551,7 @@ describe("runTurn — out of tool rounds", () => {
       "dnd on, torch on, volume to 30, a 5 minute timer, play lofi, brightness 40 and lock the phone",
     );
     expect(dispatched).toHaveLength(6);
-    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. Here's what I did get: /);
+    expect(out.reply).toMatch(/^I couldn't finish all of that, sir\. /);
     expect(out.reply).toContain("Brightness 40%.");
   });
 });
@@ -1461,7 +1563,13 @@ describe("runTurn — answered about the phone without looking", () => {
       { text: "Phone info: Android 14.", toolCalls: [] },
       {
         text: "",
-        toolCalls: [{ id: "c1", name: "phone_task", args: { goal: "find the Android version", consequence: "look" } }],
+        toolCalls: [
+          {
+            id: "c1",
+            name: "phone_task",
+            args: { goal: "find the Android version", consequence: "look" },
+          },
+        ],
       },
       { text: "Android 16.", toolCalls: [] },
     );
@@ -1477,13 +1585,21 @@ describe("runTurn — answered about the phone without looking", () => {
       {
         text: "",
         toolCalls: [
-          { id: "r", name: "reply", args: { text: "बैटरी 80% है।", done: false, about_device: true } },
+          {
+            id: "r",
+            name: "reply",
+            args: { text: "बैटरी 80% है।", done: false, about_device: true },
+          },
         ],
       },
       {
         text: "",
         toolCalls: [
-          { id: "c1", name: "phone_task", args: { goal: "read the battery level", consequence: "look" } },
+          {
+            id: "c1",
+            name: "phone_task",
+            args: { goal: "read the battery level", consequence: "look" },
+          },
         ],
       },
       { text: "बैटरी 64% है।", toolCalls: [] },
@@ -1497,7 +1613,9 @@ describe("runTurn — answered about the phone without looking", () => {
   it("not for general knowledge the label says isn't about the device", async () => {
     replies.push({
       text: "",
-      toolCalls: [{ id: "r", name: "reply", args: { text: "८८४८ मीटर।", done: false, about_device: false } }],
+      toolCalls: [
+        { id: "r", name: "reply", args: { text: "८८४८ मीटर।", done: false, about_device: false } },
+      ],
     });
     const out = await ask("एवरेस्ट कितना ऊँचा है?");
     expect(dispatched).toEqual([]);
@@ -1741,13 +1859,13 @@ describe("runTurn — several commands in one request", () => {
     });
     replies.push(
       step("a", "set_alarm", { hour: 6, minute: 0 }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth", consequence: "change" }),
       done,
     );
     const out = await ask("set an alarm for 6am and turn on bluetooth");
     expect(dispatched).toEqual(["clock", "phone_task"]);
     expect(out.reply).toBe(
-      "Here's where that stands, sir: (unconfirmed) Sent the 06:00 alarm request to your Clock app. — Bluetooth is on.",
+      "Here's where that stands, sir: Not confirmed: Sent the 06:00 alarm request to your Clock app. Bluetooth is on.",
     );
   });
 
@@ -1758,15 +1876,13 @@ describe("runTurn — several commands in one request", () => {
       data: { verificationReceipt: `aura.verify.v1:model:${"a".repeat(64)}` },
     });
     replies.push(
-      step("a", "phone_task", { goal: "Turn on Wi-Fi" , consequence: "change" }),
-      step("b", "phone_task", { goal: "Turn on Bluetooth" , consequence: "change" }),
+      step("a", "phone_task", { goal: "Turn on Wi-Fi", consequence: "change" }),
+      step("b", "phone_task", { goal: "Turn on Bluetooth", consequence: "change" }),
       { text: "Wi-Fi and Bluetooth are on.", toolCalls: [] },
     );
     const out = await ask("turn on wifi and bluetooth");
     expect(dispatched).toEqual(["phone_task"]);
-    expect(out.reply).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: Wi-Fi is on.",
-    );
+    expect(out.reply).toBe("I couldn't finish all of that, sir. Wi-Fi is on.");
     expect(out.status).not.toBe("succeeded");
   });
 
@@ -1789,7 +1905,7 @@ describe("runTurn — several commands in one request", () => {
     );
     expect(verifyCompletion).toHaveBeenCalledOnce();
     expect(out.reply).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: (unconfirmed) Sent the 10 minute timer request to your Clock app. Still unconfirmed: Turn on Do Not Disturb",
+      "I couldn't finish all of that, sir. Not confirmed: Sent the 10 minute timer request to your Clock app. Still unconfirmed: Turn on Do Not Disturb",
     );
   });
 
@@ -1813,7 +1929,7 @@ describe("runTurn — several commands in one request", () => {
       ...deps,
       verifyCompletion: async () => NOT_REVIEWED,
     });
-    expect(out.reply).toBe("Here's where that stands, sir: Do Not Disturb on. — Flashlight on.");
+    expect(out.reply).toBe("Here's where that stands, sir: Do Not Disturb on. Flashlight on.");
     expect(out.status).toBe("unverified");
   });
 

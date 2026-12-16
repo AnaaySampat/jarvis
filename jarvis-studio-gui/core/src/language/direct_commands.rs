@@ -847,7 +847,7 @@ mod tests {
             ),
             ChainReply {
                 reply: format!(
-                    "Here's where that stands, sir: (unconfirmed) {ALARM} — Do Not Disturb on."
+                    "Here's where that stands, sir: Not confirmed: {ALARM} Do Not Disturb on."
                 ),
                 status: "unverified"
             }
@@ -862,7 +862,7 @@ mod tests {
                 &[]
             ),
             ChainReply {
-                reply: format!("I couldn't finish all of that, sir. Here's what I did get: (failed) No torch on this phone. — (unconfirmed) {ALARM} — Volume up."),
+                reply: format!("I couldn't finish all of that, sir. Failed: No torch on this phone. Not confirmed: {ALARM} Volume up."),
                 status: "failed"
             }
         );
@@ -880,7 +880,7 @@ mod tests {
         assert_eq!(denied.status, "blocked");
         assert!(denied
             .reply
-            .ends_with("(not done) I didn't call that, sir — you didn't approve it."));
+            .ends_with("Not done: I didn't call that, sir — you didn't approve it."));
         // `ok` must agree with a success, and an unknown status is a failure.
         assert_eq!(
             chain_reply(&[outcome(false, "x", "succeeded")], &[]).status,
@@ -902,7 +902,7 @@ mod tests {
             .collect();
         assert!(chain_reply(&six, &[])
             .reply
-            .ends_with("step 1 — step 2 — (failed) three failed — step 4 — step 5 — step 6"));
+            .ends_with("step 1. step 2. Failed: three failed. step 4. step 5. step 6."));
     }
 
     #[test]
@@ -918,7 +918,7 @@ mod tests {
         assert_eq!(
             stopped,
             ChainReply {
-                reply: "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so these didn't run: turn Do Not Disturb on, set an alarm for 7:30 AM, call mum on WhatsApp.".into(),
+                reply: "I couldn't finish all of that, sir. Flashlight on. Stopped, so these didn't run: turn Do Not Disturb on, set an alarm for 7:30 AM, call mum on WhatsApp.".into(),
                 status: "partial"
             }
         );

@@ -11,7 +11,7 @@ import type { RouteEvent } from "../ask";
 import type { CompletionVerdict } from "../completion";
 import { isComplexTask } from "../modelPolicy";
 import { count } from "../toolMetrics";
-import { claimedWithoutActing, partialReply } from "../replyChecks";
+import { claimedWithoutActing, missedSteps, partialReply } from "../replyChecks";
 import type { TurnResult } from "../loop";
 import type { ScopedDeps } from "./setup";
 import type { NotRun } from "./state";
@@ -131,12 +131,15 @@ export function applyVerdict(
     // own receipt says where it stands, and the request counts as unfinished only if a step
     // never ran. A review that couldn't answer used to turn three steps that all worked into
     // "I couldn't finish all of that … Still unconfirmed: <the whole request>" (2026-12-04).
+    // A step that failed already says what didn't happen: "Failed: … nothing was sent."
+    // followed by "Still unconfirmed: send it to Papa" said it twice (2026-12-14).
     const nothingLeft = !verdict.remaining.length;
+    const saidAlready = !ownWords && missedSteps(output.toolResults) >= verdict.remaining.length;
     output.reply =
       (ownWords
         ? output.reply
         : partialReply(output.toolResults, !nothingLeft || unfinished(output, ending))) +
-      (nothingLeft ? "" : ` Still unconfirmed: ${verdict.remaining.join("; ")}`);
+      (nothingLeft || saidAlready ? "" : ` Still unconfirmed: ${verdict.remaining.join("; ")}`);
   }
 }
 

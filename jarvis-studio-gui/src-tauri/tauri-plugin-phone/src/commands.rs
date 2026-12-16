@@ -100,7 +100,7 @@ fn default_task_retry_budget() -> i32 {
 phone_command!(is_enabled() -> IsEnabledResponse);
 phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
-phone_command!(artifact_action(action: String, name: String, content: String) -> ActionResponse, ArtifactRequest);
+phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
 phone_command!(tap_xy(x: i32, y: i32, observation_generation: i64, expected_app: String) -> ActionResponse, TapXyRequest);
@@ -194,7 +194,7 @@ phone_command!(plan_take() -> serde_json::Value);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);
-phone_command!(comm_action(action: String, to: String, text: String, app: String, name: String, number: String, route: String, video: bool) -> serde_json::Value, CommActionRequest);
+phone_command!(comm_action(action: String, to: String, text: String, app: String, name: String, number: String, route: String, video: bool, file: String) -> serde_json::Value, CommActionRequest);
 phone_command!(notification_action(action: String, app: String, from: String, all: bool) -> serde_json::Value, NotificationActionRequest);
 // Recorded demonstrations and their replays (DemoRecorder.kt, WorkflowRunner.kt).
 phone_command!(demonstration(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);

@@ -89,8 +89,9 @@ function cores(texts: string[]): string[] {
   return coreCall("memory.fact_cores", texts);
 }
 
-/** The (at most five) facts in a model reply's `{"facts": [...]}`. */
-function parseFacts(reply: string): string[] {
+/** The (at most five) facts in a model reply's `{"facts": [...]}`, or null when the
+ *  reply holds no such object (a failed read, not "nothing new"). */
+function parseFacts(reply: string): string[] | null {
   return coreCall("memory.parse_facts", reply ?? "");
 }
 
@@ -163,8 +164,12 @@ export async function applyDigest(
   const added: string[] = [];
   if (prepared.read && reply) {
     const known = await memory.listFacts();
+    // An answer that isn't the asked-for JSON read nothing: leave the messages unread for
+    // the next digest instead of marking them seen with nothing learned.
+    const facts = parseFacts(reply);
+    if (!facts) return { read: prepared.read, added, error: "the reply didn't parse" };
     const blocked = new Set(cores([...known.map((f) => f.text), ...forgottenKeys()]));
-    for (const fact of parseFacts(reply)) {
+    for (const fact of facts) {
       const [key] = cores([fact]);
       if (blocked.has(key)) continue;
       if ((await memory.remember(fact, saJson)).ok) {

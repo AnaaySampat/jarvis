@@ -1,0 +1,83 @@
+import { act, create } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const r = vi.hoisted(() => ({
+  dueRoutines: vi.fn(() => [{ name: "gym", prompt: "b" }]),
+  markRoutineRan: vi.fn(() => "2026-12-09"),
+  unmarkRoutineRan: vi.fn(() => true),
+  routineTurn: vi.fn((x) => `Run the routine ${x.name}`),
+  syncRoutineAlarms: vi.fn(),
+  syncPlanRuns: vi.fn(async () => 0),
+  tappedRoutine: vi.fn(),
+}));
+vi.mock("../../brain/schedule/routines", () => r);
+vi.mock("../../brain/schedule/intents", () => ({
+  syncIntentFires: vi.fn(async () => {}),
+  syncStandingIntents: vi.fn(),
+}));
+vi.mock("../../brain/platform", () => ({
+  pollRoutineTap: vi.fn(async () => null),
+  pollShare: vi.fn(async () => null),
+}));
+vi.mock("../../brain/tools/httpClient", () => ({ isOffline: () => false }));
+vi.mock("../../brain/remote/tv", () => ({ linkUrl: vi.fn(), parseLink: vi.fn() }));
+vi.mock("./storage", () => ({ SHARE_KEY: "k", kv: { get: vi.fn(), set: vi.fn() } }));
+
+const { useAutoTurns } = await import("./useAutoTurns");
+
+let view;
+const events = () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() });
+beforeEach(() => {
+  vi.stubGlobal("document", { visibilityState: "visible", ...events() });
+  vi.stubGlobal("window", events());
+});
+afterEach(async () => {
+  await act(async () => view?.unmount());
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function runOnce(result) {
+  const sendMessage = vi.fn(async () => result);
+  function Harness() {
+    useAutoTurns({
+      secretsReady: true,
+      busyRef: { current: false },
+      listeningRef: { current: false },
+      brainRef: { current: {} },
+      sendMessage,
+      pushWarning: vi.fn(),
+      tvSetUp: false,
+    });
+    return null;
+  }
+  await act(async () => {
+    view = create(<Harness />);
+  });
+  await vi.waitFor(() => expect(sendMessage).toHaveBeenCalled());
+  await act(async () => {});
+  return sendMessage;
+}
+
+it("hands a run back that wasn't taken or ended in an error (it's due again)", async () => {
+  const send = await runOnce(false);
+  expect(send).toHaveBeenCalledWith("Run the routine gym", "Run gym", undefined, false, {
+    routine: "gym",
+  });
+  expect(r.markRoutineRan).toHaveBeenCalledWith("gym");
+  expect(r.unmarkRoutineRan).toHaveBeenCalledWith("gym", "2026-12-09");
+  await act(async () => view.unmount());
+  view = null;
+  vi.clearAllMocks();
+  await runOnce("error");
+  expect(r.unmarkRoutineRan).toHaveBeenCalledWith("gym", "2026-12-09");
+});
+
+it("keeps the run counted when it was answered, or when the user stopped it", async () => {
+  await runOnce(true);
+  expect(r.unmarkRoutineRan).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+  view = null;
+  await runOnce(null);
+  expect(r.unmarkRoutineRan).not.toHaveBeenCalled();
+});

@@ -343,6 +343,10 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
                 errors.push("An edit requires new_time or new_task.".into());
             }
         }
+        // Words, or a file JARVIS made to attach (WhatsApp); a send of neither says nothing.
+        "send_message" if js::trim(&a.text_or_empty("file")).is_empty() => {
+            need(a, &["text"], errors);
+        }
         "customize_screen" => customize_screen(a, errors),
         "tv_control" => tv_control(a, errors),
         "set_reminder" => set_reminder(a, errors),

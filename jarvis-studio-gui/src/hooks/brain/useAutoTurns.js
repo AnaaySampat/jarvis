@@ -10,6 +10,7 @@ import {
   markRoutineRan,
   routineTurn,
   syncPlanRuns,
+  unmarkRoutineRan,
   syncRoutineAlarms,
   tappedRoutine,
 } from "../../brain/schedule/routines";
@@ -68,9 +69,14 @@ export function useAutoTurns({
       }
       due ??= dueRoutines()[0];
       if (!due) return;
-      markRoutineRan(due.name);
-      void sendMessage(routineTurn(due), `Run ${due.name}`, undefined, false, {
-        routine: due.name,
+      const routine = due.name;
+      const previous = markRoutineRan(routine);
+      // A run that wasn't taken or ended in an error doesn't count (once a day); a STOP
+      // (null) does.
+      void Promise.resolve(
+        sendMessage(routineTurn(due), `Run ${routine}`, undefined, false, { routine }),
+      ).then((result) => {
+        if (result === false || result === "error") unmarkRoutineRan(routine, previous);
       });
     };
     void tick();

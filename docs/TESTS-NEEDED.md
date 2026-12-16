@@ -3,6 +3,72 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The file send, after the 3.2.0-rc.2 phone test (added 2026-12-14)
+
+On rc.2, "Make a calculator using html and send it to Papa on whatsapp" made the page, then the send failed with
+"I couldn't turn "Calculator" into a file to attach (Saved Calculator.html)". The file was saved; the Rust bridge
+dropped its path on the way back, and would also have dropped the file on the way to WhatsApp. Both are fixed, and
+`src/nativeBridge.test.js` now fails when a field Kotlin reads or returns is missing in Rust. Run these with the
+section below.
+
+- [ ] **The phone-test prompt.** "Make a calculator using html and send it to Papa on whatsapp": the card asks to
+  send Calculator.html to Papa; tap Send: WhatsApp opens with the file attached, and you press Send there.
+- [ ] **A failed send reads short.** Force a failure (for example "send that page to Papa by SMS"): the reply is plain
+  sentences, such as "I couldn't finish all of that, sir. Made the web page "Calculator". Failed: …", with no
+  "(artifact …)" id, no "(failed)" tag, no dashes, and no "Still unconfirmed" line repeating the failed step.
+- [ ] **Spoken.** With voice replies on, the same reply reads aloud cleanly.
+
+## Tools used and chat history on the home screen (added 2026-12-14)
+
+Build: an APK from `claude/one-chat-tools-on-home`. JS tests pass; no Rust or Kotlin change. Clear on the home is now
+New chat (it saves the chat to Recent chats instead of only hiding it from the home).
+
+- [ ] **While it works.** From the home bar, ask "make a calculator using html and send it to Papa on WhatsApp".
+  Under your request the home shows "Tools used" with "Make a page, document or code" Running, and "Working on it…"
+  under it, not a bare "Thinking…".
+- [ ] **When a tool fails.** When the send fails (or any tool does), its row says Failed in the home, the list stays
+  open, and the reply's words show under it. Tapping a row opens its Input, Result and Elapsed, as in the chat.
+- [ ] **Same as the chat.** Tap Open chat: the Conversation screen shows the same rows with the same states.
+- [ ] **A phone task.** "open YouTube and search lofi": the home row shows View tasks and Stop task while it runs;
+  Stop task stops it.
+- [ ] **Earlier requests.** Ask a follow-up: the first request's tools stay above it, folded to "N completed".
+- [ ] **History on the home.** With a chat going, close JARVIS fully and reopen it: the home shows that chat's earlier
+  requests and answers, the same ones the Conversation screen shows, not the greeting.
+- [ ] **Recent chats from the home.** Tap Recent chats under an answer (or under the greeting, once a chat is saved):
+  the chat screen opens on the list of saved chats. Open one: it shows on the home and in the chat screen.
+- [ ] **New chat.** Tap New chat on the home: the old chat moves to Recent chats and both screens start empty, the
+  home on the greeting.
+
+## Sending a file JARVIS made on WhatsApp (added 2026-12-14)
+
+Build: an APK from `claude/whatsapp-file-send`. JS, Rust and `OutboxTest` pass; `DecisionCoreTest` and the Kotlin
+compile run in CI and the Build APK workflow. JARVIS attaches the file and opens WhatsApp; you press WhatsApp's Send.
+WhatsApp's `jid` extra (which opens the right chat) isn't documented, so note whether it works on your WhatsApp
+version.
+
+- [ ] **A page to Dad.** Ask JARVIS to make a small web page, then "send that file to Dad on WhatsApp". The card says
+  "Send <name>.html to Dad on WhatsApp?" and shows the file with its size. Tap Send: WhatsApp opens on Dad's chat with
+  the file attached and not sent. JARVIS's reply says it's attached and not sent yet. Press Send in WhatsApp: Dad
+  gets the file.
+- [ ] **Chat picker.** If WhatsApp shows its chat picker instead of Dad's chat, record that the `jid` extra was
+  ignored; pick Dad and send. Same for a contact saved only in WhatsApp (no number): the picker is expected there.
+- [ ] **A document.** Make a document, send it the same way: it goes as a `.html` file, and Dad can open it in a
+  browser and read it.
+- [ ] **A note with it.** "send the page to Dad and say check this out": record whether the words show as the
+  caption, and whether WhatsApp drops them for a file.
+- [ ] **From the notification.** Leave the card, lock the phone, unlock, tap Send on the "Send <name> to Dad on
+  WhatsApp?" notification: WhatsApp opens with the file attached. The result notification says "JARVIS attached the
+  file: tap Send in WhatsApp", never "sent".
+- [ ] **Cancel.** Tap Cancel on the card or the notification: WhatsApp doesn't open and nothing is attached.
+- [ ] **Locked.** Tap Send on the notification while the phone is locked: it says to unlock; nothing opens.
+- [ ] **Not WhatsApp.** "send that page to Dad by SMS": JARVIS says it can only attach files on WhatsApp; nothing
+  opens.
+- [ ] **A file it didn't make.** "send my holiday photos to Dad on WhatsApp": JARVIS says it can only attach a page,
+  document or code it made; no card.
+- [ ] **File gone.** Approve a send, then clear JARVIS's cache in Settings before approving a second parked one: the
+  result says the file is no longer there; WhatsApp doesn't open.
+- [ ] **Never "sent".** After any of the above, the reply and the activity log say "attached", not "sent".
+
 ## Recording a "message someone on WhatsApp" playbook (added 2026-12-13)
 
 Fixes a report on 3.2.0-rc.1: a recorded WhatsApp message playbook showed "tap: an unnamed control" for the contact
@@ -440,6 +506,26 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`.
 - [ ] **Smoothness.** With the 3D background on, scroll the home and talk: no visible stutter from Blip.
 - [ ] **Customize still works** (now decided in Rust): pick a colour, a style (Iron Man / modern), a saved theme,
   move and hide cards, reset; and say "make the accent amber", "switch to Iron Man mode", "hide the weather card".
+
+## Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)
+
+Build: a release APK of `fix/review-2026-12-10-port`. All JS; unit-tested, never run on a device.
+
+- [ ] **Wake, then a pause.** Say "Hey Jarvis", wait, then say "what time is it": the mic opens after the wake
+  phrase and the request runs. Saying nothing after it: "Didn't catch that." (spoken unless muted), and the
+  assistant sheet steps back on its own. Saying nothing in conversation mode's follow-up window stays quiet.
+- [ ] **Mic refused.** Clear JARVIS's microphone permission and deny the prompt: one warning with "Open permissions",
+  and the prompt doesn't come back. Allow it in the permissions screen: within a few seconds "Hey Jarvis" works.
+- [ ] **Wake offline.** Airplane mode, say "Hey Jarvis, open YouTube": one "offline" warning, not one per wake.
+- [ ] **Speech engine that won't start.** Disable or break the phone's TTS engine, ask anything: JARVIS is idle again
+  within a few seconds of a short answer and within 10 s of a long one (not "Speaking" for minutes), with one warning
+  about text-to-speech. (Emulator 12-16, before the port: idle in 3–5 s, but the warning never appeared. See STATUS.)
+- [ ] **No false speech warning.** With a working TTS engine, a few short answers ("what time is it"): each is
+  spoken, and the text-to-speech warning never shows (the port also warns when a short reply's ceiling ends the wait).
+- [ ] **Theme share.** Customize ▸ Theme ▸ a saved theme's share icon: Android's share sheet offers the
+  `.jarvis-theme.json`; save it to Files, delete the theme, Import… it back.
+- [ ] **A routine that failed runs again.** A timed routine whose run ends in an error (airplane mode at its time):
+  it's due again once, the same day; STOPping one doesn't bring it back.
 
 ## Teach by showing (added 2026-12-09)
 

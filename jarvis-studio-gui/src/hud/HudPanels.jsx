@@ -549,6 +549,7 @@ export function MemoryOverlay({
   onOpenConversation,
   onOpenChat,
   onMemoryChanged,
+  pcPaired = false,
 }) {
   const [tab, setTab] = useState("facts");
   const [draft, setDraft] = useState("");
@@ -646,7 +647,9 @@ export function MemoryOverlay({
           <div className="memx-hd-txt">
             <span className="memx-kicker">MEMORY</span>
             <h2 className="memx-title">{IS_MOBILE ? "Memory" : "What JARVIS knows"}</h2>
-            <p className="memx-loc">Kept on this phone and your paired PC.</p>
+            <p className="memx-loc">
+              {pcPaired ? "Kept on this phone and your paired PC." : "Kept on this phone."}
+            </p>
           </div>
           <div className="memx-hd-tools">
             <label className="memx-search">
@@ -719,8 +722,9 @@ export function MemoryOverlay({
           <div className="memx-main" ref={mainRef}>
             {IS_MOBILE && (
               <p className="memx-lede">
-                What JARVIS knows. Facts and routines are shared with your paired PC, and forgetting
-                one there or here is permanent on both.
+                {pcPaired
+                  ? "What JARVIS knows. Facts and routines are shared with your paired PC, and forgetting one there or here is permanent on both."
+                  : "What JARVIS knows, kept on this phone. Forgetting is permanent."}
               </p>
             )}
             <div className="memx-sec-hd">
@@ -1231,12 +1235,14 @@ export function ChatOverlay({
   onRefreshConversations,
   onClearConversations,
   prefill, // {text, n}: text to drop into the box (from Capabilities); n makes repeats count
+  historyAsk, // {n}: the home's Recent chats; opens on the history list; n makes repeats count
   onListen, // phone: the composer's mic (the HUD's mic button is hidden under this sheet)
   conversationMode,
   onConversationMode,
   agentMode = false, // the agent row (brain/agents.ts) and the header's Agents switch
   activeAgent = "auto",
   pcPaired = false,
+  wakeOn = false,
   onPickAgent,
   onToggleAgents,
 }) {
@@ -1262,6 +1268,17 @@ export function ChatOverlay({
   useEffect(() => {
     if (open && prefill?.text) inputRef.current?.focus();
   }, [open, prefill]);
+  // The home's Recent chats opens this sheet on its list of saved chats.
+  const [seenHistoryAsk, setSeenHistoryAsk] = useState(historyAsk);
+  if (historyAsk !== seenHistoryAsk) {
+    setSeenHistoryAsk(historyAsk);
+    if (historyAsk) {
+      setConfirmClear(false);
+      setConfirmDel(null);
+      setHistQuery("");
+      setHistOpen(true);
+    }
+  }
 
   const startNewChat = () => {
     onNewChat?.();
@@ -1523,6 +1540,7 @@ export function ChatOverlay({
                   ? `Message the ${agentById(activeAgent).name} agent`
                   : "Message JARVIS (@ for agents)"
               }
+              enterKeyHint="send"
               aria-label="Message JARVIS"
             />
             {busy && onStop && (working || !draft.trim()) ? (
@@ -1590,7 +1608,9 @@ export function ChatOverlay({
               </>
             )}
             <p className="sp-desc">
-              Ask me anything — type below, tap the mic, or say “Hey Jarvis”.
+              {wakeOn
+                ? "Ask me anything — type below, tap the mic, or say “Hey Jarvis”."
+                : "Ask me anything — type below or tap the mic."}
             </p>
             <div className="cv-starters">
               {STARTERS.map((t) => (

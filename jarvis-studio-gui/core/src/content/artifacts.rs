@@ -129,6 +129,10 @@ pub fn clean_output(kind: Kind, text: &str) -> String {
     }
 }
 
+/// The sentence a receipt ends with: for the model, which mentions the card. A reply
+/// read to the user drops it with the id ([`spoken_receipt`]).
+pub const CARD_NOTE: &str = "It's in the chat as a card: tap it to open it.";
+
 /// The receipt keeps the id in a fixed place: the model passes it back as `edit_id`,
 /// and a restored chat finds its cards by it (useChatActivity).
 pub fn receipt(kind: Kind, language: &str, title: &str, id: &str, changed: bool) -> String {
@@ -138,9 +142,16 @@ pub fn receipt(kind: Kind, language: &str, title: &str, id: &str, changed: bool)
         kind.noun().to_owned()
     };
     format!(
-        "{} the {what} \"{title}\" (artifact {id}). It's in the chat as a card: tap it to open it.",
+        "{} the {what} \"{title}\" (artifact {id}). {CARD_NOTE}",
         if changed { "Updated" } else { "Made" }
     )
+}
+
+/// A receipt as the user hears it: without the id the model needs and the note about
+/// the card they can already see. Any other text is returned as it is.
+pub fn spoken_receipt(text: &str) -> String {
+    let without_id = js::re(r"\s*\(artifact [A-Za-z0-9_-]+\)", "").replace_all(text, "");
+    js::trim(&without_id.replace(CARD_NOTE, "")).to_owned()
 }
 
 /// One change the editor tool (`edit_artifact`) makes to an artifact's text: `find`

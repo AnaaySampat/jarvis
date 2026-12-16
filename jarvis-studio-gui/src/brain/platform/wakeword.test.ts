@@ -13,10 +13,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invokeMock = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }));
-vi.mock("../tools/httpClient", () => ({ inTauri: () => true, platformFetch: () => fetch }));
+const net = vi.hoisted(() => ({ offline: false }));
+vi.mock("../tools/httpClient", () => ({
+  inTauri: () => true,
+  platformFetch: () => fetch,
+  isOffline: () => net.offline,
+}));
 vi.mock("./stt", () => ({
   transcribe: vi.fn(async () => "set a timer"),
   isNoiseTranscript: (t: string) => /^thank you\.?$/i.test(t),
+  sttErrorText: (e: Error) => e.message,
 }));
 
 import {
@@ -25,6 +31,7 @@ import {
   normalizeWakeSensitivity,
   setWakeSensitivity,
   WakeWordListener,
+  WAKE_OFFLINE,
 } from "./wakeword";
 
 /** Drive the listener's private poll loop deterministically. */
@@ -89,6 +96,40 @@ describe("stuck-listener recovery", () => {
     // Past CLIP_WAIT_MS (19 s) plus the last poll's own 3 s bound.
     await vi.advanceTimersByTimeAsync(25_000);
     await expect(pending).resolves.toBeUndefined();
+  });
+});
+
+describe("a refused microphone", () => {
+  const REFUSED = { ok: false, summary: "Microphone permission required. Please grant it and try again." };
+
+  it("asks once, says so once, and only looks (never asks) until it's granted", async () => {
+    vi.useFakeTimers();
+    let granted = false;
+    let listening = false;
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === "plugin:phone|start_wake_word") {
+        listening = granted;
+        return granted ? { ok: true } : REFUSED;
+      }
+      if (cmd === "plugin:phone|health_status") return { permissions: { microphone: granted } };
+      return { seq: 0, listening };
+    });
+    const onMicDenied = vi.fn();
+    const onFatal = vi.fn();
+    const l = new WakeWordListener({ isBusy: () => false, onCommand: vi.fn(), onMicDenied, onFatal });
+    const starts = () =>
+      invokeMock.mock.calls.filter((c) => c[0] === "plugin:phone|start_wake_word").length;
+    l.start();
+    await vi.advanceTimersByTimeAsync(10_000); // ~70 polls with the engine down
+    expect(starts()).toBe(1);
+    expect(onMicDenied).toHaveBeenCalledOnce();
+    expect(onFatal).not.toHaveBeenCalled(); // already said why
+    expect(invokeMock).toHaveBeenCalledWith("plugin:phone|health_status");
+
+    granted = true; // allowed in Android's settings
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(starts()).toBe(2);
+    l.stop();
   });
 });
 
@@ -186,6 +227,7 @@ describe("the one-clip command", () => {
   function listen(heard: string | Error, busy?: { onBusy: () => Promise<boolean> }) {
     const onCommand = vi.fn();
     const onError = vi.fn();
+    const onWakeOnly = vi.fn();
     const transcribe = vi.fn(async (_b: Blob, _o?: { wake?: boolean }) => {
       if (heard instanceof Error) throw heard;
       return heard;
@@ -195,11 +237,12 @@ describe("the one-clip command", () => {
       onBusy: busy?.onBusy,
       onCommand,
       onError,
+      onWakeOnly,
       transcribe,
     });
     (l as unknown as { on: boolean }).on = true;
     const onWake = (l as unknown as { onWake: OnWake }).onWake.bind(l);
-    return { onWake, onCommand, onError, transcribe };
+    return { onWake, onCommand, onError, onWakeOnly, transcribe };
   }
   const whenHeard = { heardAt: expect.any(Number), transcribedAt: expect.any(Number) };
 
@@ -240,6 +283,43 @@ describe("the one-clip command", () => {
     const { onWake, onCommand } = listen("Hey Jarvis. Thank you.");
     await run(onWake, { wav: WAV, speech: true });
     expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it("opens the mic for the command after 'Hey Jarvis' and a pause, instead of dropping it", async () => {
+    // Nothing said after the wake: no transcription, but the mic opens.
+    const quiet = listen("Hey Jarvis.");
+    await run(quiet.onWake, { wav: WAV, speech: false });
+    expect(quiet.transcribe).not.toHaveBeenCalled();
+    expect(quiet.onWakeOnly).toHaveBeenCalledOnce();
+    // Heard, and only the wake phrase in it: the same.
+    const named = listen("Hey Jarvis.");
+    await run(named.onWake, { wav: WAV, speech: true });
+    expect(named.onCommand).not.toHaveBeenCalled();
+    expect(named.onWakeOnly).toHaveBeenCalledOnce();
+    // Conversation that only sounded like it is still no wake at all.
+    const chat = listen("you know how it got faster");
+    await run(chat.onWake, { wav: WAV, speech: true });
+    expect(chat.onWakeOnly).not.toHaveBeenCalled();
+  });
+
+  it("offline, says so once per spell instead of failing a transcription every wake", async () => {
+    net.offline = true;
+    try {
+      const { onWake, onError, transcribe, onWakeOnly } = listen("Hey Jarvis, open YouTube.");
+      await run(onWake, { wav: WAV, speech: true });
+      await run(onWake, { wav: WAV, speech: true });
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(onWakeOnly).not.toHaveBeenCalled();
+      expect(onError.mock.calls).toEqual([[WAKE_OFFLINE]]);
+      // Back online, then offline again: a new spell, said again.
+      net.offline = false;
+      await run(onWake, { wav: WAV, speech: true });
+      net.offline = true;
+      await run(onWake, { wav: WAV, speech: true });
+      expect(onError.mock.calls).toEqual([[WAKE_OFFLINE], [WAKE_OFFLINE]]);
+    } finally {
+      net.offline = false;
+    }
   });
 
   it("reports a failed transcription instead of acting on a guess", async () => {

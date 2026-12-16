@@ -64,8 +64,9 @@ const root =
 
 // The brain's decisions run in the Rust core (WebAssembly, src/brain/core.ts), which
 // has to be loaded before anything renders and calls into it. Should it ever fail, the
-// app still renders and each brain call reports the failure. The load time is shown on
-// the boot screen (BootOverlay); index.html's splash covers the wait until then.
+// app still renders, says so in a warning with a Reload (useWarnings), and each brain
+// call reports the failure. The load time is shown on the boot screen (BootOverlay);
+// index.html's splash covers the wait until then.
 const coreStart = performance.now();
 initCore()
   .then(() => {

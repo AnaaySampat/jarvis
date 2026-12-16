@@ -20,6 +20,16 @@ export function claimedWithoutActing(userText: string, reply: string, ranTools: 
   return coreCall("language.claimed_without_acting", userText, reply, ranTools);
 }
 
+/**
+ * "Said the file was sent": the user asked to send something, and a sentence of the reply
+ * says a file, document or page was sent or shared. No tool sends a file by itself:
+ * send_message can only attach one JARVIS made, and the user taps WhatsApp's Send
+ * (trace 2026-12-14, prompt 1). The caller decides what the model is told.
+ */
+export function claimsFileSent(userText: string, reply: string): boolean {
+  return coreCall("language.claims_file_sent", userText, reply);
+}
+
 /** What tools returned on earlier turns: the results history replays (conversation.ts
  *  withToolTrace) before the current request. */
 export function pastResults(messages: ChatMessage[]): string[] {
@@ -54,6 +64,12 @@ export function answeredTvWithoutLooking(userText: string, ranTools: boolean): b
 
 /** What the tools returned, when the model can't be asked to put it in words (or its words
  *  can't be trusted over them). `unfinished`: something the request asked for didn't run. */
+/** Steps that didn't happen: failed or refused, not merely unconfirmed (as `partialReply`
+ *  labels them "Failed:" or "Not done:"). */
+export function missedSteps(results: ToolResult[]): number {
+  return results.filter((r) => r.ok !== true && r.result?.status !== "unverified").length;
+}
+
 export function partialReply(results: ToolResult[], unfinished: boolean): string {
   const outcomes = results.map(({ ok, summary, result }) => ({
     ok,

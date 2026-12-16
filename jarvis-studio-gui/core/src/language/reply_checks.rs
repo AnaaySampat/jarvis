@@ -188,6 +188,43 @@ pub fn answered_phone_without_looking(user_text: &str, ran_tools: bool) -> bool 
     !ran_tools && js::test(PHONE_REF, "i", user_text)
 }
 
+/// A request to send or share something: the only time a "sent the file" claim is checked.
+const SEND_ASK: &str = r"\b(send|share|forward|whatsapp|message|text|mail|email)\b";
+
+/// A thing that goes as a file, not as words in a message.
+const FILE_NOUN: &str = concat!(
+    r"\b(?:file|files|document|documents|doc|docs|pdf|html|web ?page|page|attachment|",
+    r"artifact|report|spreadsheet|presentation|slides|photo|picture|image)\b"
+);
+
+/// A sending verb in the past or perfect: the deed claimed as done.
+const SENT_VERB: &str =
+    r"\b(?:sent|shared|forwarded|delivered|emailed|mailed|whatsapped|on its way|went through)\b";
+
+/// Words that make a sentence say it was not sent ("it isn't sent yet", "I couldn't send").
+const NEGATION: &str = concat!(
+    r"\b(?:not|never|no|nothing|cannot|unable|yet to|instead of)\b|n['’]t\b|",
+    // An attached file waiting on the user's tap is the honest wording.
+    r"\btap (?:send|the send)\b|\bwaiting\b"
+);
+
+/// "Said the file went when it didn't": the user asked to send something, and the reply
+/// has a sentence that says a file (document, page…) was sent, while no attach step ran
+/// this turn (`attached` false), or one ran and only attached it for the user to send.
+/// Trace 2026-12-14 (prompt 1, a fighter-jet document to send to Dad): send_message
+/// took words only, so a model could text a summary and say "Sent the document to Dad".
+/// A file attached on WhatsApp still waits on the user's own tap on Send, so a "sent"
+/// claim is false either way; `attached` only changes the note the model gets.
+pub fn claims_file_sent(user_text: &str, reply: &str) -> bool {
+    if !js::test(SEND_ASK, "i", user_text) {
+        return false;
+    }
+    js::re(r"[^.!?\n]+", "g").find_iter(reply).any(|m| {
+        let s = m.as_str();
+        js::test(FILE_NOUN, "i", s) && js::test(SENT_VERB, "i", s) && !js::test(NEGATION, "i", s)
+    })
+}
+
 /// A question or request about the TV. Live 2026-10-19 on a fallback model (Groq
 /// qwen3.8-27b): "what's on my TV right now?" got "there's nothing playing on the
 /// TV" with no tool call, while the TV wasn't even reachable.
@@ -221,16 +258,33 @@ impl Outcome {
         self.ok != Some(true) && self.status.as_deref() == Some("unverified")
     }
 
+    /// Words the reply is read aloud in, not a bracketed tag.
     fn label(&self) -> &'static str {
         if self.ok == Some(true) {
             ""
         } else if self.unconfirmed() {
-            "(unconfirmed) "
+            "Not confirmed: "
         } else if self.status.as_deref() == Some("blocked") {
-            "(not done) "
+            "Not done: "
         } else {
-            "(failed) "
+            "Failed: "
         }
+    }
+
+    /// Didn't happen: failed or refused (an unconfirmed step may have).
+    pub fn missed(&self) -> bool {
+        self.ok != Some(true) && !self.unconfirmed()
+    }
+}
+
+/// One result as a spoken sentence: an artifact's id and card note dropped, and a full
+/// stop added so the next result reads as a new sentence.
+fn sentence(text: &str) -> String {
+    let text = crate::content::artifacts::spoken_receipt(text);
+    if text.is_empty() || js::test(r"[.!?…]$", "", &text) {
+        text
+    } else {
+        format!("{text}.")
     }
 }
 
@@ -254,12 +308,12 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
         .iter()
         .skip(said.len().saturating_sub(MAX_RESULTS))
         .map(|r| {
-            let summary = r.said();
+            let summary = sentence(r.said());
             format!(
                 "{}{}{}",
                 r.label(),
-                js::utf16_slice(summary, 0, MAX_QUOTED),
-                if js::utf16_len(summary) > MAX_QUOTED {
+                js::utf16_slice(&summary, 0, MAX_QUOTED),
+                if js::utf16_len(&summary) > MAX_QUOTED {
                     "…"
                 } else {
                     ""
@@ -277,18 +331,52 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
     if quoted.is_empty() {
         "I worked on that but couldn't fully finish it.".to_owned()
     } else if settled {
-        format!("Here's where that stands, sir: {}", quoted.join(" — "))
+        format!("Here's where that stands, sir: {}", quoted.join(" "))
     } else {
-        format!(
-            "I couldn't finish all of that, sir. Here's what I did get: {}",
-            quoted.join(" — ")
-        )
+        // Plain sentences, read aloud as they are: "(failed)" tags and dashes read badly
+        // (2026-12-14 phone test), and a failure isn't "what I did get".
+        format!("I couldn't finish all of that, sir. {}", quoted.join(" "))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_claimed_as_sent_is_caught() {
+        let ask = "make a document on fighter jets and send that file to dad on WhatsApp";
+        assert!(claims_file_sent(
+            ask,
+            "Done. I've sent the document to Dad on WhatsApp."
+        ));
+        assert!(claims_file_sent(
+            ask,
+            "The HTML page has been shared with Dad."
+        ));
+        assert!(claims_file_sent(
+            ask,
+            "Made both. Dad now has the file: sent on WhatsApp!"
+        ));
+        // Honest wordings pass.
+        assert!(!claims_file_sent(
+            ask,
+            "The document is attached in Dad's WhatsApp chat. It isn't sent yet: tap Send there."
+        ));
+        assert!(!claims_file_sent(
+            ask,
+            "I couldn't send the file itself, so nothing went to Dad."
+        ));
+        assert!(!claims_file_sent(
+            ask,
+            "I sent Dad a text summary on WhatsApp."
+        ));
+        // Only checked when the user asked to send something.
+        assert!(!claims_file_sent(
+            "what did I do yesterday?",
+            "You sent the report to Priya."
+        ));
+    }
 
     #[test]
     fn claims_without_acting() {
@@ -496,10 +584,35 @@ mod tests {
                 ],
                 true
             ),
-            "I couldn't finish all of that, sir. Here's what I did get: a — (failed) b — c — d — e — f"
+            "I couldn't finish all of that, sir. a. Failed: b. c. d. e. f."
         );
         let long = partial_reply(&[outcome(true, &"x".repeat(900))], true);
         assert!(long.ends_with(&format!("{}…", "x".repeat(800))));
+    }
+
+    #[test]
+    fn a_made_file_and_a_failed_send_read_as_two_short_sentences() {
+        // The 2026-12-14 phone test: "Make a calculator using html and send it to Papa".
+        let made = Outcome {
+            ok: Some(true),
+            summary: Some(crate::content::artifacts::receipt(
+                crate::content::artifacts::Kind::Page,
+                "",
+                "Calculator",
+                "mxn7yd02uy17",
+                false,
+            )),
+            status: None,
+        };
+        let send = Outcome {
+            ok: Some(false),
+            summary: Some("I couldn't attach “Calculator”, so nothing was sent.".into()),
+            status: Some("failed".into()),
+        };
+        assert_eq!(
+            partial_reply(&[made, send], true),
+            "I couldn't finish all of that, sir. Made the web page \"Calculator\". Failed: I couldn't attach “Calculator”, so nothing was sent."
+        );
     }
 
     #[test]
@@ -518,17 +631,17 @@ mod tests {
         // Everything ran: where it stands, not a failure.
         assert_eq!(
             partial_reply(&[alarm.clone(), dnd.clone()], false),
-            "Here's where that stands, sir: (unconfirmed) Sent the 07:00 alarm request to your Clock app. — Do Not Disturb on."
+            "Here's where that stands, sir: Not confirmed: Sent the 07:00 alarm request to your Clock app. Do Not Disturb on."
         );
         // A step that didn't run, failed or was refused still opens with that.
         assert!(partial_reply(&[alarm.clone(), dnd.clone()], true).starts_with("I couldn't finish"));
         let denied = outcome(false, "You didn't approve it.", "blocked");
         assert_eq!(
             partial_reply(&[denied, dnd.clone()], false),
-            "I couldn't finish all of that, sir. Here's what I did get: (not done) You didn't approve it. — Do Not Disturb on."
+            "I couldn't finish all of that, sir. Not done: You didn't approve it. Do Not Disturb on."
         );
         let broken = outcome(false, "No torch on this phone.", "failed");
         assert!(partial_reply(&[alarm, broken], false)
-            .ends_with("(unconfirmed) Sent the 07:00 alarm request to your Clock app. — (failed) No torch on this phone."));
+            .ends_with("Not confirmed: Sent the 07:00 alarm request to your Clock app. Failed: No torch on this phone."));
     }
 }

@@ -603,9 +603,7 @@ describe("chained direct commands", () => {
     const brain = createBrain({ getConfig: () => cfg, platform });
     const reply = await brain.ask("set an alarm for 7am and turn on do not disturb");
     expect(steps).toEqual(["alarm 7:0", "dnd_on"]);
-    expect(reply).toBe(
-      `Here's where that stands, sir: (unconfirmed) ${ALARM} — Do Not Disturb on.`,
-    );
+    expect(reply).toBe(`Here's where that stands, sir: Not confirmed: ${ALARM} Do Not Disturb on.`);
     expect(runTurn).not.toHaveBeenCalled();
   });
 
@@ -618,7 +616,7 @@ describe("chained direct commands", () => {
     });
     const brain = createBrain({ getConfig: () => cfg, platform });
     expect(await brain.ask("turn on the torch and set volume to 40")).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: (failed) This phone has no flashlight. — Volume 40% confirmed.",
+      "I couldn't finish all of that, sir. Failed: This phone has no flashlight. Volume 40% confirmed.",
     );
     expect(steps).toEqual(["flashlight_on", "volume 40"]);
   });
@@ -636,7 +634,7 @@ describe("chained direct commands", () => {
     expect(
       await brain.ask("turn on the torch, set volume to 40 and then set an alarm for 7:30 am"),
     ).toBe(
-      "I couldn't finish all of that, sir. Here's what I did get: Flashlight on. Stopped, so these didn't run: set the volume to 40%, set an alarm for 7:30 AM.",
+      "I couldn't finish all of that, sir. Flashlight on. Stopped, so these didn't run: set the volume to 40%, set an alarm for 7:30 AM.",
     );
     expect(steps).toEqual(["flashlight_on"]);
     expect(runTurn).not.toHaveBeenCalled();

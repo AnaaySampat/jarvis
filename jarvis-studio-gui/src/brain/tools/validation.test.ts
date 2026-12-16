@@ -33,6 +33,7 @@ describe("tool boundary validation", () => {
     ["open_application", { name: " " }],
     ["send_message", { to: "Mom" }],
     ["send_message", { to: "Mom", text: " " }],
+    ["send_message", { to: "Mom", text: " ", file: " " }],
     ["get_time", { type: "message" }],
     ["phone_task", { goal: "open settings", stay_in_app: "false" }],
     ["phone_task", null],
@@ -58,6 +59,8 @@ describe("tool boundary validation", () => {
     ["device_control", { action: "brightness", value: -1 }],
     ["get_time", {}],
     ["send_message", { to: "Mom", text: " Hi! " }],
+    ["send_message", { to: "Dad", file: "lq3x9a2b" }],
+    ["send_message", { to: "Dad", text: "for you", file: "lq3x9a2b" }],
     ["manage_schedule", { action: "edit", task: "gym", new_time: "18:00" }],
     ["load_tools", { groups: "files, planner" }],
   ])("accepts a valid %s call without coercion", (name, args) => {

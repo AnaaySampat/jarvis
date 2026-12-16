@@ -52,6 +52,20 @@ class DecisionCoreTest {
     }
 
     @Test
+    fun aFileWithoutWordsIsAMessageAndReadsAsAttachedNotSent() {
+        val file = payload(text = "").put("file", "/cache/artifacts/outbox/x/Jet.html").put("fileName", "Jet.html")
+        assertNotNull(DecisionCore.open("f1", "message", "Send Jet.html to Dad?", "File: Jet.html", file, now))
+        assertEquals(true, DecisionCore.attachesFile(file))
+        assertEquals(false, DecisionCore.attachesFile(payload()))
+        assertEquals("/cache/artifacts/outbox/x/Jet.html", DecisionCore.commArgs(file).file)
+        // The user taps WhatsApp's Send: a notification never says "sent" for a file.
+        assertEquals("JARVIS attached the file: tap Send in WhatsApp", DecisionCore.resultTitle("message", true, true))
+        assertEquals("JARVIS couldn't attach the file", DecisionCore.resultTitle("message", true, false))
+        assertEquals("JARVIS sent it", DecisionCore.resultTitle("message", false, true))
+        assertEquals("JARVIS placed the call", DecisionCore.resultTitle("call", false, true))
+    }
+
+    @Test
     fun theApprovedActionIsExactlyThePayload() {
         val a = DecisionCore.commArgs(payload())
         assertEquals("message", a.action)
