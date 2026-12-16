@@ -71,6 +71,13 @@ export interface DispatchDeps {
     /** The link is open and authorized now (RemotePC.isOnline). While it isn't, no PC
      *  task is offered and a picked PC agent works on the phone (agents.ts pcState). */
     online?(): boolean;
+    /** The PC's read-only tools (remote/pcTools.ts PcToolsClient): `available` is empty
+     *  until the user turns them on and a signed listing verifies. */
+    tools?: {
+      available(): readonly import("../../remote/pcTools").PcTool[];
+      list(): Promise<ToolResult>;
+      call(tool: string, argsText: string): Promise<ToolResult>;
+    } | null;
   } | null;
   /** The user's TV (network ADB, remote/tv.ts), or null when none is set up. */
   tv?: TvShell | null;

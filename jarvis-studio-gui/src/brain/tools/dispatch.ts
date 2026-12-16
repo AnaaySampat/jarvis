@@ -191,6 +191,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["open_a11y_settings", phone.openA11ySettings],
   // Remote-control the PC
   ["pc_task", pc.pcTask],
+  ["pc_tool", pc.pcTool],
   ["wake_pc", pc.wakePc],
   // The user's TV (network ADB)
   ["tv_control", tv.tvControl],
