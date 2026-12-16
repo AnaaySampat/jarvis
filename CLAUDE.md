@@ -105,9 +105,9 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
    singleton (`syncWakeWord()`, keyed by a config-hash signature) on purpose — StrictMode's
    mount→unmount→remount was killing the engine mid-boot. (§8)
 
-7. **`quota.ts` mirrors the desktop's `llm/quota.py`.** Per-minute vs per-day bench
-   windows and the capped transient ladder (20s → 2m → 10m for a route that keeps timing
-   out) exist on both; change one, change the other. (§2)
+7. **`quota.ts` mirrors the desktop's `llm/quota.py`, with one gap.** Per-minute vs per-day
+   bench windows exist on both; the capped transient ladder (20s → 2m → 10m for a route
+   that keeps timing out) is phone-only — the desktop still uses a flat 20s. (§2)
 
 8. **"Memory" is ambiguous here — check which store.** Keyword recall
    (`memory/store.ts`), semantic/embedding recall (`memory/vectorStore.ts`), and verified
