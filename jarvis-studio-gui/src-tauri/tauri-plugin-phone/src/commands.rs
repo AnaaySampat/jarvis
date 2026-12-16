@@ -123,6 +123,7 @@ phone_command!(open_accessibility_settings() -> ActionResponse);
 phone_command!(speak(text: String, voice: Option<String>) -> ActionResponse, SpeakRequest);
 phone_command!(stop_speaking() -> ActionResponse);
 phone_command!(poll_speaking() -> crate::models::SpeakingStateResponse);
+phone_command!(poll_audio_route() -> serde_json::Value);
 phone_command!(list_voices() -> serde_json::Value);
 phone_command!(start_wake_word() -> ActionResponse);
 phone_command!(stop_wake_word() -> ActionResponse);

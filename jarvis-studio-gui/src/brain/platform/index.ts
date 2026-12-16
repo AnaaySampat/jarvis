@@ -12,6 +12,7 @@ import { NativeOutcomeTracker, type NativeActionReply } from "./nativeOutcomes";
 import type { OperatorStartResult, OperatorStatus, PhoneController } from "../operator/controller";
 import { inTauri } from "../tools/httpClient";
 import type { PhoneMedia } from "../remote/tv";
+import type { AudioRouteSnapshot, RouteDevice } from "../handsFree";
 import { makeKV, readJson, writeJson } from "../memory/store";
 
 export interface NativeHealth {
@@ -579,6 +580,29 @@ export function pollShare(): Promise<{ seq: number; text: string; boot: number }
 export async function pollAssist(): Promise<{ pressed: boolean; compact: boolean }> {
   const s = await phoneJson<{ pressed?: boolean; compact?: boolean }>("poll_assist", {});
   return { pressed: s?.pressed === true, compact: s?.compact === true };
+}
+
+/** Where JARVIS's voice goes (AudioRoute.kt): the output replies play on, the mic a
+ *  recording uses, and car mode. `seq` grows when any of it changes (polled, §5). Null off
+ *  the phone or when the poll fails. */
+export async function pollAudioRoute(): Promise<AudioRouteSnapshot | null> {
+  const s = await phoneJson<{
+    seq?: number;
+    output?: Partial<RouteDevice>;
+    input?: Partial<RouteDevice>;
+    carMode?: boolean;
+  }>("poll_audio_route", {});
+  if (!s || typeof s.seq !== "number") return null;
+  const device = (d?: Partial<RouteDevice>): RouteDevice => ({
+    type: typeof d?.type === "string" ? d.type : "",
+    name: typeof d?.name === "string" ? d.name : "",
+  });
+  return {
+    seq: s.seq,
+    output: device(s.output),
+    input: device(s.input),
+    carMode: s.carMode === true,
+  };
 }
 
 /** "This": the words of the app the sheet was opened over, read natively before it drew

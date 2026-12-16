@@ -891,6 +891,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject().apply { put("speaking", speaking) })
     }
 
+    /** Where JARVIS's voice goes (AudioRoute.kt, AudioRouteWatch): polled by JS while hands-free with
+     *  earbuds is on; `seq` grows when the route changes. Each device: kind and short name. */
+    @Command
+    fun pollAudioRoute(invoke: Invoke) {
+        try {
+            val (seq, route) = AudioRouteWatch.poll(activity.applicationContext)
+            fun device(d: AudioRoute.Device) = JSObject().apply {
+                put("type", d.type)
+                put("name", d.name)
+            }
+            invoke.resolve(JSObject().apply {
+                put("seq", seq)
+                put("output", device(route.output))
+                put("input", device(route.input))
+                put("carMode", route.carMode)
+            })
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Couldn't read the audio route.")
+        }
+    }
+
     @Command
     fun startGestureRecognition(invoke: Invoke) {
         val options = invoke.parseArgs(GestureStartArgs::class.java)

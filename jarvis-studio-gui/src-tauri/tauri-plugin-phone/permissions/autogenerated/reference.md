@@ -31,6 +31,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-speak`
 - `allow-stop-speaking`
 - `allow-poll-speaking`
+- `allow-poll-audio-route`
 - `allow-list-voices`
 - `allow-start-gesture-recognition`
 - `allow-stop-gesture-recognition`
@@ -1566,6 +1567,32 @@ Enables the poll_assist command without any pre-configured scope.
 <td>
 
 Denies the poll_assist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-poll-audio-route`
+
+</td>
+<td>
+
+Enables the poll_audio_route command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-audio-route`
+
+</td>
+<td>
+
+Denies the poll_audio_route command without any pre-configured scope.
 
 </td>
 </tr>

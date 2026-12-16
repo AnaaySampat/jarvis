@@ -102,6 +102,9 @@ impl<R: Runtime> Phone<R> {
     pub fn poll_speaking(&self) -> crate::Result<crate::models::SpeakingStateResponse> {
         Ok(crate::models::SpeakingStateResponse { speaking: false })
     }
+    pub fn poll_audio_route(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::Value::Null)
+    }
     pub fn list_voices(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "voices": [] }))
     }
