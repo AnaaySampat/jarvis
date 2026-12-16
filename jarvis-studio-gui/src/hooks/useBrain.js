@@ -52,6 +52,7 @@ import { useAutoTurns } from "./brain/useAutoTurns";
 import { useConversations } from "./brain/useConversations";
 import { useMemorySync } from "./brain/useMemorySync";
 import { useSpeech, useVoice } from "./brain/useVoice";
+import { useHandsFree } from "./brain/useHandsFree";
 import { useDevicePanels } from "./brain/useDevicePanels";
 import { useModels } from "./brain/useModels";
 import { preconnect } from "../brain/providers/preconnect";
@@ -77,6 +78,9 @@ export function useBrain() {
     conversationMode,
     setConversationModeOn,
   } = useStoredConfig(pushWarning);
+  // Hands-free with earbuds: the audio route and what JARVIS does with it (useVoice's
+  // barge-in and follow-up window, useChatTurns' driving profile).
+  const { handsFree, handsFreeRef } = useHandsFree({ stored });
   const [status, setStatus] = useState("idle");
   const [messages, setMessages] = useState([]);
   const tasks = useTaskCenter();
@@ -213,6 +217,7 @@ export function useBrain() {
     beginChat,
     pushWarning,
     sendConfig,
+    handsFreeRef,
   });
   const { sendMessage } = chat;
   const { waAccess } = useWhatsApp({
@@ -301,6 +306,8 @@ export function useBrain() {
     pushWarning,
     warmUp,
     speak,
+    status,
+    handsFree,
   });
   const panels = useDevicePanels({ stored, setStored, pushWarning });
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
@@ -335,6 +342,7 @@ export function useBrain() {
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
       tts_voice: stored.ttsVoice || "",
       speech_languages: stored.speechLanguages || "en",
+      hands_free: stored.handsFree === true,
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: "android",
       platform: "android",
