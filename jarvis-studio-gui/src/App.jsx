@@ -181,6 +181,7 @@ export default function App() {
     wsSend,
     pcConfig,
     pcState,
+    pcTools,
     pairPC,
     unpairPC,
     tvConfig,
@@ -1237,6 +1238,7 @@ export default function App() {
             sysInfo={sysInfo}
             pcState={pcState}
             pcVersion={sysInfo.pc_version}
+            pcTools={pcTools}
             tasks={unifiedTasks}
             onPair={() => {
               setShowSettings(false);

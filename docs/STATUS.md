@@ -20,6 +20,21 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run against a PC: the PC's read-only tools on the phone.** (MASTERPLAN idea 12, first step,
+phone half.) **The Windows side is not built**: no JARVIS for Windows answers these messages yet, so with the switch on
+the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
+fixtures signed by a throwaway key) and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do. Settings ▸ Devices ▸ Your
+PC ▸ "Let JARVIS use my PC's read-only tools" (off by default) asks the paired PC for its connectors' read-only tools
+over the existing link. The PC signs the listing with its pairing key; the phone verifies it natively, and the core
+drops the whole listing if any tool isn't marked read-only and refuses single tools whose name or description sounds
+like an effect (send, delete, pay, post, create…) or whose arguments are outside the supported schema subset. Settings
+lists what was offered and what was refused. The model gets one tool, `pc_tool` (list or call), only with a connected
+PC and a verified listing. Results are capped at 4,000 characters and fenced as untrusted data from the named connector;
+a timeout, a lost link or a malformed result is a failure. Open: the Windows side; any run against a real PC or model;
+no structured result items; no MCP on the phone, cross-device plans, "continue this on my PC" or Cast. Checks: Rust
+tests (the golden fixtures included), the client and `pc_tool` through the real dispatcher against a fake PC speaking
+the fixtures, the Settings switch, and `npm run test:contracts`.
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
@@ -815,6 +830,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
   say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
   still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
+- The PC's read-only tools (12-16): phone half only, never run against a PC; the Windows side isn't built. See the
+  entry at the top.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

@@ -424,6 +424,8 @@ export function useBrain() {
     pcState: pc.pcState,
     pairPC: pc.pairPC,
     unpairPC: pc.unpairPC,
+    // Its read-only tools (remote/pcTools.ts): Settings' switch and what it lists.
+    pcTools: pc.pcTools,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,

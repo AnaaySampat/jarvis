@@ -1190,6 +1190,20 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
 - **Requests from the PC.** `phone.command` {id, text} runs as a limited turn (§3) and is
   answered with `phone.result` via `signalConfirmed`, accepted only from the device asked.
   Nothing is queued; a paused WebView doesn't answer.
+- **The PC's read-only tools** (`remote/pcTools.ts`, contract `contracts/pc-tools-v1`,
+  [PC-TOOLS.md](PC-TOOLS.md)). Off until Settings ▸ Devices ▸ Your PC turns it on. The PC
+  answers `tools.list` with a listing it signs detached, in the host envelope's layout
+  (`pc_tools.listing.v1`), so `RemotePC.verifyHostSigned` checks it natively with the key
+  pinned at pairing: no new bridge command. The core (`remote` domain) refuses a listing
+  that is malformed, for another PC or request, not signed just now or holds a tool not
+  marked read-only, and refuses single tools with an effect word or an argument schema
+  outside its subset. The model gets one tool, `pc_tool` (`list`/`call`, group `pc`),
+  offered only with a connected PC and a verified listing; its description carries the
+  tools' names and argument names, never the PC's prose. A call is checked before it is
+  sent, carries a call id, idempotency key and timeout, and its result comes back capped
+  at 4,000 characters and fenced as untrusted data from the named connector. A timeout, a
+  lost link or a malformed result is a failure. The listing is cached, re-checked and
+  re-verified on restore, and fetched again after 6 hours. `usePcLink` owns the client.
 - **WhatsApp on the phone** is not a PC link. `JarvisNotificationListener` passes
   notifications to `WhatsAppInbox.kt`, which queues messages that start with JARVIS's name
   from listed contacts (never groups). JS polls, runs a limited turn and replies through
@@ -1521,8 +1535,9 @@ and bounded numbers in both TypeScript and Kotlin before sharing one file. A con
 provider is not reported as a verified one.
 
 `contracts/ecosystem-v1` (repo root) holds the JSON schemas and golden fixtures; Windows
-vendors a byte-identical SHA-256-pinned copy. These are contracts, not a second executor.
-Milestones and gate: [ECOSYSTEM-PLAN.md](ECOSYSTEM-PLAN.md),
+vendors a byte-identical SHA-256-pinned copy. `contracts/pc-tools-v1` is the second
+contract, for the PC's read-only tools (§6); `scripts/check-contracts.mjs` checks both.
+These are contracts, not a second executor. Milestones and gate: [ECOSYSTEM-PLAN.md](ECOSYSTEM-PLAN.md),
 [acceptance/FOUNDATION.md](acceptance/FOUNDATION.md). Scripted tests can't stand in for
 live runs.
 
@@ -1634,9 +1649,10 @@ route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs
 facades caching the answer per ranking and config so a normal turn makes no core call for
 them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s choice of provider
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
-`mobile/screenConfig.ts`); `content` and `providers` in part. Two domains were born here
-rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), and `setup`, the
-setup check and the self-test's verdicts (§8). So were some decisions inside ported domains: standing reminders
+`mobile/screenConfig.ts`); `content` and `providers` in part. Three domains were born here
+rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), `setup`, the
+setup check and the self-test's verdicts (§8), and `remote`, the checks on the PC's
+read-only tools (`remote/pc_tools.rs`, §6). So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), the user's own profile text (`memory::profile`), the overnight
 digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the
 typed-intent comparison (`policy::intent`). Provider request bodies and reply parsing
