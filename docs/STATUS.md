@@ -55,6 +55,21 @@ build of the JNI library), `RustCoreTest` and `PlanCoreTest` passed in a standal
 Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlugin.kt`, the manifest receiver and
 `Missions.kt` against the real Android libraries wait for the Build APK workflow.
 
+**Built 2026-12-16, never run against a PC: the PC's read-only tools on the phone.** (MASTERPLAN idea 12, first step,
+phone half.) **The Windows side is not built**: no JARVIS for Windows answers these messages yet, so with the switch on
+the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
+fixtures signed by a throwaway key) and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do. Settings ▸ Devices ▸ Your
+PC ▸ "Let JARVIS use my PC's read-only tools" (off by default) asks the paired PC for its connectors' read-only tools
+over the existing link. The PC signs the listing with its pairing key; the phone verifies it natively, and the core
+drops the whole listing if any tool isn't marked read-only and refuses single tools whose name or description sounds
+like an effect (send, delete, pay, post, create…) or whose arguments are outside the supported schema subset. Settings
+lists what was offered and what was refused. The model gets one tool, `pc_tool` (list or call), only with a connected
+PC and a verified listing. Results are capped at 4,000 characters and fenced as untrusted data from the named connector;
+a timeout, a lost link or a malformed result is a failure. Open: the Windows side; any run against a real PC or model;
+no structured result items; no MCP on the phone, cross-device plans, "continue this on my PC" or Cast. Checks: Rust
+tests (the golden fixtures included), the client and `pc_tool` through the real dispatcher against a fake PC speaking
+the fixtures, the Settings switch, and `npm run test:contracts`.
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
@@ -125,8 +140,22 @@ unlocks first (plus `setAuthenticationRequired` on Android 12+, and a keyguard c
 only "JARVIS needs your OK to send a message". An unanswered card no longer ends the request: after 90 s the reply says
 it's waiting on the notification, which stays answerable for 2 hours (a default not yet confirmed by the developer, as is hiding the person and words on the lock screen), runs the send with the
 WebView asleep, posts "JARVIS sent it" or why not, and is logged in the event log. Phone-task (operator) consent still
-uses the in-app card only. Open: no Edit button, no spoken or PC surface, no question decisions ("which Priya?") yet.
+uses the in-app card only. Open: no Edit button, no spoken or PC surface.
 Checks: JS tests; the Kotlin compiled in the Build APK workflow; `DecisionCoreTest` not run here.
+
+**Built 2026-12-16, never run on a device: "Which Priya?" as a question decision.** (MASTERPLAN F4 / idea 6.) "Message
+Priya" with two Priyas saved used to come back to the model as an `ambiguous` error for it to word as a question. Now it
+is a choice: a "Which Priya?" card with a button per person (up to 5) and the same question on a notification (a button
+per person when three or fewer fit, else "Open JARVIS to choose"; the lock screen shows only "JARVIS has a question for
+you"). First answer wins. Picking sends nothing: the usual Send / Cancel for that person follows, and the answer is
+remembered as before. Unanswered after 90 s, the question is parked for 2 hours: a pick on the notification then opens the
+Send / Cancel notification for that person natively, with the app closed (WhatsApp messages with words and calls only;
+otherwise it says to ask again). Guesses not yet confirmed by the developer: up to 5 people offered; the 2-hour park
+reused from sends; a late pick isn't remembered as the usual choice (the 10-minute answer window still applies).
+Open: operator questions mid-task (`OperatorCore.kt`) and routines (`PlanRunner` still fails on two matches); a spoken
+answer ("the second one") isn't taken, the chat still is. Checks: JS 1592 and Rust tests pass; the pure `DecisionCore`
+rules (`DecisionCoreTest`, 10 tests) compiled and passed outside Gradle against org.json; the Android-bound Kotlin
+(notifications, the carry-on) not compiled here.
 
 **Built 2026-12-13, never run on a device: "This", JARVIS reads the app it opens over.** (MASTERPLAN idea 3, first
 step.) The assistant gesture, the Talk tile or "Hey Jarvis" over another app now reads that app's words through the
@@ -836,6 +865,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
   say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
   still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
+- The PC's read-only tools (12-16): phone half only, never run against a PC; the Windows side isn't built. See the
+  entry at the top.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

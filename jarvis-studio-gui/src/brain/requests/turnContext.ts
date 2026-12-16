@@ -95,6 +95,7 @@ export async function buildTurnRequest(
     // A PC that isn't connected gets no task — unless the request names it ("turn on my
     // PC and open Notepad"), which can wake it (wake_pc) and then run there.
     pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
+    pcTools: deps.remote?.tools?.available() ?? [],
     tvPaired: deps.tv != null,
     availability,
     imagesAvailable: routesFor(config, "smart", true).some(

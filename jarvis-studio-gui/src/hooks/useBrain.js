@@ -156,7 +156,12 @@ export function useBrain() {
     userInteractedRef,
   });
 
-  const { onAgentEvent: showAgentEvent, taskPlatform, authorizePhoneAction } = tasks;
+  const {
+    onAgentEvent: showAgentEvent,
+    taskPlatform,
+    authorizePhoneAction,
+    askPhoneChoice,
+  } = tasks;
   // A long task started on a spoken request says so at once ("On it: open Spotify."), so
   // a minute's work isn't met with silence. Only for a request the user spoke, never one
   // from WhatsApp, Telegram or the PC, and not while muted or listening.
@@ -182,6 +187,7 @@ export function useBrain() {
       onFallback: logModelFallback,
       shouldStopPhoneTask: () => phoneTaskStopRef.current,
       authorizePhoneAction,
+      askPhoneChoice,
       onDispatched,
     });
   }, [
@@ -191,6 +197,7 @@ export function useBrain() {
     emitUiCommand,
     taskPlatform,
     authorizePhoneAction,
+    askPhoneChoice,
     onDispatched,
     storedRef,
     phoneTaskStopRef,
@@ -401,6 +408,10 @@ export function useBrain() {
     // resolver the approval sheet calls with "allow" / "allow_task" / "deny".
     phoneApproval: tasks.phoneApproval,
     resolvePhoneApproval: tasks.resolvePhoneApproval,
+    // "Which Priya?": a choice between people named alike, and the resolver its sheet calls
+    // with the index picked or "cancel".
+    phoneChoice: tasks.phoneChoice,
+    resolvePhoneChoice: tasks.resolvePhoneChoice,
     conversations: convo.conversations,
     memory,
     listMemory,
@@ -413,6 +424,8 @@ export function useBrain() {
     pcState: pc.pcState,
     pairPC: pc.pairPC,
     unpairPC: pc.unpairPC,
+    // Its read-only tools (remote/pcTools.ts): Settings' switch and what it lists.
+    pcTools: pc.pcTools,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,
