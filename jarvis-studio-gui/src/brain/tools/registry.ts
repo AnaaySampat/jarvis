@@ -270,8 +270,9 @@ export const TOOL_GROUPS = {
     cue: /\b(record(?:ing)?|screenshot|screen ?shot|qr|image|picture|draw(?:ing)?|logo|wallpaper|illustration|generate)\b/i,
   },
   planner: {
-    blurb: "the agenda, routines, playbooks, and listing or cancelling alarms and timers",
-    cue: /\b(schedule|agenda|calendar|meeting|appointment|routines?|playbooks?|every (?:day|morning|evening|night|week|weekday)|each (?:day|morning)|daily|weekdays?|weekends?|teach|recipe|alarms|timers|cancel|delete|dismiss|snooze|(?:stop|end|turn off|silence) (?:the |my |that )?(?:timer|alarm)|time left|how long left|(?:am i|are we) (?:free|busy)|what do i have|(?:get|come|arrive|i'?m) home|whenever i|next time|standing reminders?|remind me when|when \w+(?: \w+)? (?:messages?|texts?|writes?))\b/i,
+    blurb:
+      "the agenda, routines, playbooks, missions (a goal checked daily by reading), and listing or cancelling alarms and timers",
+    cue: /\b(schedule|agenda|calendar|meeting|appointment|routines?|playbooks?|every (?:day|morning|evening|night|week|weekday)|each (?:day|morning)|daily|weekdays?|weekends?|teach|recipe|alarms|timers|cancel|delete|dismiss|snooze|(?:stop|end|turn off|silence) (?:the |my |that )?(?:timer|alarm)|time left|how long left|(?:am i|are we) (?:free|busy)|what do i have|(?:get|come|arrive|i'?m) home|whenever i|next time|standing reminders?|remind me when|when \w+(?: \w+)? (?:messages?|texts?|writes?)|missions?|keep (?:an eye on|track of|checking)|check (?:on|every)|tell me (?:if|when) .{0,60}\bchang(?:e|es|ed))\b/i,
   },
   hud: {
     blurb: "JARVIS's own screen: theme, background, panels, opening its views, clearing the chat",

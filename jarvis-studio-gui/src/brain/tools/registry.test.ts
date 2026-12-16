@@ -307,6 +307,12 @@ describe("tool groups", () => {
       expect(names(turnPalette(full, groupsFor(said))), said).toContain("manage_clock");
     for (const said of ["am I free on Saturday afternoon", "what do I have this week"])
       expect(names(turnPalette(full, groupsFor(said))), said).toContain("manage_schedule");
+    for (const said of [
+      "keep an eye on the coaching group and tell me if the timetable changed",
+      "every evening read the landlord's messages",
+      "stop the timetable mission",
+    ])
+      expect(names(turnPalette(full, groupsFor(said))), said).toContain("manage_mission");
     // Setting one stays on the core palette alone.
     expect(groupsFor("set a timer for 10 minutes").has("planner")).toBe(false);
     expect(names(turnPalette(full, new Set(Object.keys(TOOL_GROUPS))))).not.toContain(LOAD_TOOLS);
