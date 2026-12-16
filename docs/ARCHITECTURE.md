@@ -1136,6 +1136,14 @@ the user's words. A screen doesn't stop a direct command ("torch on" over any ap
 instant) but nothing said with one is learned as a phrasing. History keeps `[screen: <app>]`.
 Text only for now: an image-only screen has nothing to read.
 
+A screen some request carried stays a named thing after the sheet closes (`assistScreen.ts`
+`keep`/`earlierScreen`): newest 3, for 30 min, memory only. `turnContext.ts` asks core
+`content.recall_screen` whether the user's words point back at one ("that summary", "that
+email", "what you read", "that"/"this" plus a kept app's name; never a bare pronoun) and, if
+so, adds `content.earlier_screen_note` ("EARLIER ON SCREEN … read N minutes ago", untrusted)
+before the request. Only the user's own unscoped, non-routine turns: a WhatsApp, Telegram or
+PC sender never saw that screen.
+
 ---
 
 ## 6. Remote-controlling the PC

@@ -27,6 +27,7 @@ import { skillPromptFor } from "../skillStore";
 import { intentNote } from "../schedule/intents";
 import { conversationObjective, withToolTrace } from "../conversation";
 import { fileNote } from "../attachments";
+import { earlierScreenNote } from "../assistScreen";
 import type { ChatRequestContext } from "../index";
 import { buildSystemPrompt, userContext } from "./systemPrompt";
 import type { BrainContext, TurnScope } from "./context";
@@ -59,6 +60,15 @@ export interface TurnRequest {
    *  the word lists decided, for the intent log (intentLog.ts). */
   cued: string[];
   recent: string[];
+}
+
+/** The earlier-screen note, or none; a core failure only loses the note, never the turn. */
+function recallScreen(text: string, file: ChatRequestContext["file"]): string | undefined {
+  try {
+    return earlierScreenNote(text, file?.kind === "screen" ? file.text : undefined);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function buildTurnRequest(
@@ -112,6 +122,10 @@ export async function buildTurnRequest(
   // A standing reminder waiting for these words (or this routine) fires now: counted
   // once, here, for the user's own requests only, never a scoped one (WhatsApp, the PC).
   const reminders = scope ? "" : intentNote(text, request?.routine ?? null);
+  // "Now send that summary to Rohan": a screen read earlier ("This", assistScreen.ts), for
+  // the user's own requests only. Never a scoped turn (WhatsApp, the PC, a helper), whose
+  // sender didn't see that screen, nor a routine's steps.
+  const earlier = scope || request?.routine ? undefined : recallScreen(text, file);
   const requestNote = (
     (facts.length ? `\n\n${userContext(facts)}` : "") +
     (reminders ? `\n\n${reminders}` : "") +
@@ -156,6 +170,7 @@ export async function buildTurnRequest(
       : []),
     // The file's own note, before the request: the last user message stays the user's
     // words, which is what the objective, the palette and every claim check read.
+    ...(earlier ? [{ role: "system" as const, content: earlier }] : []),
     ...(file ? [{ role: "system" as const, content: fileNote(file) }] : []),
     ...(requestNote ? [{ role: "system" as const, content: requestNote }] : []),
     {

@@ -271,6 +271,33 @@ it("reads what was on screen beside the request, and still runs a direct command
   expect(JSON.stringify(await memory.recentChatTurns())).not.toContain("call me");
 });
 
+it("recalls a screen read earlier for a later request that points back at it", async () => {
+  const { setScreen, screenFile, clearScreen, forgetScreens } = await import("./assistScreen");
+  const memory = new PersistentStore();
+  setScreen({ app: "com.google.android.gm", label: "Gmail", text: "Rohan: meeting moved to 5" });
+  screenFile();
+  clearScreen();
+  const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+  try {
+    runTurn.mockClear();
+    await brain.ask("now send that summary to Rohan");
+    const note = runTurn.mock.calls[0][0].find(
+      (m) => m.role === "system" && m.content.startsWith("EARLIER ON SCREEN"),
+    );
+    expect(note!.content).toContain("Rohan: meeting moved to 5");
+    // A sender over WhatsApp or the PC never saw that screen: it isn't theirs to recall.
+    runTurn.mockClear();
+    await brain.askFromPc("send that summary to Rohan", { userId: "p", replyId: "pr" });
+    expect(systemText(runTurn.mock.calls[0][0])).not.toContain("meeting moved");
+    // Nor a request that doesn't point back.
+    runTurn.mockClear();
+    await brain.ask("what's a good name for a cat?");
+    expect(systemText(runTurn.mock.calls[0][0])).not.toContain("meeting moved");
+  } finally {
+    forgetScreens();
+  }
+});
+
 describe("deterministic device commands", () => {
   it("sets absolute volume through the same dispatcher without a model or configured AI key", async () => {
     runTurn.mockClear();
