@@ -50,6 +50,8 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
             | "notifications"
             | "missed"
             | "screenshot"
+            // The PC's read-only tools (remote/pc_tools.rs): only reads are listed.
+            | "pc_tool"
     )
 }
 
@@ -351,6 +353,7 @@ mod tests {
             "screenshot",
             "places",
             "consult_agent",
+            "pc_tool",
         ] {
             assert!(!has_side_effect(ty, "undefined", true), "{ty}");
             assert!(!information_only(ty, "undefined", true), "{ty}");

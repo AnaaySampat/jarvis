@@ -1,0 +1,11 @@
+{
+  "host_id": "host-golden-0001",
+  "host_public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAp9gPbhwikk2JFdijV4exureysbhR1BF1t5cpIdDbw2Dt4uNOkjkLwNIAX5sjHoeV4viNZSDS4H6rM3FMhvoPA",
+  "host_fingerprint": "sha256:AO8i_zkfbG4CZEq_xyepMrv6dGd5kaC84pTm5lcUkgM",
+  "note": "A throwaway test identity: only its public half exists. Every listing in golden.json is signed with it except the bad-signature one.",
+  "known_answer": {
+    "listing_id": "listing-golden-good",
+    "digest": "uEfRovr9mhYyK9yygGtNF3N8IClbQ-jdvBBMYGFmKWM",
+    "material": "aura-envelope-v1\nhost\nhost-golden-0001\nlisting-golden-good\n3\npc_tools.listing.v1\n\nuEfRovr9mhYyK9yygGtNF3N8IClbQ-jdvBBMYGFmKWM"
+  }
+}
