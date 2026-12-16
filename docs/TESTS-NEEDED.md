@@ -500,6 +500,8 @@ Build: a release APK of `fix/review-2026-12-10-port`. All JS; unit-tested, never
 - [ ] **Speech engine that won't start.** Disable or break the phone's TTS engine, ask anything: JARVIS is idle again
   within a few seconds of a short answer and within 10 s of a long one (not "Speaking" for minutes), with one warning
   about text-to-speech. (Emulator 12-16, before the port: idle in 3–5 s, but the warning never appeared. See STATUS.)
+- [ ] **No false speech warning.** With a working TTS engine, a few short answers ("what time is it"): each is
+  spoken, and the text-to-speech warning never shows (the port also warns when a short reply's ceiling ends the wait).
 - [ ] **Theme share.** Customize ▸ Theme ▸ a saved theme's share icon: Android's share sheet offers the
   `.jarvis-theme.json`; save it to Files, delete the theme, Import… it back.
 - [ ] **A routine that failed runs again.** A timed routine whose run ends in an error (airplane mode at its time):
