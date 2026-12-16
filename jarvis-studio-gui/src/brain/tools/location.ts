@@ -5,11 +5,12 @@
  *
  * Resolution order (best first), all best-effort and non-throwing:
  *   1. a PINNED place the user set via `set_my_location` → geocoded (Nominatim),
- *   2. the device GPS (`navigator.geolocation`) — most accurate, short timeout so it
- *      never blocks if the WebView won't grant the permission,
- *   3. IP geolocation over HTTPS (ipwho.is, then ipapi.co) — the Python IP fallback
+ *   2. IP geolocation over HTTPS (ipwho.is, then ipapi.co) — the Python IP fallback
  *      (`telemetry.get_net_info`) used `http://ip-api.com`, which Android blocks as
  *      cleartext, so we use HTTPS providers instead.
+ *
+ * No device GPS: the app declares no location permission (docs/STATUS.md), so the
+ * WebView's geolocation could only ever be refused.
  *
  * The result is cached for the brain's lifetime; pinning/clearing a location resets it.
  */
@@ -22,6 +23,9 @@ export interface Coords {
   lon: number;
   /** Short human label for the spoken reply / HUD ("Bandra, Mumbai"). */
   place: string;
+  /** Where the fix came from: the user's pinned place or the public IP.
+   *  `set_my_location` may only say it pinned a place when this is "pin". */
+  source?: "pin" | "ip";
 }
 
 interface GeoResult {
@@ -39,6 +43,8 @@ export class LocationService {
   private cached: Coords | null = null;
   private pinned: string | null = null;
   private inflight: Promise<Coords | null> | null = null;
+  /** Bumped by every pin change: a lookup started before it must not fill the cache. */
+  private generation = 0;
 
   constructor(pinnedPlace?: string) {
     this.pinned = (pinnedPlace ?? "").trim() || null;
@@ -47,25 +53,24 @@ export class LocationService {
   /** Pin an explicit place (overrides auto-detect). Clears the cache to re-resolve. */
   setPinned(place: string): void {
     this.pinned = (place ?? "").trim() || null;
-    this.cached = null;
+    this.reset();
   }
 
   /** Drop the pin and go back to auto-detect (clears cached coords). */
   clearPinned(): void {
     this.pinned = null;
-    this.cached = null;
+    this.reset();
   }
 
-  /** Remove a manual pin but keep the last GPS/IP fix. */
+  private reset(): void {
+    this.generation++;
+    this.cached = null;
+    this.inflight = null;
+  }
+
+  /** Remove a manual pin but keep the last IP fix. */
   unpin(): void {
     this.pinned = null;
-  }
-
-  /** Push precise device GPS from the HUD geolocation watcher. */
-  setDeviceCoords(lat: number, lon: number, place = ""): void {
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-    if (this.pinned) return; // pinned location wins
-    this.cached = { lat, lon, place };
   }
 
   get pinnedPlace(): string | null {
@@ -76,9 +81,12 @@ export class LocationService {
   async coords(): Promise<Coords | null> {
     if (this.cached) return this.cached;
     if (this.inflight) return this.inflight;
+    const generation = this.generation;
     this.inflight = this.resolve().then((c) => {
-      this.cached = c;
-      this.inflight = null;
+      if (generation === this.generation) {
+        this.cached = c;
+        this.inflight = null;
+      }
       return c;
     });
     return this.inflight;
@@ -87,43 +95,10 @@ export class LocationService {
   private async resolve(): Promise<Coords | null> {
     if (this.pinned) {
       const geo = await geocode(this.pinned).catch(() => null);
-      if (geo) return { lat: geo.lat, lon: geo.lon, place: this.pinned };
+      if (geo) return { lat: geo.lat, lon: geo.lon, place: this.pinned, source: "pin" };
     }
-    const gps = await deviceGps().catch(() => null);
-    if (gps) return gps;
     return ipLocate().catch(() => null);
   }
-}
-
-/** Best-effort device GPS with a short timeout; null if unavailable/denied. */
-function deviceGps(): Promise<Coords | null> {
-  return new Promise((resolve) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve(null);
-      return;
-    }
-    let settled = false;
-    const done = (v: Coords | null) => {
-      if (!settled) {
-        settled = true;
-        resolve(v);
-      }
-    };
-    // Hard cap independent of the API's own timeout, so a WebView that silently
-    // swallows the permission prompt can't hang the resolver.
-    const guard = setTimeout(() => done(null), 4500);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        clearTimeout(guard);
-        done({ lat: pos.coords.latitude, lon: pos.coords.longitude, place: "" });
-      },
-      () => {
-        clearTimeout(guard);
-        done(null);
-      },
-      { enableHighAccuracy: false, timeout: 4000, maximumAge: 600000 },
-    );
-  });
 }
 
 export interface IpGeoResult {
@@ -163,7 +138,7 @@ export async function ipGeoLookup(): Promise<IpGeoResult | null> {
 /** Approximate location from the public IP over HTTPS (keyless, CORS-friendly). */
 async function ipLocate(): Promise<Coords | null> {
   const r = await ipGeoLookup();
-  return r ? { lat: r.lat, lon: r.lon, place: r.place } : null;
+  return r ? { lat: r.lat, lon: r.lon, place: r.place, source: "ip" } : null;
 }
 
 /**

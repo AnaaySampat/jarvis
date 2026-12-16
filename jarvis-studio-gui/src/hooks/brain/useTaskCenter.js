@@ -8,6 +8,7 @@ import { WorkflowJournal, subscribeWorkflows } from "../../brain/workflow";
 import { androidPlatform } from "../../brain/platform";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../brain/tools/httpClient";
+import { APPROVAL_PROMPT_TIMEOUT_MS } from "../../brain/operator/limits";
 import { workflowTask } from "../workflowTasks";
 import { coalesced } from "./shared";
 import { collectDecisions } from "../../brain/decisions";
@@ -33,7 +34,8 @@ import {
 // reaches its own STOP check either, and only a force-stop clears it. At the deadline
 // the answer is "unanswered", not "deny": nothing runs, the reply says no answer came
 // (never that the user refused), and the request waits under Needs you in Tasks.
-const PROMPT_TIMEOUT_MS = 90_000;
+// Shared with the phone task's journal deadline, which must outlast this wait.
+const PROMPT_TIMEOUT_MS = APPROVAL_PROMPT_TIMEOUT_MS;
 // How often an open card checks whether its notification was answered first.
 const DECISION_POLL_MS = 700;
 

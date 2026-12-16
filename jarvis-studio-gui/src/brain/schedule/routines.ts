@@ -64,6 +64,8 @@ export interface RoutineResult {
 const KEY = "jarvis.android.routines.v1";
 /** routine key → when it was removed (ms): tombstones for memory/sync.ts. */
 const GONE_KEY = "jarvis.android.routines.gone.v1";
+/** Routine name → the day a failed run was handed back (unmarkRoutineRan), once a day. */
+const RETRIED_KEY = "jarvis.android.routines.retried.v1";
 const kv = makeKV();
 
 /** How long after its due time a routine still counts as "due" — so opening JARVIS at
@@ -329,12 +331,40 @@ export async function syncPlanRuns(take: () => Promise<PlanRun[]> = takePlanRuns
   return changed;
 }
 
-export function markRoutineRan(name: string, now: Date = new Date()): void {
+/** Counts today's run before it starts (so a slow turn isn't started twice). Returns the
+ *  run day it replaced, for unmarkRoutineRan. */
+export function markRoutineRan(name: string, now: Date = new Date()): string | undefined {
   const list = load();
   const r = list.find((x) => x.name === name);
-  if (!r) return;
+  if (!r) return undefined;
+  const previous = r.lastRun;
   r.lastRun = localISODate(now);
   save(list);
+  return previous;
+}
+
+/** A run that failed (the turn wasn't taken, or ended in an error) doesn't count: today's
+ *  mark goes back to `previous`, so the routine is due again. Once a day per routine: a
+ *  routine that keeps failing stays marked rather than retrying every tick. Returns whether
+ *  it was handed back. */
+export function unmarkRoutineRan(
+  name: string,
+  previous: string | undefined,
+  now: Date = new Date(),
+): boolean {
+  const today = localISODate(now);
+  const retried = readJson<Record<string, string>>(kv, RETRIED_KEY, {});
+  if (retried[name] === today) return false;
+  const list = load();
+  const r = list.find((x) => x.name === name);
+  if (!r || r.lastRun !== today) return false; // gone, or changed since
+  r.lastRun = previous;
+  if (previous === undefined) delete r.lastRun;
+  save(list);
+  // Only today's entries matter; older days drop out here.
+  const kept = Object.entries(retried).filter(([, day]) => day === today);
+  writeJson(kv, RETRIED_KEY, Object.fromEntries([...kept, [name, today]]));
+  return true;
 }
 
 // ── One memory with the PC (memory/sync.ts) ─────────────────────────────────

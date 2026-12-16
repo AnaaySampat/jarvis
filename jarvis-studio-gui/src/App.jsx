@@ -1,7 +1,7 @@
 import QuickStart from "./components/QuickStart";
 import { useQuickStart } from "./hooks/useQuickStart";
 import { useLocalExploration } from "./hooks/useLocalExploration";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useAssistant, IS_MOBILE } from "./hooks/useAssistant";
 import { JarvisHUD } from "./hud/HudApp";
 import { DEFAULT_DIRECTION } from "./hud/hudConstants";
@@ -34,6 +34,7 @@ import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
 import { ChatFixContext } from "./components/chatFix";
+import { MAX_VISIBLE_WARNINGS } from "./hooks/brain/useWarnings";
 
 // Section name (as JARVIS says it) → panels-state key. Module-scope constant —
 // it never changes, so there's no reason to rebuild it on every render.
@@ -155,7 +156,6 @@ export default function App() {
     deleteConversation,
     listConversations,
     clearConversations,
-    sendLocation,
     sendManualLocation,
     triggerListen,
     stopSpeech,
@@ -414,35 +414,6 @@ export default function App() {
   // Save the read-only-terminal directory allowlist (Skills panel + Settings).
   const saveDirs = useCallback((dirs) => sendConfig({ allowed_dirs: dirs }), [sendConfig]);
 
-  // ── Precise location for accurate weather + distances (browser GPS → backend) ─
-  // enableHighAccuracy:true asks Windows for WiFi-based positioning (~tens–hundreds
-  // of metres) instead of coarse IP geolocation, which was 2–3 km off. maximumAge:0
-  // forces a fresh fix (not a stale cached one); we keep the MOST accurate reading
-  // and let watchPosition refine it for ~30 s (the first fix is often coarse and
-  // tightens as more readings arrive), then stop the sensor.
-  const coordsRef = useRef(null);
-  useEffect(() => {
-    if (!IS_MOBILE || !navigator.geolocation) return;
-    let best = null;
-    const opts = { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 };
-    const onPos = (pos) => {
-      const { latitude, longitude, accuracy } = pos.coords;
-      if (!best || accuracy < best.accuracy) {
-        // keep the tightest fix seen
-        best = { lat: latitude, lon: longitude, accuracy };
-        coordsRef.current = best;
-        sendLocation(best.lat, best.lon, accuracy);
-      }
-    };
-    navigator.geolocation.getCurrentPosition(onPos, () => {}, opts);
-    const watchId = navigator.geolocation.watchPosition(onPos, () => {}, opts);
-    const stop = setTimeout(() => navigator.geolocation.clearWatch(watchId), 30000);
-    return () => {
-      navigator.geolocation.clearWatch(watchId);
-      clearTimeout(stop);
-    };
-  }, [sendLocation]);
-
   // ── Global Ctrl+Space (registered in Rust) → push-to-talk ───────────────────
   // Hold to talk: pressing emits "ptt-start" (begin recording, ignore silence),
   // releasing emits "ptt-stop" (finish + transcribe what was said). Works even
@@ -512,13 +483,6 @@ export default function App() {
     if (IS_MOBILE) return;
     syncControlOverlay(controlOverlayActive);
   }, [controlOverlayActive]);
-
-  // Re-send coords once the socket (re)connects, in case GPS resolved first.
-  useEffect(() => {
-    if (isConnected && coordsRef.current) {
-      sendLocation(coordsRef.current.lat, coordsRef.current.lon);
-    }
-  }, [isConnected, sendLocation]);
 
   // ── JARVIS controlling its own interface (ui_action events) ────────────────
   useEffect(() => {
@@ -1230,18 +1194,23 @@ export default function App() {
 
         {/* Dependency / runtime warnings from the backend */}
         {warnings.length > 0 && (
-          <div className="hud-warns">
-            {warnings.map((w) => (
+          <div className="hud-warns" role="status">
+            {warnings.slice(-MAX_VISIBLE_WARNINGS).map((w) => (
               <div key={w.id} className="hud-warn">
                 <span>
                   <Icon name="alert" size={15} /> {w.text}
+                  {w.count > 1 && <span className="hud-warn-count"> ×{w.count}</span>}
                 </span>
                 {w.action && (
                   <button className="hud-warn-act" onClick={w.action.run}>
                     {w.action.label}
                   </button>
                 )}
-                <button aria-label="Dismiss" onClick={() => dismissWarning(w.id)}>
+                <button
+                  className="hud-warn-x"
+                  aria-label="Dismiss"
+                  onClick={() => dismissWarning(w.id)}
+                >
                   <Icon name="close" size={14} />
                 </button>
               </div>

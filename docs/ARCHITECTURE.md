@@ -984,7 +984,9 @@ otherwise, over a reply being read it stops the reading, waits up to 1.5 s
 (`SPEECH_STOP_WAIT_MS`) for that turn to end and goes; otherwise it gets "Still working on
 your last request — STOP cancels it." and `sendMessage` resolves false, which the home bar,
 the chat box and the routine gesture read to keep the typed text or report the routine as
-not run. Nothing is queued.
+not run. Nothing is queued. A turn that ran resolves true when answered, `"error"` when it
+ended in an error and null when STOPped: a timed routine whose run wasn't taken or ended in
+an error is handed back (`unmarkRoutineRan`) and is due again, once a day.
 Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
@@ -1084,7 +1086,8 @@ which Android rejects whole, is queued as pieces cut at sentence ends, then line
 and words (`SpeechChunks.kt`). `poll_speaking` reads true from the first piece's start to the
 last piece's end, never in the gap between two. The JS wait ends when speech stops, after 10 s
 if it never starts (`SPEECH_START_GRACE_MS`: the engine dropped it), or at a length ceiling
-capped at 20 minutes, for an engine that never says it finished.
+capped at 20 minutes, for an engine that never says it finished. Ending with nothing ever
+spoken, by either limit, shows a text-to-speech warning once a session (`onSpeechTrouble`).
 
 Tap-to-talk and the assistant button send by themselves when the speaker stops
 (`speechEnd` in `stt.ts`, one level per 100 ms tick, each read over a 4096-sample window:

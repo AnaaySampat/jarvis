@@ -47,6 +47,44 @@ describe("nearby places mirror recovery", () => {
     expect(getJson).toHaveBeenCalledTimes(3);
     getJson.mockReset();
   });
+
+  const gaveUp = {
+    elements: [],
+    remark: 'runtime error: Query timed out in "query" at line 1 after 12 seconds.',
+  };
+
+  it("doesn't let a mirror that timed out (200, empty, a remark) pass for 'nothing nearby'", async () => {
+    getJson.mockImplementation(async (url: string) => {
+      if (url.startsWith("https://overpass.private.coffee/")) return gaveUp; // answers first
+      await new Promise((r) => setTimeout(r, 5));
+      return {
+        elements: [{ lat: 19.2, lon: 72.8, tags: { name: "Late pharmacy", amenity: "pharmacy" } }],
+      };
+    });
+    const config = ctx();
+    config.location.coords = async () => ({ lat: 19.2, lon: 72.8, place: "Test location" });
+    const result = await findPlaces("pharmacy", config);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.summary).toContain("Late pharmacy");
+    getJson.mockReset();
+  });
+
+  it("says it couldn't reach the maps when every mirror gave up, not that nothing is near", async () => {
+    getJson.mockImplementation(async () => gaveUp);
+    const config = ctx();
+    config.location.coords = async () => ({ lat: 19.2, lon: 72.8, place: "Test location" });
+    const result = await findPlaces("pharmacy", config);
+    expect(result).toEqual({
+      ok: false,
+      summary: "I couldn't reach the maps service just now, sir.",
+    });
+    // A real empty answer (no remark) is still "none near you".
+    getJson.mockImplementation(async () => ({ elements: [] }));
+    const none = await findPlaces("pharmacy", config);
+    expect(none.ok).toBe(true);
+    expect(none.summary).toMatch(/couldn't find any/);
+    getJson.mockReset();
+  });
 });
 
 /** The live free-tier rejection: not a spent allowance — an allocation of zero. */

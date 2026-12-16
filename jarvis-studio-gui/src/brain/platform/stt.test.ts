@@ -5,6 +5,7 @@ import {
   joinChain,
   speechEnd,
   speechOptions,
+  sttErrorText,
   transcribe,
 } from "./stt";
 
@@ -209,4 +210,55 @@ it("transcribes with the first of several pasted Groq keys", async () => {
     "open youtube",
   );
   expect(auth).toEqual(["Bearer gsk_first"]);
+});
+
+it("moves to the next Groq key when one is refused or out of quota, not on a bad recording", async () => {
+  const auth: string[] = [];
+  const replies = [
+    new Response('{"error":{"message":"Rate limit reached for whisper (ASPH)"}}', { status: 429 }),
+    new Response(JSON.stringify({ text: "open youtube" })),
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      auth.push((init?.headers as Record<string, string>).Authorization);
+      return replies.shift()!;
+    }),
+  );
+  expect(await transcribe(new Blob(["x"]), { groqKey: "gsk_first\ngsk_second" })).toBe(
+    "open youtube",
+  );
+  expect(auth).toEqual(["Bearer gsk_first", "Bearer gsk_second"]);
+
+  // A 400 (the recording) fails the same on every key: one request, a plain reason.
+  auth.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      auth.push((init?.headers as Record<string, string>).Authorization);
+      return new Response('{"error":{"message":"file is too short"}}', { status: 400 });
+    }),
+  );
+  const err = await transcribe(new Blob(["x"]), { groqKey: "gsk_first\ngsk_second" }).catch(
+    (e: unknown) => e,
+  );
+  expect(auth).toEqual(["Bearer gsk_first"]);
+  expect(sttErrorText(err)).toBe("Groq couldn't read the recording (HTTP 400: file is too short).");
+});
+
+it("says why transcription failed in plain words, never the provider's JSON", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response('{"error":{"message":"Invalid API Key"}}', { status: 401 })),
+  );
+  const rejected = await transcribe(new Blob(["x"]), { groqKey: "gsk_a\ngsk_b" }).catch(
+    (e: unknown) => e,
+  );
+  expect(sttErrorText(rejected)).toBe("Groq rejected the API key — check it in Settings.");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"x"}', { status: 429 })));
+  const limited = await transcribe(new Blob(["x"]), { groqKey: "gsk_a" }).catch((e: unknown) => e);
+  expect(sttErrorText(limited)).not.toMatch(/[{}"]/);
+  expect(sttErrorText(new Error("Network request to api.groq.com failed: boom"))).toMatch(
+    /couldn't reach the speech service/,
+  );
 });

@@ -29,6 +29,8 @@ interface Loaded {
   compiled: WebAssembly.Module | null;
   exports: CoreExports | null;
   restarting: Promise<void> | null;
+  /** The startup load's error message, when it failed. */
+  failure?: string | null;
 }
 const SHARED = Symbol.for("jarvis-core.loaded");
 const loaded: Loaded = ((globalThis as Record<symbol, Loaded | undefined>)[SHARED] ??= {
@@ -47,12 +49,24 @@ function adopt(instance: WebAssembly.Instance): void {
   loaded.exports = instance.exports as unknown as CoreExports;
 }
 
-/** Load the core. Idempotent; call once before anything uses the brain. */
+/** Load the core. Idempotent; call once before anything uses the brain. A failure is
+ *  remembered (`coreLoadFailure`) so the app, which renders anyway, can say so. */
 export async function initCore(bytes?: BufferSource): Promise<void> {
   if (loaded.exports) return;
-  const source = bytes ?? (await (await fetch(WASM_URL)).arrayBuffer());
-  loaded.compiled = await WebAssembly.compile(source);
-  adopt(await WebAssembly.instantiate(loaded.compiled));
+  try {
+    const source = bytes ?? (await (await fetch(WASM_URL)).arrayBuffer());
+    loaded.compiled = await WebAssembly.compile(source);
+    adopt(await WebAssembly.instantiate(loaded.compiled));
+    loaded.failure = null;
+  } catch (err) {
+    loaded.failure = String((err as Error)?.message ?? err) || "unknown error";
+    throw err;
+  }
+}
+
+/** Why the startup load failed, or null when it didn't (or hasn't run). */
+export function coreLoadFailure(): string | null {
+  return loaded.failure ?? null;
 }
 
 /** Synchronous load for environments that allow it (Node/Vitest). */
@@ -71,9 +85,11 @@ export function coreReady(): boolean {
  * module calls into it while being imported (src/main.test.js). */
 export function unloadCoreForTest(): () => void {
   const saved = loaded.exports;
+  const failure = loaded.failure;
   loaded.exports = null;
   return () => {
     loaded.exports = saved;
+    loaded.failure = failure;
   };
 }
 

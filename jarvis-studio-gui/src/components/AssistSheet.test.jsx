@@ -125,3 +125,45 @@ it("shows the app it reads, and a tap stops sending what's on screen", async () 
   await act(async () => clearScreen());
   expect(text()).not.toContain("Gmail");
 });
+
+it("sees a warning that arrives after older ones expired, and a repeat of one already up", async () => {
+  const onClose = vi.fn();
+  const up = [
+    { id: 1, text: "Old one" },
+    { id: 2, text: "Old two" },
+  ];
+  await act(async () => {
+    view = create(sheet({ warnings: up, onClose }));
+  });
+  // Both expire, then one new arrives: fewer than at the start, but new.
+  await act(async () => view.update(sheet({ warnings: [{ id: 3, text: "Mic blocked" }], onClose })));
+  expect(text()).toContain("Mic blocked");
+  // A repeat of a warning already up comes back under a new id (useWarnings).
+  await act(async () => view.update(sheet({ warnings: [{ id: 4, text: "Old one", count: 2 }], onClose })));
+  expect(text()).toContain("Old one");
+});
+
+it("steps back after a request that heard nothing (no question, no answer)", async () => {
+  const onClose = vi.fn();
+  await act(async () => {
+    view = create(sheet({ status: "listening", onClose }));
+  });
+  await act(async () => view.update(sheet({ status: "thinking", onClose }))); // transcribing
+  await act(async () => view.update(sheet({ onClose }))); // nothing came of it
+  await act(async () => vi.advanceTimersByTime(IDLE_CLOSE_MS));
+  expect(onClose).toHaveBeenCalledWith(false);
+});
+
+it("leaves a long answer up long enough to read", async () => {
+  // 200 characters: 1.5 s + 50 ms each = 11.5 s (5 s at least, 15 s at most).
+  const onClose = vi.fn();
+  const long = [...old, { role: "user", text: "Read me the news" }, { role: "jarvis", text: "x".repeat(200) }];
+  await act(async () => {
+    view = create(sheet({ status: "thinking", onClose }));
+  });
+  await act(async () => view.update(sheet({ messages: long, onClose })));
+  await act(async () => vi.advanceTimersByTime(CLOSE_AFTER_MS));
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => vi.advanceTimersByTime(11_500 - CLOSE_AFTER_MS));
+  expect(onClose).toHaveBeenCalledWith(false);
+});

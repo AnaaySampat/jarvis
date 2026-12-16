@@ -2,7 +2,9 @@ import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Customize from "./Customize";
 
+const artifactAction = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 vi.mock("../hooks/useAssistant", () => ({ IS_MOBILE: true }));
+vi.mock("../brain/platform", () => ({ artifactAction }));
 // The real Sheet portals to <body>; this keeps the header's back button testable.
 vi.mock("./Sheet", () => ({
   default: ({ title, onBack, backLabel, children, footer }) => (
@@ -80,4 +82,24 @@ it("Blip's page switches it off and back, and Back returns to the menu", async (
 
   await act(async () => view.root.findByProps({ "aria-label": "Back" }).props.onClick());
   expect(text(row(view.root, "Blip"))).toContain("Hidden");
+});
+
+it("shares a saved theme as a file on the phone, and its picker accepts that file back", async () => {
+  const theme = { name: "Night Ops", accent: "#ff3355" };
+  let view;
+  await act(async () => {
+    view = create(<Customize screen={{ presets: [theme] }} onClose={vi.fn()} onPatch={vi.fn()} />);
+  });
+  await act(async () => row(view.root, "Theme").props.onClick());
+  const share = view.root.findByProps({ "aria-label": "Share Night Ops as a file" });
+  await act(async () => share.props.onClick());
+  expect(artifactAction).toHaveBeenCalledWith(
+    "share",
+    "Night Ops.jarvis-theme.json",
+    JSON.stringify({ jarvis_theme: 1, ...theme }, null, 2),
+  );
+  const picker = view.root.findAll(
+    (n) => n.type === "input" && n.props.type === "file" && /json/.test(n.props.accept || ""),
+  )[0];
+  expect(picker.props.accept).toContain("text/plain");
 });

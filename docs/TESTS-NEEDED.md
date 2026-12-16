@@ -487,6 +487,26 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`.
 - [ ] **Customize still works** (now decided in Rust): pick a colour, a style (Iron Man / modern), a saved theme,
   move and hide cards, reset; and say "make the accent amber", "switch to Iron Man mode", "hide the weather card".
 
+## Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)
+
+Build: a release APK of `fix/review-2026-12-10-port`. All JS; unit-tested, never run on a device.
+
+- [ ] **Wake, then a pause.** Say "Hey Jarvis", wait, then say "what time is it": the mic opens after the wake
+  phrase and the request runs. Saying nothing after it: "Didn't catch that." (spoken unless muted), and the
+  assistant sheet steps back on its own. Saying nothing in conversation mode's follow-up window stays quiet.
+- [ ] **Mic refused.** Clear JARVIS's microphone permission and deny the prompt: one warning with "Open permissions",
+  and the prompt doesn't come back. Allow it in the permissions screen: within a few seconds "Hey Jarvis" works.
+- [ ] **Wake offline.** Airplane mode, say "Hey Jarvis, open YouTube": one "offline" warning, not one per wake.
+- [ ] **Speech engine that won't start.** Disable or break the phone's TTS engine, ask anything: JARVIS is idle again
+  within a few seconds of a short answer and within 10 s of a long one (not "Speaking" for minutes), with one warning
+  about text-to-speech. (Emulator 12-16, before the port: idle in 3–5 s, but the warning never appeared. See STATUS.)
+- [ ] **No false speech warning.** With a working TTS engine, a few short answers ("what time is it"): each is
+  spoken, and the text-to-speech warning never shows (the port also warns when a short reply's ceiling ends the wait).
+- [ ] **Theme share.** Customize ▸ Theme ▸ a saved theme's share icon: Android's share sheet offers the
+  `.jarvis-theme.json`; save it to Files, delete the theme, Import… it back.
+- [ ] **A routine that failed runs again.** A timed routine whose run ends in an error (airplane mode at its time):
+  it's due again once, the same day; STOPping one doesn't bring it back.
+
 ## Teach by showing (added 2026-12-09)
 
 Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use Clock (privacy choice: Settings/Clock only).

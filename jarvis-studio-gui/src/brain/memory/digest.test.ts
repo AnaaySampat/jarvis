@@ -49,6 +49,28 @@ describe("nightly memory digest", () => {
     expect([res.read, calls]).toEqual([0, 0]);
   });
 
+  it("leaves the messages unread when the reply isn't the asked-for JSON, but not when it's an empty list", async () => {
+    await memory.appendTurn({ role: "user", content: "my bike is a Ducati" });
+    const garbled = await runDigest(memory, async () => "Sure! Here are the facts: bike", night(24));
+    expect(garbled).toMatchObject({ read: 1, added: [], error: "the reply didn't parse" });
+    expect(digestDue(night(24))).toBe(true); // not done for the night either
+    // Read again next time, and this time answered properly.
+    const asked: string[] = [];
+    const ok = await runDigest(
+      memory,
+      async (_s, user) => {
+        asked.push(user);
+        return '{"facts": []}';
+      },
+      night(24),
+    );
+    expect(asked[0]).toContain("Ducati");
+    expect(ok).toEqual({ read: 1, added: [] });
+    // A valid empty answer did mark it read.
+    const again = await runDigest(memory, async () => '{"facts": []}', night(25));
+    expect(again.read).toBe(0);
+  });
+
   it("never brings back a fact the user had forgotten, however it's voiced", async () => {
     // Seen live 2026-10-20: forgotten on the PC, back the next morning from the digest.
     await memory.remember("The user's favourite colour is teal.");

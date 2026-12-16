@@ -12,6 +12,7 @@ import TopBarEditor from "./TopBarEditor";
 import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
 import { IS_MOBILE } from "../hooks/useAssistant";
+import { artifactAction } from "../brain/platform";
 import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
 import { cleanTopBar } from "../brain/mobile/topBarConfig";
 import Blip from "../pet/Blip";
@@ -185,17 +186,18 @@ async function shrinkImage(file) {
   return c.toDataURL("image/jpeg", 0.82);
 }
 
-// ponytail: the desktop also saves a theme to a file to share; an Android WebView has
-// no download path here, so the phone imports theme files but doesn't write them.
+// A saved theme as a file to share: a download on the desktop, Android's share sheet on
+// the phone (its WebView has no download path).
 function saveThemeFile(preset) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ jarvis_theme: 1, ...preset }, null, 2)], {
-      type: "application/json",
-    }),
-  );
+  const json = JSON.stringify({ jarvis_theme: 1, ...preset }, null, 2);
+  const name = `${preset.name.replace(/[^\w -]+/g, "").trim() || "theme"}.jarvis-theme.json`;
+  // The WebView has no downloads: on the phone the file goes out through Android's share
+  // sheet (save it to Files, send it to yourself), as an artifact does.
+  if (IS_MOBILE) return artifactAction("share", name, json);
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${preset.name.replace(/[^\w -]+/g, "").trim() || "theme"}.jarvis-theme.json`;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -377,16 +379,14 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
                     >
                       {p.name}
                     </button>
-                    {!IS_MOBILE && (
-                      <button
-                        type="button"
-                        className="cz-preset-act"
-                        onClick={() => saveThemeFile(p)}
-                        aria-label={`Save ${p.name} to a file`}
-                      >
-                        <Icon name="download" size={13} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="cz-preset-act"
+                      onClick={() => saveThemeFile(p)}
+                      aria-label={IS_MOBILE ? `Share ${p.name} as a file` : `Save ${p.name} to a file`}
+                    >
+                      <Icon name={IS_MOBILE ? "share" : "download"} size={13} />
+                    </button>
                     <ConfirmButton
                       className="cz-preset-act"
                       confirmLabel="Delete?"
@@ -417,7 +417,9 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
                 <input
                   ref={themeFile}
                   type="file"
-                  accept=".json,application/json"
+                  // A theme shared from the phone travels as text/plain (ArtifactViewer.share), and
+                  // the file it was saved as can keep that type: let it be picked.
+                  accept=".json,application/json,text/plain"
                   hidden
                   onChange={importTheme}
                 />

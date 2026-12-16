@@ -28,7 +28,9 @@ import {
   NetworkWidget,
   LogWidget,
 } from "./widgets";
-import { greeting, readinessRows, runRoutine } from "./homeData";
+import { greeting, lowBattery, readinessRows, runRoutine, wakeActive } from "./homeData";
+import { isOffline } from "../brain/tools/httpClient";
+import { androidPlatform } from "../brain/platform";
 import PhoneHome, { Composer } from "./PhoneHome";
 import HomePet from "../pet/HomePet";
 import { useCompanionSync, usePetEnabled } from "../pet/usePet";
@@ -378,7 +380,12 @@ export function JarvisHUD({
     >
       <div className="home-bg" aria-hidden="true">
         {background === "3d" && (
-          <Depth status={shownStatus} rgb={c.rgb} lift={IS_MOBILE ? 0.42 : 0} paused={covered} />
+          <Depth
+            status={shownStatus}
+            rgb={c.rgb}
+            lift={IS_MOBILE ? 0.42 : 0}
+            paused={covered || lowBattery(d)}
+          />
         )}
       </div>
       {hudCards && <div className="im-frame" aria-hidden="true" />}
@@ -444,6 +451,8 @@ export function JarvisHUD({
                 onOpenSettings,
                 onOpenRemote,
                 onOpenAppControl: () => setGuideOpen(true),
+                offline: isOffline(),
+                onOpenNetwork: () => void androidPlatform.system.control("wifi"),
               }).filter((r) => r.tone === "warn")}
               onCheckSetup={() => onOpenSettings("doctor")}
               routines={listRoutines()}
@@ -549,7 +558,7 @@ export function JarvisHUD({
           paused={covered}
           status={shownStatus}
           busy={busy}
-          wakeOn={sysInfo?.wake_word !== false}
+          wakeOn={wakeActive(sysInfo)}
           placeholder={agentPlaceholder}
           onSend={ask}
           onWarm={onWarm}
@@ -627,6 +636,7 @@ export function JarvisHUD({
         />
       )}
       <MemoryOverlay
+        pcPaired={Boolean(pcConfig?.host)}
         open={memoryOpen}
         onClose={closeMemory}
         memory={memory}
@@ -674,6 +684,7 @@ export function JarvisHUD({
         agentMode={agentMode}
         activeAgent={activeAgent}
         pcPaired={Boolean(pcConfig?.host)}
+        wakeOn={wakeActive(sysInfo)}
         onPickAgent={onPickAgent}
         onToggleAgents={onToggleAgents}
       />

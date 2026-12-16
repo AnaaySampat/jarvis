@@ -63,10 +63,6 @@ export function useDevicePanels({ stored, setStored, pushWarning }) {
     };
   }, [stored.pinnedLocation]);
 
-  const sendLocation = useCallback((lat, lon) => {
-    locationRef.current.setDeviceCoords(lat, lon);
-  }, []);
-
   const sendManualLocation = useCallback(
     (loc) => {
       if (loc?.clear) {
@@ -101,5 +97,5 @@ export function useDevicePanels({ stored, setStored, pushWarning }) {
     [pushWarning, setStored],
   );
 
-  return { telemetry, appControlOn, netInfo, weather, sendLocation, sendManualLocation };
+  return { telemetry, appControlOn, netInfo, weather, sendManualLocation };
 }

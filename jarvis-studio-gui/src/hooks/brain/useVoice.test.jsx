@@ -10,19 +10,23 @@ const mic = { done: null, noSpeechMs: undefined, starts: 0 };
 let wake = null; // the options useVoice hands the wake singleton
 let heard = ""; // what the recogniser writes for the next recording
 
+const control = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 vi.mock("../../brain/platform", () => ({
   closeAssist: vi.fn(async () => false),
   pollAssist: vi.fn(async () => ({ pressed: false, compact: false })),
+  androidPlatform: { system: { control } },
 }));
 vi.mock("../../brain/platform/webspeech", () => ({
   webSpeechTTS: { stop: vi.fn(), speak: vi.fn(async () => {}) },
+  onSpeechTrouble: vi.fn(),
 }));
 vi.mock("../../brain/platform/wakeword", () => ({
   syncWakeWord: (opts) => {
     wake = opts;
   },
 }));
-vi.mock("./storage", () => ({ saveStored: vi.fn() }));
+const saveStored = vi.hoisted(() => vi.fn());
+vi.mock("./storage", () => ({ saveStored }));
 vi.mock("../../brain/platform/stt", async (actual) => ({
   ...(await actual()),
   transcribe: vi.fn(async () => heard),
@@ -42,7 +46,7 @@ vi.mock("../../brain/platform/stt", async (actual) => ({
 
 const { transcribe } = await import("../../brain/platform/stt");
 const { webSpeechTTS } = await import("../../brain/platform/webspeech");
-const { useVoice } = await import("./useVoice");
+const { useSpeech, useVoice, NOT_HEARD } = await import("./useVoice");
 
 let voice;
 let props;
@@ -79,6 +83,7 @@ beforeEach(async () => {
     }),
     pushWarning: vi.fn(),
     warmUp: vi.fn(),
+    speak: vi.fn(async () => {}),
   };
   await act(async () => {
     renderer = create(<App {...props} />);
@@ -195,5 +200,80 @@ describe("Hey Jarvis", () => {
     });
     expect(free).toBe(false);
     expect(props.pushWarning).not.toHaveBeenCalled();
+  });
+});
+
+describe("when the mic hears nothing, or can't open", () => {
+  it("says it didn't catch that, and sends nothing", async () => {
+    await act(async () => voice.triggerListen());
+    heard = "";
+    await speakerStops({ heard: false, silenceMs: 8000 });
+    expect(props.sendMessage).not.toHaveBeenCalled();
+    expect(props.pushWarning).toHaveBeenCalledWith(NOT_HEARD);
+    expect(props.speak).toHaveBeenCalledWith(NOT_HEARD);
+  });
+
+  it("doesn't add it on top of a failed transcription, which already said why", async () => {
+    vi.mocked(transcribe).mockRejectedValueOnce(new Error("Network request to api.groq.com failed"));
+    await act(async () => voice.triggerListen());
+    await speakerStops();
+    expect(props.pushWarning).toHaveBeenCalledTimes(1);
+    expect(props.pushWarning.mock.calls[0][0]).toMatch(/^Transcription failed: I couldn't reach/);
+    expect(props.speak).not.toHaveBeenCalled();
+  });
+
+  it("opens the mic when 'Hey Jarvis' came with no command", async () => {
+    await act(async () => wake.onWakeOnly());
+    expect(mic.starts).toBe(1);
+    expect(props.listeningRef.current).toBe(true);
+  });
+
+  it("offers Android's permission page when the microphone is refused", async () => {
+    await act(async () => wake.onMicDenied());
+    const [text, action] = props.pushWarning.mock.calls[0];
+    expect(text).toMatch(/needs the microphone/);
+    expect(action.label).toBe("Open permissions");
+    action.run();
+    expect(control).toHaveBeenCalledWith("app_permissions");
+  });
+});
+
+describe("mute", () => {
+  function Speech(input) {
+    const value = useSpeech(input);
+    useEffect(() => {
+      voice = value;
+    });
+    return null;
+  }
+
+  it("is kept with the stored config, so it survives a restart", async () => {
+    let stored = { groqKey: "gsk_test" };
+    const setStored = vi.fn((update) => {
+      stored = update(stored);
+    });
+    const base = {
+      setStatus: vi.fn(),
+      busyRef: { current: false },
+      listeningRef: { current: false },
+      listenStartingRef: { current: false },
+      setStored,
+    };
+    let view;
+    await act(async () => {
+      view = create(<Speech {...base} stored={stored} />);
+    });
+    expect(voice.muted).toBe(false);
+    await act(async () => voice.setMute(true));
+    expect(stored.muted).toBe(true);
+    expect(saveStored).toHaveBeenLastCalledWith(expect.objectContaining({ muted: true }));
+    await act(async () => view.unmount());
+    // The next launch starts muted.
+    await act(async () => {
+      view = create(<Speech {...base} stored={stored} />);
+    });
+    expect(voice.muted).toBe(true);
+    expect(voice.mutedRef.current).toBe(true);
+    await act(async () => view.unmount());
   });
 });

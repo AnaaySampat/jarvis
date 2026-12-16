@@ -11,8 +11,8 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import { transcribe, isNoiseTranscript } from "./stt";
-import { inTauri } from "../tools/httpClient";
+import { transcribe, isNoiseTranscript, sttErrorText } from "./stt";
+import { inTauri, isOffline } from "../tools/httpClient";
 import { base64ToBytes } from "../tools/base64";
 
 const WAKE =
@@ -34,6 +34,12 @@ const CLIP_WAIT_MS = 19000;
 const POLL_MS = 140; // how often JS asks the native engine "any new detection?" — low
 // enough that a wake is picked up almost immediately (the poll is a cheap atomic read).
 const POLL_STUCK_MS = 3000; // a poll unanswered this long is presumed dropped
+// After the microphone permission was refused: how often to look (without asking) whether
+// it has been granted since, in the dialog or in Android's settings.
+const MIC_RECHECK_MS = 2000;
+/** What a wake heard while offline says, once per offline spell. */
+export const WAKE_OFFLINE =
+  "You're offline, so I can't understand commands right now. I'll listen again once you're back online.";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -89,6 +95,11 @@ export interface WakeWordOpts {
   onCommand: (text: string, heard: { heardAt: number; transcribedAt: number }) => void;
   onError?: (msg: string) => void;
   onFatal?: (msg: string) => void;
+  /** Android refused the microphone: told once; the engine stops asking until it's granted. */
+  onMicDenied?: () => void;
+  /** "Hey Jarvis" and then a pause: the wake was heard but no command came with it, so
+   *  the caller opens the mic for it (native has already cued and buzzed). */
+  onWakeOnly?: () => void;
 }
 
 // ── Stuck-listener recovery ───────────────────────────────────────────────────
@@ -143,6 +154,12 @@ export class WakeWordListener {
   private onVisible?: () => void;
   /** When the in-flight poll started (0 = none). See poll(). */
   private pollingSince = 0;
+  /** The microphone permission was refused: don't ask again (each start_wake_word re-raises
+   *  Android's prompt) until a check says it's granted. */
+  private micDenied = false;
+  private micCheckedAt = 0;
+  /** A wake was dropped as offline and the user told; reset once a wake finds us online. */
+  private offlineSaid = false;
 
   constructor(private opts: WakeWordOpts) {}
 
@@ -196,7 +213,7 @@ export class WakeWordListener {
   private boot(): void {
     // Kick the engine (best-effort — its reply may be dropped by the bridge; the poll
     // loop below confirms liveness and restarts it if it's ever down).
-    void invoke("plugin:phone|start_wake_word").catch(() => {});
+    this.kick();
     this.pollTimer = setInterval(() => void this.poll(), POLL_MS);
 
     // Coming back to the foreground is the moment a resume is most likely to be
@@ -206,7 +223,9 @@ export class WakeWordListener {
     if (typeof document !== "undefined") {
       this.onVisible = () => {
         if (!this.on || this.handling || document.hidden) return;
-        void invoke("plugin:phone|start_wake_word").catch(() => {});
+        // Back from Android's settings, perhaps with the mic now allowed: look, don't ask.
+        if (this.micDenied) void this.recheckMic(true);
+        else this.kick();
       };
       document.addEventListener("visibilitychange", this.onVisible);
     }
@@ -238,7 +257,7 @@ export class WakeWordListener {
       this.handling = false;
       this.opts.onStatus?.("idle");
       this.opts.onError?.("Wake word got stuck mid-command — restarting the listener.");
-      void invoke("plugin:phone|start_wake_word").catch(() => {});
+      this.kick();
       return;
     }
     type WakeState = { seq?: number; listening?: boolean; preRoll?: string; speech?: boolean };
@@ -259,18 +278,63 @@ export class WakeWordListener {
     }
     if (st.listening) {
       this.notListeningStreak = 0;
+      this.micDenied = false;
+    } else if (this.micDenied) {
+      // Already said; asking again would only raise the prompt again.
+      await this.recheckMic();
     } else {
       // Engine isn't up — (re)start it. On a fresh cold start the first attempts may
       // race the bridge; only surface a fatal if it stays down for a sustained stretch
       // (~6s), which points at a genuine mic/asset failure rather than a startup blip.
       this.notListeningStreak += 1;
-      void invoke("plugin:phone|start_wake_word").catch(() => {});
+      this.kick();
       if (this.notListeningStreak === 20) {
         this.opts.onFatal?.(
           "Could not start on-device wake word — check that JARVIS has microphone access.",
         );
       }
     }
+  }
+
+  /**
+   * Start (or revive) the native engine. Without the microphone permission native shows
+   * Android's prompt and answers "Microphone permission required"; the poll loop used to
+   * ask again every 140 ms, raising the prompt over and over. After one refusal it stops
+   * asking, says so once (onMicDenied) and only looks whether it's been granted since.
+   */
+  private kick(): void {
+    if (this.micDenied) return;
+    void invoke("plugin:phone|start_wake_word").then(
+      (r) => {
+        const res = r as { ok?: boolean; summary?: string } | null;
+        if (!this.on || this.micDenied || res?.ok !== false) return;
+        if (!/permission/i.test(res.summary ?? "")) return;
+        this.micDenied = true;
+        this.micCheckedAt = Date.now();
+        this.opts.onMicDenied?.();
+      },
+      () => {},
+    );
+  }
+
+  /** While refused: every MIC_RECHECK_MS (or now), read the permission without asking for
+   *  it (health_status), and start the engine once it's granted. */
+  private async recheckMic(now = false): Promise<void> {
+    if (!now && Date.now() - this.micCheckedAt < MIC_RECHECK_MS) return;
+    this.micCheckedAt = Date.now();
+    try {
+      const h = (await withTimeout(
+        invoke("plugin:phone|health_status"),
+        POLL_STUCK_MS,
+        "health status",
+      )) as { permissions?: { microphone?: boolean } } | null;
+      if (h?.permissions?.microphone !== true || !this.on) return;
+    } catch {
+      return;
+    }
+    this.micDenied = false;
+    this.notListeningStreak = 0;
+    this.kick();
   }
 
   private async onWake(clip?: Clip): Promise<void> {
@@ -289,9 +353,22 @@ export class WakeWordListener {
       const c = clip ?? (await this.fetchClip());
       const heardAt = Date.now();
       this.opts.onStatus?.("idle");
-      // No clip (a lost reply), or nothing said after the wake: don't pay the recogniser
-      // to invent a phantom command.
-      if (!c || !c.speech || !this.on) return;
+      // No clip (a lost reply): nothing to go on.
+      if (!c || !this.on) return;
+      // Offline, the recogniser can't be reached: say so once per spell, not per wake.
+      if (isOffline()) {
+        if (!this.offlineSaid) this.opts.onError?.(WAKE_OFFLINE);
+        this.offlineSaid = true;
+        return;
+      }
+      this.offlineSaid = false;
+      // "Hey Jarvis" and a pause: nothing said after the wake, so nothing to transcribe
+      // (the recogniser would only invent a phantom command). Native has already cued
+      // and buzzed: open the mic for the command rather than drop it.
+      if (!c.speech) {
+        this.opts.onWakeOnly?.();
+        return;
+      }
 
       let text = "";
       try {
@@ -301,7 +378,7 @@ export class WakeWordListener {
         // check on its own.
         text = await this.transcribeBlob(wav, { wake: true });
       } catch (e) {
-        this.opts.onError?.((e as Error)?.message || String(e));
+        this.opts.onError?.(sttErrorText(e));
         return;
       }
 
@@ -313,12 +390,16 @@ export class WakeWordListener {
         console.info(`[wake] ignored — no "Hey Jarvis" in the clip: "${text.slice(0, 60)}"`);
         return;
       }
-      // Drop empty commands and Whisper's stock silence hallucinations ("thank you",
-      // "thanks for watching", …) so a wake with no real command doesn't fire a phantom turn.
-      if (clean && !isNoiseTranscript(clean) && this.on) {
-        this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
-        await this.settle();
+      // Drop Whisper's stock silence hallucinations ("thank you", "thanks for watching", …)
+      // so a wake with no real command doesn't fire a phantom turn. "Hey Jarvis" with
+      // nothing after it was a real wake: open the mic for the command (as above).
+      if (!this.on) return;
+      if (!clean || isNoiseTranscript(clean)) {
+        this.opts.onWakeOnly?.();
+        return;
       }
+      this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
+      await this.settle();
     } finally {
       this.handling = false;
       // The engine keeps running through a command; this only revives one that died.

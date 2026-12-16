@@ -30,17 +30,7 @@ from here.
 
 ## Commands
 
-All commands run from `jarvis-studio-gui/`:
-
-```
-npm run dev              # Vite dev server (browser preview, no native plugins)
-npm run typecheck        # tsc --noEmit
-npm run lint             # eslint .
-npm run format           # prettier --write .
-npm test                 # vitest run (all *.test.ts)
-npx vitest run path/to/file.test.ts   # single test file
-npm run build            # vite build (web bundle only)
-```
+All commands run from `jarvis-studio-gui/` (npm scripts: its `package.json`).
 
 Vite and Vitest build the Rust core first (`core/build.mjs`, which adds the
 `wasm32-unknown-unknown` target on first use). Rust core checks, from `jarvis-studio-gui/core/`:

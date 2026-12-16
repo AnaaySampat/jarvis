@@ -15,8 +15,12 @@ const TITLE = {
   working: "Working on it…",
   speaking: "Speaking",
 };
-/** How long an answer stays up once JARVIS has finished saying it. */
+/** How long an answer stays up once JARVIS has finished saying it: at least this… */
 export const CLOSE_AFTER_MS = 5000;
+/** …and longer for a longer answer (about a reading pace), up to this. */
+export const CLOSE_AFTER_MAX_MS = 15000;
+const closeAfterMs = (text = "") =>
+  Math.min(CLOSE_AFTER_MAX_MS, Math.max(CLOSE_AFTER_MS, 1500 + text.length * 50));
 /** How long it waits, idle, when nothing has been asked. */
 export const IDLE_CLOSE_MS = 8000;
 
@@ -25,6 +29,8 @@ const plain = (text) =>
     .replace(/\s+/g, " ")
     .trim();
 const latest = (items, role) => [...items].reverse().find((m) => m.role === role);
+/** The newest warning that wasn't already up when the sheet opened. */
+const latestNew = (warnings, seen) => [...warnings].reverse().find((w) => !seen.has(w.id)) ?? null;
 
 // screenState() returns a new object each call: compare by value for the store.
 let lastScreen = null;
@@ -50,11 +56,12 @@ export default function AssistSheet({
 }) {
   // Only this request: until it goes out, whatever lands in the chat is older (a cold
   // start restores the conversation and may add the greeting after the sheet is up).
-  const [start, setStart] = useState({
+  // Warnings by id, not count: toasts expire and a repeat replaces its twin (useWarnings).
+  const [start, setStart] = useState(() => ({
     messages: messages.length,
-    warnings: warnings.length,
+    warnings: new Set(warnings.map((w) => w.id)),
     sent: false,
-  });
+  }));
   if (!start.sent && (status === "thinking" || status === "working")) {
     setStart({ ...start, sent: true });
   } else if (!start.sent && start.messages !== messages.length) {
@@ -67,21 +74,22 @@ export default function AssistSheet({
   const fresh = messages.slice(start.messages);
   const ask = latest(fresh, "user");
   const reply = latest(fresh, "jarvis");
-  const warning = warnings.length > start.warnings ? warnings[warnings.length - 1] : null;
+  const warning = latestNew(warnings, start.warnings);
   const answered = Boolean(reply && !reply.streaming);
   const busy = status === "thinking" || status === "working" || status === "speaking";
 
+  const replyText = reply ? plain(reply.text) || (reply.streaming ? "…" : "Done.") : "";
   useAndroidBack(true, () => onClose(false));
   useEffect(() => {
     if (touched || prompt || warning || status !== "idle") return undefined;
-    // Nothing asked (a wake that wasn't one, or silence): go too, a little later.
-    const wait = answered ? CLOSE_AFTER_MS : start.sent ? null : IDLE_CLOSE_MS;
+    // Nothing asked (a wake that wasn't one, or silence — "Didn't catch that", useVoice):
+    // go too, a little later. Only a request still waiting for its answer holds it.
+    const wait = answered ? closeAfterMs(replyText) : ask ? null : IDLE_CLOSE_MS;
     if (wait === null) return undefined;
     const timer = setTimeout(() => onClose(false), wait);
     return () => clearTimeout(timer);
-  }, [answered, touched, prompt, warning, status, start.sent, onClose]);
+  }, [answered, ask, replyText, touched, prompt, warning, status, onClose]);
 
-  const replyText = reply ? plain(reply.text) || (reply.streaming ? "…" : "Done.") : "";
   const title = TITLE[status] || (reply ? "" : "Ask me anything");
   return (
     <div className="as-root">

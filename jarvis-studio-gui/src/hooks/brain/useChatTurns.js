@@ -21,6 +21,14 @@ import {
   settleOrStop,
 } from "./shared";
 
+/** The journal run a request sent at `sentAt` opened (the first one since then). */
+export function turnRun(sentAt) {
+  return new WorkflowJournal()
+    .list()
+    .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
+    .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
+}
+
 export function useChatTurns({
   brainRef,
   busyRef,
@@ -81,7 +89,9 @@ export function useChatTurns({
    *  `routine` (the name of the saved routine this turn runs), `onReplySpoken` (called once
    *  the turn is over when its reply was read out to the end: not muted, stopped or cut
    *  short). Resolves false at once when nothing was sent (empty, or JARVIS is still
-   *  working on the last request, which a warning says), else true once the turn is over. */
+   *  working on the last request, which a warning says). Once the turn is over: true when
+   *  it was answered, "error" when it ended in an error, null when it was STOPped (the
+   *  user's call, so a routine run isn't retried: useAutoTurns). */
   const sendMessage = useCallback(
     async (text, display, photo, targetPc = false, options = {}) => {
       const { action, routine, onReplySpoken } = options;
@@ -160,6 +170,7 @@ export function useChatTurns({
         routine,
       );
       let spoken;
+      let answered = false;
       const request = { ...chat.request, signal: stop.signal, ...(routine ? { routine } : {}) };
       try {
         const work = spec
@@ -176,6 +187,7 @@ export function useChatTurns({
         const out = await settleOrStop(work, stop.signal);
         if (out.stopped) work.catch(() => {}); // still winding down; its answer is dropped
         spoken = out.stopped ? "Stopped." : out.value;
+        answered = !out.stopped;
         await chat.finish(spoken);
       } catch (err) {
         if (stop.signal.aborted) {
@@ -220,10 +232,7 @@ export function useChatTurns({
         }
         try {
           // The request's own journal run carries its model/tool/review split.
-          const run = new WorkflowJournal()
-            .list()
-            .filter((r) => (r.metrics?.started_at_ms ?? 0) >= sentAt)
-            .sort((a, b) => a.metrics.started_at_ms - b.metrics.started_at_ms)[0];
+          const run = turnRun(sentAt);
           const line = timingLine(
             { ...voice, text: t, sentAt, answeredAt, speakingAt },
             run?.metrics,
@@ -240,7 +249,7 @@ export function useChatTurns({
         setStatus("idle");
       }
       if (heardToEnd && !stop.signal.aborted) onReplySpoken?.();
-      return true;
+      return stop.signal.aborted ? null : answered ? true : "error";
     },
     [
       beginChat,
