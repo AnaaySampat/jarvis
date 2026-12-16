@@ -134,6 +134,9 @@ export interface Playbook {
   steps: string;
   /** The recorded app's name as the phone shows it ("Clock"). Display only. */
   appLabel?: string;
+  /** A demonstration's last tap on Send (or the like), left to the user every run: the
+   *  replay stops before it and never presses it. Only its label is kept, for the card. */
+  handoff?: WorkflowHandoff;
   reference?: { format: "legacy_prose"; text: string };
 }
 
@@ -148,6 +151,11 @@ export interface WorkflowCandidate {
   idempotency: WorkflowIdempotency;
   /** Display only: see `Playbook.appLabel`. */
   appLabel?: string;
+  handoff?: WorkflowHandoff;
+}
+
+export interface WorkflowHandoff {
+  label: string;
 }
 
 export interface WorkflowEnvironment {

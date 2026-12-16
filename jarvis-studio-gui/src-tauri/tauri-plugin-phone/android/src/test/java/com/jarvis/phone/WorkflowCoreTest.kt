@@ -101,6 +101,25 @@ class WorkflowCoreTest {
         assertTrue(r.getString("proofDigest").matches(Regex("^[a-f0-9]{64}$")))
     }
 
+    @Test
+    fun aTapLeftToTheUserIsNeverPressedAndTheResultSaysSo() = runBlocking {
+        val json = workflowJson().put("handoff", JSONObject().put("label", "Send"))
+        val wf = Workflow.parse(json)
+        assertEquals("Send", wf.handoffLabel)
+        val clock = FakeClock()
+        clock.screen = "jarvis"
+        var t = 0L
+        val out = WorkflowRun(
+            clock, wf, mapOf("alarm_label" to "Gym"), "run_1", 3010001L, "3.1",
+            pollMs = 1, resolveTimeoutMs = 20, postTimeoutMs = 20, now = { t++ },
+        ).run()
+        assertTrue(out.summary, out.ok)
+        // Exactly the recorded steps: nothing after the last one.
+        assertEquals(listOf("open:$pkg", "tap:0", "tap:0", "set:Gym"), clock.actions)
+        assertTrue(out.summary, out.summary.contains("“Send” is left for you to press; nothing was sent."))
+        assertEquals("", Workflow.parse(workflowJson()).handoffLabel)
+    }
+
     private fun assertNotNullReceipt(out: WfOutcome): JSONObject {
         assertNotNull(out.receipt)
         return out.receipt!!

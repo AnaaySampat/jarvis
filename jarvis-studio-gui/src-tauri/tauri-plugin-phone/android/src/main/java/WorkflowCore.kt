@@ -77,6 +77,9 @@ data class Workflow(
     val parameters: List<WfParameter>,
     val preconditions: List<WfCondition>,
     val steps: List<WfStep>,
+    /** A demonstration's last tap (Send, say) that the playbook leaves to the user: only
+     *  its label, for the result. The run stops before it; nothing here can press it. */
+    val handoffLabel: String = "",
 ) {
     val postconditionCount: Int get() = steps.sumOf { it.postconditions.size }
 
@@ -168,6 +171,7 @@ data class Workflow(
                 },
                 preconditions = conditions(json.optJSONArray("preconditions")),
                 steps = steps,
+                handoffLabel = json.optJSONObject("handoff")?.optString("label").orEmpty().trim().take(40),
             )
         }
 
@@ -256,7 +260,8 @@ class WorkflowRun(
             .put("versionName", versionName)
             .put("checkedPostconditions", checked)
             .put("verifiedAt", now())
-        return WfOutcome(true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.", receipt = receipt)
+        val left = if (workflow.handoffLabel.isEmpty()) "" else " “${workflow.handoffLabel}” is left for you to press; nothing was sent."
+        return WfOutcome(true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.$left", receipt = receipt)
     }
 
     private fun failed(step: WfStep, kind: String, why: String, drift: String = ""): WfOutcome {

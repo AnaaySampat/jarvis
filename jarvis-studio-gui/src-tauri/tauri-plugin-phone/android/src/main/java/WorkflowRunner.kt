@@ -90,8 +90,11 @@ internal object WorkflowRunner {
             withContext(Dispatchers.Main) { JarvisAccessibilityService.instance?.hideStopOverlay() }
             Log.i(TAG, "replay $runId ${outcome.kind}: ${outcome.summary}")
             run.outcome = outcome
-            // The result is shown (and recorded) by JARVIS, so bring it back unless stopped.
-            if (outcome.kind != "cancelled") NativeOperator.bringToFront(app)
+            // The result is shown (and recorded) by JARVIS, so bring it back unless stopped,
+            // or unless the playbook ends on a tap left to the user (Send): then the app
+            // stays in front with it ready to press.
+            val leftToUser = outcome.ok && workflow.handoffLabel.isNotEmpty()
+            if (outcome.kind != "cancelled" && !leftToUser) NativeOperator.bringToFront(app)
         }
         return null
     }

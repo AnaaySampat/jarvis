@@ -566,6 +566,15 @@ pub fn validate_workflow(workflow: &Value, version_pattern_ok: bool) -> Validati
         }
     }
 
+    // A demonstration's last tap on Send (or the like) is left to the user: only its
+    // label is kept, for the card, never a selector a replay could press.
+    if let Some(handoff) = get(workflow, "handoff").filter(|h| !h.is_null()) {
+        let shaped = matches!(handoff, Value::Object(fields) if fields.len() == 1);
+        if !shaped || !metadata(get(handoff, "label"), 40) {
+            errors.push("the step left to you is malformed".into());
+        }
+    }
+
     let parameters = validate_parameters(workflow, &mut errors);
     let empty = Value::String(String::new());
     let package = match get_in(app, "packageName") {

@@ -1254,7 +1254,15 @@ Check which one a feature reads.
    `memory.compile_demonstration` turns that into a candidate: typed text becomes a
    parameter, each step's postconditions are what appeared on the next screen, and a
    recording it can't make deterministic (a control without an id or description, several
-   look-alikes, another app, a consequential word) is refused with the reasons.
+   look-alikes, another app, a consequential word) is refused with the reasons, numbered
+   as the review screen lists the steps. A click arrives after it ran, so a control the tap
+   closed or swapped out (a search result opening a chat, WhatsApp's Send turning into the
+   mic) is gone by then: the recorder names it from the click's own description, or, for a
+   row, by the value an earlier step typed (`DemoMatching.kt`; the same `textRef` a trace
+   keeps, so words are compared in memory and never recorded). A demonstration whose
+   **last** tap is consequential (Send) compiles with that tap left to the user
+   (`handoff: {label}`): no selector is kept, the replay stops before it, leaves the app in
+   front, and the result says nothing was sent.
    `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model: each
    selector must match exactly one node, every postcondition is polled, and only then is a
    receipt issued, which the store re-validates in the core. Test runs from the Memory view

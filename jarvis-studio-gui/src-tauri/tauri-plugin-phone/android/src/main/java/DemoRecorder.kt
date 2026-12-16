@@ -26,10 +26,17 @@ import org.json.JSONObject
  *
  * WHAT IT KEEPS. Only stable anchors: the resource id and content description of each
  * control the user acted on, and of the controls on screen at that moment (for
- * postconditions). Never visible text, never what was typed, never coordinates, and
- * nothing at all from password fields beyond the fact that one was used (so the compile
- * step can refuse it). The recording lives in memory until JS takes it; nothing is
- * written to disk here.
+ * postconditions). A description is kept only when it reads like a control's name (short,
+ * no digits, not something the user typed), like OperatorTrace's. Never visible text,
+ * never what was typed, never coordinates, and nothing at all from password fields beyond
+ * the fact that one was used (so the compile step can refuse it). The recording lives in
+ * memory until JS takes it; nothing is written to disk here.
+ *
+ * WHAT IT HOLDS WHILE RECORDING, AND DROPS. What each field holds and the words on the
+ * screen the user last saw stay in memory only while recording, so a tapped row can be
+ * named by the value it showed ([DemoMatching.textRef]: "the row that says what step 2
+ * typed"). Only which value matched goes into the recording; finish and cancel forget the
+ * words.
  *
  * WHO CAN START IT. Only the `demonstration start` command, which the Memory view's
  * Record button calls. It is not a model tool, and no remote path (PC link, WhatsApp,
@@ -68,8 +75,24 @@ internal object DemoRecorder {
     // click has run, so Stopwatch's "Start" was once recorded as Timer's result.
     private const val SETTLE_MS = 1000L
     private var settled = JSONArray()
+    /** The same screen with its words, for [DemoMatching]. Memory only, never recorded. */
+    private var settledNodes: List<DemoNode> = emptyList()
+    /** What each typing step left in its field, by key, with its event index. Memory only. */
+    private val typed = ArrayList<Pair<String, Int>>()
     private val settle = Runnable {
-        JarvisAccessibilityService.instance?.let { if (active) settled = anchors(it) }
+        JarvisAccessibilityService.instance?.let {
+            if (active) {
+                settledNodes = screenNodes(it)
+                settled = anchors(it)
+            }
+        }
+    }
+
+    private fun typedKeys(): Set<String> = typed.map { it.first }.toSet()
+
+    private fun forgetWords() {
+        typed.clear()
+        settledNodes = emptyList()
     }
 
     /** Starts recording [packageName], opened fresh. Returns null, or why it can't start. */
@@ -100,6 +123,7 @@ internal object DemoRecorder {
         startedAt = SystemClock.elapsedRealtime()
         lastActionAt = 0L
         settled = JSONArray()
+        forgetWords()
         active = true
         main.post {
             // Fresh, like the replay will: the demonstration starts where a replay starts.
@@ -124,14 +148,22 @@ internal object DemoRecorder {
         main.removeCallbacks(settle)
         val service = JarvisAccessibilityService.instance
         val end = service?.let { anchors(it) } ?: JSONArray()
+        // A screen taken before the user typed a name may show it as a description.
+        val keys = typedKeys()
+        for (e in events) {
+            e.optJSONArray("before")?.let { e.put("before", scrub(it, keys)) }
+            val t = e.optJSONObject("target")
+            if (t != null && wordsKey(t.optString("contentDescription")) in keys) e.put("target", JSONObject.NULL)
+        }
         finished = JSONObject()
             .put("package", pkg)
             .put("appLabel", label)
             .put("versionCode", versionCode)
             .put("events", JSONArray(events))
-            .put("end", end)
+            .put("end", scrub(end, keys))
             .put("truncated", truncated)
         events.clear()
+        forgetWords()
         hidePill()
         Log.i(TAG, "recording finished: ${finished?.optJSONArray("events")?.length()} events")
         service?.let { s ->
@@ -147,6 +179,7 @@ internal object DemoRecorder {
         main.removeCallbacks(timeLimit)
         main.removeCallbacks(settle)
         events.clear()
+        forgetWords()
         finished = null
         main.post { hidePill() }
     }
@@ -190,14 +223,29 @@ internal object DemoRecorder {
                 else -> return
             }
         }
+        // First: a click arrives after it ran, and the control may be going away.
         val source = event.source
         val password = source?.isPassword == true || event.isPassword
-        val target = source?.let(::anchorOf)
+        val keys = typedKeys()
+        val tap = kind == "tap" || kind == "long_press"
+        // The control's own anchor; or, when it was gone before its click arrived (a row that
+        // opened another screen, Send swapping back to the mic), the click's description.
+        val target = source?.let { anchorOf(it, keys) }
+            ?: if (tap) {
+                DemoMatching.anchorFromEvent(event.contentDescription?.toString().orEmpty(), settledNodes, keys)
+                    ?.let { JSONObject().put("resourceId", it.first).put("contentDescription", it.second) }
+            } else null
+        val value = if (kind == "set_text" && !password) wordsKey(event.text.joinToString(" ")) else ""
         val last = events.lastOrNull()
-        // Typing sends an event per keystroke; one field is one step.
+        val lastTarget = last?.optJSONObject("target")
+        // Typing sends an event per keystroke; one field is one step. (The last target
+        // carries its count, so compare the anchor fields themselves.)
         if (last != null && last.optString("kind") == kind && (kind == "set_text" || kind == "scroll") &&
-            last.optJSONObject("target")?.toString() == target?.toString() && last.optString("direction") == direction
-        ) return
+            sameAnchor(lastTarget, target) && last.optString("direction") == direction
+        ) {
+            if (kind == "set_text") remember(events.size - 1, value)
+            return
+        }
         if (kind != "scroll") lastActionAt = now
         if (events.size >= MAX_EVENTS) {
             truncated = true
@@ -216,6 +264,15 @@ internal object DemoRecorder {
             }
             target.put("count", seen?.optInt("count") ?: countMatching(service, target))
         }
+        // A row that no anchor names alone (every row shares one id, or it was gone): the
+        // row that showed a value the user typed. Only which value is kept.
+        val textRef = if (tap && !password && (target == null || target.optInt("count") != 1)) {
+            val clicked = event.text.map { it.toString() } +
+                listOfNotNull(event.contentDescription?.toString()) +
+                (source?.let(::wordsInside) ?: emptyList())
+            DemoMatching.textRef(clicked, typed, listOf(settledNodes, screenNodes(service)), pkg)
+        } else null
+        val at = events.size
         events += JSONObject()
             .put("kind", kind)
             .put("package", eventPkg)
@@ -223,15 +280,62 @@ internal object DemoRecorder {
             .put("password", password)
             .put("direction", direction)
             .put("before", before)
+            .also { o -> textRef?.let { o.put("textRef", it) } }
+        if (kind == "set_text") remember(at, value)
         updatePill()
     }
 
+    /** What typing step [at] left in its field (the latest keystroke's), in memory only. */
+    private fun remember(at: Int, key: String) {
+        typed.removeAll { it.second == at }
+        if (key.isNotEmpty()) typed += key to at
+    }
+
+    private fun sameAnchor(a: JSONObject?, b: JSONObject?): Boolean =
+        if (a == null || b == null) a == null && b == null
+        else a.optString("resourceId") == b.optString("resourceId") &&
+            a.optString("contentDescription") == b.optString("contentDescription")
+
+    /** [anchors] without any whose description equals something the user typed. */
+    private fun scrub(list: JSONArray, keys: Set<String>): JSONArray {
+        if (keys.isEmpty()) return list
+        val out = JSONArray()
+        for (i in 0 until list.length()) {
+            val a = list.optJSONObject(i) ?: continue
+            if (wordsKey(a.optString("contentDescription")) !in keys) out.put(a)
+        }
+        return out
+    }
+
+    /** The words of [node] and its children within two levels (a row's name), for
+     *  [DemoMatching.textRef]. Compared in memory, never recorded. */
+    private fun wordsInside(node: AccessibilityNodeInfo): List<String> {
+        val out = ArrayList<String>()
+        fun add(n: AccessibilityNodeInfo) {
+            if (n.isPassword || n.isEditable) return
+            n.text?.toString()?.let(out::add)
+            n.contentDescription?.toString()?.let(out::add)
+        }
+        add(node)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            add(child)
+            for (j in 0 until child.childCount) child.getChild(j)?.let(::add)
+        }
+        return out
+    }
+
+    /** The recorded app's controls with their words, for [DemoMatching]. Memory only. */
+    private fun screenNodes(service: JarvisAccessibilityService): List<DemoNode> =
+        appNodes(service).map { DemoNode(it.id, it.description, it.text, it.editable, it.password) }
+
     /** The node's own stable anchor, or (for an icon button whose label sits on a child
      *  image) the first descendant's within two levels. Text is never an anchor. */
-    private fun anchorOf(node: AccessibilityNodeInfo): JSONObject? {
+    private fun anchorOf(node: AccessibilityNodeInfo, typedKeys: Set<String>): JSONObject? {
         fun own(n: AccessibilityNodeInfo): JSONObject? {
+            if (n.isPassword) return null
             val id = n.viewIdResourceName.orEmpty()
-            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            val desc = DemoMatching.keptDescription(n.contentDescription?.toString().orEmpty(), typedKeys)
             return if (id.isEmpty() && desc.isEmpty()) null
             else JSONObject().put("resourceId", id).put("contentDescription", desc.take(128))
         }
@@ -259,20 +363,21 @@ internal object DemoRecorder {
     private fun countMatching(service: JarvisAccessibilityService, anchor: JSONObject): Int {
         val id = anchor.optString("resourceId")
         val desc = anchor.optString("contentDescription")
-        return appNodes(service).count { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description == desc.take(128)) }
+        return appNodes(service).count { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description.trim() == desc) }
     }
 
     private fun anchors(service: JarvisAccessibilityService): JSONArray {
         val nodes = appNodes(service)
         val out = JSONArray()
         val seen = HashSet<Pair<String, String>>()
+        val keys = typedKeys()
         for (n in nodes) {
             if (out.length() >= MAX_ANCHORS) break
             if (n.password) continue
-            val key = n.id to n.description.take(128)
+            val key = n.id to DemoMatching.keptDescription(n.description, keys)
             if ((key.first.isEmpty() && key.second.isEmpty()) || !seen.add(key)) continue
             val count = nodes.count {
-                (key.first.isEmpty() || it.id == key.first) && (key.second.isEmpty() || it.description.take(128) == key.second)
+                (key.first.isEmpty() || it.id == key.first) && (key.second.isEmpty() || it.description.trim() == key.second)
             }
             out.put(JSONObject().put("resourceId", key.first).put("contentDescription", key.second).put("count", count))
         }
