@@ -53,6 +53,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(is_enabled() -> IsEnabledResponse, "isEnabled");
     mobile_command!(health_status() -> HealthStatusResponse, "healthStatus");
     mobile_command!(health_export(payload: HealthExportRequest) -> ActionResponse, "healthExport");
+    mobile_command!(self_test_nightly(payload: SelfTestNightlyRequest) -> serde_json::Value, "selfTestNightly");
     mobile_command!(artifact_action(payload: ArtifactRequest) -> ArtifactResponse, "artifactAction");
     mobile_command!(observe() -> ObserveResponse, "observe");
     mobile_command!(tap(payload: TapRequest) -> ActionResponse, "tap");

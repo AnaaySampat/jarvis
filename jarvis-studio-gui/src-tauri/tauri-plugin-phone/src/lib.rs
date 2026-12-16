@@ -45,6 +45,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::is_enabled,
             commands::health_status,
             commands::health_export,
+            commands::self_test_nightly,
             commands::artifact_action,
             commands::observe,
             commands::tap,

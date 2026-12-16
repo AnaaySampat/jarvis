@@ -168,6 +168,12 @@ internal class HealthExportArgs {
 }
 
 @InvokeArg
+internal class SelfTestNightlyArgs {
+    /** "get" reads the switch and the kept nights; "on"/"off" sets it (SelfTestNight.kt). */
+    var action: String = "get"
+}
+
+@InvokeArg
 internal class ArtifactArgs {
     var action: String = ""
     /** open: the title over the page. share, save: the file name. */
@@ -970,6 +976,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun startWakeWord(invoke: Invoke) {
+        // Wanted on, whether or not it starts: a night that finds it deaf fails the check.
+        SelfTestNight.noteWake(activity.applicationContext, true)
         if (androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 101)
             invoke.resolve(result(false, "Microphone permission required. Please grant it and try again."))
@@ -1038,6 +1046,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun stopWakeWord(invoke: Invoke) {
+        SelfTestNight.noteWake(activity.applicationContext, false)
         WakeWordService.onDetected = null
         WakeWordService.shutdown(activity.applicationContext)
         invoke.resolve(result(true, "wake word stopped"))
@@ -1674,6 +1683,20 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(true, "Choose where to save or share the diagnostics."))
         } catch (_: Exception) {
             invoke.resolve(result(false, "Diagnostics could not be exported."))
+        }
+    }
+
+    /** The overnight self-test's switch and its kept nights (SelfTestNight.kt, MASTERPLAN
+     *  idea 11). Read on demand by Settings; nothing is pushed to JS. */
+    @Command
+    fun selfTestNightly(invoke: Invoke) {
+        val a = invoke.parseArgs(SelfTestNightlyArgs::class.java)
+        launchCommand(invoke) {
+            val on = SelfTestNight.config(activity.applicationContext, a.action.trim())
+            invoke.resolve(result(true, if (on) "on" else "off").apply {
+                put("enabled", on)
+                put("nights", SelfTestNight.nights(activity.applicationContext))
+            })
         }
     }
 

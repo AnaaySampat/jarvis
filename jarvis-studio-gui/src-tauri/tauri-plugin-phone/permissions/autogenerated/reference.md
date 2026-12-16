@@ -8,6 +8,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-is-enabled`
 - `allow-health-status`
 - `allow-health-export`
+- `allow-self-test-nightly`
 - `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
@@ -1982,6 +1983,32 @@ Enables the scroll command without any pre-configured scope.
 <td>
 
 Denies the scroll command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-self-test-nightly`
+
+</td>
+<td>
+
+Enables the self_test_nightly command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-self-test-nightly`
+
+</td>
+<td>
+
+Denies the self_test_nightly command without any pre-configured scope.
 
 </td>
 </tr>

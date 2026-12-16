@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "is_enabled",
     "health_status",
     "health_export",
+    "self_test_nightly",
     "artifact_action",
     "observe",
     "tap",
