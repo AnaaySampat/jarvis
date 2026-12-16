@@ -182,10 +182,9 @@ pub fn check_plan(plan: &Value) -> Verdict {
                 if !keys_are(s, &["kind", "level", "says"]) {
                     return refuse("bad_step");
                 }
-                if !s
-                    .get("level")
+                if s.get("level")
                     .and_then(Value::as_u64)
-                    .is_some_and(|l| l <= 100)
+                    .is_none_or(|l| l > 100)
                 {
                     return refuse("bad_level");
                 }
