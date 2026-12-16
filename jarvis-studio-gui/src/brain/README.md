@@ -42,6 +42,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
 | `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
 | `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS; the overnight run's, from Kotlin over JNI) | `setup/self_test.rs` |
+| `remote/pcTools.ts` (the PC's read-only tools: the listing's checks, freshness, call arguments, the fenced result; the link, cache and timers stay TS) | `remote/pc_tools.rs` |
 | `intentLog.ts` (typed intent beside the word lists; storage stays TS) | `policy/intent.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |

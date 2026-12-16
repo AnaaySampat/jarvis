@@ -53,6 +53,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 f64,
             )| contacts::learn(choices, asked, &name, now),
         ),
+        "contact_question" => run(args, |(query, names): (String, Vec<String>)| {
+            contacts::question(&query, &names)
+        }),
         "contact_forget" => run(args, |(choices, query): (Vec<contacts::Choice>, String)| {
             contacts::forget(choices, &query)
         }),

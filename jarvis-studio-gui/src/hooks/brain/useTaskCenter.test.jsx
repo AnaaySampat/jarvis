@@ -115,3 +115,56 @@ describe("the approval prompt", () => {
     expect(center.phoneApproval).toBeNull();
   });
 });
+
+describe("the which-one prompt (“Which Priya?”)", () => {
+  const CHOICE = {
+    question: "Which Priya?",
+    options: ["Priya Shah", "Priya Mehta"],
+    detail: "Message: “hi”",
+  };
+  async function choose(request = CHOICE) {
+    const asked = {};
+    await act(async () => {
+      center.askPhoneChoice(request).then((a) => (asked.answer = a));
+    });
+    return asked;
+  }
+
+  it("takes the person picked, by position, and anything else as a cancel", async () => {
+    const picked = await choose();
+    expect(center.phoneChoice).toEqual(CHOICE);
+    await act(async () => center.resolvePhoneChoice(1));
+    expect(picked.answer).toEqual({ pick: 1 });
+    expect(center.phoneChoice).toBeNull();
+
+    const cancelled = await choose();
+    await act(async () => center.resolvePhoneChoice("cancel"));
+    expect(cancelled.answer).toBe("cancel");
+  });
+
+  it("comes back unanswered after 90 s, never a guess", async () => {
+    const asked = await choose();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(90_500);
+    });
+    expect(asked.answer).toBe("unanswered");
+    expect(center.phoneChoice).toBeNull();
+  });
+
+  it("closes once its notification is answered first", async () => {
+    decisionStatus.mockResolvedValue({ state: "open" });
+    const asked = await choose({ ...CHOICE, decisionId: "q1" });
+    decisionStatus.mockResolvedValue({ state: "answered", choice: "Priya Shah" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(decisionStatus).toHaveBeenCalledWith("q1");
+    expect(asked.answer).toBe("elsewhere");
+  });
+
+  it("isn't shown over an open approval", async () => {
+    await ask();
+    const asked = await choose();
+    expect(asked.answer).toBe("unanswered");
+  });
+});

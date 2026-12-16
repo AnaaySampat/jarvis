@@ -91,6 +91,19 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
   the same exposure as `read_notifications` (M1), now for cleared notifications too. Nothing in the log starts an
   effect.
+- The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC, the
+  Windows side isn't built) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
+  turns them on. The phone takes a tool listing only when it verifies against the host key
+  pinned at pairing, was signed within 10 minutes, answers this phone's request and holds
+  only tools marked read-only; single tools whose name or description reads like an effect,
+  or whose argument schema isn't the supported subset, are refused (`core/src/remote/pc_tools.rs`).
+  Arguments are checked before anything is sent. What comes back (mail text, other people's
+  words) is capped at 4,000 characters and fenced as untrusted data from the named connector,
+  and the PC's own descriptions stay out of the tool palette: they come back fenced from
+  `list`. This widens M1: someone else's email can now reach a full-tool turn without the user
+  pasting it, so sends and calls still need approval. The read-only promise rests on the paired
+  PC's honesty: a compromised PC that signs a lying listing could run whatever it likes behind
+  a read-only name, but it could already run PC tasks.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -104,8 +117,9 @@ marks it as data, notification text is labelled and codes redacted, sends and ca
 approval, and the operator applies R0–R3 rules (`OperatorCore.kt`). A file the user
 attaches (PDF or text) arrives in its own note labelled untrusted data, never as the request,
 and isn't kept in history (`attachments.ts`); so does what was on screen when the assistant
-sheet opened ("This", kind `screen`, on by default, a chip turns it off); the turn still has
-the full tool set. None of
+sheet opened ("This", kind `screen`, on by default, a chip turns it off); and so does what
+the paired PC's read-only tools return (`pc_tool`, fenced as data from the PC's connector,
+off by default); the turn still has the full tool set. None of
 that stops a model from being steered into a low-risk action. There is no allow-list of
 drivable apps.
 

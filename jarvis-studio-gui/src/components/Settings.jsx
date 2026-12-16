@@ -25,6 +25,7 @@ import UpdateSettings from "./UpdateSettings";
 import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 import StateMessage from "./StateMessage";
 import EventLogSettings from "./EventLogSettings";
+import PcToolsSettings from "./PcToolsSettings";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -340,6 +341,7 @@ export default function Settings({
   onOpenHandsFree,
   pcState,
   pcVersion,
+  pcTools,
   tasks,
   onPair,
 }) {
@@ -1278,6 +1280,7 @@ export default function Settings({
         onChange={setPcCommands}
         hint="“Set an alarm on my phone”, said at the PC or sent to it on WhatsApp (also from a number you allowed there): alarms, timers, reminders, the flashlight, ringer, Do Not Disturb, volume and music. Never messages or calls anyone, and never reads the phone. JARVIS needs to be open, or recently used, to answer."
       />
+      {IS_MOBILE && <PcToolsSettings pcTools={pcTools} pcState={pcState} />}
     </Group>
   );
 

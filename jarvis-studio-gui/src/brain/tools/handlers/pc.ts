@@ -35,6 +35,22 @@ export const pcTask: Handler = async (spec, deps) => {
   return res;
 };
 
+/** The PC's read-only tools (remote/pcTools.ts). The client checks, sends, waits and
+ *  fences; a failure comes back as one, never as an empty success. */
+export const pcTool: Handler = (spec, { remote }) => {
+  if (!remote) return { ok: false, summary: "No PC is paired yet." };
+  const tools = remote.tools;
+  if (!tools)
+    return {
+      ok: false,
+      error: "capability_unavailable",
+      summary: "Using your PC's read-only tools isn't available here.",
+    };
+  return spec.do === "call"
+    ? tools.call(String(spec.tool ?? ""), String(spec.arguments ?? ""))
+    : tools.list();
+};
+
 export const wakePc: Handler = (_spec, { remote }) => {
   if (!remote) return { ok: false, summary: "No PC is paired yet." };
   if (!remote.wake) return { ok: false, summary: "Waking the PC isn't available here." };

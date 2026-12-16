@@ -72,5 +72,82 @@ class DecisionCoreTest {
         assertEquals("+911234", a.number)
         assertEquals("on my way", a.text)
     }
-}
 
+    private fun ask(vararg names: String, then: JSONObject? = null) = JSONObject()
+        .put("action", "question").put("query", "Priya")
+        .put("options", org.json.JSONArray(names.toList()))
+        .apply { then?.let { put("then", it) } }
+
+    private val whatsappThen = JSONObject().put("action", "message").put("app", "whatsapp").put("text", "on my way")
+
+    @Test
+    fun aQuestionOffersTwoToFiveDifferentPeople() {
+        val q = DecisionCore.open("q1", "question", "Which Priya?", "Priya Shah or Priya Mehta", ask("Priya Shah", "Priya Mehta"), now)!!
+        assertEquals("question", q.kind)
+        assertEquals("open", q.state)
+        assertNull(DecisionCore.open("q2", "question", "Which Priya?", "", ask("Priya Shah"), now))
+        assertNull(DecisionCore.open("q3", "question", "Which Priya?", "", ask("Priya Shah", "Priya Shah"), now))
+        assertNull(DecisionCore.open("q4", "question", "Which?", "", ask("A", "B", "C", "D", "E", "F"), now))
+        // A question's payload must be a question: it can't smuggle a send in.
+        assertNull(DecisionCore.open("q5", "question", "Which?", "", payload(), now))
+    }
+
+    @Test
+    fun aPickNamesSomeoneOfferedAndTheFirstAnswerWins() {
+        val q = DecisionCore.open("q1", "question", "Which Priya?", "", ask("Priya Shah", "Priya Mehta"), now)!!
+        assertEquals("answered" to null, DecisionCore.answerState(q, "pick:1", now + 1))
+        assertEquals("Priya Mehta", DecisionCore.picked(q, "pick:1"))
+        assertEquals("declined" to null, DecisionCore.answerState(q, "cancel", now + 1))
+        assertEquals(null to "unknown answer", DecisionCore.answerState(q, "pick:2", now + 1))
+        assertEquals(null to "unknown answer", DecisionCore.answerState(q, "send", now + 1))
+        assertEquals(null to "already_answered", DecisionCore.answerState(q.copy(state = "answered"), "pick:0", now + 1))
+        assertEquals(null to "already_expired", DecisionCore.answerState(q, "pick:0", q.expiresAtMs))
+        // A send decision never takes a pick.
+        assertEquals(null to "unknown answer", DecisionCore.answerState(opened(), "pick:0", now + 1))
+        val answered = q.copy(state = "answered", resultSummary = "Priya Mehta")
+        assertEquals("Priya Mehta", DecisionCore.toJson(answered, now).getString("choice"))
+        assertEquals("", DecisionCore.toJson(q, now).getString("choice"))
+        assertEquals(true, DecisionCore.isAnswer("pick:0"))
+        assertEquals(false, DecisionCore.isAnswer("pick:x"))
+    }
+
+    @Test
+    fun theNotificationHasAButtonPerPersonOnlyWhenTheyFit() {
+        assertEquals(
+            listOf("A" to "pick:0", "B" to "pick:1", "Cancel" to "cancel"),
+            DecisionCore.questionButtons(listOf("A", "B")),
+        )
+        assertEquals(listOf("A" to "pick:0", "B" to "pick:1", "C" to "pick:2"), DecisionCore.questionButtons(listOf("A", "B", "C")))
+        assertEquals(emptyList<Pair<String, String>>(), DecisionCore.questionButtons(listOf("A", "B", "C", "D")))
+        assertEquals("JARVIS has a question for you", DecisionCore.LOCKED_QUESTION)
+    }
+
+    @Test
+    fun aLatePickCarriesOnOnlyAJobNativeCanFinishExactly() {
+        assertEquals(true, DecisionCore.chainable(whatsappThen))
+        assertEquals(true, DecisionCore.chainable(JSONObject().put("action", "call").put("app", "phone")))
+        assertEquals(false, DecisionCore.chainable(JSONObject(whatsappThen.toString()).put("app", "sms")))
+        assertEquals(false, DecisionCore.chainable(JSONObject(whatsappThen.toString()).put("file", "/x.html")))
+        assertEquals(false, DecisionCore.chainable(JSONObject(whatsappThen.toString()).put("text", " ")))
+        // A job it can't finish is dropped when the question opens: a pick then only names someone.
+        val smsJob = JSONObject(whatsappThen.toString()).put("app", "sms")
+        val q = DecisionCore.open("q1", "question", "Which Priya?", "", ask("Priya Shah", "Priya Mehta", then = smsJob), now)!!
+        assertEquals(false, JSONObject(q.payloadJson).has("then"))
+
+        val who = JSONObject().put("name", "Priya Mehta").put("number", "+91 98").put("route", "chat").put("app", "whatsapp")
+        val card = DecisionCore.chained(whatsappThen, who, "Priya")!!
+        assertEquals("message", card[0])
+        assertEquals("Send to Priya Mehta (+91 98) on WhatsApp?", card[1])
+        assertEquals("on my way", card[2])
+        val p = card[3] as JSONObject
+        assertEquals("Priya Mehta", p.getString("name"))
+        assertEquals("+91 98", p.getString("number"))
+        // The card it opens is one the router takes, so it still needs its own Send.
+        assertNotNull(DecisionCore.open("d9", card[0] as String, card[1] as String, card[2] as String, p, now))
+
+        val phone = JSONObject().put("name", "Priya Mehta").put("number", "+91 98").put("route", "call").put("app", "phone")
+        val call = DecisionCore.chained(JSONObject().put("action", "call").put("app", "phone"), phone, "Priya")!!
+        assertEquals("Call Priya Mehta (+91 98)?", call[1])
+        assertEquals("Voice call", call[2])
+    }
+}
