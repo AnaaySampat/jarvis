@@ -305,6 +305,11 @@ and clippy (host and wasm32) clean; `npm run dev` and `vite preview` booted in C
 **JS checks, run 2026-12-04:** `npm test` 1328 passed, 11 skipped (live-model tests); typecheck, lint and web build
 clean. **Rust core, run 2026-12-04:** `cargo test` 308 passed; `cargo fmt` and clippy (host and wasm32) clean. **Native checks, run 2026-11-28:** Kotlin unit tests 178 passed; Rust bridge 3 passed; 10 contract fixtures, 3 release-gate tests and 5 updater build tests passed. **Kotlin, run 2026-12-04 on a plain JVM** (no Android SDK here, so not the Gradle suite): `OperatorCoreTest` 92, `OperatorChainTest` 15 and `WakePreRollTest` 15 passed; `NativeOperator.kt` was not compiled.
 
+**Checks, run 2026-12-16** (the 12-10 review fixes ported onto 3.2.0-rc.3, `fix/review-2026-12-10-port`): `npm test`
+1580 passed, 14 skipped; typecheck, lint and web build clean; `cargo test` 416 passed, `cargo fmt` and clippy (host and
+wasm32) clean once `schedule/plan.rs`'s volume check was rewritten for Rust 1.95's `nonminimal_bool` lint (it failed on
+main too). Kotlin not compiled. The ported build hasn't run on a device or the emulator.
+
 **Emulator, 2026-12-16** (debug x86_64 APK of the uncommitted `fix/review-2026-12-10` tree, before it was ported onto
 3.2.0-rc.3; `jarvis_test` AVD, installed over the existing app): it starts to the phone home with the 3D background, the
 pinned city's weather and no core-load warning. Low battery passes: the emulator's virtual battery (`adb emu power
