@@ -3,6 +3,21 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The chief of staff's alarm rule (added 2026-12-16)
+
+Needs calendar access granted (Settings ▸ calendar sync) and notifications on.
+
+- [ ] **The offer.** Set a Clock alarm for 7:15 tomorrow and add a calendar event at 7:00 tomorrow. Reboot or wait for
+  21:00 (or change the alarm after 18:00): one notification "Earlier start tomorrow" names the event and both times and
+  offers "Add 6:15 alarm". Locked, it shows only the title.
+- [ ] **The button.** Tap "Add 6:15 alarm": Clock now has a 6:15 alarm labelled with the event; the 7:15 one is still
+  there. Note whether Clock showed any screen.
+- [ ] **Once.** Change something unrelated: no second notification for the same event and alarm. Move the alarm to 7:30:
+  a new one.
+- [ ] **Quiet cases.** An all-day event, an event after the alarm, a declined invite, or no alarm tomorrow: nothing.
+- [ ] **Not needed.** Tap it: the notification goes and nothing else happens.
+- [ ] **Core over JNI.** `adb logcat -s AlarmClash RustCore`: no "disagree" or "core call failed" lines.
+
 ## The file send, after the 3.2.0-rc.2 phone test (added 2026-12-14)
 
 On rc.2, "Make a calculator using html and send it to Papa on whatsapp" made the page, then the send failed with

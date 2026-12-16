@@ -11,6 +11,7 @@ class AutonomyBootReceiver : BroadcastReceiver() {
             RoutineAlarms.onAlarm(context) // a reboot drops alarms; re-arming after an update is harmless
             ReminderAlarms.onAlarm(context) // …later-day reminders too, posting any that came due while off
             ArrivalWatcher.rearm(context) // …and network callbacks
+            AlarmClash.arm(context) // …and the chief of staff's evening look
         }
     }
 }

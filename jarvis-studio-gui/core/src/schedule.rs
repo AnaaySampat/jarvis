@@ -1,6 +1,7 @@
 //! The `schedule` domain: saved routines (`routines.rs`) and the plans the phone runs
 //! for some of them (`plan.rs`, MASTERPLAN F2), the on-device agenda
-//! (`agenda.rs`) and standing intents (`intents.rs`, event-conditioned reminders). Ports
+//! (`agenda.rs`), standing intents (`intents.rs`, event-conditioned reminders) and the
+//! chief of staff's alarm rule (`alarm_clash.rs`, MASTERPLAN idea 8). Ports
 //! of `src/brain/schedule/routines.ts` and `store.ts`; `intents.rs` was written here.
 //!
 //! Everything here is a decision over facts passed in. Storage, timers, the native
@@ -10,6 +11,7 @@
 //! epochs, so daylight-saving behaviour is exactly what `Date` gives.
 
 mod agenda;
+pub(crate) mod alarm_clash;
 mod intents;
 pub(crate) mod plan;
 pub(crate) mod routines;
@@ -45,6 +47,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         return answer;
     }
     if let Some(answer) = plan::dispatch(name, &args) {
+        return answer;
+    }
+    if let Some(answer) = alarm_clash::dispatch(name, &args) {
         return answer;
     }
     if let Some(answer) = agenda::dispatch(name, &args) {

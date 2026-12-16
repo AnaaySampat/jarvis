@@ -20,6 +20,21 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
+tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
+7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
+WebView: `AlarmClash.kt` reads the next Clock alarm (`AlarmManager.getNextAlarmClock`, any app's) and tomorrow's
+instances on visible calendars, and the core decides (`schedule.alarm_clash`, over JNI, with `AlarmClashCore.kt`'s Kotlin
+copy when the library can't load). It looks once an evening at 21:00 and whenever the next alarm changes between 18:00
+and 04:00, and posts each event-and-alarm pair once. Guesses, not measured: 45 minutes of lead (the masterplan's
+example), events before 04:00 ignored, the 21:00 look, the 18:00 window. Open: the button **adds** an alarm through
+Clock (`ACTION_SET_ALARM`), it can't move or delete the later one (Android offers no way to edit another app's alarm),
+and the notification stays up until the earlier time passes because the tap goes to Clock; JARVIS agenda items count
+only when calendar sync is on; needs calendar access (nothing happens without it); "Not needed" is counted but nothing
+reads the count yet; an alarm tonight before midnight hides tomorrow's first alarm. Checks: Rust tests
+(`alarm_clash.rs`) and `AlarmClashCoreTest` (run on a plain JVM here; the Android half was not compiled in this
+session).
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by

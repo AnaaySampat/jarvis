@@ -144,7 +144,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Grounding (verified).** Home has three fixed starters for everyone (`hud/PhoneHome.jsx`); triggers today are time, home Wi-Fi and message senders (`StandingIntents.kt`). There is no location data at all (STATUS: device GPS never works), so "where you usually are" needs new opt-in sources first.
 **Depends on.** F3 (log), F1 (a background model call for ranking), and the package-binding fix (see Risks) before message content can drive anything.
 **Size.** L (rules first), XL with learned salience.
-**First step.** One rule with no model: "an agenda item tomorrow before your first alarm" posts a notification with a "Move alarm" action.
+**First step.** One rule with no model: "an agenda item tomorrow before your first alarm" posts a notification with a "Move alarm" action. *Built 16 Dec 2026 (`AlarmClash.kt`, core `schedule/alarm_clash.rs`): the button adds the earlier alarm in Clock, since Android can't move another app's alarm; not yet run on a phone.*
 
 ### 9. A front brain that plans: typed intent, any language
 **What it is.** One cheap first read turns every request into a typed intent: tool groups, request class, risk, entities ("Priya", "this"), language, one-off or mission, which device should do it. Then a typed plan: the chat loop declares its steps up front, uses them to pick tools and a budget, and the completion check ticks each step's "done when" against receipts. You see a three-line plan preview for long tasks and can correct it before it runs.
