@@ -199,11 +199,15 @@ export interface DirectControl {
 /** One native decision as it stands. */
 export interface DecisionView {
   id: string;
-  kind: "message" | "call";
+  /** "question": "which Priya?", answered by picking a person (nothing is sent by it). */
+  kind: "message" | "call" | "question";
   title: string;
   body: string;
-  /** open → approved → done | failed; open → declined | expired. */
-  state: "open" | "approved" | "done" | "failed" | "declined" | "expired";
+  /** open → approved → done | failed; open → declined | expired; a question: open →
+   *  answered | declined | expired. */
+  state: "open" | "approved" | "done" | "failed" | "declined" | "expired" | "answered";
+  /** A question's pick, by name, once answered ("" otherwise). */
+  choice?: string;
   /** "app" (the in-app card) or "notification" (tapped on an unlocked phone). */
   answeredBy: string;
   expiresAt: number;
@@ -213,17 +217,23 @@ export interface DecisionView {
   payload: Record<string, unknown>;
 }
 
+/** An answer to a decision: Send / Cancel for a send or call; "pick:N" (the Nth person
+ *  offered) or "cancel" for a question, or "park" when the card gave up (a pick on the
+ *  notification then carries the job on natively). */
+export type DecisionAnswer = "send" | "cancel" | "park" | `pick:${number}`;
+
 export interface DecisionRouter {
-  /** Open a decision for exactly this comm_action; its id, or null when it can't. */
+  /** Open a decision for exactly this comm_action, or a "which one?" question; its id,
+   *  or null when it can't. */
   open(
-    kind: "message" | "call",
+    kind: "message" | "call" | "question",
     title: string,
     body: string,
     payload: Record<string, unknown>,
   ): Promise<string | null>;
   /** The in-app card's answer. "send" runs the action natively and answers with its
    *  result; an answer that came second gets `error: "already_…"` and the row. */
-  answer(id: string, answer: "send" | "cancel"): Promise<ToolResult & { decision?: DecisionView }>;
+  answer(id: string, answer: DecisionAnswer): Promise<ToolResult & { decision?: DecisionView }>;
   status(id: string): Promise<DecisionView | null>;
 }
 

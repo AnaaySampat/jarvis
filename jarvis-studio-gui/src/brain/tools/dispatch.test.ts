@@ -698,6 +698,157 @@ describe("one-step messages and calls", () => {
       expect(listContactChoices()).toMatchObject([{ key: "priya", name: "Priya Shah" }]);
     });
 
+    describe("asked as a choice (“Which Priya?”, F4 question decision)", () => {
+      function chooser(
+        answer: { pick: number } | "cancel" | "unanswered" | "elsewhere",
+        decision: "allow" | "deny" = "allow",
+      ) {
+        const made = setup(decision);
+        const askPhoneChoice = vi.fn(async () => answer);
+        Object.assign(made.deps, { askPhoneChoice });
+        return { ...made, askPhoneChoice };
+      }
+      function routedChooser(
+        answer: { pick: number } | "cancel" | "unanswered" | "elsewhere",
+        reply: Record<string, unknown>,
+        status: Record<string, unknown> | null = null,
+      ) {
+        const made = chooser(answer);
+        const decisions = {
+          open: vi.fn(async (kind: string) => (kind === "question" ? "q1" : "d1")),
+          answer: vi.fn(async (id: string) =>
+            id === "q1" ? reply : { ok: true, summary: "Sent to Priya on WhatsApp." },
+          ),
+          status: vi.fn(async () => status),
+        };
+        (made.direct as Record<string, unknown>).decisions = decisions;
+        return { ...made, decisions };
+      }
+      const answered = (choice: string) => ({ state: "answered", choice });
+
+      it("asks which one with a button per person, then approves that person as usual", async () => {
+        forgetContactChoice("priya");
+        const { deps, direct, askPhoneChoice, authorizePhoneAction } = chooser({ pick: 1 });
+        const res = await dispatch({ type: "message", to: "priya", text: "on my way" }, deps);
+        expect(askPhoneChoice).toHaveBeenCalledWith({
+          question: "Which Priya?",
+          options: names,
+          detail: "Message: “on my way”",
+        });
+        expect(direct.resolveContact).toHaveBeenNthCalledWith(2, "Priya Mehta", "whatsapp");
+        // The pick sends nothing: the send still has its own yes.
+        expect(authorizePhoneAction).toHaveBeenCalledWith(
+          expect.objectContaining({ target: "Priya Mehta (+91 90000 00001) on WhatsApp" }),
+        );
+        expect(direct.message).toHaveBeenCalledWith(person("Priya Mehta"), "on my way");
+        expect(res.ok).toBe(true);
+        // …and the answer is offered first next time.
+        expect(listContactChoices()).toMatchObject([{ key: "priya", name: "Priya Mehta" }]);
+      });
+
+      it("sends nothing and asks nothing more when the choice is cancelled", async () => {
+        forgetContactChoice("priya");
+        const { deps, direct, authorizePhoneAction } = chooser("cancel");
+        const res = await dispatch({ type: "call", to: "priya", app: "whatsapp" }, deps);
+        expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+        expect(res.summary).toMatch(/won't call anyone/);
+        expect(authorizePhoneAction).not.toHaveBeenCalled();
+        expect(direct.call).not.toHaveBeenCalled();
+      });
+
+      it("hands the question back to the model when nobody answered and there's no notification", async () => {
+        forgetContactChoice("priya");
+        const { deps, direct } = chooser("unanswered");
+        const res = await dispatch({ type: "message", to: "priya", text: "hi" }, deps);
+        expect(res).toMatchObject({ ok: false, error: "ambiguous" });
+        expect(direct.message).not.toHaveBeenCalled();
+      });
+
+      it("opens the same question natively, with the job a late pick may carry on", async () => {
+        forgetContactChoice("priya");
+        const { deps, decisions, direct } = routedChooser(
+          { pick: 0 },
+          { ok: true, summary: "Priya Shah", decision: answered("Priya Shah") },
+        );
+        const res = await dispatch({ type: "message", to: "priya", text: "on my way" }, deps);
+        expect(decisions.open).toHaveBeenNthCalledWith(
+          1,
+          "question",
+          "Which Priya?",
+          "Priya Shah or Priya Mehta\nMessage: “on my way”",
+          {
+            action: "question",
+            query: "priya",
+            options: names,
+            then: { action: "message", app: "whatsapp", text: "on my way", video: false },
+          },
+        );
+        expect(decisions.answer).toHaveBeenNthCalledWith(1, "q1", "pick:0");
+        // Then the usual Send / Cancel decision for exactly that person.
+        expect(decisions.open).toHaveBeenNthCalledWith(
+          2,
+          "message",
+          "Send to Priya Shah (+91 90000 00001) on WhatsApp?",
+          "on my way",
+          expect.objectContaining({ name: "Priya Shah", text: "on my way" }),
+        );
+        expect(decisions.answer).toHaveBeenNthCalledWith(2, "d1", "send");
+        expect(direct.message).not.toHaveBeenCalled();
+        expect(res.ok).toBe(true);
+      });
+
+      it("goes with the notification's pick when it was answered first", async () => {
+        forgetContactChoice("priya");
+        const first = routedChooser(
+          { pick: 1 },
+          { ok: false, error: "already_answered", decision: answered("Priya Shah") },
+        );
+        await dispatch({ type: "message", to: "priya", text: "hi" }, first.deps);
+        expect(first.direct.resolveContact).toHaveBeenNthCalledWith(2, "Priya Shah", "whatsapp");
+
+        forgetContactChoice("priya");
+        const elsewhere = routedChooser("elsewhere", {}, answered("Priya Mehta"));
+        await dispatch({ type: "message", to: "priya", text: "hi" }, elsewhere.deps);
+        expect(elsewhere.decisions.status).toHaveBeenCalledWith("q1");
+        expect(elsewhere.direct.resolveContact).toHaveBeenNthCalledWith(
+          2,
+          "Priya Mehta",
+          "whatsapp",
+        );
+      });
+
+      it("parks an unanswered question on its notification instead of dropping the job", async () => {
+        forgetContactChoice("priya");
+        const { deps, decisions, authorizePhoneAction } = routedChooser("unanswered", {
+          ok: true,
+          summary: "Parked.",
+        });
+        const res = await dispatch({ type: "message", to: "priya", text: "hi" }, deps);
+        expect(decisions.answer).toHaveBeenCalledWith("q1", "park");
+        expect(res).toMatchObject({ ok: false, error: "question_parked" });
+        expect(res.summary).toMatch(/Which Priya, sir: Priya Shah or Priya Mehta\?/);
+        expect(res.summary).toMatch(/approve the message/);
+        expect(authorizePhoneAction).not.toHaveBeenCalled();
+      });
+
+      it("a file never rides along on a parked question", async () => {
+        forgetContactChoice("priya");
+        const now = Date.now();
+        await saveArtifact({
+          id: "jetpage2",
+          title: "Jet two",
+          kind: "page",
+          content: "<!DOCTYPE html><h1>Jet</h1>",
+          created: now,
+          updated: now,
+        });
+        const { deps, decisions } = routedChooser("unanswered", { ok: true, summary: "Parked." });
+        const res = await dispatch({ type: "message", to: "priya", file: "jetpage2" }, deps);
+        expect((decisions.open.mock.calls[0] as unknown[])[3]).not.toHaveProperty("then");
+        expect(res.summary).toMatch(/then ask me again/);
+      });
+    });
+
     it("learns nothing from a send that didn't go through", async () => {
       forgetContactChoice("priya");
       const first = setup();

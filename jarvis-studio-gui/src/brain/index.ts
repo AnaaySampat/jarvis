@@ -122,6 +122,7 @@ export interface BrainOptions {
   onFallback?: DispatchDeps["onFallback"];
   shouldStopPhoneTask?: DispatchDeps["shouldStopPhoneTask"];
   authorizePhoneAction?: DispatchDeps["authorizePhoneAction"];
+  askPhoneChoice?: DispatchDeps["askPhoneChoice"];
   /** Fires after every action the brain dispatches — the HUD uses it to log the
    *  activity and re-render anything the action changed. */
   onDispatched?: DispatchDeps["onDispatched"];

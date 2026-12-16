@@ -70,6 +70,18 @@ export function rememberedContact(query: string, names: string[]): string | null
   return coreCall<string | null>("memory.contact_remembered", load(), query, names);
 }
 
+/** "Which Priya?" for `query` among `names` (Rust `contacts::Question`). */
+export interface ContactQuestion {
+  title: string;
+  spoken: string;
+  options: string[];
+}
+
+/** The question to ask for `query` among `names`, or null when there's nothing to choose. */
+export function contactQuestion(query: string, names: string[]): ContactQuestion | null {
+  return coreCall<ContactQuestion | null>("memory.contact_question", query, names);
+}
+
 /** Native asked "which one?" for `query` among `names`: the next send may answer it. */
 export function noteContactQuestion(query: string, names: string[], now = Date.now()): void {
   asked = { query, names, at: now };
