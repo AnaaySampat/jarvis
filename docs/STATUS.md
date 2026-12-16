@@ -20,6 +20,36 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run on a device: missions, a goal JARVIS checks on once a day.** (MASTERPLAN idea 4, first
+slice: read-only.) "Every evening, read the coaching group's WhatsApp messages and tell me if the timetable changed": a
+new tool, `manage_mission` (planner group), makes a mission of it: an objective, an optional "done when", a daily time
+and days, what it may read (messages from one app, chat or person, with optional keywords, from the event log; and/or
+the calendar for today and tomorrow), a last day (30 days by default, at most 90) and one model call per check. `add`
+only previews: JARVIS says what it will read and when, and what stands in the way (the message log or notification
+access off), and saves only on a yes in a later request; a yes in the same turn saves nothing. The phone owns the
+missions and their progress logs (`Missions.kt`, app-private preferences): one exact alarm for the earliest. At the
+time a WorkManager job (online) asks the Rust core over JNI whether a check is due (once a day, on its days; skipped
+and logged when over two hours late; ended after its last day), begins one task-store task per mission per day, writes
+a "started" claim to the log, reads the sources, makes one `ModelPlan.complete` call with the messages fenced and
+labelled as other people's words, reads the answer as on track, needs you or looks done plus a note, and posts it
+hidden on the lock screen (silent unless it needs you or looks done). It only reads; an answer that says JARVIS sent,
+replied, booked or changed anything is thrown away as a failed check. No model, an unreadable answer or nothing
+readable is logged as a failed check, never as progress; nothing new to read is logged without spending a call. An
+interrupted check leaves its claim, which reads "Interrupted" and is never run again. "Looks done" only nudges: only the
+user stops a mission. The Ideas sheet has a Missions card under Standing reminders: each mission's schedule, what it
+reads, its last check and log, Check now (counts as that day's check), Stop and Delete (both tap twice). Every decision
+(the request, the preview's words, due/late/ended, the prompt, the answer, the log, the notification's words, which
+mission "stop the timetable one" means) is the core's (`schedule::mission`); Kotlin keeps no copy, so without the core
+library a mission is neither saved nor checked. Open: web search (the masterplan's first source) is cut, since the
+phone has no grounded search of its own; one message filter per mission; no mail, PC or "this" sources; no editing
+(stop it and add a new one); the event log and notification access are checked when it's previewed, and a check that
+finds them off says so in its log. Checks: core `cargo test` 441 passed (19 for missions), both clippy targets clean;
+`npm test` 1605 passed, 14 skipped; lint 0 problems; typecheck. `MissionCoreTest` (with a round trip through a host
+build of the JNI library), `RustCoreTest` and `PlanCoreTest` passed in a standalone JVM harness, not in Gradle;
+`Missions.kt` type-checked there against stubs shaped like the Android APIs. The Kotlin has not been compiled by
+Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlugin.kt`, the manifest receiver and
+`Missions.kt` against the real Android libraries wait for the Build APK workflow.
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by

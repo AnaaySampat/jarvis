@@ -88,6 +88,14 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
   the same exposure as `read_notifications` (M1), now for cleared notifications too. Nothing in the log starts an
   effect.
+- Missions (idea 4, 2026-12-16, not yet run on a phone) read with JARVIS closed: once a day, a mission's own message
+  filter over the event log (above) and/or the calendar go to the chat model, fenced and labelled as other people's
+  words, for one call. Read-only by construction: the check runs no tool, its answer is only shown, an answer that says
+  JARVIS sent, replied, booked or changed anything is discarded, and "looks done" never stops a mission by itself, so
+  injected text can at most mislead a report (M1), never act. A mission is saved only after a preview the user saw in an
+  earlier request; missions and their logs (reports written from those messages) sit in app-private preferences, and
+  the notification is hidden on the lock screen. Every mission decision is the Rust core's over JNI; without the core
+  nothing is saved or checked.
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 

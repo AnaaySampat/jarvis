@@ -38,7 +38,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `modelPolicy.ts` | `policy.rs` |
 | `tools/validation.ts`, `tools/operations.ts` (side-effect rules), `results.ts`, `toolActivity.ts`, `toolMetrics.ts`, `turnTiming.ts`, `orchestration.ts` | `tools/` |
 | `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts` (and the overnight night: `memory/overnight.ts`), `memory/profile.ts` (About you, personality), `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
-| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders) | `schedule/` |
+| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders), `schedule/missions.ts` (missions; `Missions.kt` asks the same module over JNI) | `schedule/` |
 | `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
 | `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
 | `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS) | `setup/self_test.rs` |
@@ -147,7 +147,7 @@ ARCHITECTURE §10 has the rules. On top of them:
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
 | `operator/controller.ts`, `operator/nativeRoutes.ts` | Starts and polls the native operator; the model routes native code may call (the operator, the overnight digest) |
 | `platform/` | JS side of the Kotlin plugin, speech, wake word, updates |
-| `schedule/routines.ts`, `schedule/intents.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
+| `schedule/routines.ts`, `schedule/intents.ts`, `schedule/missions.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, missions (read-only goals checked daily on the phone), WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
 | `memory/overnight.ts`, `memory/profile.ts` | The digest while charging overnight; About you and the personality |
 | `replay/` | Recorded model replies played through the real turn loop |
 
