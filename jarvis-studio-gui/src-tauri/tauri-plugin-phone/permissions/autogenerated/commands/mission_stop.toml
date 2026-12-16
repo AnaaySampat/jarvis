@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mission-stop"
+description = "Enables the mission_stop command without any pre-configured scope."
+commands.allow = ["mission_stop"]
+
+[[permission]]
+identifier = "deny-mission-stop"
+description = "Denies the mission_stop command without any pre-configured scope."
+commands.deny = ["mission_stop"]

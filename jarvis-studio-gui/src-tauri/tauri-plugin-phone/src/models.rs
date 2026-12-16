@@ -545,6 +545,21 @@ pub struct EventLogQueryRequest {
     pub limit: i32,
 }
 
+/// A new mission for Missions.kt: its JSON, built and checked by the core
+/// (`schedule.mission_check`); native checks it again (`schedule.mission_valid`) over JNI.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionSaveRequest {
+    pub mission_json: String,
+}
+
+/// One mission, by its `ms-…` id (stop, delete, check now).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionIdRequest {
+    pub id: String,
+}
+
 /// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`
 /// (epoch ms) while charging and online. An empty `user` cancels. No routes: the job
 /// uses the synced model plan (`model_plan_sync`), so no key travels with it.
