@@ -332,7 +332,7 @@ internal class IntentFiresArgs {
 
 @InvokeArg
 internal class DecisionOpenArgs {
-    /** "message" or "call". */
+    /** "message", "call" or "question" (which contact: "Which Priya?"). */
     var kind: String = ""
     var title: String = ""
     var body: String = ""
@@ -343,7 +343,7 @@ internal class DecisionOpenArgs {
 @InvokeArg
 internal class DecisionIdArgs {
     var id: String = ""
-    /** decision_answer: "send" or "cancel". */
+    /** decision_answer: "send" or "cancel"; a question's "pick:N", "cancel" or "park". */
     var answer: String = ""
 }
 

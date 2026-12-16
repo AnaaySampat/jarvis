@@ -90,8 +90,22 @@ unlocks first (plus `setAuthenticationRequired` on Android 12+, and a keyguard c
 only "JARVIS needs your OK to send a message". An unanswered card no longer ends the request: after 90 s the reply says
 it's waiting on the notification, which stays answerable for 2 hours (a default not yet confirmed by the developer, as is hiding the person and words on the lock screen), runs the send with the
 WebView asleep, posts "JARVIS sent it" or why not, and is logged in the event log. Phone-task (operator) consent still
-uses the in-app card only. Open: no Edit button, no spoken or PC surface, no question decisions ("which Priya?") yet.
+uses the in-app card only. Open: no Edit button, no spoken or PC surface.
 Checks: JS tests; the Kotlin compiled in the Build APK workflow; `DecisionCoreTest` not run here.
+
+**Built 2026-12-16, never run on a device: "Which Priya?" as a question decision.** (MASTERPLAN F4 / idea 6.) "Message
+Priya" with two Priyas saved used to come back to the model as an `ambiguous` error for it to word as a question. Now it
+is a choice: a "Which Priya?" card with a button per person (up to 5) and the same question on a notification (a button
+per person when three or fewer fit, else "Open JARVIS to choose"; the lock screen shows only "JARVIS has a question for
+you"). First answer wins. Picking sends nothing: the usual Send / Cancel for that person follows, and the answer is
+remembered as before. Unanswered after 90 s, the question is parked for 2 hours: a pick on the notification then opens the
+Send / Cancel notification for that person natively, with the app closed (WhatsApp messages with words and calls only;
+otherwise it says to ask again). Guesses not yet confirmed by the developer: up to 5 people offered; the 2-hour park
+reused from sends; a late pick isn't remembered as the usual choice (the 10-minute answer window still applies).
+Open: operator questions mid-task (`OperatorCore.kt`) and routines (`PlanRunner` still fails on two matches); a spoken
+answer ("the second one") isn't taken, the chat still is. Checks: JS 1592 and Rust tests pass; the pure `DecisionCore`
+rules (`DecisionCoreTest`, 10 tests) compiled and passed outside Gradle against org.json; the Android-bound Kotlin
+(notifications, the carry-on) not compiled here.
 
 **Built 2026-12-13, never run on a device: "This", JARVIS reads the app it opens over.** (MASTERPLAN idea 3, first
 step.) The assistant gesture, the Talk tile or "Hey Jarvis" over another app now reads that app's words through the

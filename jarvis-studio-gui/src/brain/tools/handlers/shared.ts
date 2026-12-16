@@ -12,7 +12,12 @@ import type { BrainConfig } from "../../config";
 import type { Platform } from "../../platform";
 import type { MemoryStore } from "../../memory/store";
 import type { LocationService } from "../location";
-import type { PhoneApprovalDecision, PhonePolicyRequest } from "../../operator/controller";
+import type {
+  PhoneApprovalDecision,
+  PhoneChoiceAnswer,
+  PhoneChoiceRequest,
+  PhonePolicyRequest,
+} from "../../operator/controller";
 import type { HttpToolCtx } from "../http";
 import type { TvShell } from "../../remote/tv";
 import type { AgentResult } from "../../results";
@@ -95,6 +100,10 @@ export interface DispatchDeps {
    *  hook such tasks are refused. R3 (payments, credentials, deletion, security)
    *  is never pre-approved — the native operator suspends at that step instead. */
   authorizePhoneAction?: (request: PhonePolicyRequest) => Promise<PhoneApprovalDecision>;
+  /** Asks "which Priya?" when a name matches several people (comms.ts): a card with one
+   *  button per person. Without it the lookup's "ambiguous" goes back to the model, which
+   *  asks in chat. */
+  askPhoneChoice?: (request: PhoneChoiceRequest) => Promise<PhoneChoiceAnswer>;
   /** Fires after EVERY dispatched action, whoever called it.
    *
    *  dispatch() has two callers — the HUD's own action buttons and the brain's tool

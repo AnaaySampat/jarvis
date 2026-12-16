@@ -285,7 +285,7 @@ WhatsApp is the default for messages; say "text" or "SMS" for a text message.
 
 ## It always checks with you
 
-Before anything is sent or dialled, JARVIS shows **who, which number and the exact text**, and waits for you. If two people match equally well ("Rahul Mehta" and "Rahul Shah"), it asks which one; it never guesses. If nobody matches, it suggests the closest names.
+Before anything is sent or dialled, JARVIS shows **who, which number and the exact text**, and waits for you. If two people match equally well ("Rahul Mehta" and "Rahul Shah"), it asks "Which Rahul?" with a button for each, on screen and on a notification; it never guesses, and picking one still shows the send for your OK. If nobody matches, it suggests the closest names.
 
 ## Good to know
 
@@ -678,7 +678,7 @@ The home screen's "Needs you" card offers the same check.`,
 1. **Is Contacts allowed?** JARVIS asks the first time. If you said no, allow it in App info ▸ Permissions.
 2. **Does the contact have a phone number?** Entries with only an email can't be messaged.
 3. **Try the name as saved**, or part of it: a first name or surname works. JARVIS suggests the closest names when nothing matches.
-4. **Two matches?** JARVIS asks which one. Answer with the full name.
+4. **Two matches?** JARVIS asks which one: tap the right person, on screen or on the notification.
 5. **WhatsApp didn't send?** JARVIS needs Accessibility on to press Send, and the phone unlocked. If it couldn't confirm the message left, it tells you to check the chat.`,
         related: ["messages"],
       },
