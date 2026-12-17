@@ -31,6 +31,7 @@
 pub mod bridge;
 pub mod js;
 
+pub mod background;
 pub mod content;
 pub mod hud;
 pub mod info;

@@ -639,6 +639,19 @@ pub struct CompanionConfigRequest {
     pub eye: String,
 }
 
+/// Settings ▸ "Answer with JARVIS closed" (off by default), the WhatsApp mode ("off",
+/// "pc_off", "always") and whether the PC is online, for the background turn
+/// (BackgroundTurn.kt) to decide with while the WebView is paused.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackgroundConfigRequest {
+    #[serde(rename = "answerClosed")]
+    pub answer_closed: bool,
+    #[serde(rename = "whatsappMode")]
+    pub whatsapp_mode: String,
+    #[serde(rename = "pcOnline")]
+    pub pc_online: bool,
+}
+
 /// WhatsApp on the phone (WhatsAppInbox.kt): on/off and the contacts that may command
 /// JARVIS (names or numbers, comma- or line-separated).
 #[derive(Debug, Clone, Serialize, Deserialize)]

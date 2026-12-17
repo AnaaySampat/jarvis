@@ -77,6 +77,15 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- A routine's phone task "Do it" (BackgroundTurn.kt): an activity so Android
+             unlocks the phone first; no UI, it finishes once the task has started. -->
+        <activity
+            android:name="com.jarvis.phone.BackgroundTaskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name="com.jarvis.phone.AppUpdateEntryActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name="com.jarvis.phone.AppUpdateInstallReceiver" android:exported="false" />
         <receiver android:name="com.jarvis.phone.AppUpdateDownloadReceiver" android:exported="true">

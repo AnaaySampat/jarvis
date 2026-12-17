@@ -104,6 +104,12 @@ internal class CompanionConfigArgs {
 }
 
 @InvokeArg
+internal class BackgroundConfigArgs {
+    var answerClosed: Boolean = false
+    var whatsappMode: String = "always"
+    var pcOnline: Boolean = false
+}
+
 internal class WhatsAppConfigArgs {
     var enabled: Boolean = false
     var allowed: String = ""
@@ -2915,6 +2921,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun planTake(invoke: Invoke) {
         launchCommand(invoke) {
             invoke.resolve(result(true, "taken").apply { put("runs", PlanRunner.take(activity)) })
+        }
+    }
+
+    /** Settings for the background turn (BackgroundTurn.kt, MASTERPLAN idea 1): "Answer
+     *  with JARVIS closed" (off by default), the WhatsApp mode and whether the PC is
+     *  online, kept in step by JS so the phone can decide while the WebView is paused. */
+    @Command
+    fun backgroundConfig(invoke: Invoke) {
+        val args = invoke.parseArgs(BackgroundConfigArgs::class.java)
+        BackgroundTurn.configure(activity, args.answerClosed, args.whatsappMode, args.pcOnline)
+        invoke.resolve(result(true, if (args.answerClosed) "Answering with JARVIS closed." else "Not answering with JARVIS closed.").apply {
+            put("core", RustCore.available())
+        })
+    }
+
+    /** Messages and routines the phone answered by itself, handed over once (polled,
+     *  ARCHITECTURE §5), for the chat and the agenda. */
+    @Command
+    fun backgroundTake(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "taken").apply { put("turns", BackgroundTurn.take(activity)) })
         }
     }
 

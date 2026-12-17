@@ -1056,6 +1056,41 @@ export async function takePlanRuns(): Promise<PlanRun[]> {
   return res?.runs ?? [];
 }
 
+/** One request the phone answered by itself with JARVIS closed (BackgroundTurn.kt). */
+export interface BackgroundTurnRecord {
+  /** "whatsapp", "telegram" or "routine". */
+  source: string;
+  /** Who sent it, or the routine's name. */
+  sender: string;
+  request: string;
+  /** What was sent back (or shown in the notification), in the core's words. */
+  reply: string;
+  /** "done", "partial", "failed" or "waiting". */
+  code: string;
+  at: number;
+  /** For a routine: the local date it ran for. */
+  date?: string;
+  /** Reminders it set, for the agenda: local date, "HH:MM" and the text. */
+  reminders: { date: string; time: string; text: string }[];
+}
+
+/** Settings for answering with JARVIS closed (BackgroundTurn.kt): the switch (off by
+ *  default), the WhatsApp mode and whether the PC is online. Null off-device. */
+export function backgroundConfig(
+  answerClosed: boolean,
+  whatsappMode: string,
+  pcOnline: boolean,
+): Promise<{ ok?: boolean; core?: boolean } | null> {
+  return phoneJson("background_config", { answerClosed, whatsappMode, pcOnline });
+}
+
+/** What the phone answered by itself since the last look, handed over once (polled, §5).
+ *  Empty off-device. */
+export async function takeBackgroundTurns(): Promise<BackgroundTurnRecord[]> {
+  const res = await phoneJson<{ turns?: BackgroundTurnRecord[] }>("background_take", {});
+  return Array.isArray(res?.turns) ? res.turns : [];
+}
+
 /** Decisions answered away from the app (a late Send on the notification) or expired,
  *  handed over once (polled, §5). Empty off-device. */
 export async function decisionTake(): Promise<DecisionView[]> {

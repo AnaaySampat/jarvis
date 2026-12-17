@@ -138,6 +138,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::decision_status,
             commands::decision_take,
             commands::plan_take,
+            commands::background_config,
+            commands::background_take,
             commands::mission_save,
             commands::mission_list,
             commands::mission_stop,

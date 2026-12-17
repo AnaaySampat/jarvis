@@ -442,6 +442,7 @@ export default function Settings({
   const [waAllowed, setWaAllowed] = useState(sysInfo.wa_allowed || "");
   const [telegramOn, setTelegramOn] = useState(sysInfo.telegram_on === true);
   const [telegramAllowed, setTelegramAllowed] = useState(sysInfo.telegram_allowed || "");
+  const [bgAnswer, setBgAnswer] = useState(sysInfo.bg_answer === true);
   const [telegramToken, setTelegramToken] = useState("");
   const [autopilotModel, setAutopilotModel] = useState(sysInfo.autopilot_model ?? "");
   const [autopilotThinking, setAutopilotThinking] = useState(
@@ -535,6 +536,7 @@ export default function Settings({
       cfg.wa_allowed = waAllowed;
       cfg.telegram_on = telegramOn;
       cfg.telegram_allowed = telegramAllowed;
+      cfg.bg_answer = bgAnswer;
       if (telegramToken.trim()) cfg.telegram_bot_token = telegramToken.trim();
     }
     // Offline-only fields — sent just for the offline edition so switching modes
@@ -1340,7 +1342,8 @@ export default function Settings({
               with it here, give JARVIS its own number — WhatsApp Business with a second number on
               this phone works — and list your main number above. JARVIS answers only while Android
               lets it run: when it has been in the background a while, a “tap to run” notification
-              appears instead, and opening JARVIS answers it. It can set alarms, timers and
+              appears instead, and opening JARVIS answers it (or, with “Answer with JARVIS closed”
+              on, the phone answers simple requests itself). It can set alarms, timers and
               reminders, flip the phone&apos;s switches, play music and look things up — it never
               messages anyone else or reads your phone.
             </More>
@@ -1440,6 +1443,19 @@ export default function Settings({
           </div>
         </>
       )}
+    </Group>
+  );
+
+  // Answering with JARVIS closed (BackgroundTurn.kt, MASTERPLAN idea 1): the phone plans
+  // simple requests itself, through the Rust core's strict planner. Off by default.
+  const closedGroup = IS_MOBILE && (waMode !== "off" || telegramOn) && (
+    <Group title="When JARVIS is closed">
+      <Toggle
+        label="Answer with JARVIS closed"
+        checked={bgAnswer}
+        onChange={setBgAnswer}
+        hint="When Android has paused JARVIS, the phone answers WhatsApp and Telegram requests itself instead of waiting for you to open JARVIS. It can only flip the phone's switches, set the volume, a timer, an alarm or a reminder, and tell the time, the date or the weather; anything else still waits for you. It uses your model keys, the same as a chat."
+      />
     </Group>
   );
 
@@ -1912,6 +1928,7 @@ export default function Settings({
             {linkedPage}
             {whatsappGroup}
             {telegramGroup}
+            {closedGroup}
             <EventLogSettings />
           </>
         ),

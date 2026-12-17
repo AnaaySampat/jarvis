@@ -26,8 +26,11 @@ import org.json.JSONArray
  * Nothing is decided here. A command is queued with a `seq`; JS polls it (`poll_whatsapp`,
  * never the event bridge, ARCHITECTURE §5), runs it as an ordinary brain turn and sends
  * the answer back with `whatsapp_reply`. A hidden WebView is paused about a minute after
- * JARVIS leaves the screen, so when JS hasn't polled for a while a command also posts a
- * "tap to run" notification: opening JARVIS runs it. Nothing is answered for JS.
+ * JARVIS leaves the screen, so when JS hasn't polled for a while the phone answers it
+ * itself (BackgroundTurn, with Settings ▸ "Answer with JARVIS closed" on; the Rust core
+ * decides whether and what), or, when it can't, posts a "tap to run" notification:
+ * opening JARVIS runs it. A command the phone is answering is hidden from JS's poll, so
+ * it is never answered twice.
  */
 object WhatsAppInbox {
     private const val TAG = "WhatsAppInbox"
@@ -88,6 +91,8 @@ object WhatsAppInbox {
     /** When this process started: `seq` restarts with it (like ShareInbox). */
     val boot: Long = System.currentTimeMillis()
     private val queue = ArrayDeque<Command>()
+    /** Commands the phone is answering natively (BackgroundTurn): not for JS's poll. */
+    private val claimed = HashSet<Int>()
     /** Per notification: the newest message time already looked at. */
     private val seenUpTo = HashMap<String, Long>()
     @Volatile private var lastPoll = 0L
@@ -106,13 +111,16 @@ object WhatsAppInbox {
         prefs(context).edit().putBoolean("enabled", on).putString("allowed", allowedRaw).apply()
         allowed = parseAllowed(allowedRaw)
         enabled = on
-        if (!on) synchronized(this) { queue.clear() }
+        if (!on) synchronized(this) {
+            queue.clear()
+            claimed.clear()
+        }
     }
 
     /** Commands after [since] (`poll_whatsapp`). Polling is also how JS says it's awake. */
     fun poll(since: Int): List<Command> {
         lastPoll = SystemClock.elapsedRealtime()
-        return synchronized(this) { queue.filter { it.seq > since } }
+        return synchronized(this) { queue.filter { it.seq > since && it.seq !in claimed } }
     }
 
     // ── From the notification listener ──
@@ -148,12 +156,47 @@ object WhatsAppInbox {
                 Command(seq, sbn.key, sbn.packageName, title, cmd.take(1_000), m.timestamp)
             }.onEach { c ->
                 queue.addLast(c)
-                while (queue.size > KEPT) queue.removeFirst()
+                while (queue.size > KEPT) claimed.remove(queue.removeFirst().seq)
             }
         }
         if (fresh.isEmpty()) return
         Log.i(TAG, "${fresh.size} command(s) from $title")
-        if (SystemClock.elapsedRealtime() - lastPoll > JS_ASLEEP_MS) notice(context, fresh.last())
+        if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return
+        var noticed: Command? = null
+        for (c in fresh) {
+            val action = BackgroundTurn.claim(
+                context, "whatsapp", SystemClock.elapsedRealtime() - lastPoll, System.currentTimeMillis() - c.at,
+            )
+            if (action == "answer" && claim(c.seq)) {
+                val app = context.applicationContext
+                BackgroundTurn.answer(
+                    app, "whatsapp", "${c.key}:${c.at}:${c.seq}:$boot", c.sender, c.text,
+                    send = { text -> reply(c.seq, text) },
+                    fallback = { unclaim(c.seq)?.let { notice(app, it) } },
+                )
+            } else if (action != "stale") {
+                noticed = c
+            }
+        }
+        noticed?.let { notice(context, it) }
+    }
+
+    /** Take [cmdSeq] for a native answer, only while JS is still asleep (checked under the
+     *  same lock as its poll's view of the queue), so JS and the phone never both answer. */
+    private fun claim(cmdSeq: Int): Boolean = synchronized(this) {
+        if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return false
+        if (queue.none { it.seq == cmdSeq }) return false
+        claimed.add(cmdSeq)
+    }
+
+    /** The phone couldn't answer it: back to JS, queued again under a new `seq` (JS may
+     *  have moved its cursor past the old one meanwhile). Null when it's gone. */
+    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) {
+        claimed.remove(cmdSeq)
+        val c = queue.firstOrNull { it.seq == cmdSeq } ?: return null
+        queue.removeAll { it.seq == cmdSeq }
+        seq += 1
+        c.copy(seq = seq).also { queue.addLast(it) }
     }
 
     /** JARVIS isn't running its brain right now: say a command is waiting. */
@@ -191,7 +234,10 @@ object WhatsAppInbox {
         val c = synchronized(this) { queue.firstOrNull { it.seq == cmdSeq } }
             ?: return false to "That WhatsApp message isn't waiting any more."
         if (text.isBlank()) {
-            synchronized(this) { queue.removeAll { it.seq == cmdSeq } }
+            synchronized(this) {
+                queue.removeAll { it.seq == cmdSeq }
+                claimed.remove(cmdSeq)
+            }
             return true to "Left for the PC."
         }
         val listener = JarvisNotificationListener.instance
@@ -200,7 +246,10 @@ object WhatsAppInbox {
             ?: listener.findReplyable(setOf(c.pkg), "", c.sender)
             ?: return false to "${c.sender}'s WhatsApp notification is gone (it was opened), so I couldn't answer there."
         val sent = listener.reply(sbn, "🤖 ${text.trim()}".take(4_000))
-        synchronized(this) { queue.removeAll { it.seq == cmdSeq } }
+        synchronized(this) {
+            queue.removeAll { it.seq == cmdSeq }
+            claimed.remove(cmdSeq)
+        }
         return if (sent) true to "Answered ${c.sender} on WhatsApp."
         else false to "WhatsApp didn't take the answer to ${c.sender}."
     }

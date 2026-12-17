@@ -49,6 +49,7 @@ import { useChatTurns } from "./brain/useChatTurns";
 import { useWhatsApp } from "./brain/useWhatsApp";
 import { useTelegram } from "./brain/useTelegram";
 import { useAutoTurns } from "./brain/useAutoTurns";
+import { useBackgroundTurns } from "./brain/useBackgroundTurns";
 import { useConversations } from "./brain/useConversations";
 import { useMemorySync } from "./brain/useMemorySync";
 import { useSpeech, useVoice } from "./brain/useVoice";
@@ -246,6 +247,7 @@ export function useBrain() {
     beginChat,
     pushWarning,
   });
+  useBackgroundTurns({ stored, pcState: pc.pcState, busyRef, beginChat });
   useAutoTurns({
     secretsReady,
     busyRef,
@@ -369,6 +371,7 @@ export function useBrain() {
       wa_allowed: typeof stored.waAllowed === "string" ? stored.waAllowed : "",
       wa_access: waAccess,
       telegram_on: stored.telegramOn === true,
+      bg_answer: stored.bgAnswer === true,
       telegram_allowed: typeof stored.telegramAllowed === "string" ? stored.telegramAllowed : "",
       has_telegram_token: Boolean(stored.telegramToken),
       telegram_state: telegram.state,

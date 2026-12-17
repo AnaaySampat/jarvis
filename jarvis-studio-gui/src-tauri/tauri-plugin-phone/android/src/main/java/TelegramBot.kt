@@ -42,7 +42,9 @@ import java.util.concurrent.TimeUnit
  * Nothing is decided here. A command is queued with a `seq`; JS polls it (`poll_telegram`,
  * never the event bridge, ARCHITECTURE §5), runs it as an ordinary brain turn limited to
  * FROM_TELEGRAM_TOOLS and sends the answer back with `telegram_reply`. When JS hasn't
- * polled for a while, a command also posts a "tap to run" notification, as WhatsApp's do.
+ * polled for a while, the phone answers it itself (BackgroundTurn, with Settings ▸
+ * "Answer with JARVIS closed" on), or else posts a "tap to run" notification, as
+ * WhatsApp's do. A command the phone is answering is hidden from JS's poll.
  *
  * Android stops and freezes a backgrounded app; this listens while the process runs
  * (the wake-word service keeps it running), and a periodic worker restarts it and gives
@@ -171,6 +173,8 @@ object TelegramBot {
     /** When this process started: `seq` restarts with it (like WhatsAppInbox). */
     val boot: Long = System.currentTimeMillis()
     private val queue = ArrayDeque<Command>()
+    /** Commands the phone is answering natively (BackgroundTurn): not for JS's poll. */
+    private val claimed = HashSet<Int>()
     private val strangers = ArrayDeque<Stranger>()
     /** Strangers already told, this process: one answer each. */
     private val told = HashSet<Long>()
@@ -303,7 +307,7 @@ object TelegramBot {
                     seq += 1
                     val c = Command(seq, u.chatId, u.userId, u.name, clip(u.text), u.at)
                     queue.addLast(c)
-                    while (queue.size > KEPT) queue.removeFirst()
+                    while (queue.size > KEPT) claimed.remove(queue.removeFirst().seq)
                     fresh += c
                 }
                 Kind.START -> send(tok, u.chatId, START_REPLY)
@@ -322,16 +326,48 @@ object TelegramBot {
         prefs(ctx).edit().putLong("offset", updates.maxOf { it.updateId } + 1).apply()
         if (fresh.isEmpty()) return
         Log.i(TAG, "${fresh.size} command(s)")
-        val last = fresh.last()
-        val awake = SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS
-        if (!awake && System.currentTimeMillis() - last.at <= STALE_MS) notice(ctx, last)
+        if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return
+        var noticed: Command? = null
+        for (c in fresh) {
+            val age = System.currentTimeMillis() - c.at
+            val action = BackgroundTurn.claim(ctx, "telegram", SystemClock.elapsedRealtime() - lastPoll, age)
+            if (action == "answer" && claim(c.seq)) {
+                val app = ctx.applicationContext
+                BackgroundTurn.answer(
+                    app, "telegram", "${c.chatId}:${c.at}:${c.seq}:$boot", c.sender, c.text,
+                    send = { text -> reply(c.seq, text) },
+                    fallback = { unclaim(c.seq)?.takeIf { System.currentTimeMillis() - it.at <= STALE_MS }?.let { notice(app, it) } },
+                )
+            } else if (action != "stale" && age <= STALE_MS) {
+                noticed = c
+            }
+        }
+        noticed?.let { notice(ctx, it) }
+    }
+
+    /** Take [cmdSeq] for a native answer, only while JS is still asleep (under the same
+     *  lock as its poll's view of the queue), so JS and the phone never both answer. */
+    private fun claim(cmdSeq: Int): Boolean = synchronized(this) {
+        if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return false
+        if (queue.none { it.seq == cmdSeq }) return false
+        claimed.add(cmdSeq)
+    }
+
+    /** The phone couldn't answer it: back to JS, queued again under a new `seq` (JS may
+     *  have moved its cursor past the old one meanwhile). Null when it's gone. */
+    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) {
+        claimed.remove(cmdSeq)
+        val c = queue.firstOrNull { it.seq == cmdSeq } ?: return null
+        queue.removeAll { it.seq == cmdSeq }
+        seq += 1
+        c.copy(seq = seq).also { queue.addLast(it) }
     }
 
     /** Commands after [since], and who asked to be let in (`poll_telegram`). Polling is
      *  also how JS says it's awake. */
     fun poll(since: Int): Pair<List<Command>, List<Stranger>> {
         lastPoll = SystemClock.elapsedRealtime()
-        return synchronized(this) { queue.filter { it.seq > since } to strangers.toList() }
+        return synchronized(this) { queue.filter { it.seq > since && it.seq !in claimed } to strangers.toList() }
     }
 
     /** JARVIS isn't running its brain right now: say a command is waiting. */
@@ -365,6 +401,7 @@ object TelegramBot {
      *  main thread. A blank [text] drops the command unanswered. */
     fun reply(cmdSeq: Int, text: String): Pair<Boolean, String> {
         val c = synchronized(this) {
+            claimed.remove(cmdSeq)
             queue.firstOrNull { it.seq == cmdSeq }?.also { found -> queue.removeAll { it.seq == found.seq } }
         } ?: return false to "That Telegram message isn't waiting any more."
         if (text.isBlank()) return true to "Left unanswered."

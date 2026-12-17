@@ -149,6 +149,7 @@ export function useStoredConfig(pushWarning) {
         if (WA_MODES.has(cfg.wa_mode)) next.waMode = cfg.wa_mode;
         if (typeof cfg.wa_allowed === "string") next.waAllowed = cfg.wa_allowed.slice(0, 1_000);
         if (typeof cfg.telegram_on === "boolean") next.telegramOn = cfg.telegram_on;
+        if (typeof cfg.bg_answer === "boolean") next.bgAnswer = cfg.bg_answer;
         if (typeof cfg.telegram_allowed === "string")
           next.telegramAllowed = cfg.telegram_allowed.slice(0, 1_000);
         if (typeof cfg.wake_word === "boolean") next.wakeWord = cfg.wake_word;

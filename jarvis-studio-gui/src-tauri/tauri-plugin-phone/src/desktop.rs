@@ -293,6 +293,12 @@ impl<R: Runtime> Phone<R> {
     pub fn plan_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": true, "summary": "taken", "runs": [] }))
     }
+    pub fn background_config(&self, _p: BackgroundConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Answering with JARVIS closed is only available on Android." }))
+    }
+    pub fn background_take(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": true, "summary": "taken", "turns": [] }))
+    }
     pub fn mission_save(&self, _p: MissionSaveRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
     }

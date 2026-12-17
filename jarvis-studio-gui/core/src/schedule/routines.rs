@@ -181,6 +181,18 @@ impl Routine {
         }
         plan::compile_routine(&self.prompt)
     }
+    /// The words the phone's background turn plans with the model, for a routine switched
+    /// to run with JARVIS closed whose words don't compile to a plan. `None` otherwise.
+    fn background_turn(&self) -> Option<String> {
+        if !self.background() || self.is_pc() || self.timed().is_none() {
+            return None;
+        }
+        let words = js::trim(&self.prompt);
+        if words.is_empty() || self.native_plan().is_some() {
+            return None;
+        }
+        Some(js::utf16_slice(words, 0, 1000))
+    }
 }
 
 /// Tombstones as `[key, removed-at ms]` pairs, in the order the store holds them.
@@ -231,6 +243,12 @@ pub struct Alarm {
     /// user switched that on and its words compile. Absent: the usual tap-to-run notice.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
+    /// The routine's words for a background turn (`BackgroundTurn.kt`, MASTERPLAN idea 1):
+    /// switched to run with JARVIS closed, but its words need the model, so no typed plan
+    /// compiled. The phone plans them with the core's strict planner at its time; what it
+    /// can't do there goes back to the tap-to-run notice. Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<String>,
 }
 
 /// The timed routines for the native alarm scheduler. The PC's are left out: its clock
@@ -249,6 +267,7 @@ pub fn routine_alarms(list: &[Routine]) -> Vec<Alarm> {
                 last_run: r.last_run.clone().unwrap_or_default(),
                 brief: r.brief(),
                 plan: r.native_plan(),
+                turn: r.background_turn(),
             })
         })
         .collect()
@@ -651,8 +670,10 @@ pub fn due_routines(
             if r.is_pc() {
                 return false; // the PC's clock fires it
             }
-            if r.native_plan().is_some() {
-                return false; // the phone's plan runner fires it (F2), never a second time here
+            if r.native_plan().is_some() || r.background_turn().is_some() {
+                // The phone fires it (F2's plan runner, or a background turn), never a
+                // second time here; what the phone can't do comes back as the tap notice.
+                return false;
             }
             let Some(time) = r.timed() else {
                 return false;
@@ -1081,6 +1102,16 @@ mod tests {
             .unwrap_or_default();
         assert_eq!(kept[0].extra.get("background"), Some(&json!(true)));
         assert!(routine_alarms(&kept)[0].plan.is_none());
+        // Those words go to the phone's background turn instead, and only then.
+        assert_eq!(
+            routine_alarms(&kept)[0].turn.as_deref(),
+            Some("read me the news and turn on dnd")
+        );
+        assert!(routine_alarms(&list)[0].turn.is_none());
+        assert!(routine_alarms(&plain)[0].turn.is_none());
+        assert!(
+            serde_json::to_value(routine_alarms(&plain)).is_ok_and(|v| v[0].get("turn").is_none())
+        );
         // No time: nothing fires it by itself.
         let mut untimed = on;
         untimed["time"] = json!("");
@@ -1097,12 +1128,13 @@ mod tests {
         r.extra.insert("background".into(), json!(true));
         let minutes = 22.0 * 60.0 + 31.0;
         assert!(due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0).is_empty());
-        // Words the plan can't take: due as before, and it runs as a brain turn.
+        // Words the plan can't take: the phone's background turn fires it, so not here.
         r.prompt = "turn on dnd and tell me a joke".into();
-        assert_eq!(
-            due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0),
-            vec![0]
-        );
+        assert!(due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0).is_empty());
+        // The PC's own: its clock fires it, never the phone.
+        let mut pc = r.clone();
+        pc.origin = Some("pc".into());
+        assert!(routine_alarms(&[pc]).is_empty());
         // Switched off: due as before.
         r.prompt = "turn on do not disturb".into();
         r.extra.remove("background");
