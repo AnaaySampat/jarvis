@@ -171,7 +171,24 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
+    /** A STOP was asked for (by JS or a native run) and not yet taken down. It floats only
+     *  while JARVIS isn't in front ([AppFront]); [onFrontChanged] puts it up and takes it
+     *  down as JARVIS leaves and returns. */
+    private var stopWanted = false
+
+    fun stopOverlayWanted(): Boolean = stopWanted
+
     fun showStopOverlay() {
+        stopWanted = true
+        if (AppFront.shows(stopWanted, AppFront.inFront)) addStopOverlay()
+    }
+
+    /** JARVIS came to the front (its own Stop is on screen) or left it. Main thread. */
+    fun onFrontChanged(inFront: Boolean) {
+        if (AppFront.shows(stopWanted, inFront)) addStopOverlay() else removeStopOverlay()
+    }
+
+    private fun addStopOverlay() {
         if (stopOverlayView != null) return
         try {
             val size = dp(48)
@@ -233,6 +250,11 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun ownOverlayRects(): List<Rect> = listOfNotNull(stopOverlayRect(), CompanionOverlay.rect())
 
     fun hideStopOverlay() {
+        stopWanted = false
+        removeStopOverlay()
+    }
+
+    private fun removeStopOverlay() {
         CompanionOverlay.hide(windowManager())
         val view = stopOverlayView ?: return
         stopOverlayView = null

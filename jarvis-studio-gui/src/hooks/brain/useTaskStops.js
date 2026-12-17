@@ -154,9 +154,10 @@ export function useTaskStops({
     turnAbortRef,
   ]);
 
-  // Cross-app floating STOP: visible under the exact same condition as the in-app
+  // Cross-app floating STOP: wanted under the exact same condition as the in-app
   // banner (App.jsx), but backed by a native overlay so it still shows while some
-  // OTHER app is in the foreground driving phone_task's actions.
+  // OTHER app is in the foreground driving phone_task's actions. Native floats it only
+  // while JARVIS isn't in front (AppFront.kt): over the home the bar's Stop is there.
   useEffect(() => {
     syncStopOverlay(
       taskCenterActive || status === "speaking",

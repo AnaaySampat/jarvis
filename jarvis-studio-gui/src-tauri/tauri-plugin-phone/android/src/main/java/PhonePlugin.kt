@@ -761,6 +761,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         super.load(webView)
         AppUpdates.initialize(activity)
         AppUpdates.listener = { trigger("app-update", JSObject()) }
+        // The floating STOP is for other apps: down while JARVIS is in front, up again when
+        // it leaves with a STOP still wanted (AppFront).
+        AppFront.initialize(activity)
+        AppFront.listener = { inFront ->
+            service()?.onFrontChanged(inFront)
+            if (AppFront.shows(appOverlayWanted, inFront)) addAppStopOverlay() else removeAppStopOverlay()
+        }
         createReminderChannel()
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
@@ -1213,6 +1220,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // pollStopOverlay below is unchanged regardless of which one is showing.
     private var appOverlayView: View? = null
 
+    /** The app-overlay STOP was asked for; it shows only while JARVIS isn't in front. */
+    private var appOverlayWanted = false
+
     private fun canDrawOverlays(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(activity)
 
@@ -1220,7 +1230,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
      *  false if the "draw over other apps" permission hasn't been granted. */
     private fun showAppStopOverlay(): Boolean {
         if (!canDrawOverlays()) return false
+        appOverlayWanted = true
+        return !AppFront.shows(appOverlayWanted, AppFront.inFront) || addAppStopOverlay()
+    }
+
+    private fun addAppStopOverlay(): Boolean {
         if (appOverlayView != null) return true
+        if (!canDrawOverlays()) return false
         return try {
             val ctx = activity.applicationContext
             fun dp(v: Int) = TypedValue.applyDimension(
@@ -1268,6 +1284,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun hideAppStopOverlay() {
+        appOverlayWanted = false
+        removeAppStopOverlay()
+    }
+
+    private fun removeAppStopOverlay() {
         val view = appOverlayView ?: return
         appOverlayView = null
         try {
@@ -1316,7 +1337,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun pollStopOverlay(invoke: Invoke) {
         invoke.resolve(JSObject().apply {
             put("seq", JarvisAccessibilityService.stopTapSeq.get())
-            put("visible", service()?.stopOverlayRect() != null || appOverlayView != null)
+            // Wanted, shown or not: it is down only because JARVIS is in front (AppFront).
+            put("visible", service()?.stopOverlayWanted() == true || appOverlayWanted)
         })
     }
 
