@@ -114,7 +114,22 @@ fn label(kind: &str, contact: &str, app: &str) -> String {
         "call" => format!("Calls{to}{on}"),
         "task" => "Phone tasks that reach someone (send, share, post or call)".into(),
         "pc" => "Actions on your PC".into(),
+        // A cross-device act's card (deviceApproval.ts records `device:<act>`): read as the
+        // raw key "device:mcp_call" on the device run of 2026-12-17.
+        device if device.starts_with("device:") => device_label(&device["device:".len()..]).into(),
         other => format!("{other}{to}{on}"),
+    }
+}
+
+/// A cross-device act in words (the acts are `DeviceAct.act` in deviceApproval.ts).
+fn device_label(act: &str) -> &'static str {
+    match act {
+        "mcp_call" => "Tools on your MCP servers",
+        "handoff_url" => "Pages handed to your other devices",
+        "send_file" => "Files sent to your PC",
+        "get_file" => "Files brought from your PC",
+        "cast" => "Casting to a TV",
+        _ => "Actions on your other devices",
     }
 }
 
@@ -259,6 +274,15 @@ mod tests {
             entry("pc", "", "pc", true, 2.0),
             entry("call", "Priya", "whatsapp", true, 3.0),
         ]);
+        let devices = usual(&[
+            entry("device:mcp_call", "", "", true, 1.0),
+            entry("device:something_new", "", "", true, 2.0),
+        ]);
+        let words: Vec<&str> = devices.iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(
+            words,
+            vec!["Actions on your other devices", "Tools on your MCP servers"]
+        );
         let labels: Vec<&str> = rows.iter().map(|r| r.label.as_str()).collect();
         assert_eq!(
             labels,
