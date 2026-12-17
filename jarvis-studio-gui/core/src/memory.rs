@@ -184,9 +184,17 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "atlas_readiness" => run(args, |(workflow, qualifying): (Value, usize)| {
             atlas::readiness(&workflow, qualifying)
         }),
-        "atlas_observe" => run(args, |(state, matched): (Value, bool)| {
-            atlas::observe(&state, matched)
+        "atlas_observe" => run(args, |(state, revision, matched): (Value, u64, bool)| {
+            atlas::observe(&state, revision, matched)
         }),
+        "atlas_heal" => run(args, |(state, from, to): (Value, u64, u64)| {
+            atlas::heal(&state, from, to)
+        }),
+        "atlas_approve" => run(args, |(workflow, now): (Value, f64)| {
+            atlas::approve(&workflow, now)
+        }),
+        "atlas_clean_run" => run(args, |(state,): (Value,)| atlas::clean_run(&state)),
+        "atlas_money_app" => run(args, |(package,): (String,)| atlas::money_app(&package)),
         "atlas_run_count" => run(args, |(workflow,): (Value,)| atlas::run_count(&workflow)),
 
         // User skills (skillStore.ts)

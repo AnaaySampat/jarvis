@@ -544,9 +544,11 @@ fn validate_brink(workflow: &Value, scope: &Scope, errors: &mut Vec<String>) {
         .filter_map(|k| as_str(get_in(selector, k)))
         .collect::<Vec<_>>()
         .join(" ");
-    if !super::atlas::brinkable(&named) {
+    if !super::atlas::brinkable(&named)
+        || super::atlas::money_app(&js_string(get_in(get(workflow, "app"), "packageName")))
+    {
         errors.push(
-            "the step JARVIS asks about must send or share, never pay, delete or sign in".into(),
+            "the step JARVIS asks about must send or share, never pay, delete or sign in, and never in a payment app".into(),
         );
     }
     match fields.get("postconditions") {
@@ -583,10 +585,9 @@ fn validate_atlas(workflow: &Value, parameters: &[Option<Value>], errors: &mut V
         errors.push("the App Atlas record is malformed".into());
         return;
     };
-    if fields
-        .keys()
-        .any(|k| !["template", "shadow", "healedFrom", "approvedAt"].contains(&k.as_str()))
-    {
+    if fields.keys().any(|k| {
+        !["template", "revision", "shadow", "healedFrom", "approvedAt"].contains(&k.as_str())
+    }) {
         errors.push("the App Atlas record is malformed".into());
     }
     if let Some(template) = fields.get("template") {
@@ -614,7 +615,9 @@ fn validate_atlas(workflow: &Value, parameters: &[Option<Value>], errors: &mut V
             errors.push("the App Atlas record is malformed".into());
         }
     }
-    if fields.get("approvedAt").is_some_and(|a| !a.is_number()) {
+    if fields.get("approvedAt").is_some_and(|a| !a.is_number())
+        || fields.get("revision").is_some_and(|r| !is_integer(Some(r)))
+    {
         errors.push("the App Atlas record is malformed".into());
     }
     if let Some(healed) = fields.get("healedFrom") {
@@ -919,6 +922,9 @@ mod tests {
         pay["brink"] = brink("Pay");
         pay["brink"]["selector"]["resourceId"] = json!("com.example.app:id/pay");
         assert!(errors_of(&pay).iter().any(|e| e.contains("never pay")));
+        let mut upi = wf.clone();
+        upi["app"]["packageName"] = json!("com.phonepe.app");
+        assert!(errors_of(&upi).iter().any(|e| e.contains("payment app")));
         let mut both = wf.clone();
         both["handoff"] = json!({"label": "Send"});
         assert!(errors_of(&both).iter().any(|e| e.contains("both leave")));

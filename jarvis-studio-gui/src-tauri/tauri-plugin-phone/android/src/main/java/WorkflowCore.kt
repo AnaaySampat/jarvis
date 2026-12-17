@@ -21,6 +21,20 @@ import org.json.JSONObject
  * Only a run where every postcondition held produces a receipt, and the receipt says
  * which conditions were checked (`checkedPostconditions`) so JS can't count a partial run.
  *
+ * App Atlas (MASTERPLAN §2) adds two things around that:
+ *   • A brink: a learned send task's last tap (Send), kept as its own selector. The run
+ *     goes to it at full speed, then asks the user once on an F4 decision ([approve],
+ *     Decisions.approveForTask) with the real screen showing, finds the control again on
+ *     the CURRENT screen and presses it only on "allow". Declined or unanswered: nothing is
+ *     pressed and the screen stays as it is. Pay, delete or sign-in can never be a brink.
+ *   • Repair. A control that isn't found any more is looked for by its id alone, then its
+ *     description alone (an app renamed or re-ided it); if that fails and [repair] is set,
+ *     the native operator does just that step from the screen showing now, and the control
+ *     it used becomes the step's new selector. Never for a row picked by its words (a
+ *     wrong guess could pick another person), never for a control that sends or pays, at
+ *     most [MAX_OPERATOR_REPAIRS] per run. A repaired run ends `repaired` with the repairs
+ *     listed and no receipt: the repaired path is a new revision that earns its place again.
+ *
  * Android-free like OperatorCore, so it is unit-tested on the JVM (WorkflowCoreTest).
  * WorkflowRunner.kt is the Android glue.
  */
@@ -70,6 +84,9 @@ data class WfStep(
 
 data class WfParameter(val name: String, val required: Boolean)
 
+/** A learned send task's last tap, which the run asks about before pressing (App Atlas). */
+data class WfBrink(val label: String, val selector: WfSelector, val postconditions: List<WfCondition>)
+
 data class Workflow(
     val workflowId: String,
     val revision: Int,
@@ -80,6 +97,8 @@ data class Workflow(
     /** A demonstration's last tap (Send, say) that the playbook leaves to the user: only
      *  its label, for the result. The run stops before it; nothing here can press it. */
     val handoffLabel: String = "",
+    /** The last tap the run asks the user about before pressing, or null. */
+    val brink: WfBrink? = null,
 ) {
     val postconditionCount: Int get() = steps.sumOf { it.postconditions.size }
 
@@ -160,6 +179,18 @@ data class Workflow(
                 )
             }
             require(steps.isNotEmpty()) { "empty procedure" }
+            val brink = json.optJSONObject("brink")?.let { b ->
+                require(json.optJSONObject("handoff") == null) { "a step left to you and a step asked about" }
+                val label = b.optString("label").trim()
+                require(label.isNotEmpty() && label.length <= 40) { "a brink without a label" }
+                val sel = selector(b.optJSONObject("selector"))
+                require(brinkable("${sel.resourceId} ${sel.contentDescription} ${sel.testTag}") && !moneyApp(pkg)) {
+                    "a brink that doesn't send (it may never pay, delete or sign in, or sit in a payment app)"
+                }
+                WfBrink(label, sel, conditions(b.optJSONArray("postconditions")).also {
+                    require(it.isNotEmpty()) { "a brink without a postcondition" }
+                })
+            }
             val params = json.optJSONArray("parameters")
             return Workflow(
                 workflowId = json.optString("workflowId"),
@@ -172,8 +203,50 @@ data class Workflow(
                 preconditions = conditions(json.optJSONArray("preconditions")),
                 steps = steps,
                 handoffLabel = json.optJSONObject("handoff")?.optString("label").orEmpty().trim().take(40),
+                brink = brink,
             )
         }
+
+        private fun spaced(s: String) = s.replace(Regex("[_./:\\-]+"), " ")
+
+        /** procedural.rs/atlas.rs agree: Send or Share may be a brink; money, deleting,
+         *  accounts, installs and calls never. */
+        fun brinkable(named: String): Boolean {
+            val t = spaced(named)
+            return BRINK.containsMatchIn(t) && !NEVER_BRINK.containsMatchIn(t)
+        }
+
+        /** atlas.rs money_app: apps where a Send can move money never get a brink. */
+        fun moneyApp(pkg: String): Boolean {
+            val p = pkg.lowercase()
+            return p in MONEY_APPS || MONEY_WORDS.any { p.contains(it) }
+        }
+
+        private val MONEY_APPS = setOf(
+            "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
+            "in.org.npci.upiapp", "in.amazon.mshop.android.shopping", "com.dreamplug.androidapp",
+            "com.mobikwik_new", "com.freecharge.android", "com.bharatpe.app", "money.super.payments",
+            "com.sbi.lotusintouch", "com.sbi.upi", "com.csam.icici.bank.imobile", "com.snapwork.hdfc",
+            "com.axis.mobile", "com.msf.kbank.mobile", "com.zerodha.kite3", "com.nextbillion.groww",
+            "com.paypal.android.p2pmobile",
+        )
+        private val MONEY_WORDS = listOf(
+            "pay", "upi", "bank", "wallet", "paisa", "money", "cash", "finance", "loan", "credit",
+            "trade", "trading", "invest", "crypto", "broker", "insur", "kite", "groww",
+        )
+
+        /** core/src/memory.rs CONSEQUENCE: a control a repair may never land on. */
+        fun consequential(named: String): Boolean = CONSEQUENCE.containsMatchIn(spaced(named))
+
+        private val BRINK = Regex("\\b(send|share|post|reply)\\b", RegexOption.IGNORE_CASE)
+        private val NEVER_BRINK = Regex(
+            "\\b(pay|payment|money|cash|upi|amount|donate|tip|purchase|buy|checkout|order|transfer|wire|bank|crypto|wallet|delete|trash|erase|remove|install|uninstall|password|passcode|pin|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission|call)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+        private val CONSEQUENCE = Regex(
+            "\\b(send|submit|publish|post|share|upload|delete|trash|erase|remove|purchase|pay|buy|checkout|transfer|install|uninstall|password|passcode|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission)\\b",
+            RegexOption.IGNORE_CASE,
+        )
 
         val SELECTOR_ACTIONS = setOf("tap", "long_press", "set_text", "clear_text", "scroll", "wait_for", "press_enter")
         val TEXT_SELECTOR_ACTIONS = setOf("tap", "long_press", "wait_for")
@@ -190,8 +263,16 @@ data class WfOutcome(
     val summary: String,
     /** For `drift`: `selector_missing`, `selector_ambiguous` or `ui_drift`. */
     val driftReason: String = "",
-    /** Set only when every postcondition held. */
+    /** Set only when every postcondition held and nothing was repaired. */
     val receipt: JSONObject? = null,
+    /** The brink, if the workflow has one: `pressed`, `unverified` (pressed, result not
+     *  seen), `declined`, `no_answer`, `gone` (not on screen any more), `refused` (the
+     *  policy judged it R3), `failed` (the press didn't go through), `not_asked`. */
+    val brink: String = "",
+    /** What was repaired, for a `repaired` run: [{stepId, how, from, to}], selectors only. */
+    val repairs: JSONArray = JSONArray(),
+    /** How long the steps took, without the wait for the user's answer at a brink. */
+    val stepsMs: Long = 0L,
 )
 
 class WorkflowRun(
@@ -208,9 +289,20 @@ class WorkflowRun(
     private val postTimeoutMs: Long = 8_000L,
     private val pollMs: Long = 200L,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The user's OK for the brink, on an F4 decision; null = nobody can be asked. */
+    private val approve: (suspend (reason: String) -> OperatorAnswer)? = null,
+    /** The native operator doing just one step from the current screen; returns the
+     *  control it used, or null. null = no repair by the operator. */
+    private val repair: (suspend (step: WfStep, intent: String) -> WfSelector?)? = null,
+    private val appLabel: String = workflow.packageName,
 ) {
     private val proof = StringBuilder()
     private var checked = 0
+    /** Selectors repaired this run (stored selector → the one that found the control). */
+    private val fixed = mutableMapOf<WfSelector, WfSelector>()
+    private val repairs = JSONArray()
+    private var operatorRepairs = 0
+    private val startedAt = now()
 
     suspend fun run(): WfOutcome = try {
         execute()
@@ -246,6 +338,16 @@ class WorkflowRun(
                 }
             }
         }
+        val stepsMs = now() - startedAt
+        // The brink last: a repair it needed (Send renamed) counts like any other.
+        val asked = brinkOutcome()
+        if (repairs.length() > 0) {
+            return WfOutcome(
+                true, "repaired",
+                "$appLabel had changed, so I repaired ${repairs.length()} step${if (repairs.length() == 1) "" else "s"} and every result was checked.${asked.second}",
+                brink = asked.first, repairs = repairs, stepsMs = stepsMs,
+            )
+        }
         val receipt = JSONObject()
             .put("runId", runId)
             .put("workflowRevision", workflow.revision)
@@ -261,7 +363,106 @@ class WorkflowRun(
             .put("checkedPostconditions", checked)
             .put("verifiedAt", now())
         val left = if (workflow.handoffLabel.isEmpty()) "" else " “${workflow.handoffLabel}” is left for you to press; nothing was sent."
-        return WfOutcome(true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.$left", receipt = receipt)
+        return WfOutcome(
+            true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.$left${asked.second}",
+            receipt = receipt, brink = asked.first, stepsMs = stepsMs,
+        )
+    }
+
+    /** What the brink did, and the sentence that says so. The steps before it are already
+     *  checked; whatever happens here, nothing is claimed sent unless the press went
+     *  through AND the brink's own postconditions held. */
+    private suspend fun brinkOutcome(): Pair<String, String> {
+        val b = workflow.brink ?: return "" to ""
+        val label = b.label
+        val ask = approve ?: return "not_asked" to " I stopped before “$label”; nothing was sent."
+        val first = device.observe()
+        val (resolved, obs, drift) = resolve(fix(b.selector), first)
+        var node = resolved
+        if (node == null && drift == "selector_missing") {
+            // An update renamed Send's id or label: find it by what stayed, if that's unique.
+            val r = relax(b.selector, obs)
+            val found = r?.let { sel -> obs.nodes.singleOrNull { sel.matches(it) } }
+            if (r != null && found != null && Workflow.brinkable("${found.id} ${found.description}")) {
+                noteRepair("brink", "relaxed", b.selector, r)
+                node = found
+            }
+        }
+        if (node == null) return "gone" to " “$label” wasn't on screen, so I didn't press anything."
+        if (!sendsOnly(node, obs)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+        when (ask(brinkReason(label))) {
+            is OperatorAnswer.Picked -> {}
+            OperatorAnswer.Declined -> return "declined" to " You said no, so “$label” wasn't pressed and nothing was sent."
+            OperatorAnswer.NoAnswer -> return "no_answer" to " Nobody answered, so “$label” wasn't pressed and nothing was sent."
+        }
+        if (shouldStop()) return "declined" to " Stopped before “$label”; nothing was sent."
+        // The screen may have moved while the user decided: find it again, now.
+        val now = device.observe()
+        val (again, obs2, _) = resolve(fix(b.selector), now)
+        if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
+        if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+        val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
+        if (!r.ok) return "failed" to " I couldn't press “$label”: ${r.summary}. Nothing was sent."
+        onStep("Tap “$label”", true, "tap")
+        val waited = await(b.postconditions, obs2, countChecked = false)
+        return if (waited == null) {
+            "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
+        } else {
+            "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
+        }
+    }
+
+    /** The policy judges the brink as it would a tap the model asked for: R2 at most. */
+    private fun sendsOnly(node: OpNode, obs: OpObservation): Boolean {
+        if (!Workflow.brinkable("${node.id} ${node.description} ${node.text}")) return false
+        val cmd = JSONObject().put("do", "tap").put("target", node.index)
+        return classifyAction("", cmd, obs, "R2").risk in setOf("R0", "R1", "R2")
+    }
+
+    /** "press “Send” in WhatsApp for Dad: “running late”": what and for whom. */
+    private fun brinkReason(label: String): String {
+        val who = workflow.steps.mapNotNull { it.selector?.textParameter?.takeIf(String::isNotEmpty) }
+            .firstNotNullOfOrNull { params[it]?.trim()?.takeIf(String::isNotEmpty) }
+        val what = workflow.steps.filter { it.action == "set_text" }
+            .firstNotNullOfOrNull { params[it.parameter]?.trim()?.takeIf(String::isNotEmpty) }
+        return buildString {
+            append("press “$label” in $appLabel")
+            if (who != null) append(" for ${who.take(60)}")
+            if (what != null) append(": “${what.take(80)}${if (what.length > 80) "…" else ""}”")
+        }
+    }
+
+    private fun fix(s: WfSelector): WfSelector = bound(fixed[s] ?: s)
+
+    /** The control again by its id alone, then its description alone, when it is the only
+     *  one on screen. Not for a row picked by its words, or a selector with one anchor. */
+    private fun relax(s: WfSelector, obs: OpObservation): WfSelector? {
+        if (s.textParameter.isNotEmpty() || s.resourceId.isEmpty() || s.contentDescription.isEmpty()) return null
+        if (obs.app != s.packageName) return null
+        return listOf(s.copy(contentDescription = ""), s.copy(resourceId = "")).firstOrNull { c ->
+            obs.nodes.count(c::matches) == 1
+        }
+    }
+
+    private fun noteRepair(stepId: String, how: String, from: WfSelector, to: WfSelector) {
+        fixed[from] = to
+        repairs.put(
+            JSONObject().put("stepId", stepId).put("how", how).put("from", selectorJson(from)).put("to", selectorJson(to)),
+        )
+    }
+
+    /** What the operator is asked to do when it repairs [step]. */
+    internal fun intentFor(step: WfStep): String {
+        val what = step.selector?.label().orEmpty()
+        val act = when (step.action) {
+            "tap" -> "tap “$what”"
+            "long_press" -> "long-press “$what”"
+            "set_text" -> "type “${params[step.parameter].orEmpty().take(160)}” into the “$what” box"
+            "press_enter" -> "press Enter in the “$what” search box"
+            "scroll" -> "scroll ${step.direction}"
+            else -> step.action
+        }
+        return "In $appLabel, on the screen showing now, $act. Do only that one step, then finish."
     }
 
     private fun failed(step: WfStep, kind: String, why: String, drift: String = ""): WfOutcome {
@@ -277,28 +478,54 @@ class WorkflowRun(
         }
         if (step.action == "back") return device.back().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
         if (step.action == "home") return device.home().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
-        val selector = step.selector?.let(::bound) ?: return null
-        val (node, obs, drift) = resolve(selector, before)
-        if (node == null) {
+        val stored = step.selector ?: return null
+        var selector = fix(stored)
+        var (node, obs, drift) = resolve(selector, before)
+        var repaired = false
+        if (node == null && drift == "selector_missing") {
+            relax(fixed[stored] ?: stored, obs)?.let { r ->
+                noteRepair(step.stepId, "relaxed", stored, r)
+                selector = bound(r)
+                node = obs.nodes.single(selector::matches)
+                repaired = true
+                onStep("$appLabel renamed “${stored.label()}”; found it again", true, StepKind.INFO)
+            }
+        }
+        // Just this step, by the operator, from the screen showing now. Not for a row picked
+        // by its words: a near match could be another person.
+        val repairable = stored.textParameter.isEmpty() && step.action != "wait_for"
+        if (node == null && drift == "selector_missing" && repairable && repair != null && operatorRepairs < MAX_OPERATOR_REPAIRS) {
+            operatorRepairs++
+            onStep("$appLabel changed its layout; working out “${stored.label()}” again", true, StepKind.WAIT)
+            val r = repair.invoke(step, intentFor(step))
+            if (r != null && !Workflow.consequential("${r.resourceId} ${r.contentDescription} ${r.testTag}")) {
+                noteRepair(step.stepId, "operator", stored, r)
+                return OpResult(true, "repaired") to null
+            }
+        }
+        val n = node
+        if (n == null) {
             val (reason, why) = when (drift) {
                 "selector_ambiguous" -> drift to "several controls match it now"
-                "ui_drift" -> drift to "${workflow.packageName} isn't on screen"
-                else -> "selector_missing" to "it isn't on screen any more"
+                "ui_drift" -> drift to "the screen changed: $appLabel isn't showing it"
+                else -> "selector_missing" to "a button moved or was renamed, and I couldn't find it again"
             }
             return OpResult(false, why, reason) to failed(step, "drift", why, reason)
         }
+        node = n
         if (step.action == "wait_for") return OpResult(true, "found") to null
-        // A row picked by its words is only as safe as the words the run supplied: the
-        // operator's own policy judges it as it would a tap the model asked for.
-        if (selector.textParameter.isNotEmpty()) {
-            val cmd = JSONObject().put("do", step.action).put("target", node.index)
+        // A row picked by its words is only as safe as the words the run supplied, and a
+        // repaired control is a new one: the operator's own policy judges either as it
+        // would a tap the model asked for.
+        if (selector.textParameter.isNotEmpty() || repaired) {
+            val cmd = JSONObject().put("do", step.action).put("target", n.index)
             val risk = classifyAction("", cmd, obs, "R1").risk
             if (risk !in setOf("R0", "R1")) {
                 val why = "the row it names could send, pay or change something, so a playbook won't touch it"
                 return OpResult(false, why, "policy_blocked") to failed(step, "execution_failed", why)
             }
         }
-        val target = OpTarget(node.index, obs.generation, node.windowId, obs.app, node.selector)
+        val target = OpTarget(n.index, obs.generation, n.windowId, obs.app, n.selector)
         val r = when (step.action) {
             "tap" -> device.tap(target)
             "long_press" -> device.longPress(target)
@@ -349,7 +576,16 @@ class WorkflowRun(
                 proof.append(structureDigest(obs)).append(':').append(obs.generation).append('|')
                 return null
             }
-            if (now() >= deadline) return explain(failing)
+            if (now() >= deadline) {
+                // The control the next step needs, renamed: found again by one anchor.
+                val healed = (failing as? WfCondition.Present)?.selector
+                    ?.takeIf { it !in fixed }?.let { s -> relax(s, obs)?.let { s to it } }
+                if (healed != null) {
+                    noteRepair("check", "relaxed", healed.first, healed.second)
+                    continue
+                }
+                return explain(failing)
+            }
             delay(pollMs)
         }
     }
@@ -359,9 +595,9 @@ class WorkflowRun(
 
     internal fun holds(c: WfCondition, obs: OpObservation, startDigest: String?): Boolean = when (c) {
         is WfCondition.AppForeground -> obs.app == c.packageName
-        is WfCondition.Present -> obs.app == c.selector.packageName && obs.nodes.any(c.selector::matches)
-        is WfCondition.Absent -> obs.app == c.selector.packageName && obs.nodes.none(c.selector::matches)
-        is WfCondition.State -> unique(c.selector, obs)?.let { n ->
+        is WfCondition.Present -> fix(c.selector).let { s -> obs.app == s.packageName && obs.nodes.any(s::matches) }
+        is WfCondition.Absent -> fix(c.selector).let { s -> obs.app == s.packageName && obs.nodes.none(s::matches) }
+        is WfCondition.State -> unique(fix(c.selector), obs)?.let { n ->
             when (c.state) {
                 "enabled" -> n.enabled
                 "selected" -> n.selected
@@ -372,7 +608,7 @@ class WorkflowRun(
             } == c.equals
         } ?: false
         // The tree holds at most 160 characters of a field's text.
-        is WfCondition.Value -> unique(c.selector, obs)?.text == params[c.parameter].orEmpty().trim().take(160)
+        is WfCondition.Value -> unique(fix(c.selector), obs)?.text == params[c.parameter].orEmpty().trim().take(160)
         WfCondition.StructureChanged -> startDigest != null && structureDigest(obs) != startDigest
     }
 
@@ -399,6 +635,36 @@ class WorkflowRun(
     }
 
     companion object {
+        /** Repairs by the operator in one run; past that the run ends as drift. */
+        const val MAX_OPERATOR_REPAIRS = 2
+
+        fun selectorJson(s: WfSelector): JSONObject = JSONObject().put("packageName", s.packageName).apply {
+            if (s.resourceId.isNotEmpty()) put("resourceId", s.resourceId)
+            if (s.contentDescription.isNotEmpty()) put("contentDescription", s.contentDescription)
+            if (s.testTag.isNotEmpty()) put("testTag", s.testTag)
+            if (s.textParameter.isNotEmpty()) put("textEquals", JSONObject().put("parameter", s.textParameter))
+        }
+
+        /**
+         * The control a repair run used, from its operator trace (OperatorTrace.finish):
+         * exactly one action, of the step's own kind, that the policy judged R0/R1, on a
+         * control named alone on screen that doesn't send, pay or sign in. Anything else
+         * is no repair.
+         */
+        fun repairedSelector(step: WfStep, recording: JSONObject, packageName: String): WfSelector? {
+            val events = recording.optJSONArray("events") ?: return null
+            val acts = (0 until events.length()).map(events::getJSONObject).filter { it.optString("kind") != "open_app" }
+            val e = acts.singleOrNull() ?: return null
+            if (e.optString("kind") != step.action || e.optString("risk") !in setOf("R0", "R1")) return null
+            if (e.optBoolean("password") || e.optString("package") != packageName) return null
+            val t = e.optJSONObject("target") ?: return null
+            if (t.optInt("count") != 1) return null
+            val s = WfSelector(packageName, t.optString("resourceId"), t.optString("contentDescription"))
+            if (s.resourceId.isEmpty() && s.contentDescription.isEmpty()) return null
+            if (Workflow.consequential("${s.resourceId} ${s.contentDescription}")) return null
+            return s
+        }
+
         /** What the screen IS, not what it says: controls and their state, never their text
          *  (a clock on screen would make every screen "change"). */
         fun structureDigest(obs: OpObservation): String = sha256(

@@ -523,7 +523,12 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         // What the operator's policy said when it acted. A demonstration has none: the
         // user did it themselves.
         let anchor_label = event.target.as_ref().filter(|t| has_anchor(t)).map(label);
-        if trace && event.kind == "tap" && event.risk == "R2" && i + 1 == events.len() {
+        if trace
+            && event.kind == "tap"
+            && event.risk == "R2"
+            && i + 1 == events.len()
+            && !atlas::money_app(package)
+        {
             if let Some(target) = event
                 .target
                 .as_ref()
@@ -855,7 +860,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
     }
     // App Atlas: the goal with its values as parameters, so the next request in the same
     // shape can run the skill directly. Only for a trace whose every value has its place.
-    if trace && problems.is_empty() {
+    if trace && problems.is_empty() && !atlas::money_app(package) {
         let slots: Vec<atlas::Slot> = recording
             .goal_slots
             .iter()
@@ -1498,6 +1503,17 @@ mod tests {
     #[test]
     fn a_traced_send_becomes_a_step_jarvis_asks_about() {
         let out = compile_demonstration(&message_trace(), "Message Dad", &["message dad".into()]);
+        // In a payment app the same Send is a payment: never learned.
+        let mut upi = message_trace();
+        upi.package = "com.phonepe.app".into();
+        for e in upi.events.iter_mut() {
+            e.package = upi.package.clone();
+        }
+        let refused = compile(&upi);
+        assert!(refused
+            .problems
+            .iter()
+            .any(|p| p.contains("needed your OK")));
         assert_eq!(out.problems, Vec::<String>::new());
         assert_eq!(
             out.steps.last().map(String::as_str),

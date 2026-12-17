@@ -23,10 +23,37 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
 /// Words a brink tap may carry: the step sends what the skill prepared.
-const BRINK: &str = r"\b(send|share|post|publish|upload|submit|reply)\b";
+const BRINK: &str = r"\b(send|share|post|reply)\b";
 /// Words a brink tap may never carry, even beside Send: money, deleting, accounts,
 /// installing, calls. A tap like that stays the user's, every time.
 const NEVER_BRINK: &str = r"\b(pay|payment|money|cash|upi|amount|donate|tip|purchase|buy|checkout|order|transfer|wire|bank|crypto|wallet|delete|trash|erase|remove|install|uninstall|password|passcode|pin|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission|call)\b";
+/// Apps where Send moves money (UPI, wallets, banks, brokers): no brink and no request
+/// template there, whatever the button says. Known packages, then words in the package.
+const MONEY_APPS: &[&str] = &[
+    "com.phonepe.app",
+    "net.one97.paytm",
+    "com.google.android.apps.nbu.paisa.user",
+    "in.org.npci.upiapp",
+    "in.amazon.mshop.android.shopping",
+    "com.dreamplug.androidapp",
+    "com.mobikwik_new",
+    "com.freecharge.android",
+    "com.bharatpe.app",
+    "money.super.payments",
+    "com.sbi.lotusintouch",
+    "com.sbi.upi",
+    "com.csam.icici.bank.imobile",
+    "com.snapwork.hdfc",
+    "com.axis.mobile",
+    "com.msf.kbank.mobile",
+    "com.zerodha.kite3",
+    "com.nextbillion.groww",
+    "com.paypal.android.p2pmobile",
+];
+const MONEY_WORDS: &[&str] = &[
+    "pay", "upi", "bank", "wallet", "paisa", "money", "cash", "finance", "loan", "credit", "trade",
+    "trading", "invest", "crypto", "broker", "insur", "kite", "groww",
+];
 /// Shadow promotion: at least this many matching runs …
 pub const SHADOW_MIN_MATCHES: usize = 3;
 /// … over at most this many of the latest observations …
@@ -347,6 +374,16 @@ pub fn readiness(workflow: &Value, qualifying: usize) -> Readiness {
     let approved = atlas
         .and_then(|a| a.get("approvedAt"))
         .is_some_and(Value::is_number);
+    // The shadow record and the user's tap belong to the revision they were made on.
+    let this_revision = atlas.and_then(|a| a.get("revision")).is_some_and(|r| {
+        r.as_f64().is_some() && r.as_f64() == workflow.get("revision").and_then(Value::as_f64)
+    });
+    let (matches, observed) = if this_revision {
+        (matches, observed)
+    } else {
+        (0, 0)
+    };
+    let approved = approved && this_revision;
     let promotable = matches >= SHADOW_MIN_MATCHES && matches * 5 >= observed * SHADOW_FIFTHS;
     let why = if qualifying >= super::procedural::REQUIRED_SUCCESSES {
         "verified"
@@ -365,20 +402,70 @@ pub fn readiness(workflow: &Value, qualifying: usize) -> Readiness {
     }
 }
 
-/// `atlas` with one more shadow observation (did the slow run take this skill's path?),
-/// keeping the latest [`SHADOW_WINDOW`].
-pub fn observe(atlas: &Value, matched: bool) -> Value {
-    let mut out = match atlas {
+fn fields(atlas: &Value) -> Map<String, Value> {
+    match atlas {
         Value::Object(map) => map.clone(),
         _ => Map::new(),
+    }
+}
+
+/// `atlas` with one more shadow observation (did the slow run take this skill's path?)
+/// for `revision`, keeping the latest [`SHADOW_WINDOW`]. An observation for another
+/// revision starts the record over and drops the user's tap: trust is per revision.
+pub fn observe(atlas: &Value, revision: u64, matched: bool) -> Value {
+    let mut out = fields(atlas);
+    let same = out.get("revision").and_then(Value::as_u64) == Some(revision);
+    let mut record = if same {
+        shadow(&json!({ "atlas": atlas }))
+    } else {
+        out.remove("approvedAt");
+        Vec::new()
     };
-    let mut record = shadow(&json!({ "atlas": atlas }));
     record.push(matched);
     let skip = record.len().saturating_sub(SHADOW_WINDOW);
+    out.insert("revision".into(), json!(revision));
     out.insert(
         "shadow".into(),
         json!(record.into_iter().skip(skip).collect::<Vec<_>>()),
     );
+    Value::Object(out)
+}
+
+/// `atlas` for the repaired revision `to` of revision `from`: one more repair in a row,
+/// and no shadow record or tap carried over, so the repair earns trust again.
+pub fn heal(atlas: &Value, from: u64, to: u64) -> Value {
+    let mut out = fields(atlas);
+    let heals = out
+        .get("healedFrom")
+        .and_then(|h| h.get("heals"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    out.remove("approvedAt");
+    out.insert("shadow".into(), json!([]));
+    out.insert("revision".into(), json!(to));
+    out.insert(
+        "healedFrom".into(),
+        json!({"revision": from, "heals": heals + 1}),
+    );
+    Value::Object(out)
+}
+
+/// `atlas` with the user's tap that turns `revision` on. Only a promotable record of
+/// that same revision takes it; anything else comes back unchanged.
+pub fn approve(workflow: &Value, now: f64) -> Value {
+    let atlas = workflow.get("atlas").cloned().unwrap_or(Value::Null);
+    if !readiness(workflow, 0).promotable {
+        return atlas;
+    }
+    let mut out = fields(&atlas);
+    out.insert("approvedAt".into(), json!(now));
+    Value::Object(out)
+}
+
+/// A clean run of `revision` (every step found as stored): the repair count starts over.
+pub fn clean_run(atlas: &Value) -> Value {
+    let mut out = fields(atlas);
+    out.remove("healedFrom");
     Value::Object(out)
 }
 
@@ -390,6 +477,13 @@ pub fn brinkable(text: &str) -> bool {
     js::test(BRINK, "i", &spaced)
         && !js::test(NEVER_BRINK, "i", &spaced)
         && js::test(CONSEQUENCE, "i", &spaced)
+}
+
+/// Is `package` an app where a send can move money? Then a learned path never ends in a
+/// brink and never gets a request template: payments are never learned (MASTERPLAN §2).
+pub fn money_app(package: &str) -> bool {
+    let p = package.to_lowercase();
+    MONEY_APPS.contains(&p.as_str()) || MONEY_WORDS.iter().any(|w| p.contains(w))
 }
 
 /// The values a template asks for, in order: `{contact}` → `contact`.
@@ -535,29 +629,29 @@ mod tests {
         assert!(!readiness(&json!({}), 2).ready);
         let mut atlas = json!({});
         for m in [true, true] {
-            atlas = observe(&atlas, m);
+            atlas = observe(&atlas, 1, m);
         }
-        assert!(!readiness(&json!({ "atlas": atlas }), 0).promotable);
-        atlas = observe(&atlas, true);
-        let r = readiness(&json!({ "atlas": atlas }), 0);
+        assert!(!readiness(&json!({ "revision": 1, "atlas": atlas }), 0).promotable);
+        atlas = observe(&atlas, 1, true);
+        let r = readiness(&json!({ "revision": 1, "atlas": atlas }), 0);
         // A good shadow record only offers the skill: it runs once you turn it on.
         assert!(r.promotable && !r.ready && r.matches == 3 && r.observed == 3);
         atlas["approvedAt"] = json!(1_700_000_000_000_u64);
-        let r = readiness(&json!({ "atlas": atlas }), 0);
+        let r = readiness(&json!({ "revision": 1, "atlas": atlas }), 0);
         assert!(r.ready && r.why == "shadow");
         // A miss that drops it under 80 % turns it off again, approval or not.
-        let missed = observe(&atlas, false);
-        assert!(!readiness(&json!({ "atlas": missed }), 0).ready);
+        let missed = observe(&atlas, 1, false);
+        assert!(!readiness(&json!({ "revision": 1, "atlas": missed }), 0).ready);
         // 3 of 5 is under 80 %.
         let mut mixed = json!({});
         for m in [true, false, true, false, true] {
-            mixed = observe(&mixed, m);
+            mixed = observe(&mixed, 1, m);
         }
-        assert!(!readiness(&json!({ "atlas": mixed }), 0).promotable);
+        assert!(!readiness(&json!({ "revision": 1, "atlas": mixed }), 0).promotable);
         // Only the last ten count.
         let mut long = json!({});
         for _ in 0..12 {
-            long = observe(&long, true);
+            long = observe(&long, 1, true);
         }
         assert_eq!(long["shadow"].as_array().map(Vec::len), Some(10));
         // Too many repairs in a row: off, even with three verified runs.
@@ -566,6 +660,51 @@ mod tests {
         let healed = json!({"atlas": {"healedFrom": {"revision": 2, "heals": 1}}});
         assert!(!readiness(&healed, 0).ready);
         assert!(readiness(&healed, 3).ready);
+    }
+
+    #[test]
+    fn a_repair_and_a_new_revision_earn_trust_again() {
+        let mut atlas = json!({});
+        for _ in 0..3 {
+            atlas = observe(&atlas, 1, true);
+        }
+        let wf = json!({"revision": 1, "atlas": atlas});
+        let atlas = approve(&wf, 5.0);
+        assert!(readiness(&json!({"revision": 1, "atlas": atlas}), 0).ready);
+        // The same record read against another revision counts for nothing.
+        assert!(!readiness(&json!({"revision": 2, "atlas": atlas}), 0).promotable);
+        // A repair drops the record and the tap, and counts the repair.
+        let healed = heal(&atlas, 1, 2);
+        assert_eq!(healed["shadow"], json!([]));
+        assert!(healed.get("approvedAt").is_none());
+        assert_eq!(healed["healedFrom"], json!({"revision": 1, "heals": 1}));
+        let wf2 = json!({"revision": 2, "atlas": healed});
+        assert!(!readiness(&wf2, 0).ready);
+        assert_eq!(heal(&healed, 2, 3)["healedFrom"]["heals"], 2);
+        // An observation of a new revision starts over and drops the tap.
+        let moved = observe(&atlas, 2, true);
+        assert_eq!(moved["shadow"], json!([true]));
+        assert!(moved.get("approvedAt").is_none());
+        // A tap on a record that isn't good enough changes nothing.
+        let thin = json!({"revision": 1, "atlas": {"revision": 1, "shadow": [true]}});
+        assert!(approve(&thin, 5.0).get("approvedAt").is_none());
+        assert!(clean_run(&healed).get("healedFrom").is_none());
+    }
+
+    #[test]
+    fn money_apps_never_get_a_brink() {
+        for p in [
+            "com.phonepe.app",
+            "net.one97.paytm",
+            "com.google.android.apps.nbu.paisa.user",
+            "in.org.npci.upiapp",
+            "com.dreamplug.androidapp",
+            "com.example.mybank",
+        ] {
+            assert!(money_app(p), "{p}");
+        }
+        assert!(!money_app("com.whatsapp"));
+        assert!(!money_app("org.telegram.messenger"));
     }
 
     #[test]
@@ -579,6 +718,8 @@ mod tests {
         assert!(!brinkable("Delete"));
         assert!(!brinkable("com.app:id/send_payment"));
         assert!(!brinkable("Search"));
+        assert!(!brinkable("Submit"));
+        assert!(!brinkable("Upload"));
     }
 
     #[test]
