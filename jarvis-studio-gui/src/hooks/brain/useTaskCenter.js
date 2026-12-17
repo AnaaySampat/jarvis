@@ -12,6 +12,7 @@ import { APPROVAL_PROMPT_TIMEOUT_MS } from "../../brain/operator/limits";
 import { workflowTask } from "../workflowTasks";
 import { coalesced } from "./shared";
 import { collectDecisions } from "../../brain/decisions";
+import { noteApproval } from "../../brain/memory/approvals";
 import {
   ACTIVE_TASK_STATES,
   TERMINAL_TASK_STATES,
@@ -94,13 +95,33 @@ export function useTaskCenter() {
   const [phoneApproval, setPhoneApproval] = useState(null);
   const phoneApprovalResolveRef = useRef(null);
 
-  const resolvePhoneApproval = useCallback((decision) => {
+  // The open request, for the approval ledger (memory/approvals.ts).
+  const phoneApprovalRequestRef = useRef(null);
+
+  // `byUser` false: the prompt closed because its task ended, which is no answer.
+  const closePhoneApproval = useCallback((decision, byUser) => {
     const resolve = phoneApprovalResolveRef.current;
+    const request = phoneApprovalRequestRef.current;
     phoneApprovalResolveRef.current = null;
+    phoneApprovalRequestRef.current = null;
     setPhoneApproval(null);
     // Anything that isn't an explicit allow is a denial — including dismissal.
-    if (resolve) resolve(decision === "allow" || decision === "allow_task" ? decision : "deny");
+    const answer = decision === "allow" || decision === "allow_task" ? decision : "deny";
+    if (resolve && byUser && request) {
+      noteApproval({
+        kind: request.action,
+        contact: request.contact || "",
+        app: request.app || "",
+        yes: answer !== "deny",
+        via: "app",
+      });
+    }
+    if (resolve) resolve(answer);
   }, []);
+  const resolvePhoneApproval = useCallback(
+    (decision) => closePhoneApproval(decision, true),
+    [closePhoneApproval],
+  );
 
   const authorizePhoneAction = useCallback((request) => {
     // A second request while one is already open would orphan the first task on a
@@ -111,6 +132,7 @@ export function useTaskCenter() {
       const timer = setTimeout(() => {
         if (phoneApprovalResolveRef.current !== settle) return;
         phoneApprovalResolveRef.current = null;
+        phoneApprovalRequestRef.current = null;
         setPhoneApproval(null);
         resolve("unanswered");
       }, PROMPT_TIMEOUT_MS);
@@ -124,7 +146,9 @@ export function useTaskCenter() {
               if (!view || view.state === "open") return;
               if (phoneApprovalResolveRef.current !== settle) return;
               phoneApprovalResolveRef.current = null;
+              phoneApprovalRequestRef.current = null;
               setPhoneApproval(null);
+              // Answered on the notification: decisions.ts records it when handed over.
               settle("elsewhere");
             }, DECISION_POLL_MS)
           : null;
@@ -134,6 +158,7 @@ export function useTaskCenter() {
         resolve(decision);
       };
       phoneApprovalResolveRef.current = settle;
+      phoneApprovalRequestRef.current = request;
       setPhoneApproval({
         risk: request.risk,
         action: request.action,
@@ -222,8 +247,8 @@ export function useTaskCenter() {
   // A task that ends while an approval prompt is still open (STOP, timeout, crash)
   // must not leave the sheet stranded on screen with nothing listening behind it.
   useEffect(() => {
-    if (!phoneTaskActive && phoneApprovalResolveRef.current) resolvePhoneApproval("deny");
-  }, [phoneTaskActive, resolvePhoneApproval]);
+    if (!phoneTaskActive && phoneApprovalResolveRef.current) closePhoneApproval("deny", false);
+  }, [phoneTaskActive, closePhoneApproval]);
   const taskCenterActive = [...agentTasks, ...visibleWorkflowTasks].some((task) =>
     ACTIVE_TASK_STATES.has(task.status),
   );

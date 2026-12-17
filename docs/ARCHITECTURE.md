@@ -723,7 +723,8 @@ the decision is **parked**, not dropped: the reply is `approval_parked` ("blocke
 and the notification stays answerable for 2 hours (`DecisionCore.PARK_MS`). A late Send runs
 natively with the WebView asleep, posts "JARVIS sent it" or why not, and writes a receipt to
 the event log; JS takes finished rows once with `decision_take` when the app is next
-visible (`brain/decisions.ts`, which only remembers the contact choice). Without a native
+visible (`brain/decisions.ts`, which remembers the contact choice and records a Send / Cancel
+answer in the approval ledger). Without a native
 side (browser, desktop) the card alone asks, as before.
 
 A name that matches several people is a **question decision** (kind `question`, same table,
@@ -1372,6 +1373,17 @@ Not memory, though the Memory view lists them on the phone: **learned phrasings*
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
 Also not memory, and not listed anywhere yet: **contact choices** (`memory/contactChoices.ts`),
 which contact a name that matches several meant (§3 messages and calls).
+Also not memory, though the Memory view lists it on the phone (Memory ▸ Approvals, read-only):
+the **approval ledger** (`memory/approvals.ts`, Rust `memory::approvals`, MASTERPLAN idea 10's
+first step). Every answer to a consent prompt is one entry (kind, contact, app, yes or no,
+where answered; never a message's words), at most 500, on this phone only. It is recorded
+where the user answers: the in-app card (`useTaskCenter`'s `resolvePhoneApproval`; a card
+closed because its task ended, or one that timed out, is no answer), a Send / Cancel
+notification answered away from the app (`brain/decisions.ts`; native hands over only those,
+so the card's own answers aren't counted twice; an expired one is skipped), and the PC action
+dialog once the PC accepted the answer (`usePcLink`). The ledger is a record, never a gate:
+nothing reads it to decide whether to ask, and a "stop asking" rule built on it must wait for
+F4's native approvals (SECURITY N4).
 
 The **Memory view** shows stores 1 and 3 plus saved chats (and, on the phone, learned
 phrasings) on a timeline. Its Forget is exact, unlike the voice `forget`, which substring-matches. Fact timestamps live in a

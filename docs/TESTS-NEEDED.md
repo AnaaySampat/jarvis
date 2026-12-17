@@ -3,6 +3,15 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## What you usually approve (added 2026-12-16)
+
+- [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸
+  Approvals shows "Messages to <name> on WhatsApp", "Always yes (2)", and "Calls to <name>", "Always no (1)".
+- [ ] **Notification answers.** Let a send card time out, then tap Send on its notification; open JARVIS: the row
+  counts it once, not twice.
+- [ ] **Not answers.** A card that times out, and one closed by STOP on its phone task, add nothing.
+- [ ] **PC.** Approve one PC action: "Actions on your PC" appears.
+
 ## The chief of staff's alarm rule (added 2026-12-16)
 
 Needs calendar access granted (Settings ▸ calendar sync) and notifications on.

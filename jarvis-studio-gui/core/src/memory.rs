@@ -13,11 +13,13 @@
 //!
 //! plus [`skills`], the user-imported skill files (`skillStore.ts`), [`profile`], the
 //! user's "About you" and JARVIS's personality (`memory/profile.ts`), and [`contacts`],
-//! which contact the user meant by a name that matches several (`memory/contactChoices.ts`). Semantic
+//! which contact the user meant by a name that matches several (`memory/contactChoices.ts`),
+//! and [`approvals`], the ledger of what the user approved (`memory/approvals.ts`). Semantic
 //! (embedding) recall, `memory/vectorStore.ts`, deliberately stays in TypeScript:
 //! cosine similarity over 768-float vectors would mean shipping megabytes of JSON
 //! across the bridge per search.
 
+pub mod approvals;
 pub mod contacts;
 pub mod demonstration;
 pub mod digest;
@@ -58,6 +60,16 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "contact_forget" => run(args, |(choices, query): (Vec<contacts::Choice>, String)| {
             contacts::forget(choices, &query)
+        }),
+        // The approval ledger (approvals.ts)
+        "approval_record" => run(
+            args,
+            |(entries, entry): (Vec<approvals::Entry>, approvals::Entry)| {
+                approvals::record(entries, entry)
+            },
+        ),
+        "approval_usual" => run(args, |(entries,): (Vec<approvals::Entry>,)| {
+            approvals::usual(&entries)
         }),
         // "About you" and the personality (profile.ts)
         "profile_clean" => run(args, |(p,): (profile::Profile,)| profile::clean(&p)),
