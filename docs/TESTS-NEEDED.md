@@ -189,6 +189,9 @@ Android TV set up over network ADB.
   Settings shows the new address.
 - [ ] **Off the network.** On mobile data: a cast fails with "couldn't reach", and no card claims success.
 - [ ] **Logs.** `adb logcat -s PhonePlugin CastClient`: no crashes; nothing on the main thread.
+- [ ] **In a plan, Cast only.** With only a Cast device set up (no ADB TV): "what devices do I have" names it with
+  what it's showing; "open this link on my PC, then put it on the TV" asks once for the TV step (a card naming the
+  link), and it plays.
 ## MCP on the phone (added 2026-12-17)
 
 Build: an APK from `claude/devices-mcp`. JS and Rust tests pass against a fake server; the Kotlin change to

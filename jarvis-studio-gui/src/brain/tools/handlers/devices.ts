@@ -10,8 +10,9 @@
  * - `device_plan` checks a whole plan in the Rust core, then runs its steps in order, each
  *   through dispatch() again (`deps.dispatchStep`): a PC task through pc_task's own gate,
  *   a phone tool through the one dispatcher with its own approval, a hand-off or a file
- *   through `devices` with the phone's yes. The first step that fails or is declined stops
- *   it, and the reply says which steps ran.
+ *   through `devices` with the phone's yes, a cast through tv_control, which asks its own
+ *   (so a step asks once). The first step that fails or is declined stops it, and the
+ *   reply says which steps ran.
  */
 
 import type { ActionSpec, ToolResult } from "../../types";
@@ -28,6 +29,7 @@ import {
 } from "../../remote/devices";
 import { LINK_OFF } from "../../remote/deviceLink";
 import { Tv } from "../../remote/tv";
+import { hasTv, nativeCast, runCastControl, type CastTv } from "../../remote/cast";
 import { screenText } from "../../assistScreen";
 import { chatFile, receivedFile } from "../../chatFiles";
 import { getArtifact, listArtifacts, type Artifact } from "../../artifacts";
@@ -89,7 +91,8 @@ async function status(deps: DispatchDeps): Promise<ToolResult> {
         ? { kind: "pc", state: "online", detail: "online" }
         : { kind: "pc", state: "offline", detail: "offline (not connected)" },
     );
-  if (!deps.tv) lines.push({ kind: "tv", state: "not_set_up" });
+  if (!deps.tv && deps.castTv) lines.push(await castLine(deps.castTv));
+  else if (!deps.tv) lines.push({ kind: "tv", state: "not_set_up" });
   else {
     try {
       const r = await new Tv(deps.tv, (ms) => new Promise((res) => setTimeout(res, ms))).status();
@@ -116,6 +119,17 @@ async function status(deps: DispatchDeps): Promise<ToolResult> {
       : "“Let my phone and PC work together” is off (Settings ▸ Devices ▸ Your PC): nothing moves between them until the user turns it on."
     : "";
   return { ok: true, summary: [devicesNote(lines), switchLine].filter(Boolean).join("\n") };
+}
+
+/** A TV set up only as a Google Cast device (remote/cast.ts): its status, read back from
+ *  the device. A status read asks nothing, so the approval it is given is never used. */
+async function castLine(tv: CastTv): Promise<DeviceLine> {
+  const r = await runCastControl(tv, "status", "", "", {
+    ...nativeCast,
+    approve: async () => ({ ok: false, result: { ok: false, summary: "Nothing was asked." } }),
+  }).catch((err: unknown) => ({ ok: false, summary: String((err as Error)?.message ?? err) }));
+  const detail = r.summary.replace(/\.$/, "");
+  return { kind: "tv", state: r.ok ? "online" : "unreachable", detail };
 }
 
 // ── continue_on_pc ──
@@ -317,7 +331,7 @@ export const devicePlan: Handler = async (spec, deps) => {
     pcPaired: Boolean(deps.remote),
     pcOnline: Boolean(deps.remote?.online?.() ?? deps.remote),
     linkOn: Boolean(link?.on),
-    tvPaired: Boolean(deps.tv),
+    tvPaired: hasTv(deps),
   });
   if (!verdict.ok)
     return {
@@ -419,7 +433,8 @@ async function runStep(
         pcPaired: Boolean(deps.remote),
         pcOnline: Boolean(deps.remote?.online?.() ?? deps.remote),
         pcTools: deps.remote?.tools?.available() ?? [],
-        tvPaired: Boolean(deps.tv),
+        tvPaired: hasTv(deps),
+        mcpServers: deps.mcp?.palette() ?? [],
       });
       if (!palette.some((d) => d.name === tool))
         return {
@@ -435,19 +450,9 @@ async function runStep(
       return r;
     }
     case "tv.cast": {
+      // tv_control asks the device approval itself, with what it resolved "this" or the
+      // link to (handlers/tv.ts, remote/cast.ts): asking here as well asked twice.
       const what = String(a.what ?? "this");
-      const yes = await approveDeviceAct(deps, {
-        target: "tv",
-        act: "cast",
-        title: "Put this on your TV?",
-        body: what === "this" ? "What's playing on this phone, at the same point" : what,
-        reason:
-          what === "this"
-            ? "move what's playing on the phone to the TV"
-            : `play ${clip(what, 120)} on the TV`,
-        targetLabel: "your TV",
-      });
-      if (!yes.ok) return yes.result;
       return run({ type: "tv_control", do: "cast", target: what === "this" ? "" : what }, n);
     }
     default:

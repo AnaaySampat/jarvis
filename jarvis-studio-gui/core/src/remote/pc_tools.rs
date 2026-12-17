@@ -482,7 +482,7 @@ fn check_tool(obj: &Map<String, Value>) -> Result<(), String> {
     if description.is_empty() || js::utf16_len(description) > 400 || has_control(description) {
         return Err("its description isn't 1 to 400 characters of plain text".into());
     }
-    if !safe_uint(obj.get("version")).is_some_and(|v| v >= 1) {
+    if safe_uint(obj.get("version")).is_none_or(|v| v < 1) {
         return Err("its version isn't a whole number from 1".into());
     }
     let schema = arg_schema(obj.get("input_schema"))?;
