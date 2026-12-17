@@ -22,8 +22,15 @@ vi.mock("../../brain/platform", () => ({
 vi.mock("../../brain/tools/httpClient", () => ({ isOffline: () => false }));
 vi.mock("../../brain/remote/tv", () => ({ linkUrl: vi.fn(), parseLink: vi.fn() }));
 vi.mock("./storage", () => ({ SHARE_KEY: "k", kv: { get: vi.fn(), set: vi.fn() } }));
+const c = vi.hoisted(() => ({
+  noteShared: vi.fn(),
+  urlsIn: vi.fn(() => []),
+  castPlan: vi.fn(() => ({ ok: false })),
+}));
+vi.mock("../../brain/remote/cast", () => c);
 
 const { useAutoTurns } = await import("./useAutoTurns");
+const platform = await import("../../brain/platform");
 
 let view;
 const events = () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() });
@@ -80,4 +87,38 @@ it("keeps the run counted when it was answered, or when the user stopped it", as
   view = null;
   await runOnce(null);
   expect(r.unmarkRoutineRan).not.toHaveBeenCalled();
+});
+
+it("keeps a share for 'this', and sends a video link only the Cast device can play there", async () => {
+  r.dueRoutines.mockReturnValue([]);
+  platform.pollShare.mockResolvedValueOnce({ seq: 1, boot: "b", text: "look https://x.io/a.mp4" });
+  c.urlsIn.mockReturnValueOnce(["https://x.io/a.mp4"]);
+  c.castPlan.mockReturnValueOnce({ ok: true });
+  const sendMessage = vi.fn(async () => true);
+  function Harness() {
+    useAutoTurns({
+      secretsReady: true,
+      busyRef: { current: false },
+      listeningRef: { current: false },
+      brainRef: { current: {} },
+      sendMessage,
+      pushWarning: vi.fn(),
+      tvSetUp: false,
+      castSetUp: true,
+    });
+    return null;
+  }
+  await act(async () => {
+    view = create(<Harness />);
+  });
+  await vi.waitFor(() => expect(sendMessage).toHaveBeenCalled());
+  expect(c.noteShared).toHaveBeenCalledWith("look https://x.io/a.mp4");
+  expect(sendMessage).toHaveBeenCalledWith(
+    "Play this on the TV: https://x.io/a.mp4",
+    "📺 https://x.io/a.mp4",
+    undefined,
+    false,
+    { action: { type: "tv_control", do: "cast", target: "https://x.io/a.mp4" } },
+  );
+  r.dueRoutines.mockReturnValue([{ name: "gym", prompt: "b" }]);
 });

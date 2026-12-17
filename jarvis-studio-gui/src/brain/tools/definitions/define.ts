@@ -15,6 +15,7 @@
 import type { ActionSpec, Capabilities, ToolDeclaration, ToolParam } from "../../types";
 import type { ToolGroup } from "../registry";
 import type { PcTool } from "../../remote/pcTools";
+import type { McpPaletteServer } from "../../remote/mcp";
 
 /** A tool call's arguments, as validated against the declaration. */
 export type ToolArgs = Record<string, unknown>;
@@ -36,6 +37,9 @@ export interface PaletteFacts {
   pcTools: readonly PcTool[];
   /** An Android TV is set up. */
   tvPaired: boolean;
+  /** The user's MCP servers that are turned on (remote/mcp.ts), with their tools once
+   *  listed; empty when none is. */
+  mcpServers: readonly McpPaletteServer[];
 }
 
 export interface ToolDef {

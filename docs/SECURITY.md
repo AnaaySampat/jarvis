@@ -40,6 +40,15 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which keeps
   the user's recent words on the phone, encrypted, for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- MCP servers on the phone (2026-12-17, not yet run on a phone) are the user's own, each off
+  until turned on. An address must be https, or http only to the phone's own network
+  (private IPv4, 100.64/10, localhost, Tailscale IPv6); no userinfo; redirects aren't
+  followed and the bearer token, kept in Keystore and never logged or shown back, goes only
+  to that address. A tool runs unasked only when the server marks it read-only and no effect
+  word is in its name or description; anything else asks on the card and the F4
+  notification. Results are text only, capped and fenced as untrusted data (M1 still
+  applies: the turn that reads them has the full tool set, but every send still asks). Not
+  offered to PC, WhatsApp or Telegram requests.
 - Background model calls (F1, 2026-12-13, not yet run on a phone) send no key over the
   bridge and write none anywhere new. The app syncs a keyless plan (`model_plan_sync`): each
   route's URL and headers with `{key}` in one auth header, the Keystore secret's name and a
@@ -113,8 +122,8 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   earlier request; missions and their logs (reports written from those messages) sit in app-private preferences, and
   the notification is hidden on the lock screen. Every mission decision is the Rust core's over JNI; without the core
   nothing is saved or checked.
-- The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC, the
-  Windows side isn't built) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
+- The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC; the
+  Windows side built 2026-12-17, not yet run with the phone) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
   turns them on. The phone takes a tool listing only when it verifies against the host key
   pinned at pairing, was signed within 10 minutes, answers this phone's request and holds
   only tools marked read-only; single tools whose name or description reads like an effect,
@@ -126,6 +135,18 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   pasting it, so sends and calls still need approval. The read-only promise rests on the paired
   PC's honesty: a compromised PC that signs a lying listing could run whatever it likes behind
   a read-only name, but it could already run PC tasks.
+- Phone and PC as one (idea 12, 2026-12-17, phone half; never run between devices) is off
+  until "Let my phone and PC work together" turns it on, and rides only the paired, signed
+  link. Every act from the phone (a link or text handed over, a file sent or fetched, each
+  acting step of a plan) waits for the phone's yes (card and F4 notification). From the PC,
+  a link or text is only a notification the user taps, never opened by itself; a file is
+  taken with no prompt while the switch is on, which lets a compromised PC drop files of up
+  to 50 MB into Download/JARVIS, but never an app, installer, script or disk image (35
+  extensions and 11 media types refused by the core and again natively), never under a
+  path, and never kept unless its SHA-256 matches. The phone serves a file only by the
+  opaque id it registered for that send (30 minutes), never by path. Text that a hand-off
+  or the screen carries is data: only a link is taken from the screen. `device_plan` is not
+  offered to turns from the PC, WhatsApp or Telegram (M1).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 
@@ -351,6 +372,34 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   (N4).
 - Reach is the home LAN, or the user's tailnet if they put Tailscale on the TV.
 - To undo: turn off USB debugging on the TV and revoke its debugging authorisations.
+
+### Google Cast (added 2026-12-17)
+
+- **A trust-all TLS socket, on purpose and fenced.** Cast devices present a self-signed
+  certificate that no CA vouches for, so the Cast v2 socket (`TlsCastWire` in
+  `CastClient.kt`) uses a TrustManager that accepts any certificate and does no hostname
+  check. It is created for that one socket only (its own `SSLContext`, never the default
+  one), and `TlsCastWire.open` refuses any address that isn't a **literal** private-LAN IP
+  (10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7; `CastProtocol.isPrivateLan`).
+  No hostname is resolved, so DNS can't point it elsewhere, and no Tailscale (100.64/10) or
+  public address is reachable this way. Discovery drops any device outside those ranges
+  too.
+- **What that leaves.** Someone on the same Wi-Fi can impersonate a Cast device (answer on
+  8009, or advertise `_googlecast._tcp`). They would see the link being cast (which the user
+  chose to show on a TV) and can lie about what is playing, so a read-back from a spoofed
+  device is only as good as the network. They get nothing else: the socket carries no
+  credentials, and the phone sends only `connection`, `heartbeat`, `receiver` and `media`
+  messages it builds itself.
+- **Device text is untrusted.** Names, app names and titles from the device are stripped of
+  control characters and capped on both sides (`CastProtocol.clean`, `platform/cast.ts`),
+  and are shown as data. The chosen device is stored as id, name, model and literal address
+  (`sanitizeCastConfig`).
+- **YouTube.** Casting a YouTube video calls YouTube's lounge API over HTTPS (normal
+  certificate checks) with the screen id the TV gave; no Google account is involved.
+- **"This" reads untrusted text.** Only an http(s) link is taken out of the screen text or a
+  share; nothing else in it reaches the TV or a model turn from this path. Every cast, on
+  either TV, needs the device approval ("Put this on <TV>?") first, and a no sends nothing.
+- To undo: Remote PC & TV ▸ Google Cast ▸ Forget this Cast device.
 
 ### WhatsApp commands and requests from the PC
 

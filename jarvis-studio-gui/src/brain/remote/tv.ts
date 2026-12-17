@@ -34,6 +34,8 @@ export type TvShell = ((command: string) => Promise<ShellReply>) & {
   wake?: () => Promise<ToolResult | null>;
   /** A screenshot of the TV (TvAdb.capture), for look / task (remote/tvSight.ts). */
   capture?: () => Promise<TvCapture>;
+  /** What to call it on an approval card ("Living room TV"); "the TV" when unset. */
+  label?: string;
 };
 
 /** A TV screenshot: `image` base64 JPEG; `blocked` = nothing capturable or all black (a
@@ -627,6 +629,8 @@ export async function runTvControl(
         return await tv.power(false);
       case "key":
         return await tv.key(target);
+      case "stop":
+        return await tv.key("stop");
       case "status":
         return await tv.status();
       default:

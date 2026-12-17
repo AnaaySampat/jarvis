@@ -10,6 +10,7 @@ import { webSpeechTTS } from "../../brain/platform/webspeech";
 import { timingLine } from "../../brain/turnTiming";
 import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
 import { screenFile } from "../../brain/assistScreen";
+import { rememberChatFile } from "../../brain/chatFiles";
 import { isOnline, publicChatError } from "../useChatActivity";
 import { chatFailure } from "../../brain/chatFailure";
 import { fileBase64, shrinkToJpeg } from "./media";
@@ -384,6 +385,8 @@ export function useChatTurns({
   const sendUpload = useCallback(
     async (file, prompt) => {
       if (busyRef.current || !file) return;
+      // Kept in memory for 30 minutes, so "send this to my PC" can name it (devices-v1).
+      rememberChatFile(file.name || "file", file);
       const kind = fileKind(file.name || "", file.type || "");
       if (kind === "pdf" || kind === "text") {
         if (kind === "pdf" && file.size > PDF_CAP) {

@@ -16,6 +16,7 @@ import {
 } from "../../brain/schedule/routines";
 import { syncIntentFires, syncStandingIntents } from "../../brain/schedule/intents";
 import { linkUrl, parseLink } from "../../brain/remote/tv";
+import { castPlan, noteShared, urlsIn } from "../../brain/remote/cast";
 import { SHARE_KEY, kv } from "./storage";
 
 export function useAutoTurns({
@@ -26,6 +27,7 @@ export function useAutoTurns({
   sendMessage,
   pushWarning,
   tvSetUp,
+  castSetUp = false,
 }) {
   // Timed routines. Fires from here because this is the only place a brain turn can
   // run; the trade-off is it only happens while the WebView is awake (see routines.ts).
@@ -104,13 +106,29 @@ export function useAutoTurns({
       const key = `${share.boot}:${share.seq}`;
       if (kv.get(SHARE_KEY) === key) return;
       kv.set(SHARE_KEY, key);
+      // Kept for "put this on the TV" later (remote/cast.ts), whatever happens now.
+      noteShared(share.text);
       const link = parseLink(share.text);
-      if (!link) {
-        pushWarning("Shared with JARVIS: only a YouTube or Netflix link can be played on the TV.");
-      } else if (!tvSetUp) {
+      // A video, song or picture link only the Cast device can play (not YouTube/Netflix).
+      let castOnly = "";
+      try {
+        if (!link) castOnly = urlsIn(share.text, 5).find((u) => castPlan(u).ok) || "";
+      } catch {
+        /* the Rust core isn't loaded: only YouTube/Netflix links, as before */
+      }
+      const url = link ? linkUrl(link) : castOnly;
+      if (!url) {
+        pushWarning(
+          castSetUp
+            ? "Shared with JARVIS: only a YouTube video or a link to a video, song or picture can be played on the TV."
+            : "Shared with JARVIS: only a YouTube or Netflix link can be played on the TV.",
+        );
+      } else if (!tvSetUp && !castSetUp) {
         pushWarning("Set up your TV under Remote PC & TV to play shared links on it.");
+      } else if (castOnly && !castSetUp) {
+        pushWarning("Shared with JARVIS: only a YouTube or Netflix link can be played on the TV.");
       } else {
-        const url = linkUrl(link);
+        // The device approval ("Put this on <TV>?") is asked inside tv_control.
         void sendMessage(`Play this on the TV: ${url}`, `📺 ${url}`, undefined, false, {
           action: { type: "tv_control", do: "cast", target: url },
         });
@@ -123,5 +141,5 @@ export function useAutoTurns({
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [sendMessage, secretsReady, pushWarning, tvSetUp, busyRef, brainRef]);
+  }, [sendMessage, secretsReady, pushWarning, tvSetUp, castSetUp, busyRef, brainRef]);
 }

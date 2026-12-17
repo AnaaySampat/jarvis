@@ -120,6 +120,29 @@ internal class WhatsAppReplyArgs {
     var text: String = ""
 }
 
+/** A hand-off from the paired PC to show (DeviceLink.handoff, devices-v1). */
+@InvokeArg
+internal class DeviceHandoffArgs {
+    var handoffId: String = ""
+    var kind: String = ""
+    var title: String = ""
+    var url: String = ""
+    var text: String = ""
+}
+
+/** One step of a file arriving from the paired PC (DeviceLink.file, devices-v1). */
+@InvokeArg
+internal class DeviceFileArgs {
+    var op: String = ""
+    var transferId: String = ""
+    var offset: Long = 0
+    var data: String = ""
+    var filename: String = ""
+    var mediaType: String = ""
+    var sha256: String = ""
+    var size: Long = 0
+}
+
 @InvokeArg
 internal class TelegramConfigArgs {
     var enabled: Boolean = false
@@ -296,6 +319,38 @@ internal class ConfigSecretSetArgs {
 internal class TvShellArgs {
     var host: String = ""
     var command: String = ""
+}
+
+// Google Cast (CastClient.kt): find devices, play a link, read / pause / stop it.
+@InvokeArg
+internal class CastDiscoverArgs {
+    var timeoutMs: Int = 4000
+}
+
+@InvokeArg
+internal class CastTargetArgs {
+    var host: String = ""
+    var port: Int = 8009
+}
+
+@InvokeArg
+internal class CastPlayArgs {
+    var host: String = ""
+    var port: Int = 8009
+    var receiver: String = ""
+    var url: String = ""
+    var contentType: String = ""
+    var videoId: String = ""
+    var title: String = ""
+    var startS: Int = 0
+    var kind: String = ""
+}
+
+@InvokeArg
+internal class CastMediaArgs {
+    var host: String = ""
+    var port: Int = 8009
+    var action: String = ""
 }
 
 @InvokeArg
@@ -687,6 +742,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     private val deviceIdentity by lazy { DeviceIdentityManager(activity.applicationContext) }
     private val secureSecrets by lazy { SecureSecretStore(activity.applicationContext) }
     private val tvAdb by lazy { TvAdb(activity.applicationContext) }
+    private val castClient by lazy { CastClient() }
+    private val castDiscovery by lazy { CastDiscovery(activity.applicationContext) }
 
     override fun load(webView: WebView) {
         super.load(webView)
@@ -1587,6 +1644,82 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 put("sig", c.sig)
                 put("summary", c.summary)
             })
+        }
+    }
+
+    /** Cast devices on the home Wi-Fi (CastDiscovery: mDNS `_googlecast._tcp`). */
+    @Command
+    fun castDiscover(invoke: Invoke) {
+        val args = invoke.parseArgs(CastDiscoverArgs::class.java)
+        autonomyScope.launch {
+            val scan = try {
+                castDiscovery.scan(args.timeoutMs.toLong())
+            } catch (e: Exception) {
+                CastDiscovery.Scan(emptyList(), "Looking for Cast devices failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject().apply {
+                put("ok", scan.error.isEmpty())
+                put("devices", CastProtocol.devicesJson(scan.devices))
+                put("summary", scan.error)
+            })
+        }
+    }
+
+    /** Play a link on a Cast device; `ok` only once the device reports it playing. */
+    @Command
+    fun castPlay(invoke: Invoke) {
+        val a = invoke.parseArgs(CastPlayArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.play(
+                    CastClient.Play(a.host, a.port, a.receiver, a.url, a.contentType, a.videoId, a.title, a.startS, a.kind),
+                )
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Casting failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** What the Cast device is playing (its receiver and media status). */
+    @Command
+    fun castStatus(invoke: Invoke) {
+        val a = invoke.parseArgs(CastTargetArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.status(a.host, a.port)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Reading the Cast device failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** Stop casting: the app is closed, read back from the receiver. */
+    @Command
+    fun castStop(invoke: Invoke) {
+        val a = invoke.parseArgs(CastTargetArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.stop(a.host, a.port)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Stopping the Cast device failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** Pause or resume on the Cast device, read back from its media status. */
+    @Command
+    fun castMedia(invoke: Invoke) {
+        val a = invoke.parseArgs(CastMediaArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.media(a.host, a.port, a.action)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "The Cast device didn't take that (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
         }
     }
 
@@ -3141,6 +3274,38 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Answer one WhatsApp command in its chat, through WhatsApp's notification. */
+    /** A link or text the paired PC handed over: a notification the user taps, never
+     *  opened by itself (DeviceLink.kt, devices-v1). */
+    @Command
+    fun deviceHandoff(invoke: Invoke) {
+        val args = invoke.parseArgs(DeviceHandoffArgs::class.java)
+        autonomyScope.launch {
+            val r = DeviceLink.handoff(activity.applicationContext, args.handoffId, args.kind, args.title, args.url, args.text)
+            invoke.resolve(result(r.ok, r.summary).apply { if (r.code.isNotEmpty()) put("code", r.code) })
+        }
+    }
+
+    /** A file arriving from the paired PC, one step at a time; saved only into
+     *  Download/JARVIS once its SHA-256 checks out (DeviceLink.kt, devices-v1). */
+    @Command
+    fun deviceFile(invoke: Invoke) {
+        val args = invoke.parseArgs(DeviceFileArgs::class.java)
+        autonomyScope.launch {
+            val r = DeviceLink.file(
+                activity.applicationContext, args.op, args.transferId, args.offset, args.data,
+                args.filename, args.mediaType, args.sha256, args.size,
+            )
+            invoke.resolve(
+                result(r.ok, r.summary).apply {
+                    if (r.code.isNotEmpty()) put("code", r.code)
+                    if (r.savedAs.isNotEmpty()) put("savedAs", r.savedAs)
+                    if (r.outboxPath.isNotEmpty()) put("outboxPath", r.outboxPath)
+                    put("bytes", r.bytes)
+                },
+            )
+        }
+    }
+
     @Command
     fun whatsappReply(invoke: Invoke) {
         val args = invoke.parseArgs(WhatsAppReplyArgs::class.java)

@@ -218,7 +218,9 @@ export interface DirectControl {
 export interface DecisionView {
   id: string;
   /** "question": "which Priya?", answered by picking a person (nothing is sent by it). */
-  kind: "message" | "call" | "question" | "step";
+  /** "step": a phone task step's OK. "device": a cross-device act (devices-v1): the yes is recorded natively, the app's
+   *  waiting turn carries the act out. */
+  kind: "message" | "call" | "question" | "step" | "device";
   title: string;
   body: string;
   /** open → approved → done | failed; open → declined | expired; a question: open →
@@ -244,7 +246,7 @@ export interface DecisionRouter {
   /** Open a decision for exactly this comm_action, or a "which one?" question; its id,
    *  or null when it can't. */
   open(
-    kind: "message" | "call" | "question",
+    kind: "message" | "call" | "question" | "device",
     title: string,
     body: string,
     payload: Record<string, unknown>,
@@ -1568,3 +1570,42 @@ export const androidPlatform: Platform = {
   },
   openAccessibilitySettings: () => phoneInvoke("open_accessibility_settings"),
 };
+
+// ── Phone and PC as one (DeviceLink.kt, devices-v1) ──
+
+/** A native step's reply for a file from the PC (DeviceLink.file). */
+export interface DeviceFileReply {
+  ok: boolean;
+  summary: string;
+  code?: string;
+  savedAs?: string;
+  outboxPath?: string;
+  bytes?: number;
+}
+
+/** A link or text the PC handed over, shown as a notification the user taps. Null
+ *  off-device. */
+export function deviceHandoff(args: {
+  handoffId: string;
+  kind: string;
+  title: string;
+  url: string;
+  text: string;
+}): Promise<{ ok: boolean; summary: string; code?: string } | null> {
+  return phoneJson("device_handoff", args);
+}
+
+/** One step of a file arriving from the PC: begin, append (one base64 chunk), finish
+ *  (checksum checked, saved in Download/JARVIS), abort. Null off-device. */
+export function deviceFile(args: {
+  op: "begin" | "append" | "finish" | "abort";
+  transferId: string;
+  offset: number;
+  data: string;
+  filename: string;
+  mediaType: string;
+  sha256: string;
+  size: number;
+}): Promise<DeviceFileReply | null> {
+  return phoneJson("device_file", args);
+}

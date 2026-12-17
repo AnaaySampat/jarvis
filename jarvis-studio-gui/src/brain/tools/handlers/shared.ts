@@ -83,9 +83,17 @@ export interface DispatchDeps {
       list(): Promise<ToolResult>;
       call(tool: string, argsText: string): Promise<ToolResult>;
     } | null;
+    /** Phone and PC as one (remote/deviceLink.ts DeviceLinkClient, devices-v1): hand-offs
+     *  and files over this link, and the PC's presence. */
+    devices?: import("../../remote/deviceLink").DeviceLinkClient | null;
   } | null;
   /** The user's TV (network ADB, remote/tv.ts), or null when none is set up. */
   tv?: TvShell | null;
+  /** The Cast device the user picked (remote/cast.ts), or null when none is. */
+  castTv?: import("../../remote/cast").CastTv | null;
+  /** The user's MCP servers (remote/mcp.ts McpClient); `palette` is empty until one is
+   *  added and turned on. */
+  mcp?: import("../../remote/mcp").McpDeps | null;
   /** Optional activity feed sink. Receives agent_* shaped events. */
   onAgentEvent?: (ev: { event: string; data?: Record<string, unknown> }) => void;
   /** JARVIS driving its OWN HUD: a `control_interface` action → the React layer
@@ -122,6 +130,9 @@ export interface DispatchDeps {
   /** A turn limited to these tools (a command from the paired PC: FROM_PC_TOOLS). The
    *  turn loop refuses any other call, advertised or not, before it is dispatched. */
   onlyTools?: ReadonlySet<string>;
+  /** Set by dispatch() for `device_plan` alone: one step of the plan, run through this same
+   *  chokepoint (availability, activity, its own approval), never around it. */
+  dispatchStep?: (spec: ActionSpec, step: number) => Promise<ToolResult>;
 }
 
 /** One tool's execution, given its spec and the dispatcher's deps. */

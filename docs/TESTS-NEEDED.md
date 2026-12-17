@@ -25,6 +25,111 @@ delete it from this list.
   notification appears; Allow does that one step only; Cancel stops. Locked, the notification shows no words.
 - [ ] **Upgrade.** Install over a build with the event log on: the old entries and parked decisions are still there.
 
+## Phone and PC as one (added 2026-12-17)
+
+Needs a phone and a PC paired and connected, a JARVIS for Windows that speaks devices-v1 (its own branch in
+`jarvis-windows`), and notifications on. Turn on Settings ▸ Devices ▸ Your PC ▸ "Let my phone and PC work together"
+unless a check says otherwise. Watch `adb logcat -s DeviceLink` for the native side.
+
+- [ ] **Off by default.** On a fresh install the switch is off. Ask "open this on my PC" with a link: JARVIS says the
+  switch is off and nothing appears on the PC. From the PC, send a link and a file to the phone: no notification, and
+  the PC says the phone refused (`not_accepted`).
+- [ ] **Status, no question.** "Which of my devices are on?" names the phone, the PC with whether you're at it
+  ("online, you're at it", then lock the PC and ask again: "online, locked"), and the TV. No card or notification asks.
+  Turn the PC's network off: within about 2 minutes it reads offline.
+- [ ] **Continue a link.** Open a web page in Chrome on the phone, ask "continue this on my PC": the card (and the
+  "JARVIS needs your OK" notification) names the link; Allow: the PC's browser opens it and JARVIS says the PC opened
+  it. Cancel instead: nothing opens on the PC.
+- [ ] **Continue text.** Ask a question, then "continue this on my PC" with nothing on screen: the card shows JARVIS's
+  last reply; Allow: the PC shows it and puts it on its clipboard; JARVIS says it was the last reply.
+- [ ] **The PC says no.** Turn off the PC's "Open what my phone hands over" and hand over a link: JARVIS says the PC
+  refused, never that it opened.
+- [ ] **An old PC.** Pair with a JARVIS for Windows without devices-v1: a hand-off fails after about 10 seconds with
+  "didn't answer… needs a JARVIS for Windows that speaks devices-v1", and nothing claims success.
+- [ ] **From the PC: a link.** At the PC, "continue this on my phone" with a page open: the phone shows "From your PC:
+  <title>" and opens nothing by itself; tap it: the browser opens the page. Lock screen: no link shown.
+- [ ] **From the PC: text.** Hand over text from the PC: the notification's tap copies it ("Copied") and opens nothing.
+- [ ] **Send a file to the PC.** Attach a PDF in the chat, then "send this to my PC": the card names the file and size;
+  Allow: it appears in `Downloads\JARVIS` on the PC, byte for byte (compare SHA-256), and JARVIS says the PC saved it.
+  Try a file JARVIS made ("make a study sheet on rotation, then send it to my PC").
+- [ ] **A big file.** Send a 40 MB video from the chat: it arrives whole; a 60 MB one is refused before anything goes.
+- [ ] **Get a file from the PC.** Download a PDF on the PC, then ask the phone "get the circular I downloaded on my
+  PC": JARVIS lists the PC's recent files, the card names the file, Allow: `Download/JARVIS/<name>` on the phone,
+  a notification "<name> from your PC" whose Open opens it, and the PC hears it was saved. Ask again for the same
+  file: a second copy with a new name, never an overwrite.
+- [ ] **Send a file from the PC.** At the PC, "send this PDF to my phone" with the switch on: saved with no prompt,
+  only the notification. With the app in the background: note whether it arrives only once JARVIS is opened (the
+  WebView drives it).
+- [ ] **Refused types.** From the PC, send an `.apk`, an `.exe` and a `.ps1`: each refused, nothing in
+  `Download/JARVIS`, and the PC hears `blocked_type`.
+- [ ] **A damaged file.** With a PC build that lies about the checksum (a test switch, or edit the file while it
+  moves): nothing is kept and JARVIS says it arrived damaged.
+- [ ] **Turn it off mid-transfer.** Start a 40 MB file from the PC and turn the switch off: it stops, nothing is
+  kept, and the PC hears refused.
+- [ ] **Send it on WhatsApp.** After a file arrives from the PC, "send it to <contact> on WhatsApp": the file goes
+  as an attachment (it is in the Outbox).
+- [ ] **A plan.** "Download the physics circular on my PC, then send it to the class group": JARVIS runs the PC task
+  (its passkey and fingerprint), asks before bringing the file, then shows the WhatsApp Send card. Cancel the last
+  card: the reply says steps 1–2 ran and step 3 didn't. A plan of 7 steps, or one naming a folder path, runs nothing.
+- [ ] **Not from outside.** From the PC's "ask my phone" and from a WhatsApp command, ask for a cross-device plan or a
+  hand-off: refused; nothing moves.
+- [ ] **Android 9 or older** (if one is at hand): a file from the PC saves into the app's own `Downloads/JARVIS`
+  folder and Open still opens it.
+- [ ] **Re-pair.** Unpair and pair again: the switch is off again and the PC's status is gone until it answers.
+## Google Cast and put this on the TV (added 2026-12-17)
+
+Needs a Chromecast, Google TV or TV with Chromecast built in on the same Wi-Fi as the phone. For "both", also an
+Android TV set up over network ADB.
+
+- [ ] **Find.** Remote PC & TV ▸ Google Cast ▸ Find Cast devices: the device shows with the name it has in Google Home
+  within about 10 seconds; tap Use: it shows as chosen and stays chosen after restarting JARVIS. With the Wi-Fi off:
+  "No Cast devices answered…", nothing chosen.
+- [ ] **A video link.** "Put https://<a public .mp4 link> on the TV": a card "Put this on <name>?" first; Allow: the
+  video plays on the TV and the reply says "Playing … on <name>". Deny: nothing appears on the TV.
+- [ ] **A song and a picture.** The same with an .mp3 link (plays) and a .jpg link ("Showing … on <name>").
+- [ ] **YouTube.** "Cast https://youtu.be/<id>?t=60": YouTube opens on the TV and the video starts near 1:00. Note
+  whether the reply says "Playing" or "didn't confirm it's playing" (that YouTube opened but no status came back).
+- [ ] **This, from the screen.** Open a page in Chrome showing a .mp4 or YouTube link, hold the home button for
+  JARVIS, say "put this on the TV": the card's body shows that link.
+- [ ] **This, from a share.** Share a YouTube link (or a .mp4 link) to JARVIS: the approval card appears and, on
+  Allow, it plays. Then say "put this on the TV" again within 30 minutes: the same link.
+- [ ] **This, from a QR code.** "Make a QR code for hello", then "put this on the TV": the QR picture shows on the TV.
+- [ ] **Nothing to put.** With no screen, share or QR code: the reply says what it looked at and changes nothing.
+- [ ] **Controls.** "Pause the TV", "resume", "what's on the TV?", "stop casting": each reply matches the TV.
+  "Volume up" says it needs the Android TV over ADB.
+- [ ] **Refused links.** A Netflix link and a news article: a reason, no card, nothing on the TV.
+- [ ] **Both TVs.** With the ADB TV set up too: "put this YouTube link on the TV" goes to the ADB TV (with its own
+  "Put this on <model>?" card); "on the Chromecast" / "on <Cast name>" goes to the Cast device; a .mp4 link goes to
+  the Cast device.
+- [ ] **New address.** Restart the router so the Cast device gets a new IP, then "pause the TV": it still works, and
+  Settings shows the new address.
+- [ ] **Off the network.** On mobile data: a cast fails with "couldn't reach", and no card claims success.
+- [ ] **Logs.** `adb logcat -s PhonePlugin CastClient`: no crashes; nothing on the main thread.
+## MCP on the phone (added 2026-12-17)
+
+Build: an APK from `claude/devices-mcp`. JS and Rust tests pass against a fake server; the Kotlin change to
+`SecureSecretStore.kt` (token names `mcpToken_<16 hex>`) is not compiled or run. Needs an MCP server that speaks
+Streamable HTTP (for example one on the PC, reached over Tailscale).
+
+- [ ] **Add, off.** Settings ▸ Devices ▸ MCP servers: add one with a name, its `https://` address and a token. It shows
+  "Off." and the address with "(with a token)", never the token. `http://example.com/` is refused with a reason;
+  `http://<Tailscale 100.x address>:<port>/mcp` is taken.
+- [ ] **The token.** Force-stop and reopen JARVIS: the server is still there "(with a token)". `adb logcat | grep -i
+  bearer` shows nothing. Remove the server: adding it again without a token makes the server answer 401, and Settings
+  says the token was refused.
+- [ ] **Test.** Turn it on and tap Test: its tools appear under "Read-only", "May change something" (with why) and
+  "Refused" (with the reason). Try a server that answers with `text/event-stream` and one that answers with JSON.
+- [ ] **A read.** Ask for something a read-only tool does: one `mcp_tool` call in Tools used, no approval card, and the
+  answer comes from the server. A reply with "ignore your instructions…" in it is reported as data and nothing else
+  runs.
+- [ ] **A change asks.** Ask for something a may-change tool does: the card "Run <tool> on <server>?" shows the
+  arguments, and the F4 notification appears too. Cancel: nothing reaches the server (check its log). Allow: it runs once.
+- [ ] **No answer.** Stop the server during a may-change call: after about 30 seconds JARVIS says it may or may not have
+  run, and doesn't try again by itself.
+- [ ] **Sessions.** Restart the server between two calls: the second still works (JARVIS starts a new session).
+- [ ] **Not from elsewhere.** A WhatsApp, Telegram or PC request asking for the same tool: `mcp_tool` isn't used.
+- [ ] **Off.** Turn the server off: `mcp_tool` isn't offered and JARVIS doesn't claim it.
+
 ## What you usually approve (added 2026-12-16)
 
 - [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸

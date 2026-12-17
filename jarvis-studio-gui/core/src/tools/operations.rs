@@ -27,9 +27,18 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
     if spec_type == "tv_control" {
         return !matches!(do_text, "status" | "look");
     }
+    // Phone, PC and TV as one (remote/devices.rs): only the status reads.
+    if spec_type == "devices" {
+        return do_text != "status";
+    }
     // A mission's preview saves nothing (manage_mission add without confirmed).
     if spec_type == "mission" {
         return !matches!(do_text, "list" | "preview");
+    }
+    // MCP on the phone (remote/mcp.rs): listing a server's tools is a read; a call is an
+    // effect, since a may-change tool can't be told from a read by the spec alone.
+    if spec_type == "mcp_tool" {
+        return do_text != "list";
     }
     // A read again after a change must run again, not come back as the earlier one.
     if spec_type == "edit_artifact" {
@@ -158,6 +167,9 @@ fn effect_target(spec: &Value) -> Option<String> {
         // A learned task is one fixed procedure in one app: running it again is the retry.
         "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
         "message" | "call" => format!("{ty}:{}", text("to")),
+        // The same tool on the same MCP server, whatever its arguments: an unconfirmed
+        // change there may have landed.
+        "mcp_tool" => format!("mcp_tool:{}:{}", text("server"), text("tool")),
         // The same button on the same notifications: a press the app didn't confirm may
         // still have landed.
         "notification_act" => format!(
@@ -178,6 +190,16 @@ fn effect_target(spec: &Value) -> Option<String> {
             text("all")
         ),
         "set_volume" | "play_media" | "navigate" => ty.to_owned(),
+        // The same link, text or file to or from the PC again is the same act; another is
+        // another (remote/devices.rs).
+        "devices" => format!(
+            "devices:{action}:{}:{}:{}:{}",
+            text("url"),
+            text("text"),
+            text("file"),
+            text("artifact_id")
+        ),
+        "device_plan" => format!("device_plan:{}", text("steps")),
         "device"
         | "open_app"
         | "close_app"
@@ -341,8 +363,16 @@ mod tests {
         assert!(has_side_effect("tv_control", "null", true));
         assert!(!has_side_effect("tv_control", "look", false));
         assert!(has_side_effect("tv_control", "key", false));
+        assert!(!has_side_effect("devices", "status", false));
+        for act in ["continue_on_pc", "send_to_pc", "get_from_pc", "undefined"] {
+            assert!(has_side_effect("devices", act, false), "{act}");
+        }
+        assert!(has_side_effect("device_plan", "undefined", true));
+        assert!(!information_only("devices", "status", false));
         assert!(!has_side_effect("edit_artifact", "read", false));
         assert!(has_side_effect("edit_artifact", "change", false));
+        assert!(!has_side_effect("mcp_tool", "list", false));
+        assert!(has_side_effect("mcp_tool", "call", false));
     }
 
     #[test]
@@ -456,6 +486,20 @@ mod tests {
             &[],
             &json!({"type": "device", "do": "dnd_on"})
         ));
+    }
+
+    #[test]
+    fn an_unconfirmed_mcp_call_is_not_run_again_on_that_server() {
+        use serde_json::json;
+        let call = |server: &str, tool: &str, args: &str| json!({"type": "mcp_tool", "do": "call", "server": server, "tool": tool, "arguments": args});
+        let ran = [Some(call("Notes", "add_note", r#"{"text":"milk"}"#))];
+        assert!(repeats_uncertain(
+            &ran,
+            &call("notes", "add_note", r#"{"text":"eggs"}"#)
+        ));
+        assert!(!repeats_uncertain(&ran, &call("Notes", "search", "")));
+        assert!(!repeats_uncertain(&ran, &call("Home", "add_note", "")));
+        assert!(!blocks_progress(&ran));
     }
 
     #[test]
