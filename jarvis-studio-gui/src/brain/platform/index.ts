@@ -1474,3 +1474,42 @@ export const androidPlatform: Platform = {
   },
   openAccessibilitySettings: () => phoneInvoke("open_accessibility_settings"),
 };
+
+// ── Phone and PC as one (DeviceLink.kt, devices-v1) ──
+
+/** A native step's reply for a file from the PC (DeviceLink.file). */
+export interface DeviceFileReply {
+  ok: boolean;
+  summary: string;
+  code?: string;
+  savedAs?: string;
+  outboxPath?: string;
+  bytes?: number;
+}
+
+/** A link or text the PC handed over, shown as a notification the user taps. Null
+ *  off-device. */
+export function deviceHandoff(args: {
+  handoffId: string;
+  kind: string;
+  title: string;
+  url: string;
+  text: string;
+}): Promise<{ ok: boolean; summary: string; code?: string } | null> {
+  return phoneJson("device_handoff", args);
+}
+
+/** One step of a file arriving from the PC: begin, append (one base64 chunk), finish
+ *  (checksum checked, saved in Download/JARVIS), abort. Null off-device. */
+export function deviceFile(args: {
+  op: "begin" | "append" | "finish" | "abort";
+  transferId: string;
+  offset: number;
+  data: string;
+  filename: string;
+  mediaType: string;
+  sha256: string;
+  size: number;
+}): Promise<DeviceFileReply | null> {
+  return phoneJson("device_file", args);
+}

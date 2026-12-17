@@ -111,6 +111,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-demonstration`
 - `allow-workflow-run`
 - `allow-companion-config`
+- `allow-device-handoff`
+- `allow-device-file`
 
 ## Permission Table
 
@@ -663,6 +665,58 @@ Enables the device_action command without any pre-configured scope.
 <td>
 
 Denies the device_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-device-file`
+
+</td>
+<td>
+
+Enables the device_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-device-file`
+
+</td>
+<td>
+
+Denies the device_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-device-handoff`
+
+</td>
+<td>
+
+Enables the device_handoff command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-device-handoff`
+
+</td>
+<td>
+
+Denies the device_handoff command without any pre-configured scope.
 
 </td>
 </tr>

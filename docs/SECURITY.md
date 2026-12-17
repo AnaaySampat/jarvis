@@ -120,6 +120,18 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   pasting it, so sends and calls still need approval. The read-only promise rests on the paired
   PC's honesty: a compromised PC that signs a lying listing could run whatever it likes behind
   a read-only name, but it could already run PC tasks.
+- Phone and PC as one (idea 12, 2026-12-17, phone half; never run between devices) is off
+  until "Let my phone and PC work together" turns it on, and rides only the paired, signed
+  link. Every act from the phone (a link or text handed over, a file sent or fetched, each
+  acting step of a plan) waits for the phone's yes (card and F4 notification). From the PC,
+  a link or text is only a notification the user taps, never opened by itself; a file is
+  taken with no prompt while the switch is on, which lets a compromised PC drop files of up
+  to 50 MB into Download/JARVIS, but never an app, installer, script or disk image (35
+  extensions and 11 media types refused by the core and again natively), never under a
+  path, and never kept unless its SHA-256 matches. The phone serves a file only by the
+  opaque id it registered for that send (30 minutes), never by path. Text that a hand-off
+  or the screen carries is data: only a link is taken from the screen. `device_plan` is not
+  offered to turns from the PC, WhatsApp or Telegram (M1).
 - No open finding is rated Critical or High. That is a judgement from reading code, not a
   test result.
 

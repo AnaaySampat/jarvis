@@ -3,6 +3,58 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Phone and PC as one (added 2026-12-17)
+
+Needs a phone and a PC paired and connected, a JARVIS for Windows that speaks devices-v1 (its own branch in
+`jarvis-windows`), and notifications on. Turn on Settings ▸ Devices ▸ Your PC ▸ "Let my phone and PC work together"
+unless a check says otherwise. Watch `adb logcat -s DeviceLink` for the native side.
+
+- [ ] **Off by default.** On a fresh install the switch is off. Ask "open this on my PC" with a link: JARVIS says the
+  switch is off and nothing appears on the PC. From the PC, send a link and a file to the phone: no notification, and
+  the PC says the phone refused (`not_accepted`).
+- [ ] **Status, no question.** "Which of my devices are on?" names the phone, the PC with whether you're at it
+  ("online, you're at it", then lock the PC and ask again: "online, locked"), and the TV. No card or notification asks.
+  Turn the PC's network off: within about 2 minutes it reads offline.
+- [ ] **Continue a link.** Open a web page in Chrome on the phone, ask "continue this on my PC": the card (and the
+  "JARVIS needs your OK" notification) names the link; Allow: the PC's browser opens it and JARVIS says the PC opened
+  it. Cancel instead: nothing opens on the PC.
+- [ ] **Continue text.** Ask a question, then "continue this on my PC" with nothing on screen: the card shows JARVIS's
+  last reply; Allow: the PC shows it and puts it on its clipboard; JARVIS says it was the last reply.
+- [ ] **The PC says no.** Turn off the PC's "Open what my phone hands over" and hand over a link: JARVIS says the PC
+  refused, never that it opened.
+- [ ] **An old PC.** Pair with a JARVIS for Windows without devices-v1: a hand-off fails after about 10 seconds with
+  "didn't answer… needs a JARVIS for Windows that speaks devices-v1", and nothing claims success.
+- [ ] **From the PC: a link.** At the PC, "continue this on my phone" with a page open: the phone shows "From your PC:
+  <title>" and opens nothing by itself; tap it: the browser opens the page. Lock screen: no link shown.
+- [ ] **From the PC: text.** Hand over text from the PC: the notification's tap copies it ("Copied") and opens nothing.
+- [ ] **Send a file to the PC.** Attach a PDF in the chat, then "send this to my PC": the card names the file and size;
+  Allow: it appears in `Downloads\JARVIS` on the PC, byte for byte (compare SHA-256), and JARVIS says the PC saved it.
+  Try a file JARVIS made ("make a study sheet on rotation, then send it to my PC").
+- [ ] **A big file.** Send a 40 MB video from the chat: it arrives whole; a 60 MB one is refused before anything goes.
+- [ ] **Get a file from the PC.** Download a PDF on the PC, then ask the phone "get the circular I downloaded on my
+  PC": JARVIS lists the PC's recent files, the card names the file, Allow: `Download/JARVIS/<name>` on the phone,
+  a notification "<name> from your PC" whose Open opens it, and the PC hears it was saved. Ask again for the same
+  file: a second copy with a new name, never an overwrite.
+- [ ] **Send a file from the PC.** At the PC, "send this PDF to my phone" with the switch on: saved with no prompt,
+  only the notification. With the app in the background: note whether it arrives only once JARVIS is opened (the
+  WebView drives it).
+- [ ] **Refused types.** From the PC, send an `.apk`, an `.exe` and a `.ps1`: each refused, nothing in
+  `Download/JARVIS`, and the PC hears `blocked_type`.
+- [ ] **A damaged file.** With a PC build that lies about the checksum (a test switch, or edit the file while it
+  moves): nothing is kept and JARVIS says it arrived damaged.
+- [ ] **Turn it off mid-transfer.** Start a 40 MB file from the PC and turn the switch off: it stops, nothing is
+  kept, and the PC hears refused.
+- [ ] **Send it on WhatsApp.** After a file arrives from the PC, "send it to <contact> on WhatsApp": the file goes
+  as an attachment (it is in the Outbox).
+- [ ] **A plan.** "Download the physics circular on my PC, then send it to the class group": JARVIS runs the PC task
+  (its passkey and fingerprint), asks before bringing the file, then shows the WhatsApp Send card. Cancel the last
+  card: the reply says steps 1–2 ran and step 3 didn't. A plan of 7 steps, or one naming a folder path, runs nothing.
+- [ ] **Not from outside.** From the PC's "ask my phone" and from a WhatsApp command, ask for a cross-device plan or a
+  hand-off: refused; nothing moves.
+- [ ] **Android 9 or older** (if one is at hand): a file from the PC saves into the app's own `Downloads/JARVIS`
+  folder and Open still opens it.
+- [ ] **Re-pair.** Unpair and pair again: the switch is off again and the PC's status is gone until it answers.
+
 ## What you usually approve (added 2026-12-16)
 
 - [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸

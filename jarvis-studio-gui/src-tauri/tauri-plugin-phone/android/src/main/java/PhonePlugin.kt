@@ -120,6 +120,29 @@ internal class WhatsAppReplyArgs {
     var text: String = ""
 }
 
+/** A hand-off from the paired PC to show (DeviceLink.handoff, devices-v1). */
+@InvokeArg
+internal class DeviceHandoffArgs {
+    var handoffId: String = ""
+    var kind: String = ""
+    var title: String = ""
+    var url: String = ""
+    var text: String = ""
+}
+
+/** One step of a file arriving from the paired PC (DeviceLink.file, devices-v1). */
+@InvokeArg
+internal class DeviceFileArgs {
+    var op: String = ""
+    var transferId: String = ""
+    var offset: Long = 0
+    var data: String = ""
+    var filename: String = ""
+    var mediaType: String = ""
+    var sha256: String = ""
+    var size: Long = 0
+}
+
 @InvokeArg
 internal class TelegramConfigArgs {
     var enabled: Boolean = false
@@ -3079,6 +3102,38 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Answer one WhatsApp command in its chat, through WhatsApp's notification. */
+    /** A link or text the paired PC handed over: a notification the user taps, never
+     *  opened by itself (DeviceLink.kt, devices-v1). */
+    @Command
+    fun deviceHandoff(invoke: Invoke) {
+        val args = invoke.parseArgs(DeviceHandoffArgs::class.java)
+        autonomyScope.launch {
+            val r = DeviceLink.handoff(activity.applicationContext, args.handoffId, args.kind, args.title, args.url, args.text)
+            invoke.resolve(result(r.ok, r.summary).apply { if (r.code.isNotEmpty()) put("code", r.code) })
+        }
+    }
+
+    /** A file arriving from the paired PC, one step at a time; saved only into
+     *  Download/JARVIS once its SHA-256 checks out (DeviceLink.kt, devices-v1). */
+    @Command
+    fun deviceFile(invoke: Invoke) {
+        val args = invoke.parseArgs(DeviceFileArgs::class.java)
+        autonomyScope.launch {
+            val r = DeviceLink.file(
+                activity.applicationContext, args.op, args.transferId, args.offset, args.data,
+                args.filename, args.mediaType, args.sha256, args.size,
+            )
+            invoke.resolve(
+                result(r.ok, r.summary).apply {
+                    if (r.code.isNotEmpty()) put("code", r.code)
+                    if (r.savedAs.isNotEmpty()) put("savedAs", r.savedAs)
+                    if (r.outboxPath.isNotEmpty()) put("outboxPath", r.outboxPath)
+                    put("bytes", r.bytes)
+                },
+            )
+        }
+    }
+
     @Command
     fun whatsappReply(invoke: Invoke) {
         val args = invoke.parseArgs(WhatsAppReplyArgs::class.java)

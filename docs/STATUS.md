@@ -134,6 +134,29 @@ no structured result items; no MCP on the phone, cross-device plans, "continue t
 tests (the golden fixtures included), the client and `pc_tool` through the real dispatcher against a fake PC speaking
 the fixtures, the Settings switch, and `npm run test:contracts`.
 
+**Built 2026-12-17, never run between devices: phone and PC as one, phone half.** (MASTERPLAN idea 12, contract
+`contracts/devices-v1`, [DEVICES.md](DEVICES.md).) The Windows half is its own branch in `jarvis-windows`; with a PC that
+doesn't speak devices-v1 every act waits 10 seconds and says the PC didn't answer. Settings ▸ Devices ▸ Your PC ▸ "Let
+my phone and PC work together" (off by default, beside the read-only tools switch). The `devices` tool: `status` (the
+phone, the PC with its presence in words, the TV; asks nothing), `continue_on_pc` (a link or text; "this" is the
+request's own link or text, else a link on the screen JARVIS read, else the last shared link, else JARVIS's last reply),
+`send_to_pc` (a file JARVIS made or one attached in this chat, offered under an opaque id for 30 minutes, served chunk
+by chunk to the PC) and `get_from_pc` (by the id from the PC's `files.recent`). Each act needs the switch and the phone's
+yes (approveDeviceAct: card and F4 notification), and reports exactly what the PC answered; a silent PC is a failure.
+From the PC: a hand-off is only a notification "From your PC: <title>" (`DeviceLink.kt`, tap opens the link or copies
+the text), and a file is fetched into a temp file, checked against its SHA-256, refused by type (35 extensions, 11
+media types) and saved in Download/JARVIS under a unique name with an "<name> from your PC" notification; both only
+while the switch is on, with no prompt. `device_plan` runs at most 6 steps, checked whole by the Rust core first
+(`core/src/remote/devices.rs`), each through the dispatcher with its own gate, stopping at the first failure or no; it
+is not offered to turns from the PC, WhatsApp or Telegram. Open: any run between devices; Android 9 and older save into
+the app's own Downloads/JARVIS folder, not the public one; files from the PC arrive only while the app is open (the
+WebView drives the transfer); `tv.cast` in a plan takes a link, not a step's file; MCP on the phone and Cast. Checks:
+Rust tests (every devices-v1 golden fixture), the client against a fake PC whose every received message is checked
+against the contract's schemas, the tools through the real dispatcher, the Settings switch, `npm run test:contracts`,
+and `DeviceLinkCoreTest` (6 JVM tests, run with Gradle and Kotlin 2.0.21 outside the Android build). `DeviceLink.kt`'s
+Android part, the two new plugin commands in `PhonePlugin.kt` and the manifest entry have not been compiled (no Android
+SDK here) and wait for the Build APK workflow.
+
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
@@ -951,6 +974,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
 - The PC's read-only tools (12-16): phone half only, never run against a PC; the Windows side isn't built. See the
   entry at the top.
+- Phone and PC as one (12-17): hand-offs, files both ways and cross-device plans, phone half only, never run between
+  devices. See the entry at the top.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

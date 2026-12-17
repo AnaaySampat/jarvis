@@ -210,6 +210,9 @@ phone_command!(notification_action(action: String, app: String, from: String, al
 // Recorded demonstrations and their replays (DemoRecorder.kt, WorkflowRunner.kt).
 phone_command!(demonstration(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);
 phone_command!(workflow_run(action: String, options: String) -> serde_json::Value, ActionOptionsRequest);
+// Phone and PC as one (DeviceLink.kt, devices-v1): a hand-off notification, a file received.
+phone_command!(device_handoff(handoff_id: String, kind: String, title: String, url: String, text: String) -> serde_json::Value, DeviceHandoffRequest);
+phone_command!(device_file(op: String, transfer_id: String, offset: i64, data: String, filename: String, media_type: String, sha256: String, size: i64) -> serde_json::Value, DeviceFileRequest);
 phone_command!(identity_info() -> IdentityInfoResponse);
 phone_command!(identity_sign_auth(host_id: String, nonce: String) -> IdentitySignedResponse, IdentityAuthRequest);
 phone_command!(identity_sign_envelope(connection_nonce: String, message_type: String, task_id: String, payload_digest: String) -> IdentitySignedResponse, IdentityEnvelopeRequest);

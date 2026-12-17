@@ -11,6 +11,7 @@ import {
   rememberedContact,
 } from "../../memory/contactChoices";
 import { documentHtml, fileName, getArtifact, listArtifacts, type Artifact } from "../../artifacts";
+import { receivedFile } from "../../chatFiles";
 import type { ActionSpec, ToolResult } from "../../types";
 import type { DecisionRouter, DecisionView } from "../../platform";
 import type { DispatchDeps, Handler } from "./shared";
@@ -106,7 +107,13 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   }
   // The file is written out only now, for exactly the send the user is about to approve.
   let file: { path: string; label: string; name: string } | null = null;
-  if (outgoing?.ok) {
+  if (outgoing?.ok && outgoing.path) {
+    file = {
+      path: outgoing.path,
+      name: outgoing.name,
+      label: `${outgoing.name} (${outgoing.what}, ${sizeLabel(outgoing.bytes ?? 0)})`,
+    };
+  } else if (outgoing?.ok) {
     if (!direct.saveAttachment)
       return {
         ok: false,
@@ -371,7 +378,17 @@ async function askWhichOne(
 
 /** A file to attach, or the refusal that stops the send before anyone is looked up. */
 type Outgoing =
-  | { ok: true; title: string; name: string; content: string; what: string }
+  | {
+      ok: true;
+      title: string;
+      name: string;
+      content: string;
+      what: string;
+      /** A file already on the phone (one that came from the PC, chatFiles.ts): native's
+       *  Outbox copy, attached as it is. */
+      path?: string;
+      bytes?: number;
+    }
   | { ok: false; refusal: ToolResult };
 
 async function attachment(ref: string, app: string): Promise<Outgoing> {
@@ -385,6 +402,18 @@ async function attachment(ref: string, app: string): Promise<Outgoing> {
       },
     };
   const made = await findArtifact(ref);
+  // A file that came from the paired PC (devices-v1), saved on the phone this session.
+  const fromPc = made ? undefined : receivedFile(ref);
+  if (fromPc?.outboxPath)
+    return {
+      ok: true,
+      title: fromPc.name,
+      name: fromPc.name,
+      content: "",
+      what: "file from your PC",
+      path: fromPc.outboxPath,
+      bytes: fromPc.bytes,
+    };
   if (!made)
     return {
       ok: false,

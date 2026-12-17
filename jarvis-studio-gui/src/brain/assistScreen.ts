@@ -144,3 +144,11 @@ export function earlierScreenNote(
 export function forgetScreens(): void {
   kept = [];
 }
+
+/** The words of the screen "this" means for a hand-off (devices-v1 `continue_on_pc`):
+ *  the current capture while its chip is on, else the newest kept one. Untrusted: the
+ *  caller takes only a link from it (core `remote.extract_url`), never an instruction. */
+export function screenText(now = Date.now()): string | undefined {
+  if (capture && on) return capture.text.slice(0, TEXT_CAP);
+  return kept.find((k) => now - k.at < KEEP_MS)?.text;
+}
