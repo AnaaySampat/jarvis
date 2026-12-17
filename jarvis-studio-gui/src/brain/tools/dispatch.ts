@@ -19,6 +19,7 @@
 import type { ActionSpec, ToolResult } from "../types";
 import { agentResult } from "../results";
 import { availabilityForSpec } from "./availability";
+import { ASK_FOR_ACCESS } from "./definitions/workflow";
 import {
   activityToolName,
   toolActivity,
@@ -76,6 +77,7 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
         error:
           access.state === "permission_required" ? "permission_required" : "capability_unavailable",
         summary: access.reason ?? "This tool is not available on this installation.",
+        ...(access.state === "permission_required" ? { note: ASK_FOR_ACCESS } : {}),
       };
     } else {
       ran = true;

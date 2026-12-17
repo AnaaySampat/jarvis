@@ -30,6 +30,16 @@ export function claimsFileSent(userText: string, reply: string): boolean {
   return coreCall("language.claims_file_sent", userText, reply);
 }
 
+/**
+ * "Asked to send a file": the user's own words (before any message they dictate) name a
+ * thing that goes as a file ("send that page to Papa by SMS", "send my holiday photos").
+ * A send_message with words only is then refused before it reaches the approval card
+ * (turn/calls.ts): on the 2026-12-17 device run both became cards with words and no file.
+ */
+export function asksToSendFile(userText: string): boolean {
+  return coreCall("language.asks_to_send_file", userText);
+}
+
 /** What tools returned on earlier turns: the results history replays (conversation.ts
  *  withToolTrace) before the current request. */
 export function pastResults(messages: ChatMessage[]): string[] {

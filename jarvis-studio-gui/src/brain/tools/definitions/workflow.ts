@@ -2,6 +2,10 @@
 
 import { str, type ToolDef } from "./define";
 
+/** What the model does about a tool that needs access: said to the model (the palette's
+ *  ACCESS REQUIRED and a refused call's `note`), never to the user. */
+export const ASK_FOR_ACCESS = "Call request_tool_access for this tool first, then try it again.";
+
 export const WORKFLOW_TOOLS: ToolDef[] = [
   {
     name: "read_agent_result",

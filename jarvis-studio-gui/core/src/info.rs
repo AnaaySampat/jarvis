@@ -45,7 +45,9 @@ use serde_json::Value;
 use soft::Soft;
 
 /// The tool-result shape the TypeScript side uses (`ToolResult` in `brain/types.ts`).
-/// `data` and `error` vanish from the JSON when absent, as `undefined` would.
+/// `data`, `error` and `note` vanish from the JSON when absent, as `undefined` would.
+/// `summary` is the user's: a reply composed from results quotes it word for word.
+/// `note` is the model's alone ("don't run it again without asking"), never shown.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ToolResult {
     pub ok: bool,
@@ -54,6 +56,8 @@ pub struct ToolResult {
     pub data: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 impl ToolResult {
@@ -63,6 +67,7 @@ impl ToolResult {
             summary: summary.into(),
             data,
             error: None,
+            note: None,
         }
     }
 
@@ -72,6 +77,7 @@ impl ToolResult {
             summary: summary.into(),
             data: None,
             error: None,
+            note: None,
         }
     }
 }

@@ -194,8 +194,38 @@ const SEND_ASK: &str = r"\b(send|share|forward|whatsapp|message|text|mail|email)
 /// A thing that goes as a file, not as words in a message.
 const FILE_NOUN: &str = concat!(
     r"\b(?:file|files|document|documents|doc|docs|pdf|html|web ?page|page|attachment|",
-    r"artifact|report|spreadsheet|presentation|slides|photo|picture|image)\b"
+    r"artifact|report|spreadsheet|presentation|slides|photos?|pictures?|images?)\b"
 );
+
+/// Where the user's own request ends and words to pass on begin: "message Papa saying I'll
+/// send the photos" asks for words, whatever those words mention.
+const DICTATED: &str = r#"\b(?:saying|says|say|tell(?:ing)? (?:him|her|them))\b|[:"“]"#;
+
+/// "Send/share/forward <a thing that goes as a file>", the thing within four words of the
+/// verb ("send that page", "send Papa the photos", "share my holiday pics"). Not "code" (a
+/// one-time code is words) nor "report" ("send a report to Papa").
+const SEND_FILE: &str = concat!(
+    r"\b(?:send|share|forward)\b(?:\s+[\w'’-]+){0,4}?\s+(?:files?|documents?|docs?|pdfs?|",
+    r"html|web ?pages?|pages?|attachments?|artifacts?|photos?|pictures?|pics?|images?|",
+    r"videos?|screenshots?|spreadsheets?|presentations?|slides)\b"
+);
+
+/// The user asked to send a file, not words: their own words (before any dictated message)
+/// name a thing that goes as a file. send_message with words only is then never what was
+/// asked, whatever the model put in `text`. Device run 2026-12-17: "send that page to Papa
+/// by SMS" became a card with "Here is the calculator you asked for." and no file, and
+/// "send my holiday photos to Papa on WhatsApp" one with "Here are my holiday photos.".
+pub fn asks_to_send_file(user_text: &str) -> bool {
+    let own = match js::re(DICTATED, "i").find(user_text) {
+        Some(m) => &user_text[..m.start()],
+        None => user_text,
+    };
+    // "the page link", "the photo's address": words about the thing, not the thing.
+    let about = js::re(r"^['’]?s?\s+(?:link|url|address|title|name)s?\b", "i");
+    js::re(SEND_FILE, "gi")
+        .find_iter(own)
+        .any(|m| !about.is_match(&own[m.end()..]))
+}
 
 /// A sending verb in the past or perfect: the deed claimed as done.
 const SENT_VERB: &str =
@@ -342,6 +372,33 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_to_send_a_file_is_told_from_one_for_words() {
+        for ask in [
+            "send that page to Papa by SMS",
+            "send my holiday photos to Papa on WhatsApp",
+            "Send Papa the photos",
+            "share this pdf with mum",
+            "forward the screenshot to Rahul",
+            "send the page to Dad and say check this out",
+        ] {
+            assert!(asks_to_send_file(ask), "{ask}");
+        }
+        for ask in [
+            "message Papa on WhatsApp saying JARVIS test, please ignore",
+            "message Papa saying I'll send the photos tomorrow",
+            "send a message to Papa saying the photos are ready",
+            "text mum: the document is signed",
+            "send the code 4521 to Papa",
+            "send a report to Papa saying I reached",
+            "make a calculator using html and send it to Papa on whatsapp",
+            "send my location to Papa",
+            "share the page link with Papa",
+        ] {
+            assert!(!asks_to_send_file(ask), "{ask}");
+        }
+    }
 
     #[test]
     fn a_file_claimed_as_sent_is_caught() {

@@ -13,6 +13,7 @@ import { isComplexTask } from "../modelPolicy";
 import { count } from "../toolMetrics";
 import { claimedWithoutActing, missedSteps, partialReply } from "../replyChecks";
 import type { TurnResult } from "../loop";
+import type { ToolResult } from "../types";
 import type { ScopedDeps } from "./setup";
 import type { NotRun } from "./state";
 
@@ -42,10 +43,12 @@ export function needsReview(
   );
 }
 
-/** How the rounds ended, for the reply: refused steps, and whether the rounds ran out. */
+/** How the rounds ended, for the reply: refused steps, whether the rounds ran out, and
+ *  the last refusal (its words are JARVIS's own, not the model's). */
 export interface TurnEnding {
   notRun: NotRun;
   ranOut: boolean;
+  lastRefusal?: ToolResult;
 }
 
 /** Steps of the request that were refused and never ran later in the turn. */
@@ -155,7 +158,12 @@ export function settleTurn(
   if (output.calledTools.length && !run.results.length) {
     run.state = "suspended";
     run.reason = "No requested tool call passed validation and execution.";
-    if (claimedWithoutActing(objective, output.reply, false))
+    // A claim in the model's words. JARVIS's own refusal ("…Nothing was sent.") is the
+    // answer already: the claim check read its "sent" as a claim (2026-12-17).
+    if (
+      output.reply !== ending.lastRefusal?.summary &&
+      claimedWithoutActing(objective, output.reply, false)
+    )
       output.reply = "No action was executed. I couldn't confirm that the request was completed.";
   }
   run.state =

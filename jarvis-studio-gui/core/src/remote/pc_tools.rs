@@ -928,6 +928,7 @@ fn malformed(expect: &CallExpect, why: &str) -> ToolResult {
         ),
         data: None,
         error: Some("malformed".into()),
+        note: None,
     }
 }
 
@@ -1002,6 +1003,7 @@ pub fn read_result(data: &Value, expect: &CallExpect) -> ToolResult {
                 ),
                 data: None,
                 error: Some(code.to_owned()),
+                note: None,
             }
         }
         Some("ok") => {
@@ -1039,6 +1041,7 @@ fn fenced(expect: &CallExpect, body: &str, pc_cut: bool) -> ToolResult {
             ),
             data: data(false),
             error: None,
+            note: None,
         };
     }
     let defused = defused(body);
@@ -1068,6 +1071,7 @@ fn fenced(expect: &CallExpect, body: &str, pc_cut: bool) -> ToolResult {
         summary,
         data: data(cut || pc_cut),
         error: None,
+        note: None,
     }
 }
 

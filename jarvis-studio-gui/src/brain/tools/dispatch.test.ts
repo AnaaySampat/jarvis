@@ -39,6 +39,10 @@ describe("onDispatched", () => {
     const reply = await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 0 }, deps);
     expect(reply).toMatchObject({ ok: false, error: "permission_required" });
     expect(deps.platform.clock.setAlarm).not.toHaveBeenCalled();
+    // The user reads the reason; what the model does about it is the model's alone: a
+    // composed "Failed: …" reply quoted "Call request_tool_access…" (device run 2026-12-17).
+    expect(reply.summary).toBe("Grant access first.");
+    expect(reply.note).toMatch(/request_tool_access/);
   });
 
   it("polls the original phone task after a lost start acknowledgement without resubmitting or failing it", async () => {

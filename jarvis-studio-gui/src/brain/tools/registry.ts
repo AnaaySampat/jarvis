@@ -33,7 +33,7 @@ import {
   type ToolArgs,
   type ToolDef,
 } from "./definitions/define";
-import { WORKFLOW_TOOLS } from "./definitions/workflow";
+import { ASK_FOR_ACCESS, WORKFLOW_TOOLS } from "./definitions/workflow";
 import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/phone";
 import { INFO_TOOLS } from "./definitions/info";
 import { BRAIN_TOOLS } from "./definitions/brain";
@@ -128,7 +128,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
     return access?.state === "permission_required"
       ? {
           ...declaration,
-          description: `${declaration.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."}`,
+          description: `${declaration.description} ACCESS REQUIRED: ${access.reason ?? "Grant access first."} ${ASK_FOR_ACCESS}`,
         }
       : declaration;
   });

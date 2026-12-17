@@ -477,6 +477,40 @@ describe("validated and deduplicated execution", () => {
     );
   });
 
+  it("gives the model a result's note but never quotes it in a composed reply", async () => {
+    results.push(
+      {
+        ok: false,
+        error: "permission_required",
+        summary: "JARVIS needs Notification access for that.",
+        note: "Call request_tool_access for this tool first, then try it again.",
+      },
+      { ok: true, summary: "Do Not Disturb on." },
+    );
+    replies.push(
+      { text: "", toolCalls: [call("a", "read_notifications", {})] },
+      { text: "", toolCalls: [call("b", "device_control", { action: "dnd_on" })] },
+      { text: "Read your notifications and turned on Do Not Disturb.", toolCalls: [] },
+    );
+    const out = await runTurn(
+      [{ role: "user", content: "read my notifications and turn on do not disturb" }],
+      full,
+      {
+        ...deps,
+        verifyCompletion: async () => ({
+          status: "partial" as const,
+          completed: ["Do Not Disturb on"],
+          remaining: [],
+        }),
+      },
+    );
+    // The model read it beside the result…
+    expect(seen[1].at(-1)).toContain("request_tool_access");
+    // …and the user hears only the summary (device run 2026-12-17).
+    expect(out.reply).toContain("JARVIS needs Notification access for that.");
+    expect(out.reply).not.toContain("request_tool_access");
+  });
+
   it("still refuses a repeat of that alarm, through a phone task or with a label", async () => {
     results.push(clockIntent("Sent the 07:00 alarm request to your Clock app."));
     replies.push(
@@ -1246,6 +1280,19 @@ describe("runTurn — said it did it but didn't", () => {
       toolCalls: [{ id: "s", name: "send_message", args: { to: "Dad", ...args } }],
     });
 
+    it("refuses a text summary sent in place of the file, and tells the model how", async () => {
+      replies.push(send({ text: "Fighter jets: a summary" }), {
+        text: "I couldn't send the document, sir.",
+        toolCalls: [],
+      });
+      const out = await ask(request);
+      // No card: words never stand in for a file the user asked for (device run 2026-12-17).
+      expect(dispatched).toEqual([]);
+      expect(seen.at(-1)!.at(-1)).toMatch(/make_artifact/);
+      expect(out.reply).toMatch(/only attach a page, document or code I made/);
+      expect(out.reply).not.toMatch(/make_artifact/);
+    });
+
     it("rechecks a text summary called sending the file", async () => {
       results.push({
         ok: true,
@@ -1257,7 +1304,8 @@ describe("runTurn — said it did it but didn't", () => {
         { text: "I've sent the document to Dad on WhatsApp.", toolCalls: [] },
         { text: "I texted Dad a summary; the document itself wasn't attached.", toolCalls: [] },
       );
-      const out = await ask(request);
+      // "send it", not "send that file": words alone may be what was asked.
+      const out = await ask("Make a document about fighter jets and send it to Dad on WhatsApp");
       expect(seen.at(-1)!.at(-1)).toMatch(/no file was\s+attached/);
       expect(out.reply).toBe("I texted Dad a summary; the document itself wasn't attached.");
     });

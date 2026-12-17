@@ -19,7 +19,8 @@ import type { LLMReply } from "../providers";
 import { modelToolResult } from "../results";
 import { count } from "../toolMetrics";
 import { TOOL_CALL_LIMIT } from "../orchestration";
-import { partialReply } from "../replyChecks";
+import { asksToSendFile, partialReply } from "../replyChecks";
+import { wordsInsteadOfFile } from "../tools/attach";
 import { isComplexTask } from "../modelPolicy";
 import { finishToolActivity } from "../toolActivity";
 import type { TurnResult } from "../loop";
@@ -241,9 +242,9 @@ function loadTools(turn: TurnState, call: ToolCall): ToolResult {
     : { ok: false, summary: "No such group." };
 }
 
-/** The guards on what a valid call would do: one phone task per request, a read before
- *  continuing saved work, and no repeat of an effect whose outcome is unknown. Undefined
- *  means it goes to the dispatcher. */
+/** The guards on what a valid call would do: one phone task per request, no words sent in
+ *  place of a file, a read before continuing saved work, and no repeat of an effect whose
+ *  outcome is unknown. Undefined means it goes to the dispatcher. */
 function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolResult | undefined {
   const { run } = turn;
   const isPhoneTask = call.name === "phone_task";
@@ -269,6 +270,18 @@ function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolRe
     result = PHONE_RETRY_REFUSED; // nothing ran, so it isn't one of toolResults
     turn.lastRefusal = result;
     if (isComplexTask(turn.userText)) turn.notRun.addCall(call.name, call.args);
+  } else if (
+    spec.type === "message" &&
+    !String(spec.file ?? "").trim() &&
+    asksToSendFile(turn.userText)
+  ) {
+    // The user asked to send a file and this sends words only: never what was asked, and
+    // the card would show words as if they were the file (device run 2026-12-17: "send that
+    // page to Papa by SMS", "send my holiday photos"). Refused before any card.
+    count(run.metrics, "invalid_calls");
+    result = wordsInsteadOfFile(String(spec.app ?? "whatsapp"));
+    turn.lastRefusal = result;
+    turn.notRun.addTool(call.name);
   } else if (!turn.observedForContinuation && hasSideEffect(spec)) {
     result = {
       ok: false,
@@ -331,6 +344,8 @@ function recordCall(
     toolName: call.name,
     content: JSON.stringify({
       ...modelToolResult(result, JSON.stringify(call.args), call.name),
+      // Words for the model alone, which the user never sees (ToolResult.note).
+      ...(result.note ? { note: result.note } : {}),
       // The repeat guard's word to the model, beside the real result.
       ...(note ? { repeat_note: note } : {}),
     }),

@@ -83,6 +83,8 @@ export interface ToolDeclaration {
 
 export interface ToolAvailability {
   state: "available" | "permission_required" | "unavailable";
+  /** In the user's words: a refused call quotes it. What the model does about it
+   *  (request_tool_access) is said where the model reads it (registry.ts, dispatch.ts). */
   reason?: string;
 }
 
@@ -124,8 +126,13 @@ export interface ToolResult {
   /** Validated, provider-neutral handover; never inferred from assistant prose. */
   result?: import("./results").AgentResult;
   ok: boolean;
-  /** Short, user-facing outcome — the model speaks/relays this, not the raw data. */
+  /** Short, user-facing outcome — the model speaks/relays this, not the raw data. A reply
+   *  composed from results (partialReply) quotes it word for word, so it is never an
+   *  instruction to the model: that goes in `note`. */
   summary: string;
+  /** For the model only: what to do next ("Call request_tool_access…"). Given to the model
+   *  beside the result; never shown, spoken or quoted in a reply. */
+  note?: string;
   /** Structured payload for the HUD (chart/table/image path/etc.), if any. */
   data?: unknown;
   /** Base64 JPEG images returned by the tool (e.g., screenshots). */

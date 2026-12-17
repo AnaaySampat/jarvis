@@ -718,5 +718,70 @@
         "kind": "browser"
       }
     }
+  },
+  {
+    "name": "'send that page to Papa by SMS' sent as words only is refused before any card",
+    "source": "device run 2026-12-17 on SM-E156B: a card 'Send to Papa on SMS?' with only \"Here is the calculator you asked for.\" (docs/STATUS.md)",
+    "context": {},
+    "history": [
+      {
+        "role": "user",
+        "content": "make a calculator using html"
+      },
+      {
+        "role": "assistant",
+        "content": "Made the web page \"Calculator\"."
+      }
+    ],
+    "user": "send that page to Papa by SMS",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "text": "Here is the calculator you asked for.",
+              "app": "sms"
+            }
+          }
+        ]
+      },
+      {
+        "text": "I couldn't send the page by SMS, sir."
+      }
+    ],
+    "expect": {
+      "specs": [],
+      "dispatched": 0,
+      "reply": "only attach a file on WhatsApp"
+    }
+  },
+  {
+    "name": "'send my holiday photos' sent as words only is refused before any card",
+    "source": "device run 2026-12-17 on SM-E156B: a card 'Send to Papa on WhatsApp?' with only \"Here are my holiday photos.\" (docs/STATUS.md)",
+    "context": {},
+    "user": "send my holiday photos to Papa on WhatsApp",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "text": "Here are my holiday photos."
+            }
+          }
+        ]
+      },
+      {
+        "text": "I couldn't attach the photos, sir."
+      }
+    ],
+    "expect": {
+      "specs": [],
+      "dispatched": 0,
+      "reply": "only attach a page, document or code I made"
+    }
   }
 ]

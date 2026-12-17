@@ -16,6 +16,7 @@ import type { ActionSpec, ToolResult } from "../../types";
 import type { DecisionRouter, DecisionView } from "../../platform";
 import type { DispatchDeps, Handler } from "./shared";
 import { UNANSWERED, approved } from "../../operator/controller";
+import { ATTACH_ON_WHATSAPP_ONLY } from "../attach";
 
 export const comm: Handler = (spec, deps) => runComm(deps, spec);
 
@@ -396,11 +397,7 @@ async function attachment(ref: string, app: string): Promise<Outgoing> {
   if (app !== "whatsapp")
     return {
       ok: false,
-      refusal: {
-        ok: false,
-        summary: "I can only attach a file on WhatsApp, sir. Nothing was sent.",
-        error: "unsupported",
-      },
+      refusal: { ok: false, summary: ATTACH_ON_WHATSAPP_ONLY, error: "unsupported" },
     };
   const made = await findArtifact(ref);
   // A file that came from the paired PC (devices-v1), saved on the phone this session.

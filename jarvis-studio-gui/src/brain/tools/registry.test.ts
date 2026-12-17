@@ -145,6 +145,9 @@ describe("toolPalette", () => {
       },
     );
     expect(palette.find((t) => t.name === "phone_task")?.description).toContain("ACCESS REQUIRED");
+    expect(palette.find((t) => t.name === "phone_task")?.description).toContain(
+      "Call request_tool_access",
+    );
     expect(palette.some((t) => t.name === "request_tool_access")).toBe(true);
     expect(palette.some((t) => t.name === "take_screenshot")).toBe(false);
   });

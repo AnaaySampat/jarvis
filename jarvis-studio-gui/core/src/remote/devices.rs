@@ -1201,6 +1201,7 @@ fn fail(error: &str, summary: &str) -> ToolResult {
         summary: summary.to_owned(),
         data: None,
         error: Some(error.to_owned()),
+        note: None,
     }
 }
 

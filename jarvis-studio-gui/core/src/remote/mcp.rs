@@ -1249,6 +1249,9 @@ fn data(expect: &CallExpect, truncated: bool) -> Option<Value> {
     }))
 }
 
+/// Told to the model, not the user, beside a may-change call whose outcome is unknown.
+const DONT_REPEAT: &str = "Don't run it again without asking the user.";
+
 /// An answer JARVIS couldn't read. For a tool that may change something, it may still
 /// have run: that is `outcome_unverified`, never a plain failure.
 fn unreadable(expect: &CallExpect, why: &str) -> ToolResult {
@@ -1257,10 +1260,11 @@ fn unreadable(expect: &CallExpect, why: &str) -> ToolResult {
         return ToolResult {
             ok: false,
             summary: format!(
-                "{label} answered {tool} in a way JARVIS couldn't read ({why}), so whether it ran is unknown. Don't run it again without asking the user."
+                "{label} answered {tool} in a way JARVIS couldn't read ({why}), so whether it ran is unknown: check before running it again."
             ),
             data: data(expect, false),
             error: Some("outcome_unverified".into()),
+            note: Some(DONT_REPEAT.into()),
         };
     }
     ToolResult {
@@ -1270,6 +1274,7 @@ fn unreadable(expect: &CallExpect, why: &str) -> ToolResult {
         ),
         data: data(expect, false),
         error: Some("malformed".into()),
+        note: None,
     }
 }
 
@@ -1284,11 +1289,12 @@ pub fn call_failure(status: u16, timed_out: bool, reason: &str, expect: &CallExp
         return ToolResult {
             ok: false,
             summary: format!(
-                "{label} didn't answer {tool} clearly ({}), so whether it ran is unknown. Don't run it again without asking the user.",
+                "{label} didn't answer {tool} clearly ({}), so whether it ran is unknown: check before running it again.",
                 said(reason, 200)
             ),
             data: data(expect, false),
             error: Some("outcome_unverified".into()),
+            note: Some(DONT_REPEAT.into()),
         };
     }
     let error = if timed_out {
@@ -1306,6 +1312,7 @@ pub fn call_failure(status: u16, timed_out: bool, reason: &str, expect: &CallExp
         ),
         data: data(expect, false),
         error: Some(error.into()),
+        note: None,
     }
 }
 
@@ -1359,6 +1366,7 @@ pub fn read_call(response: &Value, expect: &CallExpect) -> ToolResult {
                 ),
                 data: data(expect, false),
                 error: Some("mcp_error".into()),
+                note: None,
             };
         }
         Reply::Bad(why) => return unreadable(expect, why),
@@ -1392,6 +1400,7 @@ pub fn read_call(response: &Value, expect: &CallExpect) -> ToolResult {
             summary: format!("{label}'s tool {tool} reported an error.{detail}"),
             data: data(expect, false),
             error: Some("mcp_tool_error".into()),
+            note: None,
         };
     }
     let ran = if expect.may_change {
@@ -1405,6 +1414,7 @@ pub fn read_call(response: &Value, expect: &CallExpect) -> ToolResult {
             summary: format!("{ran}{tool} on {label} returned nothing."),
             data: data(expect, false),
             error: None,
+            note: None,
         };
     }
     let (fenced, cut) = fence(&body, TEXT_CAP);
@@ -1419,6 +1429,7 @@ pub fn read_call(response: &Value, expect: &CallExpect) -> ToolResult {
         summary,
         data: data(expect, cut),
         error: None,
+        note: None,
     }
 }
 
@@ -2046,6 +2057,13 @@ mod tests {
         let r = call_failure(0, true, "it didn't answer within 30 seconds", &expect(true));
         assert_eq!(r.error.as_deref(), Some("outcome_unverified"));
         assert!(r.summary.contains("whether it ran is unknown"));
+        // The summary is quoted to the user ("Not confirmed: …"); the instruction is the
+        // model's alone (device run 2026-12-17).
+        assert!(!r.summary.contains("the user"), "{}", r.summary);
+        assert_eq!(r.note.as_deref(), Some(DONT_REPEAT));
+        let unread = read_call(&rpc("c", json!({"text": "done"})), &expect(true));
+        assert!(!unread.summary.contains("the user"), "{}", unread.summary);
+        assert_eq!(unread.note.as_deref(), Some(DONT_REPEAT));
         assert_eq!(
             call_failure(500, false, "it answered HTTP 500", &expect(true))
                 .error

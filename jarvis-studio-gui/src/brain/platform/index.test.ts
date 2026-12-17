@@ -119,6 +119,9 @@ describe("native availability and uncertain outcomes", () => {
     const availability = await androidPlatform.toolAvailability!();
     expect(availability.phone_task?.state).toBe("permission_required");
     expect(availability.read_notifications?.state).toBe("permission_required");
+    // Quoted to the user when a call is refused: words for them, not for the model.
+    for (const access of Object.values(availability))
+      expect(access.reason ?? "").not.toMatch(/request_tool_access|\bcall\b/i);
     expect(availability.take_screenshot?.state).toBe("unavailable");
     expect(availability.record?.state).toBe("unavailable");
     expect(vi.getTimerCount()).toBe(0);

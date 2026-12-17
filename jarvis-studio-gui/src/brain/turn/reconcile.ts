@@ -35,8 +35,8 @@ export function outcomeReconciler(ctx: ReconcileContext): (id: string) => Promis
       return {
         ok: false,
         error: "no_native_receipt",
-        summary:
-          "No checkable native receipt exists for that result in this workflow. Check the phone before retrying.",
+        summary: "There's no record of that one I can check, sir. Check the phone before trying it again.",
+        note: "No checkable native receipt exists for that result_id in this workflow.",
       };
     if (original.status !== "unverified")
       return {

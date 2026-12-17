@@ -84,6 +84,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "claims_file_sent" => run(args, |(user, reply): (String, String)| {
             reply_checks::claims_file_sent(&user, &reply)
         }),
+        "asks_to_send_file" => run(args, |(user,): (String,)| {
+            reply_checks::asks_to_send_file(&user)
+        }),
         "past_results" => run(args, |(messages,): (Vec<ChatMessage>,)| {
             reply_checks::past_results(&messages)
         }),

@@ -1377,12 +1377,12 @@ export const androidPlatform: Platform = {
     if (health?.ok && health.permissions.accessibility === false)
       needs(
         ["phone_task", "run_workflow", "take_screenshot"],
-        "Call request_tool_access for this tool, then enable JARVIS in Android Accessibility settings.",
+        "JARVIS needs Accessibility access for that: turn JARVIS on in Android Accessibility settings.",
       );
     if (health?.ok && health.permissions.notificationAccess === false)
       needs(
         ["read_notifications", "act_on_notification"],
-        "Call request_tool_access for this tool, then grant Notification access.",
+        "JARVIS needs Notification access for that: turn it on in Android settings.",
       );
     if (health?.ok && health.sdk < 30)
       availability.take_screenshot = {
@@ -1392,7 +1392,7 @@ export const androidPlatform: Platform = {
     if (!getGrantedFolder())
       needs(
         ["read_file", "list_directory"],
-        "Call request_tool_access for this tool and choose an allowed folder.",
+        "JARVIS needs a folder it may read: choose one when Android asks.",
       );
     return availability;
   },
