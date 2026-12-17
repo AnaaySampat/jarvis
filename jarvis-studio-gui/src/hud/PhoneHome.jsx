@@ -257,6 +257,9 @@ export function Composer({
     if (!typed) return;
     const t = text.trim();
     setText("");
+    // Sent: the keyboard goes, so the answer and the bar aren't left behind it (Samsung
+    // kept it open after Enter, device run 2026-12-17).
+    if (e.currentTarget?.querySelector) e.currentTarget.querySelector("input:focus")?.blur();
     // While a reply is read out it stops and this goes; while JARVIS is still working on
     // the last request it isn't sent (a warning says so), and the words come back here.
     void Promise.resolve(onSend(t)).then((sent) => {
