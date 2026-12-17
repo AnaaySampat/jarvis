@@ -233,7 +233,7 @@ pub fn clean(raw: Vec<Value>) -> Vec<Intent> {
 /// Lower-cased words by the Unicode word rules (UAX #29). Spaces and punctuation separate
 /// them; in a script written without spaces (Chinese, Japanese, Thai) each character is
 /// its own word, so a keyword in any script is found as a run of whole words.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .unicode_words()
         .map(str::to_owned)
@@ -242,7 +242,7 @@ fn words(text: &str) -> Vec<String> {
 
 /// Is the keyword said: are its words a run of consecutive words of the text? "car" is
 /// not in "career", "pharmacy" not in "pharmacist".
-fn said(keyword: &[String], text: &[String]) -> bool {
+pub(crate) fn said(keyword: &[String], text: &[String]) -> bool {
     !keyword.is_empty() && text.windows(keyword.len()).any(|run| run == keyword)
 }
 

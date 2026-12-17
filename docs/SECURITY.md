@@ -78,7 +78,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   note. They stay in memory until the sheet closes and aren't saved. This widens M1: someone
   else's message on screen now reaches a full-tool turn without the user pasting it. Sends and
   calls still need approval. The self-test and the typed-intent log only read; the log keeps
-  the first 80 characters of each request on the phone until shared.
+  the first 80 characters of each request on the phone until shared. The overnight self-test
+  (2026-12-16, off by default, not yet run on a phone) runs with JARVIS closed: its one change
+  is a media-volume step it puts back (never while anything plays), it calls no model, keeps its
+  files in no-backup storage, and its notice is hidden on the lock screen.
 - Sends and calls are approved through a native decision (F4, 2026-12-13, not yet run on a phone): the Send / Cancel
   notification is answered by native code after an unlock, which the WebView can't press, and native runs exactly the
   action the row holds, once. That closes part of N4. Not all of it: the in-app card's answer still comes through the
@@ -96,6 +99,14 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   The audio route JARVIS reads is each device's type and product name only, no Bluetooth
   address and no new permission. Voice still can't approve a send or call; in the car the
   approval stays on screen.
+- Missions (idea 4, 2026-12-16, not yet run on a phone) read with JARVIS closed: once a day, a mission's own message
+  filter over the event log (above) and/or the calendar go to the chat model, fenced and labelled as other people's
+  words (a fence marker inside them is broken, so they can't close it), for one call. Read-only by construction: the check runs no tool, its answer is only shown, an answer that says
+  JARVIS sent, replied, booked or changed anything is discarded, and "looks done" never stops a mission by itself, so
+  injected text can at most mislead a report (M1), never act. A mission is saved only after a preview the user saw in an
+  earlier request; missions and their logs (reports written from those messages) sit in app-private preferences, and
+  the notification is hidden on the lock screen. Every mission decision is the Rust core's over JNI; without the core
+  nothing is saved or checked.
 - The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC, the
   Windows side isn't built) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
   turns them on. The phone takes a tool listing only when it verifies against the host key

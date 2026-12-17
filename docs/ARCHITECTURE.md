@@ -1042,7 +1042,9 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
 | `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
 | `PlanRunner.kt` / `PlanCore.kt` | The native plan runner (MASTERPLAN F2). A timed routine switched to "Run with JARVIS closed" whose words compile (core `schedule::plan`, `schedule.routine_plan`) carries a typed plan in its alarm entry. At the time, a WorkManager job reads it with `PlanCore.check` and the core's `schedule.check_plan` over JNI (`RustCore.kt`); both must agree. It begins one task per routine per day in the task store (plan in `typedPlanJson`, idempotency key = task id), runs device and volume steps through `DirectActions.quiet*` (no settings screens), checkpoints each step with a typed code, and finishes `succeeded` with a deterministic receipt or `failed`. A call step resolves the contact and opens a `Decisions.kt` decision; the task waits in `policy_check` until `Decisions` reports the answer (`PlanRunner.onDecision`; expiry is checked by `PlanExpireWorker`). Late by over 30 minutes, or refused by a reader: the usual tap-to-run notice. Runs are handed to JS once with `plan_take`, which marks the routine run for the day. `PlanCore` is pure and JVM-tested |
-| `RustCore.kt` | The JNI spike: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. Never throws; `null` when the library can't load (JVM unit tests), and callers fall back to their Kotlin reader |
+| `Missions.kt` / `MissionCore.kt` | Missions (MASTERPLAN idea 4, §8 Missions): the phone's store of read-only missions and their progress logs (preferences, JSON as the core writes it), `mission_save` / `mission_list` / `mission_stop` / `mission_delete` / `mission_run_now`, one exact alarm for the earliest (`MissionAlarmReceiver`, re-armed on boot and time zone change), and the check: a WorkManager job (online) that asks the core over JNI for every decision (`schedule.mission_*`), begins one task per mission per day in the task store, claims the day in the log, reads the event log and the calendar, makes one `ModelPlan.complete` call and posts the core's notice hidden on the lock screen. No Kotlin copy of a decision: without the core nothing is saved or checked. `MissionCore` (requests, store JSON, journal shapes) is pure and JVM-tested |
+| `RustCore.kt` | The JNI spike: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. Never throws; `null` when the library can't load (JVM unit tests), and callers fall back to their Kotlin reader (the overnight self-test instead records the night as failed) |
+| `SelfTestNight.kt` / `SelfTestNightCore.kt` | The overnight self-test (MASTERPLAN idea 11, §8 Self-test). `self_test_nightly` (get, on, off) is its switch, off by default, and answers the kept nights. One unique WorkManager job (charging + device idle) wakes in the 01:00–05:00 local window, runs only with the screen off, gathers probes natively (core over JNI, a no-backup file, `PlanCore.check` on two known plans, `EcosystemHealth`, whether JARVIS last started the wake word, `ModelPlan` routes with a key, a media-volume step through `DirectActions.quietVolume` read back and put back) and asks the core's `setup.overnight_test` for the verdicts, the file and the notice; it re-arms itself (`APPEND_OR_REPLACE`). Files in `noBackupFilesDir/self_test`, newest 7. A night is marked started before anything is touched, so a stopped wake is recorded once and never rerun; a volume change is committed before it's made and put back on the next wake only if it still shows what the run set. The notice is posted at 08:00 by its own job: low importance, secret on the lock screen. `SelfTestNightCore` (window arithmetic, volume step, restore rule, file names, the no-core fallback) is pure and JVM-tested |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
@@ -1484,6 +1486,19 @@ and the groups of the tools it called or loaded (`TurnResult.intent`). The core'
 80 characters of each request, localStorage only. It steers nothing. Both share their JSON
 through `artifact_action` ("share").
 
+**The overnight self-test** (MASTERPLAN idea 11, first slice) is the same file written by
+native code with JARVIS closed (`SelfTestNight.kt`, §5): a switch under the button ("Also run
+it overnight", off by default) arms one WorkManager job for 01:00–05:00 local while charging
+and idle. Its probes are the button's that make sense natively, plus the plan readers and a
+media-volume read-back that puts the volume back; the torch, a timer, the dispatcher, the PC
+and TV links and playbooks are rows skipped with their reason, because they'd light, ring,
+drive the screen or need the app. The core's `setup.overnight_test` (reached over JNI, §10)
+gives the verdicts, the file (`trigger: "overnight"`, `night`) and the morning notice; Kotlin
+never writes "passed". `SelfTest.jsx` reads the switch and the newest night through
+`self_test_nightly` (a request, nothing pushed) and shows "Last night: 9 passed, 6 skipped".
+`start_wake_word` / `stop_wake_word` note whether the wake word is wanted, so a deaf engine at
+night is a failure only when it was meant to listen.
+
 ### Standing reminders
 
 "Next time I get home, remind me to take the prescription", "when Mum messages, tell me to
@@ -1503,6 +1518,46 @@ request (`ChatRequestContext.routine`) and on the saved user turn, so neither th
 reminders nor the memory digest recognise a routine by its wording. Home and message triggers happen
 while JARVIS is closed, so `StandingIntents.kt` holds the armed copies and fires them
 natively; JS counts the fires it polls. The HUD lists them with a cancel button.
+
+### Missions
+
+"Every evening, read the coaching group's messages and tell me if the timetable changed":
+a goal checked once a day, for days, by reading only (`manage_mission`,
+`schedule/missions.ts`, core `schedule::mission`, `Missions.kt`; MASTERPLAN idea 4's first
+slice). A mission is an objective, an optional success condition, a daily `HH:MM` and
+days, its sources (at most one message filter, app plus chat or person plus keywords,
+read from the event log; and/or the calendar for today and tomorrow), a last day (30 days
+by default, 90 at most) and a budget of one model call per check. At most five run at once.
+
+- **Nothing is saved unseen.** `add` without `confirmed` lowers to `do: "preview"`: the core
+  checks the request against what the phone has (`mission_check`: the event log's switch,
+  notification access) and words what it will read and when. A confirmed `add` saves only a
+  mission previewed, exactly, in an *earlier* request: the facade keys previews by the
+  core's key for the request and remembers the request's STOP signal, so a model that
+  previews and confirms in one turn saves nothing, and a request with no signal can't
+  confirm. `stop` resolves by id or objective words and refuses an ambiguous match.
+- **The phone owns the store.** A check writes its log while the WebView sleeps, so missions
+  live natively and the app reads them (`mission_list`). Native checks a saved mission
+  again (`mission_valid`: exact keys, normalised values, a fresh id, the five-mission cap).
+- **A check** (`Missions.check`): core `mission_tick` (once a day, on its days or on Check
+  now, skipped and logged as late after two hours, expired after its last day, with the
+  read window back to the start of the last check that judged, to the hour, or by days
+  before the first; a failed, skipped or interrupted check covers nothing; at most a
+  week) → a task-store task keyed by mission
+  and day → a `started` claim in the log (it sets the day's last run, so nothing checks
+  twice; left behind by a lost process it reads "Interrupted" and is never resumed) → read
+  → `mission_prompt` (messages kept only from other apps, matching the keywords, newest 40,
+  codes redacted as `redactCodes` does, fenced and labelled as other people's words, a
+  `<<<`/`>>>` inside them broken so they can't close the fence;
+  nothing read means no model call) → one `ModelPlan.complete` → `mission_reply` (a typed
+  on track / needs attention / done with a note and a report; anything else, or an answer
+  that claims JARVIS did something, is a failed check) → `mission_record` → `mission_notice`
+  (loud only when it needs the user or looks done; the lock screen says only that it
+  checked). "Done" is a nudge; only the user stops a mission. The journal keeps typed
+  shapes only (`mission.check`, `mission.read` with states and a count, `mission.answer`).
+- **The HUD's Missions card** (`hud/MissionsWidget.jsx`, in the Ideas sheet) reads the store
+  when shown and every minute, and its Check now, Stop and Delete dispatch `mission`
+  check/stop/delete like any action.
 
 ### Startup screen and Blip
 
@@ -1681,7 +1736,8 @@ rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), `setup`
 setup check and the self-test's verdicts (§8), `remote`, the checks on the PC's
 read-only tools (`remote/pc_tools.rs`, §6), and `voice`, hands-free with earbuds: what an
 audio route allows and the barge-in onset (§5 STT and TTS). So were some decisions inside ported domains: standing reminders
-(`schedule::intents`), the user's own profile text (`memory::profile`), the overnight
+(`schedule::intents`), missions (`schedule::mission`, asked by the app and over JNI by
+`Missions.kt`), the user's own profile text (`memory::profile`), the overnight
 digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the
 typed-intent comparison (`policy::intent`). Provider request bodies and reply parsing
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
@@ -1715,9 +1771,12 @@ core as an `rlib` (`src-tauri/Cargo.toml`, Android target only) and exports one 
 function, `core_jni.rs`, which takes the same `{"op","args"}` JSON as `coreCall` and
 answers with the bridge's `{"ok"}`/`{"err"}`. `RustCore.kt` loads the library and calls
 it; its first user is the plan runner, which has the Rust plan reader confirm the Kotlin
-one. Measured on a host build of the same entry point: 8 µs for a warm `check_plan` call.
+one. The second is the overnight self-test (2026-12-16), whose verdicts come from
+`setup.overnight_test` over the same door. Measured on a host build of the same entry point: 8 µs for a warm `check_plan` call.
 The rules above still hold (one door, pure, no panics); a panic would abort the process,
-because release builds use `panic = "abort"`. The debug arm64 APK artifact grew by about
+because release builds use `panic = "abort"`. Its second user, missions (2026-12-16), asks it
+every decision with no Kotlin copy at all: without the library a mission is neither saved
+nor checked. The debug arm64 APK artifact grew by about
 7 MB (76.7 → 83.8 MB). Not measured yet: the call on a phone and the release build's growth. A JVM test loads a host build when one is given
 (`-Djava.library.path=…`), and checks the fallback otherwise.
 

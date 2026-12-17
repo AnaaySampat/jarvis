@@ -28,6 +28,15 @@ export interface NativeHealth {
 export const readEcosystemHealth = () => phoneJson<NativeHealth>("health_status", {});
 export const exportDiagnostics = (diagnosticsJson: string) =>
   phoneInvoke("health_export", { diagnosticsJson });
+/** The overnight self-test's switch ("get" reads it) and the nights it kept, newest first,
+ *  each a self-test file (`selfTest.ts`) written natively with JARVIS closed
+ *  (SelfTestNight.kt, MASTERPLAN idea 11). Null off-device. */
+export interface SelfTestNightly {
+  enabled: boolean;
+  nights: unknown[];
+}
+export const selfTestNightly = (action: "get" | "on" | "off") =>
+  phoneJson<SelfTestNightly>("self_test_nightly", { action });
 /** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
  *  any artifact shares as a file; a document (as HTML) goes to Android's print screen, which
  *  saves PDFs. `name`: the title over the page or of the print job, or the file's name. */
@@ -1052,6 +1061,47 @@ export async function takePlanRuns(): Promise<PlanRun[]> {
 export async function decisionTake(): Promise<DecisionView[]> {
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_take", {});
   return res?.decisions ?? [];
+}
+
+// ── Missions (Missions.kt, MASTERPLAN idea 4): read-only goals checked once a day ──
+
+/** The phone's answer about missions. `missions` (mission_list) is the native store as
+ *  is; `nextAt`/`exact`/`notifications` (mission_save) say when its first check is due,
+ *  whether Android lets it fire on time and whether JARVIS's notifications can show. */
+export interface MissionReply {
+  ok: boolean;
+  summary: string;
+  missions?: unknown[];
+  nextAt?: number;
+  exact?: boolean;
+  notifications?: boolean;
+}
+
+/** Save a new mission (its JSON, built and checked by the core; native checks it again
+ *  over JNI) and arm its daily check. Null off-device. */
+export function missionSave(missionJson: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_save", { missionJson });
+}
+
+/** Every mission with its progress log. Null off-device. */
+export function missionList(): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_list", {});
+}
+
+/** Stop a mission's checks; its log is kept. Null off-device. */
+export function missionStop(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_stop", { id });
+}
+
+/** Delete a mission and its log. Null off-device. */
+export function missionDelete(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_delete", { id });
+}
+
+/** Queue today's check of a running mission now; ok = queued, not checked. Null
+ *  off-device. */
+export function missionRunNow(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_run_now", { id });
 }
 
 const tauriPhone: PhoneController = {

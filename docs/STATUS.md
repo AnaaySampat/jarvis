@@ -44,6 +44,67 @@ skipped), typecheck and lint clean; core `cargo test` (432), clippy (both target
 (5) in a standalone JVM harness; `PhonePlugin.kt` (the new command) only type-checked against stand-ins for Tauri's
 classes here, not compiled in Gradle.
 
+**Built 2026-12-16, never run on a device: the overnight self-test.** (MASTERPLAN idea 11, first slice.) Settings ▸
+Diagnostics has a switch under Run self-test, "Also run it overnight" (off by default). When it's on, a WorkManager job
+(charging, device idle) wakes once a night between 01:00 and 05:00 local and, only with the screen off, runs the checks
+that are safe with nobody watching and JARVIS closed (`SelfTestNight.kt`, pure parts in `SelfTestNightCore.kt`). Fifteen
+rows: the Rust core over JNI, a no-backup file round trip, the Kotlin and Rust plan readers on two known plans, app
+control, microphone, background limits, the wake word (a failure only if JARVIS last started it), background model routes
+with a readable key (no model call), and the media volume: one step down (up from the bottom, never to or from 0), set
+through a routine's own `DirectActions.quietVolume`, read back, put back and read again. Not while anything plays, a call
+is up, or the stream is muted or fixed; the original is committed first, so a process death still gets it put back on
+the next wake, unless someone moved it since. Six rows are always skipped with their reason: the torch, a timer, the
+tool dispatcher and the PC link (app only), the TV link and playbooks. The verdicts, the file and the notice are the
+core's (`setup.overnight_test`); with no core, the night is a failure, never a pass. The file is the button's shape
+(`trigger: "overnight"`, `night`), the last 7 kept in no-backup storage; the gate doesn't count it. Settings shows "Last
+night: 9 passed, 6 skipped" with the rows and Share that night. A night with a failure leaves a notification at 08:00:
+silent, hidden on the lock screen. Once a night; a night stopped partway (unplugged, picked up, process death) is recorded
+as stopped and never run again. New bridge command `self_test_nightly` (get, on, off); `start_wake_word` and
+`stop_wake_word` now note whether the wake word is wanted. Open: the torch and timer read-backs (they'd light or ring),
+the TV and PC links, Atlas skills against their anchors, replay cases, the nightly reflection, the competence ledger and
+the weekly report; WorkManager's idle constraint may never be met on some phones (not measured); the night's result isn't
+shown anywhere but Settings; the wake word row is skipped until JARVIS has started or stopped the wake word once after
+updating. Checks: `npm test` 1588 passed; typecheck and lint clean; core `cargo test` (429), clippy (both targets) and
+fmt; `SelfTestNightCoreTest`, `PlanCoreTest` and `RustCoreTest` passed in a standalone JVM harness against a host build
+of the JNI library (23 tests, 14 new), not in Gradle; `SelfTestNight.kt` type-checked with kotlinc against hand-written
+Android stubs only; the plugin's Rust `cargo check`ed for `aarch64-linux-android`. The real Android compile is the Build
+APK workflow's.
+
+**Built 2026-12-16, never run on a device: missions, a goal JARVIS checks on once a day.** (MASTERPLAN idea 4, first
+slice: read-only.) "Every evening, read the coaching group's WhatsApp messages and tell me if the timetable changed": a
+new tool, `manage_mission` (planner group), makes a mission of it: an objective, an optional "done when", a daily time
+and days, what it may read (messages from one app, chat or person, with optional keywords, from the event log; and/or
+the calendar for today and tomorrow), a last day (30 days by default, at most 90) and one model call per check. `add`
+only previews: JARVIS says what it will read and when, and what stands in the way (the message log or notification
+access off), and saves only on a yes in a later request; a yes in the same turn saves nothing. The phone owns the
+missions and their progress logs (`Missions.kt`, app-private preferences): one exact alarm for the earliest. At the
+time a WorkManager job (online) asks the Rust core over JNI whether a check is due (once a day, on its days; skipped
+and logged when over two hours late; ended after its last day), begins one task-store task per mission per day, writes
+a "started" claim to the log, reads the sources, makes one `ModelPlan.complete` call with the messages fenced and
+labelled as other people's words, reads the answer as on track, needs you or looks done plus a note, and posts it
+hidden on the lock screen (silent unless it needs you or looks done). It only reads; an answer that says JARVIS sent,
+replied, booked or changed anything is thrown away as a failed check. No model, an unreadable answer or nothing
+readable is logged as a failed check, never as progress; nothing new to read is logged without spending a call. An
+interrupted check leaves its claim, which reads "Interrupted" and is never run again. "Looks done" only nudges: only the
+user stops a mission. The Ideas sheet has a Missions card under Standing reminders: each mission's schedule, what it
+reads, its last check and log, Check now (counts as that day's check), Stop and Delete (both tap twice). Every decision
+(the request, the preview's words, due/late/ended, the prompt, the answer, the log, the notification's words, which
+mission "stop the timetable one" means) is the core's (`schedule::mission`); Kotlin keeps no copy, so without the core
+library a mission is neither saved nor checked. Open: web search (the masterplan's first source) is cut, since the
+phone has no grounded search of its own; one message filter per mission; no mail, PC or "this" sources; no editing
+(stop it and add a new one); the event log and notification access are checked when it's previewed, and a check that
+finds them off says so in its log. A review the same day fixed: a check now reads back to the start of the last check
+that judged (it read only whole days, so after a 09:00 Check now the hours to that evening were never read; a failed
+check's messages now roll into the next), a late check and the next day's overlapping no longer leave a claim behind
+to read "Interrupted", an answer saying "I’ve sent" (curly apostrophe) or "I have already replied" is caught as a
+claimed action, a message can't close the fence it's quoted in, all-day events are named by their own day west of
+UTC, and the desktop shell no longer previews a mission it can't save. Checks: core `cargo test` 442 passed (20 for
+missions), both clippy targets clean; `npm test` 1606 passed, 14 skipped; lint 0 problems; typecheck. `MissionCoreTest` (with a round trip through a host
+build of the JNI library), `RustCoreTest` and `PlanCoreTest` passed in a standalone JVM harness, not in Gradle;
+`Missions.kt` type-checked there against stubs shaped like the Android APIs. The Kotlin has not been compiled by
+Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlugin.kt`, the manifest receiver and
+`Missions.kt` against the real Android libraries wait for the Build APK workflow.
+
 **Built 2026-12-16, never run against a PC: the PC's read-only tools on the phone.** (MASTERPLAN idea 12, first step,
 phone half.) **The Windows side is not built**: no JARVIS for Windows answers these messages yet, so with the switch on
 the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
@@ -163,8 +224,8 @@ self-test runs ten checks that need nothing from the user and change nothing: th
 Android bridge, app control, the microphone, background limits, the wake word, a provider key, one tool through the
 dispatcher (`get_time`) and the PC link. Share results saves them as JSON with the foundation ledger's keys, the counted
 ones empty and the results under `self_test`, which `scripts/foundation-gate.mjs` doesn't read: it can't stand in for live
-runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: the overnight runs, torch and timer
-read-backs and replay cases of idea 11 need F1.
+runs. Verdicts are the core's (`setup.self_test`). JS and Rust tests only. Open: torch and timer read-backs and replay
+cases of idea 11 (the overnight run is built: 2026-12-16, above).
 
 **Built 2026-12-13, never run on a device: typed intent, logged.** (MASTERPLAN F5, first step.) The `reply` tool gained
 an optional `class` (chat, normal, hard). For each request the user makes at the phone, Settings ▸ Diagnostics ▸ Typed

@@ -100,6 +100,8 @@ fn default_task_retry_budget() -> i32 {
 phone_command!(is_enabled() -> IsEnabledResponse);
 phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
+// The overnight self-test (SelfTestNight.kt, MASTERPLAN idea 11): get, on or off, and the kept nights.
+phone_command!(self_test_nightly(action: String) -> serde_json::Value, SelfTestNightlyRequest);
 phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
@@ -192,6 +194,14 @@ phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusR
 phone_command!(decision_take() -> serde_json::Value);
 // The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.
 phone_command!(plan_take() -> serde_json::Value);
+// Missions (Missions.kt, MASTERPLAN idea 4): read-only goals the phone checks once a day
+// with JARVIS closed. The store and the progress logs are native; save checks the mission
+// again through the Rust core over JNI.
+phone_command!(mission_save(mission_json: String) -> serde_json::Value, MissionSaveRequest);
+phone_command!(mission_list() -> serde_json::Value);
+phone_command!(mission_stop(id: String) -> serde_json::Value, MissionIdRequest);
+phone_command!(mission_delete(id: String) -> serde_json::Value, MissionIdRequest);
+phone_command!(mission_run_now(id: String) -> serde_json::Value, MissionIdRequest);
 // One-step Android actions (DirectActions.kt). comm/notification replies carry
 // contact candidates and notification lists, passed through untouched.
 phone_command!(device_action(action: String, value: i32, query: String, app: String, mode: String) -> ActionResponse, DeviceActionRequest);

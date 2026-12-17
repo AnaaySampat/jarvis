@@ -62,6 +62,9 @@ impl<R: Runtime> Phone<R> {
         Ok(HealthStatusResponse::default())
     }
     unavailable_command!(health_export(HealthExportRequest));
+    pub fn self_test_nightly(&self, _p: SelfTestNightlyRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The overnight self-test is only on Android.", "enabled": false, "nights": [] }))
+    }
     pub fn artifact_action(&self, _p: ArtifactRequest) -> crate::Result<ArtifactResponse> {
         let off = unavailable();
         Ok(ArtifactResponse { ok: false, summary: off.summary, code: off.code, path: None, name: None, bytes: None })
@@ -289,6 +292,21 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn plan_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": true, "summary": "taken", "runs": [] }))
+    }
+    pub fn mission_save(&self, _p: MissionSaveRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_list(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android.", "missions": [] }))
+    }
+    pub fn mission_stop(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_delete(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_run_now(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
     }
     unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
