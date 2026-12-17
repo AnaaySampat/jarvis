@@ -43,6 +43,8 @@ object AlarmClash {
     private const val PREFS = "jarvis_alarm_clash"
     private const val KEY_POSTED = "posted"
     private const val KEY_NOT_NEEDED = "not_needed"
+    /** The Settings switch (alarm_clash_config). On by default, as it shipped. */
+    private const val KEY_ON = "on"
     private const val NOTIFICATION_ID = 7230
     const val ACTION_CHECK = "com.jarvis.phone.ALARM_CLASH_CHECK"
     const val ACTION_NOT_NEEDED = "com.jarvis.phone.ALARM_CLASH_NOT_NEEDED"
@@ -55,6 +57,21 @@ object AlarmClash {
     const val EVENING_FROM_HOUR = 18
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun enabled(ctx: Context) = prefs(ctx).getBoolean(KEY_ON, true)
+
+    /** "on", "off" or "get" (alarm_clash_config): the switch afterwards. Off takes down a
+     *  posted offer too; the evening look still runs and finds nothing to do. */
+    fun config(ctx: Context, action: String): Boolean {
+        when (action) {
+            "on" -> prefs(ctx).edit().putBoolean(KEY_ON, true).commit()
+            "off" -> {
+                prefs(ctx).edit().putBoolean(KEY_ON, false).commit()
+                NotificationManagerCompat.from(ctx).cancel(NOTIFICATION_ID)
+            }
+        }
+        return enabled(ctx)
+    }
 
     /** Keep the evening alarm armed (plugin load, boot, after each look). */
     fun arm(ctx: Context) {
@@ -83,6 +100,7 @@ object AlarmClash {
 
     /** Look once and post the offer if there is a new one. Never throws. */
     fun check(ctx: Context) {
+        if (!enabled(ctx)) return
         try {
             val now = System.currentTimeMillis()
             val tz = TimeZone.getDefault()

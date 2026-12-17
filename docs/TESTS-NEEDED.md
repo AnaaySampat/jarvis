@@ -3,6 +3,34 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Reaching new features from the app (added 2026-12-17)
+
+Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; none of this has run on a phone.
+
+- [ ] **Alarm clash switch.** Settings ▸ Advanced ▸ Calendar ▸ "Warn me when my first alarm is too late" is on. Turn
+  it off: a clash that would have warned stays quiet, and a warning already showing goes away. Turn it on again: the
+  next clash warns.
+- [ ] **Waiting list.** Ask JARVIS to message someone and leave the card until it times out. Back on the home screen,
+  "Waiting for you" lists the message with Send and Cancel and the minutes left. Send sends it once; the same send on
+  the notification then says it was already answered. Nothing waiting: the card isn't there.
+- [ ] **Four-way question from the list.** With four Rahuls saved, "call Rahul" and let the card time out: the
+  Waiting card shows all four names; tapping one moves on to the call's own Call/Cancel row.
+- [ ] **Later reminders.** "Remind me on 25 December at 9am to call the coaching office." Ideas sheet ▸ Later
+  reminders lists it with the date. Cancel, then Cancel again: it leaves the list and the agenda, and nothing rings.
+- [ ] **Routine ask "Not now".** Let a routine that needs a yes ask with JARVIS closed: the notification has Do it
+  and Not now. Not now clears it and nothing runs.
+- [ ] **Phone approvals in Memory.** Send a message and tap "Always allow". Memory ▸ Approvals lists it with Forget;
+  Forget removes it and the next send asks again. After picking one of several Priyas, Memory ▸ Contact picks lists
+  the pick; Forget there makes "message Priya" ask which one again.
+- [ ] **"As before" line.** After that pick, "message Priya" shows "As before for “Priya”. Cancel if you meant someone
+  else." on the card.
+- [ ] **Cast buttons.** Settings ▸ Devices ▸ Remote PC & TV ▸ Google Cast, with a device chosen and something
+  playing: Pause, Resume, What's playing and Stop each do that on the TV and show the result.
+- [ ] **Conversation mode bar.** Turn conversation mode on by voice: the chat shows "Conversation mode on" with Turn
+  off; Turn off ends it and the bar goes.
+- [ ] **Overnight switch error.** With the native side failing (hard to arrange; skip if you can't), Ecosystem
+  Health says it couldn't read the overnight switch instead of showing it off.
+
 ## Foundations F3 and F4 finished: more sources, "forget", Edit, and asks during a phone task (added 2026-12-17)
 
 - [ ] **Calls.** Turn on Calls in What did I miss; miss a call, then take one. "What did I miss?" lists the missed
@@ -217,7 +245,7 @@ Rust and JS tests pass; `SelfTestNightCoreTest` passed in a standalone JVM harne
 library, and `SelfTestNight.kt` was only type-checked against hand-written stubs: the Build APK workflow's compile is the
 first real one. Use a debug build so `adb logcat -s SelfTestNight` and `adb shell cmd jobscheduler` are available.
 
-- [ ] **Off by default.** Settings ▸ Diagnostics shows "Also run it overnight" off, and no "Last night" line.
+- [ ] **Off by default.** Settings ▸ Advanced ▸ Ecosystem Health shows "Also run it overnight" off, and no "Last night" line.
 - [ ] **A night runs by itself.** Switch it on, plug the phone in, lock it and leave it overnight (or, to hurry it, set
   the phone's clock to 00:55 and wait; `adb shell cmd jobscheduler run -f com.jarvis.app <job id>` from
   `adb shell dumpsys jobscheduler | grep -A3 SelfTestNight` forces the wake, which only runs between 01:00 and 05:00).
@@ -250,8 +278,8 @@ The Kotlin hasn't been compiled by Gradle yet: let the Build APK workflow compil
 - [ ] **Preview, then yes.** Say "every evening at 8, read the coaching group's WhatsApp messages and tell me if the
   timetable changed". JARVIS says it's not saved yet, what it will read (WhatsApp messages from that chat about the
   timetable), when (every day at 20:00, until a date 30 days out) and that it only reads, then asks. Nothing appears on
-  the Missions card yet. Say "yes": it says it started the mission and when the first check is. The card (Ideas sheet,
-  under Standing reminders) shows it.
+  the Missions card yet. Say "yes": it says it started the mission and when the first check is. The card (Ideas sheet, under
+  Standing reminders) shows it.
 - [ ] **A yes in the same breath saves nothing.** "Start a mission … and yes, go ahead" in one message: it previews and
   asks; the card stays empty until you answer in a new message.
 - [ ] **It checks with JARVIS closed.** Set a mission 3 minutes ahead, have someone post a matching message in that
@@ -327,8 +355,8 @@ New chat (it saves the chat to Recent chats instead of only hiding it from the h
 - [ ] **When a tool fails.** When the send fails (or any tool does), its row says Failed in the home, the list stays
   open, and the reply's words show under it. Tapping a row opens its Input, Result and Elapsed, as in the chat.
 - [ ] **Same as the chat.** Tap Open chat: the Conversation screen shows the same rows with the same states.
-- [ ] **A phone task.** "open YouTube and search lofi": the home row shows View tasks and Stop task while it runs;
-  Stop task stops it.
+- [ ] **A phone task.** "open YouTube and search lofi": tap the home row while it runs: it shows View tasks and Stop
+  task; Stop task stops it.
 - [ ] **Earlier requests.** Ask a follow-up: the first request's tools stay above it, folded to "N completed".
 - [ ] **History on the home.** With a chat going, close JARVIS fully and reopen it: the home shows that chat's earlier
   requests and answers, the same ones the Conversation screen shows, not the greeting.
@@ -373,7 +401,7 @@ Fixes a report on 3.2.0-rc.1: a recorded WhatsApp message playbook showed "tap: 
 row and for Send, and couldn't be saved. JS and Rust tests pass; the Kotlin (`DemoMatchingTest`, the new
 `WorkflowCoreTest` case) runs in CI. Use a chat you don't mind getting a test message, or your own number.
 
-- [ ] **It saves.** Memory ▸ Playbooks ▸ Record ▸ WhatsApp. Tap search, type the contact's **whole** name, tap their
+- [ ] **It saves.** Memory ▸ Playbooks ▸ Record a demonstration, pick WhatsApp, Start. Tap search, type the contact's **whole** name, tap their
   row, tap the message box, type a short message, press Send, Finish. The review lists: Open WhatsApp, Type into
   "search input", Tap the "…contact name" row that says your search input, Tap "entry", Type into "entry", Leave
   "Send" for you to press. No red warnings; Save works. The pill counted one step per field, not one per letter.
@@ -478,7 +506,7 @@ the release workflow). Needs at least one Gemini or Groq key set in Settings.
   afterwards.
 - [ ] **Digest survives a restart.** With the overnight digest on and something new said, go Home in the evening (the
   digest arms), then force-stop JARVIS from Settings ▸ Apps. Charge overnight. Next open, the night's facts are applied
-  (Memory ▸ Facts) and no second digest call happens; before F1 this was "lost".
+  (Memory ▸ About you) and no second digest call happens; before F1 this was "lost".
 - [ ] **Benches come back.** Use a key that's over its daily limit: after a briefing or night hits it, the next open
   skips that route in chat without first failing on it.
 
@@ -554,11 +582,11 @@ Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `
   (not WhatsApp's own screen). Also "reply to that email saying I'll be late" from the home screen within a few
   minutes: JARVIS knows which email. After 30 minutes, "that email" gets "which email?" instead. With the chip tapped
   off before asking, nothing is kept.
-- [ ] **Self-test.** Settings ▸ Diagnostics ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
+- [ ] **Self-test.** Settings ▸ Advanced ▸ Ecosystem Health ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
   "Switched off in Settings"; with no PC paired: skipped). Share results opens the share sheet with
   `jarvis-self-test.json`; it lists the ten results and the ledger's empty keys.
 - [ ] **Intent log.** Make ten requests, some in Hinglish ("kal subah 6 baje alarm laga do", "torch band karo"). Settings
-  ▸ Diagnostics ▸ Typed intent shows the counts; Share log gives the JSON with each request's first 80 characters, its
+  ▸ Advanced ▸ Ecosystem Health ▸ Typed intent shows the counts; Share log gives the JSON with each request's first 80 characters, its
   word-list class and groups, and the model's class and groups. Clear empties it.
 
 ## Masterplan quick wins (added 2026-12-12)
@@ -752,7 +780,7 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build 
 `TelegramBotTest`) never ran: run `./gradlew :tauri-plugin-phone:testDebugUnitTest` from `src-tauri/gen/android`.
 
 - [ ] **Standing reminder, home.** "Next time I get home, remind me to take the prescription." It's listed on the
-  home's Standing reminders card. Leave home Wi-Fi with JARVIS closed (swiped from Recents, not force-stopped), come
+  Standing reminders card in the Ideas sheet. Leave home Wi-Fi with JARVIS closed (swiped from Recents, not force-stopped), come
   back: a "Reminder: take the prescription" notification. Come home again within a day: nothing.
 - [ ] **Standing reminder, message.** "When <a contact> messages, remind me to ask about Sunday." Have them message
   you with JARVIS closed: the reminder posts within a few seconds. A message from anyone else: nothing.
@@ -1266,7 +1294,7 @@ the existing app with `adb install -r`. Do not uninstall or force-stop it.
   Expected: the show starts without anyone pressing Play, and JARVIS says it is playing.
 - [ ] **TV mute.** Say "mute the TV", then say it again. Expected: each reply matches what the TV
   did. If JARVIS can't tell, it says so.
-- [ ] **PC request stays out of history.** Needs the paired Windows app and Settings ▸ PC & WhatsApp ▸
+- [ ] **PC request stays out of history.** Needs the paired Windows app and Settings ▸ Devices ▸ Your PC ▸
   "Let my PC ask this phone to do things". Ask the phone "what is the capital of Japan?". From the
   PC, send "set a 5 minute timer on my phone". Then ask the phone "what was the last thing I asked
   you?". Expected: the Japan question, with no mention of the timer.

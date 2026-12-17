@@ -32,6 +32,7 @@ import { greeting, lowBattery, readinessRows, runRoutine, wakeActive } from "./h
 import { isOffline } from "../brain/tools/httpClient";
 import { androidPlatform } from "../brain/platform";
 import PhoneHome, { Composer } from "./PhoneHome";
+import WaitingWidget from "./WaitingWidget";
 import HomePet from "../pet/HomePet";
 import { useCompanionSync, usePetEnabled } from "../pet/usePet";
 import { listRoutines } from "../brain/schedule/routines";
@@ -437,6 +438,8 @@ export function JarvisHUD({
       <main className="home-main" ref={mainRef}>
         {IS_MOBILE ? (
           <>
+            {/* Parked approvals and "which one?" questions, answerable here (nothing when none). */}
+            <WaitingWidget />
             <PhoneHome
               status={shownStatus}
               messages={messages}

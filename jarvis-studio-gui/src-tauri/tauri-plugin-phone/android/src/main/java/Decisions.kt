@@ -139,6 +139,10 @@ abstract class DecisionDao {
     @Query("UPDATE decisions SET state = 'expired' WHERE state = 'open' AND expiresAtMs <= :now")
     abstract suspend fun expire(now: Long): Int
 
+    /** What still waits for an answer, newest first (decision_list). */
+    @Query("SELECT * FROM decisions WHERE state = 'open' AND expiresAtMs > :now ORDER BY createdAtMs DESC")
+    abstract suspend fun waiting(now: Long): List<DecisionEntity>
+
     @Query("SELECT * FROM decisions WHERE state = 'open' AND expiresAtMs <= :now")
     abstract suspend fun expiring(now: Long): List<DecisionEntity>
 
@@ -353,6 +357,9 @@ object DecisionCore {
         return next to null
     }
 
+    /** The kinds the in-app list shows and answers (Decisions.waiting). */
+    fun listable(kind: String): Boolean = kind in setOf("message", "call", "question", "step")
+
     fun toJson(d: DecisionEntity, now: Long): JSONObject = JSONObject()
         .put("id", d.id)
         .put("kind", d.kind)
@@ -427,6 +434,16 @@ object Decisions {
         val now = System.currentTimeMillis()
         sweep(ctx, now)
         return dao(ctx).get(id)?.let { DecisionCore.toJson(it, now) }
+    }
+
+    /** The open decisions the app can answer itself (decision_list): a send, a call, a
+     *  "which one?" and a phone task's step. A device hand-off is left out: only the
+     *  turn that opened it can carry it out, so a yes from the list would do nothing. */
+    suspend fun waiting(ctx: Context): JSONArray {
+        val now = System.currentTimeMillis()
+        sweep(ctx, now)
+        val rows = dao(ctx).waiting(now).filter { DecisionCore.listable(it.kind) }
+        return JSONArray(rows.map { DecisionCore.toJson(it, now) })
     }
 
     /** Finished decisions answered away from the app (or expired), handed over once. */

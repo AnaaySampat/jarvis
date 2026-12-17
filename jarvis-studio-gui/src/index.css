@@ -3481,3 +3481,10 @@ button {
   font-size: 13px;
   color: #ff97a3;
 }
+
+/* Remote PC & TV ▸ Google Cast: the chosen device's Pause / Resume / Stop row. */
+.cast-controls {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}

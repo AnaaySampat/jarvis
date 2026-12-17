@@ -37,13 +37,11 @@ function makeDeps(over: Partial<BrainConfig> = {}) {
     // eventId is optional on the real interface — the permission-less fallback
     // opens a picker and has no id to give back, which this mock must be able
     // to express or the "calendar refused" case can't be tested.
-    add: vi.fn(
-      async (): Promise<{ ok: boolean; summary: string; eventId?: number }> => ({
-        ok: true,
-        summary: "Added to your calendar.",
-        eventId: 42,
-      }),
-    ),
+    add: vi.fn(async (): Promise<{ ok: boolean; summary: string; eventId?: number }> => ({
+      ok: true,
+      summary: "Added to your calendar.",
+      eventId: 42,
+    })),
     remove: vi.fn(async () => ({ ok: true, summary: "Removed from your calendar." })),
     show: vi.fn(async () => ({ ok: true, summary: "Opened your calendar." })),
   };
@@ -77,11 +75,15 @@ describe("tool lowering", () => {
 describe("clock dispatch", () => {
   it("does not report a saved alarm when native only accepted the intent", async () => {
     const { clock, deps } = makeDeps();
-    clock.setAlarm.mockResolvedValueOnce({ ok: true, summary: "Sent the alarm request. Check Clock.",
+    clock.setAlarm.mockResolvedValueOnce({
+      ok: true,
+      summary: "Sent the alarm request. Check Clock.",
       verification: { status: "unverified", method: "android_clock_intent_accepted" },
     } as ToolResult);
-    expect(await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 0 }, deps))
-      .toMatchObject({ ok: false, error: "unverified_success" });
+    expect(await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 0 }, deps)).toMatchObject({
+      ok: false,
+      error: "unverified_success",
+    });
   });
   it("starts a timer in the Clock app", async () => {
     const { clock, deps } = makeDeps();
@@ -92,7 +94,10 @@ describe("clock dispatch", () => {
 
   it("sets an alarm in the Clock app", async () => {
     const { clock, deps } = makeDeps();
-    await dispatch({ type: "clock", do: "alarm", hour: 7, minute: 30, label: "gym", days: "" }, deps);
+    await dispatch(
+      { type: "clock", do: "alarm", hour: 7, minute: 30, label: "gym", days: "" },
+      deps,
+    );
     expect(clock.setAlarm).toHaveBeenCalledWith(7, 30, "gym", "");
   });
 
@@ -257,11 +262,37 @@ describe("reminders", () => {
     expect(r.summary).toMatch(/notification is cancelled too/);
   });
 
+  it("cancels a later-day reminder from its list, agenda row included", async () => {
+    at(8);
+    const { clock, deps } = makeDeps({ calendarSync: false });
+    await dispatch({ type: "reminder", time: "09:00", date: "2026-12-04", text: "pay rent" }, deps);
+    const moment = new Date(2026, 11, 4, 9, 0, 0).getTime();
+    const r = await dispatch({ type: "reminder", do: "cancel", id: `${moment}|pay rent` }, deps);
+    expect(clock.cancelReminder).toHaveBeenCalledWith(`${moment}|pay rent`);
+    expect(r).toMatchObject({ ok: true });
+    expect(r.summary).toMatch(/Cancelled the reminder “pay rent”\. It's off the agenda too\./);
+    expect(runSchedule({ do: "get", day: "friday" }).summary).not.toMatch(/1 item/);
+  });
+
+  it("says so when the phone had no such reminder to cancel", async () => {
+    at(8);
+    const { clock, deps } = makeDeps();
+    clock.cancelReminder.mockResolvedValueOnce(false);
+    const r = await dispatch({ type: "reminder", do: "cancel", id: "123|gone" }, deps);
+    expect(r).toMatchObject({ ok: false });
+    expect(r.summary).toMatch(/already rung or was cancelled/);
+    const bad = await dispatch({ type: "reminder", do: "cancel", id: "nope" }, deps);
+    expect(bad.ok).toBe(false);
+  });
+
   it("leaves reminders alone when an ordinary agenda row goes", async () => {
     at(8);
     const { clock, deps } = makeDeps({ calendarSync: false });
     runSchedule({ do: "add", day: "friday", time: "09:00", task: "dentist" });
-    const r = await dispatch({ type: "schedule", do: "remove", day: "friday", match: "dentist" }, deps);
+    const r = await dispatch(
+      { type: "schedule", do: "remove", day: "friday", match: "dentist" },
+      deps,
+    );
     expect(r.ok).toBe(true);
     expect(clock.cancelReminder).not.toHaveBeenCalled();
   });
@@ -340,24 +371,57 @@ describe("calendar mirroring", () => {
   it("reconciles a late calendar receipt without adding a second event or agenda item", async () => {
     const { calendar, deps } = makeDeps();
     runSchedule({ do: "clear", day: "today" });
-    calendar.add.mockResolvedValueOnce({ ok: false, summary: "Calendar receipt unavailable.", nativeOutcomeId: "calendar-1", error: "native_outcome_unknown" } as ToolResult);
-    deps.platform.reconcileOutcome = vi.fn(async () => ({ ok: true, summary: "Saved event.", eventId: 7429 }));
-    const reply = await dispatch({ type: "schedule", do: "add", day: "today", time: "18:00", task: "late calendar test" }, deps);
-    expect(reply).toMatchObject({ ok: false, nativeOutcomeId: "calendar-1", error: "native_outcome_unknown" });
+    calendar.add.mockResolvedValueOnce({
+      ok: false,
+      summary: "Calendar receipt unavailable.",
+      nativeOutcomeId: "calendar-1",
+      error: "native_outcome_unknown",
+    } as ToolResult);
+    deps.platform.reconcileOutcome = vi.fn(async () => ({
+      ok: true,
+      summary: "Saved event.",
+      eventId: 7429,
+    }));
+    const reply = await dispatch(
+      { type: "schedule", do: "add", day: "today", time: "18:00", task: "late calendar test" },
+      deps,
+    );
+    expect(reply).toMatchObject({
+      ok: false,
+      nativeOutcomeId: "calendar-1",
+      error: "native_outcome_unknown",
+    });
     expect(await reply.reconcileOutcome!()).toMatchObject({ ok: true });
     expect(calendar.add).toHaveBeenCalledOnce();
     expect(runSchedule({ do: "get", day: "today" }).summary).toContain("1 item");
-    expect(runSchedule({ do: "remove", day: "today", match: "late calendar test" }).item?.calendarEventId).toBe(7429);
+    expect(
+      runSchedule({ do: "remove", day: "today", match: "late calendar test" }).item
+        ?.calendarEventId,
+    ).toBe(7429);
   });
 
   it("keeps a late receipt unverified when its agenda row is ambiguous", async () => {
     const { calendar, deps } = makeDeps();
     runSchedule({ do: "clear", day: "today" });
     runSchedule({ do: "add", day: "today", time: "18:00", task: "ambiguous event" });
-    calendar.add.mockResolvedValueOnce({ ok: false, summary: "No receipt.", nativeOutcomeId: "calendar-2" } as ToolResult);
-    deps.platform.reconcileOutcome = vi.fn(async () => ({ ok: true, summary: "Saved event.", eventId: 7430 }));
-    const reply = await dispatch({ type: "schedule", do: "add", day: "today", time: "18:00", task: "ambiguous event" }, deps);
-    expect(await reply.reconcileOutcome!()).toMatchObject({ ok: false, error: "native_outcome_unknown" });
+    calendar.add.mockResolvedValueOnce({
+      ok: false,
+      summary: "No receipt.",
+      nativeOutcomeId: "calendar-2",
+    } as ToolResult);
+    deps.platform.reconcileOutcome = vi.fn(async () => ({
+      ok: true,
+      summary: "Saved event.",
+      eventId: 7430,
+    }));
+    const reply = await dispatch(
+      { type: "schedule", do: "add", day: "today", time: "18:00", task: "ambiguous event" },
+      deps,
+    );
+    expect(await reply.reconcileOutcome!()).toMatchObject({
+      ok: false,
+      error: "native_outcome_unknown",
+    });
     expect(calendar.add).toHaveBeenCalledOnce();
     runSchedule({ do: "clear", day: "today" });
   });
@@ -415,10 +479,7 @@ describe("calendar mirroring", () => {
 
   it("skips the calendar for an item with no usable time", async () => {
     const { calendar, deps } = makeDeps();
-    const r = await dispatch(
-      { type: "schedule", do: "add", day: "friday", task: "someday" },
-      deps,
-    );
+    const r = await dispatch({ type: "schedule", do: "add", day: "friday", task: "someday" }, deps);
     expect(calendar.add).not.toHaveBeenCalled();
     expect(r.ok).toBe(true);
   });

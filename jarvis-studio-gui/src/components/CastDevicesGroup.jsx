@@ -1,16 +1,38 @@
 // CastDevicesGroup.jsx — Remote PC & TV ▸ Google Cast: find the Cast devices on the home
 // Wi-Fi (hooks/brain/useCastLink.js) and pick the one "put this on the TV" uses. With an
 // Android TV set up over ADB too, that TV stays first; say the Cast device's name to use it.
+// With a device chosen, Pause / Resume / Stop / What's playing run the same `tv_control`
+// actions the voice commands do, through the dispatcher, aimed at the Cast device by name.
 import { useState } from "react";
 import { Group, More } from "./Sheet";
 
 export default function CastDevicesGroup({ cast, adbTv = false }) {
   const [result, setResult] = useState(null);
+  const [controlling, setControlling] = useState(false);
   if (!cast) return null;
-  const { castConfig, castFound = [], castScanning, findCast, pickCast, forgetCast } = cast;
+  const {
+    castConfig,
+    castFound = [],
+    castScanning,
+    findCast,
+    pickCast,
+    forgetCast,
+    runAction,
+  } = cast;
   const find = async () => {
     setResult(null);
     setResult(await findCast());
+  };
+  const control = async (action) => {
+    if (!runAction || !castConfig) return;
+    setControlling(true);
+    setResult(null);
+    try {
+      const r = await runAction({ type: "tv_control", do: action, device: castConfig.name });
+      if (r) setResult(r);
+    } finally {
+      setControlling(false);
+    }
   };
   return (
     <>
@@ -21,6 +43,26 @@ export default function CastDevicesGroup({ cast, adbTv = false }) {
             <span className="sp-readout sp-readout--on">{castConfig.model || castConfig.host}</span>
           )}
         </div>
+        {castConfig && runAction && (
+          <div className="sp-field sp-row cast-controls">
+            {[
+              ["pause", "Pause"],
+              ["resume", "Resume"],
+              ["stop", "Stop"],
+              ["status", "What's playing"],
+            ].map(([action, label]) => (
+              <button
+                key={action}
+                type="button"
+                className="sp-btn"
+                disabled={controlling}
+                onClick={() => void control(action)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="sp-field">
           <button type="button" className="sp-btn" disabled={castScanning} onClick={find}>
             {castScanning ? "Looking…" : "Find Cast devices"}

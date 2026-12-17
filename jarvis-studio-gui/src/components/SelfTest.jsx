@@ -60,9 +60,10 @@ function counts(t) {
   return parts.length ? parts.join(", ") : "nothing ran";
 }
 
-/** The overnight switch (SelfTestNight.kt) and the last night it kept. Null off the phone. */
-function Overnight({ now = () => new Date() }) {
-  const [state, setState] = useState(null);
+/** The overnight switch (SelfTestNight.kt) and the last night it kept. Null off the phone;
+ *  on the phone, a switch that can't be read says so instead of vanishing. */
+function Overnight({ now = () => new Date(), onPhone = false }) {
+  const [state, setState] = useState(undefined);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
@@ -71,6 +72,13 @@ function Overnight({ now = () => new Date() }) {
       live = false;
     };
   }, []);
+  if (state === null && onPhone)
+    return (
+      <p className="sp-desc" role="status">
+        Couldn&apos;t read the overnight self-test&apos;s switch from the phone. Close and reopen
+        Settings to try again.
+      </p>
+    );
   if (!state) return null;
   const set = async (on) => {
     setBusy(true);
@@ -124,9 +132,10 @@ function Overnight({ now = () => new Date() }) {
   );
 }
 
-/** `onRun(inputs)` runs the checks (useBrain selfTest); absent off the phone. `now` is
- *  for tests. */
-export function SelfTestGroup({ onRun, sysInfo, pcState, now }) {
+/** `onRun(inputs)` runs the checks (useBrain selfTest); absent off the phone. `onPhone`:
+ *  running in the phone app, where an unreadable overnight switch is an error to show.
+ *  `now` is for tests. */
+export function SelfTestGroup({ onRun, sysInfo, pcState, now, onPhone = false }) {
   const [running, setRunning] = useState(false);
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
@@ -150,7 +159,7 @@ export function SelfTestGroup({ onRun, sysInfo, pcState, now }) {
           {running ? "Running…" : t ? "Run again" : "Run self-test"}
         </button>
       </Field>
-      <Overnight now={now} />
+      <Overnight now={now} onPhone={onPhone} />
       {error && <p className="sp-desc">The self-test couldn't run: {error}</p>}
       {t && (
         <>
