@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import ModalPanel from "./ModalPanel";
 import Sheet, { ActionRow, Field, Group, More, Warn } from "./Sheet";
+import CastDevicesGroup from "./CastDevicesGroup";
 
 // jsQR is ~127 kB and is only reachable once the user actually taps "scan" during
 // pairing — a one-time action most sessions never perform. Loading it on demand
@@ -44,6 +45,7 @@ export default function MobileRemotePC({
   tvConfig,
   onTvPair,
   onTvUnpair,
+  cast,
 }) {
   const [tvHost, setTvHost] = useState(tvConfig?.host ?? "");
   const [tvBusy, setTvBusy] = useState(false);
@@ -365,6 +367,9 @@ export default function MobileRemotePC({
             Forget this TV
           </button>
         )}
+
+        {/* A Google Cast device (Chromecast / Google TV) — found on the Wi-Fi, nothing to pair. */}
+        <CastDevicesGroup cast={cast} adbTv={Boolean(tvConfig)} />
       </div>
     </Sheet>
   );

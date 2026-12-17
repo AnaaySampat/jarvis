@@ -3,6 +3,36 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Google Cast and put this on the TV (added 2026-12-17)
+
+Needs a Chromecast, Google TV or TV with Chromecast built in on the same Wi-Fi as the phone. For "both", also an
+Android TV set up over network ADB.
+
+- [ ] **Find.** Remote PC & TV ▸ Google Cast ▸ Find Cast devices: the device shows with the name it has in Google Home
+  within about 10 seconds; tap Use: it shows as chosen and stays chosen after restarting JARVIS. With the Wi-Fi off:
+  "No Cast devices answered…", nothing chosen.
+- [ ] **A video link.** "Put https://<a public .mp4 link> on the TV": a card "Put this on <name>?" first; Allow: the
+  video plays on the TV and the reply says "Playing … on <name>". Deny: nothing appears on the TV.
+- [ ] **A song and a picture.** The same with an .mp3 link (plays) and a .jpg link ("Showing … on <name>").
+- [ ] **YouTube.** "Cast https://youtu.be/<id>?t=60": YouTube opens on the TV and the video starts near 1:00. Note
+  whether the reply says "Playing" or "didn't confirm it's playing" (that YouTube opened but no status came back).
+- [ ] **This, from the screen.** Open a page in Chrome showing a .mp4 or YouTube link, hold the home button for
+  JARVIS, say "put this on the TV": the card's body shows that link.
+- [ ] **This, from a share.** Share a YouTube link (or a .mp4 link) to JARVIS: the approval card appears and, on
+  Allow, it plays. Then say "put this on the TV" again within 30 minutes: the same link.
+- [ ] **This, from a QR code.** "Make a QR code for hello", then "put this on the TV": the QR picture shows on the TV.
+- [ ] **Nothing to put.** With no screen, share or QR code: the reply says what it looked at and changes nothing.
+- [ ] **Controls.** "Pause the TV", "resume", "what's on the TV?", "stop casting": each reply matches the TV.
+  "Volume up" says it needs the Android TV over ADB.
+- [ ] **Refused links.** A Netflix link and a news article: a reason, no card, nothing on the TV.
+- [ ] **Both TVs.** With the ADB TV set up too: "put this YouTube link on the TV" goes to the ADB TV (with its own
+  "Put this on <model>?" card); "on the Chromecast" / "on <Cast name>" goes to the Cast device; a .mp4 link goes to
+  the Cast device.
+- [ ] **New address.** Restart the router so the Cast device gets a new IP, then "pause the TV": it still works, and
+  Settings shows the new address.
+- [ ] **Off the network.** On mobile data: a cast fails with "couldn't reach", and no card claims success.
+- [ ] **Logs.** `adb logcat -s PhonePlugin CastClient`: no crashes; nothing on the main thread.
+
 ## What you usually approve (added 2026-12-16)
 
 - [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸

@@ -617,6 +617,44 @@ pub struct ShareResponse {
     pub boot: i64,
 }
 
+/// Look for Cast devices on the network for about `timeout_ms` (CastDiscovery.kt).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastDiscoverRequest {
+    pub timeout_ms: i32,
+}
+
+/// One Cast device (its home-network address and Cast port, 8009).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CastTargetRequest {
+    pub host: String,
+    pub port: i32,
+}
+
+/// Play a link on a Cast device (CastClient.play): `receiver` is `media` (the Default
+/// Media Receiver, with `content_type` and `kind`) or `youtube` (with `video_id`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastPlayRequest {
+    pub host: String,
+    pub port: i32,
+    pub receiver: String,
+    pub url: String,
+    pub content_type: String,
+    pub video_id: String,
+    pub title: String,
+    pub start_s: i32,
+    pub kind: String,
+}
+
+/// Pause or resume (`action`: `pause` / `play`) on a Cast device (CastClient.media).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CastMediaRequest {
+    pub host: String,
+    pub port: i32,
+    pub action: String,
+}
+
 /// A screenshot of the TV at `host` (TvAdb.capture).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TvCaptureRequest {

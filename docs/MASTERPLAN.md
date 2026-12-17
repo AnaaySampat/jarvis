@@ -185,6 +185,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Size.** L to XL.
 **First step.** A signed listing of the PC's read-only connector tools and one remote call (search mail) returning data labelled untrusted.
 **Status, 2026-12-16:** the first step's phone half is built, never run against a PC; the Windows side is not built. Its contract is `contracts/pc-tools-v1` and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do (STATUS has the entry). Still open: the Windows side, MCP on the phone, cross-device plans, "continue this on my PC", "send this PDF to my phone", "put this on the TV", Cast.
+**Status, 2026-12-17:** Google Cast and "put this on the TV" are built, never run on a device: the phone speaks Cast v2 itself (no Play services), "this" comes from the screen, the last share or a QR code JARVIS made, and every cast asks first (ARCHITECTURE §6a, STATUS, TESTS-NEEDED). Still open: the Windows side, MCP on the phone, cross-device plans, "continue this on my PC", "send this PDF to my phone".
 
 ### Also strong, outside the top 12
 - **Smart home, verified like the TV** (world 7): Home Assistant from the phone, every action read back from the device. M.

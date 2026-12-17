@@ -23,6 +23,7 @@ export const TV_ACTIONS = [
   "cast",
   "look",
   "task",
+  "stop",
 ];
 
 /** Waking the PC needs only the pairing: it is for when the PC isn't connected. */
@@ -116,7 +117,8 @@ export const PC_TOOLS: ToolDef[] = [
   },
 ];
 
-/** The user's TV (network ADB, see remote/tv.ts). Offered only when one is set up. */
+/** The user's TV (network ADB, see remote/tv.ts, and/or a Google Cast device, see
+ *  remote/cast.ts). Offered only when one is set up. */
 export const TV_TOOLS: ToolDef[] = [
   {
     name: "tv_control",
@@ -129,7 +131,11 @@ export const TV_TOOLS: ToolDef[] = [
       "the TV's screen and answers about it ('what's on my TV?'). 'task' does a " +
       "multi-step job by sight — navigating menus, picking a particular search result, " +
       "changing a TV setting — that no other action covers. Neither can see inside " +
-      "Netflix: it blocks screenshots.",
+      "Netflix: it blocks screenshots. 'Put this on the TV' / 'cast this' is 'cast' with " +
+      "what 'this': the link on the screen the user is looking at, a link they just shared, " +
+      "or something you just made (a QR code). 'stop' stops what's playing or casting. On a " +
+      "Google Cast TV (Chromecast) only cast, play (a link, or resume), pause, resume, " +
+      "toggle, stop and status work.",
     params: {
       action: str("What to do on the TV.", TV_ACTIONS),
       target: str(
@@ -154,6 +160,16 @@ export const TV_TOOLS: ToolDef[] = [
         1,
       ),
       episode: int("For play on Netflix: the episode number — only when the user names one.", 1),
+      what: str(
+        "For cast: 'this' when the user says 'put this on the TV', 'cast this', 'show this " +
+          "on the TV' — the screen they're on, a link they just shared, or what you just " +
+          "made. Omit when target has the link.",
+        ["this"],
+      ),
+      device: str(
+        "Which TV, only when the user names one ('the bedroom TV', 'the Chromecast'). Omit " +
+          "otherwise.",
+      ),
     },
     required: ["action"],
     offered: (f) => f.tvPaired,
@@ -165,6 +181,8 @@ export const TV_TOOLS: ToolDef[] = [
       app: a.app ?? "netflix",
       season: Number(a.season ?? 0),
       episode: Number(a.episode ?? 0),
+      ...(a.what ? { what: String(a.what) } : {}),
+      ...(a.device ? { device: String(a.device) } : {}),
     }),
   },
 ];

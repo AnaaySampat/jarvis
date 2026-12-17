@@ -346,6 +346,34 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 - Reach is the home LAN, or the user's tailnet if they put Tailscale on the TV.
 - To undo: turn off USB debugging on the TV and revoke its debugging authorisations.
 
+### Google Cast (added 2026-12-17)
+
+- **A trust-all TLS socket, on purpose and fenced.** Cast devices present a self-signed
+  certificate that no CA vouches for, so the Cast v2 socket (`TlsCastWire` in
+  `CastClient.kt`) uses a TrustManager that accepts any certificate and does no hostname
+  check. It is created for that one socket only (its own `SSLContext`, never the default
+  one), and `TlsCastWire.open` refuses any address that isn't a **literal** private-LAN IP
+  (10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7; `CastProtocol.isPrivateLan`).
+  No hostname is resolved, so DNS can't point it elsewhere, and no Tailscale (100.64/10) or
+  public address is reachable this way. Discovery drops any device outside those ranges
+  too.
+- **What that leaves.** Someone on the same Wi-Fi can impersonate a Cast device (answer on
+  8009, or advertise `_googlecast._tcp`). They would see the link being cast (which the user
+  chose to show on a TV) and can lie about what is playing, so a read-back from a spoofed
+  device is only as good as the network. They get nothing else: the socket carries no
+  credentials, and the phone sends only `connection`, `heartbeat`, `receiver` and `media`
+  messages it builds itself.
+- **Device text is untrusted.** Names, app names and titles from the device are stripped of
+  control characters and capped on both sides (`CastProtocol.clean`, `platform/cast.ts`),
+  and are shown as data. The chosen device is stored as id, name, model and literal address
+  (`sanitizeCastConfig`).
+- **YouTube.** Casting a YouTube video calls YouTube's lounge API over HTTPS (normal
+  certificate checks) with the screen id the TV gave; no Google account is involved.
+- **"This" reads untrusted text.** Only an http(s) link is taken out of the screen text or a
+  share; nothing else in it reaches the TV or a model turn from this path. Every cast, on
+  either TV, needs the device approval ("Put this on <TV>?") first, and a no sends nothing.
+- To undo: Remote PC & TV ▸ Google Cast ▸ Forget this Cast device.
+
 ### WhatsApp commands and requests from the PC
 
 - WhatsApp is off until turned on. A command must come from a one-to-one chat whose displayed
