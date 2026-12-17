@@ -3,6 +3,27 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Fixes after the 2026-12-17 device run (added 2026-12-17)
+
+Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a person (a send, a phone task or the lock).
+
+- [ ] **STOP over other apps.** Start a phone task: the STOP floats over the other app, and goes away when you come
+  back to JARVIS while it's still running; it comes back if you leave again. JARVIS's own home never shows it.
+- [ ] **File card without words.** "Make a short page and send it to <contact> on WhatsApp": the card and the
+  notification show the file and no words field.
+- [ ] **Edit holds the wait.** On a text send card, tap Edit and leave it open past 90 s: the card stays; Save words,
+  then leave it: it parks after 90 s as before.
+- [ ] **A parked send's row.** Let a send card park, then Send on the notification: the chat row turns from "Not run"
+  to sent without reopening the chat. Cancel there instead: it reads not approved.
+- [ ] **Working on it.** During a slow tool (a web search, a phone task) the line under the running row reads
+  "Working on it…", not "Thinking…".
+- [ ] **Keyboard.** Type a request on the home bar and press Enter (no harness): the keyboard closes.
+- [ ] **File requests by voice.** "Send that page to <contact> by SMS" and "send my photos to <contact>" never give a
+  words-only send card. Photos may become a phone task (with its consent card): check what it really attaches.
+- [ ] **Model-only words.** An MCP call that never answers and an Accessibility-off request: the reply has no
+  "Don't run it again without asking the user" or "Call request_tool_access…" text.
+- [ ] **qwen 413.** After one 413 from `qwen/qwen3.8-27b`, later long turns no longer start with a failed call to it.
+
 ## App Atlas: learned skills from your phone tasks (added 2026-12-17)
 
 Turn on Memory ▸ Playbooks ▸ Learn from my phone tasks ▸ App Atlas first (it's off by default).

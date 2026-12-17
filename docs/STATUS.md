@@ -97,45 +97,42 @@ the task ends "The accessibility service dropped"; use screenshots during a task
   Back and the header arrow both return to the list, and Back again closes it.
 - **Docs.** "whatsapp" finds 12 topics; an article opens; Back steps to the list (the query kept), then out.
 
-*Open (found on this run):*
-- **MCP servers on a port are refused.** Any `http://host:PORT/…` or `https://host:PORT/…` address fails Test with
-  "url not allowed on the configured scope". `capabilities/phone-research.json` allows `http://*/*` and `https://*/*`,
-  and a URL pattern with `*` as the host doesn't match an explicit port (checked with URLPattern: `http://*/*` doesn't
-  match `http://127.0.0.1:8931/mcp`; `http://*:*/*` does). That rules out the documented
-  `http://<Tailscale 100.x>:<port>/mcp` case, and `readWebPage` on such URLs too. Likely fix: add port-wildcard
-  patterns (`http://*:*/*`, `https://*:*/*`). The run used port 80 to get past it.
-- **One Stop at a time fails.** The native STOP and Blip float over JARVIS's own home beside the bar's Stop, while it
-  speaks (the greeting, typed answers) and while a tool runs; on the send card the STOP covers the words field.
-  `useTaskStops` calls `syncStopOverlay(taskCenterActive || status === "speaking", …)` with no check that JARVIS is
-  in front. Samsung also posts "JARVIS is displaying over other apps" while the app-overlay STOP is up.
-- **A file request can become a words-only send.** "send that page to Papa by SMS" gave a card "Send to Papa (…) on
-  SMS?" with only "Here is the calculator you asked for." (no file), and "send my holiday photos to Papa on WhatsApp"
-  gave "Here are my holiday photos." with no photos. Both should be refusals with no card. The refusals in
-  `tools/handlers/comms.ts` (`attachment()`) only run when the model passes an attachment, and the file-claim check
-  in `turn/answerChecks.ts` only runs after a send. Both cards were cancelled.
-- **Words meant for the model reach the user.** Composed "Failed:/Not confirmed:" replies quote tool text verbatim:
-  "Don't run it again without asking the user." (`core/src/remote/mcp.rs` unconfirmed reason), "No checkable native
-  receipt exists for that result in this workflow. Check the phone before retrying." (`turn/reconcile.ts`), "Call
-  request_tool_access for this tool, then grant Notification access." (`platform/index.ts`).
-- **The words on a file card never arrive.** WhatsApp ignores the text for a document, but the card and notification
-  show it as if it goes with the file.
-- **The card's 90 s timer runs while you edit.** The card parked to the notification mid-edit; the unsaved edit was
-  lost (the last saved words carried over).
-- **Smaller.** First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting
-  started late; the next launch spoke at about 6 s). While a tool runs the home shows "Thinking…" under the row, not
-  "Working on it…". After Enter the Samsung keyboard stays open and the home bar sits behind it. After a parked send
-  goes through, its row still says "Not run". Settings switches and Playbooks checkboxes aren't in the accessibility
-  tree; Memory's tab labels truncate to "A… / Pl… / S…"; Check my setup's rows sit outside the card padding. A model
-  reply showed literal `**` markup. With the MCP server off, "use the laptop notes server…" made the model start a
-  phone task looking for a Notes app (it opened a home-screen folder). Once the model called an MCP read with no
-  arguments ("search_notes needs query", nothing sent).
-- **Save as PDF is Letter on an Indian phone.** The print screen chose Letter on an `en-IN` phone with no SIM.
-  `ArtifactViewer.kt:134` passes `PrintAttributes.Builder().build()` with no paper size, so the print service picks;
-  setting the media size from the locale (A4 outside the US and Canada) would fix it.
-- **Raw key in Approvals.** The MCP row is labelled `device:mcp_call` instead of words.
-- **Model ladder.** `qwen/qwen3.8-27b` returns HTTP 413 "Request too large" on every turn (the prompt is over that
-  Groq model's limit), a wasted call each time. "volume up, volume up" (to the model because a TV is paired) took 63 s
-  and 14 calls, though the result was right.
+*Fixed after the run* (branch `claude/device-run-fixes`, not merged yet). Its release APK was installed on the test
+phone the same night; "device" below means checked there over adb, "tests" means unit or replay tests only.
+- **MCP servers on a port** (device). The scope now also allows `http://*:*/*` and `https://*:*/*`. A test server at
+  `http://127.0.0.1:8931/mcp` (over `adb reverse`): Test ran initialize, initialized and tools/list and listed its tools;
+  a may-change call showed the card "run add_note on Port test…", Cancel → "Not run", and nothing reached the server.
+- **Save as PDF on A4** (device, plus `PaperSizeTest`). The print screen read "Paper size: ISO A4" on the `en-IN` phone.
+  Letter only in CLDR's Letter countries (BZ CA CL CO CR GT MX NI PA PH PR SV US VE), by the phone's locale.
+- **Approvals label** (device). The MCP row reads "Tools on your MCP servers", not `device:mcp_call`.
+- **One Stop at a time** (device on the home, plus `AppFrontTest`). The native STOP is added only while JARVIS isn't in
+  front: no JARVIS overlay window appeared during a typed turn or over the MCP card on the home. Over another app
+  during a phone task: not re-checked (no phone task was allowed to run).
+- **A file request became a words-only send** (tests; device partly). Before dispatch, a `send_message` with no file
+  when the request asks to send a file/page/photo is refused with no card (`language.asks_to_send_file`, two replay
+  fixtures). Device: "send that page to Papa by SMS" got a refusal and no card (the model may have refused by itself).
+  "send my holiday photos to Papa on WhatsApp" now became a **phone task** consent card ("Open WhatsApp, open chat
+  with Papa, and send holiday photos from the gallery"), denied: a phone task can attach from the gallery for real,
+  so this is not the old bug, but it was not run.
+- **Words meant for the model** (tests). Tool results carry a `note` the model sees and replies never quote; the MCP
+  unconfirmed, reconcile and permission texts are now written for the user.
+- **Words on a file card** (tests). A file goes without words: the card and notification show only the file.
+- **The card's 90 s timer while editing** (tests). Editing holds the wait for up to 10 minutes.
+- **"Working on it…" under a running row** (tests). On the device "Thinking…" still showed under a phone-task row
+  waiting for its consent card, which isn't a running state.
+- **A parked send that went through** (tests). Its row settles from the decision once the notification is answered.
+- **Keyboard after Enter** (code only). The home bar's submit closes the keyboard; the adb harness presses Back when
+  a keyboard shows, so the device check was inconclusive.
+- **qwen 413** (tests). A model whose learned per-minute token limit can't fit the prompt is asked last.
+
+*Still open:*
+- First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;
+  the next launch spoke at about 6 s).
+- Settings switches and Playbooks checkboxes aren't in the accessibility tree; Memory's tab labels truncate to
+  "A… / Pl… / S…"; Check my setup's rows sit outside the card padding; a model reply showed literal `**` markup.
+- With the MCP server off, "use the laptop notes server…" made the model start a phone task looking for a Notes app.
+  Once the model called an MCP read with no arguments ("search_notes needs query", nothing sent).
+- "volume up, volume up" (to the model because a TV is paired) took 63 s and 14 calls, though the result was right.
 
 *Not run (needs the developer):* anything spoken (wake word, earbuds, car), the lock screen (Unlock first, Locked,
 Expires, the lock-screen text of decisions), notification access (What did I miss, Calls, Forget, message triggers,
