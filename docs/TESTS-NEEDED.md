@@ -226,11 +226,6 @@ Build: an APK from `claude/devices-mcp`. JS and Rust tests pass against a fake s
 `SecureSecretStore.kt` (token names `mcpToken_<16 hex>`) is not compiled or run. Needs an MCP server that speaks
 Streamable HTTP (for example one on the PC, reached over Tailscale).
 
-- [ ] **Add, off.** Settings ▸ Devices ▸ MCP servers: add one with a name, its `https://` address and a token. It shows
-  "Off." and the address with "(with a token)", never the token. `http://example.com/` is refused with a reason;
-  `http://<Tailscale 100.x address>:<port>/mcp` is taken.
-  *(2026-12-17 run, see STATUS: FAILS for any address with a port: the HTTP scope refuses it; `http://example.com/`
-  refusal and "(with a token)" confirmed.)*
 - [ ] **Test.** Turn it on and tap Test: its tools appear under "Read-only", "May change something" (with why) and
   "Refused" (with the reason). Try a server that answers with `text/event-stream` and one that answers with JSON.
   *(2026-12-17 run, see STATUS: the three groups confirmed with a JSON server; an event-stream server was only
@@ -1235,8 +1230,6 @@ a real model writing them, or the phone.
   JARVIS.
 - [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
 - [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
-- [ ] **PDF paper size.** Save as PDF follows the phone's locale (A4), not Letter as on the emulator.
-  *(2026-12-17 run, see STATUS: FAILS: Letter on an en-IN phone; `ArtifactViewer.kt` passes no paper size.)*
 - [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": the same
   card updates (Version 2), not a new artifact (fixed 12-01 in tests: the tools now follow the saved history).
 

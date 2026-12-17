@@ -110,7 +110,8 @@ phone the same night; "device" below means checked there over adb, "tests" means
   during a phone task: not re-checked (no phone task was allowed to run).
 - **A file request became a words-only send** (tests; device partly). Before dispatch, a `send_message` with no file
   when the request asks to send a file/page/photo is refused with no card (`language.asks_to_send_file`, two replay
-  fixtures). Device: "send that page to Papa by SMS" got a refusal and no card (the model may have refused by itself).
+  fixtures). Device: "send that page to Papa by SMS" got a refusal and no card, but the model refused before calling
+  `send_message` (its row read "1 completed"), so the guard itself wasn't exercised on the device.
   "send my holiday photos to Papa on WhatsApp" now became a **phone task** consent card ("Open WhatsApp, open chat
   with Papa, and send holiday photos from the gallery"), denied: a phone task can attach from the gallery for real,
   so this is not the old bug, but it was not run.
@@ -118,8 +119,8 @@ phone the same night; "device" below means checked there over adb, "tests" means
   unconfirmed, reconcile and permission texts are now written for the user.
 - **Words on a file card** (tests). A file goes without words: the card and notification show only the file.
 - **The card's 90 s timer while editing** (tests). Editing holds the wait for up to 10 minutes.
-- **"Working on it…" under a running row** (tests). On the device "Thinking…" still showed under a phone-task row
-  waiting for its consent card, which isn't a running state.
+- **"Working on it…" under a running row** (tests). On the device "Thinking…" showed under a phone-task row that
+  was already "Not run" after Deny, which is right; a live row with "Working on it…" wasn't observed.
 - **A parked send that went through** (tests). Its row settles from the decision once the notification is answered.
 - **Keyboard after Enter** (code only). The home bar's submit closes the keyboard; the adb harness presses Back when
   a keyboard shows, so the device check was inconclusive.
@@ -1186,9 +1187,10 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   the entry at the top.
 - Phone and PC as one (12-17): hand-offs, files both ways and cross-device plans, phone half only, never run between
   devices. See the entry at the top.
-- MCP servers on the phone (12-17): built, never run on a device or against a real MCP server (unit tests against a
-  fake Streamable HTTP server only). Settings ▸ Devices ▸ MCP servers; one `mcp_tool`; anything not marked read-only
-  asks first. The Kotlin change (Keystore names `mcpToken_<16 hex>`) is uncompiled. See TESTS-NEEDED.
+- MCP servers on the phone (12-17): live against a local test server over `adb reverse` (see the device run at the
+  top); an address with a port works from `claude/device-run-fixes` on. Settings ▸ Devices ▸ MCP servers; one
+  `mcp_tool`; anything not marked read-only asks first. Not run: a request from WhatsApp, Telegram or the PC, and a
+  real server over Tailscale. See TESTS-NEEDED.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 
