@@ -141,6 +141,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
     mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
     mobile_command!(plan_take() -> serde_json::Value, "planTake");
+    mobile_command!(background_config(payload: BackgroundConfigRequest) -> serde_json::Value, "backgroundConfig");
+    mobile_command!(background_take() -> serde_json::Value, "backgroundTake");
     mobile_command!(mission_save(payload: MissionSaveRequest) -> serde_json::Value, "missionSave");
     mobile_command!(mission_list() -> serde_json::Value, "missionList");
     mobile_command!(mission_stop(payload: MissionIdRequest) -> serde_json::Value, "missionStop");

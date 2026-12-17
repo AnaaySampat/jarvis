@@ -245,6 +245,18 @@ object RoutineBrief {
 
     private fun place(ctx: Context): Place? = placeFrom(prefs(ctx).getString(PLACE, null))
 
+    /**
+     * The weather now where briefings get it, in one line ("In Mumbai: 29°C, clear; …"),
+     * for a background turn's weather step. Null with no saved place or no answer; never
+     * a guess. Network, so call it off the main thread.
+     */
+    fun weatherNow(ctx: Context): String? {
+        val p = place(ctx) ?: return null
+        val line = weatherLine(weather(p), p) ?: return null
+        val name = p.name.takeIf { it.isNotEmpty() }
+        return if (name != null) "In $name: $line." else "$line."
+    }
+
     /** Fill in routine [name]'s notice for [date] (due at [at]) once online. */
     fun enqueue(ctx: Context, name: String, date: String, at: Long) {
         val request = OneTimeWorkRequestBuilder<RoutineBriefWorker>()

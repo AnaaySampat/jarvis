@@ -20,6 +20,27 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-17, never run on a device: the background brain answers and runs with JARVIS closed.** (MASTERPLAN
+idea 1, the Background Brain, second slice.) A new switch, Settings ▸ "When JARVIS is closed" ▸ "Answer with JARVIS
+closed" (off by default, shown when WhatsApp or Telegram is on), lets the phone answer a WhatsApp or Telegram command by
+itself once the WebView has been asleep over 6 seconds, instead of posting "tap to run". A timed routine with "Run with
+JARVIS closed" whose words don't compile to a fixed plan now runs the same way at its time (its own switch is the
+consent; the new switch isn't needed). Every decision is in the Rust core (`core/src/background.rs`, domain
+`background`, over JNI): whether to claim the turn, the direct reading of simple commands (no model), the prompt for the
+model, the strict reader of the model's typed steps, the check, and the reply's honest wording. `BackgroundTurn.kt`
+only runs the steps the core passed: device switches and volume through `DirectActions.quiet*`, a timer (Clock app if
+the phone lets JARVIS start it in the background, otherwise a reminder notification), an alarm (Clock app, refused
+otherwise), a reminder (`ReminderAlarms`, added to the agenda when JARVIS next opens), the time, the day, the weather
+(`RoutineBrief.weatherNow`) and a spoken answer. A message can't open apps, send, call or read anything; a routine may end
+in one phone task, which asks "Do it" on a notification that needs the phone unlocked and starts the native operator
+with its usual risk rules (an R3 step still stops). Each turn is a task in the task store (`bg-…`, typed plan of step
+kinds only, one checkpoint per step); a failed acting step stops the rest. Without the core, late (over 30 minutes) or a
+plan the core refuses, the old notice appears. When JARVIS opens, `useBackgroundTurns` shows each turn in the chat
+marked as answered while closed, adds reminders to the agenda and marks routines run (`background_take`). Open: PC
+requests still wait for JARVIS open (the PC link lives in the WebView); the phone-task ask is its own notification, not a
+`Decisions.kt` kind yet; the Kotlin copies in `PlanCore`/`RoutePacer` are not removed. Checks: Rust tests (12 new),
+`background.test.ts`, `BackgroundCoreTest` (JVM, JNI round trip when the library loads), Build APK in CI.
+
 **Built 2026-12-17, never run on a device: Google Cast and "put this on the TV" (MASTERPLAN idea 12).** JARVIS finds
 Chromecast / Google TV / Cast TVs on the Wi-Fi (Remote PC & TV ▸ Google Cast ▸ "Find Cast devices") and casts with the
 Cast v2 protocol it speaks itself (`CastClient.kt`, no Play services): media links on the Default Media Receiver,

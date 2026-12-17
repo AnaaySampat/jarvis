@@ -22,7 +22,8 @@ import java.util.TimeZone
  * for the earliest, and when it fires posts "Time for <name>".
  *
  * Nothing runs here, except a routine the user switched to run with JARVIS closed whose
- * words compiled to a typed plan: that one goes to PlanRunner (MASTERPLAN F2). Tapping the notification opens JARVIS, the WebView reads the tap
+ * words compiled to a typed plan: that one goes to PlanRunner (MASTERPLAN F2), and one
+ * whose words need the model goes to BackgroundTurn (MASTERPLAN idea 1). Tapping the notification opens JARVIS, the WebView reads the tap
  * (pollRoutineTap) and runs the routine as an ordinary brain turn, so every step still
  * goes through dispatch. An untapped notification never counts as a run.
  *
@@ -47,7 +48,9 @@ object RoutineAlarms {
      *  next fire time in epoch ms, -1 when there is none. [brief]: the user asked for a
      *  read-only briefing in its notification (RoutineBrief.kt, MASTERPLAN F1). [plan]:
      *  the typed plan the core compiled for a routine the user lets run with JARVIS
-     *  closed (schedule/plan.rs, MASTERPLAN F2), as JSON; empty for a tap-to-run one. */
+     *  closed (schedule/plan.rs, MASTERPLAN F2), as JSON; empty for a tap-to-run one.
+     *  [turn]: such a routine's words when they need the model instead, for the phone's
+     *  background turn (BackgroundTurn.kt, MASTERPLAN idea 1); empty otherwise. */
     data class Entry(
         val name: String,
         val hour: Int,
@@ -57,6 +60,7 @@ object RoutineAlarms {
         val at: Long = -1,
         val brief: Boolean = false,
         val plan: String = "",
+        val turn: String = "",
     )
 
     data class Tap(val seq: Int, val name: String, val date: String)
@@ -113,6 +117,7 @@ object RoutineAlarms {
                 name, o.optInt("hour", -1), o.optInt("minute", -1), days, o.optString("lastRun"),
                 o.optLong("at", -1), o.optBoolean("brief", false),
                 o.optJSONObject("plan")?.toString() ?: "",
+                o.optString("turn").take(1_000),
             )
         }
     }
@@ -123,6 +128,7 @@ object RoutineAlarms {
             .put("days", JSONArray(e.days.sorted())).put("lastRun", e.lastRun).put("at", e.at)
             .put("brief", e.brief)
             .apply { runCatching { JSONObject(e.plan) }.getOrNull()?.let { put("plan", it) } }
+            .apply { if (e.turn.isNotEmpty()) put("turn", e.turn) }
     }).toString()
 
     /** Every routine's next fire time from [now]; ones that never fire are dropped. */
@@ -178,6 +184,12 @@ object RoutineAlarms {
                 // Runs by itself (PlanRunner, F2); it falls back to the notice below when
                 // it's late or the plan isn't one both readers accept.
                 PlanRunner.enqueue(context, it.name, date, it.at, it.plan, it.brief)
+                return@forEach
+            }
+            if (it.turn.isNotEmpty()) {
+                // Words that need the model: the phone plans and runs them (BackgroundTurn),
+                // and falls back to the notice below when it can't.
+                BackgroundTurn.enqueueRoutine(context, it.name, date, it.at, it.turn, it.brief)
                 return@forEach
             }
             // The notice rings on time either way; a briefing only fills it in after.

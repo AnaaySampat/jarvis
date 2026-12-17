@@ -200,6 +200,9 @@ phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusR
 phone_command!(decision_take() -> serde_json::Value);
 // The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.
 phone_command!(plan_take() -> serde_json::Value);
+// The background turn (BackgroundTurn.kt, MASTERPLAN idea 1): JARVIS answering with its app closed.
+phone_command!(background_config(answer_closed: bool, whatsapp_mode: String, pc_online: bool) -> serde_json::Value, BackgroundConfigRequest);
+phone_command!(background_take() -> serde_json::Value);
 // Missions (Missions.kt, MASTERPLAN idea 4): read-only goals the phone checks once a day
 // with JARVIS closed. The store and the progress logs are native; save checks the mission
 // again through the Rust core over JNI.

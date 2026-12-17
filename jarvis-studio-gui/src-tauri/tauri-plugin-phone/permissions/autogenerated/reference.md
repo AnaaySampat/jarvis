@@ -105,6 +105,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-decision-status`
 - `allow-decision-take`
 - `allow-plan-take`
+- `allow-background-config`
+- `allow-background-take`
 - `allow-mission-save`
 - `allow-mission-list`
 - `allow-mission-stop`
@@ -280,6 +282,58 @@ Enables the back command without any pre-configured scope.
 <td>
 
 Denies the back command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-background-config`
+
+</td>
+<td>
+
+Enables the background_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-background-config`
+
+</td>
+<td>
+
+Denies the background_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-background-take`
+
+</td>
+<td>
+
+Enables the background_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-background-take`
+
+</td>
+<td>
+
+Denies the background_take command without any pre-configured scope.
 
 </td>
 </tr>

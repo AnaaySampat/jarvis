@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-background-take"
+description = "Enables the background_take command without any pre-configured scope."
+commands.allow = ["background_take"]
+
+[[permission]]
+identifier = "deny-background-take"
+description = "Denies the background_take command without any pre-configured scope."
+commands.deny = ["background_take"]

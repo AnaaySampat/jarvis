@@ -3,6 +3,39 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The background brain with JARVIS closed (added 2026-12-17)
+
+Turn on WhatsApp commands (or Telegram) and give JARVIS a model key first. "Closed" means swiped from Recents and the
+screen locked for at least a minute. `adb logcat -s BackgroundTurn RustCore` shows each turn.
+
+- [ ] **Off by default.** With "Answer with JARVIS closed" off, a WhatsApp "Jarvis set a timer for 10 minutes" with
+  JARVIS closed posts the usual "tap to run" notice and nothing runs.
+- [ ] **A timer by message.** Switch it on, close JARVIS, send the same message: the reply on WhatsApp says the timer
+  went to the Clock app (check there that it started) or that a reminder notification will ring in 10 minutes, and it
+  does ring. No "tap to run" notice.
+- [ ] **Telegram too.** The same from your Telegram bot gets the same kind of answer in Telegram.
+- [ ] **No model needed.** With mobile data and Wi-Fi off, "Jarvis what time is it" and "Jarvis turn on do not disturb"
+  still get answered (the time; Do Not Disturb comes on).
+- [ ] **A model turn.** "Jarvis remind me tomorrow at 9 to call the bank and tell me the weather": the reply says the
+  reminder is set and gives the weather. Tomorrow at 9 the reminder rings. Open JARVIS: the turn shows in the chat,
+  marked as answered while JARVIS was closed, and the reminder is on tomorrow's agenda once.
+- [ ] **Left for you.** "Jarvis call Mum" or "Jarvis message Priya hello": the usual tap-to-run notice appears (or the
+  reply says it can't do that with JARVIS closed); nothing dials or sends until you open JARVIS.
+- [ ] **Model off.** Remove the model keys and send a request that needs the model: a tap-to-run notice, no wrong reply.
+- [ ] **JARVIS open.** With JARVIS on screen, a message is answered by the app as before, not twice.
+- [ ] **A routine with model words.** A timed routine, "Run with JARVIS closed" on, words "turn on do not disturb and
+  tell me a joke", 2 minutes ahead, JARVIS closed: at the time Do Not Disturb comes on and one notification "<name> ran"
+  shows the joke once unlocked; the lock screen shows only "Unlock to see what JARVIS did." Opening JARVIS doesn't run
+  it again.
+- [ ] **A routine that ends in a phone task.** Words "turn on do not disturb and open YouTube and play lofi": at the time
+  a "JARVIS needs your OK" notification appears; "Do it" asks you to unlock first, then the phone task runs once. Tap
+  "Do it" twice quickly: it runs once. Leave it two hours: it lapses and nothing runs.
+- [ ] **Late.** Phone off over a routine's time, on within two hours: the usual tap-to-run notice, nothing runs by
+  itself.
+- [ ] **Task store.** On a debug build, the `jarvis_autonomy_v2.db` database shows one `bg-…` task per turn, state
+  `succeeded`, `failed` or `suspended`, its plan holding step kinds only, no words.
+- [ ] **APK size.** Compare the debug APK with main's: the growth should be small (no new library).
+
 ## Phone and PC as one (added 2026-12-17)
 
 Needs a phone and a PC paired and connected, a JARVIS for Windows that speaks devices-v1 (its own branch in

@@ -407,6 +407,15 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   removals are mirrored to the calendar when sync is on), and ask for news, web searches,
   weather, places and directions, whose answers can reveal roughly where the phone is.
   List only people you trust with that.
+- With "Answer with JARVIS closed" on (off by default; 2026-12-17, not yet run on a phone),
+  the phone answers a listed contact's WhatsApp or Telegram command by itself while JARVIS is
+  asleep. The Rust core reads the model's typed steps strictly and refuses the whole turn on
+  any unknown step; a message may only switch device settings and volume, set a timer, alarm
+  or reminder, and ask for the time, the day or the weather. It cannot open apps, send, call
+  or read anything, so the reach is narrower than an open-app turn. A routine running this way
+  may end in one phone task, which waits for "Do it" on a notification that needs the phone
+  unlocked; the operator's risk rules still apply and an R3 step still stops. Lock screens show
+  no words, and the task store keeps step kinds, not text.
 - PC requests arrive over the signed link and can be turned off in Settings.
 - Over the same link, `memory.sync` merges facts and routines with the PC, so the paired PC
   is trusted with what later reaches the model.

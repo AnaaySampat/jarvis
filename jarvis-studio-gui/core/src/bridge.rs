@@ -62,6 +62,7 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
     };
     let answer = match domain {
         "core" => meta(name, args),
+        "background" => background::dispatch(name, args),
         "policy" => policy::dispatch(name, args),
         "routing" => routing::dispatch(name, args),
         "language" => language::dispatch(name, args),
@@ -86,8 +87,8 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
 }
 
 use crate::{
-    content, hud, info, language, memory, pet, policy, providers, remote, routing, schedule, setup,
-    tools, voice,
+    background, content, hud, info, language, memory, pet, policy, providers, remote, routing,
+    schedule, setup, tools, voice,
 };
 
 /// Operations about the core itself.
