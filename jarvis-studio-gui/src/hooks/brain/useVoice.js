@@ -2,9 +2,10 @@
  *
  * useSpeech — talking: mute, stop, and `speak` for lines outside a turn.
  * useVoice  — listening: push/tap-to-talk (mic → Groq Whisper / Vertex Chirp → brain),
- *             the phone's assistant button (AssistInbox.kt), and "Hey Jarvis". The wake
- *             word stays an app-global singleton (syncWakeWord): the effect only hands
- *             it the wanted config and never tears it down (CLAUDE.md rule 6). */
+ *             the phone's assistant button (AssistInbox.kt), "Hey Jarvis", and cutting a
+ *             reply off by talking over it with earbuds in (barge-in, platform/bargeIn.ts).
+ *             The wake word stays an app-global singleton (syncWakeWord): the effect only
+ *             hands it the wanted config and never tears it down (CLAUDE.md rule 6). */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { androidPlatform, assistScreen, closeAssist, pollAssist } from "../../brain/platform";
@@ -19,8 +20,9 @@ import {
   transcribe,
 } from "../../brain/platform/stt";
 import { syncWakeWord } from "../../brain/platform/wakeword";
+import { BargeInWatch } from "../../brain/platform/bargeIn";
 import { saveStored } from "./storage";
-import { BUSY_WARNING } from "./shared";
+import { BUSY_WARNING, SPEECH_STOP_WAIT_MS } from "./shared";
 
 // Longest a single push-to-talk recording may run before it sends itself. Without
 // a ceiling a forgotten second tap leaves listeningRef true, and isBusy() reads it,
@@ -32,7 +34,8 @@ const MAX_LISTEN_MS = 30_000;
 const CHAIN_NO_SPEECH_MS = 4_000;
 // Conversation mode's follow-up window: after a spoken reply to a spoken request, the mic
 // stays open this long for a reply ("and tomorrow?") with no second "Hey Jarvis". Nothing
-// said in it closes it quietly, and nothing is sent or transcribed.
+// said in it closes it quietly, and nothing is sent or transcribed. The core decides it
+// (`handsFree.followUpMs`: longer with earbuds in); this is for when it isn't given.
 const FOLLOW_UP_NO_SPEECH_MS = 5_000;
 /** Said and shown when the mic was opened and nothing came of it. */
 export const NOT_HEARD = "Didn't catch that.";
@@ -117,6 +120,8 @@ export function useVoice({
   pushWarning,
   warmUp,
   speak,
+  status,
+  handsFree,
 }) {
   const micRef = useRef(null); // MicRecorder (push-to-talk)
   const listenGenerationRef = useRef(0);
@@ -127,11 +132,19 @@ export function useVoice({
   const chainRef = useRef(null);
   // True while the mic is open for a follow-up (FOLLOW_UP_NO_SPEECH_MS), not a request.
   const followUpRef = useRef(false);
+  // True while the mic records a request that cut a reply off (barge-in), for the timings.
+  const cutInRef = useRef(false);
   // Read when a reply finishes: the setting at that moment, not when the turn began.
   const conversationRef = useRef(false);
   useEffect(() => {
     conversationRef.current = Boolean(stored.conversationMode);
   }, [stored.conversationMode]);
+  // The hands-free decision for the route now (useHandsFree): the follow-up window and
+  // barge-in. Without one, conversation mode alone opens a 5 s window, as before.
+  const handsFreeRef = useRef(handsFree);
+  useEffect(() => {
+    handsFreeRef.current = handsFree;
+  }, [handsFree]);
 
   // ── Voice input (push-to-talk → mic → Groq Whisper → brain) ────────────────
   // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
@@ -166,7 +179,11 @@ export function useVoice({
         if (autoSend)
           micRef.current.onSpeechEnd(
             (end) => void finishListenRef.current?.({ auto: true, end }),
-            chain ? CHAIN_NO_SPEECH_MS : followUp ? FOLLOW_UP_NO_SPEECH_MS : undefined,
+            chain
+              ? CHAIN_NO_SPEECH_MS
+              : followUp
+                ? (handsFreeRef.current?.followUpMs ?? FOLLOW_UP_NO_SPEECH_MS)
+                : undefined,
           );
         // Tap-to-talk needs a second tap to send. If it never comes, listeningRef
         // stays true — and since isBusy() reads it, "Hey Jarvis" goes silently dead
@@ -207,6 +224,7 @@ export function useVoice({
     listeningRef.current = false;
     chainRef.current = null; // cancelled: the first part goes too
     followUpRef.current = false;
+    cutInRef.current = false;
     if (wasListening && micRef.current) {
       try {
         await micRef.current.stop();
@@ -224,8 +242,9 @@ export function useVoice({
   // (2026-12-04, "chained commands hardly work"): the mic opens again at once, as for
   // tap-to-talk, and finishListen sends both parts as one request. A second tap or a
   // released hold is the user's own end and isn't second-guessed.
-  // In conversation mode a reply read out to the end opens the mic again for a follow-up
-  // (FOLLOW_UP_NO_SPEECH_MS), while JARVIS is on screen (a hidden WebView can't record).
+  // In conversation mode, or hands-free with earbuds in, a reply read out to the end opens
+  // the mic again for a follow-up (`handsFree.followUpMs`), while JARVIS is on screen (a
+  // hidden WebView can't record).
   const sendHeard = useCallback(
     async (text, heard, cut) => {
       if (cut && endsOnJoiner(text)) {
@@ -240,7 +259,9 @@ export function useVoice({
       // Appends the user bubble + asks the brain.
       await sendMessage(text, undefined, undefined, false, {
         onReplySpoken: () => {
-          if (conversationRef.current && document.visibilityState === "visible")
+          const hf = handsFreeRef.current;
+          const open = hf ? hf.followUp : conversationRef.current;
+          if (open && document.visibilityState === "visible")
             void startListen({ autoSend: true, followUp: true });
         },
       });
@@ -258,6 +279,8 @@ export function useVoice({
       chainRef.current = null;
       const followUp = followUpRef.current;
       followUpRef.current = false;
+      const cutIn = cutInRef.current;
+      cutInRef.current = false;
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
       setStatus("thinking");
@@ -295,6 +318,7 @@ export function useVoice({
           transcribedAt: Date.now(),
           silenceMs: end?.silenceMs ?? 0,
           ...(followUp ? { followUp: true } : {}),
+          ...(cutIn ? { cutIn: true } : {}),
         },
         auto,
       );
@@ -344,6 +368,78 @@ export function useVoice({
     },
     [busyRef, pushWarning],
   );
+
+  // ── Barge-in: cut a reply off by talking over it (hands-free with earbuds) ──
+  // While a reply is read on a route where the mic hears little of JARVIS (earbuds or a
+  // wired headset, never the loudspeaker: core `voice.hands_free`), the WebView mic waits
+  // for the user to start talking (platform/bargeIn.ts). When they do, the reading stops,
+  // the turn reading it lets go, and the recording, already holding their first words,
+  // carries on as an ordinary tap-to-talk one: it sends when they stop. A tap, the
+  // assistant button or a "Hey Jarvis" command already recording wins; the barge-in's
+  // recording is then dropped, never transcribed.
+  const takeBargeIn = useCallback(
+    async (recorder, levels) => {
+      if (listeningRef.current || listenStartingRef.current || wakeCaptureRef.current) {
+        recorder.cancel();
+        return;
+      }
+      // From here a wake heard is already being recorded here: it's dropped (onBusy).
+      listenStartingRef.current = true;
+      try {
+        webSpeechTTS.stop();
+        const until = Date.now() + SPEECH_STOP_WAIT_MS;
+        while (busyRef.current && Date.now() < until) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        if (busyRef.current || listeningRef.current || wakeCaptureRef.current) {
+          recorder.cancel();
+          return;
+        }
+        listenGenerationRef.current += 1;
+        micRef.current = recorder;
+        listeningRef.current = true;
+        chainRef.current = null;
+        followUpRef.current = false;
+        cutInRef.current = true;
+        setStatus("listening");
+        warmUp?.();
+        recorder.onSpeechEnd(
+          (end) => void finishListenRef.current?.({ auto: true, end }),
+          undefined,
+          levels,
+        );
+        clearTimeout(listenTimerRef.current);
+        listenTimerRef.current = setTimeout(() => {
+          void finishListenRef.current?.();
+        }, MAX_LISTEN_MS);
+      } finally {
+        listenStartingRef.current = false;
+      }
+    },
+    [busyRef, listeningRef, listenStartingRef, wakeCaptureRef, setStatus, warmUp],
+  );
+  const takeBargeInRef = useRef(takeBargeIn);
+  useEffect(() => {
+    takeBargeInRef.current = takeBargeIn;
+  }, [takeBargeIn]);
+  const bargeRef = useRef(null); // one BargeInWatch for the app's life
+  const bargeIn = handsFree?.bargeIn === true;
+  useEffect(() => {
+    bargeRef.current ??= new BargeInWatch({
+      onBargeIn: (recorder, levels) => void takeBargeInRef.current(recorder, levels),
+    });
+    const watch = bargeRef.current;
+    // Leaving the screen mid-reply stops the listening; coming back resumes it.
+    const sync = () => {
+      if (status === "speaking" && bargeIn && document.visibilityState === "visible")
+        void watch.start();
+      else watch.stop();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [status, bargeIn]);
+  useEffect(() => () => bargeRef.current?.stop(), []);
 
   // The phone's assistant button (AssistInbox.kt): JARVIS comes forward already listening,
   // as a sheet over the app the user was in (`assistCompact`). The sheet is polled from

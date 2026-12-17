@@ -3,6 +3,30 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Hands-free with earbuds (added 2026-12-16)
+
+Build: an APK from `claude/pocket-jarvis-earbuds`. JS, Rust and `AudioRouteTest` pass; the Kotlin compiles in the
+Build APK workflow. Turn on Settings ▸ Voice ▸ Hands-free with earbuds; you need Bluetooth earbuds, and ideally a
+wired headset and a car.
+
+- [ ] **The route.** With the switch on, the home shows a chip with the earbuds' name; take them out: within 2 s it
+  says Phone speaker. Wired headset: "Wired headset". Off: no chip. Note what the chip says for your earbuds and car.
+- [ ] **Media quality while listening.** Ask a long question with the earbuds in. While the reply is read, does the
+  sound drop to call quality (the headset profile)? If so, barge-in is costing more than it gives; write it down.
+- [ ] **Cutting in.** Ask "tell me about the solar system" and, mid-reply, say "stop, what's the weather". The reading
+  stops within about half a second and the weather is answered; the Tasks sheet's timings say "(cut in)".
+- [ ] **No false cut-ins.** Let three long replies play to the end in a quiet room, then in a noisy one (TV on, street)
+  without speaking. None should cut itself off. Write down any that did, and where.
+- [ ] **Loudspeaker.** Without earbuds, talk over a reply: nothing happens (the reply goes on).
+- [ ] **Follow-up.** With earbuds in and conversation mode off, ask something by voice; after the reply, say "and
+  tomorrow?" within 8 s: it's answered with no "Hey Jarvis". Saying nothing closes the mic without a warning.
+- [ ] **Hey Jarvis and tap during a reply.** With earbuds in, during a reply say "Hey Jarvis, torch on", then tap the
+  mic during another: each is handled once, never twice, and nothing is sent from the cut-in recording.
+- [ ] **The car.** Connect to a car's Bluetooth (or start Android Auto): the chip says Driving. Type "what's on my
+  calendar today": the answer is one short sentence, spoken. Ask it to message someone: it says the card needs your OK
+  on screen; it doesn't read out a list to pick from.
+- [ ] **Battery.** An hour with the switch on and JARVIS open: is the drain noticeably higher than with it off?
+
 ## The overnight self-test (added 2026-12-16)
 
 Rust and JS tests pass; `SelfTestNightCoreTest` passed in a standalone JVM harness against a host build of the JNI

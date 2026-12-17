@@ -3,6 +3,7 @@ import {
   endsOnJoiner,
   isNoiseTranscript,
   joinChain,
+  MicRecorder,
   speechEnd,
   speechOptions,
   sttErrorText,
@@ -261,4 +262,120 @@ it("says why transcription failed in plain words, never the provider's JSON", as
   expect(sttErrorText(new Error("Network request to api.groq.com failed: boom"))).toMatch(
     /couldn't reach the speech service/,
   );
+});
+
+describe("MicRecorder segments (barge-in pre-roll)", () => {
+  /** A MediaRecorder that hands over one chunk named after itself each time it's asked. */
+  class FakeRecorder {
+    static made: FakeRecorder[] = [];
+    state: "inactive" | "recording" = "inactive";
+    mimeType = "audio/webm";
+    ondataavailable: ((e: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    readonly id = FakeRecorder.made.length;
+    constructor() {
+      FakeRecorder.made.push(this);
+    }
+    start() {
+      this.state = "recording";
+    }
+    emit() {
+      this.ondataavailable?.({ data: new Blob([`seg${this.id};`]) });
+    }
+    stop() {
+      this.state = "inactive";
+      this.onstop?.();
+    }
+  }
+  let level = 0;
+
+  function stubMic() {
+    FakeRecorder.made = [];
+    const track = { stop: vi.fn() };
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track] })) },
+    });
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        resume = async () => {};
+        close = async () => {};
+        createAnalyser = () => ({
+          fftSize: 0,
+          getFloatTimeDomainData: (out: Float32Array) => out.fill(level),
+        });
+        createMediaStreamSource = () => ({ connect: () => {} });
+      },
+    );
+    return track;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    level = 0;
+  });
+
+  it("keeps the segment begun before the newest one, and stops the rest", async () => {
+    const track = stubMic();
+    const mic = new MicRecorder();
+    await mic.start();
+    FakeRecorder.made[0].emit();
+    mic.rotate();
+    mic.rotate(); // segment 0 dropped, 1 and 2 running
+    expect(FakeRecorder.made.map((r) => r.state)).toEqual(["inactive", "recording", "recording"]);
+    FakeRecorder.made[1].emit();
+    FakeRecorder.made[2].emit();
+    mic.keepOlder();
+    expect(FakeRecorder.made.map((r) => r.state)).toEqual(["inactive", "recording", "inactive"]);
+    expect(mic.recording).toBe(true);
+
+    const blob = await mic.stop();
+    expect(await blob?.text()).toBe("seg1;");
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("keeps the only segment when it never rotated, and drops the older one on stop", async () => {
+    stubMic();
+    const mic = new MicRecorder();
+    await mic.start();
+    mic.keepOlder();
+    FakeRecorder.made[0].emit();
+    expect(await (await mic.stop())?.text()).toBe("seg0;");
+
+    await mic.start();
+    mic.rotate();
+    await mic.stop();
+    expect(FakeRecorder.made.every((r) => r.state === "inactive")).toBe(true);
+  });
+
+  it("hands levels on until told to stop, and judges the end with what came before", async () => {
+    stubMic();
+    vi.useFakeTimers();
+    const mic = new MicRecorder();
+    await mic.start();
+    const seen: number[] = [];
+    mic.onLevels(
+      (levels) => {
+        seen.push(levels.length);
+        return levels.length >= 3;
+      },
+      [0.5],
+    );
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([2, 3]);
+
+    // A barge-in's history: the room and the start of the words were heard while JARVIS
+    // spoke, so only the trailing silence is left to hear.
+    const done = vi.fn();
+    const history = [...Array(10).fill(0.002), ...Array(6).fill(0.2)];
+    mic.onSpeechEnd(done, undefined, history);
+    level = 0.002;
+    vi.advanceTimersByTime(1300);
+    expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2000);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done.mock.calls[0][0]).toMatchObject({ heard: true });
+    await mic.stop();
+  });
 });

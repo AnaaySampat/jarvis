@@ -11,6 +11,7 @@ import {
   assistScreen,
   formatMissed,
   formatNotifications,
+  pollAudioRoute,
   redactCodes,
   selfTestNightly,
 } from "./index";
@@ -57,6 +58,38 @@ describe("Android durable cancellation polling", () => {
     };
     invokeMock.mockResolvedValueOnce({ ok: true, summary: "Volume is 40%.", verification });
     expect(await androidPlatform.system.setVolume(40)).toMatchObject({ ok: true, verification });
+  });
+});
+
+describe("the audio route (hands-free with earbuds)", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "window");
+  });
+
+  it("reads it from the phone, and nothing off it or when the read fails", async () => {
+    expect(await pollAudioRoute()).toBeNull(); // not in the app
+    invokeMock.mockReset();
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { __TAURI_INTERNALS__: {} },
+    });
+    invokeMock.mockResolvedValueOnce({
+      seq: 3,
+      output: { type: "bluetooth_a2dp", name: "Galaxy Buds2" },
+      input: { type: "builtin_mic" },
+      carMode: false,
+    });
+    expect(await pollAudioRoute()).toEqual({
+      seq: 3,
+      output: { type: "bluetooth_a2dp", name: "Galaxy Buds2" },
+      input: { type: "builtin_mic", name: "" },
+      carMode: false,
+    });
+    expect(invokeMock).toHaveBeenLastCalledWith("plugin:phone|poll_audio_route", {});
+    invokeMock.mockResolvedValueOnce(null); // the desktop stub
+    expect(await pollAudioRoute()).toBeNull();
+    invokeMock.mockRejectedValueOnce(new Error("bridge unavailable"));
+    expect(await pollAudioRoute()).toBeNull();
   });
 });
 

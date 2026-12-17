@@ -133,6 +133,9 @@ pub struct TurnMarks {
     /// Said in the listening window after a spoken reply, with no wake word or tap.
     #[serde(default)]
     pub follow_up: bool,
+    /// Said over a reply being read, which it cut off (barge-in, earbuds).
+    #[serde(default)]
+    pub cut_in: bool,
 }
 
 /// The `ToolMetrics` counters the timing line shows.
@@ -253,7 +256,13 @@ pub fn timing_line(m: &TurnMarks, metrics: Option<&TimingMetrics>) -> String {
         .and_then(|t| t.attempts.as_ref())
         .filter(|a| !a.is_empty())
         .map_or_else(String::new, |a| format!(" — tried: {}", a.join("; ")));
-    let follow_up = if m.follow_up { " (follow-up)" } else { "" };
+    let follow_up = if m.follow_up {
+        " (follow-up)"
+    } else if m.cut_in {
+        " (cut in)"
+    } else {
+        ""
+    };
     format!(
         "“{said}”{follow_up} {} s — {}{tried}",
         seconds(total),
@@ -289,6 +298,12 @@ mod tests {
             timing_line(&m, None),
             "“and tomorrow?” (follow-up) 1.0 s — other 1.0"
         );
+    }
+
+    #[test]
+    fn a_request_that_cut_a_reply_off_is_marked() {
+        let m = marks(json!({"text": "stop", "sentAt": 1000, "answeredAt": 2000, "cutIn": true}));
+        assert_eq!(timing_line(&m, None), "“stop” (cut in) 1.0 s — other 1.0");
     }
 
     #[test]

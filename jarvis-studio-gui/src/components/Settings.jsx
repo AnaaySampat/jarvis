@@ -398,6 +398,7 @@ export default function Settings({
   const [wakeWordOn, setWakeWordOn] = useState(sysInfo.wake_word !== false);
   const [ttsVoice, setTtsVoice] = useState(sysInfo.tts_voice ?? "");
   const [speechLanguages, setSpeechLanguages] = useState(sysInfo.speech_languages || "en");
+  const [handsFreeOn, setHandsFreeOn] = useState(sysInfo.hands_free === true);
   const [wakeSensitivity, setWakeSensitivity] = useState(
     normalizeWakeSensitivity(sysInfo.wake_sensitivity),
   );
@@ -527,6 +528,7 @@ export default function Settings({
     if (IS_MOBILE) cfg.wake_sensitivity = wakeSensitivity;
     if (IS_MOBILE) cfg.tts_voice = ttsVoice;
     if (IS_MOBILE) cfg.speech_languages = speechLanguages;
+    if (IS_MOBILE) cfg.hands_free = handsFreeOn;
     if (IS_MOBILE) {
       cfg.pc_commands = pcCommands;
       cfg.wa_mode = waMode;
@@ -1060,6 +1062,12 @@ export default function Settings({
                 {SPEECH_LANGUAGE_OPTS.find((o) => o.value === speechLanguages)?.hint}
               </p>
             </Field>
+            <Toggle
+              label="Hands-free with earbuds"
+              checked={handsFreeOn}
+              onChange={setHandsFreeOn}
+              hint="With earbuds or a headset in, talk over JARVIS to cut it off, and it listens longer after each reply. In the car, replies stay short."
+            />
             <VoicePicker value={ttsVoice} onChange={setTtsVoice} />
             <div className="sp-field">
               <More>
@@ -1773,7 +1781,8 @@ export default function Settings({
         title: "Voice",
         icon: "volume",
         desc: "How JARVIS sounds, wakes up and speaks up on its own.",
-        words: "wake word speech tts hey jarvis mic microphone assistant gesture digital assistant",
+        words:
+          "wake word speech tts hey jarvis mic microphone assistant gesture digital assistant earbuds headphones headset bluetooth hands-free car driving",
         value: IS_MOBILE
           ? wakeWordOn
             ? "Wake word on"

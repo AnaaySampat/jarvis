@@ -91,6 +91,14 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
   the same exposure as `read_notifications` (M1), now for cleared notifications too. Nothing in the log starts an
   effect.
+- Hands-free with earbuds (2026-12-16, not yet run on a phone; off by default): while a
+  reply is read on earbuds or a wired headset, the WebView mic records, so anyone in earshot
+  who talks over the reply cuts it off and their words become a request with no "Hey
+  Jarvis" (M2, widened to the length of each reply). Until someone talks the recording stays
+  on the phone and is dropped; only the last 3 to 6 s before the cut-in go to speech-to-text.
+  The audio route JARVIS reads is each device's type and product name only, no Bluetooth
+  address and no new permission. Voice still can't approve a send or call; in the car the
+  approval stays on screen.
 - Missions (idea 4, 2026-12-16, not yet run on a phone) read with JARVIS closed: once a day, a mission's own message
   filter over the event log (above) and/or the calendar go to the chat model, fenced and labelled as other people's
   words (a fence marker inside them is broken, so they can't close it), for one call. Read-only by construction: the check runs no tool, its answer is only shown, an answer that says
@@ -176,7 +184,9 @@ phone without a SIM; showing the E.164 number in the approval is the better fix 
 ### M2 — Anyone in earshot can command JARVIS (Medium)
 
 The wake word has no speaker verification. The transcript check confirms that "Hey Jarvis"
-was said, not who said it. Actions that need an on-screen approval still need it.
+was said, not who said it. Actions that need an on-screen approval still need it. With
+hands-free with earbuds on, talking over a reply on earbuds is a request too, no wake word
+needed, from whoever talks (2026-12-16).
 
 ### M3 — QR text goes to a third party (Low)
 

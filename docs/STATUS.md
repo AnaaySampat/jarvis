@@ -20,6 +20,30 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run on a device: hands-free with earbuds.** (MASTERPLAN idea 7, the earbuds slice.)
+Settings ▸ Voice ▸ Hands-free with earbuds (off by default). While it's on, JARVIS reads where its voice goes
+(`AudioRoute.kt`, polled through `poll_audio_route`: each device's type and a short product name, nothing else) and the
+core's new `voice` domain decides what that allows. With earbuds or a wired headset in, you can talk over a reply to
+cut it off (barge-in): the WebView mic listens while JARVIS speaks, and the moment you start, the reading stops and what
+you say becomes the next request, sent when you stop, marked "(cut in)" in the timings. With earbuds, a headset or a car,
+the mic also stays open 8 s after every spoken reply, conversation mode or not. In a car (a Bluetooth device named like
+one, or Android Auto) every request, typed or spoken, is answered in one short spoken sentence and the model is told not
+to ask for anything on screen. On the loudspeaker or a Bluetooth speaker nothing changes. A small chip beside the voice
+status (home and the assistant sheet) shows the route while the switch is on. Voice still can't approve a send
+(SECURITY M2): in the car an approval card still appears on screen, and the no-taps rule is only the model's
+instruction. **Barge-in is untuned:** the onset is a plain energy rule (3 ticks of 100 ms over three times the room
+level, after 0.5 s to learn the room), chosen without a device; how much of JARVIS's own voice the earbud or phone mic
+picks up, whether Chromium's echo cancellation helps, and whether `getUserMedia` moves Bluetooth to the headset (SCO)
+profile, dropping media quality, are all unknown. Until it hears you, the recording stays on the phone and is dropped
+when the reply ends; only the last 3 to 6 s before you cut in go with your request. Open: the earbud mic as the
+wake-word source, long-press to talk, live captions you can fix, and the realtime Live mode are not built; a car is
+told only by its name or car mode (no Bluetooth permission); the route is read every 1.5 s, only while JARVIS is on
+screen, so barge-in and the follow-up don't work with the screen off. Checks: `npm test` 1611 passed (146 files, 1
+skipped), typecheck and lint clean; core `cargo test` (432), clippy (both targets) and fmt; the plugin's Rust passed
+`cargo check` for aarch64 Android; `AudioRoute.kt` compiled against Android's API 34 jar and `AudioRouteTest` passed
+(5) in a standalone JVM harness; `PhonePlugin.kt` (the new command) only type-checked against stand-ins for Tauri's
+classes here, not compiled in Gradle.
+
 **Built 2026-12-16, never run on a device: the overnight self-test.** (MASTERPLAN idea 11, first slice.) Settings ▸
 Diagnostics has a switch under Run self-test, "Also run it overnight" (off by default). When it's on, a WorkManager job
 (charging, device idle) wakes once a night between 01:00 and 05:00 local and, only with the screen off, runs the checks

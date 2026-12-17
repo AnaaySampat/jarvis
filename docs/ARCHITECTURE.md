@@ -58,6 +58,7 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 | Scheduling | `schedule/{store,reminderTime,routines,intents}.ts` → Kotlin `RoutineAlarms.kt`, `StandingIntents.kt` | Reminders, alarms, timers, routines, standing reminders (§5) |
 | Channels | `hooks/brain/useWhatsApp.js`, `useTelegram.js` → Kotlin `WhatsAppInbox.kt`, `TelegramBot.kt` | Commands from other accounts, as limited turns (§3) |
 | Setup check | `setupCheck.ts` → core `setup` | Every finding with its fix (§8) |
+| Hands-free with earbuds | `handsFree.ts` → core `voice`, `platform/bargeIn.ts`, `hooks/brain/useHandsFree.js` → Kotlin `AudioRoute.kt` | The audio route, barge-in, the driving profile (§5 STT and TTS) |
 
 Without an AI key the app can still be explored locally (`hooks/useLocalExploration.js`);
 reading, steps and manual activity controls don't need a model.
@@ -959,6 +960,7 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
+| Audio route | `poll_audio_route`, 1.5 s while Settings ▸ Voice ▸ Hands-free with earbuds is on and JARVIS is visible (STT and TTS, below) |
 | Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it; `assist_screen` hands over, once, the words of the app the sheet opened over ("This", below) |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Telegram message | `poll_telegram`, 1.5s while on; also the listener's state and who asked to be let in |
@@ -1015,6 +1017,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 |---|---|
 | `PhonePlugin.kt` | The `@TauriPlugin` command surface |
 | `SpeechChunks.kt` | A reply cut at pauses into pieces under the TTS engine's input limit, for `speak` |
+| `AudioRoute.kt` | Where JARVIS's voice goes, for `poll_audio_route`: the media output (`getAudioDevicesForAttributes` on Android 13+, else the most private connected output), the recording mic and Android Auto's car mode, each device only as its `AudioDeviceInfo` type and a product name cut to 40 characters (none for the phone's own). An `AudioDeviceCallback` moves the `seq` as earbuds come and go. No Bluetooth permission: a car is told by its name or car mode (core `voice`). The pure parts (`AudioRoute`) are JVM-tested; `AudioRouteWatch` is the Android side |
 | `OperatorCore.kt` / `NativeOperator.kt` / `RoutePacer.kt` | The operator loop and its glue (§4) |
 | `JarvisAccessibilityService.kt` | Node tree, taps, typing, scrolls (ok only if the screen moved), gestures, back/home, screenshot, STOP overlay |
 | `WakeWordManager.kt` / `WakeWordService.kt` / `WakePreRoll.kt` / `WakeSensitivity.kt` | On-device "Hey Jarvis" |
@@ -1130,7 +1133,31 @@ In conversation mode a spoken request whose reply was read out to the end (`spea
 resolves true; not muted, stopped, cut short or never started) opens the mic once more for a
 follow-up (`onReplySpoken` → `startListen({ followUp })`, 5 s with no speech), while JARVIS
 is on screen. Nothing said closes it without a transcription; a follow-up is marked in the
-turn timings. A long task that a spoken request starts says so at once (`useBrain.js`,
+turn timings.
+
+**Hands-free with earbuds** (MASTERPLAN idea 7; Settings ▸ Voice, off by default; not the
+gesture camera's Hands-free panel). While it is on, `useHandsFree.js` polls `poll_audio_route` (`AudioRoute.kt`) and the core's `voice`
+domain (`brain/handsFree.ts` → `voice.hands_free`) decides from the route and the switches:
+on earbuds or a wired headset the user may cut a reply off by talking over it (barge-in);
+on earbuds, a headset or a car the follow-up window opens after every spoken reply, even
+without conversation mode, and lasts 8 s; in a car (Bluetooth named like one, or Android
+Auto) every request is sent as spoken and `driving`, and the turn tells the model to answer
+in one short sentence and ask for nothing on screen (`turnContext.ts` `DRIVING`). The
+loudspeaker and a Bluetooth speaker change nothing. A route chip
+(`components/RouteChip.jsx`) shows where replies go beside the voice status, while the
+switch is on.
+
+Barge-in stays in the WebView: while a reply is read (status `speaking`) and the route
+allows it, `platform/bargeIn.ts` opens a `MicRecorder` and hands each 100 ms level to the
+core's `voice.barge_in` (an energy onset: 3 ticks over three times the room, after 5 to
+learn it). The recording rotates every 3 s (`MicRecorder.rotate`, at most two segments, so
+what goes with a cut-in starts 3 to 6 s before it). On an onset `useVoice` stops the
+reading, waits for the turn to let go, and adopts that recording as an ordinary
+tap-to-talk one (`onSpeechEnd` seeded with the levels so far), marked `cut in` in the turn
+timings. With no onset the recording is dropped unheard when the reply ends or JARVIS
+leaves the screen. A tap, the assistant button or a wake command already recording wins.
+The onset is untuned: earbud echo, loud rooms and Chromium's own audio processing have not
+been measured (STATUS). A long task that a spoken request starts says so at once (`useBrain.js`,
 `taskStartLine`, Rust `tools::announce`): "On it: <the phone task's goal>.", "On it, on the
 TV.", "On it, on your PC." Never for a typed request or one from WhatsApp, Telegram or the PC,
 and not while muted or listening.
@@ -1704,10 +1731,11 @@ route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs
 facades caching the answer per ranking and config so a normal turn makes no core call for
 them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s choice of provider
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
-`mobile/screenConfig.ts`); `content` and `providers` in part. Three domains were born here
+`mobile/screenConfig.ts`); `content` and `providers` in part. Four domains were born here
 rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), `setup`, the
-setup check and the self-test's verdicts (§8), and `remote`, the checks on the PC's
-read-only tools (`remote/pc_tools.rs`, §6). So were some decisions inside ported domains: standing reminders
+setup check and the self-test's verdicts (§8), `remote`, the checks on the PC's
+read-only tools (`remote/pc_tools.rs`, §6), and `voice`, hands-free with earbuds: what an
+audio route allows and the barge-in onset (§5 STT and TTS). So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), missions (`schedule::mission`, asked by the app and over JNI by
 `Missions.kt`), the user's own profile text (`memory::profile`), the overnight
 digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the

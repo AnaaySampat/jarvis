@@ -51,6 +51,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig` and which calls get the thought-signature bypass (`unsignedSteps`), `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
 | `resolveConfig.ts` `resolveBrainConfig` (which provider and model a stored config starts from; it is told which credentials exist, never the keys) | `routing/tier.rs` |
 | `mobile/screenConfig.ts` (the home screen's look: `cleanLook`, `matchTheme`, a patch's merge with presets, `moveInColumn`, what a `customize_screen` call changes) | `hud.rs` |
+| `handsFree.ts` (hands-free with earbuds: what an audio route allows, the barge-in onset) | `voice.rs` |
 | `../pet/pet.ts` (Blip, the home screen's companion: its look per install, mood, idle acts, reactions; not the brain, but the same kind of decision) | `pet.rs` |
 
 The route ladder runs every turn, so its facades cache: `ladder` keeps the core's order
