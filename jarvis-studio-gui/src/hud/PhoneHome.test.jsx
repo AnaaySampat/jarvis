@@ -242,6 +242,11 @@ it("shows the tools a reply uses on the home, running and then failed", async ()
   expect(text(view)).toContain("make_artifact");
   expect(text(view)).toContain("Running");
   expect(text(view)).toContain("Working on it…"); // still waiting for the words
+  // The brain says "thinking" while a tool runs: the row above is running, so it's working
+  // (device run 2026-12-17).
+  await act(async () => view.update(home({ status: "thinking", messages: [ask, running] })));
+  expect(text(view)).toContain("Working on it…");
+  expect(text(view)).not.toContain("Thinking…");
 
   const failed = {
     role: "jarvis",

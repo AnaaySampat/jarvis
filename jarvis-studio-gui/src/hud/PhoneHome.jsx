@@ -8,6 +8,7 @@ import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
 import ChatToolActivity from "../components/ChatToolActivity";
+import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
 import RouteChip from "../components/RouteChip";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
@@ -121,7 +122,13 @@ export default function PhoneHome({
             ended with tools only (all failed, say) has no words to wait for. */}
         {!(answer && (said || answer.actions?.length || answer.finalized)) && (
           <p className="ph-wait" role="status">
-            {(status === "working" && activeGoal) || BUSY_LINE[status] || "Thinking…"}
+            {(status === "working" && activeGoal) ||
+              // A tool row running above: it is working, not thinking (device run 2026-12-17).
+              (status === "thinking" &&
+                answer?.toolActivity?.some((row) => LIVE_TOOL_STATES.has(row.state)) &&
+                BUSY_LINE.working) ||
+              BUSY_LINE[status] ||
+              "Thinking…"}
           </p>
         )}
         {answer && status === "idle" && (
