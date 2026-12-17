@@ -213,7 +213,7 @@ data class Workflow(
          *  accounts, installs and calls never. */
         fun brinkable(named: String): Boolean {
             val t = spaced(named)
-            return BRINK.containsMatchIn(t) && !NEVER_BRINK.containsMatchIn(t)
+            return BRINK.containsMatchIn(t) && !NEVER_BRINK.containsMatchIn(t) && CONSEQUENCE.containsMatchIn(t)
         }
 
         /** atlas.rs money_app: apps where a Send can move money never get a brink. */
@@ -258,7 +258,9 @@ data class Workflow(
 
 data class WfOutcome(
     val ok: Boolean,
-    /** `succeeded`, `cancelled`, `execution_failed`, `postcondition_failed` or `drift`. */
+    /** `succeeded`, `repaired`, `cancelled`, `execution_failed`, `postcondition_failed`,
+     *  `drift`, or `brink_unverified` / `brink_failed` (Send pressed but not seen to work, or
+     *  the press failed: ok is false and there is no receipt). */
     val kind: String,
     val summary: String,
     /** For `drift`: `selector_missing`, `selector_ambiguous` or `ui_drift`. */
@@ -267,7 +269,8 @@ data class WfOutcome(
     val receipt: JSONObject? = null,
     /** The brink, if the workflow has one: `pressed`, `unverified` (pressed, result not
      *  seen), `declined`, `no_answer`, `gone` (not on screen any more), `refused` (the
-     *  policy judged it R3), `failed` (the press didn't go through), `not_asked`. */
+     *  policy judged it R3), `changed` (another chat or the typed words gone after the OK),
+     *  `failed` (the press didn't go through), `not_asked`. */
     val brink: String = "",
     /** What was repaired, for a `repaired` run: [{stepId, how, from, to}], selectors only. */
     val repairs: JSONArray = JSONArray(),
@@ -341,6 +344,15 @@ class WorkflowRun(
         val stepsMs = now() - startedAt
         // The brink last: a repair it needed (Send renamed) counts like any other.
         val asked = brinkOutcome()
+        // Pressed but not seen to work, or the press failed: never a success, no receipt,
+        // so it can't say "sent" or count toward the checked runs (CLAUDE.md rule 3).
+        if (asked.first == "unverified" || asked.first == "failed") {
+            return WfOutcome(
+                false, "brink_${asked.first}",
+                "The steps before “${workflow.brink?.label}” all checked out.${asked.second}",
+                brink = asked.first, repairs = repairs, stepsMs = stepsMs,
+            )
+        }
         if (repairs.length() > 0) {
             return WfOutcome(
                 true, "repaired",
@@ -401,6 +413,12 @@ class WorkflowRun(
         val (again, obs2, _) = resolve(fix(b.selector), now)
         if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
         if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+        // The OK was for this chat and these words. Unlocking and the decision screen can
+        // land the phone elsewhere, so press only if the same app, window and typed text
+        // are still showing (another chat's box won't hold this message).
+        if (!sameMoment(obs, obs2)) {
+            return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
+        }
         val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
         if (!r.ok) return "failed" to " I couldn't press “$label”: ${r.summary}. Nothing was sent."
         onStep("Tap “$label”", true, "tap")
@@ -410,6 +428,15 @@ class WorkflowRun(
         } else {
             "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
         }
+    }
+
+    /** Still the screen the user said yes about: same app and window, every typed value
+     *  still in its box. */
+    private fun sameMoment(asked: OpObservation, now: OpObservation): Boolean {
+        if (now.app != workflow.packageName || now.app != asked.app || now.windowId != asked.windowId) return false
+        val typed = workflow.steps.filter { it.action == "set_text" && it.selector != null }
+            .map { WfCondition.Value(it.selector!!, it.parameter) }
+        return typed.all { holds(it, now, null) }
     }
 
     /** The policy judges the brink as it would a tap the model asked for: R2 at most. */

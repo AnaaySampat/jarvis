@@ -49,7 +49,17 @@ internal object WorkflowRunner {
     }
 
     /** Starts a replay; returns null, or why it can't start. */
-    fun start(context: Context, workflowJson: String, paramsJson: String, runId: String): String? {
+    fun start(
+        context: Context,
+        workflowJson: String,
+        paramsJson: String,
+        runId: String,
+        routesJson: String = "",
+        appLabel: String = "",
+        /** The App Atlas switch (off by default): without it a brink is never asked
+         *  about (the run stops before Send) and nothing is repaired. */
+        atlas: Boolean = false,
+    ): String? {
         if (JarvisAccessibilityService.instance == null) return "The JARVIS accessibility service isn't enabled."
         val workflow = try {
             Workflow.parse(JSONObject(workflowJson))
@@ -70,6 +80,19 @@ internal object WorkflowRunner {
         }
         val app = context.applicationContext
         val stopSeq = JarvisAccessibilityService.stopTapSeq.get()
+        val routes = if (routesJson.isBlank()) emptyList() else NativeOperator.parseRoutes(routesJson)
+        val stopped = { run.cancelled || JarvisAccessibilityService.stopTapSeq.get() != stopSeq }
+        val approve: (suspend (String) -> OperatorAnswer)? = if (!atlas || workflow.brink == null) null else { reason ->
+            Decisions.approveForTask(app, reason) { stopped() }
+        }
+        val repair: (suspend (WfStep, String) -> WfSelector?)? = if (!atlas || routes.isEmpty()) null else { step, intent ->
+            NativeOperator.repairStep(app, routes, workflow.packageName, step, intent, stopped, onStep)
+        }
+        val onStep: (String, Boolean, String) -> Unit = { line, ok, kind ->
+            run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
+            CompanionOverlay.step(kind, ok)
+            if (ok) Log.i(TAG, line) else Log.w(TAG, line)
+        }
         scope.launch {
             CompanionOverlay.reset()
             withContext(Dispatchers.Main) { JarvisAccessibilityService.instance?.showStopOverlay() }
@@ -80,12 +103,15 @@ internal object WorkflowRunner {
                 runId = runId,
                 versionCode = env.optLong("versionCode"),
                 versionName = env.optString("versionName"),
-                shouldStop = { run.cancelled || JarvisAccessibilityService.stopTapSeq.get() != stopSeq },
-                onStep = { line, ok, kind ->
-                    run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
-                    CompanionOverlay.step(kind, ok)
-                    if (ok) Log.i(TAG, line) else Log.w(TAG, line)
-                },
+                shouldStop = stopped,
+                onStep = onStep,
+                // App Atlas: the step JARVIS asks about first (Send) is asked on an F4
+                // decision, never pressed without that OK; unlock-required, private lock screen.
+                approve = approve,
+                // A step that no longer matches is worked out again by the operator, when
+                // the brain handed over its model routes (App Atlas self-healing).
+                repair = repair,
+                appLabel = appLabel.trim().take(40).ifEmpty { workflow.packageName },
             ).run()
             withContext(Dispatchers.Main) { JarvisAccessibilityService.instance?.hideStopOverlay() }
             Log.i(TAG, "replay $runId ${outcome.kind}: ${outcome.summary}")
@@ -93,7 +119,8 @@ internal object WorkflowRunner {
             // The result is shown (and recorded) by JARVIS, so bring it back unless stopped,
             // or unless the playbook ends on a tap left to the user (Send): then the app
             // stays in front with it ready to press.
-            val leftToUser = outcome.ok && workflow.handoffLabel.isNotEmpty()
+            val leftToUser = outcome.ok &&
+                (workflow.handoffLabel.isNotEmpty() || (workflow.brink != null && outcome.brink !in setOf("pressed", "unverified")))
             if (outcome.kind != "cancelled" && !leftToUser) NativeOperator.bringToFront(app)
         }
         return null
@@ -120,7 +147,10 @@ internal object WorkflowRunner {
                 .put("kind", o.kind)
                 .put("summary", o.summary)
                 .put("driftReason", o.driftReason)
-                .put("receipt", o.receipt ?: JSONObject.NULL),
+                .put("receipt", o.receipt ?: JSONObject.NULL)
+                .put("brink", o.brink)
+                .put("repairs", o.repairs)
+                .put("stepsMs", o.stepsMs),
         )
     }
 }

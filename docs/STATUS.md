@@ -20,6 +20,18 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-17, never run on a device: App Atlas, first slices (MASTERPLAN idea 2).** Behind a switch, off by
+default. A phone task's trace can compile into a skill that ends on a step JARVIS asks about first (the *brink*: Send,
+Share, Post or Reply, never a pay, delete or sign-in, and never in a payment or bank app). Each run asks on an F4
+decision (unlock required, private on the lock screen), and after the OK presses only if the same app, window and typed
+words are still showing; a press that isn't seen to go through is never called sent and never counts as a verified run.
+A step that no longer matches is repaired, first by what stayed of its selector, then by the operator doing that one
+step at R1 (nothing pre-approved, any OK declined, at most 2 a run). **A repair makes a model call** with the step's
+intent, which for a typing step includes the value being typed: a skill that ran with no model call can now make one
+when the app changed. A repaired run gives no receipt; the repair is kept as the next revision with no shadow record
+and no approval, so it earns trust again. Still to come: matching requests to skills, shadow promotion in Memory, the
+Memory view's counts and the Self-test night checks.
+
 **Built 2026-12-17, never run on a device: the rest of F3 and F4.** (MASTERPLAN foundations, item 1 of what was
 left.) *Event log (F3).* Settings ▸ Devices ▸ What did I miss now has a switch per source, each off by default and each
 deleting its own entries when turned off: notifications (as before), **calls** (from the phone app's own call

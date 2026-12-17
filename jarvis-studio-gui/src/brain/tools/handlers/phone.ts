@@ -8,6 +8,7 @@ import type { ToolResult } from "../../types";
 import { configReady } from "../../config";
 import { benchFromNative } from "../../ask";
 import { nativeRoutes } from "../../operator/nativeRoutes";
+import { atlasEnabled } from "../../memory/atlas";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
 import {
@@ -40,10 +41,14 @@ export const runWorkflow: Handler = async (spec, deps) => {
   const out = await replayWorkflow(String(spec.workflow_id ?? ""), params, {
     mode: "promoted",
     shouldStop: () => deps.signal?.aborted === true,
+    // A step that no longer matches is worked out again with the same model routes a
+    // phone task would use (App Atlas self-healing; only when its switch is on).
+    routesJson: atlasEnabled() ? JSON.stringify(await nativeRoutes(deps.config)) : "",
   });
   return {
     ok: out.ok,
     summary: out.summary,
+    ...(out.brink ? { brink: out.brink } : {}),
     ...(out.ok
       ? { verification: { status: "verified" as const, method: "workflow_postconditions" } }
       : {}),

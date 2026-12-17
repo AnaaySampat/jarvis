@@ -2177,6 +2177,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                     options.optJSONObject("workflow")?.toString() ?: "{}",
                     options.optJSONObject("params")?.toString() ?: "{}",
                     runId,
+                    // App Atlas: the model routes a repair may use, as a JSON string the
+                    // brain resolved (the same shape operator_start takes), and the app's name.
+                    routesJson = options.optString("routesJson"),
+                    appLabel = options.optString("appLabel"),
+                    atlas = options.optBoolean("atlas"),
                 )
                 invoke.resolve(if (error == null) result(true, "Replay started.") else result(false, error).apply { put("error", "busy_or_invalid") })
             }

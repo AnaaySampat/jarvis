@@ -15,11 +15,14 @@
 import { coreCall } from "../core";
 import { demonstrationCommand, workflowRunCommand } from "../platform";
 import { appMatches } from "./proceduralValidation";
+import { atlasEnabled } from "./atlas";
 import {
   getPromotedWorkflow,
   listPlaybooks,
+  healWorkflow,
   recordVerifiedWorkflowSuccess,
   recordWorkflowDrift,
+  type WorkflowRepair,
   recordWorkflowFailure,
   registerWorkflowCandidate,
   type Playbook,
@@ -62,6 +65,11 @@ export interface ReplayResult {
   ok: boolean;
   summary: string;
   promoted?: boolean;
+  /** For a skill ending on a step JARVIS asks about (App Atlas): what happened to it,
+   *  as WorkflowRunner.kt reports it. Only `pressed` means it was sent. */
+  brink?: string;
+  /** How long the steps took, in ms (App Atlas: "Done in 2 s"). */
+  stepsMs?: number;
 }
 
 interface NativeReply {
@@ -147,6 +155,9 @@ interface StatusReply extends NativeReply {
     summary: string;
     driftReason?: string;
     receipt?: WorkflowSuccessReceipt | null;
+    brink?: string;
+    repairs?: WorkflowRepair[];
+    stepsMs?: number;
   };
 }
 
@@ -164,6 +175,9 @@ export async function replayWorkflow(
     mode: "trial" | "promoted";
     onStep?: (line: string, ok: boolean) => void;
     shouldStop?: () => boolean;
+    /** The brain's model routes (operator/nativeRoutes.ts), as JSON: what a repair of a
+     *  step that no longer matches may call. Without them nothing is repaired. */
+    routesJson?: string;
   },
 ): Promise<ReplayResult> {
   const stored = listPlaybooks().find((p) => p.workflowId === workflowId);
@@ -201,7 +215,16 @@ export async function replayWorkflow(
   }
 
   const runId = newRunId();
-  const started = await workflowRunCommand<NativeReply>("start", { workflow, params, runId });
+  const atlas = atlasEnabled();
+  const started = await workflowRunCommand<NativeReply>("start", {
+    workflow,
+    params,
+    runId,
+    // App Atlas, behind its switch: ask about the brink, repair what no longer matches.
+    atlas,
+    routesJson: atlas ? opts.routesJson || "" : "",
+    appLabel: workflow.appLabel || "",
+  });
   if (!started?.ok) {
     // Nothing ran, so nothing is recorded against the workflow.
     return { ok: false, summary: started?.summary || "The replay couldn't start." };
@@ -231,7 +254,29 @@ export async function replayWorkflow(
   const app = workflow.appLabel || workflow.app?.packageName || "the app";
   const handoff = workflow.handoff?.label
     ? ` Nothing was sent: “${workflow.handoff.label}” in ${app} is left for you to press.`
-    : "";
+    : workflow.brink?.label && result.brink === "pressed"
+      ? ` You said yes, so I pressed “${workflow.brink.label}” in ${app} and saw it go through.`
+      : "";
+  const brink = result.brink || "";
+  const stepsMs = typeof result.stepsMs === "number" ? result.stepsMs : undefined;
+  // Pressed but not seen to work, or the press failed: never "sent", never a success,
+  // never counted, and not the app's fault either, so the skill stays as it is.
+  if (result.kind === "brink_unverified" || result.kind === "brink_failed") {
+    return { ok: false, summary: result.summary, brink, stepsMs };
+  }
+  // The skill ends on a step JARVIS asks about, and it wasn't pressed: the path still
+  // counts (its receipt below), but the task isn't done and nothing was sent.
+  const notSent = Boolean(workflow.brink) && brink !== "pressed";
+  if (result.ok && result.kind === "repaired") {
+    const healed = healWorkflow(workflowId, result.repairs ?? []);
+    const kept = healed.ok
+      ? ` I kept the repair as a new version of “${workflow.name}”; it has to earn trust again before it runs on its own.`
+      : ` I couldn't keep the repair, so “${workflow.name}” is off until you record it again.`;
+    if (!healed.ok) {
+      recordWorkflowDrift(workflowId, { runId, reason: "ui_drift", detail: "repair not kept" });
+    }
+    return { ok: !notSent, summary: `${result.summary}${kept}`, brink, stepsMs };
+  }
   if (result.ok && result.receipt) {
     const recorded = recordVerifiedWorkflowSuccess(workflowId, result.receipt);
     if (!recorded.ok) {
@@ -240,8 +285,13 @@ export async function replayWorkflow(
         summary: `“${workflow.name}” ran, but its evidence didn't pass verification (${recorded.summary}), so it doesn't count.${handoff}`,
       };
     }
+    if (notSent) {
+      return { ok: false, summary: result.summary, promoted: recorded.promoted, brink, stepsMs };
+    }
     return {
       ok: true,
+      brink,
+      stepsMs,
       summary:
         (recorded.promoted
           ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`

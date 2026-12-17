@@ -14,7 +14,11 @@ class WorkflowAtlasTest {
     private fun id(name: String) = "$pkg:id/$name"
 
     /** A chat: type into the box, press Send, a bubble appears. */
-    private inner class FakeChat(var sendId: String = id("send"), var sendDesc: String = "Send") : OperatorDevice {
+    private inner class FakeChat(
+        var sendId: String = id("send"),
+        var sendDesc: String = "Send",
+        val inert: Boolean = false,
+    ) : OperatorDevice {
         var screen = "jarvis"
         var typed = ""
         val actions = mutableListOf<String>()
@@ -36,7 +40,7 @@ class WorkflowAtlasTest {
         override suspend fun openApp(name: String): OpResult { actions += "open"; screen = "chat"; return OpResult(true, "opened") }
         override suspend fun tap(target: OpTarget): OpResult {
             actions += "tap:${target.index}"
-            if (screen == "chat" && target.index == 1) screen = "sent"
+            if (screen == "chat" && target.index == 1 && !inert) screen = "sent"
             return OpResult(true, "tapped")
         }
         override suspend fun longPress(target: OpTarget) = OpResult(true, "")
@@ -102,6 +106,26 @@ class WorkflowAtlasTest {
             assertTrue(out.summary, out.summary.contains("nothing was sent"))
             assertEquals(listOf("open", "set:running late"), chat.actions)
         }
+    }
+
+    @Test
+    fun anotherChatAfterTheOkIsNeverSentTo() {
+        val chat = FakeChat()
+        // While the user unlocked and said yes, the phone landed in another chat: its box is empty.
+        val out = run(chat, approve = { chat.typed = ""; OperatorAnswer.Picked("yes") })
+        assertEquals("changed", out.brink)
+        assertFalse(chat.actions.contains("tap:1"))
+        assertTrue(out.summary, out.summary.contains("Nothing was sent"))
+    }
+
+    @Test
+    fun aPressWhoseResultIsNotSeenIsNotASuccess() {
+        val chat = FakeChat(inert = true)
+        val out = run(chat, approve = { OperatorAnswer.Picked("yes") })
+        assertTrue(chat.actions.contains("tap:1"))
+        assertFalse(out.ok)
+        assertEquals("brink_unverified", out.kind)
+        assertNull(out.receipt)
     }
 
     @Test

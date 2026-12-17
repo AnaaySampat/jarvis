@@ -18,7 +18,11 @@ import {
   type WorkflowMutationResult,
   type WorkflowSuccessHistory,
   type WorkflowSuccessReceipt,
+  type StableSelector,
+  type WorkflowAtlas,
+  type WorkflowCondition,
 } from "./proceduralTypes";
+import { coreCall } from "../core";
 import {
   appMatches,
   clone,
@@ -250,6 +254,9 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
   const appLabel = cleanLabel(candidate?.appLabel) || existing?.appLabel;
   if (appLabel) workflow.appLabel = appLabel;
   if (candidate?.handoff) workflow.handoff = clone(candidate.handoff);
+  if (candidate?.brink) workflow.brink = clone(candidate.brink);
+  // A new revision starts with no shadow record and no tap: only its template carries.
+  if (candidate?.atlas?.template) workflow.atlas = { template: candidate.atlas.template };
   const validation = validateWorkflow(workflow);
   if (!validation.ok) {
     return {
@@ -333,6 +340,82 @@ export function retestWorkflow(workflowId: string): WorkflowMutationResult {
     ok: true,
     summary: `“${workflow.name}” is back to learning: test-run it ${REQUIRED_VERIFIED_SUCCESSES} times.`,
     workflow: clone(retry),
+    promoted: false,
+  };
+}
+
+/** One repair a replay made (WorkflowRunner.kt `repairs`): selectors only, no screen text. */
+export interface WorkflowRepair {
+  stepId: string;
+  how: string;
+  from: StableSelector;
+  to: StableSelector;
+}
+
+const sameSelector = (a: StableSelector | undefined, b: StableSelector): boolean =>
+  Boolean(a) &&
+  a!.packageName === b.packageName &&
+  (a!.resourceId || "") === (b.resourceId || "") &&
+  (a!.contentDescription || "") === (b.contentDescription || "") &&
+  (a!.testTag || "") === (b.testTag || "") &&
+  (a!.textEquals?.parameter || "") === (b.textEquals?.parameter || "");
+
+function repairConditions(conditions: WorkflowCondition[], r: WorkflowRepair): WorkflowCondition[] {
+  return conditions.map((c) =>
+    "selector" in c && sameSelector(c.selector, r.from) ? { ...c, selector: clone(r.to) } : c,
+  );
+}
+
+/**
+ * App Atlas self-healing: a replay repaired some steps (an update renamed or moved a
+ * control), so keep the repair as the next revision rather than turning the skill off.
+ * The run history stays; the repaired revision has no shadow record and no tap
+ * (`memory.atlas_heal`), so it earns trust again like any new revision. A repair only
+ * swaps a selector: it never adds a step, and the revision is validated like any other,
+ * so it can't make a step consequential. Too many repairs in a row and it stops being
+ * ready (`memory.atlas_readiness`).
+ */
+export function healWorkflow(workflowId: string, repairs: WorkflowRepair[]): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status === "draft" || !repairs.length) {
+    return { ok: false, summary: "Nothing to repair." };
+  }
+  const healed: Playbook = clone(workflow);
+  for (const r of repairs) {
+    if (!r?.to?.packageName || !r?.from?.packageName) continue;
+    if (r.stepId === "brink" && healed.brink) {
+      if (sameSelector(healed.brink.selector, r.from)) healed.brink.selector = clone(r.to);
+      continue;
+    }
+    healed.procedure = healed.procedure.map((step) => {
+      if (step.stepId !== r.stepId) return step;
+      const fixed = { ...step, postconditions: repairConditions(step.postconditions, r) };
+      if (r.how !== "check" && step.selector && sameSelector(step.selector, r.from)) {
+        fixed.selector = clone(r.to);
+      }
+      return fixed;
+    });
+  }
+  healed.revision = workflow.revision + 1;
+  healed.status = "candidate";
+  healed.enabled = false;
+  healed.atlas = coreCall<WorkflowAtlas>(
+    "memory.atlas_heal",
+    workflow.atlas ?? {},
+    workflow.revision,
+    healed.revision,
+  );
+  healed.updatedAt = Date.now();
+  delete healed.disabledReason;
+  if (!validateWorkflow(healed).ok) {
+    return { ok: false, summary: `“${workflow.name}” couldn't be repaired; record it again.` };
+  }
+  save(playbooks.map((item) => (item.workflowId === workflowId ? healed : item)));
+  return {
+    ok: true,
+    summary: `“${workflow.name}” was repaired as revision ${healed.revision}; it has to earn trust again.`,
+    workflow: clone(healed),
     promoted: false,
   };
 }
