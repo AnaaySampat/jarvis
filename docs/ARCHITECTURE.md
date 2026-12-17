@@ -464,6 +464,18 @@ What was on screen when the assistant sheet opened rides the same path as kind `
   verdict (a reviewer outage, prose) each step's receipt says where it stands ("Here's where
   that stands") instead of "couldn't finish". Result and review contracts:
   [AGENT_WORKFLOWS.md](AGENT_WORKFLOWS.md).
+- A result's `summary` is the user's: a composed reply quotes it word for word ("Failed: …",
+  "Not confirmed: …"), and a refusal that ends a turn is the reply. Anything said only to
+  the model (what to call next, "don't run it again without asking the user") goes in the
+  result's `note` (TS `ToolResult.note`, Rust `info::ToolResult.note`), which the model
+  gets beside the result and nobody sees. Availability reasons (`platform.toolAvailability`)
+  are user words too; `request_tool_access` is named to the model only (the palette's
+  ACCESS REQUIRED line and a refused call's `note`).
+- A request to send a file (`language.asks_to_send_file`: the user's own words, before any
+  dictated message, name a page, document, photo…) is never met with words: a
+  `send_message` without `file` is refused before any card (`turn/calls.ts`), and the
+  `note` says how to attach one JARVIS made. A file send carries no words (WhatsApp sends a
+  document without them), so the card shows only the file.
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
@@ -593,7 +605,9 @@ shows a live `ChatToolActivity` section. `toolActivity.ts` projects safe events 
 allowlisted numeric inputs, never arbitrary arguments, payloads or exception text. The
 observer cannot fail or re-run an action. "Completed" means that tool's receipt passed,
 not that the task did; unverified outcomes stay unconfirmed and a late receipt updates the
-original row. `chatActivityStore.ts` persists a closed projection separately from model
+original row. A send parked on its notification keeps its decision id on the row, and the
+row is settled with that decision (`decisions.ts` `onDecisionsSettled`) when JARVIS is
+looked at again. `chatActivityStore.ts` persists a closed projection separately from model
 history, bounded to 640 traces / 1.5M characters, 128 rows and 32 steps per row. Restoring
 a chat never runs anything. `toolMetrics.ts` summarizes instrumented turns; selection
 accuracy is scored only in labelled replay/live evals (`replay/evaluation.ts`).
@@ -962,7 +976,7 @@ native→JS signal, poll a monotonic `seq`:
 | Signal | Poll |
 |---|---|
 | Wake word | `poll_wake_word`, 140 ms, one in flight at a time |
-| STOP overlay | `poll_stop_overlay`, 250 ms; also reports visibility so a lost overlay is restored |
+| STOP overlay | `poll_stop_overlay`, 250 ms; also reports whether a STOP is wanted, so a lost overlay is restored. Native floats it only while JARVIS isn't in front (`AppFront.kt`, from MainActivity's lifecycle): over the home the bar's own Stop is there |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
 | Audio route | `poll_audio_route`, 1.5 s while Settings ▸ Voice ▸ Hands-free with earbuds is on and JARVIS is visible (STT and TTS, below) |
