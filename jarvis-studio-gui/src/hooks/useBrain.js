@@ -52,6 +52,7 @@ import { useAutoTurns } from "./brain/useAutoTurns";
 import { useConversations } from "./brain/useConversations";
 import { useMemorySync } from "./brain/useMemorySync";
 import { useSpeech, useVoice } from "./brain/useVoice";
+import { useHandsFree } from "./brain/useHandsFree";
 import { useDevicePanels } from "./brain/useDevicePanels";
 import { useModels } from "./brain/useModels";
 import { preconnect } from "../brain/providers/preconnect";
@@ -77,6 +78,9 @@ export function useBrain() {
     conversationMode,
     setConversationModeOn,
   } = useStoredConfig(pushWarning);
+  // Hands-free with earbuds: the audio route and what JARVIS does with it (useVoice's
+  // barge-in and follow-up window, useChatTurns' driving profile).
+  const { handsFree, handsFreeRef } = useHandsFree({ stored });
   const [status, setStatus] = useState("idle");
   const [messages, setMessages] = useState([]);
   const tasks = useTaskCenter();
@@ -156,7 +160,12 @@ export function useBrain() {
     userInteractedRef,
   });
 
-  const { onAgentEvent: showAgentEvent, taskPlatform, authorizePhoneAction } = tasks;
+  const {
+    onAgentEvent: showAgentEvent,
+    taskPlatform,
+    authorizePhoneAction,
+    askPhoneChoice,
+  } = tasks;
   // A long task started on a spoken request says so at once ("On it: open Spotify."), so
   // a minute's work isn't met with silence. Only for a request the user spoke, never one
   // from WhatsApp, Telegram or the PC, and not while muted or listening.
@@ -182,6 +191,7 @@ export function useBrain() {
       onFallback: logModelFallback,
       shouldStopPhoneTask: () => phoneTaskStopRef.current,
       authorizePhoneAction,
+      askPhoneChoice,
       onDispatched,
     });
   }, [
@@ -191,6 +201,7 @@ export function useBrain() {
     emitUiCommand,
     taskPlatform,
     authorizePhoneAction,
+    askPhoneChoice,
     onDispatched,
     storedRef,
     phoneTaskStopRef,
@@ -213,6 +224,7 @@ export function useBrain() {
     beginChat,
     pushWarning,
     sendConfig,
+    handsFreeRef,
   });
   const { sendMessage } = chat;
   const { waAccess } = useWhatsApp({
@@ -301,6 +313,8 @@ export function useBrain() {
     pushWarning,
     warmUp,
     speak,
+    status,
+    handsFree,
   });
   const panels = useDevicePanels({ stored, setStored, pushWarning });
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
@@ -335,6 +349,7 @@ export function useBrain() {
       wake_sensitivity: normalizeWakeSensitivity(stored.wakeSensitivity),
       tts_voice: stored.ttsVoice || "",
       speech_languages: stored.speechLanguages || "en",
+      hands_free: stored.handsFree === true,
       auto_switch_models: stored.autoSwitchModels !== false,
       tts: "android",
       platform: "android",
@@ -401,6 +416,10 @@ export function useBrain() {
     // resolver the approval sheet calls with "allow" / "allow_task" / "deny".
     phoneApproval: tasks.phoneApproval,
     resolvePhoneApproval: tasks.resolvePhoneApproval,
+    // "Which Priya?": a choice between people named alike, and the resolver its sheet calls
+    // with the index picked or "cancel".
+    phoneChoice: tasks.phoneChoice,
+    resolvePhoneChoice: tasks.resolvePhoneChoice,
     conversations: convo.conversations,
     memory,
     listMemory,
@@ -413,6 +432,8 @@ export function useBrain() {
     pcState: pc.pcState,
     pairPC: pc.pairPC,
     unpairPC: pc.unpairPC,
+    // Its read-only tools (remote/pcTools.ts): Settings' switch and what it lists.
+    pcTools: pc.pcTools,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,

@@ -160,7 +160,7 @@ Generate files from validated structured content, then verify they can be reopen
 
 ## 3. Shared interfaces and execution rules
 
-**Shared contracts.** Add versioned JSON schemas and golden fixtures for capability descriptions, portable work requests, task summaries, artifact manifests, and workflow templates. Keep the canonical contract bundle in the Android repository and vendor a version-pinned copy into Windows; CI verifies matching versions and fixture behavior.
+**Shared contracts.** Add versioned JSON schemas and golden fixtures for capability descriptions, portable work requests, task summaries, artifact manifests, and workflow templates. Keep the canonical contract bundle in the Android repository and vendor a version-pinned copy into Windows; CI verifies matching versions and fixture behavior. A second bundle, `contracts/pc-tools-v1`, covers the PC lending the phone its read-only connector tools (MASTERPLAN idea 12; [PC-TOOLS.md](PC-TOOLS.md)); its phone half is built, its Windows half is not.
 
 **Protocol evolution.** Extend the existing signed task protocol through negotiated capabilities. Preserve current task IDs, idempotency keys, event cursors, and verified completion results. Older compatible clients retain existing functionality; new features remain unavailable until both peers support them.
 

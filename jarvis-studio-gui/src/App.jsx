@@ -121,6 +121,8 @@ export default function App() {
     clarifyRequest,
     phoneApproval,
     resolvePhoneApproval,
+    phoneChoice,
+    resolvePhoneChoice,
     muted,
     commands,
     clearCommands,
@@ -179,6 +181,7 @@ export default function App() {
     wsSend,
     pcConfig,
     pcState,
+    pcTools,
     pairPC,
     unpairPC,
     tvConfig,
@@ -315,7 +318,7 @@ export default function App() {
     host: gestureHost,
     canListen: status === "idle" && !anyTaskActive,
     listening: status === "listening",
-    blocked: Boolean(permissionRequest || phoneApproval || clarifyRequest),
+    blocked: Boolean(permissionRequest || phoneApproval || phoneChoice || clarifyRequest),
     latestReply: [...messages].reverse().find((m) => m.role === "jarvis")?.text || "",
   });
 
@@ -847,6 +850,7 @@ export default function App() {
       phoneTaskActive ||
       permissionRequest ||
       phoneApproval ||
+      phoneChoice ||
       clarifyRequest ||
       pcPasskeyRequest ||
       showQuickStart ||
@@ -1234,6 +1238,7 @@ export default function App() {
             sysInfo={sysInfo}
             pcState={pcState}
             pcVersion={sysInfo.pc_version}
+            pcTools={pcTools}
             tasks={unifiedTasks}
             onPair={() => {
               setShowSettings(false);
@@ -1395,7 +1400,9 @@ export default function App() {
           status={status}
           messages={messages}
           warnings={warnings}
-          prompt={Boolean(phoneApproval || clarifyRequest || permissionRequest || pcPasskeyRequest)}
+          prompt={Boolean(
+            phoneApproval || phoneChoice || clarifyRequest || permissionRequest || pcPasskeyRequest,
+          )}
           onListen={triggerListen}
           onStop={() =>
             status === "thinking" || status === "working" ? stopAllTasks?.() : stopSpeech()
@@ -1527,6 +1534,34 @@ export default function App() {
             </div>
           </div>
         )
+      )}
+
+      {/* ── "Which Priya?": a name matched several people. Picking sends nothing; the
+          send or call is still confirmed on its own card next. ── */}
+      {phoneChoice && !phoneApproval && (
+        <div className="perm-overlay">
+          <div className="perm-dialog" role="alertdialog" aria-label={phoneChoice.question}>
+            <div className="perm-icon">
+              <Icon name="message" size={26} />
+            </div>
+            <div className="perm-desc">
+              <strong>{phoneChoice.question}</strong>
+            </div>
+            {phoneChoice.detail && <div className="perm-sub">{phoneChoice.detail}</div>}
+            {phoneChoice.options.map((name, i) => (
+              <div className="perm-actions" key={`${i}-${name}`}>
+                <button className="perm-approve" onClick={() => resolvePhoneChoice(i)}>
+                  {name}
+                </button>
+              </div>
+            ))}
+            <div className="perm-actions">
+              <button className="perm-deny" onClick={() => resolvePhoneChoice("cancel")}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Mid-task clarify: the autopilot needs one answer to proceed ── */}

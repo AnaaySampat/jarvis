@@ -24,6 +24,13 @@ pub struct HealthStatusResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthExportRequest { pub diagnostics_json: String }
 
+/// The overnight self-test's switch (SelfTestNight.kt): get, on or off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelfTestNightlyRequest {
+    pub action: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
 
@@ -503,7 +510,8 @@ pub struct IntentFiresRequest {
 }
 
 /// Open a native decision (Decisions.kt): a Send / Cancel notification for a message or
-/// call. `payload_json` is exactly the comm_action arguments the user approves.
+/// call (`payload_json` is exactly the comm_action arguments the user approves), or a
+/// "which one?" question with a button per person (kind "question").
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DecisionOpenRequest {
@@ -513,7 +521,8 @@ pub struct DecisionOpenRequest {
     pub payload_json: String,
 }
 
-/// The in-app card's answer to a decision ("send" or "cancel").
+/// The in-app card's answer to a decision ("send" or "cancel"; a question's "pick:N",
+/// "cancel" or "park").
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DecisionAnswerRequest {
@@ -543,6 +552,21 @@ pub struct EventLogQueryRequest {
     pub app: String,
     pub from: String,
     pub limit: i32,
+}
+
+/// A new mission for Missions.kt: its JSON, built and checked by the core
+/// (`schedule.mission_check`); native checks it again (`schedule.mission_valid`) over JNI.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionSaveRequest {
+    pub mission_json: String,
+}
+
+/// One mission, by its `ms-…` id (stop, delete, check now).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionIdRequest {
+    pub id: String,
 }
 
 /// Tonight's memory-digest call for OvernightDigest.kt: run between `start` and `end`

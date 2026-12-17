@@ -13,6 +13,15 @@ import { resolveReminderWhen } from "../../schedule/reminderTime";
 import { dayName } from "../../schedule/weekdays";
 import { addIntent, cancelIntent, describeIntents, type IntentEvent } from "../../schedule/intents";
 import {
+  checkMissionNow,
+  createMission,
+  deleteMission,
+  describeMissions,
+  previewMission,
+  stopMission,
+  type MissionInput,
+} from "../../schedule/missions";
+import {
   addRoutine,
   claimRoutine,
   daysSpec,
@@ -336,5 +345,41 @@ export const intent: Handler = async (spec) => {
       return cancelIntent(String(spec.match ?? ""), spec.all === true);
     default:
       return describeIntents();
+  }
+};
+
+// ── Missions (read-only goals checked once a day on the phone; schedule/missions.ts) ──
+// `preview` is `add` before the user's yes (the tool lowers it so); the request's STOP
+// signal is its identity, so a yes has to come in a later request. `delete` and `check`
+// are the Missions card's buttons, by id; the model's tool offers add/list/stop.
+export const mission: Handler = async (spec, deps) => {
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  // Typed as the tool declares them (the validator held the call to that).
+  const input: MissionInput = {
+    objective: str(spec.objective),
+    success: str(spec.success),
+    time: str(spec.time),
+    days: strs(spec.days),
+    app: str(spec.app),
+    from: str(spec.from),
+    keywords: strs(spec.keywords),
+    calendar: spec.calendar === true,
+    until: str(spec.until),
+  };
+  const match = str(spec.match);
+  switch (String(spec.do ?? "list").toLowerCase()) {
+    case "preview":
+      return previewMission(input, deps.signal);
+    case "add":
+      return createMission(input, deps.signal);
+    case "stop":
+      return stopMission(match);
+    case "delete":
+      return deleteMission(match);
+    case "check":
+      return checkMissionNow(match);
+    default:
+      return describeMissions();
   }
 };

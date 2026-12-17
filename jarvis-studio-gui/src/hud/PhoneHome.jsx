@@ -8,6 +8,7 @@ import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
 import ResponseRenderer from "../components/ResponseRenderer";
 import ChatToolActivity from "../components/ChatToolActivity";
+import RouteChip from "../components/RouteChip";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
 import "../components/mobile-app-bar.css";
@@ -310,6 +311,8 @@ export function Composer({
             <Icon name="close" size={13} />
           </button>
         )}
+        {/* Where JARVIS's voice goes, while hands-free with earbuds is on. */}
+        {!typed && <RouteChip />}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}

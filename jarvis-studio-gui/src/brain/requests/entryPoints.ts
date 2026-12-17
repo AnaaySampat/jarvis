@@ -147,6 +147,7 @@ export async function resumeWorkflow(
       toolPalette(getConfig(), {
         pcPaired: !!opts.remote,
         pcOnline: pcState(opts.remote) === "online",
+        pcTools: opts.remote?.tools?.available() ?? [],
         tvPaired: !!opts.tv,
       }).map((tool) => tool.name),
     );

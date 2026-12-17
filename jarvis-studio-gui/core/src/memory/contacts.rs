@@ -87,6 +87,63 @@ pub fn forget(choices: Vec<Choice>, query: &str) -> Vec<Choice> {
     choices.into_iter().filter(|c| c.key != k).collect()
 }
 
+/// The most people one "which one?" offers; native matching names no more than this.
+pub const MAX_OPTIONS: usize = 5;
+
+/// "Which Priya?", asked as a choice (MASTERPLAN F4: a question decision) instead of an
+/// error the model has to turn into a question.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Question {
+    /// The card's and the notification's title: "Which Priya?".
+    pub title: String,
+    /// What JARVIS says or writes: "Which Priya, sir: Priya Shah or Priya Mehta?".
+    pub spoken: String,
+    /// The people to pick from, as saved, each once, at most [`MAX_OPTIONS`].
+    pub options: Vec<String>,
+}
+
+/// The question for `query` among `names`, or `None` when there is nothing to choose
+/// between (fewer than two different people, or no name said).
+pub fn question(query: &str, names: &[String]) -> Option<Question> {
+    let said = js::trim(query)
+        .split(js::is_js_space)
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut options: Vec<String> = Vec::new();
+    for n in names {
+        let n = js::trim(n);
+        if !n.is_empty() && !options.iter().any(|o| o == n) {
+            options.push(n.to_owned());
+        }
+    }
+    options.truncate(MAX_OPTIONS);
+    if said.is_empty() || options.len() < 2 {
+        return None;
+    }
+    // Said in lower case ("message priya"): asked back as a name ("Which Priya?").
+    let shown = if said.chars().any(char::is_uppercase) {
+        said
+    } else {
+        said.split(' ')
+            .map(|w| {
+                let mut c = w.chars();
+                c.next()
+                    .map(|f| f.to_uppercase().chain(c).collect::<String>())
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let (last, rest) = options.split_last()?;
+    let list = format!("{} or {last}", rest.join(", "));
+    Some(Question {
+        title: format!("Which {shown}?"),
+        spoken: format!("Which {shown}, sir: {list}?"),
+        options,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +242,40 @@ mod tests {
         }
         assert_eq!(list.len(), MAX_CHOICES);
         assert!(list.iter().all(|c| c.key != "name 0"));
+    }
+
+    #[test]
+    fn asks_which_one_among_different_people() {
+        let q = question(
+            "  priya ",
+            &names(&["Priya Shah", "Priya Mehta", "Priya Shah"]),
+        )
+        .unwrap();
+        assert_eq!(q.title, "Which Priya?");
+        assert_eq!(q.spoken, "Which Priya, sir: Priya Shah or Priya Mehta?");
+        assert_eq!(q.options, names(&["Priya Shah", "Priya Mehta"]));
+        let three = question("Rahul", &names(&["Rahul Gym", "Rahul Verma", "Rahul K"])).unwrap();
+        assert_eq!(
+            three.spoken,
+            "Which Rahul, sir: Rahul Gym, Rahul Verma or Rahul K?"
+        );
+    }
+
+    #[test]
+    fn no_question_without_a_choice() {
+        assert_eq!(question("Priya", &names(&["Priya Shah"])), None);
+        assert_eq!(
+            question("Priya", &names(&["Priya Shah", " Priya Shah "])),
+            None
+        );
+        assert_eq!(question("  ", &names(&["A", "B"])), None);
+    }
+
+    #[test]
+    fn offers_at_most_five_and_keeps_the_name_as_said() {
+        let many: Vec<String> = (0..8).map(|i| format!("Sam {i}")).collect();
+        let q = question("SAM", &many).unwrap();
+        assert_eq!(q.options.len(), MAX_OPTIONS);
+        assert_eq!(q.title, "Which SAM?");
     }
 }

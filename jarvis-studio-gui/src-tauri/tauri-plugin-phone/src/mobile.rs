@@ -53,6 +53,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(is_enabled() -> IsEnabledResponse, "isEnabled");
     mobile_command!(health_status() -> HealthStatusResponse, "healthStatus");
     mobile_command!(health_export(payload: HealthExportRequest) -> ActionResponse, "healthExport");
+    mobile_command!(self_test_nightly(payload: SelfTestNightlyRequest) -> serde_json::Value, "selfTestNightly");
     mobile_command!(artifact_action(payload: ArtifactRequest) -> ArtifactResponse, "artifactAction");
     mobile_command!(observe() -> ObserveResponse, "observe");
     mobile_command!(tap(payload: TapRequest) -> ActionResponse, "tap");
@@ -76,6 +77,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(speak(payload: SpeakRequest) -> ActionResponse, "speak");
     mobile_command!(stop_speaking() -> ActionResponse, "stopSpeaking");
     mobile_command!(poll_speaking() -> crate::models::SpeakingStateResponse, "pollSpeaking");
+    mobile_command!(poll_audio_route() -> serde_json::Value, "pollAudioRoute");
     mobile_command!(list_voices() -> serde_json::Value, "listVoices");
     mobile_command!(start_wake_word() -> ActionResponse, "startWakeWord");
     mobile_command!(stop_wake_word() -> ActionResponse, "stopWakeWord");
@@ -134,6 +136,11 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
     mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
     mobile_command!(plan_take() -> serde_json::Value, "planTake");
+    mobile_command!(mission_save(payload: MissionSaveRequest) -> serde_json::Value, "missionSave");
+    mobile_command!(mission_list() -> serde_json::Value, "missionList");
+    mobile_command!(mission_stop(payload: MissionIdRequest) -> serde_json::Value, "missionStop");
+    mobile_command!(mission_delete(payload: MissionIdRequest) -> serde_json::Value, "missionDelete");
+    mobile_command!(mission_run_now(payload: MissionIdRequest) -> serde_json::Value, "missionRunNow");
     mobile_command!(device_action(payload: DeviceActionRequest) -> ActionResponse, "deviceAction");
     mobile_command!(comm_action(payload: CommActionRequest) -> serde_json::Value, "commAction");
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");

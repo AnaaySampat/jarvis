@@ -175,6 +175,15 @@
                 android:value="false" />
         </service>
 
+        <!-- A mission's daily check, and a time zone change (Missions.kt). -->
+        <receiver
+            android:name="com.jarvis.phone.MissionAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt). -->
         <receiver
             android:name="com.jarvis.phone.ReminderAlarmReceiver"

@@ -4,6 +4,7 @@
  */
 
 import {
+  contactQuestion,
   forgetContactChoice,
   noteContactQuestion,
   noteContactSent,
@@ -23,7 +24,8 @@ export const comm: Handler = (spec, deps) => runComm(deps, spec);
  * taken back, and a web page or message the model read could have asked for it —
  * SECURITY M1); only then does native send to the approved number.
  *
- * A name that matches several contacts is a question for the user; once answered and
+ * A name that matches several contacts is a question for the user ("Which Priya?", a card
+ * with a button per person and the same choice on a notification: `askWhichOne`); once answered and
  * sent, the answer is offered first for that name next time (memory/contactChoices.ts),
  * still through the same approval, and declining it forgets the choice.
  */
@@ -60,6 +62,25 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     else {
       usual = null;
       noteContactQuestion(to, found.names);
+      const asked = await askWhichOne(deps, to, found.names, {
+        calling,
+        app,
+        text,
+        video: calling && app === "whatsapp" && spec.video === true,
+        file: Boolean(fileRef),
+      });
+      if (asked.kind === "stop") return asked.result;
+      if (asked.kind === "picked") {
+        // Exactly the person picked, by their full saved name: one match, or nothing goes.
+        const chosen = await direct.resolveContact(asked.name, app);
+        if (!chosen.ok)
+          return {
+            ok: false,
+            summary: `I couldn't find ${asked.name} again, sir, so nothing was ${calling ? "called" : "sent"}. ${chosen.summary}`,
+            error: chosen.error,
+          };
+        found = chosen;
+      }
     }
   }
   if (!found.ok) return { ok: false, summary: found.summary, error: found.error };
@@ -220,6 +241,130 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   }
   view = await settledDecision(router, decisionId, view);
   return marked(decisionResult(view, verb, denied, target.name));
+}
+
+/** The job a "which one?" is for, so its card and notification say what the pick leads to. */
+interface PendingComm {
+  calling: boolean;
+  app: string;
+  text: string;
+  video: boolean;
+  file: boolean;
+}
+
+type WhichOne =
+  | { kind: "picked"; name: string }
+  /** Cancelled, parked on the notification, or gone: the turn ends with this. */
+  | { kind: "stop"; result: ToolResult }
+  /** No way to ask here (no card, nothing to choose): the lookup's "ambiguous" goes back
+   *  to the model, which asks in chat. */
+  | { kind: "none" };
+
+/**
+ * "Which Priya?" (MASTERPLAN F4, a question decision): asked on a card with one button per
+ * person and, with a native side, on a notification with the same buttons; first answer
+ * wins. Picking only names someone; the send or call still has its own approval. Unanswered,
+ * the question is parked on its notification (2 h): a pick there carries the job on
+ * natively, to the same Send / Cancel for that person (Decisions.kt).
+ */
+async function askWhichOne(
+  deps: DispatchDeps,
+  to: string,
+  names: string[],
+  job: PendingComm,
+): Promise<WhichOne> {
+  const q = contactQuestion(to, names);
+  if (!q || !deps.askPhoneChoice) return { kind: "none" };
+  const verb = job.calling ? "call" : "send";
+  const detail = job.calling
+    ? job.video
+      ? "Video call"
+      : "Voice call"
+    : job.file
+      ? "To send a file"
+      : `Message: “${job.text.slice(0, 200)}”`;
+  const router = deps.platform.direct.decisions;
+  const payload = {
+    action: "question",
+    query: to,
+    options: q.options,
+    // Native carries a parked job on only where it can, exactly (DecisionCore.chainable);
+    // a file is written out only for an approved send, so it never rides along.
+    ...(job.file
+      ? {}
+      : {
+          then: {
+            action: job.calling ? "call" : "message",
+            app: job.app,
+            text: job.calling ? "" : job.text,
+            video: job.video,
+          },
+        }),
+  };
+  const decisionId = router
+    ? await router
+        .open("question", q.title, `${q.options.join(" or ")}\n${detail}`, payload)
+        .catch(() => null)
+    : null;
+  const answer = await deps.askPhoneChoice({
+    question: q.title,
+    options: q.options,
+    detail,
+    ...(decisionId ? { decisionId } : {}),
+  });
+  const cancelled: WhichOne = {
+    kind: "stop",
+    result: {
+      ok: false,
+      summary: `Okay, sir, I won't ${job.calling ? "call" : "message"} anyone.`,
+      error: "approval_denied",
+    },
+  };
+  const unanswered: WhichOne = {
+    kind: "stop",
+    result: {
+      ok: false,
+      summary: `I didn't ${verb} anything, sir — you didn't say which one. ${q.spoken}`,
+      error: "approval_unanswered",
+    },
+  };
+  // The native row is the truth once it exists: whoever answered first.
+  const fromRow = (view: DecisionView | null | undefined): WhichOne => {
+    if (view?.state === "answered" && view.choice) return { kind: "picked", name: view.choice };
+    if (view?.state === "declined") return cancelled;
+    return unanswered;
+  };
+  if (!decisionId || !router) {
+    if (typeof answer === "object") {
+      const name = q.options[answer.pick];
+      return name ? { kind: "picked", name } : cancelled;
+    }
+    if (answer === "cancel") return cancelled;
+    // No notification to wait on: the model asks in chat instead.
+    return { kind: "none" };
+  }
+  if (answer === "elsewhere") return fromRow(await router.status(decisionId));
+  const reply = await router.answer(
+    decisionId,
+    typeof answer === "object" ? `pick:${answer.pick}` : answer === "cancel" ? "cancel" : "park",
+  );
+  if (answer === "unanswered" && reply.ok) {
+    const later = payload.then
+      ? `Pick one on the notification in the next 2 hours and I'll ask you to approve the ${verb === "call" ? "call" : "message"} for them.`
+      : "Pick one on the notification in the next 2 hours, then ask me again.";
+    return {
+      kind: "stop",
+      result: {
+        ok: false,
+        summary: `I haven't ${job.calling ? "called" : "sent"} anything yet, sir. ${q.spoken} ${later}`,
+        error: "question_parked",
+      },
+    };
+  }
+  // The native row didn't answer at all (the bridge failed): the card's own pick stands.
+  if (!reply.decision && typeof answer === "object" && q.options[answer.pick])
+    return { kind: "picked", name: q.options[answer.pick] };
+  return fromRow(reply.decision);
 }
 
 /** A file to attach, or the refusal that stops the send before anyone is looked up. */

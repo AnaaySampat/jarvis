@@ -2620,6 +2620,12 @@ html.app-mobile .state-msg-title {
 .sp-selftest-failed > span {
   color: #ff6b6b;
 }
+/* The PC's read-only tools (PcToolsSettings.jsx): what it offered, what was refused. */
+.sp-pctools {
+  margin: 0;
+  padding: 0 0 0 18px;
+  overflow-wrap: anywhere;
+}
 .sp-desc {
   font-size: 12.5px;
   line-height: 1.55;

@@ -8,6 +8,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-is-enabled`
 - `allow-health-status`
 - `allow-health-export`
+- `allow-self-test-nightly`
 - `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
@@ -31,6 +32,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-speak`
 - `allow-stop-speaking`
 - `allow-poll-speaking`
+- `allow-poll-audio-route`
 - `allow-list-voices`
 - `allow-start-gesture-recognition`
 - `allow-stop-gesture-recognition`
@@ -98,6 +100,11 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-decision-status`
 - `allow-decision-take`
 - `allow-plan-take`
+- `allow-mission-save`
+- `allow-mission-list`
+- `allow-mission-stop`
+- `allow-mission-delete`
+- `allow-mission-run-now`
 - `allow-device-action`
 - `allow-comm-action`
 - `allow-notification-action`
@@ -1261,6 +1268,136 @@ Denies the media_now command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-mission-delete`
+
+</td>
+<td>
+
+Enables the mission_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-mission-delete`
+
+</td>
+<td>
+
+Denies the mission_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-mission-list`
+
+</td>
+<td>
+
+Enables the mission_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-mission-list`
+
+</td>
+<td>
+
+Denies the mission_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-mission-run-now`
+
+</td>
+<td>
+
+Enables the mission_run_now command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-mission-run-now`
+
+</td>
+<td>
+
+Denies the mission_run_now command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-mission-save`
+
+</td>
+<td>
+
+Enables the mission_save command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-mission-save`
+
+</td>
+<td>
+
+Denies the mission_save command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-mission-stop`
+
+</td>
+<td>
+
+Enables the mission_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-mission-stop`
+
+</td>
+<td>
+
+Denies the mission_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-model-plan-sync`
 
 </td>
@@ -1566,6 +1703,32 @@ Enables the poll_assist command without any pre-configured scope.
 <td>
 
 Denies the poll_assist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-poll-audio-route`
+
+</td>
+<td>
+
+Enables the poll_audio_route command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-audio-route`
+
+</td>
+<td>
+
+Denies the poll_audio_route command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1982,6 +2145,32 @@ Enables the scroll command without any pre-configured scope.
 <td>
 
 Denies the scroll command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-self-test-nightly`
+
+</td>
+<td>
+
+Enables the self_test_nightly command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-self-test-nightly`
+
+</td>
+<td>
+
+Denies the self_test_nightly command without any pre-configured scope.
 
 </td>
 </tr>

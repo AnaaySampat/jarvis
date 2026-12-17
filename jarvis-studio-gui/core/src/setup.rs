@@ -94,6 +94,13 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 self_test::evidence(&probes, &build_id, &at)
             },
         ),
+        // The overnight run's verdicts, asked over JNI by `SelfTestNight.kt` (idea 11).
+        "overnight_test" => run(
+            args,
+            |(probes, build_id, at, night): (self_test::NightProbes, String, String, String)| {
+                self_test::night_evidence(&probes, &build_id, &at, &night)
+            },
+        ),
         _ => unknown(name),
     }
 }

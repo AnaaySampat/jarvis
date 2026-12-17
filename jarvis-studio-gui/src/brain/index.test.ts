@@ -1126,6 +1126,28 @@ describe("ask with a picked agent (agents.ts)", () => {
     expect(JSON.stringify(runTurn.mock.calls[1]![0])).not.toContain("SPOKEN REQUEST");
   });
 
+  it("tells the model the user is driving only on a request made in the car", async () => {
+    const memory = new PersistentStore();
+    const brain = createBrain({ getConfig: () => cfg, memory, platform: nativePlatform });
+    runTurn.mockClear();
+    await brain.ask("What's next on my calendar?", undefined, undefined, "auto", {
+      userId: "u1",
+      replyId: "r1",
+      spoken: true,
+      driving: true,
+    });
+    await brain.ask("What's next on my calendar?", undefined, undefined, "auto", {
+      userId: "u2",
+      replyId: "r2",
+      spoken: true,
+    });
+    const driving = runTurn.mock.calls[0]![0];
+    expect(driving.at(-2)!.content).toContain("DRIVING");
+    expect(driving.at(-2)!.content).toMatch(/Never ask them to read, pick or tap/);
+    expect(driving[0]!.content).not.toContain("DRIVING");
+    expect(JSON.stringify(runTurn.mock.calls[1]![0])).not.toContain("DRIVING");
+  });
+
   it("sends the same system prompt for different requests, and each request's note after the history", async () => {
     const memory = new PersistentStore();
     await memory.remember("Lives in Pune");

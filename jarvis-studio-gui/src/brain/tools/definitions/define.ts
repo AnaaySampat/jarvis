@@ -14,6 +14,7 @@
 
 import type { ActionSpec, Capabilities, ToolDeclaration, ToolParam } from "../../types";
 import type { ToolGroup } from "../registry";
+import type { PcTool } from "../../remote/pcTools";
 
 /** A tool call's arguments, as validated against the declaration. */
 export type ToolArgs = Record<string, unknown>;
@@ -30,6 +31,9 @@ export interface PaletteFacts {
   pcPaired: boolean;
   /** That PC is connected now, so a task sent to it can run. */
   pcOnline: boolean;
+  /** The PC's read-only tools the user turned on and its signed listing gave
+   *  (remote/pcTools.ts); empty when off or not fetched. */
+  pcTools: readonly PcTool[];
   /** An Android TV is set up. */
   tvPaired: boolean;
 }
