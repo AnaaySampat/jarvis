@@ -1,6 +1,7 @@
 //! The `schedule` domain: saved routines (`routines.rs`) and the plans the phone runs
 //! for some of them (`plan.rs`, MASTERPLAN F2), the on-device agenda
-//! (`agenda.rs`) and standing intents (`intents.rs`, event-conditioned reminders). Ports
+//! (`agenda.rs`), standing intents (`intents.rs`, event-conditioned reminders) and
+//! missions (`mission.rs`, MASTERPLAN idea 4: a read-only goal checked once a day). Ports
 //! of `src/brain/schedule/routines.ts` and `store.ts`; `intents.rs` was written here.
 //!
 //! Everything here is a decision over facts passed in. Storage, timers, the native
@@ -11,6 +12,7 @@
 
 mod agenda;
 mod intents;
+pub(crate) mod mission;
 pub(crate) mod plan;
 pub(crate) mod routines;
 
@@ -51,6 +53,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         return answer;
     }
     if let Some(answer) = intents::dispatch(name, &args) {
+        return answer;
+    }
+    if let Some(answer) = mission::dispatch(name, &args) {
         return answer;
     }
     unknown(name)

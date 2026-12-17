@@ -368,6 +368,17 @@ internal class EventLogQueryArgs {
 }
 
 @InvokeArg
+internal class MissionSaveArgs {
+    /** The mission as the core built it (schedule.mission_check); checked again here. */
+    var missionJson: String = ""
+}
+
+@InvokeArg
+internal class MissionIdArgs {
+    var id: String = ""
+}
+
+@InvokeArg
 internal class DigestArmArgs {
     var token: String = ""
     var night: String = ""
@@ -2882,6 +2893,60 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun planTake(invoke: Invoke) {
         launchCommand(invoke) {
             invoke.resolve(result(true, "taken").apply { put("runs", PlanRunner.take(activity)) })
+        }
+    }
+
+    /** Save a new mission (Missions.kt, MASTERPLAN idea 4) and arm its daily check. The
+     *  reply says what the phone can really do: `exact` false means Android may run it a
+     *  few minutes late, `notifications` false means its reports won't show. */
+    @Command
+    fun missionSave(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionSaveArgs::class.java)
+        launchCommand(invoke) {
+            val r = Missions.save(activity.applicationContext, a.missionJson)
+            invoke.resolve(result(r.ok, r.summary).apply {
+                put("nextAt", r.nextAt)
+                put("exact", r.exact)
+                put("notifications", r.notifications)
+            })
+        }
+    }
+
+    /** Every mission with its progress log (read only). */
+    @Command
+    fun missionList(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "listed").apply { put("missions", Missions.list(activity.applicationContext)) })
+        }
+    }
+
+    /** Stop a mission's checks; its log is kept. Only when the user asks. */
+    @Command
+    fun missionStop(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.stop(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Delete a mission and its log. */
+    @Command
+    fun missionDelete(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.delete(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Queue today's check of a running mission now (ok = queued, not checked). */
+    @Command
+    fun missionRunNow(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.runNow(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
         }
     }
 

@@ -290,6 +290,21 @@ impl<R: Runtime> Phone<R> {
     pub fn plan_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": true, "summary": "taken", "runs": [] }))
     }
+    pub fn mission_save(&self, _p: MissionSaveRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_list(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android.", "missions": [] }))
+    }
+    pub fn mission_stop(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_delete(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
+    pub fn mission_run_now(&self, _p: MissionIdRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Missions only run on Android." }))
+    }
     unavailable_command!(companion_config(CompanionConfigRequest));
     pub fn whatsapp_config(&self, _p: WhatsAppConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "WhatsApp on the phone is only available on Android.", "access": false }))
