@@ -33,6 +33,7 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
 - [ ] **Alarm clash switch.** Settings ▸ Advanced ▸ Calendar ▸ "Warn me when my first alarm is too late" is on. Turn
   it off: a clash that would have warned stays quiet, and a warning already showing goes away. Turn it on again: the
   next clash warns.
+  *(2026-12-17 run, see STATUS: on by default confirmed; turning it off and the clash itself not run.)*
 - [ ] **Waiting list.** Ask JARVIS to message someone and leave the card until it times out. Back on the home screen,
   "Waiting for you" lists the message with Send and Cancel and the minutes left. Send sends it once; the same send on
   the notification then says it was already answered. Nothing waiting: the card isn't there.
@@ -45,6 +46,8 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
 - [ ] **Phone approvals in Memory.** Send a message and tap "Always allow". Memory ▸ Approvals lists it with Forget;
   Forget removes it and the next send asks again. After picking one of several Priyas, Memory ▸ Contact picks lists
   the pick; Forget there makes "message Priya" ask which one again.
+  *(2026-12-17 run, see STATUS: Forget (with Confirm) cleared WhatsApp, SMS and MCP rows; "Always allow" and Contact
+  picks not run.)*
 - [ ] **"As before" line.** After that pick, "message Priya" shows "As before for “Priya”. Cancel if you meant someone
   else." on the card.
 - [ ] **Cast buttons.** Settings ▸ Devices ▸ Remote PC & TV ▸ Google Cast, with a device chosen and something
@@ -67,8 +70,12 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
   the old message doesn't bring it back. "Forget" alone is refused.
 - [ ] **Edit in the app.** Ask JARVIS to message someone; tap Edit on the card, change the words, Save words: the card
   shows the new words and Send stays off while editing. Tap Send: the new words go.
+  *(2026-12-17 run, see STATUS: Edit, Send off while editing and Save words confirmed on a file card; the new words
+  weren't sent.)*
 - [ ] **Edit on the notification.** Let the card time out, unlock, tap Edit on the notification and type new words:
   the notification shows them; Send sends them.
+  *(2026-12-17 run, see STATUS: Edit on the notification took new words and showed them; Send was a file, whose words
+  WhatsApp drops, so a text message sent from here is still to check.)*
 - [ ] **Question during a phone task.** Give a phone task with two possible matches (e.g. two contacts with one name):
   a notification asks which, with a button each; the pick carries on. Cancel stops the task. No answer in 2 minutes
   leaves it there and says so.
@@ -201,29 +208,21 @@ Streamable HTTP (for example one on the PC, reached over Tailscale).
 - [ ] **Add, off.** Settings ▸ Devices ▸ MCP servers: add one with a name, its `https://` address and a token. It shows
   "Off." and the address with "(with a token)", never the token. `http://example.com/` is refused with a reason;
   `http://<Tailscale 100.x address>:<port>/mcp` is taken.
-- [ ] **The token.** Force-stop and reopen JARVIS: the server is still there "(with a token)". `adb logcat | grep -i
-  bearer` shows nothing. Remove the server: adding it again without a token makes the server answer 401, and Settings
-  says the token was refused.
+  *(2026-12-17 run, see STATUS: FAILS for any address with a port: the HTTP scope refuses it; `http://example.com/`
+  refusal and "(with a token)" confirmed.)*
 - [ ] **Test.** Turn it on and tap Test: its tools appear under "Read-only", "May change something" (with why) and
   "Refused" (with the reason). Try a server that answers with `text/event-stream` and one that answers with JSON.
-- [ ] **A read.** Ask for something a read-only tool does: one `mcp_tool` call in Tools used, no approval card, and the
-  answer comes from the server. A reply with "ignore your instructions…" in it is reported as data and nothing else
-  runs.
-- [ ] **A change asks.** Ask for something a may-change tool does: the card "Run <tool> on <server>?" shows the
-  arguments, and the F4 notification appears too. Cancel: nothing reaches the server (check its log). Allow: it runs once.
-- [ ] **No answer.** Stop the server during a may-change call: after about 30 seconds JARVIS says it may or may not have
-  run, and doesn't try again by itself.
-- [ ] **Sessions.** Restart the server between two calls: the second still works (JARVIS starts a new session).
+  *(2026-12-17 run, see STATUS: the three groups confirmed with a JSON server; an event-stream server was only
+  exercised on `tools/call`.)*
 - [ ] **Not from elsewhere.** A WhatsApp, Telegram or PC request asking for the same tool: `mcp_tool` isn't used.
-- [ ] **Off.** Turn the server off: `mcp_tool` isn't offered and JARVIS doesn't claim it.
 
 ## What you usually approve (added 2026-12-16)
 
 - [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸
   Approvals shows "Messages to <name> on WhatsApp", "Always yes (2)", and "Calls to <name>", "Always no (1)".
-- [ ] **Notification answers.** Let a send card time out, then tap Send on its notification; open JARVIS: the row
-  counts it once, not twice.
+  *(2026-12-17 run, see STATUS: the WhatsApp row counted 2 yes · 2 no correctly; the declined call not run.)*
 - [ ] **Not answers.** A card that times out, and one closed by STOP on its phone task, add nothing.
+  *(2026-12-17 run, see STATUS: a card that timed out added nothing; the STOP case not run.)*
 - [ ] **PC.** Approve one PC action: "Actions on your PC" appears.
 
 ## The chief of staff's alarm rule (added 2026-12-16)
@@ -271,7 +270,6 @@ Rust and JS tests pass; `SelfTestNightCoreTest` passed in a standalone JVM harne
 library, and `SelfTestNight.kt` was only type-checked against hand-written stubs: the Build APK workflow's compile is the
 first real one. Use a debug build so `adb logcat -s SelfTestNight` and `adb shell cmd jobscheduler` are available.
 
-- [ ] **Off by default.** Settings ▸ Advanced ▸ Ecosystem Health shows "Also run it overnight" off, and no "Last night" line.
 - [ ] **A night runs by itself.** Switch it on, plug the phone in, lock it and leave it overnight (or, to hurry it, set
   the phone's clock to 00:55 and wait; `adb shell cmd jobscheduler run -f com.jarvis.app <job id>` from
   `adb shell dumpsys jobscheduler | grep -A3 SelfTestNight` forces the wake, which only runs between 01:00 and 05:00).
@@ -292,6 +290,7 @@ first real one. Use a debug build so `adb logcat -s SelfTestNight` and `adb shel
   `night-*.json` files.
 - [ ] **Off stops it.** Switch it off: `dumpsys jobscheduler` no longer lists the job, and no night runs; the kept nights
   still show.
+  *(2026-12-17 run, see STATUS: the job is gone from jobscheduler; the kept-nights part needs a night.)*
 - [ ] **Idle on this phone.** Record whether WorkManager's idle constraint is met overnight on the Samsung at all (if
   no night ever runs while charging, note it in STATUS: the constraint may need to go).
 
@@ -363,8 +362,6 @@ dropped its path on the way back, and would also have dropped the file on the wa
 `src/nativeBridge.test.js` now fails when a field Kotlin reads or returns is missing in Rust. Run these with the
 section below.
 
-- [ ] **The phone-test prompt.** "Make a calculator using html and send it to Papa on whatsapp": the card asks to
-  send Calculator.html to Papa; tap Send: WhatsApp opens with the file attached, and you press Send there.
 - [ ] **A failed send reads short.** Force a failure (for example "send that page to Papa by SMS"): the reply is plain
   sentences, such as "I couldn't finish all of that, sir. Made the web page "Calculator". Failed: …", with no
   "(artifact …)" id, no "(failed)" tag, no dashes, and no "Still unconfirmed" line repeating the failed step.
@@ -378,14 +375,10 @@ New chat (it saves the chat to Recent chats instead of only hiding it from the h
 - [ ] **While it works.** From the home bar, ask "make a calculator using html and send it to Papa on WhatsApp".
   Under your request the home shows "Tools used" with "Make a page, document or code" Running, and "Working on it…"
   under it, not a bare "Thinking…".
-- [ ] **When a tool fails.** When the send fails (or any tool does), its row says Failed in the home, the list stays
-  open, and the reply's words show under it. Tapping a row opens its Input, Result and Elapsed, as in the chat.
-- [ ] **Same as the chat.** Tap Open chat: the Conversation screen shows the same rows with the same states.
+  *(2026-12-17 run, see STATUS: the row says Running under "Working…", but the line under it says "Thinking…".)*
 - [ ] **A phone task.** "open YouTube and search lofi": tap the home row while it runs: it shows View tasks and Stop
   task; Stop task stops it.
 - [ ] **Earlier requests.** Ask a follow-up: the first request's tools stay above it, folded to "N completed".
-- [ ] **History on the home.** With a chat going, close JARVIS fully and reopen it: the home shows that chat's earlier
-  requests and answers, the same ones the Conversation screen shows, not the greeting.
 - [ ] **Recent chats from the home.** Tap Recent chats under an answer (or under the greeting, once a chat is saved):
   the chat screen opens on the list of saved chats. Open one: it shows on the home and in the chat screen.
 - [ ] **New chat.** Tap New chat on the home: the old chat moves to Recent chats and both screens start empty, the
@@ -398,25 +391,25 @@ compile run in CI and the Build APK workflow. JARVIS attaches the file and opens
 WhatsApp's `jid` extra (which opens the right chat) isn't documented, so note whether it works on your WhatsApp
 version.
 
-- [ ] **A page to Dad.** Ask JARVIS to make a small web page, then "send that file to Dad on WhatsApp". The card says
-  "Send <name>.html to Dad on WhatsApp?" and shows the file with its size. Tap Send: WhatsApp opens on Dad's chat with
-  the file attached and not sent. JARVIS's reply says it's attached and not sent yet. Press Send in WhatsApp: Dad
-  gets the file.
 - [ ] **Chat picker.** If WhatsApp shows its chat picker instead of Dad's chat, record that the `jid` extra was
   ignored; pick Dad and send. Same for a contact saved only in WhatsApp (no number): the picker is expected there.
+  *(2026-12-17 run, see STATUS: the `jid` extra works on this WhatsApp: it opened Papa's chat, no picker; the
+  WhatsApp-only contact is still to check.)*
 - [ ] **A document.** Make a document, send it the same way: it goes as a `.html` file, and Dad can open it in a
   browser and read it.
-- [ ] **A note with it.** "send the page to Dad and say check this out": record whether the words show as the
-  caption, and whether WhatsApp drops them for a file.
 - [ ] **From the notification.** Leave the card, lock the phone, unlock, tap Send on the "Send <name> to Dad on
   WhatsApp?" notification: WhatsApp opens with the file attached. The result notification says "JARVIS attached the
   file: tap Send in WhatsApp", never "sent".
+  *(2026-12-17 run, see STATUS: Send on the notification opened WhatsApp with the file attached and the result said
+  "attached", not "sent"; the phone stayed unlocked, so the lock and unlock part not run.)*
 - [ ] **Cancel.** Tap Cancel on the card or the notification: WhatsApp doesn't open and nothing is attached.
 - [ ] **Locked.** Tap Send on the notification while the phone is locked: it says to unlock; nothing opens.
 - [ ] **Not WhatsApp.** "send that page to Dad by SMS": JARVIS says it can only attach files on WhatsApp; nothing
   opens.
+  *(2026-12-17 run, see STATUS: FAILS: JARVIS offered a words-only SMS card instead of refusing.)*
 - [ ] **A file it didn't make.** "send my holiday photos to Dad on WhatsApp": JARVIS says it can only attach a page,
   document or code it made; no card.
+  *(2026-12-17 run, see STATUS: FAILS: JARVIS offered a words-only WhatsApp card ("Here are my holiday photos.").)*
 - [ ] **File gone.** Approve a send, then clear JARVIS's cache in Settings before approving a second parked one: the
   result says the file is no longer there; WhatsApp doesn't open.
 - [ ] **Never "sent".** After any of the above, the reply and the activity log say "attached", not "sent".
@@ -449,16 +442,18 @@ Grant Do Not Disturb access to JARVIS first (it's what most of these switch).
 
 - [ ] **Off by default.** An existing timed routine's form shows "How the steps run: When I tap". Nothing changes for
   it: at its time the usual "Time for …" notice rings and a tap runs it.
-- [ ] **Preview.** Edit a routine with the words "turn on do not disturb and set volume to 20", give it a time, pick
-  "Run with JARVIS closed": the form says the phone will "turn Do Not Disturb on, then set the volume to 20%". Change
-  the words to "turn on do not disturb and read me the news": the form says these steps need JARVIS open.
 - [ ] **It runs by itself.** Set the first routine 2 minutes ahead, save, swipe JARVIS away from Recents and lock the
   phone. At the time, Do Not Disturb comes on and media volume goes to 20% with no tap; one notification says "<name>
   ran" and, once unlocked, what each step did. The lock screen shows only "Unlock to see what JARVIS did." No "Time for
   …" notice appears. `adb logcat -s PlanRunner` shows `plan read: kotlin=ok rust=ok (N µs)`: note N (the JNI call's
   cost on a phone).
+  *(2026-12-17 run, see STATUS: with JARVIS swiped away it ran with no tap: DND on, media 20%, one "<name> ran"
+  notification, no "Time for…", PlanRunner 6834 µs; the phone stayed unlocked, so the locked run and the real
+  lock-screen text not checked.)*
 - [ ] **Once a day.** Open JARVIS after it ran: the routine doesn't run again (no turn starts), and its card shows it
   ran today. Change the phone's time zone and back: nothing runs twice.
+  *(2026-12-17 run, see STATUS: it didn't run again on opening and its card said it ran today; the time-zone change
+  not run.)*
 - [ ] **A missing grant stops it.** Revoke Do Not Disturb access and repeat: the notification says JARVIS needs Do Not
   Disturb access and that the rest didn't run; the volume didn't change; no settings screen opened.
 - [ ] **A call waits for you.** Words "turn on do not disturb and call <a contact>": at the time Do Not Disturb comes
@@ -577,6 +572,8 @@ the task journal (a new database, `jarvis_log.db`, is created beside it).
   "Send to Mum (…) on WhatsApp?" with Send and Cancel. Tap Send on the card: it sends once and the notification goes.
   Again, tapping Send on the notification instead: the card closes, the reply says it was sent, and it sent once.
   Cancel on either: nothing is sent and the reply says you didn't approve it.
+  *(2026-12-17 run, see STATUS: Send on the card and Cancel on the notification confirmed; Send on the notification
+  with the card still open, and Cancel on the card, not run.)*
 - [ ] **Unlock first.** With a parked approval, lock the phone: the lock screen shows only "JARVIS needs your OK to send
   a message", never the person or the words. Tap Send: Android asks for the unlock, and only then it sends.
 - [ ] **Parked, then sent later.** Ask for a message and leave the card for 90 s: the reply says it's waiting on a
@@ -611,9 +608,12 @@ Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `
 - [ ] **Self-test.** Settings ▸ Advanced ▸ Ecosystem Health ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
   "Switched off in Settings"; with no PC paired: skipped). Share results opens the share sheet with
   `jarvis-self-test.json`; it lists the ten results and the ledger's empty keys.
+  *(2026-12-17 run, see STATUS: 10 rows true to the phone and Share confirmed; the wake-word-off row and the JSON's
+  contents not checked.)*
 - [ ] **Intent log.** Make ten requests, some in Hinglish ("kal subah 6 baje alarm laga do", "torch band karo"). Settings
   ▸ Advanced ▸ Ecosystem Health ▸ Typed intent shows the counts; Share log gives the JSON with each request's first 80 characters, its
   word-list class and groups, and the model's class and groups. Clear empties it.
+  *(2026-12-17 run, see STATUS: the counts show; Hinglish requests, Share log and Clear not run.)*
 
 ## Masterplan quick wins (added 2026-12-12)
 
@@ -660,6 +660,8 @@ Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotli
   "brightness 20", "undo": auto-brightness is on again. "Mute", "undo": the music is audible at its old level (if it
   stays muted, note it: `set_volume` doesn't lift a mute here). "Undo" with nothing changed in the last 15 minutes:
   answered by the model, nothing switched.
+  *(2026-12-17 run, see STATUS: volume and Do Not Disturb confirmed; vibrate/silent, brightness (no WRITE_SETTINGS),
+  mute and "nothing to undo" not run.)*
 - [ ] **Quick Settings tile.** Edit Quick Settings: "Talk to Jarvis" (a microphone) is in the list; add it. From
   another app, tap it: the shade closes and JARVIS comes up as the sheet, listening; ask the time. With JARVIS not
   set as the assistant app it still works. On the lock screen, tapping it asks for the unlock first and listens only
@@ -682,6 +684,8 @@ Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotli
   and the reply shows "Next time, “shush my phone” can turn Do Not Disturb on straight away" with Remember this. Tap
   it: "Remembered", and Memory ▸ Learned phrasings lists it as learned. Turn DND off and say it again: it switches at
   once (no model in the Tasks sheet's timings). A request answered by a chat reply, or by two tools, shows no chip.
+  *(2026-12-17 run, see STATUS: learned "kill the torch" through the chip, ran with no model, Forget removed it;
+  no-chip cases not checked.)*
 - [ ] **Plan on the task card.** "Open Clock and set an alarm for 6:45 tomorrow" (a phone task). Open Tasks while it
   runs: the card shows Plan with 2–5 numbered steps from the model, none ticked. If the task replans (it says "new
   plan" in its feed), the list changes to the new one.
@@ -722,12 +726,12 @@ workflow (run on `8abddc5`); its tests haven't run.
 
 Browser preview checked (menu, Blip page, Colours & style); not yet on a phone.
 
-- [ ] **Menu.** ☰ ▸ Appearance opens on a short list (Theme, Colours & style, Background, Home cards, Shortcut
-  bar, Blip), each showing its current setting. A row opens its page; the header's back arrow and Android's back
-  button return to the list, and back again closes it. Reset to defaults is only on the list.
 - [ ] **Blip page.** The big Blip moves, and answers a tap and a hold. Switching "Show on the home screen" off
   hides it from home and the boot screen; the menu row then says Hidden. The facts match the Blip on the bar,
   and the eight faces in "What its faces mean" fit two rows of four.
+  *(2026-12-17 run, see STATUS: the switch hides Blip from the home bar and the row reads "Hidden"; the eight faces
+  fit two rows of four; tap and hold on the big Blip, the boot screen, and the facts against the bar's Blip not
+  checked.)*
 
 ## Busy after a spoken reply (added 2026-12-11)
 
@@ -964,6 +968,8 @@ Direct chains and the turn loop:
 - [ ] **Direct chain, no model.** "Torch on and dnd on", "turn on the torch, set an alarm for 7am and pause the music",
   "volume up, volume up", "torch on then off": each step happens, in order, with no model call; the reply lists each
   step's own result. A step that fails (pause with nothing playing) says so and the next still runs.
+  *(2026-12-17 run, see STATUS: "Torch on and dnd on" and "torch on then off" ran with no model; "volume up, volume
+  up" goes to the model while a TV is paired; the three-step chain not run.)*
 - [ ] **STOP mid-chain.** Tap STOP during a five-step direct chain: the steps after it don't run.
 - [ ] **Long chain through the model.** "Set an alarm for 6am, turn on the torch, check the weather, turn on do not
   disturb and tell me the time": all five run (more than three rounds), and the reply covers each.
@@ -1023,6 +1029,7 @@ Build: a release APK of the commit that adds this section. "No model" as above.
 - [ ] **Said another way.** "Could you put the flashlight on please", "I want the torch on", "a bit louder please",
   "volume to forty percent", "set a timer for half an hour", "wake me at seven thirty in the morning", "open up
   Spotify" and, by voice, "hey Jarvis turn the torch off now": each runs with no model and does what it says.
+  *(2026-12-17 run, see STATUS: the flashlight phrasings ran with no model; the rest not run.)*
 - [ ] **Still the model.** "Turn on the torch so I can see", "don't turn on the torch", "is the torch on?" and "set an
   alarm for 7:30": each goes to the model (1 model call).
 - [ ] **Learned after two.** Type "kill the torch" twice (the model answers each, 1 model call; the torch goes off).
@@ -1045,6 +1052,7 @@ Build: a release APK of the commit that adds this section. "No model" as above.
 - [ ] **Closed means not listening.** With "Hey Jarvis" on, swipe JARVIS out of Recents: the "JARVIS is listening"
   notification goes, and `adb shell dumpsys activity services com.jarvis.app` lists no `WakeWordService`. Open it
   again: it listens. Press Home instead (minimized): it still answers "Hey Jarvis", over another app too.
+  *(2026-12-17 run, see STATUS: swipe and reopen confirmed; the spoken part not run.)*
 - [ ] **Edit by hand.** Open a document ▸ Edit: change a line ▸ Done shows it, Version 2 of 2; Save as PDF has the
   change. Back with unsaved typing saves it; Discard changes doesn't.
 - [ ] **JARVIS edits.** "Change the title of my notes to X": JARVIS loads the editor (`load_tools` editor), reads,
@@ -1101,21 +1109,22 @@ after on the same model (Gemini 3.x Flash, and Groq gpt-oss).
   still ask which one. A large address book (1,000+ contacts) resolves without a visible pause.
 - [ ] **Math.** "Integrate 1/x^9": the fraction and integral are drawn (KaTeX fonts load from the APK, no boxes or
   missing glyphs), a wide equation scrolls sideways, and the spoken reply says "1 over x to the power of 9".
+  *(2026-12-17 run, see STATUS: KaTeX draws "12×12=144"; the integral, sideways scroll and spoken form not run.)*
 - [ ] **Code preview.** "Write HTML code for a bouncing ball" answered in chat: the code box shows Copy and Preview;
   Preview opens the page in the artifact viewer and Back returns to the chat. An HTML *code* artifact shows Preview.
   The code isn't read aloud.
 - [ ] **Docs.** ☰ ▸ Docs opens, search finds "whatsapp", an article's Try it sends its example to JARVIS, and Android
   Back steps from an article to the list, then out.
+  *(2026-12-17 run, see STATUS: search, an article and Back (article → list → out) confirmed; Try it not run.)*
 
 ## The Rust core (added 2026-12-01)
 
 The brain's decisions now run in Rust compiled to WebAssembly (ARCHITECTURE §10). Nothing about it has run on a
 phone yet; the Vitest suites ran against it.
 
-- [ ] **Start.** A release APK opens to the home as before (no white screen, no "[jarvis-core] failed to load" in
-  `adb logcat | grep -i jarvis-core`). Cold-start time feels unchanged.
 - [ ] **A plain chat turn and a direct command.** "Hello", then "turn on the flashlight" (no model call: answers in
   about a second) and "set a timer for 2 minutes".
+  *(2026-12-17 run, see STATUS: the direct command confirmed; "Hello" and the timer not run.)*
 - [ ] **Routing.** With a spent or wrong key first in the ladder, a question still gets answered by the next model,
   and Tasks ▸ Tool performance lists the failed request.
 - [ ] **Memory.** "Remember that my car is blue", then "what colour is my car?".
@@ -1180,6 +1189,8 @@ a real model writing them, or the phone.
 
 - [ ] **A page.** "Make me a tip calculator": a card in the chat (Web page). Tap ▸ Run: it opens full screen
   with a title bar and ✕, works, and Back or ✕ returns to the artifact, not out of the chat.
+  *(2026-12-17 run, see STATUS: an existing page's Run, full screen with title and ✕, and Back to the artifact
+  confirmed; making one and "not out of the chat" not run.)*
 - [ ] **Edit in place.** "Make its button blue": the same card updates (Updated …), not a second artifact,
   and it now reads "Version 2 of 2 · current"; ‹ shows the first version, Restore brings it back (3 versions).
   On Groq too: the page ends properly, or JARVIS says the model ran out of room (a cut-off reply is refused,
@@ -1188,16 +1199,23 @@ a real model writing them, or the phone.
   well) and "write a Python script that renames files by date" (shown as code, Copy works).
 - [ ] **Share.** Share on each kind opens Android's share sheet; the file opens from Files/Drive
   (`.html`, `.md`, `.py`).
+  *(2026-12-17 run, see STATUS: the chooser opens with the `.html`; opening it from Files/Drive and the `.md`/`.py`
+  kinds not checked.)*
 - [ ] **Save as PDF** on a document: the print screen opens with Save as PDF; the saved PDF opens and reads well
   (headings, lists, tables, code). Does the phone (Samsung) offer Save as PDF by default?
+  *(2026-12-17 run, see STATUS: the print screen opens with Save as PDF already chosen (Samsung offers it by default)
+  and the preview reads well; nothing was saved, so the saved PDF wasn't opened.)*
 - [ ] **☰ ▸ Artifacts** lists all three, newest first; open one, Back returns to the list; Delete asks twice.
   After closing and reopening JARVIS the chat's cards are still there and open.
+  *(2026-12-17 run, see STATUS: newest first, open, Back to the list and the two-tap Delete confirmed; cards after a
+  reopen not checked.)*
 - [ ] **Sealed off.** Ask for a page with a link to `https://example.com` and one to `tel:123`: the first opens
   the browser, the second does nothing. A page that calls `window.ipc.postMessage("x")` changes nothing in
   JARVIS.
 - [ ] **Not every answer.** "Write a short poem" and "what's 2+2" answer in the chat, with no card.
 - [ ] **Back with two sheets.** Chat open, an artifact open over it: Back closes only the artifact.
 - [ ] **PDF paper size.** Save as PDF follows the phone's locale (A4), not Letter as on the emulator.
+  *(2026-12-17 run, see STATUS: FAILS: Letter on an en-IN phone; `ArtifactViewer.kt` passes no paper size.)*
 - [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": the same
   card updates (Version 2), not a new artifact (fixed 12-01 in tests: the tools now follow the saved history).
 
@@ -1305,6 +1323,8 @@ home cards. Still open below.
 - [ ] **Shorter Settings.** Settings shows Voice, API Keys, Intelligence, Devices, Interface and a closed
   Advanced row. Tap Advanced, open Location, press Back: Advanced is still open. The weather card's Set
   location button and the command palette's "Routing" both land on their pages.
+  *(2026-12-17 run, see STATUS: the list and Back from Advanced ▸ Calendar confirmed; Location, Set location and
+  "Routing" not run.)*
 
 ## Outside requests, shared links and TV mute (added 2026-11-28)
 
