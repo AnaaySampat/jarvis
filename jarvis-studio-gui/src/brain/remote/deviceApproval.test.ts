@@ -55,7 +55,7 @@ describe("approveDeviceAct", () => {
       target: "pc",
       act: "handoff_url",
     });
-    expect(card.mock.calls[0][0]).toMatchObject({
+    expect((card.mock.calls[0] as unknown[])[0]).toMatchObject({
       action: "device:handoff_url",
       decisionId: "d1",
       risk: "R2",

@@ -1251,6 +1251,30 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
 
 `remote/pc.ts` + `remote/webrtcScreen.ts` are the only phone↔PC path.
 
+### MCP servers on the phone
+
+The user's own MCP servers, reached straight from the phone over Streamable HTTP
+(`remote/mcp.ts`, decisions in the core's `remote::mcp`; MASTERPLAN idea 12). Settings ▸
+Devices ▸ MCP servers adds one (a name, its address, an optional bearer token, which goes to
+Keystore as `mcpToken_<id>` and is never shown or logged); each starts off. The core checks the
+address (https, or http only to localhost, private IPv4, 100.64/10 and Tailscale's IPv6; no
+userinfo, no fragment), reads every answer (JSON or `text/event-stream`, JSON-RPC 2.0 only, a 404
+is "session gone"), checks `initialize` (date-shaped `protocolVersion`, a `tools` capability, a
+visible-ASCII `Mcp-Session-Id`) and sanitises `tools/list` (at most 64 tools; names
+`[A-Za-z0-9_.-]{1,64}`, descriptions capped and fenced, argument schemas within a small subset or
+the tool is refused, with the reason). A tool runs without asking only when the server marks it
+`readOnlyHint: true`, not `destructiveHint: true`, and no effect word (`pc_tools::effect_word`)
+is in its name or description; every other tool "may change something" and waits for
+`approveDeviceAct` (target `mcp`, the card and the F4 notification). Requests go through
+`resilientFetch` with redirects off and credentials omitted, 10 s for a listing and 30 s for a
+call; a listing is cached for 10 minutes and a lost session is started again once. A result is
+text only (pictures and resources become placeholders), capped at 4,000 characters and fenced as
+untrusted data from that server; `isError` is a failure, and a call that may change something and
+got no answer is `outcome_unverified`, never repeated. The model gets one tool, `mcp_tool`
+(`list`/`call`), offered only with an enabled server; its description carries tool and argument
+names, never the server's prose. It is not in the PC, WhatsApp or Telegram sets. `useBrain` owns
+the client.
+
 ## 6a. Controlling the TV
 
 The phone drives an Android TV over **network ADB** (the TV's "USB debugging", port 5555).

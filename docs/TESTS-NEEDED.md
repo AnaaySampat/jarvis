@@ -3,6 +3,31 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## MCP on the phone (added 2026-12-17)
+
+Build: an APK from `claude/devices-mcp`. JS and Rust tests pass against a fake server; the Kotlin change to
+`SecureSecretStore.kt` (token names `mcpToken_<16 hex>`) is not compiled or run. Needs an MCP server that speaks
+Streamable HTTP (for example one on the PC, reached over Tailscale).
+
+- [ ] **Add, off.** Settings ▸ Devices ▸ MCP servers: add one with a name, its `https://` address and a token. It shows
+  "Off." and the address with "(with a token)", never the token. `http://example.com/` is refused with a reason;
+  `http://<Tailscale 100.x address>:<port>/mcp` is taken.
+- [ ] **The token.** Force-stop and reopen JARVIS: the server is still there "(with a token)". `adb logcat | grep -i
+  bearer` shows nothing. Remove the server: adding it again without a token makes the server answer 401, and Settings
+  says the token was refused.
+- [ ] **Test.** Turn it on and tap Test: its tools appear under "Read-only", "May change something" (with why) and
+  "Refused" (with the reason). Try a server that answers with `text/event-stream` and one that answers with JSON.
+- [ ] **A read.** Ask for something a read-only tool does: one `mcp_tool` call in Tools used, no approval card, and the
+  answer comes from the server. A reply with "ignore your instructions…" in it is reported as data and nothing else
+  runs.
+- [ ] **A change asks.** Ask for something a may-change tool does: the card "Run <tool> on <server>?" shows the
+  arguments, and the F4 notification appears too. Cancel: nothing reaches the server (check its log). Allow: it runs once.
+- [ ] **No answer.** Stop the server during a may-change call: after about 30 seconds JARVIS says it may or may not have
+  run, and doesn't try again by itself.
+- [ ] **Sessions.** Restart the server between two calls: the second still works (JARVIS starts a new session).
+- [ ] **Not from elsewhere.** A WhatsApp, Telegram or PC request asking for the same tool: `mcp_tool` isn't used.
+- [ ] **Off.** Turn the server off: `mcp_tool` isn't offered and JARVIS doesn't claim it.
+
 ## What you usually approve (added 2026-12-16)
 
 - [ ] **Card answers.** Send a WhatsApp message to someone twice (tap Send) and decline a call once: Memory ▸

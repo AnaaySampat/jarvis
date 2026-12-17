@@ -40,6 +40,15 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which keeps
   the user's recent words on the phone, encrypted, for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- MCP servers on the phone (2026-12-17, not yet run on a phone) are the user's own, each off
+  until turned on. An address must be https, or http only to the phone's own network
+  (private IPv4, 100.64/10, localhost, Tailscale IPv6); no userinfo; redirects aren't
+  followed and the bearer token, kept in Keystore and never logged or shown back, goes only
+  to that address. A tool runs unasked only when the server marks it read-only and no effect
+  word is in its name or description; anything else asks on the card and the F4
+  notification. Results are text only, capped and fenced as untrusted data (M1 still
+  applies: the turn that reads them has the full tool set, but every send still asks). Not
+  offered to PC, WhatsApp or Telegram requests.
 - Background model calls (F1, 2026-12-13, not yet run on a phone) send no key over the
   bridge and write none anywhere new. The app syncs a keyless plan (`model_plan_sync`): each
   route's URL and headers with `{key}` in one auth header, the Keystore secret's name and a

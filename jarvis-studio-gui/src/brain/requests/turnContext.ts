@@ -112,6 +112,7 @@ export async function buildTurnRequest(
     // PC and open Notepad"), which can wake it (wake_pc) and then run there.
     pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
     pcTools: deps.remote?.tools?.available() ?? [],
+    mcpServers: deps.mcp?.palette() ?? [],
     tvPaired: deps.tv != null,
     availability,
     imagesAvailable: routesFor(config, "smart", true).some(

@@ -23,6 +23,7 @@ import type { ActionSpec, Capabilities, ChatMessage, ToolDeclaration } from "../
 import type { BrainConfig as Cfg } from "../config";
 import type { AvailabilityMap } from "./availability";
 import type { PcTool } from "../remote/pcTools";
+import type { McpPaletteServer } from "../remote/mcp";
 import {
   bool,
   declare,
@@ -36,7 +37,7 @@ import { WORKFLOW_TOOLS } from "./definitions/workflow";
 import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/phone";
 import { INFO_TOOLS } from "./definitions/info";
 import { BRAIN_TOOLS } from "./definitions/brain";
-import { PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
+import { MCP_TOOLS, PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
 
 export { DEVICE_ACTIONS, TV_ACTIONS };
 export type { ToolDef };
@@ -50,6 +51,7 @@ export const TOOLS: readonly ToolDef[] = [
   ...PHONE_CONTROL_TOOLS,
   ...PC_TOOLS,
   ...TV_TOOLS,
+  ...MCP_TOOLS,
 ];
 
 /** Looked up with `.get`, so a name like "constructor" can't reach a prototype key. */
@@ -92,6 +94,8 @@ export interface PaletteOpts {
   pcTools?: readonly PcTool[];
   /** An Android TV is set up → advertise `tv_control`. */
   tvPaired?: boolean;
+  /** The user's enabled MCP servers → advertise `mcp_tool`. */
+  mcpServers?: readonly McpPaletteServer[];
   availability?: AvailabilityMap;
   imagesAvailable?: boolean;
 }
@@ -111,6 +115,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
     pcOnline: !!opts.pcPaired && opts.pcOnline !== false,
     pcTools: opts.pcPaired ? (opts.pcTools ?? []) : [],
     tvPaired: !!opts.tvPaired,
+    mcpServers: opts.mcpServers ?? [],
   };
   return TOOLS.filter(
     (tool) =>

@@ -36,7 +36,7 @@ const STATES: [&str; 8] = [
     "not_run",
 ];
 
-const TITLES: [(&str, &str); 57] = [
+const TITLES: [(&str, &str); 58] = [
     ("web_search", "Search the web"),
     ("read_webpage", "Read a web page"),
     ("get_weather", "Check weather"),
@@ -83,6 +83,7 @@ const TITLES: [(&str, &str); 57] = [
     ("pc_task", "Run a PC task"),
     ("pc_screenshot", "Check the PC screen"),
     ("pc_tool", "Read with a PC tool"),
+    ("mcp_tool", "Use an MCP tool"),
     ("tv_control", "Control the TV"),
     ("wake_pc", "Wake the PC"),
     ("find_places", "Find places"),

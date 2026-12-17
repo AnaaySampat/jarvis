@@ -86,6 +86,9 @@ export interface DispatchDeps {
   } | null;
   /** The user's TV (network ADB, remote/tv.ts), or null when none is set up. */
   tv?: TvShell | null;
+  /** The user's MCP servers (remote/mcp.ts McpClient); `palette` is empty until one is
+   *  added and turned on. */
+  mcp?: import("../../remote/mcp").McpDeps | null;
   /** Optional activity feed sink. Receives agent_* shaped events. */
   onAgentEvent?: (ev: { event: string; data?: Record<string, unknown> }) => void;
   /** JARVIS driving its OWN HUD: a `control_interface` action → the React layer

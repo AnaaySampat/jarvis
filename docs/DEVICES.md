@@ -128,6 +128,16 @@ Default Media Receiver for a media link (video, audio, image), the YouTube recei
 YouTube link. Success is read back from the receiver's own `MEDIA_STATUS` (or, for YouTube,
 the receiver's running app), never assumed. Casting asks first (device decision).
 
+## MCP on the phone
+
+Separate from devices-v1: the phone talks to the user's own MCP servers directly over
+Streamable HTTP, no PC in between (`remote/mcp.ts`, core `remote::mcp`, ARCHITECTURE §6).
+Settings ▸ Devices ▸ MCP servers adds one (name, address, optional token), each off until
+turned on; Test lists its tools as read-only, may change something, or refused and why. The
+model's one tool is `mcp_tool` (`list` / `call`). A read-only tool runs without asking; any
+other asks first with the same device decision as the acts above (target `mcp`, "Run <tool>
+on <server>?"). Built 17 Dec 2026, never run against a real server.
+
 ## Testing
 
 `contracts/devices-v1/golden.json` holds valid and invalid fixtures for every message; vendor

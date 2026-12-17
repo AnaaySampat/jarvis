@@ -24,6 +24,9 @@ internal class SecureSecretStore(
     /** The names this store takes. Another store (its own key and file) passes its own,
      *  e.g. OvernightDigest's job, so nothing else can land beside the provider keys. */
     private val allowedNames: Set<String> = ALLOWED_NAMES,
+    /** Names this store also takes by shape: the default store takes an MCP server's
+     *  token (`mcpToken_<16 hex>`, brain/remote/mcp.ts); another store takes none. */
+    private val allowedPattern: Regex? = if (allowedNames === ALLOWED_NAMES) MCP_TOKEN_NAME else null,
 ) {
     companion object {
         private const val KEYSTORE = "AndroidKeyStore"
@@ -36,6 +39,8 @@ internal class SecureSecretStore(
             "geminiKey", "groqKey", "vertexSaJson", "openrouterKey", "mistralKey", "nvidiaKey",
             "tavilyKey", "keenableKey", "telegramToken",
         )
+        /** One MCP server's bearer token: the id is the server's random id. */
+        internal val MCP_TOKEN_NAME = Regex("^mcpToken_[a-f0-9]{16}$")
     }
 
     private val lock = Any()
@@ -69,7 +74,9 @@ internal class SecureSecretStore(
     }
 
     private fun checkedName(name: String): String = name.trim().also {
-        require(it in allowedNames) { "unsupported secret name" }
+        require(it in allowedNames || allowedPattern?.matches(it) == true) {
+            "unsupported secret name"
+        }
     }
 
     private fun aad(name: String): ByteArray =
