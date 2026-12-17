@@ -18,6 +18,7 @@ import { buildTurnRequest } from "./turnContext";
 import { recordIntent } from "../intentLog";
 import { taskModelClass } from "../modelPolicy";
 import type { BrainContext, TurnOutput, TurnScope } from "./context";
+import { hasTv } from "../remote/cast";
 
 export async function turn(
   ctx: BrainContext,
@@ -38,7 +39,7 @@ export async function turn(
   // sheet, so "torch on" said there stays one: it only stops a phrasing being learned.
   const attached = Boolean(images?.length || (file && file.kind !== "screen"));
   const instant = !scope && !attached;
-  const tv = deps.tv != null;
+  const tv = hasTv(deps);
   // Phrasings learned from the model's own answers (learnedPhrasings.ts): only the user's
   // own requests on the phone use them, and teach them.
   const learned = instant ? confirmedPhrasings() : [];
@@ -169,7 +170,7 @@ export async function turn(
  * as in `turn`; it teaches none.
  */
 export function alongsideCalls(ctx: BrainContext, text: string): ToolCall[] | undefined {
-  const options = { tv: ctx.opts.tv != null, learned: confirmedPhrasings() };
+  const options = { tv: hasTv(ctx.opts), learned: confirmedPhrasings() };
   const direct = directCommand(text, options);
   if (direct) return busySafe(direct) ? [direct] : undefined;
   const chain = directChain(text, options);

@@ -108,6 +108,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::tv_shell,
             commands::wol_send,
             commands::tv_capture,
+            commands::cast_discover,
+            commands::cast_play,
+            commands::cast_status,
+            commands::cast_stop,
+            commands::cast_media,
             commands::media_now,
             commands::arrival_sync,
             commands::home_network,
@@ -150,6 +155,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::notification_action,
             commands::demonstration,
             commands::workflow_run,
+            commands::device_handoff,
+            commands::device_file,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

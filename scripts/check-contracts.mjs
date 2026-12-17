@@ -13,6 +13,7 @@ const Ajv = require("ajv");
 const CONTRACTS = [
   { name: "ecosystem-v1", windowsRequired: true },
   { name: "pc-tools-v1", windowsRequired: false },
+  { name: "devices-v1", windowsRequired: false },
 ];
 const windows = process.argv[2];
 const lines = [];

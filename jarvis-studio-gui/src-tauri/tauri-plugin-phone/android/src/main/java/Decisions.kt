@@ -134,7 +134,13 @@ object DecisionCore {
     const val PARK_MS = 2L * 60 * 60 * 1000
     /** Finished rows are kept this long, for a late look from JS, then deleted. */
     const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
-    val KINDS = setOf("message", "call", "question")
+    val KINDS = setOf("message", "call", "question", "device")
+    /** A cross-device act (devices-v1, MASTERPLAN idea 12): a link or file handed to the PC, a
+     *  cast to a TV, an MCP or plan step. Nothing runs natively: the approval is recorded and
+     *  the app's own turn, which is waiting on it, carries it out. So it is never parked: it
+     *  is answerable only while that turn waits. */
+    const val DEVICE_MS = 5L * 60 * 1000
+    val DEVICE_TARGETS = setOf("pc", "tv", "phone", "mcp")
     val ANSWERS = mapOf("send" to "approved", "cancel" to "declined")
     val TERMINAL = setOf("done", "failed", "declined", "expired", "answered")
     /** The most people one question offers (Rust `contacts::MAX_OPTIONS`). */
@@ -151,6 +157,7 @@ object DecisionCore {
         // or a file JARVIS made (sent as a WhatsApp attachment, with or without words).
         if (payload.optString("action") != kind) return null
         if (kind == "message" && payload.optString("text").isBlank() && !attachesFile(payload)) return null
+        if (kind == "device" && (payload.optString("target") !in DEVICE_TARGETS || payload.optString("act").isBlank())) return null
         return DecisionEntity(
             id = id,
             kind = kind,
@@ -160,7 +167,7 @@ object DecisionCore {
             state = "open",
             answeredBy = "",
             createdAtMs = now,
-            expiresAtMs = now + PARK_MS,
+            expiresAtMs = now + if (kind == "device") DEVICE_MS else PARK_MS,
             answeredAtMs = 0,
             resultOk = false,
             resultSummary = "",
@@ -266,8 +273,18 @@ object DecisionCore {
         payload.optString("action") == "message" && payload.optString("file").isNotBlank()
 
     /** What the lock screen shows instead of the person and the words. */
-    fun lockedText(kind: String): String =
-        if (kind == "call") "JARVIS needs your OK to place a call" else "JARVIS needs your OK to send a message"
+    fun lockedText(kind: String): String = when (kind) {
+        "call" -> "JARVIS needs your OK to place a call"
+        "device" -> "JARVIS needs your OK to act on another device"
+        else -> "JARVIS needs your OK to send a message"
+    }
+
+    /** The approve button's label. */
+    fun approveLabel(kind: String): String = when (kind) {
+        "call" -> "Call"
+        "device" -> "Allow"
+        else -> "Send"
+    }
 
     /** The state an answer would move [d] to, or why it can't (first answer wins). A
      *  question takes "pick:N" (→ answered) or "cancel"; a send or call, "send" or "cancel". */
@@ -392,6 +409,15 @@ object Decisions {
             return JSONObject().put("ok", true).put("summary", "Cancelled.").put("decision", DecisionCore.toJson(row, now))
         }
         val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
+        if (row.kind == "device") {
+            // Nothing runs here: the app's turn that opened it carries the act out and reports
+            // what the other device answered. Only the yes is recorded (devices-v1).
+            dao.finish(id, "done", true, "Approved")
+            Log.i(TAG, "device decision $id approved by $by")
+            planAnswered(ctx, id, "done", true, "Approved")
+            return JSONObject().put("ok", true).put("summary", "Approved.")
+                .put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+        }
         val result = try {
             withContext(Dispatchers.IO) { DirectActions.comm(act, DecisionCore.commArgs(payload)) }
         } catch (e: Exception) {
@@ -540,7 +566,7 @@ object Decisions {
                 .setContentTitle("JARVIS")
                 .setContentText(locked)
                 .build()
-            val sendLabel = if (row.kind == "call") "Call" else "Send"
+            val sendLabel = DecisionCore.approveLabel(row.kind)
             val send = NotificationCompat.Action.Builder(0, sendLabel, answerIntent(ctx, row.id, "send", nid + 1))
                 .setAuthenticationRequired(true)
                 .build()
@@ -558,7 +584,7 @@ object Decisions {
                 .setPublicVersion(public)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
-                .setTimeoutAfter(DecisionCore.PARK_MS)
+                .setTimeoutAfter(row.expiresAtMs - row.createdAtMs)
                 .addAction(send)
                 .addAction(cancel)
                 .apply { open?.let(::setContentIntent) }

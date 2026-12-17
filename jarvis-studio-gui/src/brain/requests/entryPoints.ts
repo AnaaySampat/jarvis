@@ -19,6 +19,7 @@ import { makeDeps } from "./deps";
 import { rememberTurn } from "./history";
 import { standalone } from "./standalone";
 import type { BrainContext } from "./context";
+import { hasTv } from "../remote/cast";
 
 const fromWhatsAppContext = (sender: string) =>
   `THIS REQUEST CAME ON WHATSAPP\nFrom "${sender.slice(0, 60)}", a contact the user allowed to command JARVIS; your reply goes back to that chat. It may be the user on another number, or someone they trust. Answer briefly, as a text message. You can set alarms, timers and reminders, flip the phone's switches, play music and look things up; nothing else is available here (no messages, calls or reading the phone), so say so in one sentence if it needs more.`;
@@ -148,7 +149,8 @@ export async function resumeWorkflow(
         pcPaired: !!opts.remote,
         pcOnline: pcState(opts.remote) === "online",
         pcTools: opts.remote?.tools?.available() ?? [],
-        tvPaired: !!opts.tv,
+        tvPaired: hasTv(opts),
+        mcpServers: opts.mcp?.palette() ?? [],
       }).map((tool) => tool.name),
     );
     return (

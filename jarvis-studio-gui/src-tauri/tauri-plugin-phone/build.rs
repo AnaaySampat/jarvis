@@ -70,6 +70,11 @@ const COMMANDS: &[&str] = &[
     "tv_shell",
     "wol_send",
     "tv_capture",
+    "cast_discover",
+    "cast_play",
+    "cast_status",
+    "cast_stop",
+    "cast_media",
     "media_now",
     "arrival_sync",
     "home_network",
@@ -112,6 +117,8 @@ const COMMANDS: &[&str] = &[
     "notification_action",
     "demonstration",
     "workflow_run",
+    "device_handoff",
+    "device_file",
 ];
 
 fn main() {

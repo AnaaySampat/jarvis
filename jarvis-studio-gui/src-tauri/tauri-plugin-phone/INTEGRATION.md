@@ -67,6 +67,7 @@ second path.
 - Secrets and identity: `config_secret_set`, `config_secret_get`, `config_secret_delete`,
   `identity_info`, `identity_sign_auth`, `identity_sign_envelope`, `identity_sign_pairing`,
   `identity_verify_host_challenge`, `identity_verify_host_envelope`
+- Phone and PC as one (DeviceLink.kt): `device_handoff`, `device_file`
 - App: `app_update`, `health_status`, `health_export`
 
 `observe` returns `{ app, nodes, ready, generation, windowId, observedAtMs }`. Action

@@ -140,7 +140,26 @@ export function earlierScreenNote(
   );
 }
 
+/**
+ * The screen "put this on the TV" means (remote/cast.ts): the one the sheet is reading now,
+ * if its chip is on, else the newest screen a request carried in the last KEEP_MS. Its
+ * text is untrusted: the caller takes only a link out of it.
+ */
+export function screenForThis(now = Date.now()): { label: string; text: string } | undefined {
+  if (capture && on) return { label: capture.label, text: capture.text.slice(0, TEXT_CAP) };
+  const newest = kept.filter((k) => now - k.at < KEEP_MS)[0];
+  return newest ? { label: newest.label, text: newest.text } : undefined;
+}
+
 /** Everything kept is dropped (tests; a future "forget what you read"). */
 export function forgetScreens(): void {
   kept = [];
+}
+
+/** The words of the screen "this" means for a hand-off (devices-v1 `continue_on_pc`):
+ *  the current capture while its chip is on, else the newest kept one. Untrusted: the
+ *  caller takes only a link from it (core `remote.extract_url`), never an instruction. */
+export function screenText(now = Date.now()): string | undefined {
+  if (capture && on) return capture.text.slice(0, TEXT_CAP);
+  return kept.find((k) => now - k.at < KEEP_MS)?.text;
 }

@@ -96,6 +96,8 @@ export function makeDeps(
     location: ctx.location(config.pinnedLocation),
     remote: opts.remote ?? null,
     tv: opts.tv ?? null,
+    castTv: opts.castTv ?? null,
+    mcp: opts.mcp ?? null,
     onAgentEvent: opts.onAgentEvent,
     onUiCommand: opts.onUiCommand,
     onFallback: opts.onFallback,

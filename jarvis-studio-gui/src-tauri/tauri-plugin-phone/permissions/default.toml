@@ -69,6 +69,11 @@ permissions = [
     "allow-identity-verify-host-envelope",
     "allow-tv-shell",
     "allow-tv-capture",
+    "allow-cast-discover",
+    "allow-cast-play",
+    "allow-cast-status",
+    "allow-cast-stop",
+    "allow-cast-media",
     "allow-wol-send",
     "allow-media-now",
     "allow-arrival-sync",
@@ -112,4 +117,6 @@ permissions = [
     "allow-demonstration",
     "allow-workflow-run",
     "allow-companion-config",
+    "allow-device-handoff",
+    "allow-device-file",
 ]

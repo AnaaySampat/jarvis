@@ -23,12 +23,15 @@ export function useTvLink() {
       writeJson(kv, TV_KEY, next);
       setTvConfig(next);
     };
-    return nativeTvShell(tvConfig.host, undefined, {
+    const shell = nativeTvShell(tvConfig.host, undefined, {
       mac: tvConfig.mac,
       onMac,
       send: wolSend,
       onLan: markHomeNetwork,
     });
+    // The name on the "Put this on <TV>?" approval card.
+    shell.label = tvConfig.model || "";
+    return shell;
   }, [tvConfig]);
   // Saved only once the TV actually answers, which on the first connection means the
   // user accepted "Allow USB debugging?" on the TV.
