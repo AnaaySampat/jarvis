@@ -89,6 +89,8 @@ export interface DispatchDeps {
   } | null;
   /** The user's TV (network ADB, remote/tv.ts), or null when none is set up. */
   tv?: TvShell | null;
+  /** The Cast device the user picked (remote/cast.ts), or null when none is. */
+  castTv?: import("../../remote/cast").CastTv | null;
   /** Optional activity feed sink. Receives agent_* shaped events. */
   onAgentEvent?: (ev: { event: string; data?: Record<string, unknown> }) => void;
   /** JARVIS driving its OWN HUD: a `control_interface` action → the React layer

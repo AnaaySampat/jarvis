@@ -31,6 +31,7 @@ import { earlierScreenNote } from "../assistScreen";
 import type { ChatRequestContext } from "../index";
 import { buildSystemPrompt, userContext } from "./systemPrompt";
 import type { BrainContext, TurnScope } from "./context";
+import { hasTv } from "../remote/cast";
 
 /** Past turns sent with each chat request (storage keeps more). */
 const SENT_HISTORY_TURNS = 12;
@@ -112,7 +113,7 @@ export async function buildTurnRequest(
     // PC and open Notepad"), which can wake it (wake_pc) and then run there.
     pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
     pcTools: deps.remote?.tools?.available() ?? [],
-    tvPaired: deps.tv != null,
+    tvPaired: hasTv(deps),
     availability,
     imagesAvailable: routesFor(config, "smart", true).some(
       (route) => !isCompatProvider(route.provider),
@@ -156,7 +157,7 @@ export async function buildTurnRequest(
     {
       role: "system",
       content:
-        buildSystemPrompt(config, [], pc, deps.tv != null, !!scope) +
+        buildSystemPrompt(config, [], pc, hasTv(deps), !!scope) +
         (history.length ? CONVERSATION_CONTEXT : ""),
     },
     ...withToolTrace(history, tools),

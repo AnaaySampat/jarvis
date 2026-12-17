@@ -188,6 +188,12 @@ export default function App() {
     tvConfig,
     pairTV,
     unpairTV,
+    castConfig,
+    castFound,
+    castScanning,
+    findCast,
+    pickCast,
+    forgetCast,
     setPcCommandMode,
     screenState,
     screenDetail,
@@ -1121,7 +1127,7 @@ export default function App() {
             modelsRestMs={modelsRestMs}
             pcConfig={pcConfig}
             pcState={pcState}
-            tvConfig={tvConfig}
+            tvConfig={tvConfig || (castConfig ? { model: castConfig.name } : null)}
             onOpenSettings={openSettings}
             onOpenRemote={openRemote}
             onListen={triggerListen}
@@ -1328,6 +1334,7 @@ export default function App() {
             tvConfig={tvConfig}
             onTvPair={pairTV}
             onTvUnpair={unpairTV}
+            cast={{ castConfig, castFound, castScanning, findCast, pickCast, forgetCast }}
           />
         )}
 

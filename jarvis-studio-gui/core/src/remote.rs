@@ -10,11 +10,16 @@
 //!   `contracts/devices-v1`): every devices-v1 message checked against its schema, what the
 //!   phone accepts (hand-offs, files) and sends, presence in words, cross-device plans
 //!   checked whole before they run. Facade: `src/brain/remote/devices.ts`.
+//! * [`cast`] — Google Cast and "put this on the TV" (devices-v1): a link out of untrusted
+//!   text, which YouTube video a link is, what a link is and which Cast receiver plays it,
+//!   what "this" is, and whether the ADB TV or the Cast device gets it. The facade is
+//!   `src/brain/remote/cast.ts`; the Cast protocol itself is native (`CastClient.kt`).
 //!
 //! Born here, not ported. The facade is `src/brain/remote/pcTools.ts`, which keeps the
 //! effects: the link, the clock, storage, the SHA-256 digest and the native signature check.
 
 pub mod devices;
+pub mod cast;
 pub mod pc_tools;
 
 use crate::bridge::{run, unknown, CoreError};
@@ -94,6 +99,25 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             },
         ),
         "recent_files" => run(args, |(text,): (String,)| devices::recent_files(&text)),
+        "cast_urls_in" => run(args, |(text, limit): (String, usize)| {
+            cast::urls_in(&text, limit)
+        }),
+        "cast_youtube_id" => run(args, |(url,): (String,)| cast::youtube_id(&url)),
+        "cast_media_kind" => run(args, |(url, hint): (String, String)| {
+            cast::media_kind(&url, &hint)
+        }),
+        "cast_plan" => run(args, |(url, hint): (String, String)| {
+            cast::cast_plan(&url, &hint)
+        }),
+        "cast_pick_this" => run(args, |(sources,): (cast::ThisSources,)| {
+            cast::pick_this(&sources)
+        }),
+        "cast_choose_route" => run(
+            args,
+            |(has_adb, cast_name, device): (bool, String, String)| {
+                cast::choose_route(has_adb, &cast_name, &device)
+            },
+        ),
         _ => unknown(name),
     }
 }

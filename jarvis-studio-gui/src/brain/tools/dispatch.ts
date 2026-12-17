@@ -27,6 +27,7 @@ import {
   taskProgress,
 } from "../toolActivity";
 import { hasSideEffect, informationOnly } from "./operations";
+import { noteMade } from "../remote/cast";
 import { type DispatchDeps, type Handler, notReady } from "./handlers/shared";
 import { approved } from "../operator/controller";
 import * as agents from "./handlers/agents";
@@ -118,6 +119,8 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
     }
     finishToolActivity(deps.onToolActivity, activity, result, started, ran);
     try {
+      // "Put this on the TV" can mean the picture or media JARVIS just made (remote/cast.ts).
+      noteMade(spec, result);
       deps.onDispatched?.(spec, result);
     } catch {
       /* Display observers must never fail the action they observe. */

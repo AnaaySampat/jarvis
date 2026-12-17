@@ -242,6 +242,21 @@ impl<R: Runtime> Phone<R> {
     pub fn tv_capture(&self, _p: TvCaptureRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Seeing the TV is only available on Android." }))
     }
+    pub fn cast_discover(&self, _p: CastDiscoverRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "devices": [], "summary": "Finding Cast devices is only available on Android." }))
+    }
+    pub fn cast_play(&self, _p: CastPlayRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "error": "not_on_device", "summary": "Casting is only available on Android." }))
+    }
+    pub fn cast_status(&self, _p: CastTargetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "error": "not_on_device", "summary": "Casting is only available on Android." }))
+    }
+    pub fn cast_stop(&self, _p: CastTargetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "error": "not_on_device", "summary": "Casting is only available on Android." }))
+    }
+    pub fn cast_media(&self, _p: CastMediaRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "error": "not_on_device", "summary": "Casting is only available on Android." }))
+    }
     pub fn media_now(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Reading what's playing is only available on Android." }))
     }

@@ -157,6 +157,14 @@ Default Media Receiver for a media link (video, audio, image), the YouTube recei
 YouTube link. Success is read back from the receiver's own `MEDIA_STATUS` (or, for YouTube,
 the receiver's running app), never assumed. Casting asks first (device decision).
 
+As built on the phone (2026-12-17, ARCHITECTURE §6a): `tv_control` drives the Cast device
+with `cast`, `play` (a link, or resume), `pause`, `resume`, `toggle`, `stop` and `status`;
+the rest need the ADB TV. With both set up, the ADB TV goes first unless the request names
+the Cast device, and a link only the Cast device can play goes to it. "This" is the first
+playable link on the screen, then the last share, then the newest thing JARVIS made with a
+link. A YouTube cast that opened the app but reported no media is said as "sent, not
+confirmed playing". The Cast socket goes only to a literal private-LAN address.
+
 ## Testing
 
 `contracts/devices-v1/golden.json` holds valid and invalid fixtures for every message; vendor

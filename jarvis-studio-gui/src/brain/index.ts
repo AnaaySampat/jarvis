@@ -117,6 +117,7 @@ export interface BrainOptions {
   memory?: MemoryStore;
   remote?: DispatchDeps["remote"];
   tv?: DispatchDeps["tv"];
+  castTv?: DispatchDeps["castTv"];
   onAgentEvent?: DispatchDeps["onAgentEvent"];
   onUiCommand?: DispatchDeps["onUiCommand"];
   onFallback?: DispatchDeps["onFallback"];

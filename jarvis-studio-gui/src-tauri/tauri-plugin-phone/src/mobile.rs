@@ -106,6 +106,11 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(tv_shell(payload: TvShellRequest) -> serde_json::Value, "tvShell");
     mobile_command!(wol_send(payload: WolSendRequest) -> ActionResponse, "wolSend");
     mobile_command!(tv_capture(payload: TvCaptureRequest) -> serde_json::Value, "tvCapture");
+    mobile_command!(cast_discover(payload: CastDiscoverRequest) -> serde_json::Value, "castDiscover");
+    mobile_command!(cast_play(payload: CastPlayRequest) -> serde_json::Value, "castPlay");
+    mobile_command!(cast_status(payload: CastTargetRequest) -> serde_json::Value, "castStatus");
+    mobile_command!(cast_stop(payload: CastTargetRequest) -> serde_json::Value, "castStop");
+    mobile_command!(cast_media(payload: CastMediaRequest) -> serde_json::Value, "castMedia");
     mobile_command!(media_now() -> serde_json::Value, "mediaNow");
     mobile_command!(arrival_sync(payload: ArrivalSyncRequest) -> serde_json::Value, "arrivalSync");
     mobile_command!(home_network(payload: HomeNetworkRequest) -> serde_json::Value, "homeNetwork");

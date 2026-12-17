@@ -1318,6 +1318,59 @@ user installs Tailscale on the TV.
   and `uiautomator dump` is opaque in the streaming apps. Live results are in
   [STATUS.md](STATUS.md).
 
+### Google Cast and "put this on the TV"
+
+A Chromecast, Google TV or TV with Chromecast built in is driven with the **Cast v2
+protocol directly**: no Google Play services and no new Gradle dependency.
+
+- **Native side** (`tauri-plugin-phone/android`). `CastDiscovery.kt` browses
+  `_googlecast._tcp` with `NsdManager` (TXT `id`, `fn`, `md`), resolving one service at a
+  time within a budget; a device outside the private LAN is dropped. `CastProtocol.kt` is
+  pure JVM: the hand-encoded `CastMessage` protobuf (fields 1–6, string payloads only), the
+  4-byte big-endian frame (256 KB cap), the JSON for the `connection`, `heartbeat`,
+  `receiver` and `media` namespaces, and the YouTube lounge requests. `CastClient.kt` runs a
+  session over TLS to port 8009 on `Dispatchers.IO`, answers `PING`, sends its own every 5s
+  and has a deadline on every wait (play 25s, status/stop/pause 8s). The socket's
+  trust-all TrustManager is used **only** for this socket and **only** to a literal
+  private-LAN address (see [SECURITY.md](SECURITY.md)). Commands: `cast_discover`,
+  `cast_play`, `cast_status`, `cast_stop`, `cast_media`, through the one bridge
+  (`platform/cast.ts` → `commands.rs` → `PhonePlugin.kt`).
+- **Receivers.** A media link goes to the Default Media Receiver (`CC1AD845`) with a
+  `LOAD`; a YouTube link to the YouTube receiver (`233637DE`): its `mdx` namespace gives the
+  screen id, then the lounge token, `bind` and `setPlaylist` calls go to YouTube over HTTPS
+  (the approach of the open-source casttube library). YouTube is best effort: Google can
+  change that API.
+- **Only a read-back is success** (CLAUDE.md rule 3). `cast_play` is `ok` with
+  `verified: "playing"` only once `MEDIA_STATUS` says `PLAYING`/`BUFFERING` for the loaded
+  link (a picture: also `PAUSED`), or `verified: "app_running"` when the YouTube app is
+  running but reported no media, which the reply words as "sent, not confirmed playing".
+  Stop is read back as the app gone (`stopped`) or nothing running (`nothing_casting`);
+  pause/resume from the media status.
+- **Decisions in Rust** (`core/src/remote/cast.rs`, `remote.cast_*`): links in text, YouTube
+  ids and start times, the media kind and content type, the receiver plan (Netflix and web
+  pages are refused with a reason), what "this" is, and which TV an action goes to.
+- **Which TV** (`chooseRoute`). With only one set up, that one. With an ADB TV and a Cast
+  device, ADB goes first unless the request names the Cast device (its name, "Chromecast"
+  or "Cast" in `tv_control`'s `device`). A link only the Cast device can play (a video
+  file, a song, a picture) goes to it even then. On the Cast device only `cast`, `play` (a
+  link or resume), `pause`, `resume`, `toggle`, `stop` and `status` work; the rest say they
+  need the ADB TV.
+- **"This"** (`what: "this"`, or `cast` with no link): the first playable link in the
+  screen the user is looking at or last asked about (`assistScreen.screenForThis`, its
+  text untrusted: only an http(s) link is taken out of it), then the last share
+  (`ShareInbox`, kept 30 minutes), then the newest thing JARVIS made with a link
+  (`noteMade` in `dispatch.ts`: a QR code's `imageUrl` or a tool's `mediaUrl`). With none,
+  the reply says what it looked at; on the ADB TV it then falls back to what's playing on
+  the phone, as before.
+- **Asked first.** Every cast, on either TV, goes through
+  `approveDeviceAct({target: "tv", act: "cast", title: "Put this on <TV>?", …})` and stops
+  on a no; nothing is sent to the TV before the yes. Other `tv_control` actions are as
+  before. A share of a castable link now asks too.
+- **Settings.** Remote PC & TV ▸ Google Cast ▸ "Find Cast devices" lists what answered;
+  the chosen one is kept (`jarvis.android.cast.v1`: id, name, model, last address). When
+  it stops answering at that address, `tv_control` scans once, finds it by id and saves the
+  new address.
+
 ---
 
 ## 7. Three memory systems, not one

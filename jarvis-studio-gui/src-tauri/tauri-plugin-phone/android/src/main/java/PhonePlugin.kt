@@ -321,6 +321,38 @@ internal class TvShellArgs {
     var command: String = ""
 }
 
+// Google Cast (CastClient.kt): find devices, play a link, read / pause / stop it.
+@InvokeArg
+internal class CastDiscoverArgs {
+    var timeoutMs: Int = 4000
+}
+
+@InvokeArg
+internal class CastTargetArgs {
+    var host: String = ""
+    var port: Int = 8009
+}
+
+@InvokeArg
+internal class CastPlayArgs {
+    var host: String = ""
+    var port: Int = 8009
+    var receiver: String = ""
+    var url: String = ""
+    var contentType: String = ""
+    var videoId: String = ""
+    var title: String = ""
+    var startS: Int = 0
+    var kind: String = ""
+}
+
+@InvokeArg
+internal class CastMediaArgs {
+    var host: String = ""
+    var port: Int = 8009
+    var action: String = ""
+}
+
 @InvokeArg
 internal class ArrivalSyncArgs {
     var namesJson: String = "[]"
@@ -687,6 +719,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     private val deviceIdentity by lazy { DeviceIdentityManager(activity.applicationContext) }
     private val secureSecrets by lazy { SecureSecretStore(activity.applicationContext) }
     private val tvAdb by lazy { TvAdb(activity.applicationContext) }
+    private val castClient by lazy { CastClient() }
+    private val castDiscovery by lazy { CastDiscovery(activity.applicationContext) }
 
     override fun load(webView: WebView) {
         super.load(webView)
@@ -1587,6 +1621,82 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 put("sig", c.sig)
                 put("summary", c.summary)
             })
+        }
+    }
+
+    /** Cast devices on the home Wi-Fi (CastDiscovery: mDNS `_googlecast._tcp`). */
+    @Command
+    fun castDiscover(invoke: Invoke) {
+        val args = invoke.parseArgs(CastDiscoverArgs::class.java)
+        autonomyScope.launch {
+            val scan = try {
+                castDiscovery.scan(args.timeoutMs.toLong())
+            } catch (e: Exception) {
+                CastDiscovery.Scan(emptyList(), "Looking for Cast devices failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject().apply {
+                put("ok", scan.error.isEmpty())
+                put("devices", CastProtocol.devicesJson(scan.devices))
+                put("summary", scan.error)
+            })
+        }
+    }
+
+    /** Play a link on a Cast device; `ok` only once the device reports it playing. */
+    @Command
+    fun castPlay(invoke: Invoke) {
+        val a = invoke.parseArgs(CastPlayArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.play(
+                    CastClient.Play(a.host, a.port, a.receiver, a.url, a.contentType, a.videoId, a.title, a.startS, a.kind),
+                )
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Casting failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** What the Cast device is playing (its receiver and media status). */
+    @Command
+    fun castStatus(invoke: Invoke) {
+        val a = invoke.parseArgs(CastTargetArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.status(a.host, a.port)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Reading the Cast device failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** Stop casting: the app is closed, read back from the receiver. */
+    @Command
+    fun castStop(invoke: Invoke) {
+        val a = invoke.parseArgs(CastTargetArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.stop(a.host, a.port)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "Stopping the Cast device failed (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
+        }
+    }
+
+    /** Pause or resume on the Cast device, read back from its media status. */
+    @Command
+    fun castMedia(invoke: Invoke) {
+        val a = invoke.parseArgs(CastMediaArgs::class.java)
+        autonomyScope.launch {
+            val r = try {
+                castClient.media(a.host, a.port, a.action)
+            } catch (e: Exception) {
+                CastClient.fail("failed", "The Cast device didn't take that (${e.javaClass.simpleName}).")
+            }
+            invoke.resolve(JSObject(r.toString()))
         }
     }
 

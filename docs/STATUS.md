@@ -20,6 +20,16 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-17, never run on a device: Google Cast and "put this on the TV" (MASTERPLAN idea 12).** JARVIS finds
+Chromecast / Google TV / Cast TVs on the Wi-Fi (Remote PC & TV ▸ Google Cast ▸ "Find Cast devices") and casts with the
+Cast v2 protocol it speaks itself (`CastClient.kt`, no Play services): media links on the Default Media Receiver,
+YouTube through the YouTube receiver (best effort). "Put this on the TV" takes the link on the screen, the last share,
+or a QR code JARVIS made, asks "Put this on <TV>?" first (on the ADB TV too), and reports playing only from the
+device's read-back. With an ADB TV too, ADB goes first unless the Cast device is named. Tested: Rust core (cast.rs),
+TypeScript (routing, approval, read-back wording), Kotlin JVM tests against a fake Cast device. Not run: any real Cast
+device, discovery on a phone, the YouTube lounge calls, or the Gradle build (no Android SDK where it was written). The
+device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md) ("Google Cast and put this on the TV"). ARCHITECTURE §6a.
+
 **Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
 tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
 7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
@@ -1003,7 +1013,8 @@ Network ADB from the phone, nothing installed on the TV (ARCHITECTURE §6a).
   it used to send several keys in one `input keyevent`).
 
 **Open**
-- A TV that changes IP is not rediscovered; pair it again.
+- A TV that changes IP is not rediscovered; pair it again. (A Cast device is: found again by its id, 2026-12-17,
+  built only.)
 
 **Measured behaviour** (keep in mind when changing `tv.ts`)
 - The phone must be able to reach the TV (same network); first connection needs the on-TV prompt.

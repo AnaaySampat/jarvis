@@ -19,6 +19,8 @@ export const TV_KEY = "jarvis.android.tv.v1";
 // The PC's network adapters for Wake-on-LAN, from its signed auth.ready. Kept apart
 // from PC_KEY: rewriting the pairing record would rebuild (and reconnect) the link.
 export const PC_WAKE_KEY = "jarvis.android.pcwake.v1";
+// The chosen Google Cast device (brain/remote/cast.ts): its id, name and last address.
+export const CAST_KEY = "jarvis.android.cast.v1";
 // The last share from another app this WebView handled (ShareInbox.kt boot:seq).
 export const SHARE_KEY = "jarvis.android.share.v1";
 // One memory with the PC (brain/memory/sync.ts): which PC, when this phone last sent
@@ -65,6 +67,34 @@ export function sanitizeTvConfig(value) {
     .slice(0, 80);
   const mac = normMac(value?.mac);
   return { host, ...(model ? { model } : {}), ...(mac ? { mac } : {}) };
+}
+
+// A Cast device's name comes from the device (untrusted): printable text only, capped.
+function castText(v, max) {
+  return [...String(v ?? "")]
+    .filter((c) => {
+      const n = c.codePointAt(0) ?? 0;
+      return n >= 0x20 && n !== 0x7f && n !== 0x2028 && n !== 0x2029;
+    })
+    .join("")
+    .trim()
+    .slice(0, max);
+}
+
+// The chosen Cast device. Its address must be a literal IP (CastClient.kt only opens a
+// Cast socket to a private LAN address; a hostname is refused there anyway).
+export function sanitizeCastConfig(value) {
+  const id = String(value?.id ?? "").trim();
+  const host = String(value?.host ?? "").trim();
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return null;
+  const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+  const ipv6 = /^[0-9A-Fa-f:]{2,45}(%[A-Za-z0-9_.-]{1,16})?$/.test(host) && host.includes(":");
+  if (!ipv4 && !ipv6) return null;
+  const portNum = Number(value?.port);
+  const port = Number.isInteger(portNum) && portNum > 0 && portNum < 65536 ? portNum : 8009;
+  const name = castText(value?.name, 60);
+  const model = castText(value?.model, 60);
+  return { id, host, port, name: name || model || "Cast device", ...(model ? { model } : {}) };
 }
 
 // Paired-PC records are public routing/identity pins only. This allowlist is also
