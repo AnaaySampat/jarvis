@@ -146,7 +146,11 @@ tightest-axis `remaining` (requests per day and tokens per minute are different 
 the request count nearly always won and hid the token figure), and each pass of the
 ladder puts a route whose last reply said its token window can't fit this prompt after the
 rest (`quota.tokensFirst`, Rust `QuotaBook::tokens_first`: prompt characters / 4, plus 512
-for the reply). The route is still asked if the others can't answer; nothing is dropped.
+for the reply). So does a model whose learned per-minute token ceiling (`learnLimit`, read
+from a 413 "Request too large … Limit N") is below that figure, in any window: no minute
+fits that prompt, and such a model used to be asked first again on every turn once its
+one-minute bench ran out. The route is still asked if the others can't answer; nothing is
+dropped.
 
 ### When a request ends on an error
 

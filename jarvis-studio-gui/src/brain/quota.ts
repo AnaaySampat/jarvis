@@ -300,8 +300,9 @@ export function readyIn(route: Route): number {
 /**
  * `routes` in the order to try them for a prompt of `promptChars` characters: a route whose
  * provider said its per-minute token window can't fit it this minute (Groq's
- * `x-ratelimit-remaining-tokens`) goes after the rest, which keep their order. Nothing is
- * dropped: the size is a rough estimate. Rust: `QuotaBook::tokens_first`.
+ * `x-ratelimit-remaining-tokens`) goes after the rest, which keep their order, and so does a
+ * model whose learned per-minute ceiling (a 413's "Limit N", `learnLimit`) is smaller than
+ * the prompt. Nothing is dropped: the size is a rough estimate. Rust: `QuotaBook::tokens_first`.
  */
 export function tokensFirst<R extends Route>(routes: R[], promptChars: number): R[] {
   ensureLoaded();

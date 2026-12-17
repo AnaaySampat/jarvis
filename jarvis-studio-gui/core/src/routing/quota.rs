@@ -563,15 +563,27 @@ impl QuotaBook {
     /// that followed a tool result used to be sent to a route its own last reply said was
     /// out, and spent a 429 finding out (the native operator orders the same way,
     /// `RoutePacer.kt` `readyIn`).
+    ///
+    /// A model whose learned per-minute token ceiling ([`QuotaBook::learn_limit`]) is
+    /// below what the call needs goes after the rest too, in every window: no minute can
+    /// fit a prompt bigger than the whole minute. Groq's `qwen/qwen3.8-27b` answered every
+    /// chat turn with 413 "Request too large … Limit …" and was asked first again once
+    /// its one-minute bench ran out (device run 2026-12-17).
     pub fn tokens_first(&self, routes: &[Route], prompt_chars: f64, now: f64) -> Vec<usize> {
         let need = tokens_needed(prompt_chars);
         let short = |route: &Route| {
-            self.headers.get(&route_key(route)).is_some_and(|reading| {
+            let window_short = self.headers.get(&route_key(route)).is_some_and(|reading| {
                 match (reading.tokens, reading.tokens_reset_at) {
                     (Some(left), Some(reset_at)) => now < reset_at.0 && left.0 < need,
                     _ => false,
                 }
-            })
+            });
+            let ceiling_short = self
+                .learned
+                .get(&model_key(route))
+                .and_then(|slot| slot.get("tpm"))
+                .is_some_and(|ceiling| *ceiling < need);
+            window_short || ceiling_short
         };
         let (fit, wait): (Vec<_>, Vec<_>) = routes.iter().enumerate().partition(|(_, r)| !short(r));
         fit.into_iter().chain(wait).map(|(i, _)| i).collect()
@@ -1008,6 +1020,28 @@ mod tests {
         let back = QuotaBook::decode(&book.encode());
         assert_eq!(back.tokens_first(&routes, chars, NOW), vec![1, 2, 0]);
         assert!(!book.encode().contains("tokens\":null"));
+    }
+
+    #[test]
+    fn a_model_whose_whole_minute_is_smaller_than_the_prompt_goes_last() {
+        let mut book = QuotaBook::default();
+        let small = Route {
+            provider: "groq".into(),
+            model: "qwen/qwen3.8-27b".into(),
+            key_index: JsNum(0.0),
+        };
+        let routes = [small.clone(), route(0.0)];
+        // Device run 2026-12-17: a 413 on every turn.
+        let said = "Request too large for model `qwen/qwen3.8-27b` on tokens per minute (TPM): \
+                    Limit 6000, Requested 9120, please reduce your message size and try again.";
+        assert!(book.learn_limit(&small, Some(said)).is_some());
+        let big = 9_000.0 * 4.0;
+        assert_eq!(book.tokens_first(&routes, big, NOW), vec![1, 0]);
+        // Any minute later too, and after a restart: the ceiling is the model's.
+        let back = QuotaBook::decode(&book.encode());
+        assert_eq!(back.tokens_first(&routes, big, NOW + DAY), vec![1, 0]);
+        // A prompt that fits is asked of it first, as before; nothing is dropped.
+        assert_eq!(book.tokens_first(&routes, 2_000.0, NOW), vec![0, 1]);
     }
 
     #[test]
