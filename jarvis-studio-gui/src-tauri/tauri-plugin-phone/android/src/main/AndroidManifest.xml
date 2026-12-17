@@ -149,6 +149,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- The chief of staff's alarm rule (AlarmClash.kt): its evening look, the "Not
+             needed" button, and the next Clock alarm changing (an exempt implicit broadcast). -->
+        <receiver
+            android:name="com.jarvis.phone.AlarmClashReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- "Talk to Jarvis" in Quick Settings: JARVIS up as the sheet, listening (TalkTile.kt).
              Only the system can bind it. -->
         <service
