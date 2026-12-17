@@ -137,7 +137,32 @@ export interface Playbook {
   /** A demonstration's last tap on Send (or the like), left to the user every run: the
    *  replay stops before it and never presses it. Only its label is kept, for the card. */
   handoff?: WorkflowHandoff;
+  /** App Atlas: the last tap (Send) that JARVIS asks you about on a decision before it
+   *  presses it, every run. Never a pay, delete or sign-in, never in a payment app. */
+  brink?: WorkflowBrink;
+  /** App Atlas: the request this skill answers, its shadow record and repairs. */
+  atlas?: WorkflowAtlas;
   reference?: { format: "legacy_prose"; text: string };
+}
+
+export interface WorkflowBrink {
+  label: string;
+  selector: StableSelector;
+  postconditions: WorkflowCondition[];
+}
+
+export interface WorkflowAtlas {
+  /** "message {search_input} saying {message}": the words of the request, its values
+   *  as parameters. */
+  template?: string;
+  /** The revision the shadow record and your tap belong to. */
+  revision?: number;
+  /** Did each of the last runs of the slow way take this skill's path? */
+  shadow?: boolean[];
+  /** When you turned it on in Memory, from its shadow record. Only your tap sets it. */
+  approvedAt?: number;
+  /** This revision is a repair of `revision`; `heals` repairs in a row. */
+  healedFrom?: { revision: number; heals: number };
 }
 
 export interface WorkflowCandidate {
@@ -152,6 +177,8 @@ export interface WorkflowCandidate {
   /** Display only: see `Playbook.appLabel`. */
   appLabel?: string;
   handoff?: WorkflowHandoff;
+  brink?: WorkflowBrink;
+  atlas?: WorkflowAtlas;
 }
 
 export interface WorkflowHandoff {

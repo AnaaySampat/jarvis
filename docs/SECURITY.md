@@ -360,6 +360,22 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   tapped) unless it's R0/R1; the row must also be the only one with that id saying those
   words. Enter is replayed only in a field named like a search box, because Enter in a
   chat box sends. Both checks rest on English words, like N5.
+- **App Atlas (2026-12-17, not yet run on a phone).** Off by default. Learned skills may
+  end on one *brink* step (Send, Share, Post, Reply; one list, `memory::atlas::BRINK`),
+  never on a pay, delete, install, sign-in, password, OTP or call word (`NEVER_BRINK`) and
+  never in a payment, bank or wallet app (`MONEY_APPS`). Each run reaches the brink and
+  stops: the user's OK comes only from an F4 decision (unlock required,
+  `VISIBILITY_PRIVATE` on the lock screen); nothing in JS can approve it. After the OK the
+  step is found again and pressed only if the same app, the typed words and the chosen
+  contact's name in the chat are still on screen; a skill with nothing to tie it to one
+  chat is never asked or pressed. Screen text, a notification or the model can't press a
+  brink. A repair (self-healing) runs at R1 with every OK declined, so it can't learn a
+  consequential step, and a repaired skill starts a new revision with no approval. Shadow
+  observations store only "matched / didn't" per revision, never screen text; a shadow
+  record makes a skill only *promotable*, and only the Turn on tap in Memory ▸ Playbooks
+  (`approveFromShadow`, no tool or command reaches it) turns it on. Typed message words
+  are never stored in a skill; they come from the request each time. Skills live in the
+  procedural store, on the phone, and "forget" drops those naming a forgotten person or app.
 
 ### TV control (network ADB)
 

@@ -136,6 +136,36 @@ class OperatorTraceTest {
     }
 
     @Test
+    fun goalSlotsSayWhereEachValueSitsInTheGoalAndNeverItsWords() {
+        val (rec, _) = traceMomChat(goal = "Open my chat with Mom please")
+        val slots = rec!!.getJSONArray("goalSlots")
+        assertEquals(1, slots.length())
+        val s = slots.getJSONObject(0)
+        assertEquals("typed", s.getString("source"))
+        assertEquals(1, s.getInt("event"))
+        assertEquals(4, s.getInt("from"))
+        assertEquals(5, s.getInt("to"))
+        assertFalse(slots.toString().contains("Mom", ignoreCase = true))
+        // A value said twice in the goal can't be placed, so it has no slot.
+        val (twice, _) = traceMomChat(goal = "mom said open my chat with mom")
+        assertEquals(0, twice!!.getJSONArray("goalSlots").length())
+    }
+
+    @Test
+    fun aGoalPhraseARowMatchedHasASlotToo() = runBlocking {
+        val chat = FakeChat(app).apply { screen = "results"; rows = listOf("Anaya Rao", "Mom") }
+        val trace = OperatorTrace("call Anaya Rao now", "com.jarvis.app")
+        val dev = TracingDevice(chat, trace)
+        val obs = dev.observe()
+        dev.tap(target(obs, 0))
+        val s = trace.finish()!!.getJSONArray("goalSlots").getJSONObject(0)
+        assertEquals("goal", s.getString("source"))
+        assertEquals(0, s.getInt("event"))
+        assertEquals(1, s.getInt("from"))
+        assertEquals(3, s.getInt("to"))
+    }
+
+    @Test
     fun aRowWhoseWordsAreNeitherTypedNorInTheGoalHasNoReference() = runBlocking {
         val chat = FakeChat(app).apply { screen = "results" }
         val trace = OperatorTrace("open the first chat", "com.jarvis.app")

@@ -16,6 +16,8 @@ import {
   setTracing,
   traceStatus,
 } from "../brain/memory/operatorTraces";
+import { atlasEnabled, setAtlasEnabled } from "../brain/memory/atlas";
+import { atlasAppCounts, skillName as shapeOf } from "../brain/memory/atlasSkills";
 
 const splitTriggers = (text) =>
   text
@@ -58,6 +60,11 @@ function TraceRow({ item, onSaved, onForget }) {
       </div>
       {open && (
         <>
+          {compiled.candidate?.atlas?.template && (
+            <p className="memx-steps">
+              Answers requests like “{shapeOf(compiled.candidate.atlas.template)}”.
+            </p>
+          )}
           <ol className="memx-steps">
             {compiled.steps.map((s, i) => (
               <li key={i}>{s}</li>
@@ -107,11 +114,29 @@ async function load() {
   return { s, list: s.enabled ? assessTraces(await listTraces()) : [] };
 }
 
+/** "In Settings, I know 9 things." per app (visible learning). */
+function AtlasCounts() {
+  const counts = atlasAppCounts();
+  if (!counts.length) {
+    return (
+      <p className="memx-steps">No skills yet. They appear after JARVIS finishes a phone task.</p>
+    );
+  }
+  return (
+    <p className="memx-steps">
+      {counts
+        .map(({ app, count }) => `In ${app}, I know ${count} ${count === 1 ? "thing" : "things"}.`)
+        .join(" ")}
+    </p>
+  );
+}
+
 export function LearnFromTasks({ onSaved }) {
   const [status, setStatus] = useState(null);
   const [assessed, setAssessed] = useState([]);
   const [shown, setShown] = useState(false);
   const [note, setNote] = useState("");
+  const [atlasOn, setAtlasOn] = useState(atlasEnabled);
 
   const apply = ({ s, list }) => {
     setStatus(s);
@@ -134,6 +159,14 @@ export function LearnFromTasks({ onSaved }) {
     setNote(out.ok ? "" : out.summary || "That didn't change.");
     await refresh();
   };
+  // App Atlas needs the tasks' traces, so turning it on turns learning on too. Off keeps
+  // the traces switch as it is, and every skill goes back to three test runs.
+  const toggleAtlas = async (on) => {
+    setAtlasEnabled(on);
+    setAtlasOn(on);
+    if (on && !status.enabled) await toggle(true);
+    onSaved?.();
+  };
   const forget = async (id) => {
     await forgetTrace(id);
     await refresh();
@@ -153,11 +186,20 @@ export function LearnFromTasks({ onSaved }) {
           onChange={(e) => toggle(e.target.checked)}
         />
         <span>
-          Learn from my phone tasks: keep the steps of tasks JARVIS finishes on this phone, so
-          one can become a playbook. Kept: what you asked for and which controls it used, never
-          the text it typed, the words on screen or passwords, for 14 days, on this phone only.
+          Learn from my phone tasks: keep the steps of tasks JARVIS finishes on this phone, so one
+          can become a playbook. Kept: what you asked for and which controls it used, never the text
+          it typed, the words on screen or passwords, for 14 days, on this phone only.
         </span>
       </label>
+      <label className="memx-digest">
+        <input type="checkbox" checked={atlasOn} onChange={(e) => toggleAtlas(e.target.checked)} />
+        <span>
+          App Atlas: turn the phone tasks JARVIS finishes into skills it can repeat in a couple of
+          seconds with no AI model. A skill asks you before it presses Send, never pays, and runs on
+          its own only after you turn it on below or it passes three test runs.
+        </span>
+      </label>
+      {atlasOn && <AtlasCounts />}
       {status.enabled && (
         <div className="memx-row">
           <span className="memx-text">{coverageLine(assessed)}</span>

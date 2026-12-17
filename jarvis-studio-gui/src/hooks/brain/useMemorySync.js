@@ -10,7 +10,11 @@ import { readJson, writeJson } from "../../brain/memory/store";
 import { applyRemote, localChanges } from "../../brain/memory/sync";
 import { digestDue, runDigest } from "../../brain/memory/digest";
 import { armOvernight, collectOvernight, overnightNight } from "../../brain/memory/overnight";
-import { listPlaybooks, removePlaybook } from "../../brain/memory/proceduralLearning";
+import {
+  atlasReadiness,
+  listPlaybooks,
+  removePlaybook,
+} from "../../brain/memory/proceduralLearning";
 import { qualifyingSuccesses } from "../../brain/memory/proceduralValidation";
 import { describeWorkflow } from "../../brain/memory/demonstration";
 import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learnedPhrasings";
@@ -66,6 +70,11 @@ export function useMemorySync({
         // What promotion counts: this revision, this app version range.
         verified: p.app ? qualifyingSuccesses(p).length : 0,
         runnable: Boolean(p.app && p.procedure.length),
+        // App Atlas: the request a skill learned from a phone task answers, the step it
+        // asks about first, and its shadow record ("matched you 4 of 5 times").
+        template: p.atlas?.template || "",
+        brink: p.brink?.label || "",
+        atlas: p.atlas?.template ? atlasReadiness(p) : null,
         ts: p.savedAt,
       })),
       conversations: recents.map((r) => ({

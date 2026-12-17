@@ -25,6 +25,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -158,6 +159,65 @@ object NativeOperator {
         onBench: (JSONObject) -> Unit,
     ): String = HttpLadderModel(routes, onBench, onWait = {}, shouldStop = { false }, heldMs = heldMs)
         .next(system, user, emptyList(), OperatorLoop.MODEL_TIMEOUT_MS)
+
+    /**
+     * App Atlas self-healing (MASTERPLAN §2): the operator does ONE stored step that no
+     * longer matched, from the screen showing now, and the control it used is the repair.
+     * It runs at R1 at most: no OK is ever asked or given, so it can't send, pay or change
+     * anything, and [WorkflowRun.repairedSelector] refuses anything but exactly one
+     * ordinary action of the step's kind on a uniquely named control. Nothing is kept:
+     * the trace lives in memory for this one call.
+     */
+    internal suspend fun repairStep(
+        context: Context,
+        routes: List<RouteSpec>,
+        packageName: String,
+        step: WfStep,
+        intent: String,
+        stopped: () -> Boolean,
+        onStep: (String, Boolean, String) -> Unit,
+    ): WfSelector? {
+        if (routes.isEmpty()) return null
+        val app = context.applicationContext
+        val trace = OperatorTrace(intent, app.packageName)
+        val journal = object : OperatorJournal {
+            override suspend fun checkpoint(state: String, step: Int, receipt: String, verifiedCheckpoint: String) = true
+            override suspend fun isStopped() = stopped()
+        }
+        val model = HttpLadderModel(routes, onBench = {}, onWait = {}, shouldStop = { stopped() })
+        val loop = OperatorLoop(
+            TracingDevice(AccessibilityDevice(app), trace),
+            model,
+            journal,
+            OperatorOptions(
+                taskId = "repair_" + UUID.randomUUID().toString(),
+                goal = intent,
+                // Policy-gated BEFORE each action: the task is R1, nothing is pre-approved,
+                // and any step that would need an OK is declined on the spot (never asked),
+                // so the repair can't press Send or anything that asks. One action and its
+                // finish, at most.
+                goalRisk = "R1",
+                preAuthorizedR2 = false,
+                maxSteps = 3,
+                deadlineMs = 45_000L,
+                plan = false,
+                selfPackage = app.packageName,
+                onStep = onStep,
+                onPolicy = { risk -> trace.risk = risk },
+                ask = null,
+                approve = { _, _ -> OperatorAnswer.Declined },
+            ),
+        )
+        val outcome = try {
+            loop.run()
+        } catch (e: Exception) {
+            Log.w(TAG, "repair stopped: ${e.message}")
+            return null
+        }
+        if (!outcome.ok) return null
+        val recording = trace.finish() ?: return null
+        return WorkflowRun.repairedSelector(step, recording, packageName)
+    }
 
     /** Starts the task; returns null on success or the reason it could not start. */
     fun start(

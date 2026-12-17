@@ -41,6 +41,8 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
     private val observations = ArrayDeque<OpObservation>()
     /** Typed values this run, by key, with the event that typed them. Memory only. */
     private val typed = mutableListOf<Pair<String, Int>>()
+    /** Words of the goal a tapped row matched, by event. Memory only, like [typed]. */
+    private val goalRefs = mutableMapOf<Int, String>()
     private var truncated = false
 
     private class Raw(
@@ -91,8 +93,10 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
             kind == "type" -> if (node == null || node.text.isNotEmpty()) "type_more" else "set_text"
             else -> kind
         }
-        val ref = if (k in setOf("tap", "long_press") && node != null && obs != null) textRef(node, obs) else null
+        val found = if (k in setOf("tap", "long_press") && node != null && obs != null) textRef(node, obs) else null
+        val ref = found?.first
         val at = events.size
+        if (ref?.optString("source") == "goal" && events.size < MAX_EVENTS) goalRefs[at] = found.second
         add(Raw(k, obs?.app ?: target.expectedApp, node, obs, risk, password = node?.password == true, textRef = ref))
         if (k == "set_text" && text != null && node?.password != true) {
             val key = wordsKey(text)
@@ -123,7 +127,7 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
     }
 
     /** The tapped row's words equal a value the task typed, or a phrase of its goal. */
-    private fun textRef(node: OpNode, obs: OpObservation): JSONObject? {
+    private fun textRef(node: OpNode, obs: OpObservation): Pair<JSONObject, String>? {
         val candidates = (listOf(node) + labelsInside(node, obs)).filter {
             !it.editable && !it.password && it.id.isNotEmpty() && ownId(it.id, obs.app)
         }
@@ -132,10 +136,10 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
                 val count = obs.nodes.count { n -> n.id == c.id && textMatches(n, key) }
                 val typedAt = typed.lastOrNull { it.first == key }?.second
                 if (typedAt != null) {
-                    return JSONObject().put("source", "typed").put("event", typedAt).put("resourceId", c.id).put("count", count)
+                    return JSONObject().put("source", "typed").put("event", typedAt).put("resourceId", c.id).put("count", count) to key
                 }
                 if (key.length >= 2 && key.any(Char::isLetter) && " $goalKey ".contains(" $key ")) {
-                    return JSONObject().put("source", "goal").put("resourceId", c.id).put("count", count)
+                    return JSONObject().put("source", "goal").put("resourceId", c.id).put("count", count) to key
                 }
             }
         }
@@ -177,6 +181,32 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
             .put("events", out)
             .put("end", endList)
             .put("truncated", truncated)
+            .put("goalSlots", goalSlots())
+    }
+
+    /**
+     * Where each value sits in the goal's words (App Atlas, `demonstration.rs` GoalSlot):
+     * a typed value, or a goal phrase a tapped row matched, by word positions (`to`
+     * exclusive). Positions only, never the words; a value found twice, or not at all,
+     * has no slot, and then the skill gets no request template.
+     */
+    private fun goalSlots(): JSONArray {
+        val words = goalKey.split(" ").filter { it.isNotEmpty() }
+        val out = JSONArray()
+        val taken = mutableSetOf<Int>()
+        fun place(source: String, event: Int, key: String) {
+            val k = key.split(" ").filter { it.isNotEmpty() }
+            if (k.isEmpty()) return
+            val at = (0..words.size - k.size).filter { words.subList(it, it + k.size) == k }
+            if (at.size != 1) return
+            val span = at[0] until at[0] + k.size
+            if (span.any { it in taken }) return
+            taken += span
+            out.put(JSONObject().put("source", source).put("event", event).put("from", span.first).put("to", span.last + 1))
+        }
+        for ((key, event) in typed.reversed().distinctBy { it.first }) place("typed", event, key)
+        for ((event, key) in goalRefs.toSortedMap()) place("goal", event, key)
+        return out
     }
 
     // ── Anchors: the same as DemoRecorder.kt's, with descriptions vetted ──

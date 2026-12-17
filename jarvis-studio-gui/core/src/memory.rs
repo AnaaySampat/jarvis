@@ -10,6 +10,8 @@
 //!   (`memory/proceduralValidation.ts`),
 //! * [`demonstration`] — turning a recorded demonstration into a workflow candidate
 //!   (`memory/demonstration.ts`),
+//! * [`atlas`] — App Atlas: request templates, shadow and repair promotion, brink taps
+//!   (`memory/atlas.ts`),
 //!
 //! plus [`skills`], the user-imported skill files (`skillStore.ts`), [`profile`], the
 //! user's "About you" and JARVIS's personality (`memory/profile.ts`), and [`contacts`],
@@ -20,6 +22,7 @@
 //! across the bridge per search.
 
 pub mod approvals;
+pub mod atlas;
 pub mod contacts;
 pub mod demonstration;
 pub mod digest;
@@ -175,6 +178,27 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "describe_workflow" => run(args, |(workflow, app): (Value, String)| {
             demonstration::describe_workflow(&workflow, &app)
         }),
+
+        // App Atlas (atlas.ts)
+        "atlas_match" => run(args, |(request, entries): (String, Vec<atlas::Entry>)| {
+            atlas::match_request(&request, &entries)
+        }),
+        "atlas_same_path" => run(args, |(a, b): (Value, Value)| atlas::same_path(&a, &b)),
+        "atlas_readiness" => run(args, |(workflow, qualifying): (Value, usize)| {
+            atlas::readiness(&workflow, qualifying)
+        }),
+        "atlas_observe" => run(args, |(state, revision, matched): (Value, u64, bool)| {
+            atlas::observe(&state, revision, matched)
+        }),
+        "atlas_heal" => run(args, |(state, from, to): (Value, u64, u64)| {
+            atlas::heal(&state, from, to)
+        }),
+        "atlas_approve" => run(args, |(workflow, now): (Value, f64)| {
+            atlas::approve(&workflow, now)
+        }),
+        "atlas_clean_run" => run(args, |(state,): (Value,)| atlas::clean_run(&state)),
+        "atlas_money_app" => run(args, |(package,): (String,)| atlas::money_app(&package)),
+        "atlas_run_count" => run(args, |(workflow,): (Value,)| atlas::run_count(&workflow)),
 
         // User skills (skillStore.ts)
         "parse_skill_file" => run(args, |(file_name, raw): (String, String)| {

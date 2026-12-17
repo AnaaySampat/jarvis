@@ -72,6 +72,8 @@ const CONDITION_KINDS: &[&str] = &[
 ];
 const ELEMENT_STATES: &[&str] = &["enabled", "selected", "checked", "focused", "scrollable"];
 const PARAMETER_TYPES: &[&str] = &["text", "number", "boolean", "url"];
+/// Verified replays a workflow needs before it runs on its own (`REQUIRED_VERIFIED_SUCCESSES`).
+pub const REQUIRED_SUCCESSES: usize = 3;
 const VERIFIERS: &[&str] = &["native_accessibility", "deterministic_adapter"];
 const DIRECTIONS: &[&str] = &["up", "down", "left", "right"];
 
@@ -501,6 +503,132 @@ fn validate_step(
     }
 }
 
+/// A trace's last tap on Send, which a replay asks about before pressing (App Atlas
+/// "brink replay"): the one place a selector may name a consequential control, and only
+/// one that sends or shares ([`atlas::brinkable`]), never one that pays, deletes or signs
+/// in. Its postconditions are checked after the press, apart from the receipt's count.
+fn validate_brink(workflow: &Value, scope: &Scope, errors: &mut Vec<String>) {
+    let Some(brink) = get(workflow, "brink").filter(|b| !b.is_null()) else {
+        return;
+    };
+    if get(workflow, "handoff").is_some_and(|h| !h.is_null()) {
+        errors.push("a workflow can't both leave its last tap to you and ask before it".into());
+    }
+    let Value::Object(fields) = brink else {
+        errors.push("the step JARVIS asks about is malformed".into());
+        return;
+    };
+    if fields
+        .keys()
+        .any(|k| !["label", "selector", "postconditions"].contains(&k.as_str()))
+        || !metadata(fields.get("label"), 40)
+    {
+        errors.push("the step JARVIS asks about is malformed".into());
+    }
+    let mut found = Vec::new();
+    validate_selector(
+        fields.get("selector"),
+        scope,
+        "brink.selector",
+        &mut found,
+        false,
+    );
+    errors.extend(
+        found
+            .into_iter()
+            .filter(|e| !e.ends_with("targets a consequential action")),
+    );
+    let selector = fields.get("selector");
+    let named = ["resourceId", "contentDescription", "testTag"]
+        .iter()
+        .filter_map(|k| as_str(get_in(selector, k)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if !super::atlas::brinkable(&named)
+        || super::atlas::money_app(&js_string(get_in(get(workflow, "app"), "packageName")))
+    {
+        errors.push(
+            "the step JARVIS asks about must send or share, never pay, delete or sign in, and never in a payment app".into(),
+        );
+    }
+    match fields.get("postconditions") {
+        Some(Value::Array(items)) if !items.is_empty() => {
+            for (i, condition) in items.iter().enumerate() {
+                validate_condition(
+                    Some(condition),
+                    scope,
+                    &format!("brink.postconditions[{i}]"),
+                    errors,
+                );
+            }
+        }
+        _ => errors.push("the step JARVIS asks about needs a postcondition".into()),
+    }
+    if has_banned_shape(Some(brink)) {
+        errors.push(
+            "coordinates, indexes, paths, raw text, and captured messages are forbidden".into(),
+        );
+    }
+}
+
+fn asks_first(workflow: &Value) -> bool {
+    get(workflow, "brink").is_some_and(|b| !b.is_null())
+}
+
+/// App Atlas's own record on a workflow: the request template it answers to, its shadow
+/// record, and the revision it repaired.
+fn validate_atlas(workflow: &Value, parameters: &[Option<Value>], errors: &mut Vec<String>) {
+    let Some(atlas) = get(workflow, "atlas").filter(|a| !a.is_null()) else {
+        return;
+    };
+    let Value::Object(fields) = atlas else {
+        errors.push("the App Atlas record is malformed".into());
+        return;
+    };
+    if fields.keys().any(|k| {
+        !["template", "revision", "shadow", "healedFrom", "approvedAt"].contains(&k.as_str())
+    }) {
+        errors.push("the App Atlas record is malformed".into());
+    }
+    if let Some(template) = fields.get("template") {
+        let text = template.as_str().unwrap_or("");
+        let mut asked = super::atlas::template_parameters(text);
+        let mut declared: Vec<String> = parameters
+            .iter()
+            .filter_map(|p| p.as_ref().and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        asked.sort();
+        declared.sort();
+        if !metadata(Some(template), 160) || asked != declared {
+            errors.push("the App Atlas request template doesn't match the parameters".into());
+        }
+        // A request that sends runs only a workflow that asks before the send.
+        if consequential(text) && !asks_first(workflow) {
+            errors
+                .push("a request template that sends needs a step JARVIS asks about first".into());
+        }
+    }
+    if let Some(shadow) = fields.get("shadow") {
+        let ok = matches!(shadow, Value::Array(items)
+            if items.len() <= super::atlas::SHADOW_WINDOW && items.iter().all(Value::is_boolean));
+        if !ok {
+            errors.push("the App Atlas record is malformed".into());
+        }
+    }
+    if fields.get("approvedAt").is_some_and(|a| !a.is_number())
+        || fields.get("revision").is_some_and(|r| !is_integer(Some(r)))
+    {
+        errors.push("the App Atlas record is malformed".into());
+    }
+    if let Some(healed) = fields.get("healedFrom") {
+        let ok = matches!(healed, Value::Object(h)
+            if h.len() == 2 && is_integer(h.get("revision")) && is_integer(h.get("heals")));
+        if !ok {
+            errors.push("the App Atlas record is malformed".into());
+        }
+    }
+}
+
 /// The verdict of [`validate_workflow`]: `ok` exactly when `errors` is empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Validation {
@@ -552,8 +680,11 @@ pub fn validate_workflow(workflow: &Value, version_pattern_ok: bool) -> Validati
     if risk == Some("R1") && idempotency != Some("verify_before_retry") {
         errors.push("R1 workflows must verify before retrying".into());
     }
+    // A workflow that asks before its last tap (a brink) may be named for what that tap
+    // does, "Send Dad a message": the send still waits for the user's yes on every run.
+    let brink = asks_first(workflow);
     let name = get(workflow, "name");
-    if !metadata(name, 80) || as_str(name).is_some_and(consequential) {
+    if !metadata(name, 80) || (!brink && as_str(name).is_some_and(consequential)) {
         errors.push("workflow name is unsafe".into());
     }
     let triggers = get(workflow, "triggers");
@@ -561,7 +692,8 @@ pub fn validate_workflow(workflow: &Value, version_pattern_ok: bool) -> Validati
         errors.push("invalid trigger list".into());
     }
     for trigger in &iterated(triggers) {
-        if !metadata(Some(trigger), 100) || trigger.as_str().is_some_and(consequential) {
+        if !metadata(Some(trigger), 100) || (!brink && trigger.as_str().is_some_and(consequential))
+        {
             errors.push("unsafe trigger metadata".into());
         }
     }
@@ -585,6 +717,9 @@ pub fn validate_workflow(workflow: &Value, version_pattern_ok: bool) -> Validati
         package,
         parameters: &parameters,
     };
+
+    validate_brink(workflow, &scope, &mut errors);
+    validate_atlas(workflow, &parameters, &mut errors);
 
     let preconditions = get(workflow, "preconditions");
     if !matches!(preconditions, Some(Value::Array(items)) if !items.is_empty()) {
@@ -766,6 +901,63 @@ mod tests {
 
     fn errors_of(wf: &Value) -> Vec<String> {
         validate_workflow(wf, true).errors
+    }
+
+    fn brink(desc: &str) -> Value {
+        json!({
+            "label": desc,
+            "selector": {"packageName": "com.example.app", "resourceId": "com.example.app:id/send", "contentDescription": desc},
+            "postconditions": [{"kind": "structure_changed", "scope": "active_window"}],
+        })
+    }
+
+    #[test]
+    fn a_send_jarvis_asks_about_is_the_only_consequential_selector() {
+        let mut wf = workflow();
+        wf["brink"] = brink("Send");
+        wf["name"] = json!("Send a note");
+        wf["atlas"] = json!({"template": "send note {query}", "shadow": [true, false]});
+        assert_eq!(errors_of(&wf), Vec::<String>::new());
+        let mut pay = wf.clone();
+        pay["brink"] = brink("Pay");
+        pay["brink"]["selector"]["resourceId"] = json!("com.example.app:id/pay");
+        assert!(errors_of(&pay).iter().any(|e| e.contains("never pay")));
+        let mut upi = wf.clone();
+        upi["app"]["packageName"] = json!("com.phonepe.app");
+        assert!(errors_of(&upi).iter().any(|e| e.contains("payment app")));
+        let mut both = wf.clone();
+        both["handoff"] = json!({"label": "Send"});
+        assert!(errors_of(&both).iter().any(|e| e.contains("both leave")));
+        let mut bare = wf.clone();
+        bare["brink"]["postconditions"] = json!([]);
+        assert!(errors_of(&bare)
+            .iter()
+            .any(|e| e.contains("needs a postcondition")));
+        // Without the ask, a name or a request that sends is refused as before.
+        let mut silent = wf.clone();
+        silent.as_object_mut().map(|o| o.remove("brink"));
+        let errors = errors_of(&silent);
+        assert!(errors.iter().any(|e| e == "workflow name is unsafe"));
+        assert!(errors
+            .iter()
+            .any(|e| e.contains("request template that sends")));
+    }
+
+    #[test]
+    fn an_atlas_template_names_exactly_the_parameters() {
+        let mut wf = workflow();
+        wf["atlas"] = json!({"template": "find {query} in notes"});
+        assert_eq!(errors_of(&wf), Vec::<String>::new());
+        wf["atlas"] = json!({"template": "find notes"});
+        assert!(errors_of(&wf).iter().any(|e| e.contains("template")));
+        wf["atlas"] = json!({"template": "find {query} in notes", "shadow": [1]});
+        assert!(errors_of(&wf)
+            .iter()
+            .any(|e| e.contains("App Atlas record")));
+        wf["atlas"] = json!({"template": "find {query} in notes", "secret": true});
+        assert!(errors_of(&wf)
+            .iter()
+            .any(|e| e.contains("App Atlas record")));
     }
 
     #[test]

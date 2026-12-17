@@ -3,6 +3,29 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## App Atlas: learned skills from your phone tasks (added 2026-12-17)
+
+Turn on Memory ▸ Playbooks ▸ Learn from my phone tasks ▸ App Atlas first (it's off by default).
+
+- [ ] **Learn.** Say "send hello to Dad on WhatsApp" and let the phone task finish. Memory ▸ Playbooks shows a learning
+  skill "send … to …" that asks before "Send". The words "hello" aren't stored anywhere in it.
+- [ ] **Shadow.** Do the same with two other messages. The card reads "Matched what you did 3 of 3 times" and shows Turn
+  on. Turn it on.
+- [ ] **Fast path.** "Send running late to Dad on WhatsApp": WhatsApp opens on Dad's chat with the words typed, an Allow
+  notification asks, and only Allow presses Send. JARVIS says "Done in N s, every step checked. I've done this K
+  times." Cancel instead: nothing is sent, and JARVIS says so.
+- [ ] **Locked.** Lock the phone before the ask appears: the notification shows no message words, and Allow needs unlock.
+- [ ] **Wrong chat.** While the ask is waiting, open Mom's chat yourself and type the same words, then tap Allow: Send is
+  not pressed and JARVIS says the screen changed.
+- [ ] **Drift.** After a WhatsApp update (or with the chat list scrolled differently), the skill still finishes, or hands
+  over to the usual operator; Memory shows it learning again after a repair.
+- [ ] **Never a payment.** A request in Google Pay, PhonePe or a bank app never becomes a skill.
+- [ ] **Counts.** Memory ▸ Playbooks ▸ Learn from my phone tasks lists "In WhatsApp, I know 1 thing."
+- [ ] **Switch off.** Turn App Atlas off: the request goes through the usual operator again, and the shadow-on skill shows
+  as off. Turn it on: it's ready again.
+- [ ] **Forget.** "Forget the messages from Dad": kept phone tasks that mention Dad go, JARVIS says how many, and a
+  playbook you recorded yourself stays. "Forget WhatsApp" also removes the "send … to …" skill.
+
 ## Reaching new features from the app (added 2026-12-17)
 
 Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; none of this has run on a phone.

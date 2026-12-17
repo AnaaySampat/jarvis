@@ -18,7 +18,12 @@ import {
   type WorkflowMutationResult,
   type WorkflowSuccessHistory,
   type WorkflowSuccessReceipt,
+  type StableSelector,
+  type WorkflowAtlas,
+  type WorkflowCondition,
 } from "./proceduralTypes";
+import { coreCall } from "../core";
+import { atlasEnabled } from "./atlas";
 import {
   appMatches,
   clone,
@@ -76,6 +81,40 @@ function makeDraft(name: string, steps: string, triggers: string[], existing?: P
   };
 }
 
+/** What App Atlas's core says about a skill: whether it may run, why, and its shadow
+ *  record ("matched you 4 of 5 times", `promotable` once the user may turn it on). */
+export interface AtlasReadiness {
+  ready: boolean;
+  why: string;
+  promotable: boolean;
+  matches: number;
+  observed: number;
+  heals: number;
+}
+
+/**
+ * May this revision run on its own? Three verified replays, or (App Atlas) a shadow
+ * record that matched the slow runs plus the user's tap in Memory, for this very
+ * revision, and not too many repairs in a row (core `memory.atlas_readiness`).
+ */
+export function atlasReadiness(workflow: Playbook): AtlasReadiness {
+  // With App Atlas off, a skill runs only on three verified replays, as before Atlas: a
+  // tap that turned it on from its shadow record doesn't count (it does again once on).
+  const judged =
+    workflow.atlas?.approvedAt !== undefined && !atlasEnabled()
+      ? { ...workflow, atlas: { ...workflow.atlas, approvedAt: undefined } }
+      : workflow;
+  return coreCall<AtlasReadiness>(
+    "memory.atlas_readiness",
+    judged,
+    qualifyingSuccesses(workflow).length,
+  );
+}
+
+export function workflowReady(workflow: Playbook): boolean {
+  return atlasReadiness(workflow).ready;
+}
+
 function normalizeV2(value: unknown): Playbook | null {
   const row = objectOf(value);
   if (
@@ -126,7 +165,7 @@ function normalizeV2(value: unknown): Playbook | null {
     workflow.disabledReason = `Schema validation failed: ${validation.errors.join("; ")}`;
     return workflow;
   }
-  const enoughEvidence = qualifyingSuccesses(workflow).length >= REQUIRED_VERIFIED_SUCCESSES;
+  const enoughEvidence = workflowReady(workflow);
   if (workflow.status === "promoted" && enoughEvidence) {
     workflow.enabled = true;
   } else if (workflow.status !== "disabled") {
@@ -250,6 +289,9 @@ export function registerWorkflowCandidate(candidate: WorkflowCandidate): Workflo
   const appLabel = cleanLabel(candidate?.appLabel) || existing?.appLabel;
   if (appLabel) workflow.appLabel = appLabel;
   if (candidate?.handoff) workflow.handoff = clone(candidate.handoff);
+  if (candidate?.brink) workflow.brink = clone(candidate.brink);
+  // A new revision starts with no shadow record and no tap: only its template carries.
+  if (candidate?.atlas?.template) workflow.atlas = { template: candidate.atlas.template };
   const validation = validateWorkflow(workflow);
   if (!validation.ok) {
     return {
@@ -337,6 +379,124 @@ export function retestWorkflow(workflowId: string): WorkflowMutationResult {
   };
 }
 
+/** One repair a replay made (WorkflowRunner.kt `repairs`): selectors only, no screen text. */
+export interface WorkflowRepair {
+  stepId: string;
+  how: string;
+  from: StableSelector;
+  to: StableSelector;
+}
+
+const sameSelector = (a: StableSelector | undefined, b: StableSelector): boolean =>
+  Boolean(a) &&
+  a!.packageName === b.packageName &&
+  (a!.resourceId || "") === (b.resourceId || "") &&
+  (a!.contentDescription || "") === (b.contentDescription || "") &&
+  (a!.testTag || "") === (b.testTag || "") &&
+  (a!.textEquals?.parameter || "") === (b.textEquals?.parameter || "");
+
+function repairConditions(conditions: WorkflowCondition[], r: WorkflowRepair): WorkflowCondition[] {
+  return conditions.map((c) =>
+    "selector" in c && sameSelector(c.selector, r.from) ? { ...c, selector: clone(r.to) } : c,
+  );
+}
+
+/**
+ * App Atlas self-healing: a replay repaired some steps (an update renamed or moved a
+ * control), so keep the repair as the next revision rather than turning the skill off.
+ * The run history stays; the repaired revision has no shadow record and no tap
+ * (`memory.atlas_heal`), so it earns trust again like any new revision. A repair only
+ * swaps a selector: it never adds a step, and the revision is validated like any other,
+ * so it can't make a step consequential. Too many repairs in a row and it stops being
+ * ready (`memory.atlas_readiness`).
+ */
+export function healWorkflow(
+  workflowId: string,
+  repairs: WorkflowRepair[],
+): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status === "draft" || !repairs.length) {
+    return { ok: false, summary: "Nothing to repair." };
+  }
+  const healed: Playbook = clone(workflow);
+  for (const r of repairs) {
+    if (!r?.to?.packageName || !r?.from?.packageName) continue;
+    if (r.stepId === "brink" && healed.brink) {
+      if (sameSelector(healed.brink.selector, r.from)) healed.brink.selector = clone(r.to);
+      continue;
+    }
+    healed.procedure = healed.procedure.map((step) => {
+      if (step.stepId !== r.stepId) return step;
+      const fixed = { ...step, postconditions: repairConditions(step.postconditions, r) };
+      if (r.how !== "check" && step.selector && sameSelector(step.selector, r.from)) {
+        fixed.selector = clone(r.to);
+      }
+      return fixed;
+    });
+  }
+  healed.revision = workflow.revision + 1;
+  healed.status = "candidate";
+  healed.enabled = false;
+  healed.atlas = coreCall<WorkflowAtlas>(
+    "memory.atlas_heal",
+    workflow.atlas ?? {},
+    workflow.revision,
+    healed.revision,
+  );
+  healed.updatedAt = Date.now();
+  delete healed.disabledReason;
+  if (!validateWorkflow(healed).ok) {
+    return { ok: false, summary: `“${workflow.name}” couldn't be repaired; record it again.` };
+  }
+  save(playbooks.map((item) => (item.workflowId === workflowId ? healed : item)));
+  return {
+    ok: true,
+    summary: `“${workflow.name}” was repaired as revision ${healed.revision}; it has to earn trust again.`,
+    workflow: clone(healed),
+    promoted: false,
+  };
+}
+
+function updateAtlas(
+  workflowId: string,
+  change: (workflow: Playbook) => WorkflowAtlas,
+): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status === "draft" || workflow.status === "disabled") {
+    return { ok: false, summary: "That skill isn't learning any more." };
+  }
+  workflow.atlas = change(workflow);
+  const promoted = workflowReady(workflow);
+  workflow.status = promoted ? "promoted" : "candidate";
+  workflow.enabled = promoted;
+  workflow.updatedAt = Date.now();
+  if (!validateWorkflow(workflow).ok)
+    return { ok: false, summary: "That skill's record is invalid." };
+  save(playbooks);
+  return { ok: true, summary: "", workflow: clone(workflow), promoted };
+}
+
+/** App Atlas shadow promotion: did the slow way just take this skill's path? A miss
+ *  lowers the score; nothing here can turn the skill on by itself. */
+export function observeShadow(workflowId: string, matched: boolean): WorkflowMutationResult {
+  return updateAtlas(workflowId, (w) =>
+    coreCall<WorkflowAtlas>("memory.atlas_observe", w.atlas ?? {}, w.revision, matched),
+  );
+}
+
+/** The user's tap in Memory that turns a skill on from its shadow record. Only the UI
+ *  calls this (never a model tool), and the core refuses a record that isn't good enough. */
+export function approveFromShadow(workflowId: string): WorkflowMutationResult {
+  const out = updateAtlas(workflowId, (w) =>
+    coreCall<WorkflowAtlas>("memory.atlas_approve", w, Date.now()),
+  );
+  if (out.ok && !out.promoted)
+    return { ...out, ok: false, summary: "It hasn't matched you often enough yet." };
+  return out.ok ? { ...out, summary: `“${out.workflow?.name}” is on.` } : out;
+}
+
 export function recordVerifiedWorkflowSuccess(
   workflowId: string,
   receipt: WorkflowSuccessReceipt,
@@ -373,7 +533,7 @@ export function recordVerifiedWorkflowSuccess(
   workflow.successHistory.push(stored);
   workflow.successHistory = workflow.successHistory.slice(-100);
   const verified = qualifyingSuccesses(workflow).length;
-  const promoted = verified >= REQUIRED_VERIFIED_SUCCESSES;
+  const promoted = workflowReady(workflow);
   workflow.status = promoted ? "promoted" : "candidate";
   workflow.enabled = promoted;
   workflow.disabledReason = undefined;
@@ -484,7 +644,7 @@ export function getPromotedWorkflow(
     !workflow.enabled ||
     !workflow.app ||
     !validateWorkflow(workflow).ok ||
-    qualifyingSuccesses(workflow).length < REQUIRED_VERIFIED_SUCCESSES ||
+    !workflowReady(workflow) ||
     !appMatches(workflow.app, environment)
   ) {
     return null;
@@ -527,6 +687,15 @@ export function removePlaybook(nameOrQuery: string): WorkflowMutationResult {
   return { ok: true, summary: `Forgot the playbook “${target.name}”.` };
 }
 
+/** Remove these workflows by id (F3 forget of what App Atlas learned). How many went. */
+export function removeWorkflows(ids: string[]): number {
+  if (!ids.length) return 0;
+  const playbooks = load();
+  const kept = playbooks.filter((item) => !ids.includes(item.workflowId));
+  if (kept.length !== playbooks.length) save(kept);
+  return playbooks.length - kept.length;
+}
+
 export function describePlaybooks(): WorkflowMutationResult {
   const playbooks = load();
   if (!playbooks.length) {
@@ -550,7 +719,7 @@ const runnableWorkflows = () =>
       item.enabled &&
       item.app &&
       validateWorkflow(item).ok &&
-      qualifyingSuccesses(item).length >= REQUIRED_VERIFIED_SUCCESSES,
+      workflowReady(item),
   );
 
 /** Is any workflow runnable? Decides whether `run_workflow` is offered. */

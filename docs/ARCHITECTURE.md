@@ -1463,6 +1463,23 @@ Check which one a feature reads.
    launch partway, Home, coordinate taps, drags and adding to a field's existing text are
    refused with the reason. A made playbook starts as a candidate and needs three verified
    test runs like a recorded one; the trace is deleted once it's saved.
+   **App Atlas** (MASTERPLAN idea 2, 2026-12-17, off by default, `memory/atlas.ts` switch)
+   builds on that. Decisions are in Rust (`core/src/memory/atlas.rs`, `memory.atlas_*`):
+   the slot template from a trace's goal and the request's own words (`build_template`),
+   which step may be the brink, matching a request to the one skill it fits
+   (`match_request`; a tie runs neither), whether two runs took the same path
+   (`same_path`), and readiness (verified runs, or a shadow record of at least 3 matches and
+   4 in 5 of the last 10 plus the user's Turn on tap, both per revision; more than 3 heals
+   stops it). Effects are in TS (`memory/atlasSkills.ts`): after an instant turn that ran
+   exactly one checker-passed phone task, `learnFromTurn` compiles its trace into a
+   candidate named for its shape, or records a shadow observation when a candidate already
+   fits; `atlasSkillFor` is the fast path in `requests/turn.ts`, which runs the skill
+   through the same `run_workflow` tool call as the model would (`atlasTurn` in
+   `directPaths.ts`) and falls back to the usual turn on `workflow_fallback`. The replay
+   itself is native (`WorkflowCore.kt`): a brink step asks on an F4 decision, then re-finds
+   the control and presses only if the app, typed words and contact name still show;
+   `repairStep` heals a drifted step with one R1 operator step. `forgetLearned` drops
+   Atlas skills and traces when "forget" names their person or app.
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
