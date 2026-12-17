@@ -1461,9 +1461,32 @@ export default function App() {
           so every such action was auto-denied and the task stalled. */}
       {/* A message or call the user just asked for: say who (and the exact words) and ask
           once. Everything else keeps the full prompt below. */}
-      {phoneApproval &&
-      phoneApproval.risk === "R2" &&
-      ["message", "call"].includes(phoneApproval.action) ? (
+      {/* A cross-device act (devices-v1): what will happen on which device, asked once.
+          Its Allow / Cancel notification asks the same; first answer wins. */}
+      {phoneApproval && String(phoneApproval.action || "").startsWith("device:") ? (
+        <div className="perm-overlay">
+          <div className="perm-dialog" role="alertdialog" aria-label="Confirm on another device">
+            <div className="perm-icon">
+              <Icon name="alert" size={26} />
+            </div>
+            <div className="perm-kicker">On {phoneApproval.target}</div>
+            <div className="perm-desc">
+              JARVIS wants to <strong>{phoneApproval.reason}</strong>.
+            </div>
+            {phoneApproval.text && <div className="perm-quote">{phoneApproval.text}</div>}
+            <div className="perm-actions">
+              <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
+                Cancel
+              </button>
+              <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
+                Allow
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : phoneApproval &&
+        phoneApproval.risk === "R2" &&
+        ["message", "call"].includes(phoneApproval.action) ? (
         <div className="perm-overlay">
           <div
             className="perm-dialog"

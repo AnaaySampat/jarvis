@@ -209,7 +209,9 @@ export interface DirectControl {
 export interface DecisionView {
   id: string;
   /** "question": "which Priya?", answered by picking a person (nothing is sent by it). */
-  kind: "message" | "call" | "question";
+  /** "device": a cross-device act (devices-v1): the yes is recorded natively, the app's
+   *  waiting turn carries the act out. */
+  kind: "message" | "call" | "question" | "device";
   title: string;
   body: string;
   /** open → approved → done | failed; open → declined | expired; a question: open →
@@ -235,7 +237,7 @@ export interface DecisionRouter {
   /** Open a decision for exactly this comm_action, or a "which one?" question; its id,
    *  or null when it can't. */
   open(
-    kind: "message" | "call" | "question",
+    kind: "message" | "call" | "question" | "device",
     title: string,
     body: string,
     payload: Record<string, unknown>,
