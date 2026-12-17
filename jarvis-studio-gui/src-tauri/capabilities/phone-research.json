@@ -1,12 +1,12 @@
 {
   "identifier": "phone-research",
-  "description": "Read public research sources directly on Android. readWebPage validates each URL and redirect before fetching it.",
+  "description": "Read public research sources and reach MCP servers directly on Android. The port is a wildcard because a pattern that leaves it out matches only the default port (urlpattern 0.3.0), which refused every MCP server on a port. readWebPage validates each URL and redirect before fetching it.",
   "platforms": ["android"],
   "windows": ["*"],
   "permissions": [
     {
       "identifier": "http:allow-fetch",
-      "allow": [{ "url": "https://*/*" }, { "url": "http://*/*" }]
+      "allow": [{ "url": "https://*:*/*" }, { "url": "http://*:*/*" }]
     }
   ]
 }

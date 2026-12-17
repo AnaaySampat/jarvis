@@ -40,8 +40,10 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which keeps
   the user's recent words on the phone, encrypted, for one night (*Newer surfaces ▸
   Overnight memory digest*).
-- MCP servers on the phone (2026-12-17, not yet run on a phone) are the user's own, each off
-  until turned on. An address must be https, or http only to the phone's own network
+- MCP servers on the phone (2026-12-17; run on a phone the same day) are the user's own, each off
+  until turned on. The native HTTP scope now allows any port (`http://*:*/*`), since a pattern
+  without one matched only the default port and refused every server on a port; hosts were
+  already unrestricted there (L1). An address must be https, or http only to the phone's own network
   (private IPv4, 100.64/10, localhost, Tailscale IPv6); no userinfo; redirects aren't
   followed and the bearer token, kept in Keystore and never logged or shown back, goes only
   to that address. A tool runs unasked only when the server marks it read-only and no effect
@@ -224,7 +226,9 @@ needed, from whoever talks (2026-12-16).
 - The CSP (`src-tauri/tauri.conf.json`) has `script-src 'unsafe-eval'` and `connect-src`
   `ws:`/`wss:` to any host. Arbitrary-host PC pairing relies on the latter.
 - `capabilities/phone-research.json` lets the native HTTP plugin fetch any `http` or
-  `https` URL on Android.
+  `https` URL on Android, on any port since 2026-12-17 (MCP servers sit on ports). A page the
+  reader is told to open can therefore reach a non-default port on a *public* host; private
+  hosts are still refused by `readWebPage` and MCP's own address check.
 - `readWebPage` rejects private hosts by the URL's host only (`core/src/info/host.rs`): it
   does not check what a *name* resolves to (`127.0.0.1.nip.io`, DNS rebinding). Literal
   addresses are judged by range since 2026-12-01 (closed-findings table).
