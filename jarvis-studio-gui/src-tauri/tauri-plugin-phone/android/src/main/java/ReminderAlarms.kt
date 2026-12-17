@@ -86,6 +86,13 @@ object ReminderAlarms {
         return Armed(list.size, exact, NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
 
+    /** The waiting reminders, soonest first (reminder_list): what Settings shows. */
+    @Synchronized
+    fun list(context: Context): List<Entry> {
+        val now = System.currentTimeMillis()
+        return load(context).filter { it.at > now }.sortedBy { it.at }
+    }
+
     /** The agenda row went: drop the reminder. True when there was one to drop. */
     @Synchronized
     fun cancel(context: Context, id: String): Boolean {

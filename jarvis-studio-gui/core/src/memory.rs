@@ -74,6 +74,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "approval_usual" => run(args, |(entries,): (Vec<approvals::Entry>,)| {
             approvals::usual(&entries)
         }),
+        "approval_forget" => run(args, |(entries, id): (Vec<approvals::Entry>, String)| {
+            approvals::forget(entries, &id)
+        }),
         // "About you" and the personality (profile.ts)
         "profile_clean" => run(args, |(p,): (profile::Profile,)| profile::clean(&p)),
         "profile_prompt" => run(args, |(p, isolated): (profile::Profile, bool)| {

@@ -37,6 +37,10 @@ export interface SelfTestNightly {
 }
 export const selfTestNightly = (action: "get" | "on" | "off") =>
   phoneJson<SelfTestNightly>("self_test_nightly", { action });
+/** The alarm clash warning's switch (AlarmClash.kt, on by default): "get" reads it.
+ *  Null off-device. */
+export const alarmClashConfig = (action: "get" | "on" | "off") =>
+  phoneJson<{ enabled: boolean }>("alarm_clash_config", { action });
 /** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
  *  any artifact shares as a file; a document (as HTML) goes to Android's print screen, which
  *  saves PDFs. `name`: the title over the page or of the print job, or the file's name. */
@@ -1193,6 +1197,32 @@ export async function takeBackgroundTurns(): Promise<BackgroundTurnRecord[]> {
 export async function decisionTake(): Promise<DecisionView[]> {
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_take", {});
   return res?.decisions ?? [];
+}
+
+/** What still waits for an answer on the phone, newest first: sends, calls, "which
+ *  one?" questions and phone-task steps, parked or not (Decisions.kt). The app's
+ *  Waiting list answers them with the same router as the card. Empty off-device. */
+export async function decisionList(): Promise<DecisionView[]> {
+  const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_list", {});
+  return Array.isArray(res?.decisions) ? res.decisions : [];
+}
+
+/** A later-day reminder still to ring (ReminderAlarms.kt): its id (moment|text), its
+ *  words and when, in epoch ms. */
+export interface WaitingReminder {
+  id: string;
+  text: string;
+  at: number;
+}
+
+/** The later-day reminders still to ring, soonest first. Null when the phone couldn't
+ *  be read (off-device too). */
+export async function reminderList(): Promise<WaitingReminder[] | null> {
+  const res = await phoneJson<{ ok?: boolean; reminders?: WaitingReminder[] }>(
+    "reminder_list",
+    {},
+  );
+  return res?.ok && Array.isArray(res.reminders) ? res.reminders : null;
 }
 
 // ── Missions (Missions.kt, MASTERPLAN idea 4): read-only goals checked once a day ──

@@ -44,6 +44,18 @@ app has ("In WhatsApp, I know 2 things"). *Forget.* "Forget the messages from Pr
 the App Atlas skills and traces that name that person or app (playbooks you recorded yourself stay). Not built: the
 Self-test night's Atlas checks. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
+**Built 2026-12-17, never run on a device: reaching new features from the app.** An audit found 16 of 48 recent
+features reachable only by voice or not at all, plus two wrong bits on screen. Added: the alarm clash switch (Settings ▸
+Advanced ▸ Calendar, `alarm_clash_config`); a home "Waiting for you" card for parked sends, calls, questions and steps
+(`decision_list`, answered through `decision_answer`); a Later reminders card in the Ideas sheet with Cancel
+(`reminder_list`, dispatcher `reminder` `do: "cancel"`, which also drops the agenda row); "Not now" on a routine's ask
+notification; Forget on phone approvals and a Contact picks tab in Memory (`approval_forget` in the core); the "As
+before for …" line on the send card; Pause / Resume / Stop / What's playing under Google Cast; a conversation-mode bar
+with Turn off in the chat; a note on the "Talk to Jarvis" Quick Settings tile under Voice; an error line when the
+overnight self-test switch can't be read; "Applies when you save changes" on "Answer with JARVIS closed"; and the MCP
+card's doubled full stop. Left voice-only on purpose: forgetting from the event log, device status and hand-offs, undo.
+Phone checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+
 **Built 2026-12-17, never run on a device: the rest of F3 and F4.** (MASTERPLAN foundations, item 1 of what was
 left.) *Event log (F3).* Settings ▸ Devices ▸ What did I miss now has a switch per source, each off by default and each
 deleting its own entries when turned off: notifications (as before), **calls** (from the phone app's own call

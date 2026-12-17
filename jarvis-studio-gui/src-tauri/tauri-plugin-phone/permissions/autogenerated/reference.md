@@ -9,6 +9,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-health-status`
 - `allow-health-export`
 - `allow-self-test-nightly`
+- `allow-alarm-clash-config`
 - `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
@@ -93,6 +94,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-routine-tap`
 - `allow-reminder-set`
 - `allow-reminder-cancel`
+- `allow-reminder-list`
 - `allow-intents-sync`
 - `allow-poll-intent-fires`
 - `allow-digest-arm`
@@ -106,6 +108,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-decision-answer`
 - `allow-decision-status`
 - `allow-decision-take`
+- `allow-decision-list`
 - `allow-plan-take`
 - `allow-background-config`
 - `allow-background-take`
@@ -131,6 +134,32 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`phone:allow-alarm-clash-config`
+
+</td>
+<td>
+
+Enables the alarm_clash_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-alarm-clash-config`
+
+</td>
+<td>
+
+Denies the alarm_clash_config command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -752,6 +781,32 @@ Enables the decision_edit command without any pre-configured scope.
 <td>
 
 Denies the decision_edit command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-decision-list`
+
+</td>
+<td>
+
+Enables the decision_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-list`
+
+</td>
+<td>
+
+Denies the decision_list command without any pre-configured scope.
 
 </td>
 </tr>
@@ -2338,6 +2393,32 @@ Enables the reminder_cancel command without any pre-configured scope.
 <td>
 
 Denies the reminder_cancel command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-reminder-list`
+
+</td>
+<td>
+
+Enables the reminder_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-reminder-list`
+
+</td>
+<td>
+
+Denies the reminder_list command without any pre-configured scope.
 
 </td>
 </tr>

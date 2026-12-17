@@ -162,6 +162,8 @@ function dayCodes(days: unknown): string[] {
 // exact alarm (ReminderAlarms.kt, re-armed after a reboot), still on the agenda, and
 // removing the agenda row cancels it.
 export const reminder: Handler = async (spec, { platform }) => {
+  // Settings ▸ Reminders' Cancel: a later-day reminder by its native id.
+  if (String(spec.do ?? "") === "cancel") return cancelLaterReminder(platform, String(spec.id ?? ""));
   const text = String(spec.text ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };
   const now = new Date();
@@ -239,6 +241,22 @@ const REMINDER_PREFIX = "Reminder: ";
  *  sits on (date, time, task) is all it takes to find it again. */
 function reminderId(atMillis: number, text: string): string {
   return `${atMillis}|${text}`;
+}
+
+/** Cancel a later-day reminder by its native id (moment|text), and take its agenda row
+ *  off when the agenda holds it. Done only on the phone's own word that one was dropped. */
+async function cancelLaterReminder(platform: Platform, id: string): Promise<ToolResult> {
+  const m = /^(\d+)\|([\s\S]+)$/.exec(id);
+  if (!m) return { ok: false, summary: "That isn't a reminder JARVIS set." };
+  const text = m[2];
+  if (!(await platform.clock.cancelReminder(id)))
+    return { ok: false, summary: `The reminder “${text}” had already rung or was cancelled.` };
+  const day = agendaDay(new Date(Number(m[1])), new Date());
+  const row = day ? runSchedule({ do: "remove", day, match: `${REMINDER_PREFIX}${text}` }) : null;
+  return {
+    ok: true,
+    summary: `Cancelled the reminder “${text}”.${row?.ok ? " It's off the agenda too." : ""}`,
+  };
 }
 
 /** The later-day reminder an agenda row stands for, when it is a reminder row with a

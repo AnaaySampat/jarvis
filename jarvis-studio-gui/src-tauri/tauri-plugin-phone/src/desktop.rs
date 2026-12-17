@@ -65,6 +65,9 @@ impl<R: Runtime> Phone<R> {
     pub fn self_test_nightly(&self, _p: SelfTestNightlyRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The overnight self-test is only on Android.", "enabled": false, "nights": [] }))
     }
+    pub fn alarm_clash_config(&self, _p: AlarmClashConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The alarm clash warning is only on Android.", "enabled": false }))
+    }
     pub fn artifact_action(&self, _p: ArtifactRequest) -> crate::Result<ArtifactResponse> {
         let off = unavailable();
         Ok(ArtifactResponse { ok: false, summary: off.summary, code: off.code, path: None, name: None, bytes: None })
@@ -272,6 +275,9 @@ impl<R: Runtime> Phone<R> {
     pub fn reminder_cancel(&self, _p: ReminderCancelRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Reminders on a later day are only available on Android.", "cancelled": false }))
     }
+    pub fn reminder_list(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": true, "summary": "listed", "reminders": [] }))
+    }
     pub fn intents_sync(&self, _p: IntentsSyncRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Standing reminders for getting home or a message are only available on Android.", "homes": 0, "access": false }))
     }
@@ -310,6 +316,9 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn decision_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": true, "summary": "taken", "decisions": [] }))
+    }
+    pub fn decision_list(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": true, "summary": "listed", "decisions": [] }))
     }
     pub fn plan_take(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": true, "summary": "taken", "runs": [] }))

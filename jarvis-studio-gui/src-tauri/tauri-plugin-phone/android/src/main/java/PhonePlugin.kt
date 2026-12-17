@@ -197,6 +197,12 @@ internal class HealthExportArgs {
 }
 
 @InvokeArg
+internal class AlarmClashConfigArgs {
+    /** "get" reads the switch; "on"/"off" sets it (AlarmClash.kt). */
+    var action: String = "get"
+}
+
+@InvokeArg
 internal class SelfTestNightlyArgs {
     /** "get" reads the switch and the kept nights; "on"/"off" sets it (SelfTestNight.kt). */
     var action: String = "get"
@@ -1354,6 +1360,19 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** The later-day reminders still to ring, soonest first, for Settings ▸ Reminders. */
+    @Command
+    fun reminderList(invoke: Invoke) {
+        try {
+            val list = ReminderAlarms.list(activity.applicationContext)
+            invoke.resolve(result(true, "listed").apply {
+                put("reminders", JSONArray(list.map { JSONObject().put("id", it.id).put("text", it.text).put("at", it.at) }))
+            })
+        } catch (e: Exception) {
+            invoke.resolve(result(false, "Couldn't read the reminders: ${e.message}"))
+        }
+    }
+
     /** Drop a later-day reminder: its agenda row was removed. `cancelled` false when
      *  there was none with that id (it had already rung, or was a Clock alarm). */
     @Command
@@ -1892,6 +1911,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 put("enabled", on)
                 put("nights", SelfTestNight.nights(activity.applicationContext))
             })
+        }
+    }
+
+    /** The alarm clash warning's switch (AlarmClash.kt). Read on demand by Settings. */
+    @Command
+    fun alarmClashConfig(invoke: Invoke) {
+        val a = invoke.parseArgs(AlarmClashConfigArgs::class.java)
+        launchCommand(invoke) {
+            val on = AlarmClash.config(activity.applicationContext, a.action.trim())
+            invoke.resolve(result(true, if (on) "on" else "off").apply { put("enabled", on) })
         }
     }
 
@@ -3075,6 +3104,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(d != null, if (d == null) "not_found" else d.optString("state")).apply {
                 put("decision", d ?: JSONObject.NULL)
             })
+        }
+    }
+
+    /** What still waits for an answer (Decisions.waiting), for the app's Waiting list. */
+    @Command
+    fun decisionList(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "listed").apply { put("decisions", Decisions.waiting(activity)) })
         }
     }
 

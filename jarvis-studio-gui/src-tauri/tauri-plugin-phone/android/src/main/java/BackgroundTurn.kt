@@ -3,6 +3,7 @@ package com.jarvis.phone
 import android.app.Activity
 import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -76,6 +77,7 @@ object BackgroundTurn {
     /** How long a phone task waits for the OK: as long as an F4 decision is parked. */
     private val ASK_MS = DecisionCore.PARK_MS
     const val EXTRA_ID = "com.jarvis.phone.BACKGROUND_ASK"
+    const val ACTION_NOT_NOW = "com.jarvis.phone.BACKGROUND_ASK_NOT_NOW"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -407,11 +409,17 @@ object BackgroundTurn {
         val run = NotificationCompat.Action.Builder(0, "Do it", askIntent(ctx, id, nid + 1))
             .setAuthenticationRequired(true)
             .build()
+        // A way to say no that runs nothing: the ask goes, as if it had run out.
+        val notNow = PendingIntent.getBroadcast(
+            ctx, nid + 2,
+            Intent(ctx, BackgroundAskReceiver::class.java).setAction(ACTION_NOT_NOW).putExtra(EXTRA_ID, id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val n = NotificationCompat.Builder(ctx, Decisions.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Your $routine routine needs your OK")
             .setContentText(goal)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$goal\n\nJARVIS will do this on your phone. Nothing runs until you tap Do it."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$goal\n\nJARVIS will do this on your phone. Nothing runs until you tap Do it; Not now skips it."))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -419,12 +427,25 @@ object BackgroundTurn {
             .setTimeoutAfter(ASK_MS)
             .setAutoCancel(true)
             .addAction(run)
+            .addAction(0, "Not now", notNow)
             .build()
         NotificationManagerCompat.from(ctx).notify(nid, n)
         true
     } catch (e: SecurityException) {
         Log.w(TAG, "ask notification not permitted: ${e.message}")
         false
+    }
+
+    /** "Not now": the ask is dropped and nothing runs. No unlock needed, since it only
+     *  takes something away. */
+    fun decline(ctx: Context, id: String) {
+        synchronized(this) {
+            val asks = loadAsks(ctx)
+            asks.remove(id)
+            prefs(ctx).edit().putString(ASKS, asks.toString()).commit()
+        }
+        NotificationManagerCompat.from(ctx).cancel(notificationId(id))
+        Log.i(TAG, "ask $id: not now")
     }
 
     /** "Do it" on an unlocked phone: the phone task runs once, on the native operator,
@@ -571,5 +592,14 @@ class BackgroundTaskActivity : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent?.getStringExtra(BackgroundTurn.EXTRA_ID).orEmpty()
         if (id.isNotEmpty()) BackgroundTurn.approve(this, id) else finish()
+    }
+}
+
+/** A routine's phone task "Not now" (BackgroundTurn.kt): drops the ask, runs nothing. */
+class BackgroundAskReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != BackgroundTurn.ACTION_NOT_NOW) return
+        val id = intent.getStringExtra(BackgroundTurn.EXTRA_ID).orEmpty()
+        if (id.isNotEmpty()) BackgroundTurn.decline(context.applicationContext, id)
     }
 }
