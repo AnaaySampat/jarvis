@@ -61,6 +61,38 @@ export function updateChatToolActivity<T extends ToolChatMessage>(
   });
 }
 
+/** What a parked send's row becomes once its decision is settled, or null while open. */
+function settledState(d: { state: string; ok?: boolean }): ToolActivityEvent["state"] | null {
+  if (d.state === "done") return d.ok ? "completed" : "failed";
+  if (d.state === "failed") return "failed";
+  if (d.state === "declined" || d.state === "expired") return "not_run";
+  return null;
+}
+
+/**
+ * Rows of sends parked on a notification (`decisionId`) settled by what their decisions
+ * did: "Not run" stayed on a send that went through later (device run 2026-12-17). Each
+ * goes through the same sanitized update as a live event. Returns the messages and the
+ * replies whose rows changed (to save).
+ */
+export function settleParkedRows<T extends ToolChatMessage>(
+  messages: T[],
+  decisions: Array<{ id: string; state: string; ok?: boolean }>,
+  now = Date.now(),
+): { messages: Array<T | ToolChatMessage>; changed: ToolChatMessage[] } {
+  let next: Array<T | ToolChatMessage> = messages;
+  const changed = new Set<string>();
+  for (const message of messages)
+    for (const row of message.toolActivity ?? []) {
+      const d = row.decisionId && decisions.find((x) => x.id === row.decisionId);
+      const state = d ? settledState(d) : null;
+      if (!state || state === row.state) continue;
+      next = updateChatToolActivity(next, message.id, { ...row, state, at: Math.max(now, row.at) });
+      changed.add(message.id);
+    }
+  return { messages: next, changed: next.filter((m) => changed.has(m.id)) };
+}
+
 export function safeToolRows(rows: unknown, interrupted = false): ChatToolRow[] {
   if (!Array.isArray(rows)) return [];
   const seen = new Set<string>();

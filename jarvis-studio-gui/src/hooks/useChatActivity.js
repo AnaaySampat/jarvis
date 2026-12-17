@@ -1,9 +1,10 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { onDecisionsSettled } from "../brain/decisions";
 import { ChatActivityStore } from "../brain/chatActivityStore";
 import { resultId } from "../brain/results";
 import { receiptOf } from "../brain/artifacts";
 import { screenshotArtifacts } from "../brain/remote/pc";
-import { finishChatToolReply, updateChatToolActivity } from "./chatToolActivity";
+import { finishChatToolReply, settleParkedRows, updateChatToolActivity } from "./chatToolActivity";
 import { chatFailure } from "../brain/chatFailure";
 /** What the chat shows for a request that threw (brain/chatFailure.ts): a StoppedError's
  *  or the route ladder's own sentence, else a plain description, since other errors
@@ -42,6 +43,20 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
       );
     }
   }, [pushWarning]);
+  // A send parked on its notification and answered there later: its row says what the
+  // decision did, not "Not run" (decisions.ts hands them over when JARVIS is looked at).
+  useEffect(
+    () =>
+      onDecisionsSettled((done) =>
+        setMessages((prev) => {
+          const { messages, changed } = settleParkedRows(prev, done);
+          for (const m of changed)
+            if (!storeRef.current.save(m.id, m.toolActivity || [], true)) warn();
+          return messages;
+        }),
+      ),
+    [setMessages, warn],
+  );
   /** `external`: someone else's words (WhatsApp, Telegram, the PC). `routine`: the name
    *  of the routine this turn runs, so its steps are never read as the user's words. */
   const begin = useCallback(

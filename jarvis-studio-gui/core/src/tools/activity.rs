@@ -278,6 +278,11 @@ pub fn sanitize_activity(event: &Value) -> Option<Value> {
     if let Some(task) = safe_id(event.get("taskId")) {
         out.insert("taskId".into(), json!(task));
     }
+    // A send parked on its notification: its row is settled when that decision is
+    // (decisions.ts), instead of reading "Not run" after it went (device run 2026-12-17).
+    if let Some(decision) = safe_id(event.get("decisionId")) {
+        out.insert("decisionId".into(), json!(decision));
+    }
     if let Some(elapsed) = finite(event.get("elapsedMs")) {
         if elapsed.as_f64().is_some_and(|ms| ms >= 0.0) {
             let capped = if elapsed.as_f64().is_some_and(|ms| ms > 604_800_000.0) {
@@ -620,6 +625,10 @@ mod tests {
             clean["progress"],
             json!({"id": "p1", "kind": "tap", "state": "reported", "at": 6})
         );
+        let parked = json!({"id": "a", "tool": "send_message", "state": "not_run", "at": 1, "decisionId": "d-7f3a"});
+        assert_eq!(sanitize_activity(&parked).unwrap()["decisionId"], "d-7f3a");
+        let odd = json!({"id": "a", "tool": "send_message", "state": "not_run", "at": 1, "decisionId": "<b>"});
+        assert!(sanitize_activity(&odd).unwrap().get("decisionId").is_none());
         let kept = json!({"id": "a", "tool": "set_volume", "input": "Media volume: 40%", "state": "running", "at": 1});
         assert_eq!(
             sanitize_activity(&kept).unwrap()["input"],

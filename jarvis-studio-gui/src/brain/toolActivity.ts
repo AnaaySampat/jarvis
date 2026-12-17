@@ -41,6 +41,8 @@ export interface ToolActivityEvent extends ToolActivityContext {
   summary?: string;
   elapsedMs?: number;
   progress?: ToolProgress;
+  /** A send parked on its notification (Decisions.kt): the row settles with it. */
+  decisionId?: string;
 }
 export type ToolActivityObserver = (event: ToolActivityEvent) => void;
 export function activityToolName(spec: ActionSpec): string {
@@ -71,7 +73,7 @@ export function emitToolActivity(
   observer: ToolActivityObserver | undefined,
   context: ToolActivityContext,
   state: ToolActivityState,
-  details: Pick<ToolActivityEvent, "summary" | "elapsedMs"> = {},
+  details: Pick<ToolActivityEvent, "summary" | "elapsedMs" | "decisionId"> = {},
 ): void {
   try {
     observer?.({ ...context, state, at: Date.now(), ...details });
@@ -138,7 +140,13 @@ export function finishToolActivity(
   ran = true,
 ): void {
   const receipt = agentResult(result, "", context.tool);
-  const acted = (result.data as { acted?: boolean } | undefined)?.acted === true;
+  const data = result.data as { acted?: boolean; decisionId?: unknown } | undefined;
+  const acted = data?.acted === true;
+  // Parked on its notification: the row is settled when that decision is (decisions.ts).
+  const decisionId =
+    result.error === "approval_parked" && typeof data?.decisionId === "string"
+      ? data.decisionId
+      : undefined;
   const { state, summary } = coreCall<{ state: ToolActivityState; summary: string }>(
     "tools.finish_activity",
     ran,
@@ -150,6 +158,7 @@ export function finishToolActivity(
   emitToolActivity(observer, context, state, {
     summary,
     elapsedMs: Math.max(0, Date.now() - started),
+    ...(decisionId ? { decisionId } : {}),
   });
 }
 

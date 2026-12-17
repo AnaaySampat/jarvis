@@ -209,6 +209,8 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
           `I haven't ${calling ? "called" : "sent"} that yet, sir — it's waiting on a notification. ` +
           `Tap ${calling ? "Call" : "Send"} there in the next 2 hours, with the phone unlocked, or Cancel.`,
         error: "approval_parked",
+        // The chat row settles when this decision does (toolActivity.ts, decisions.ts).
+        data: { decisionId },
       };
     return {
       ok: false,

@@ -10,6 +10,16 @@ import { noteApproval } from "./memory/approvals";
 import { noteContactSent } from "./memory/contactChoices";
 import { decisionTake, type DecisionView } from "./platform";
 
+type SettledListener = (done: DecisionView[]) => void;
+const settledListeners = new Set<SettledListener>();
+
+/** Told of the decisions each look hands over (the chat settles a parked send's row:
+ *  hooks/useChatActivity.js). Returns the unsubscribe. */
+export function onDecisionsSettled(listener: SettledListener): () => void {
+  settledListeners.add(listener);
+  return () => settledListeners.delete(listener);
+}
+
 /** Take the decisions native finished since the last look (handed over once). */
 export async function collectDecisions(
   take: () => Promise<DecisionView[]> = decisionTake,
@@ -31,5 +41,13 @@ export async function collectDecisions(
         via: d.answeredBy || "notification",
       });
   }
+  if (done.length)
+    for (const listener of settledListeners) {
+      try {
+        listener(done);
+      } catch {
+        /* A display observer never changes what was recorded. */
+      }
+    }
   return done;
 }

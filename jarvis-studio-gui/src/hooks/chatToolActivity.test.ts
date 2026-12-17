@@ -1,10 +1,15 @@
 import { expect, it } from "vitest";
 import {
   finishChatToolReply,
+  settleParkedRows,
   updateChatToolActivity,
   type ToolChatMessage,
 } from "./chatToolActivity";
-import { toolActivity, type ToolActivityEvent } from "../brain/toolActivity";
+import {
+  finishToolActivity,
+  toolActivity,
+  type ToolActivityEvent,
+} from "../brain/toolActivity";
 const event = (id: string, state: ToolActivityEvent["state"], at = 10): ToolActivityEvent => ({
   ...toolActivity("get_time", {}, id),
   state,
@@ -48,4 +53,40 @@ it("does not fabricate success for calls left pending when the turn ends", () =>
   expect(messages[0].toolActivity?.map((r) => r.state)).toEqual(["not_run", "unconfirmed"]);
   messages = updateChatToolActivity(messages, "reply", event("b", "completed", Date.now() + 1));
   expect(messages[0].toolActivity?.[1].state).toBe("completed");
+});
+
+// Device run 2026-12-17: a send parked on its notification and sent from there later
+// still read "Not run" in the chat.
+it("settles a parked send's row by what its decision did", () => {
+  const events: ToolActivityEvent[] = [];
+  const context = toolActivity("send_message", {}, "s1");
+  finishToolActivity(
+    (e) => events.push(e),
+    context,
+    { ok: false, summary: "Waiting.", error: "approval_parked", data: { decisionId: "d-1" } },
+    0,
+  );
+  expect(events[0]).toMatchObject({ state: "not_run", decisionId: "d-1" });
+  let messages: ToolChatMessage[] = updateChatToolActivity([], "reply", events[0], true);
+  expect(messages[0].toolActivity?.[0].decisionId).toBe("d-1");
+
+  // Still open, or another decision: nothing changes.
+  let settled = settleParkedRows(messages, [{ id: "d-2", state: "done", ok: true }]);
+  expect(settled.changed).toEqual([]);
+  settled = settleParkedRows(messages, [{ id: "d-1", state: "done", ok: true }], Date.now() + 5);
+  expect(settled.messages[0].toolActivity?.[0].state).toBe("completed");
+  expect(settled.changed.map((m) => m.id)).toEqual(["reply"]);
+  messages = settled.messages;
+  for (const [state, ok, shown] of [
+    ["failed", false, "failed"],
+    ["declined", false, "not_run"],
+    ["expired", false, "not_run"],
+  ] as const) {
+    const again = settleParkedRows(
+      updateChatToolActivity([], "r2", { ...events[0], id: "s2" }, true),
+      [{ id: "d-1", state, ok }],
+      Date.now() + 5,
+    );
+    expect(again.messages[0].toolActivity?.[0].state).toBe(shown);
+  }
 });

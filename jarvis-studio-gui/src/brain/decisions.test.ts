@@ -5,7 +5,7 @@ const approval = vi.hoisted(() => vi.fn());
 vi.mock("./memory/contactChoices", () => ({ noteContactSent: noted }));
 vi.mock("./memory/approvals", () => ({ noteApproval: approval }));
 
-import { collectDecisions } from "./decisions";
+import { collectDecisions, onDecisionsSettled } from "./decisions";
 import type { DecisionView } from "./platform";
 
 const view = (state: DecisionView["state"], ok: boolean): DecisionView => ({
@@ -22,6 +22,20 @@ const view = (state: DecisionView["state"], ok: boolean): DecisionView => ({
 });
 
 describe("decisions answered on the notification", () => {
+  it("tells the chat what each look handed over, so a parked row can settle", async () => {
+    const seen = vi.fn();
+    const stop = onDecisionsSettled(seen);
+    await collectDecisions(async () => []);
+    expect(seen).not.toHaveBeenCalled();
+    await collectDecisions(async () => [view("done", true)]);
+    expect(seen).toHaveBeenCalledWith([expect.objectContaining({ id: "done", ok: true })]);
+    stop();
+    await collectDecisions(async () => [view("done", true)]);
+    expect(seen).toHaveBeenCalledTimes(1);
+    noted.mockClear();
+    approval.mockClear();
+  });
+
   it("remembers the contact only for a send that went through", async () => {
     const got = await collectDecisions(async () => [
       view("done", true),
