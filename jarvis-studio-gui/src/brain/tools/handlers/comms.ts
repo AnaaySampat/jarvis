@@ -34,8 +34,11 @@ export const comm: Handler = (spec, deps) => runComm(deps, spec);
 async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult> {
   const calling = spec.type === "call";
   const to = String(spec.to ?? "").trim();
-  const text = String(spec.text ?? "").trim();
   const fileRef = calling ? "" : String(spec.file ?? "").trim();
+  // Words never go with a file: WhatsApp sends a document without them, so a card showing
+  // them beside the file promised words that never arrived (device run 2026-12-17).
+  const said = String(spec.text ?? "").trim();
+  const text = fileRef ? "" : said;
   if (!to)
     return {
       ok: false,
@@ -138,7 +141,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   const reason = calling
     ? `${video ? "video call" : "call"} ${who}${where}${asBefore}`
     : file
-      ? `attach ${file.label}${text ? ` with “${text.slice(0, 200)}”` : ""} for ${who}${where}${asBefore}`
+      ? `attach ${file.label} for ${who}${where}${asBefore}`
       : `send “${text.slice(0, 200)}” to ${who}${where}${asBefore}`;
   // The native decision (Decisions.kt, F4): the same yes is asked on a Send / Cancel
   // notification, which also stays answerable after the card gives up (parked, 2 h).
@@ -167,7 +170,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
             ? "Video call"
             : "Voice call"
           : file
-            ? [`File: ${file.label}. You tap Send in WhatsApp.`, text].filter(Boolean).join("\n")
+            ? `File: ${file.label}. You tap Send in WhatsApp.`
             : text,
         payload,
       )
@@ -224,6 +227,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
             attached: file.name,
             sent: false,
           },
+          ...(said ? { note: WORDS_LEFT_OUT } : {}),
         }
       : result;
   if (!decisionId || !router) {
@@ -377,6 +381,11 @@ async function askWhichOne(
     return { kind: "picked", name: q.options[answer.pick] };
   return fromRow(reply.decision);
 }
+
+/** For the model, when it gave words with a file: they were left out, and why. */
+const WORDS_LEFT_OUT =
+  "The words given with the file were left out: WhatsApp sends a file without them. If " +
+  "they matter, send them in a message of their own.";
 
 /** A file to attach, or the refusal that stops the send before anyone is looked up. */
 type Outgoing =

@@ -357,6 +357,25 @@ describe("one-step messages and calls", () => {
       return { ...base, saveAttachment, decisions };
     }
 
+    it("leaves words out of a file send, and tells the model so (device run 2026-12-17)", async () => {
+      await made();
+      const { deps, decisions, authorizePhoneAction } = filed();
+      const res = await dispatch(
+        { type: "message", to: "mom", text: "Here is the page", file: "jetpage1" },
+        deps,
+      );
+      // WhatsApp sends a document without them: the card and notification never show them.
+      expect(decisions.open).toHaveBeenCalledWith(
+        "message",
+        expect.any(String),
+        "File: Fighter-jet-parts.html (web page, 27 bytes). You tap Send in WhatsApp.",
+        expect.objectContaining({ text: "" }),
+      );
+      expect((authorizePhoneAction.mock.calls[0] as unknown[])[0]).not.toHaveProperty("text");
+      expect(res.summary).not.toContain("Here is the page");
+      expect(res.note).toMatch(/left out/);
+    });
+
     it("asks about exactly that file and person, and reports it attached, not sent", async () => {
       await made();
       const { deps, decisions, saveAttachment, authorizePhoneAction } = filed();
