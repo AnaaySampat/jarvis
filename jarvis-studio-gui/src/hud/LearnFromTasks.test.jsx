@@ -19,6 +19,7 @@ const traces = vi.hoisted(() => ({
 }));
 vi.mock("../brain/memory/operatorTraces", () => traces);
 import { LearnFromTasks } from "./LearnFromTasks";
+import { atlasEnabled, setAtlasEnabled } from "../brain/memory/atlas";
 
 const text = (view) => JSON.stringify(view.toJSON());
 const button = (view, label) =>
@@ -48,12 +49,33 @@ it("shows nothing off the phone", async () => {
 it("is a switch, off until turned on, that says what it keeps", async () => {
   traces.traceStatus.mockResolvedValue({ enabled: false, count: 0, available: true });
   const view = await render();
-  const box = view.root.findByProps({ type: "checkbox" });
+  const [box] = view.root.findAllByProps({ type: "checkbox" });
   expect(box.props.checked).toBe(false);
-  expect(text(view)).toContain("what you asked for and which controls it used, never the text it typed");
+  expect(text(view)).toContain(
+    "what you asked for and which controls it used, never the text it typed",
+  );
   expect(traces.listTraces).not.toHaveBeenCalled();
   await act(async () => box.props.onChange({ target: { checked: true } }));
   expect(traces.setTracing).toHaveBeenCalledWith(true);
+});
+
+it("has an App Atlas switch, off until turned on, that turns learning on with it", async () => {
+  setAtlasEnabled(false);
+  traces.traceStatus.mockResolvedValue({ enabled: false, count: 0, available: true });
+  const view = await render();
+  const atlas = view.root.findAllByProps({ type: "checkbox" })[1];
+  expect(atlas.props.checked).toBe(false);
+  expect(text(view)).toContain("asks you before it presses Send, never pays");
+  await act(async () => atlas.props.onChange({ target: { checked: true } }));
+  expect(atlasEnabled()).toBe(true);
+  expect(traces.setTracing).toHaveBeenCalledWith(true);
+  expect(text(view)).toContain("No skills yet");
+  await act(async () =>
+    view.root
+      .findAllByProps({ type: "checkbox" })[1]
+      .props.onChange({ target: { checked: false } }),
+  );
+  expect(atlasEnabled()).toBe(false);
 });
 
 it("lists kept tasks, makes a playbook from one, and says why another can't be", async () => {

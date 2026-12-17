@@ -9,7 +9,9 @@
  * (the run stops before it) and nothing is repaired.
  */
 
+import { coreCall } from "../core";
 import { makeKV } from "./store";
+import type { Playbook } from "./proceduralTypes";
 
 const KEY = "jarvis.appAtlas.enabled";
 const kv = makeKV();
@@ -30,4 +32,15 @@ export function setAtlasEnabled(on: boolean): void {
   } catch {
     // Storage unavailable: the switch stays off.
   }
+}
+
+/** "Done in 2 s. I've done this 4 times." (visible learning). */
+export function doneLine(workflow: Playbook, stepsMs: number | undefined): string {
+  const times = coreCall<number>("memory.atlas_run_count", workflow);
+  const took =
+    typeof stepsMs === "number" && stepsMs >= 0
+      ? `Done in ${Math.max(1, Math.round(stepsMs / 1000))} s`
+      : "Done";
+  const count = times <= 1 ? "" : ` I've done this ${times} times.`;
+  return `${took}, every step checked.${count}`;
 }

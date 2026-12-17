@@ -15,7 +15,7 @@
 import { coreCall } from "../core";
 import { demonstrationCommand, workflowRunCommand } from "../platform";
 import { appMatches } from "./proceduralValidation";
-import { atlasEnabled } from "./atlas";
+import { atlasEnabled, doneLine } from "./atlas";
 import {
   getPromotedWorkflow,
   listPlaybooks,
@@ -44,6 +44,9 @@ export interface Recording {
   truncated: boolean;
   /** `trace` for an operator trace (operatorTraces.ts); absent for a demonstration. */
   source?: string;
+  /** A trace's task, and where each value of the run sat in its words (App Atlas). */
+  goal?: string;
+  goalSlots?: { source: string; event: number; from: number; to: number }[];
 }
 
 export interface RecordingStatus {
@@ -70,6 +73,9 @@ export interface ReplayResult {
   brink?: string;
   /** How long the steps took, in ms (App Atlas: "Done in 2 s"). */
   stepsMs?: number;
+  /** Nothing the user asked for happened, and the slow way (the operator) may still do
+   *  it: the skill couldn't run, or the app's screens no longer match it. */
+  fallback?: boolean;
 }
 
 interface NativeReply {
@@ -181,11 +187,17 @@ export async function replayWorkflow(
   },
 ): Promise<ReplayResult> {
   const stored = listPlaybooks().find((p) => p.workflowId === workflowId);
-  if (!stored?.app) return { ok: false, summary: "I don't have that learned task." };
+  if (!stored?.app)
+    return { ok: false, fallback: true, summary: "I don't have that learned task." };
   const env = await workflowRunCommand<NativeReply & WorkflowEnvironment>("env", {
     packageName: stored.app.packageName,
   });
-  if (!env?.ok) return { ok: false, summary: env?.summary || "Replaying needs the Android app." };
+  if (!env?.ok)
+    return {
+      ok: false,
+      fallback: true,
+      summary: env?.summary || "Replaying needs the Android app.",
+    };
   const environment: WorkflowEnvironment = {
     packageName: env.packageName,
     versionCode: env.versionCode,
@@ -198,6 +210,7 @@ export async function replayWorkflow(
     if (!workflow) {
       return {
         ok: false,
+        fallback: true,
         summary: `“${stored.name}” can't run on its own: it needs three verified test runs on this version of the app first.`,
       };
     }
@@ -227,7 +240,7 @@ export async function replayWorkflow(
   });
   if (!started?.ok) {
     // Nothing ran, so nothing is recorded against the workflow.
-    return { ok: false, summary: started?.summary || "The replay couldn't start." };
+    return { ok: false, fallback: true, summary: started?.summary || "The replay couldn't start." };
   }
 
   let seen = 0;
@@ -293,11 +306,13 @@ export async function replayWorkflow(
       brink,
       stepsMs,
       summary:
-        (recorded.promoted
+        (recorded.promoted && workflow.status !== "promoted"
           ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`
           : opts.mode === "trial"
             ? `Done — every step checked. ${recorded.summary}`
-            : `Done — every step of “${workflow.name}” checked.`) + handoff,
+            : atlas && recorded.workflow?.atlas?.template
+              ? doneLine(recorded.workflow, stepsMs)
+              : `Done — every step of “${workflow.name}” checked.`) + handoff,
       promoted: recorded.promoted,
     };
   }
@@ -311,6 +326,7 @@ export async function replayWorkflow(
     recordWorkflowDrift(workflowId, drift);
     return {
       ok: false,
+      fallback: true,
       summary: `${result.summary}. The app's screens have changed, so “${workflow.name}” is off until you record it again.`,
     };
   }

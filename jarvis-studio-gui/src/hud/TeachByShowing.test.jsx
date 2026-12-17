@@ -4,10 +4,12 @@ import { expect, it, vi } from "vitest";
 const store = vi.hoisted(() => ({
   updatePlaybookDetails: vi.fn(() => ({ ok: true, summary: "Saved." })),
   retestWorkflow: vi.fn(() => ({ ok: true, summary: "back to learning" })),
+  approveFromShadow: vi.fn(() => ({ ok: true, summary: "“send … to …” is on." })),
 }));
 vi.mock("../brain/memory/proceduralLearning", () => store);
 vi.mock("../brain/memory/demonstration", () => ({ replayWorkflow: vi.fn() }));
 import { PlaybookDetails } from "./TeachByShowing";
+import { setAtlasEnabled } from "../brain/memory/atlas";
 
 const text = (view) => JSON.stringify(view.toJSON());
 const card = (over = {}) => ({
@@ -78,4 +80,41 @@ it("renames from the card and offers a disabled one another test", async () => {
   await act(async () => button(view, "Save").props.onClick());
   expect(store.updatePlaybookDetails).toHaveBeenCalledWith("wf_1", "Leg day", ["leg day", "legs"]);
   expect(onChanged).toHaveBeenCalledTimes(2);
+});
+
+it("shows a learned skill's request and match score, and turns it on only from your tap", async () => {
+  setAtlasEnabled(true);
+  const onChanged = vi.fn();
+  const learned = card({
+    name: "send … to …",
+    template: "send {message} to {contact}",
+    brink: "Send",
+    atlas: { ready: false, why: "", promotable: false, matches: 2, observed: 3, heals: 0 },
+  });
+  let view;
+  await act(async () => {
+    view = create(<PlaybookDetails playbook={learned} onChanged={onChanged} />);
+  });
+  expect(text(view)).toContain("Learning “send … to …”, asking you before it presses “Send”");
+  expect(text(view)).toContain("Matched what you did 2 of 3 times");
+  expect(button(view, "Turn on")).toBeUndefined();
+
+  const good = { ...learned, atlas: { ...learned.atlas, promotable: true, matches: 3 } };
+  await act(async () => view.update(<PlaybookDetails playbook={good} onChanged={onChanged} />));
+  await act(async () => button(view, "Turn on").props.onClick());
+  expect(store.approveFromShadow).toHaveBeenCalledWith("wf_1");
+  expect(onChanged).toHaveBeenCalled();
+
+  // App Atlas off: no Turn on.
+  setAtlasEnabled(false);
+  await act(async () =>
+    view.update(<PlaybookDetails playbook={{ ...good }} onChanged={onChanged} />),
+  );
+  expect(button(view, "Turn on")).toBeUndefined();
+  await act(async () =>
+    view.update(
+      <PlaybookDetails playbook={{ ...good, status: "promoted" }} onChanged={onChanged} />,
+    ),
+  );
+  expect(text(view)).toContain("Ready. Say something like “send … to …”");
 });

@@ -50,6 +50,41 @@ export async function directCommandTurn(
 }
 
 /**
+ * App Atlas: a request in the shape of a skill learned from an earlier phone task, run
+ * straight away with no model (`run_workflow`, through validation and the dispatcher
+ * like any direct command). Undefined, so the request goes on to a model turn and the
+ * operator, when it doesn't validate or nothing the user asked for happened (the skill
+ * couldn't start, or the app's screens no longer match it).
+ */
+export async function atlasTurn(
+  ctx: BrainContext,
+  skill: { workflowId: string; parameters: Record<string, string> },
+  config: BrainConfig,
+  deps: DispatchDeps,
+  text: string,
+  display: string | undefined,
+  request: ChatRequestContext | undefined,
+): Promise<TurnOutput | undefined> {
+  const call: ToolCall = {
+    id: "atlas",
+    name: "run_workflow",
+    args: { workflow_id: skill.workflowId, parameters: JSON.stringify(skill.parameters) },
+  };
+  const available = toolPalette(config, { availability: await ctx.platform.toolAvailability?.() });
+  if (validateToolCall(call, available)) return undefined;
+  const result = await standalone(ctx, toSpec(call.name, call.args), deps, text, call.name);
+  if (result.error === "workflow_fallback") return undefined;
+  await rememberTurn(ctx, { role: "user", content: text, display }, request);
+  result.call = { name: call.name, args: call.args ?? {} };
+  await rememberTurn(
+    ctx,
+    { role: "assistant", content: result.summary, trace: traceOf([result]) },
+    request,
+  );
+  return { reply: result.summary, toolResults: [result], status: result.result?.status };
+}
+
+/**
  * A matched chain of direct commands (directCommands.ts `directChain`), each step run in
  * order through `standalone` like a lone direct command. Undefined when any step doesn't
  * validate: then the whole request goes on to a model turn. The steps are independent, so

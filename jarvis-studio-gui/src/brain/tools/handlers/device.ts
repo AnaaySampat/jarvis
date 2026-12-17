@@ -6,6 +6,7 @@
 
 import type { Handler } from "./shared";
 import { runPhone } from "./phone";
+import { forgetLearned, forgetLearnedLine } from "../../memory/atlasSkills";
 
 export const screenshot: Handler = (_spec, { platform }) => platform.screen.screenshot();
 export const openApp: Handler = (spec, { platform }) =>
@@ -131,7 +132,12 @@ export const logForget: Handler = (spec, { platform }) => {
       error: "nothing_named",
       summary: "Say what to forget: an app, a person, some words, a time span, or everything.",
     });
-  return forget(f);
+  // What App Atlas learned from phone tasks goes too, where it fits what was named.
+  return forget(f).then(async (res) => {
+    const learned = await forgetLearned(f).catch(() => ({ skills: 0, traces: 0 }));
+    const line = forgetLearnedLine(learned);
+    return line ? { ...res, summary: `${res.summary} ${line}` } : res;
+  });
 };
 export const notificationAct: Handler = (spec, { platform }) =>
   platform.direct.pressNotification(

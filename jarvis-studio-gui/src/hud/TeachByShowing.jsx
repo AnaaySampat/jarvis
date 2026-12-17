@@ -4,7 +4,13 @@
    from the user's tap: no voice command, model tool or remote request can start one. */
 
 import { useEffect, useState } from "react";
-import { retestWorkflow, updatePlaybookDetails } from "../brain/memory/proceduralLearning";
+import {
+  approveFromShadow,
+  retestWorkflow,
+  updatePlaybookDetails,
+} from "../brain/memory/proceduralLearning";
+import { atlasEnabled } from "../brain/memory/atlas";
+import { skillName as shapeOf } from "../brain/memory/atlasSkills";
 import {
   cancelRecording,
   compileDemonstration,
@@ -206,8 +212,26 @@ export function RecordDemonstration({ onSaved }) {
 
 const words = (name) => name.replace(/_/g, " ");
 
+/** A skill App Atlas learned from your phone tasks: what it answers and where it stands. */
+function learnedStep(p) {
+  const shape = `“${shapeOf(p.template)}”`;
+  const asks = p.brink ? `, asking you before it presses “${p.brink}”` : "";
+  if (p.status === "promoted")
+    return `Ready. Say something like ${shape} and JARVIS does it${asks}.`;
+  if (p.status === "candidate") {
+    const a = p.atlas;
+    const record = a?.observed
+      ? `Matched what you did ${a.matches} of ${a.observed} times.`
+      : "Learned from one of your phone tasks; JARVIS checks it against the next ones.";
+    const left = 3 - p.verified;
+    return `Learning ${shape}${asks}. ${record} ${a?.promotable ? "You can turn it on now." : `Or test-run it ${left} more ${left === 1 ? "time" : "times"}.`}`;
+  }
+  return "Off: the app's screens changed. JARVIS learns it again the next time it does this task.";
+}
+
 /** What the card says to do next, by status. */
 function nextStep(p) {
+  if (p.template) return learnedStep(p);
   const say = `“run ${p.name}”${p.triggers.length ? ` or “${p.triggers[0]}”` : ""}`;
   if (p.status === "promoted") return `Ready. Say ${say} and JARVIS does it, checking each step.`;
   if (p.status === "candidate") {
@@ -239,6 +263,12 @@ export function PlaybookDetails({ playbook: p, justSaved, onChanged }) {
   };
   const retest = () => {
     const out = retestWorkflow(p.id);
+    setNote(out.summary);
+    if (out.ok) onChanged?.();
+  };
+  // App Atlas: the one tap that turns a skill on from its shadow record. Only here.
+  const turnOn = () => {
+    const out = approveFromShadow(p.id);
     setNote(out.summary);
     if (out.ok) onChanged?.();
   };
@@ -296,6 +326,11 @@ export function PlaybookDetails({ playbook: p, justSaved, onChanged }) {
       ) : (
         <button type="button" className="memx-open" onClick={() => setEditing(true)}>
           Rename / phrases
+        </button>
+      )}
+      {p.status === "candidate" && p.atlas?.promotable && atlasEnabled() && (
+        <button type="button" className="memx-open" onClick={turnOn}>
+          Turn on
         </button>
       )}
       {p.status === "disabled" && (

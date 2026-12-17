@@ -48,6 +48,9 @@ export const runWorkflow: Handler = async (spec, deps) => {
   return {
     ok: out.ok,
     summary: out.summary,
+    // Nothing happened that the user asked for: a learned skill's request goes on to a
+    // model turn (requests/directPaths.ts `atlasTurn`), the operator the slow way.
+    ...(out.fallback ? { error: "workflow_fallback" } : {}),
     ...(out.brink ? { brink: out.brink } : {}),
     ...(out.ok
       ? { verification: { status: "verified" as const, method: "workflow_postconditions" } }

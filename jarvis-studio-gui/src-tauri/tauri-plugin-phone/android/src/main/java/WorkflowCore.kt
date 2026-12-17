@@ -388,6 +388,10 @@ class WorkflowRun(
         val b = workflow.brink ?: return "" to ""
         val label = b.label
         val ask = approve ?: return "not_asked" to " I stopped before “$label”; nothing was sent."
+        // Nothing would tie an OK to one chat (no typed words, no chosen row): don't ask.
+        if (typedAnchors().isEmpty() && whoAnchors().isEmpty()) {
+            return "unanchored" to " I couldn't tell which chat “$label” was for, so I didn't press it. Nothing was sent."
+        }
         val first = device.observe()
         val (resolved, obs, drift) = resolve(fix(b.selector), first)
         var node = resolved
@@ -430,16 +434,27 @@ class WorkflowRun(
         }
     }
 
-    /** Still the screen the user said yes about: same app, every typed value still in its box. */
+    /** Still the screen the user said yes about: same app, every typed value still in its
+     *  box, and the person or row the skill chose still named on screen (a chat's header). */
     private fun sameMoment(asked: OpObservation, now: OpObservation): Boolean {
         // Not the window id: the decision screen and the unlock can bring the same chat back
-        // as a new window. The typed words are what tie the OK to this chat: another chat's
-        // box won't hold them.
+        // as a new window. The typed words and the chosen name are what tie the OK to this
+        // chat: two chats can hold the same draft, but not under the same name.
         if (now.app != workflow.packageName || now.app != asked.app) return false
-        val typed = workflow.steps.filter { it.action == "set_text" && it.selector != null }
-            .map { WfCondition.Value(it.selector!!, it.parameter) }
-        return typed.all { holds(it, now, null) }
+        val typed = typedAnchors()
+        val who = whoAnchors()
+        if (typed.isEmpty() && who.isEmpty()) return false
+        return typed.all { holds(it, now, null) } && who.all { key -> now.nodes.any { textMatches(it, key) } }
     }
+
+    private fun typedAnchors(): List<WfCondition.Value> =
+        workflow.steps.filter { it.action == "set_text" && it.selector != null }
+            .map { WfCondition.Value(it.selector!!, it.parameter) }
+
+    /** The words of each value a "row whose text equals" step picked (the contact). */
+    private fun whoAnchors(): List<String> =
+        workflow.steps.mapNotNull { it.selector?.textParameter?.takeIf(String::isNotEmpty) }.distinct()
+            .mapNotNull { params[it]?.let(::wordsKey)?.takeIf(String::isNotEmpty) }
 
     /** The policy judges the brink as it would a tap the model asked for: R2 at most. */
     private fun sendsOnly(node: OpNode, obs: OpObservation): Boolean {

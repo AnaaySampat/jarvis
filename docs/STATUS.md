@@ -20,17 +20,29 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
-**Built 2026-12-17, never run on a device: App Atlas, first slices (MASTERPLAN idea 2).** Behind a switch, off by
-default. A phone task's trace can compile into a skill that ends on a step JARVIS asks about first (the *brink*: Send,
-Share, Post or Reply, never a pay, delete or sign-in, and never in a payment or bank app). Each run asks on an F4
-decision (unlock required, private on the lock screen), and after the OK presses only if the same app and typed
-words are still showing; a press that isn't seen to go through is never called sent and never counts as a verified run.
-A step that no longer matches is repaired, first by what stayed of its selector, then by the operator doing that one
-step at R1 (nothing pre-approved, any OK declined, at most 2 a run). **A repair makes a model call** with the step's
-intent, which for a typing step includes the value being typed: a skill that ran with no model call can now make one
-when the app changed. A repaired run gives no receipt; the repair is kept as the next revision with no shadow record
-and no approval, so it earns trust again. Still to come: matching requests to skills, shadow promotion in Memory, the
-Memory view's counts and the Self-test night checks.
+**Built 2026-12-17, never run on a device: App Atlas (MASTERPLAN idea 2).** Behind a switch, off by default (Memory ▸
+Playbooks ▸ Learn from my phone tasks ▸ App Atlas; turning it on also turns on learning from phone tasks).
+*Learning.* After a typed or spoken request that ran exactly one phone task the checker passed, the task's trace is
+compiled into a skill named for the request's shape ("send … to …"), with the request's own words as its slots. It
+starts as a candidate; nothing typed is stored. A second run that took the same path is a shadow observation, not a new
+skill. *Brink.* A skill may end on a step JARVIS asks about first (Send, Share, Post or Reply, never a pay, delete or
+sign-in, and never in a payment or bank app). Each run asks on an F4 decision (unlock required, private on the lock
+screen); after the OK it presses only if the same app, the typed words and the chosen contact's name are all still
+showing, and a skill with neither typed words nor a contact to check is never asked or pressed. A press that isn't seen
+to go through is never called sent and never counts as a verified run. *Self-healing.* A step that no longer matches is
+repaired, first by what stayed of its selector, then by the operator doing that one step at R1 (nothing pre-approved,
+any OK declined, at most 2 a run, a skill healed more than 3 times stops running). **A repair makes a model call** with
+the step's intent, which for a typing step includes the value being typed. A repaired run gives no receipt; the repair
+is kept as the next revision with no shadow record and no approval, so it earns trust again. *Shadow promotion.* While
+the switch is on, each slow run of a request a candidate fits is compared with that candidate's path; at 3 matches and
+at least 4 in 5 of the last 10, Memory ▸ Playbooks shows "Matched what you did 3 of 3 times" and a Turn on button, the
+only way a shadow record turns a skill on (3 verified test runs still work too). A mismatch lowers the score; turning
+the switch off stops skills that were turned on that way. *Running.* An instant request that fits exactly one ready
+skill runs it with no model call ("Done in 2 s, every step checked. I've done this 4 times."); if the skill is missing,
+not ready or the screen drifted, the request goes to the usual operator. Memory ▸ Playbooks lists how many skills each
+app has ("In WhatsApp, I know 2 things"). *Forget.* "Forget the messages from Priya" or "forget WhatsApp" also drops
+the App Atlas skills and traces that name that person or app (playbooks you recorded yourself stay). Not built: the
+Self-test night's Atlas checks. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 **Built 2026-12-17, never run on a device: the rest of F3 and F4.** (MASTERPLAN foundations, item 1 of what was
 left.) *Event log (F3).* Settings ▸ Devices ▸ What did I miss now has a switch per source, each off by default and each

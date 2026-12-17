@@ -23,6 +23,7 @@ import {
   type WorkflowCondition,
 } from "./proceduralTypes";
 import { coreCall } from "../core";
+import { atlasEnabled } from "./atlas";
 import {
   appMatches,
   clone,
@@ -80,17 +81,38 @@ function makeDraft(name: string, steps: string, triggers: string[], existing?: P
   };
 }
 
+/** What App Atlas's core says about a skill: whether it may run, why, and its shadow
+ *  record ("matched you 4 of 5 times", `promotable` once the user may turn it on). */
+export interface AtlasReadiness {
+  ready: boolean;
+  why: string;
+  promotable: boolean;
+  matches: number;
+  observed: number;
+  heals: number;
+}
+
 /**
  * May this revision run on its own? Three verified replays, or (App Atlas) a shadow
  * record that matched the slow runs plus the user's tap in Memory, for this very
  * revision, and not too many repairs in a row (core `memory.atlas_readiness`).
  */
-export function workflowReady(workflow: Playbook): boolean {
-  return coreCall<{ ready: boolean }>(
+export function atlasReadiness(workflow: Playbook): AtlasReadiness {
+  // With App Atlas off, a skill runs only on three verified replays, as before Atlas: a
+  // tap that turned it on from its shadow record doesn't count (it does again once on).
+  const judged =
+    workflow.atlas?.approvedAt !== undefined && !atlasEnabled()
+      ? { ...workflow, atlas: { ...workflow.atlas, approvedAt: undefined } }
+      : workflow;
+  return coreCall<AtlasReadiness>(
     "memory.atlas_readiness",
-    workflow,
+    judged,
     qualifyingSuccesses(workflow).length,
-  ).ready;
+  );
+}
+
+export function workflowReady(workflow: Playbook): boolean {
+  return atlasReadiness(workflow).ready;
 }
 
 function normalizeV2(value: unknown): Playbook | null {
@@ -665,6 +687,15 @@ export function removePlaybook(nameOrQuery: string): WorkflowMutationResult {
   return { ok: true, summary: `Forgot the playbook “${target.name}”.` };
 }
 
+/** Remove these workflows by id (F3 forget of what App Atlas learned). How many went. */
+export function removeWorkflows(ids: string[]): number {
+  if (!ids.length) return 0;
+  const playbooks = load();
+  const kept = playbooks.filter((item) => !ids.includes(item.workflowId));
+  if (kept.length !== playbooks.length) save(kept);
+  return playbooks.length - kept.length;
+}
+
 export function describePlaybooks(): WorkflowMutationResult {
   const playbooks = load();
   if (!playbooks.length) {
@@ -688,7 +719,7 @@ const runnableWorkflows = () =>
       item.enabled &&
       item.app &&
       validateWorkflow(item).ok &&
-      qualifyingSuccesses(item).length >= REQUIRED_VERIFIED_SUCCESSES,
+      workflowReady(item),
   );
 
 /** Is any workflow runnable? Decides whether `run_workflow` is offered. */

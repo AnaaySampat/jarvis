@@ -18,9 +18,12 @@ class WorkflowAtlasTest {
         var sendId: String = id("send"),
         var sendDesc: String = "Send",
         val inert: Boolean = false,
+        /** Open on a list of chats first; tapping one names it in the chat's header. */
+        val withList: Boolean = false,
     ) : OperatorDevice {
         var screen = "jarvis"
         var typed = ""
+        var header = ""
         val actions = mutableListOf<String>()
         private var gen = 0L
 
@@ -30,6 +33,10 @@ class WorkflowAtlasTest {
                 "chat" -> listOf(
                     OpNode(0, id = id("entry"), description = "Message", editable = true, text = typed),
                     OpNode(1, id = sendId, description = sendDesc),
+                ) + if (header.isEmpty()) emptyList() else listOf(OpNode(2, id = id("header"), text = header))
+                "list" -> listOf(
+                    OpNode(0, id = id("row"), text = "Dad", clickable = true),
+                    OpNode(1, id = id("row"), text = "Mom", clickable = true),
                 )
                 "sent" -> listOf(OpNode(0, id = id("bubble"), description = "Sent message"))
                 else -> emptyList()
@@ -37,8 +44,18 @@ class WorkflowAtlasTest {
             return OpObservation(if (screen == "jarvis") "com.jarvis.app" else pkg, nodes, generation = gen)
         }
         override suspend fun screenshot(): String? = null
-        override suspend fun openApp(name: String): OpResult { actions += "open"; screen = "chat"; return OpResult(true, "opened") }
+        override suspend fun openApp(name: String): OpResult {
+            actions += "open"
+            screen = if (withList) "list" else "chat"
+            return OpResult(true, "opened")
+        }
         override suspend fun tap(target: OpTarget): OpResult {
+            if (screen == "list") {
+                header = listOf("Dad", "Mom")[target.index]
+                actions += "row:$header"
+                screen = "chat"
+                return OpResult(true, "tapped")
+            }
             actions += "tap:${target.index}"
             if (screen == "chat" && target.index == 1 && !inert) screen = "sent"
             return OpResult(true, "tapped")
@@ -77,10 +94,11 @@ class WorkflowAtlasTest {
         wf: Workflow = Workflow.parse(json()),
         approve: (suspend (String) -> OperatorAnswer)? = null,
         repair: (suspend (WfStep, String) -> WfSelector?)? = null,
+        params: Map<String, String> = mapOf("message" to "running late"),
     ) = runBlocking {
         var t = 0L
         WorkflowRun(
-            device, wf, mapOf("message" to "running late"), "run_1", 1L, "1",
+            device, wf, params, "run_1", 1L, "1",
             pollMs = 1, resolveTimeoutMs = 20, postTimeoutMs = 20, now = { t++ },
             approve = approve, repair = repair, appLabel = "Chat",
         ).run()
@@ -142,6 +160,55 @@ class WorkflowAtlasTest {
         val out = run(chat, wf = Workflow.parse(json()), approve = { OperatorAnswer.Picked("yes") })
         // The stored selector still says Send, so on this screen it's gone, and nothing is tapped.
         assertTrue(out.brink in setOf("gone", "refused"))
+        assertFalse(chat.actions.contains("tap:1"))
+    }
+
+    /** The chat skill, choosing the chat by name first: "the row whose text equals {contact}". */
+    private fun contactJson(typing: Boolean = true): JSONObject {
+        val wf = JSONObject(json().toString())
+        val steps = wf.getJSONArray("procedure")
+        val pick = JSONObject(
+            """
+            {"stepId":"s0b","action":"tap","selector":{"packageName":"$pkg","resourceId":"${id("row")}","textEquals":{"parameter":"contact"}},
+             "postconditions":[{"kind":"element_present","selector":{"packageName":"$pkg","resourceId":"${id("send")}"}}]}
+            """,
+        )
+        val procedure = org.json.JSONArray().put(steps.get(0)).put(pick)
+        if (typing) procedure.put(steps.get(1))
+        val params = org.json.JSONArray().put(JSONObject("""{"name":"contact","type":"text","required":true}"""))
+        if (typing) params.put(wf.getJSONArray("parameters").get(0))
+        return wf.put("procedure", procedure).put("parameters", params)
+    }
+
+    @Test
+    fun theSameDraftInAnotherChatIsNeverSentTo() {
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        val same = FakeChat(withList = true)
+        val ok = run(same, Workflow.parse(contactJson()), approve = { OperatorAnswer.Picked("yes") }, params = params)
+        assertEquals("pressed", ok.brink)
+        assertEquals(listOf("open", "row:Dad", "set:running late", "tap:1"), same.actions)
+
+        // While the user said yes, the phone landed in Mom's chat holding the same draft.
+        val chat = FakeChat(withList = true)
+        val out = run(chat, Workflow.parse(contactJson()), approve = { chat.header = "Mom"; OperatorAnswer.Picked("yes") }, params = params)
+        assertEquals("changed", out.brink)
+        assertFalse(chat.actions.contains("tap:1"))
+        assertTrue(out.summary, out.summary.contains("Nothing was sent"))
+    }
+
+    @Test
+    fun aSendWithNothingToTieItToOneChatIsNeverAskedOrPressed() {
+        val chat = FakeChat()
+        var asked = false
+        val wf = Workflow.parse(
+            JSONObject(json().toString()).apply {
+                put("parameters", org.json.JSONArray())
+                put("procedure", org.json.JSONArray().put(getJSONArray("procedure").get(0)))
+            },
+        )
+        val out = run(chat, wf, approve = { asked = true; OperatorAnswer.Picked("yes") }, params = emptyMap())
+        assertEquals("unanchored", out.brink)
+        assertFalse(asked)
         assertFalse(chat.actions.contains("tap:1"))
     }
 
