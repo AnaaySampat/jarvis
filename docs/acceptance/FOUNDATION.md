@@ -79,7 +79,9 @@ The app's Settings ▸ Diagnostics ▸ Run self-test shares a `jarvis-self-test.
 ledger's top-level keys, the counted ones left empty and its results under `self_test`, which
 the gate doesn't read. It is scripted on-device evidence (permissions, the bridge, one
 read-only tool), useful beside a live run's notes, never a live run: don't copy its results
-into `runs`.
+into `runs`. With "Also run it overnight" on, the phone writes the same file each night
+(`"trigger": "overnight"` and the `night` under `self_test`, the last 7 kept): the same
+rule applies.
 
 Set `build_id` to an immutable identifier for **both** candidate binaries/source
 revisions (including the Android APK SHA-256). Every record must use that exact

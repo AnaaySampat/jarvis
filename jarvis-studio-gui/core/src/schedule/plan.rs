@@ -22,7 +22,7 @@ use crate::js;
 use crate::language::direct_commands::{
     describe, direct_chain, direct_command, DirectCall, DirectCommand, Step, MAX_CHAIN,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 /// The plan format. Version 1 is the task store's empty default (`AutonomyTaskStore.kt`).
@@ -108,8 +108,9 @@ fn says(call: &DirectCall) -> Option<String> {
     Some(describe(&step))
 }
 
-/// What [`check_plan`] found.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// What [`check_plan`] found. Also read back from Kotlin's `PlanCore.check`, which the
+/// overnight self-test compares with this reader on the phone (`setup::self_test`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Verdict {
     pub ok: bool,
     /// Empty when ok; otherwise one short code, the same codes `PlanCore.check` gives.

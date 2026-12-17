@@ -8,8 +8,9 @@
 //!
 //! The spike's question (ARCHITECTURE §10): can the app's own native library, loaded in
 //! a process the WebView never started, answer the core's pure decisions, and at what
-//! cost? Today only the plan runner asks, and only as a second reader of a plan it has
-//! already read itself (`PlanCore.agreed`). Nothing here touches the phone.
+//! cost? The plan runner asks as a second reader of a plan it has already read itself
+//! (`PlanCore.agreed`); the overnight self-test (`SelfTestNight.kt`) asks for its verdicts
+//! (`setup.overnight_test`). Nothing here touches the phone.
 //!
 //! Panics: the release profile aborts on panic, so a panic here would end the app's
 //! process. Nothing on this path panics: the bridge returns errors as values, and every

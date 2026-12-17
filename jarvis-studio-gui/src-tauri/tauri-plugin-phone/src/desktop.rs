@@ -62,6 +62,9 @@ impl<R: Runtime> Phone<R> {
         Ok(HealthStatusResponse::default())
     }
     unavailable_command!(health_export(HealthExportRequest));
+    pub fn self_test_nightly(&self, _p: SelfTestNightlyRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The overnight self-test is only on Android.", "enabled": false, "nights": [] }))
+    }
     pub fn artifact_action(&self, _p: ArtifactRequest) -> crate::Result<ArtifactResponse> {
         let off = unavailable();
         Ok(ArtifactResponse { ok: false, summary: off.summary, code: off.code, path: None, name: None, bytes: None })

@@ -27,6 +27,15 @@ export interface NativeHealth {
 export const readEcosystemHealth = () => phoneJson<NativeHealth>("health_status", {});
 export const exportDiagnostics = (diagnosticsJson: string) =>
   phoneInvoke("health_export", { diagnosticsJson });
+/** The overnight self-test's switch ("get" reads it) and the nights it kept, newest first,
+ *  each a self-test file (`selfTest.ts`) written natively with JARVIS closed
+ *  (SelfTestNight.kt, MASTERPLAN idea 11). Null off-device. */
+export interface SelfTestNightly {
+  enabled: boolean;
+  nights: unknown[];
+}
+export const selfTestNightly = (action: "get" | "on" | "off") =>
+  phoneJson<SelfTestNightly>("self_test_nightly", { action });
 /** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
  *  any artifact shares as a file; a document (as HTML) goes to Android's print screen, which
  *  saves PDFs. `name`: the title over the page or of the print job, or the file's name. */

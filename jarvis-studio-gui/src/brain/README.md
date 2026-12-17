@@ -41,7 +41,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders), `schedule/missions.ts` (missions; `Missions.kt` asks the same module over JNI) | `schedule/` |
 | `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
 | `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
-| `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS) | `setup/self_test.rs` |
+| `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS; the overnight run's, from Kotlin over JNI) | `setup/self_test.rs` |
 | `remote/pcTools.ts` (the PC's read-only tools: the listing's checks, freshness, call arguments, the fenced result; the link, cache and timers stay TS) | `remote/pc_tools.rs` |
 | `intentLog.ts` (typed intent beside the word lists; storage stays TS) | `policy/intent.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |

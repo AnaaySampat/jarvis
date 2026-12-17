@@ -3,6 +3,36 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## The overnight self-test (added 2026-12-16)
+
+Rust and JS tests pass; `SelfTestNightCoreTest` passed in a standalone JVM harness against a host build of the JNI
+library, and `SelfTestNight.kt` was only type-checked against hand-written stubs: the Build APK workflow's compile is the
+first real one. Use a debug build so `adb logcat -s SelfTestNight` and `adb shell cmd jobscheduler` are available.
+
+- [ ] **Off by default.** Settings ▸ Diagnostics shows "Also run it overnight" off, and no "Last night" line.
+- [ ] **A night runs by itself.** Switch it on, plug the phone in, lock it and leave it overnight (or, to hurry it, set
+  the phone's clock to 00:55 and wait; `adb shell cmd jobscheduler run -f com.jarvis.app <job id>` from
+  `adb shell dumpsys jobscheduler | grep -A3 SelfTestNight` forces the wake, which only runs between 01:00 and 05:00).
+  Nothing lights, sounds or vibrates and the screen stays off. In the morning Settings says "Last night: 9 passed, 6
+  skipped" (or what's true), What it checked lists 15 rows, and Share that night gives `jarvis-self-test-<date>.json`
+  with the ledger's empty keys and `"trigger": "overnight"`.
+- [ ] **The volume is left as it was.** Note the media volume before the night; it's the same in the morning, and the
+  volume row says it set one step lower (or higher at step 1) and put it back. With music playing all night (a sleep
+  timer off), the row is skipped "something was playing" and the volume never moved. With media muted: skipped.
+- [ ] **Interrupted, not run again.** Unplug the phone a few seconds into a run (watch logcat for "running"): the volume
+  is back where it was, and the next wake records that night as "Stopped partway … not run again" with no second run.
+- [ ] **Once a night.** Leave it charging past 05:00: logcat shows no second run that night; the next night runs.
+- [ ] **The morning notice.** Turn app control off before a night: at 08:00 a silent notification "Overnight self-test:
+  1 check failed" says "App control failed …"; on the lock screen it doesn't show at all; tapping it opens JARVIS. A
+  night with nothing failed leaves no notification.
+- [ ] **The wake word row.** With "Hey Jarvis" on, the row passes; switch it off: skipped "Switched off in Settings".
+- [ ] **Seven nights.** After eight nights, `adb shell run-as com.jarvis.app ls no_backup/self_test` lists seven
+  `night-*.json` files.
+- [ ] **Off stops it.** Switch it off: `dumpsys jobscheduler` no longer lists the job, and no night runs; the kept nights
+  still show.
+- [ ] **Idle on this phone.** Record whether WorkManager's idle constraint is met overnight on the Samsung at all (if
+  no night ever runs while charging, note it in STATUS: the constraint may need to go).
+
 ## Missions: a read-only goal checked once a day (added 2026-12-16)
 
 JS and Rust tests pass; `MissionCoreTest` passed in a standalone JVM harness against a host build of the JNI library.

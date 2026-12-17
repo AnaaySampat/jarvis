@@ -24,6 +24,13 @@ pub struct HealthStatusResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthExportRequest { pub diagnostics_json: String }
 
+/// The overnight self-test's switch (SelfTestNight.kt): get, on or off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelfTestNightlyRequest {
+    pub action: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
 

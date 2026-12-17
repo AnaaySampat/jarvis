@@ -8,10 +8,14 @@
  * through the dispatcher asks for the time (`get_time`), so the chokepoint is exercised
  * without touching anything. A probe that couldn't run is "skipped" or "failed", never
  * "passed": the self-test's word is only as good as what it actually saw.
+ *
+ * The overnight self-test (MASTERPLAN idea 11) writes the same file natively, with JARVIS
+ * closed (`SelfTestNight.kt`, verdicts from the core's `setup.overnight_test` over JNI);
+ * [nightlySelfTest] reads its switch and the nights it kept.
  */
 
 import { coreCall } from "./core";
-import { readEcosystemHealth, type NativeHealth } from "./platform";
+import { readEcosystemHealth, selfTestNightly, type NativeHealth } from "./platform";
 import type { ActionSpec, ToolResult } from "./types";
 
 export type Verdict = "passed" | "failed" | "skipped";
@@ -33,6 +37,10 @@ export interface SelfTestFile {
   battery: [];
   self_test: {
     kind: "self_test";
+    /** The Settings button, or the native overnight run. */
+    trigger: "button" | "overnight";
+    /** The overnight run's night, its local date ("2026-12-16"). */
+    night?: string;
     at: string;
     passed: number;
     failed: number;
@@ -150,4 +158,38 @@ export async function runSelfTest(inputs: SelfTestInputs): Promise<SelfTestFile>
     ? `JARVIS ${native.appVersion} (Android API ${native.sdk})`
     : "browser preview";
   return coreCall("setup.self_test", probes, build, new Date(now()).toISOString());
+}
+
+/** The overnight switch and the nights it kept, newest first. */
+export interface NightlyState {
+  enabled: boolean;
+  nights: SelfTestFile[];
+}
+
+function isSelfTestFile(v: unknown): v is SelfTestFile {
+  const t = (v as { self_test?: Partial<SelfTestFile["self_test"]> } | null)?.self_test;
+  return (
+    t?.kind === "self_test" &&
+    [t.passed, t.failed, t.skipped].every((n) => typeof n === "number") &&
+    Array.isArray(t.results)
+  );
+}
+
+/** "get" reads the overnight switch, "on"/"off" sets it. Null off the phone or when the
+ *  phone didn't answer; never throws. A kept night that isn't a self-test file is left out. */
+export async function nightlySelfTest(
+  action: "get" | "on" | "off",
+  read: typeof selfTestNightly = selfTestNightly,
+): Promise<NightlyState | null> {
+  let res: Awaited<ReturnType<typeof selfTestNightly>>;
+  try {
+    res = await read(action);
+  } catch {
+    return null;
+  }
+  if (!res || typeof res.enabled !== "boolean") return null;
+  return {
+    enabled: res.enabled,
+    nights: (Array.isArray(res.nights) ? res.nights : []).filter(isSelfTestFile),
+  };
 }
