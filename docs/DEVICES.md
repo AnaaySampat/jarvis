@@ -120,6 +120,35 @@ a later step may name an earlier step's file as `{"from_step": n}`, no step may 
 path). The first step that fails or is declined stops the plan; nothing after it runs, and
 the reply says which steps ran.
 
+## Where the phone's build differs from this page (added 2026-12-17)
+
+The phone half (`remote/deviceLink.ts`, `handlers/devices.ts`, core `remote/devices.rs`,
+`DeviceLink.kt`) follows the messages above exactly; these names and behaviours differ:
+
+- **The tools.** The model calls `devices` with `action`: `status`, `continue_on_pc`,
+  `send_to_pc` (`file`: a name JARVIS made or attached in this chat, or "this"),
+  `get_from_pc` (`artifact_id` from `files.recent`, with or without `[file:…]`). Plans are
+  `device_plan` with `steps` (a JSON array, or `{"steps": [...]}`).
+- **`pc.task` takes `where`, not `kind`**, for the PC task's kind (`browser`, `desktop`…),
+  because `kind` already names the step. The phone passes it on as `pc_task`'s `kind`.
+- **`tv.cast` takes a link or "this", not a step's file** (`{"from_step": n}` is refused
+  when the plan is checked): the phone's TV path plays a link, and a file from the PC is
+  not served to the TV yet. It asks first, then runs `tv_control` `cast`.
+- **A step's file goes to a phone tool by name.** `{"from_step": n}` in a `phone.tool`'s
+  arguments becomes the name the file was saved under (a file from the PC) or the
+  artifact's id (a file JARVIS made); `send_message`'s `file` takes either.
+- **A file pulled from the PC can't be sent back to it** in the same plan (refused when
+  checked).
+- **`pc.get_newest_file`** needs `files.recent` lines whose `modified` the phone can
+  parse as a date; a file older than the plan's start (with 2 minutes' slack) isn't "the
+  newest", and nothing is fetched.
+- **`shown` for a hand-off from the PC** is sent when the notification is posted, not
+  when the user taps it; nothing on the phone reports the tap.
+- **Android 9 and older** save into the app's own `Downloads/JARVIS` folder (no
+  MediaStore Downloads there), opened through the app's FileProvider.
+- **Files from the PC arrive only while JARVIS is open**: the WebView fetches the chunks,
+  so a transfer pauses with the app.
+
 ## Google Cast
 
 The phone finds Cast devices on the network (`_googlecast._tcp`, NsdManager), and casts with

@@ -48,7 +48,7 @@ const deps = (r: DecisionRouter | undefined, card?: (req: unknown) => Promise<st
 describe("approveDeviceAct", () => {
   it("asks on the card and the notification, and records the card's yes", async () => {
     const r = router();
-    const card = vi.fn(async () => "allow");
+    const card = vi.fn(async (_request: unknown) => "allow");
     expect(await approveDeviceAct(deps(r, card), ACT)).toEqual({ ok: true });
     expect(r.open).toHaveBeenCalledWith("device", ACT.title, ACT.body, {
       action: "device",

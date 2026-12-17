@@ -434,6 +434,8 @@ export function useBrain() {
     unpairPC: pc.unpairPC,
     // Its read-only tools (remote/pcTools.ts): Settings' switch and what it lists.
     pcTools: pc.pcTools,
+    // Phone and PC as one (remote/deviceLink.ts): Settings' switch and the PC's presence.
+    deviceLink: pc.deviceLink,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,

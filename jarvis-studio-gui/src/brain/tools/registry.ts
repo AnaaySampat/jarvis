@@ -37,6 +37,7 @@ import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/
 import { INFO_TOOLS } from "./definitions/info";
 import { BRAIN_TOOLS } from "./definitions/brain";
 import { PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
+import { DEVICE_TOOLS } from "./definitions/devices";
 
 export { DEVICE_ACTIONS, TV_ACTIONS };
 export type { ToolDef };
@@ -50,6 +51,7 @@ export const TOOLS: readonly ToolDef[] = [
   ...PHONE_CONTROL_TOOLS,
   ...PC_TOOLS,
   ...TV_TOOLS,
+  ...DEVICE_TOOLS,
 ];
 
 /** Looked up with `.get`, so a name like "constructor" can't reach a prototype key. */
@@ -301,6 +303,13 @@ export const TOOL_GROUPS = {
   pc: {
     blurb: "your PC's read-only tools: search its mail and the like, through its connectors",
     cue: /\b(e-?mails?|mail|mailbox|inbox|gmail|outlook|notion|github|todoist|(?:pc|computer|laptop)'s)\b/i,
+  },
+  // Phone, PC and TV as one (definitions/devices.ts): where they are, a link or file moved
+  // between them, one plan across them.
+  devices: {
+    blurb:
+      "your devices as one: where your PC and TV are, continuing something on the PC, files between phone and PC, one plan across devices",
+    cue: /\b(devices?|(?:on|to|from|at|onto) (?:my |the )?(?:pc|computer|laptop|desktop)|continue (?:this |it |that )?on|hand (?:it |this )?(?:off|over)|send (?:it|this|that) to (?:my |the )?(?:pc|computer|laptop)|(?:pc|computer|laptop) (?:on|off|online|offline|idle|locked)|am i at my)\b/i,
   },
   notices: {
     blurb:

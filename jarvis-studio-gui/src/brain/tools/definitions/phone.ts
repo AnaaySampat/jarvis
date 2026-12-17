@@ -124,7 +124,8 @@ export const PHONE_TOOLS: ToolDef[] = [
       app: str("Which app: 'whatsapp' (default), 'sms', or another messaging app's name."),
       file: str(
         "WhatsApp only: the id of an artifact JARVIS made (from make_artifact's " +
-          "'(artifact <id>)'), to attach as a file. Omit for a text message.",
+          "'(artifact <id>)'), to attach as a file. Omit for a text message. A file " +
+          "brought from the user's PC with devices get_from_pc is attached by its saved name.",
       ),
     },
     required: ["to"],

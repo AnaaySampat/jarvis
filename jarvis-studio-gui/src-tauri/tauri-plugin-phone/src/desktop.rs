@@ -364,6 +364,12 @@ impl<R: Runtime> Phone<R> {
     pub fn workflow_run(&self, _p: ActionOptionsRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Replaying a learned task is only available on Android.", "code": "not_on_device" }))
     }
+    pub fn device_handoff(&self, _p: DeviceHandoffRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Hand-offs from the PC are only shown on Android.", "code": "not_on_device" }))
+    }
+    pub fn device_file(&self, _p: DeviceFileRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Files from the PC are only saved on Android.", "code": "not_on_device" }))
+    }
     pub fn identity_info(&self) -> crate::Result<IdentityInfoResponse> {
         Ok(IdentityInfoResponse {
             ok: false,

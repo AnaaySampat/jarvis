@@ -3,6 +3,35 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppUpdateRequest { pub action: String, pub options: String }
 
+/// A hand-off from the paired PC, shown as a notification the user taps (DeviceLink.kt,
+/// devices-v1): its tap opens the http(s) `url`, or copies the `text`. Never opened by itself.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceHandoffRequest {
+    pub handoff_id: String,
+    pub kind: String,
+    pub title: String,
+    pub url: String,
+    pub text: String,
+}
+
+/// A file arriving from the paired PC (DeviceLink.kt, devices-v1), one step at a time:
+/// `begin` a temp file, `append` one base64 chunk at `offset`, `finish` (size and SHA-256
+/// checked, then saved under a unique name in Download/JARVIS, with a notification), or
+/// `abort`. The name is the receiver's own: never a path.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceFileRequest {
+    pub op: String,
+    pub transfer_id: String,
+    pub offset: i64,
+    pub data: String,
+    pub filename: String,
+    pub media_type: String,
+    pub sha256: String,
+    pub size: i64,
+}
+
 /// A command with a verb and JSON options (`demonstration`, `workflow_run`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActionOptionsRequest { pub action: String, pub options: String }
