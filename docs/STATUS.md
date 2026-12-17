@@ -23,7 +23,7 @@ Keenable backup itself has not run on a device.
 **Built 2026-12-17, never run on a device: App Atlas, first slices (MASTERPLAN idea 2).** Behind a switch, off by
 default. A phone task's trace can compile into a skill that ends on a step JARVIS asks about first (the *brink*: Send,
 Share, Post or Reply, never a pay, delete or sign-in, and never in a payment or bank app). Each run asks on an F4
-decision (unlock required, private on the lock screen), and after the OK presses only if the same app, window and typed
+decision (unlock required, private on the lock screen), and after the OK presses only if the same app and typed
 words are still showing; a press that isn't seen to go through is never called sent and never counts as a verified run.
 A step that no longer matches is repaired, first by what stayed of its selector, then by the operator doing that one
 step at R1 (nothing pre-approved, any OK declined, at most 2 a run). **A repair makes a model call** with the step's

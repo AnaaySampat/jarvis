@@ -414,8 +414,8 @@ class WorkflowRun(
         if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
         if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
         // The OK was for this chat and these words. Unlocking and the decision screen can
-        // land the phone elsewhere, so press only if the same app, window and typed text
-        // are still showing (another chat's box won't hold this message).
+        // land the phone elsewhere, so press only if the same app and typed text are still
+        // showing (another chat's box won't hold this message).
         if (!sameMoment(obs, obs2)) {
             return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
         }
@@ -430,10 +430,12 @@ class WorkflowRun(
         }
     }
 
-    /** Still the screen the user said yes about: same app and window, every typed value
-     *  still in its box. */
+    /** Still the screen the user said yes about: same app, every typed value still in its box. */
     private fun sameMoment(asked: OpObservation, now: OpObservation): Boolean {
-        if (now.app != workflow.packageName || now.app != asked.app || now.windowId != asked.windowId) return false
+        // Not the window id: the decision screen and the unlock can bring the same chat back
+        // as a new window. The typed words are what tie the OK to this chat: another chat's
+        // box won't hold them.
+        if (now.app != workflow.packageName || now.app != asked.app) return false
         val typed = workflow.steps.filter { it.action == "set_text" && it.selector != null }
             .map { WfCondition.Value(it.selector!!, it.parameter) }
         return typed.all { holds(it, now, null) }

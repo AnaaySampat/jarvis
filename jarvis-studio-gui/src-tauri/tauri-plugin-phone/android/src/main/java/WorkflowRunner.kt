@@ -82,16 +82,16 @@ internal object WorkflowRunner {
         val stopSeq = JarvisAccessibilityService.stopTapSeq.get()
         val routes = if (routesJson.isBlank()) emptyList() else NativeOperator.parseRoutes(routesJson)
         val stopped = { run.cancelled || JarvisAccessibilityService.stopTapSeq.get() != stopSeq }
+        val onStep: (String, Boolean, String) -> Unit = { line, ok, kind ->
+            run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
+            CompanionOverlay.step(kind, ok)
+            if (ok) Log.i(TAG, line) else Log.w(TAG, line)
+        }
         val approve: (suspend (String) -> OperatorAnswer)? = if (!atlas || workflow.brink == null) null else { reason ->
             Decisions.approveForTask(app, reason) { stopped() }
         }
         val repair: (suspend (WfStep, String) -> WfSelector?)? = if (!atlas || routes.isEmpty()) null else { step, intent ->
             NativeOperator.repairStep(app, routes, workflow.packageName, step, intent, stopped, onStep)
-        }
-        val onStep: (String, Boolean, String) -> Unit = { line, ok, kind ->
-            run.steps += JSONObject().put("line", line).put("ok", ok).put("kind", kind)
-            CompanionOverlay.step(kind, ok)
-            if (ok) Log.i(TAG, line) else Log.w(TAG, line)
         }
         scope.launch {
             CompanionOverlay.reset()

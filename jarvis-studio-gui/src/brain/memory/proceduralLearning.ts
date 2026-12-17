@@ -80,6 +80,19 @@ function makeDraft(name: string, steps: string, triggers: string[], existing?: P
   };
 }
 
+/**
+ * May this revision run on its own? Three verified replays, or (App Atlas) a shadow
+ * record that matched the slow runs plus the user's tap in Memory, for this very
+ * revision, and not too many repairs in a row (core `memory.atlas_readiness`).
+ */
+export function workflowReady(workflow: Playbook): boolean {
+  return coreCall<{ ready: boolean }>(
+    "memory.atlas_readiness",
+    workflow,
+    qualifyingSuccesses(workflow).length,
+  ).ready;
+}
+
 function normalizeV2(value: unknown): Playbook | null {
   const row = objectOf(value);
   if (
@@ -130,7 +143,7 @@ function normalizeV2(value: unknown): Playbook | null {
     workflow.disabledReason = `Schema validation failed: ${validation.errors.join("; ")}`;
     return workflow;
   }
-  const enoughEvidence = qualifyingSuccesses(workflow).length >= REQUIRED_VERIFIED_SUCCESSES;
+  const enoughEvidence = workflowReady(workflow);
   if (workflow.status === "promoted" && enoughEvidence) {
     workflow.enabled = true;
   } else if (workflow.status !== "disabled") {
@@ -375,7 +388,10 @@ function repairConditions(conditions: WorkflowCondition[], r: WorkflowRepair): W
  * so it can't make a step consequential. Too many repairs in a row and it stops being
  * ready (`memory.atlas_readiness`).
  */
-export function healWorkflow(workflowId: string, repairs: WorkflowRepair[]): WorkflowMutationResult {
+export function healWorkflow(
+  workflowId: string,
+  repairs: WorkflowRepair[],
+): WorkflowMutationResult {
   const playbooks = load();
   const workflow = playbooks.find((item) => item.workflowId === workflowId);
   if (!workflow || workflow.status === "draft" || !repairs.length) {
@@ -420,6 +436,45 @@ export function healWorkflow(workflowId: string, repairs: WorkflowRepair[]): Wor
   };
 }
 
+function updateAtlas(
+  workflowId: string,
+  change: (workflow: Playbook) => WorkflowAtlas,
+): WorkflowMutationResult {
+  const playbooks = load();
+  const workflow = playbooks.find((item) => item.workflowId === workflowId);
+  if (!workflow || workflow.status === "draft" || workflow.status === "disabled") {
+    return { ok: false, summary: "That skill isn't learning any more." };
+  }
+  workflow.atlas = change(workflow);
+  const promoted = workflowReady(workflow);
+  workflow.status = promoted ? "promoted" : "candidate";
+  workflow.enabled = promoted;
+  workflow.updatedAt = Date.now();
+  if (!validateWorkflow(workflow).ok)
+    return { ok: false, summary: "That skill's record is invalid." };
+  save(playbooks);
+  return { ok: true, summary: "", workflow: clone(workflow), promoted };
+}
+
+/** App Atlas shadow promotion: did the slow way just take this skill's path? A miss
+ *  lowers the score; nothing here can turn the skill on by itself. */
+export function observeShadow(workflowId: string, matched: boolean): WorkflowMutationResult {
+  return updateAtlas(workflowId, (w) =>
+    coreCall<WorkflowAtlas>("memory.atlas_observe", w.atlas ?? {}, w.revision, matched),
+  );
+}
+
+/** The user's tap in Memory that turns a skill on from its shadow record. Only the UI
+ *  calls this (never a model tool), and the core refuses a record that isn't good enough. */
+export function approveFromShadow(workflowId: string): WorkflowMutationResult {
+  const out = updateAtlas(workflowId, (w) =>
+    coreCall<WorkflowAtlas>("memory.atlas_approve", w, Date.now()),
+  );
+  if (out.ok && !out.promoted)
+    return { ...out, ok: false, summary: "It hasn't matched you often enough yet." };
+  return out.ok ? { ...out, summary: `“${out.workflow?.name}” is on.` } : out;
+}
+
 export function recordVerifiedWorkflowSuccess(
   workflowId: string,
   receipt: WorkflowSuccessReceipt,
@@ -456,7 +511,7 @@ export function recordVerifiedWorkflowSuccess(
   workflow.successHistory.push(stored);
   workflow.successHistory = workflow.successHistory.slice(-100);
   const verified = qualifyingSuccesses(workflow).length;
-  const promoted = verified >= REQUIRED_VERIFIED_SUCCESSES;
+  const promoted = workflowReady(workflow);
   workflow.status = promoted ? "promoted" : "candidate";
   workflow.enabled = promoted;
   workflow.disabledReason = undefined;
@@ -567,7 +622,7 @@ export function getPromotedWorkflow(
     !workflow.enabled ||
     !workflow.app ||
     !validateWorkflow(workflow).ok ||
-    qualifyingSuccesses(workflow).length < REQUIRED_VERIFIED_SUCCESSES ||
+    !workflowReady(workflow) ||
     !appMatches(workflow.app, environment)
   ) {
     return null;
