@@ -194,4 +194,12 @@ class DecisionCoreTest {
         assertNull(DecisionCore.open("dv3", "device", "?", "", JSONObject().put("action", "device").put("target", "pc"), now))
         assertNull(DecisionCore.open("dv4", "device", "?", "", JSONObject().put("action", "message").put("target", "pc").put("act", "x"), now))
     }
+
+    @Test
+    fun theWaitingListLeavesOutDeviceActs() {
+        // The app's Waiting list answers these itself; a device act only its own turn can do.
+        listOf("message", "call", "question", "step").forEach { assertEquals(true, DecisionCore.listable(it)) }
+        assertEquals(false, DecisionCore.listable("device"))
+        assertEquals(false, DecisionCore.listable("pay"))
+    }
 }

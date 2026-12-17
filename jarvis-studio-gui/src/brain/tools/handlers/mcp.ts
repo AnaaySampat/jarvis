@@ -25,7 +25,8 @@ export const mcpTool: Handler = async (spec, deps) => {
       act: "mcp_call",
       title: `Run ${call.tool.name} on ${label}?`,
       body: call.summary,
-      reason: `${call.tool.name} on ${label}, your MCP server, may change something there.`,
+      // The card reads "JARVIS wants to <reason>.": a verb phrase, no full stop of its own.
+      reason: `run ${call.tool.name} on ${label}, your MCP server, which may change something there`,
       targetLabel: label,
     });
     if (!yes.ok) return yes.result;

@@ -28,6 +28,7 @@ import EventLogSettings from "./EventLogSettings";
 import PcToolsSettings from "./PcToolsSettings";
 import DeviceLinkSettings from "./DeviceLinkSettings";
 import McpSettings from "./McpSettings";
+import AlarmClashSetting from "./AlarmClashSetting";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -1076,6 +1077,13 @@ export default function Settings({
             />
             <VoicePicker value={ttsVoice} onChange={setTtsVoice} />
             <div className="sp-field">
+              <More label="Talk from any screen">
+                Swipe down twice from the top of the screen, tap the pencil (Edit) and drag the
+                “Talk to Jarvis” tile into your Quick Settings. One tap on it opens JARVIS over the
+                app you are in, already listening. On a locked phone it asks you to unlock first.
+              </More>
+            </div>
+            <div className="sp-field">
               <More>
                 Needs microphone permission. Speech-to-text uses Cloud Speech-to-Text on Vertex, or
                 Groq Whisper on Groq and Gemini. Replies are spoken by the phone&apos;s built-in
@@ -1459,7 +1467,7 @@ export default function Settings({
         label="Answer with JARVIS closed"
         checked={bgAnswer}
         onChange={setBgAnswer}
-        hint="When Android has paused JARVIS, the phone answers WhatsApp and Telegram requests itself instead of waiting for you to open JARVIS. It can only flip the phone's switches, set the volume, a timer, an alarm or a reminder, and tell the time, the date or the weather; anything else still waits for you. It uses your model keys, the same as a chat."
+        hint="When Android has paused JARVIS, the phone answers WhatsApp and Telegram requests itself instead of waiting for you to open JARVIS. It can only flip the phone's switches, set the volume, a timer, an alarm or a reminder, and tell the time, the date or the weather; anything else still waits for you. It uses your model keys, the same as a chat. Applies when you save changes."
       />
     </Group>
   );
@@ -1478,6 +1486,7 @@ export default function Settings({
         }}
         hint="Items show up in Google Calendar and on your other devices. Turn off to keep the agenda inside JARVIS."
       />
+      {IS_MOBILE && <AlarmClashSetting />}
       <div className="sp-field">
         <More label="If you decline calendar permission">
           JARVIS opens the calendar&apos;s own new-event screen instead, so you can still add the
@@ -1722,7 +1731,9 @@ export default function Settings({
           </button>
         </Field>
       </Group>
-      {IS_MOBILE && <SelfTestGroup onRun={onSelfTest} sysInfo={sysInfo} pcState={pcState} />}
+      {IS_MOBILE && (
+        <SelfTestGroup onRun={onSelfTest} sysInfo={sysInfo} pcState={pcState} onPhone />
+      )}
       {IS_MOBILE && <IntentLogGroup />}
     </>
   );

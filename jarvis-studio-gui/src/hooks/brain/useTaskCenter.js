@@ -195,6 +195,10 @@ export function useTaskCenter() {
         target: request.target,
         reason: request.reason,
         text: request.text,
+        // The file a send attaches (name, kind and size), so the card shows what goes.
+        ...(request.file ? { file: request.file } : {}),
+        // "as before for “Priya”": the remembered pick, so the card says why it chose.
+        ...(request.usual ? { usual: request.usual } : {}),
         decisionId: request.decisionId,
         // Words can be changed before the yes only where a native row holds them.
         editable: Boolean(request.decisionId && request.action === "message" && request.text),

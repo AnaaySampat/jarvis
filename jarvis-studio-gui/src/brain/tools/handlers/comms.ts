@@ -181,6 +181,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     reason,
     ...(calling || !text ? {} : { text }),
     ...(file ? { file: file.label } : {}),
+    ...(usual ? { usual: to } : {}),
     untrustedScreenText: "",
     ...(decisionId ? { decisionId } : {}),
   });

@@ -118,6 +118,16 @@ fn label(kind: &str, contact: &str, app: &str) -> String {
     }
 }
 
+/// The row's id for an entry: its kind, contact (any case) and app (`usual` groups by it).
+fn row_id(e: &Entry) -> String {
+    format!("{}|{}|{}", e.kind, e.contact.to_lowercase(), e.app)
+}
+
+/// Every entry except those of the row `id` (Memory ▸ Approvals ▸ Forget).
+pub fn forget(entries: Vec<Entry>, id: &str) -> Vec<Entry> {
+    entries.into_iter().filter(|e| row_id(e) != id).collect()
+}
+
 /// Each kind, contact and app the user answered, with how often they said yes and no. Most
 /// approvals in a row first, then most approvals, then most recent.
 pub fn usual(entries: &[Entry]) -> Vec<Usual> {
@@ -125,7 +135,7 @@ pub fn usual(entries: &[Entry]) -> Vec<Usual> {
     sorted.sort_by(|a, b| a.at.total_cmp(&b.at));
     let mut rows: Vec<Usual> = Vec::new();
     for e in sorted {
-        let id = format!("{}|{}|{}", e.kind, e.contact.to_lowercase(), e.app);
+        let id = row_id(e);
         if !rows.iter().any(|r| r.id == id) {
             rows.push(Usual {
                 id: id.clone(),
@@ -225,6 +235,21 @@ mod tests {
         // Same streak and yeses: the more recent first.
         assert_eq!(rows[1].label, "Calls to Dad");
         assert_eq!(rows[2].label, "Messages to Mum on SMS");
+    }
+
+    #[test]
+    fn forgets_one_row_in_any_case() {
+        let entries = vec![
+            entry("message", "Mum", "whatsapp", true, 1.0),
+            entry("message", "mum", "whatsapp", false, 2.0),
+            entry("message", "Mum", "sms", true, 3.0),
+            entry("call", "Mum", "phone", true, 4.0),
+        ];
+        let left = forget(entries, "message|mum|whatsapp");
+        assert_eq!(left.len(), 2);
+        assert!(left.iter().all(|e| e.app != "whatsapp"));
+        assert_eq!(usual(&left).len(), 2);
+        assert_eq!(forget(left.clone(), "no|such|row").len(), 2);
     }
 
     #[test]

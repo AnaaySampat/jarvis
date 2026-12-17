@@ -102,6 +102,7 @@ phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
 // The overnight self-test (SelfTestNight.kt, MASTERPLAN idea 11): get, on or off, and the kept nights.
 phone_command!(self_test_nightly(action: String) -> serde_json::Value, SelfTestNightlyRequest);
+phone_command!(alarm_clash_config(action: String) -> serde_json::Value, AlarmClashConfigRequest);
 phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
@@ -180,6 +181,7 @@ phone_command!(poll_routine_tap() -> RoutineTapResponse);
 // A reminder on a later day than a Clock alarm can reach (ReminderAlarms.kt).
 phone_command!(reminder_set(id: String, text: String, at_millis: i64) -> serde_json::Value, ReminderSetRequest);
 phone_command!(reminder_cancel(id: String) -> serde_json::Value, ReminderCancelRequest);
+phone_command!(reminder_list() -> serde_json::Value);
 phone_command!(intents_sync(watch_json: String) -> serde_json::Value, IntentsSyncRequest);
 phone_command!(poll_intent_fires(since: i32) -> serde_json::Value, IntentFiresRequest);
 // The overnight memory digest (OvernightDigest.kt): armed when JARVIS steps back, taken on open.
@@ -201,6 +203,7 @@ phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value,
 phone_command!(decision_edit(id: String, text: String) -> serde_json::Value, DecisionEditRequest);
 phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
 phone_command!(decision_take() -> serde_json::Value);
+phone_command!(decision_list() -> serde_json::Value);
 // The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.
 phone_command!(plan_take() -> serde_json::Value);
 // The background turn (BackgroundTurn.kt, MASTERPLAN idea 1): JARVIS answering with its app closed.

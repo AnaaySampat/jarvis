@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-alarm-clash-config"
+description = "Enables the alarm_clash_config command without any pre-configured scope."
+commands.allow = ["alarm_clash_config"]
+
+[[permission]]
+identifier = "deny-alarm-clash-config"
+description = "Denies the alarm_clash_config command without any pre-configured scope."
+commands.deny = ["alarm_clash_config"]

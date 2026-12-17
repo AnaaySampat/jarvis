@@ -60,6 +60,13 @@ pub struct SelfTestNightlyRequest {
     pub action: String,
 }
 
+/// The alarm clash warning's switch (AlarmClash.kt): get, on or off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlarmClashConfigRequest {
+    pub action: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
 

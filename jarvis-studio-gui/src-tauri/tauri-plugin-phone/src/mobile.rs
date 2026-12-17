@@ -54,6 +54,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(health_status() -> HealthStatusResponse, "healthStatus");
     mobile_command!(health_export(payload: HealthExportRequest) -> ActionResponse, "healthExport");
     mobile_command!(self_test_nightly(payload: SelfTestNightlyRequest) -> serde_json::Value, "selfTestNightly");
+    mobile_command!(alarm_clash_config(payload: AlarmClashConfigRequest) -> serde_json::Value, "alarmClashConfig");
     mobile_command!(artifact_action(payload: ArtifactRequest) -> ArtifactResponse, "artifactAction");
     mobile_command!(observe() -> ObserveResponse, "observe");
     mobile_command!(tap(payload: TapRequest) -> ActionResponse, "tap");
@@ -129,6 +130,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(poll_routine_tap() -> RoutineTapResponse, "pollRoutineTap");
     mobile_command!(reminder_set(payload: ReminderSetRequest) -> serde_json::Value, "reminderSet");
     mobile_command!(reminder_cancel(payload: ReminderCancelRequest) -> serde_json::Value, "reminderCancel");
+    mobile_command!(reminder_list() -> serde_json::Value, "reminderList");
     mobile_command!(intents_sync(payload: IntentsSyncRequest) -> serde_json::Value, "intentsSync");
     mobile_command!(poll_intent_fires(payload: IntentFiresRequest) -> serde_json::Value, "pollIntentFires");
     mobile_command!(digest_arm(payload: DigestArmRequest) -> serde_json::Value, "digestArm");
@@ -142,6 +144,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(decision_answer(payload: DecisionAnswerRequest) -> serde_json::Value, "decisionAnswer");
     mobile_command!(decision_status(payload: DecisionStatusRequest) -> serde_json::Value, "decisionStatus");
     mobile_command!(decision_take() -> serde_json::Value, "decisionTake");
+    mobile_command!(decision_list() -> serde_json::Value, "decisionList");
     mobile_command!(plan_take() -> serde_json::Value, "planTake");
     mobile_command!(background_config(payload: BackgroundConfigRequest) -> serde_json::Value, "backgroundConfig");
     mobile_command!(background_take() -> serde_json::Value, "backgroundTake");

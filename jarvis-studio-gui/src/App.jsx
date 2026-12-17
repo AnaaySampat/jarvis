@@ -1340,7 +1340,7 @@ export default function App() {
             tvConfig={tvConfig}
             onTvPair={pairTV}
             onTvUnpair={unpairTV}
-            cast={{ castConfig, castFound, castScanning, findCast, pickCast, forgetCast }}
+            cast={{ castConfig, castFound, castScanning, findCast, pickCast, forgetCast, runAction }}
           />
         )}
 
@@ -1519,6 +1519,11 @@ export default function App() {
                   : "Call "}
               <strong>{phoneApproval.target}</strong>?
             </div>
+            {phoneApproval.usual && (
+              <div className="perm-sub">
+                As before for “{phoneApproval.usual}”. Cancel if you meant someone else.
+              </div>
+            )}
             {phoneApproval.file && <div className="perm-quote">📎 {phoneApproval.file}</div>}
             <PhoneMessageWords
               key={phoneApproval.decisionId ?? phoneApproval.target}

@@ -14,6 +14,7 @@ import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
 import MissionsWidget from "./MissionsWidget";
+import LaterRemindersWidget from "./LaterRemindersWidget";
 import { LearnFromTasks } from "./LearnFromTasks";
 import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
@@ -422,6 +423,7 @@ export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, o
           <div className="ph-routines">
             <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
             <StandingRemindersWidget runAction={runAction} />
+            <LaterRemindersWidget runAction={runAction} />
             <MissionsWidget runAction={runAction} />
           </div>
         )}
@@ -512,11 +514,18 @@ const MEM_KINDS = [
           note: "Ways you say a quick command that JARVIS learned from its AI model's answers. Once the model has answered one the same way twice, it runs instantly with no model. Forget one if it does the wrong thing.",
         },
         {
+          key: "choices",
+          kind: "contactChoice",
+          label: "Contact picks",
+          color: "#7fd3e0",
+          note: "Which person you meant when a name matched several (“message Priya”). JARVIS offers that person first, “as before”, and still shows the card before anything is sent. Forget one to be asked again.",
+        },
+        {
           key: "approvals",
           kind: "approval",
           label: "Approvals",
           color: "#c49bf0",
-          note: "What you usually approve: every Send, Call, phone task and PC action you said yes or no to, kept on this phone. Only a record for now. JARVIS still asks every time.",
+          note: "What you usually approve: every Send, Call, phone task and PC action you said yes or no to, kept on this phone. Only a record for now. JARVIS still asks every time. Forget a row to clear its count.",
         },
       ]
     : []),
@@ -537,7 +546,9 @@ const memTitle = (key, x) =>
         ? x.said
         : key === "approvals"
           ? x.label
-          : x.name;
+          : key === "choices"
+            ? `${x.said} ${x.name}`
+            : x.name;
 
 /** An approvals row's badge: "Always yes (14)", "12 yes in a row", or the plain counts. */
 function approvalBadge(a) {
@@ -584,6 +595,7 @@ export function MemoryOverlay({
     conversations: m.conversations || [],
     phrasings: m.phrasings || [],
     approvals: m.approvals || [],
+    choices: m.choices || [],
   };
 
   useEffect(() => {
@@ -837,6 +849,8 @@ export function MemoryOverlay({
                       "No saved chats. Starting a new chat saves the current one here.",
                     phrasings:
                       "Nothing learned yet. When the AI model answers a quick command said your own way, JARVIS notes it here.",
+                    choices:
+                      "No picks yet. When a name matches two people and you choose one, JARVIS keeps that choice here.",
                     approvals:
                       "No answers yet. Each time you tap Send, Call, Approve or Deny on a JARVIS card, it's noted here.",
                   }[tab]
@@ -908,6 +922,20 @@ export function MemoryOverlay({
                       <span className="memx-text">{a.label}</span>
                       <span className="memx-badge">{approvalBadge(a)}</span>
                       <span className="memx-meta">{memDate(a.ts)}</span>
+                      {forgetBtn("approval", a.id)}
+                    </div>
+                  </li>
+                ))}
+
+              {tab === "choices" &&
+                list.map((c) => (
+                  <li key={c.id} {...row(c.id)}>
+                    <div className="memx-row">
+                      <span className="memx-text">
+                        “{c.said}” → {c.name}
+                      </span>
+                      <span className="memx-meta">{memDate(c.ts)}</span>
+                      {forgetBtn("contactChoice", c.id)}
                     </div>
                   </li>
                 ))}
@@ -1529,6 +1557,16 @@ export function ChatOverlay({
       }
       footer={
         <div className="cv-foot-stack">
+          {/* The header's speech-bubble button has no words of its own on a phone (no
+              hover), so the mode says itself here while it is on, with a way out. */}
+          {conversationMode && onConversationMode && (
+            <div className="cv-mode" role="status">
+              <span>Conversation mode on: short, natural replies</span>
+              <button type="button" onClick={() => onConversationMode(false)}>
+                Turn off
+              </button>
+            </div>
+          )}
           {agentMode && <AgentRow active={activeAgent} pcPaired={pcPaired} onPick={onPickAgent} />}
           <div className="cv-compose">
             {onUpload && (

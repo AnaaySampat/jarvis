@@ -101,3 +101,12 @@ export function listApprovals(): ApprovalEntry[] {
 export function usualApprovals(): UsualApproval[] {
   return coreCall<UsualApproval[]>("memory.approval_usual", load());
 }
+
+/** Forget every answer of one row (a `UsualApproval`'s id), from Memory ▸ Approvals. */
+export function forgetApproval(id: string): void {
+  try {
+    store().setItem(APPROVALS_KEY, JSON.stringify(coreCall<ApprovalEntry[]>("memory.approval_forget", load(), id)));
+  } catch {
+    // Storage unavailable: the row stays, and nothing else changes.
+  }
+}

@@ -65,6 +65,9 @@ export interface PhonePolicyRequest {
   /** A file a message attaches (send_message's `file`): its name and what it is, shown on
    *  the prompt so the yes names the file. */
   file?: string;
+  /** The name the request used, when the contact was picked from an earlier choice
+   *  ("as before for “Priya”", memory/contactChoices.ts), so the card says why. */
+  usual?: string;
   /** Who a message or call goes to and the app's id ("whatsapp", "sms", "phone"), for the
    *  approval ledger (memory/approvals.ts); never shown or trusted for anything else. */
   contact?: string;

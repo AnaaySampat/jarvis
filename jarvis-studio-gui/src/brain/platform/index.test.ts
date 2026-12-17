@@ -14,6 +14,9 @@ import {
   pollAudioRoute,
   redactCodes,
   selfTestNightly,
+  alarmClashConfig,
+  decisionList,
+  reminderList,
 } from "./index";
 
 describe("Android durable cancellation polling", () => {
@@ -281,6 +284,22 @@ describe("every native call sends every key Rust requires", () => {
     expect(cmd).toBe("plugin:phone|self_test_nightly");
     expect(requiredKeys().get("self_test_nightly")).toEqual(["action"]);
     expect(args).toEqual({ action: "get" });
+  });
+
+  it("covers the alarm clash switch and the two waiting lists", async () => {
+    await alarmClashConfig("off");
+    await decisionList();
+    await reminderList();
+    const calls = invokeMock.mock.calls as [string, Record<string, unknown>][];
+    expect(calls.map(([c]) => c)).toEqual([
+      "plugin:phone|alarm_clash_config",
+      "plugin:phone|decision_list",
+      "plugin:phone|reminder_list",
+    ]);
+    expect(requiredKeys().get("alarm_clash_config")).toEqual(["action"]);
+    expect(requiredKeys().get("decision_list")).toEqual([]);
+    expect(requiredKeys().get("reminder_list")).toEqual([]);
+    expect(calls[0][1]).toEqual({ action: "off" });
   });
 });
 
