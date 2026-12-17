@@ -112,8 +112,8 @@ PC's JARVIS to read are listed.
 | `pc.tool` `{tool, arguments}` | one of the PC's read-only tools | no |
 | `pc.get_newest_file` `{query?, since: "plan_start"}` | `files.recent` since the plan started, newest match pulled to the phone | yes (device) |
 | `pc.open` `{url}` / `pc.send_file` `{file}` | a hand-off / a file to the PC | yes (device) |
-| `phone.tool` `{tool, args}` | one phone tool, through the one dispatcher | as that tool does (a send has its F4 card) |
-| `tv.cast` `{what}` | "this" or a step's file to the TV | yes (device) |
+| `phone.tool` `{tool, args}` | one phone tool (an enabled MCP server's `mcp_tool` included), through the one dispatcher | as that tool does (a send has its F4 card) |
+| `tv.cast` `{what}` | "this" or a link to the TV (ADB or Cast) | yes, once: `tv_control`'s own (device) |
 
 The plan is checked whole before anything runs (the Rust core: known step kinds, at most 6,
 a later step may name an earlier step's file as `{"from_step": n}`, no step may name a
@@ -133,7 +133,8 @@ The phone half (`remote/deviceLink.ts`, `handlers/devices.ts`, core `remote/devi
   because `kind` already names the step. The phone passes it on as `pc_task`'s `kind`.
 - **`tv.cast` takes a link or "this", not a step's file** (`{"from_step": n}` is refused
   when the plan is checked): the phone's TV path plays a link, and a file from the PC is
-  not served to the TV yet. It asks first, then runs `tv_control` `cast`.
+  not served to the TV yet. It runs `tv_control` `cast`, which asks first (once, showing
+  what "this" resolved to) on either TV; a TV set up only for Google Cast counts as a TV.
 - **A step's file goes to a phone tool by name.** `{"from_step": n}` in a `phone.tool`'s
   arguments becomes the name the file was saved under (a file from the PC) or the
   artifact's id (a file JARVIS made); `send_message`'s `file` takes either.

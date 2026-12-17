@@ -1,2 +1,3 @@
 contracts/ecosystem-v1/*.json text eol=lf
 contracts/pc-tools-v1/*.json text eol=lf
+contracts/devices-v1/*.json text eol=lf

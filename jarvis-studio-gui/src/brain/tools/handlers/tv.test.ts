@@ -163,3 +163,70 @@ describe("tv_control's new fields", () => {
     expect(plain).not.toHaveProperty("device");
   });
 });
+
+describe("devices and device_plan with either TV", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue({ ok: true, verified: "playing", summary: "", title: "" });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { __TAURI_INTERNALS__: {} },
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "window");
+    forgetThis();
+  });
+
+  const plan = (what: string) =>
+    toSpec("device_plan", { steps: JSON.stringify([{ kind: "tv.cast", what }]) });
+  const depsOf = (tv: TvShell | null, castTv: CastTv | null) => {
+    const authorize = vi.fn(async () => "allow");
+    const deps = {
+      platform: {} as Platform,
+      config: { tier: "groq", model: "m", keys: { groq: ["k"] } } as BrainConfig,
+      tv,
+      castTv,
+      authorizePhoneAction: authorize,
+    } as unknown as DispatchDeps;
+    return { deps, authorize };
+  };
+
+  it("runs a tv.cast step on a TV set up only for Google Cast, asked once", async () => {
+    const { deps, authorize } = depsOf(null, CAST);
+    const r = await dispatch(plan("https://x.io/clip.mp4"), deps);
+    expect(r.ok).toBe(true);
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(castCalls()).toEqual(["plugin:phone|cast_play"]);
+  });
+
+  it("asks once for a tv.cast step on the ADB TV too", async () => {
+    const off = adbTv(true);
+    const { deps, authorize } = depsOf(off, null);
+    const r = await dispatch(plan("https://youtu.be/dQw4w9WgXcQ"), deps);
+    expect(r.ok).toBe(false);
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(off.sent.length).toBeGreaterThan(0);
+  });
+
+  it("devices status reads a Cast-only TV from the device, asking nothing", async () => {
+    invokeMock.mockResolvedValue({
+      ok: true,
+      app: "YouTube",
+      title: "Clip",
+      playerState: "PLAYING",
+      summary: "",
+    });
+    const { deps, authorize } = depsOf(null, CAST);
+    const r = await dispatch(toSpec("devices", { action: "status" }), deps);
+    expect(r.summary).toMatch(/Your TV: Bedroom TV is showing YouTube/);
+    expect(r.summary).not.toMatch(/not set up/);
+    expect(castCalls()).toEqual(["plugin:phone|cast_status"]);
+    expect(authorize).not.toHaveBeenCalled();
+
+    invokeMock.mockReset();
+    invokeMock.mockRejectedValue(new Error("timed out"));
+    const down = await dispatch(toSpec("devices", { action: "status" }), deps);
+    expect(down.summary).toMatch(/Your TV: not reachable now/);
+  });
+});

@@ -204,6 +204,50 @@ describe("device_plan", () => {
     expect(pc.sent).toEqual([]);
   });
 
+  it("can name an enabled MCP server's tool as a phone step", async () => {
+    const { run, deps } = await setUp();
+    const prepare = vi.fn(async () => ({
+      ready: true as const,
+      server: {
+        id: "s1",
+        label: "Notes",
+        url: "https://n.example/mcp",
+        enabled: true,
+        hasToken: false,
+      },
+      tool: {
+        name: "search",
+        title: "",
+        description: "",
+        readOnly: true,
+        why: "",
+        inputSchema: {},
+      },
+      arguments: {},
+      mayChange: false,
+      summary: "search Notes",
+    }));
+    const mcpRun = vi.fn(async () => ({ ok: true, summary: "3 notes found." }));
+    deps.mcp = {
+      palette: () => [{ label: "Notes", tools: null }],
+      list: vi.fn(),
+      prepare,
+      run: mcpRun,
+    } as unknown as NonNullable<DispatchDeps["mcp"]>;
+    const r = await run("device_plan", {
+      steps: JSON.stringify([
+        {
+          kind: "phone.tool",
+          tool: "mcp_tool",
+          args: { action: "call", server: "Notes", tool: "search", arguments: "{}" },
+        },
+      ]),
+    });
+    expect(r.ok).toBe(true);
+    expect(prepare).toHaveBeenCalledWith("Notes", "search", "{}");
+    expect(mcpRun).toHaveBeenCalledTimes(1);
+  });
+
   it("is never offered to a turn from the PC, WhatsApp or Telegram", () => {
     for (const set of [FROM_PC_TOOLS, FROM_WHATSAPP_TOOLS, FROM_TELEGRAM_TOOLS]) {
       expect(set.has("device_plan")).toBe(false);
