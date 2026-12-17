@@ -23,8 +23,8 @@
 //! Born here, not ported. The facade is `src/brain/remote/pcTools.ts`, which keeps the
 //! effects: the link, the clock, storage, the SHA-256 digest and the native signature check.
 
-pub mod devices;
 pub mod cast;
+pub mod devices;
 pub mod mcp;
 pub mod pc_tools;
 

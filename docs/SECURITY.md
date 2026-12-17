@@ -116,8 +116,8 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   earlier request; missions and their logs (reports written from those messages) sit in app-private preferences, and
   the notification is hidden on the lock screen. Every mission decision is the Rust core's over JNI; without the core
   nothing is saved or checked.
-- The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC, the
-  Windows side isn't built) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
+- The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC; the
+  Windows side built 2026-12-17, not yet run with the phone) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
   turns them on. The phone takes a tool listing only when it verifies against the host key
   pinned at pairing, was signed within 10 minutes, answers this phone's request and holds
   only tools marked read-only; single tools whose name or description reads like an effect,

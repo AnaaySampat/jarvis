@@ -130,8 +130,8 @@ Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlu
 `Missions.kt` against the real Android libraries wait for the Build APK workflow.
 
 **Built 2026-12-16, never run against a PC: the PC's read-only tools on the phone.** (MASTERPLAN idea 12, first step,
-phone half.) **The Windows side is not built**: no JARVIS for Windows answers these messages yet, so with the switch on
-the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
+phone half.) The Windows side was built on 2026-12-17 in `jarvis-windows` (branch `claude/one-assistant-devices`, never run
+against this phone); with a PC that doesn't have it, the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
 fixtures signed by a throwaway key) and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do. Settings ▸ Devices ▸ Your
 PC ▸ "Let JARVIS use my PC's read-only tools" (off by default) asks the paired PC for its connectors' read-only tools
 over the existing link. The PC signs the listing with its pairing key; the phone verifies it natively, and the core
@@ -139,8 +139,8 @@ drops the whole listing if any tool isn't marked read-only and refuses single to
 like an effect (send, delete, pay, post, create…) or whose arguments are outside the supported schema subset. Settings
 lists what was offered and what was refused. The model gets one tool, `pc_tool` (list or call), only with a connected
 PC and a verified listing. Results are capped at 4,000 characters and fenced as untrusted data from the named connector;
-a timeout, a lost link or a malformed result is a failure. Open: the Windows side; any run against a real PC or model;
-no structured result items; no MCP on the phone, cross-device plans, "continue this on my PC" or Cast. Checks: Rust
+a timeout, a lost link or a malformed result is a failure. Open: any run against a real PC or model; no structured
+result items. (MCP on the phone, cross-device plans, "continue this on my PC" and Cast were built 2026-12-17, below.) Checks: Rust
 tests (the golden fixtures included), the client and `pc_tool` through the real dispatcher against a fake PC speaking
 the fixtures, the Settings switch, and `npm run test:contracts`.
 
@@ -982,8 +982,8 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
   say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
   still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
-- The PC's read-only tools (12-16): phone half only, never run against a PC; the Windows side isn't built. See the
-  entry at the top.
+- The PC's read-only tools (12-16): both halves built (Windows on 12-17 in `jarvis-windows`), never run together. See
+  the entry at the top.
 - Phone and PC as one (12-17): hand-offs, files both ways and cross-device plans, phone half only, never run between
   devices. See the entry at the top.
 - MCP servers on the phone (12-17): built, never run on a device or against a real MCP server (unit tests against a

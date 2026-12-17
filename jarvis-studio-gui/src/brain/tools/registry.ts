@@ -37,7 +37,6 @@ import { WORKFLOW_TOOLS } from "./definitions/workflow";
 import { DEVICE_ACTIONS, PHONE_CONTROL_TOOLS, PHONE_TOOLS } from "./definitions/phone";
 import { INFO_TOOLS } from "./definitions/info";
 import { BRAIN_TOOLS } from "./definitions/brain";
-import { PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
 import { DEVICE_TOOLS } from "./definitions/devices";
 import { MCP_TOOLS, PC_TOOLS, TV_ACTIONS, TV_TOOLS } from "./definitions/remote";
 
