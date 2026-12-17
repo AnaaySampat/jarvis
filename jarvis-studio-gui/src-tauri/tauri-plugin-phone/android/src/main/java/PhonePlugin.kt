@@ -168,6 +168,12 @@ internal class HealthExportArgs {
 }
 
 @InvokeArg
+internal class SelfTestNightlyArgs {
+    /** "get" reads the switch and the kept nights; "on"/"off" sets it (SelfTestNight.kt). */
+    var action: String = "get"
+}
+
+@InvokeArg
 internal class ArtifactArgs {
     var action: String = ""
     /** open: the title over the page. share, save: the file name. */
@@ -332,7 +338,7 @@ internal class IntentFiresArgs {
 
 @InvokeArg
 internal class DecisionOpenArgs {
-    /** "message" or "call". */
+    /** "message", "call" or "question" (which contact: "Which Priya?"). */
     var kind: String = ""
     var title: String = ""
     var body: String = ""
@@ -343,7 +349,7 @@ internal class DecisionOpenArgs {
 @InvokeArg
 internal class DecisionIdArgs {
     var id: String = ""
-    /** decision_answer: "send" or "cancel". */
+    /** decision_answer: "send" or "cancel"; a question's "pick:N", "cancel" or "park". */
     var answer: String = ""
 }
 
@@ -359,6 +365,17 @@ internal class EventLogQueryArgs {
     var app: String = ""
     var from: String = ""
     var limit: Int = 60
+}
+
+@InvokeArg
+internal class MissionSaveArgs {
+    /** The mission as the core built it (schedule.mission_check); checked again here. */
+    var missionJson: String = ""
+}
+
+@InvokeArg
+internal class MissionIdArgs {
+    var id: String = ""
 }
 
 @InvokeArg
@@ -891,6 +908,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject().apply { put("speaking", speaking) })
     }
 
+    /** Where JARVIS's voice goes (AudioRoute.kt, AudioRouteWatch): polled by JS while hands-free with
+     *  earbuds is on; `seq` grows when the route changes. Each device: kind and short name. */
+    @Command
+    fun pollAudioRoute(invoke: Invoke) {
+        try {
+            val (seq, route) = AudioRouteWatch.poll(activity.applicationContext)
+            fun device(d: AudioRoute.Device) = JSObject().apply {
+                put("type", d.type)
+                put("name", d.name)
+            }
+            invoke.resolve(JSObject().apply {
+                put("seq", seq)
+                put("output", device(route.output))
+                put("input", device(route.input))
+                put("carMode", route.carMode)
+            })
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "Couldn't read the audio route.")
+        }
+    }
+
     @Command
     fun startGestureRecognition(invoke: Invoke) {
         val options = invoke.parseArgs(GestureStartArgs::class.java)
@@ -970,6 +1008,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun startWakeWord(invoke: Invoke) {
+        // Wanted on, whether or not it starts: a night that finds it deaf fails the check.
+        SelfTestNight.noteWake(activity.applicationContext, true)
         if (androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 101)
             invoke.resolve(result(false, "Microphone permission required. Please grant it and try again."))
@@ -1038,6 +1078,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun stopWakeWord(invoke: Invoke) {
+        SelfTestNight.noteWake(activity.applicationContext, false)
         WakeWordService.onDetected = null
         WakeWordService.shutdown(activity.applicationContext)
         invoke.resolve(result(true, "wake word stopped"))
@@ -1674,6 +1715,20 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(true, "Choose where to save or share the diagnostics."))
         } catch (_: Exception) {
             invoke.resolve(result(false, "Diagnostics could not be exported."))
+        }
+    }
+
+    /** The overnight self-test's switch and its kept nights (SelfTestNight.kt, MASTERPLAN
+     *  idea 11). Read on demand by Settings; nothing is pushed to JS. */
+    @Command
+    fun selfTestNightly(invoke: Invoke) {
+        val a = invoke.parseArgs(SelfTestNightlyArgs::class.java)
+        launchCommand(invoke) {
+            val on = SelfTestNight.config(activity.applicationContext, a.action.trim())
+            invoke.resolve(result(true, if (on) "on" else "off").apply {
+                put("enabled", on)
+                put("nights", SelfTestNight.nights(activity.applicationContext))
+            })
         }
     }
 
@@ -2859,6 +2914,60 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun planTake(invoke: Invoke) {
         launchCommand(invoke) {
             invoke.resolve(result(true, "taken").apply { put("runs", PlanRunner.take(activity)) })
+        }
+    }
+
+    /** Save a new mission (Missions.kt, MASTERPLAN idea 4) and arm its daily check. The
+     *  reply says what the phone can really do: `exact` false means Android may run it a
+     *  few minutes late, `notifications` false means its reports won't show. */
+    @Command
+    fun missionSave(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionSaveArgs::class.java)
+        launchCommand(invoke) {
+            val r = Missions.save(activity.applicationContext, a.missionJson)
+            invoke.resolve(result(r.ok, r.summary).apply {
+                put("nextAt", r.nextAt)
+                put("exact", r.exact)
+                put("notifications", r.notifications)
+            })
+        }
+    }
+
+    /** Every mission with its progress log (read only). */
+    @Command
+    fun missionList(invoke: Invoke) {
+        launchCommand(invoke) {
+            invoke.resolve(result(true, "listed").apply { put("missions", Missions.list(activity.applicationContext)) })
+        }
+    }
+
+    /** Stop a mission's checks; its log is kept. Only when the user asks. */
+    @Command
+    fun missionStop(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.stop(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Delete a mission and its log. */
+    @Command
+    fun missionDelete(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.delete(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
+        }
+    }
+
+    /** Queue today's check of a running mission now (ok = queued, not checked). */
+    @Command
+    fun missionRunNow(invoke: Invoke) {
+        val a = invoke.parseArgs(MissionIdArgs::class.java)
+        launchCommand(invoke) {
+            val (ok, summary) = Missions.runNow(activity.applicationContext, a.id)
+            invoke.resolve(result(ok, summary))
         }
     }
 

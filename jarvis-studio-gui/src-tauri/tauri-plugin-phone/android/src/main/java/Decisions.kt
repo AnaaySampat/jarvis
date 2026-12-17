@@ -43,6 +43,14 @@ import java.util.UUID
  * The WebView can't press them. Locked, the notification shows only "JARVIS needs your
  * OK", never the person or the words.
  *
+ * A "which one?" is a decision too (kind "question"): "message Priya" with a Priya Shah and
+ * a Priya Mehta saved asks "Which Priya?" on the in-app card and on a notification with one
+ * button per person, first answer wins. A pick only names someone; nothing is sent by it.
+ * While the app's turn is still waiting, the turn takes the pick and goes on to the usual
+ * Send / Cancel. Once the turn has given up (JS answers "park"), a pick on the notification
+ * carries the job on natively: native looks up exactly the person picked and opens the
+ * Send / Cancel decision for the same words, so the job is parked, never dropped.
+ *
  * An unanswered decision is parked, not denied: when the in-app card gives up (90 s), the
  * turn ends "unanswered" and the notification stays answerable for [DecisionCore.PARK_MS]
  * (2 h, a default set on 13 Dec 2026 that the developer hasn't confirmed yet, so a stale "running late" isn't sent
@@ -52,7 +60,7 @@ import java.util.UUID
 @Entity(tableName = "decisions")
 data class DecisionEntity(
     @PrimaryKey val id: String,
-    /** "message" or "call". */
+    /** "message", "call" or "question" (which contact). */
     val kind: String,
     /** What the card asks: "Send to Priya Shah (+91…) on WhatsApp?". */
     val title: String,
@@ -60,7 +68,8 @@ data class DecisionEntity(
     val body: String,
     /** The comm_action arguments the user approves, exactly (CommActionArgs). */
     val payloadJson: String,
-    /** open → approved → done | failed; open → declined | expired. */
+    /** open → approved → done | failed; open → declined | expired; a question: open →
+     *  answered (the name picked is [resultSummary]) | declined | expired. */
     val state: String,
     /** "app" (the in-app card, via the WebView) or "notification" (native, unlocked). */
     val answeredBy: String,
@@ -88,6 +97,17 @@ abstract class DecisionDao {
     )
     abstract suspend fun answer(id: String, state: String, who: String, now: Long): Int
 
+    /** A question's compare-and-set: the pick and the name it picked land together. */
+    @Query(
+        "UPDATE decisions SET state = 'answered', answeredBy = :who, answeredAtMs = :now, resultOk = 1, resultSummary = :choice " +
+            "WHERE id = :id AND kind = 'question' AND state = 'open' AND expiresAtMs > :now",
+    )
+    abstract suspend fun pick(id: String, choice: String, who: String, now: Long): Int
+
+    /** The app's turn gave up on an open question: a later pick carries the job on natively. */
+    @Query("UPDATE decisions SET payloadJson = :payload WHERE id = :id AND kind = 'question' AND state = 'open'")
+    abstract suspend fun park(id: String, payload: String): Int
+
     @Query("UPDATE decisions SET state = :state, resultOk = :ok, resultSummary = :summary WHERE id = :id AND state = 'approved'")
     abstract suspend fun finish(id: String, state: String, ok: Boolean, summary: String): Int
 
@@ -114,13 +134,19 @@ object DecisionCore {
     const val PARK_MS = 2L * 60 * 60 * 1000
     /** Finished rows are kept this long, for a late look from JS, then deleted. */
     const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
-    val KINDS = setOf("message", "call")
+    val KINDS = setOf("message", "call", "question")
     val ANSWERS = mapOf("send" to "approved", "cancel" to "declined")
-    val TERMINAL = setOf("done", "failed", "declined", "expired")
+    val TERMINAL = setOf("done", "failed", "declined", "expired", "answered")
+    /** The most people one question offers (Rust `contacts::MAX_OPTIONS`). */
+    const val MAX_OPTIONS = 5
+    /** Android shows at most three buttons on a notification. */
+    const val MAX_BUTTONS = 3
+    private val PICK = Regex("^pick:(\\d{1,2})$")
 
     /** A new open row, or null when [kind] or the payload can't be a decision. */
     fun open(id: String, kind: String, title: String, body: String, payload: JSONObject, now: Long): DecisionEntity? {
         if (kind !in KINDS || title.isBlank()) return null
+        if (kind == "question") return question(id, title, body, payload, now)
         // The payload must be exactly the action the card names: a message carries its words,
         // or a file JARVIS made (sent as a WhatsApp attachment, with or without words).
         if (payload.optString("action") != kind) return null
@@ -142,6 +168,98 @@ object DecisionCore {
         )
     }
 
+    /** A "which one?": 2 to [MAX_OPTIONS] different people, and at most a job it holds. */
+    private fun question(id: String, title: String, body: String, payload: JSONObject, now: Long): DecisionEntity? {
+        if (payload.optString("action") != "question") return null
+        val opts = options(payload)
+        if (opts.size < 2 || opts.size > MAX_OPTIONS || opts.toSet().size != opts.size) return null
+        // What a late pick carries on: only a job native can finish by itself, exactly.
+        payload.optJSONObject("then")?.let { if (!chainable(it)) payload.remove("then") }
+        payload.remove("parked")
+        return DecisionEntity(
+            id = id,
+            kind = "question",
+            title = title.trim().take(300),
+            body = body.trim().take(2_000),
+            payloadJson = payload.toString(),
+            state = "open",
+            answeredBy = "",
+            createdAtMs = now,
+            expiresAtMs = now + PARK_MS,
+            answeredAtMs = 0,
+            resultOk = false,
+            resultSummary = "",
+            reported = false,
+        )
+    }
+
+    /** A question's people, as saved; blanks dropped. */
+    fun options(payload: JSONObject): List<String> {
+        val arr = payload.optJSONArray("options") ?: return emptyList()
+        return (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * A job a late pick may carry on with no app to ask: a WhatsApp message with words (no
+     * file: a file is written only for a send already approved), or a phone or WhatsApp
+     * call. These are what native can look up by itself (DirectActions.quietResolve).
+     */
+    fun chainable(then: JSONObject): Boolean = when (then.optString("action")) {
+        "message" -> then.optString("app") == "whatsapp" && then.optString("text").isNotBlank() && then.optString("file").isBlank()
+        "call" -> then.optString("app") in setOf("phone", "whatsapp")
+        else -> false
+    }
+
+    /** The answer a question takes: "pick:N" names the Nth person (0-based), or "cancel". */
+    fun isAnswer(answer: String): Boolean = answer in ANSWERS || PICK.matches(answer)
+
+    /** The person "pick:N" names on [d], or null when it names nobody there. */
+    fun picked(d: DecisionEntity, answer: String): String? {
+        val n = PICK.matchEntire(answer)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return options(runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject())).getOrNull(n)
+    }
+
+    /** The notification's buttons for a question: one per person when they fit (with
+     *  Cancel when there's room), none when they don't (open JARVIS to choose). */
+    fun questionButtons(options: List<String>): List<Pair<String, String>> {
+        if (options.size > MAX_BUTTONS) return emptyList()
+        val picks = options.mapIndexed { i, name -> name to "pick:$i" }
+        return if (picks.size < MAX_BUTTONS) picks + ("Cancel" to "cancel") else picks
+    }
+
+    /**
+     * The Send / Cancel decision a late pick opens: exactly the card comms.ts would have
+     * shown for [who] (a found contact: name, number, route, app), or null when [then]
+     * isn't a job native carries on. Kind, title, body, payload.
+     */
+    fun chained(then: JSONObject, who: JSONObject, query: String): List<Any>? {
+        if (!chainable(then)) return null
+        val name = who.optString("name")
+        if (name.isBlank()) return null
+        val number = who.optString("number")
+        val app = who.optString("app").ifBlank { then.optString("app") }
+        val label = if (number.isNotBlank() && number != name) "$name ($number)" else name
+        val calling = then.optString("action") == "call"
+        val where = if (calling && app == "phone") "" else " on ${if (app == "whatsapp") "WhatsApp" else app}"
+        val video = calling && app == "whatsapp" && then.optBoolean("video")
+        val text = then.optString("text").trim()
+        val payload = JSONObject()
+            .put("action", if (calling) "call" else "message")
+            .put("to", query)
+            .put("name", name)
+            .put("number", number)
+            .put("route", who.optString("route"))
+            .put("app", app)
+            .put("text", if (calling) "" else text)
+            .put("video", video)
+        val title = if (calling) "${if (video) "Video call" else "Call"} $label$where?" else "Send to $label$where?"
+        val body = if (calling) (if (video) "Video call" else "Voice call") else text
+        return listOf(if (calling) "call" else "message", title, body, payload)
+    }
+
+    /** What the lock screen shows for a question: never the names. */
+    const val LOCKED_QUESTION = "JARVIS has a question for you"
+
     /** A message that hands a file to WhatsApp instead of sending words: the user still taps
      *  Send in WhatsApp, so its outcome is "attached", never "sent". */
     fun attachesFile(payload: JSONObject): Boolean =
@@ -151,9 +269,14 @@ object DecisionCore {
     fun lockedText(kind: String): String =
         if (kind == "call") "JARVIS needs your OK to place a call" else "JARVIS needs your OK to send a message"
 
-    /** The state an answer would move [d] to, or why it can't (first answer wins). */
+    /** The state an answer would move [d] to, or why it can't (first answer wins). A
+     *  question takes "pick:N" (→ answered) or "cancel"; a send or call, "send" or "cancel". */
     fun answerState(d: DecisionEntity?, answer: String, now: Long): Pair<String?, String?> {
-        val next = ANSWERS[answer] ?: return null to "unknown answer"
+        val next = when {
+            d?.kind == "question" && answer == "cancel" -> "declined"
+            d?.kind == "question" -> if (picked(d, answer) != null) "answered" else return null to "unknown answer"
+            else -> ANSWERS[answer] ?: return null to "unknown answer"
+        }
         if (d == null) return null to "not_found"
         if (d.state != "open") return null to "already_${d.state}"
         if (now >= d.expiresAtMs) return null to "already_expired"
@@ -174,6 +297,8 @@ object DecisionCore {
         .put("ok", d.resultOk)
         .put("summary", d.resultSummary)
         .put("payload", runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject()))
+        // A question's pick, by name, once answered.
+        .put("choice", if (d.kind == "question" && d.state == "answered") d.resultSummary else "")
 
     /** The comm_action arguments a payload names (CommActionArgs). */
     internal fun commArgs(payload: JSONObject): CommActionArgs = CommActionArgs().apply {
@@ -250,7 +375,9 @@ object Decisions {
     suspend fun answer(ctx: Context, act: Activity, id: String, answer: String, by: String): JSONObject {
         val now = System.currentTimeMillis()
         val dao = dao(ctx)
-        val (next, why) = DecisionCore.answerState(dao.get(id), answer, now)
+        val current = dao.get(id)
+        if (current?.kind == "question") return answerQuestion(ctx, current, answer, by, now)
+        val (next, why) = DecisionCore.answerState(current, answer, now)
         if (next == null || dao.answer(id, next, by, now) != 1) {
             val row = dao.get(id)
             return JSONObject().put("ok", false).put("error", why ?: "already_answered")
@@ -295,6 +422,60 @@ object Decisions {
         // The app's turn reports its own answer; one answered elsewhere says so here.
         if (by != "app") postResult(ctx, row, ok, summary)
         return JSONObject(result.toString()).put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+    }
+
+    /**
+     * A "which one?" answered: a pick or a cancel, or "park" from the app's turn giving up
+     * (the question stays answerable on its notification, and a pick then carries the job
+     * on here). A pick sends nothing; a parked one opens the Send / Cancel for the person.
+     */
+    private suspend fun answerQuestion(ctx: Context, d: DecisionEntity, answer: String, by: String, now: Long): JSONObject {
+        val dao = dao(ctx)
+        if (answer == "park") {
+            val payload = runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject()).put("parked", true)
+            val parked = now < d.expiresAtMs && dao.park(d.id, payload.toString()) == 1
+            val row = dao.get(d.id)
+            return JSONObject().put("ok", parked).put("summary", if (parked) "Parked." else "That was already answered.")
+                .apply { if (!parked) put("error", "already_${row?.state ?: "gone"}") }
+                .put("decision", row?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+        }
+        val (next, why) = DecisionCore.answerState(d, answer, now)
+        val moved = when (next) {
+            "answered" -> dao.pick(d.id, DecisionCore.picked(d, answer)!!, by, now)
+            "declined" -> dao.answer(d.id, "declined", by, now)
+            else -> 0
+        }
+        val row = dao.get(d.id)
+        if (moved != 1 || row == null) {
+            return JSONObject().put("ok", false).put("error", why ?: "already_${row?.state ?: "answered"}")
+                .put("summary", "That was already answered.")
+                .put("decision", row?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+        }
+        cancelNotification(ctx, d.id)
+        Log.i(TAG, "question ${d.id} ${row.state} by $by")
+        val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
+        if (row.state == "answered" && payload.optBoolean("parked")) carryOn(ctx, row, payload)
+        return JSONObject().put("ok", true)
+            .put("summary", if (row.state == "answered") row.resultSummary else "Cancelled.")
+            .put("decision", DecisionCore.toJson(row, now))
+    }
+
+    /** A parked question was answered: open the Send / Cancel for exactly the person picked
+     *  (looked up as saved, with nobody asked), or say why not. Never sends by itself. */
+    private suspend fun carryOn(ctx: Context, q: DecisionEntity, payload: JSONObject) {
+        val then = payload.optJSONObject("then")
+        if (then == null) {
+            postNote(ctx, q.id, "Got it: ${q.resultSummary}", "Ask JARVIS again and it will use ${q.resultSummary}.")
+            return
+        }
+        val who = withContext(Dispatchers.IO) { DirectActions.quietResolve(ctx, q.resultSummary, then.optString("app")) }
+        val card = if (who.optBoolean("ok")) DecisionCore.chained(then, who, payload.optString("query")) else null
+        if (card == null) {
+            postNote(ctx, q.id, "JARVIS couldn't carry on", "${who.optString("summary").ifBlank { "I couldn't find ${q.resultSummary}." }} Nothing was sent.")
+            return
+        }
+        val (_, err) = open(ctx, card[0] as String, card[1] as String, card[2] as String, (card[3] as JSONObject).toString())
+        if (err != null) postNote(ctx, q.id, "JARVIS couldn't carry on", "I couldn't ask you about it ($err). Nothing was sent.")
     }
 
     /** A routine's plan waiting on this decision (PlanRunner, F2) is told how it ended.
@@ -346,6 +527,7 @@ object Decisions {
         )
 
     private fun post(ctx: Context, row: DecisionEntity) {
+        if (row.kind == "question") return postQuestion(ctx, row)
         try {
             ensureChannel(ctx)
             val nid = notificationId(row.id)
@@ -387,6 +569,69 @@ object Decisions {
         }
     }
 
+    /** "Which Priya?" with a button per person (when three or fewer fit), each opening
+     *  [DecisionActivity] like Send does; locked, only that JARVIS has a question. */
+    private fun postQuestion(ctx: Context, row: DecisionEntity) {
+        try {
+            ensureChannel(ctx)
+            val nid = notificationId(row.id)
+            val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
+                PendingIntent.getActivity(ctx, nid, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            }
+            val public = NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("JARVIS")
+                .setContentText(DecisionCore.LOCKED_QUESTION)
+                .build()
+            val options = DecisionCore.options(runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject()))
+            val buttons = DecisionCore.questionButtons(options)
+            val body = if (buttons.isEmpty()) "${row.body}\nOpen JARVIS to choose." else row.body
+            val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(row.title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(public)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setTimeoutAfter(DecisionCore.PARK_MS)
+                .apply {
+                    buttons.forEachIndexed { i, (label, answer) ->
+                        addAction(
+                            NotificationCompat.Action.Builder(0, label, answerIntent(ctx, row.id, answer, nid + 1 + i))
+                                .setAuthenticationRequired(true)
+                                .build(),
+                        )
+                    }
+                    open?.let(::setContentIntent)
+                }
+                .build()
+            NotificationManagerCompat.from(ctx).notify(nid, n)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "question notification not permitted: ${e.message}")
+        }
+    }
+
+    /** A plain note where a parked question's job couldn't go on (nothing was sent). */
+    private fun postNote(ctx: Context, id: String, title: String, text: String) {
+        try {
+            val n = NotificationCompat.Builder(ctx, PhonePlugin.REMINDER_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true)
+                .build()
+            NotificationManagerCompat.from(ctx).notify(RESULT_BASE + (id.hashCode() and 0xFFF), n)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "note not permitted: ${e.message}")
+        }
+    }
+
     private fun cancelNotification(ctx: Context, id: String) {
         NotificationManagerCompat.from(ctx).cancel(notificationId(id))
     }
@@ -409,7 +654,7 @@ object Decisions {
         }
     }
 
-    /** From [DecisionActivity]: the user tapped Send or Cancel on an unlocked phone. */
+    /** From [DecisionActivity]: the user tapped Send, Cancel or a person on an unlocked phone. */
     fun fromNotification(act: Activity, id: String, answer: String) {
         val km = act.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         // Android unlocks before starting an activity from the lock screen; if it somehow
@@ -444,7 +689,7 @@ class DecisionActivity : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent?.getStringExtra(Decisions.EXTRA_ID).orEmpty()
         val answer = intent?.getStringExtra(Decisions.EXTRA_ANSWER).orEmpty()
-        if (id.isNotEmpty() && answer in DecisionCore.ANSWERS) {
+        if (id.isNotEmpty() && DecisionCore.isAnswer(answer)) {
             Decisions.fromNotification(this, id, answer)
         } else {
             finish()

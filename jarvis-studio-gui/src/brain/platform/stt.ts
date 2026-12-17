@@ -135,6 +135,8 @@ export class MicRecorder {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
   private chunks: Blob[] = [];
+  /** The segment before the current one (`rotate`), still recording into its own chunks. */
+  private older: { recorder: MediaRecorder; chunks: Blob[] } | null = null;
 
   get recording(): boolean {
     return this.recorder?.state === "recording";
@@ -144,23 +146,68 @@ export class MicRecorder {
   async start(): Promise<void> {
     if (this.recording) return;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    this.chunks = [];
-    const mime = pickRecordMime();
-    this.recorder = mime
-      ? new MediaRecorder(this.stream, { mimeType: mime })
-      : new MediaRecorder(this.stream);
-    this.recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) this.chunks.push(e.data);
-    };
-    this.recorder.start(250);
+    this.begin();
   }
 
-  /** Calls `done` once, when the speaker has finished (or `noSpeechMs` passed with nothing
-   *  said). Ends with the recording. Without Web Audio it never calls, and the recording
-   *  runs until it's stopped by hand. */
-  onSpeechEnd(done: (end: SpeechEnd) => void, noSpeechMs = NO_SPEECH_TICKS * TICK_MS): void {
-    const recorder = this.recorder;
-    if (!recorder || !this.stream || typeof AudioContext === "undefined") return;
+  /** A recorder on the open stream, collecting into chunks of its own. */
+  private begin(): void {
+    const stream = this.stream;
+    if (!stream) return;
+    const chunks: Blob[] = [];
+    const mime = pickRecordMime();
+    const recorder = mime
+      ? new MediaRecorder(stream, { mimeType: mime })
+      : new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.start(250);
+    this.recorder = recorder;
+    this.chunks = chunks;
+  }
+
+  /** Barge-in (bargeIn.ts) records a whole reply's length while waiting for the user, but
+   *  only the last few seconds may go with their words. Start a new segment on the same
+   *  mic and keep the current one running beside it, dropping the one before that: at most
+   *  two run at once. A container can't be cut mid-stream, so segments are whole files. */
+  rotate(): void {
+    if (!this.recording || !this.recorder) return;
+    this.dropOlder();
+    this.older = { recorder: this.recorder, chunks: this.chunks };
+    this.begin();
+  }
+
+  /** Keep the older segment, which started before the newer one: what the user said just
+   *  before now is in it. Without one (no rotation yet), the one running is kept. */
+  keepOlder(): void {
+    const older = this.older;
+    if (!older) return;
+    this.older = null;
+    try {
+      this.recorder?.stop();
+    } catch {
+      /* dropped either way */
+    }
+    this.recorder = older.recorder;
+    this.chunks = older.chunks;
+  }
+
+  private dropOlder(): void {
+    const older = this.older;
+    this.older = null;
+    try {
+      if (older && older.recorder.state !== "inactive") older.recorder.stop();
+    } catch {
+      /* dropped either way */
+    }
+  }
+
+  /** Hands `fn` the mic's level every 100 ms (RMS over ~85 ms), all of them so far after
+   *  `history`, until `fn` returns true or the recording ends. Without Web Audio it never
+   *  calls. */
+  onLevels(fn: (levels: number[]) => boolean | void, history: number[] = []): void {
+    const stream = this.stream;
+    if (!this.recorder || !stream || typeof AudioContext === "undefined") return;
     const ctx = new AudioContext();
     void ctx.resume().catch(() => {});
     const analyser = ctx.createAnalyser();
@@ -168,23 +215,37 @@ export class MicRecorder {
     // 2048 (~43 ms) skipped over half of every tick, so soft speech read as silence
     // (2026-12-04 audit).
     analyser.fftSize = 4096;
-    ctx.createMediaStreamSource(this.stream).connect(analyser);
+    ctx.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
-    const levels: number[] = [];
-    const noSpeechTicks = Math.round(noSpeechMs / TICK_MS);
+    const levels = [...history];
     const timer = setInterval(() => {
-      const over = this.recorder !== recorder || !this.recording;
-      let end: SpeechEnd | null = null;
+      // The same mic, still recording (a rotated segment is the same mic).
+      const over = this.stream !== stream || !this.recording;
       if (!over) {
         analyser.getFloatTimeDomainData(samples);
         levels.push(Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length));
-        end = speechEnd(levels, noSpeechTicks);
-        if (!end) return;
+        if (fn(levels) !== true) return;
       }
       clearInterval(timer);
       void ctx.close().catch(() => {});
-      if (end) done(end);
     }, TICK_MS);
+  }
+
+  /** Calls `done` once, when the speaker has finished (or `noSpeechMs` passed with nothing
+   *  said). Ends with the recording. Without Web Audio it never calls, and the recording
+   *  runs until it's stopped by hand. `history`: levels heard before this was asked (a
+   *  barge-in's), so the room is known from the first tick. */
+  onSpeechEnd(
+    done: (end: SpeechEnd) => void,
+    noSpeechMs = NO_SPEECH_TICKS * TICK_MS,
+    history: number[] = [],
+  ): void {
+    const noSpeechTicks = Math.round(noSpeechMs / TICK_MS);
+    this.onLevels((levels) => {
+      const end = speechEnd(levels, noSpeechTicks);
+      if (end) done(end);
+      return end !== null;
+    }, history);
   }
 
   /** Stop and return the recorded audio (or null if nothing captured). */
@@ -221,6 +282,7 @@ export class MicRecorder {
   }
 
   private cleanup(): void {
+    this.dropOlder();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.recorder = null;

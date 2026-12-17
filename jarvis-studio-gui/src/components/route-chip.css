@@ -1,0 +1,31 @@
+/* RouteChip: a small, quiet pill. Accent only when hands-free is live on the route. */
+.route-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  max-width: 9.5em;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--h-line-2, rgba(255, 255, 255, 0.16));
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--h-t3, rgba(255, 255, 255, 0.6));
+  font: 500 12px/1 var(--body, inherit);
+  white-space: nowrap;
+}
+.route-chip.is-live {
+  border-color: var(--ac, var(--accent, #00e5ff));
+  color: var(--h-t1, #fff);
+}
+.route-chip.is-live .icon {
+  color: var(--ac, var(--accent, #00e5ff));
+}
+.route-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* On its own line in the assistant sheet's column. */
+.as-card > .route-chip {
+  align-self: flex-start;
+}

@@ -11,7 +11,12 @@ import type { ToolResult } from "../../types";
 import type { WolSend } from "../tv";
 import { ApprovalBook } from "./approvals";
 import { objectOf } from "./envelope";
-import { IdentityRejected, nativeIdentityBridge, type DeviceIdentityBridge } from "./identity";
+import {
+  IdentityRejected,
+  nativeIdentityBridge,
+  withIdentityBridgeRetry,
+  type DeviceIdentityBridge,
+} from "./identity";
 import { SignedOutbox } from "./outbox";
 import { HostRoutes, probeSocket, sanitizeWakeTargets } from "./routes";
 import { HostSession } from "./session";
@@ -56,6 +61,7 @@ export class RemotePC {
   private authTimer: ReturnType<typeof setTimeout> | null = null;
   private incomingChain: Promise<void> = Promise.resolve();
 
+  private readonly identity: DeviceIdentityBridge;
   private readonly session: HostSession;
   private readonly outbox: SignedOutbox;
   private readonly approvals = new ApprovalBook();
@@ -88,6 +94,7 @@ export class RemotePC {
     this.reconnectBase = opts.reconnectMs ?? 3_000;
     this.lanProbeMs = opts.lanProbeTimeoutMs ?? 2_500;
     const identity: DeviceIdentityBridge = opts.identityBridge ?? nativeIdentityBridge;
+    this.identity = identity;
     this.session = new HostSession({
       cfg: this.cfg,
       identity,
@@ -667,6 +674,43 @@ export class RemotePC {
   /** True when the socket is open and authorized — safe to signal/stream. */
   get isOnline(): boolean {
     return this._state === "online" && this.session.authenticated && this.ws?.readyState === OPEN;
+  }
+
+  /** The host id pinned at pairing (from the QR), or "" before one. */
+  get hostId(): string {
+    return this.cfg.hostId || "";
+  }
+
+  /**
+   * Check a detached signature the pinned PC made with its host key, laid out as a host
+   * envelope (the signed tool listing, contracts/pc-tools-v1: the listing id in the
+   * connection-nonce slot, its revision in the counter slot). The same native check every
+   * host message gets, against the pins from pairing. False on a bad signature, missing
+   * pins or a native failure: doubt never counts as verified.
+   */
+  async verifyHostSigned(input: {
+    connectionNonce: string;
+    counter: number;
+    messageType: string;
+    taskId: string;
+    payloadDigest: string;
+    signature: string;
+  }): Promise<boolean> {
+    const { hostId, hostPublicKey, hostFingerprint } = this.cfg;
+    if (!hostId || !hostPublicKey || !hostFingerprint) return false;
+    try {
+      const verdict = await withIdentityBridgeRetry(() =>
+        this.identity.verifyHostEnvelope({
+          publicKey: hostPublicKey,
+          expectedFingerprint: hostFingerprint,
+          hostId,
+          ...input,
+        }),
+      );
+      return verdict.ok === true && verdict.verified === true;
+    } catch {
+      return false;
+    }
   }
 
   /** The address we're actually connected through right now (host or the altHost

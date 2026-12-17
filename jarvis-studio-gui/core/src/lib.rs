@@ -39,10 +39,12 @@ pub mod memory;
 pub mod pet;
 pub mod policy;
 pub mod providers;
+pub mod remote;
 pub mod routing;
 pub mod schedule;
 pub mod setup;
 pub mod tools;
+pub mod voice;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;

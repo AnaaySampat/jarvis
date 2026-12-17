@@ -8,10 +8,11 @@ import android.util.Log
  * WebView, also carries the core's bridge, so native code running with JARVIS closed can
  * ask it the same questions the WebView asks its WebAssembly copy.
  *
- * Measured, not trusted: today only PlanRunner asks, and only as a second reader of a
- * plan Kotlin has already read (PlanCore.agreed). When the library can't load (a build
- * without it, a desktop JVM test), [bridge] answers null and Kotlin decides alone; a
- * plan the two readers disagree on is never run.
+ * Measured, not trusted: PlanRunner asks only as a second reader of a plan Kotlin has
+ * already read (PlanCore.agreed). When the library can't load (a build without it, a
+ * desktop JVM test), [bridge] answers null and Kotlin decides alone; a plan the two
+ * readers disagree on is never run. The overnight self-test (SelfTestNight.kt) asks it
+ * for its verdicts, and records a failed night when it answers null.
  */
 object RustCore {
     private const val TAG = "RustCore"

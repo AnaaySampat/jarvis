@@ -22,6 +22,7 @@
 import type { ActionSpec, Capabilities, ChatMessage, ToolDeclaration } from "../types";
 import type { BrainConfig as Cfg } from "../config";
 import type { AvailabilityMap } from "./availability";
+import type { PcTool } from "../remote/pcTools";
 import {
   bool,
   declare,
@@ -87,6 +88,8 @@ export interface PaletteOpts {
   /** That PC is connected now → advertise `pc_task` and `pc_screenshot`. Left out, a
    *  paired PC counts as connected (callers that don't know the link's state). */
   pcOnline?: boolean;
+  /** The PC's read-only tools, when turned on and verified → advertise `pc_tool`. */
+  pcTools?: readonly PcTool[];
   /** An Android TV is set up → advertise `tv_control`. */
   tvPaired?: boolean;
   availability?: AvailabilityMap;
@@ -106,6 +109,7 @@ export function toolPalette(cfg: Cfg, opts: PaletteOpts = {}): ToolDeclaration[]
     imagesAvailable: opts.imagesAvailable !== false,
     pcPaired: !!opts.pcPaired,
     pcOnline: !!opts.pcPaired && opts.pcOnline !== false,
+    pcTools: opts.pcPaired ? (opts.pcTools ?? []) : [],
     tvPaired: !!opts.tvPaired,
   };
   return TOOLS.filter(
@@ -270,8 +274,9 @@ export const TOOL_GROUPS = {
     cue: /\b(record(?:ing)?|screenshot|screen ?shot|qr|image|picture|draw(?:ing)?|logo|wallpaper|illustration|generate)\b/i,
   },
   planner: {
-    blurb: "the agenda, routines, playbooks, and listing or cancelling alarms and timers",
-    cue: /\b(schedule|agenda|calendar|meeting|appointment|routines?|playbooks?|every (?:day|morning|evening|night|week|weekday)|each (?:day|morning)|daily|weekdays?|weekends?|teach|recipe|alarms|timers|cancel|delete|dismiss|snooze|(?:stop|end|turn off|silence) (?:the |my |that )?(?:timer|alarm)|time left|how long left|(?:am i|are we) (?:free|busy)|what do i have|(?:get|come|arrive|i'?m) home|whenever i|next time|standing reminders?|remind me when|when \w+(?: \w+)? (?:messages?|texts?|writes?))\b/i,
+    blurb:
+      "the agenda, routines, playbooks, missions (a goal checked daily by reading), and listing or cancelling alarms and timers",
+    cue: /\b(schedule|agenda|calendar|meeting|appointment|routines?|playbooks?|every (?:day|morning|evening|night|week|weekday)|each (?:day|morning)|daily|weekdays?|weekends?|teach|recipe|alarms|timers|cancel|delete|dismiss|snooze|(?:stop|end|turn off|silence) (?:the |my |that )?(?:timer|alarm)|time left|how long left|(?:am i|are we) (?:free|busy)|what do i have|(?:get|come|arrive|i'?m) home|whenever i|next time|standing reminders?|remind me when|when \w+(?: \w+)? (?:messages?|texts?|writes?)|missions?|keep (?:an eye on|track of|checking)|check (?:on|every)|tell me (?:if|when) .{0,60}\bchang(?:e|es|ed))\b/i,
   },
   hud: {
     blurb: "JARVIS's own screen: theme, background, panels, opening its views, clearing the chat",
@@ -292,6 +297,10 @@ export const TOOL_GROUPS = {
   web: {
     blurb: "reading a web page's text (research: the sources a search found)",
     cue: /\b(research|deep[- ]dive|investigate|look into|sources?|articles?|read (?:the |this |that )?(?:page|site|link|website)|https?:\/\/)/i,
+  },
+  pc: {
+    blurb: "your PC's read-only tools: search its mail and the like, through its connectors",
+    cue: /\b(e-?mails?|mail|mailbox|inbox|gmail|outlook|notion|github|todoist|(?:pc|computer|laptop)'s)\b/i,
   },
   notices: {
     blurb:

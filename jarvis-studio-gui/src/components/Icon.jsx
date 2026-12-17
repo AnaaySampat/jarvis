@@ -14,6 +14,9 @@ const P = {
   // ── transport / voice ──
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-6 9a6 6 0 0 0 12 0m-6 6v3",
   stop: "M7 7h10v10H7z",
+  headphones:
+    "M4 18v-6a8 8 0 0 1 16 0v6M4 15h2.5a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Zm16 0h-2.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1v-5Z",
+  car: "M3 17v-4l2-5a2 2 0 0 1 1.9-1.4h10.2A2 2 0 0 1 19 8l2 5v4H3Zm0-4h18M5 17v2m14-2v2M7 15h.01M17 15h.01",
   volume: "M4 9v6h4l5 4V5L8 9H4Zm12.5-.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12",
   volumeOff: "M4 9v6h4l5 4V5L8 9H4Z M17 9.5l4 5 M21 9.5l-4 5",
   // ── surfaces ──

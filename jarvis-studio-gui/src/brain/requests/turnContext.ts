@@ -40,6 +40,12 @@ const SPOKEN_REQUEST =
   "\n\nSPOKEN REQUEST\nThe user said this aloud and will hear your reply. Keep it to one or two natural " +
   "sentences unless they ask for detail; no lists, tables or headings.";
 
+// Hands-free with earbuds in the car (core `voice.hands_free`, `driving`).
+const DRIVING =
+  "\n\nDRIVING\nThe user is driving and can't look at or touch the screen. Answer in one short spoken " +
+  "sentence. Never ask them to read, pick or tap anything on screen. If something still needs their OK on " +
+  "the screen, say so in a few words; don't promise when it will happen.";
+
 const CONVERSATION_CONTEXT =
   "\n\nCONVERSATION CONTEXT\nThis is the same ongoing chat, including when the user picks another local agent. " +
   "Resolve short replies and references from the preceding messages. If you asked the user to fix a prerequisite " +
@@ -105,6 +111,7 @@ export async function buildTurnRequest(
     // A PC that isn't connected gets no task — unless the request names it ("turn on my
     // PC and open Notepad"), which can wake it (wake_pc) and then run there.
     pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
+    pcTools: deps.remote?.tools?.available() ?? [],
     tvPaired: deps.tv != null,
     availability,
     imagesAvailable: routesFor(config, "smart", true).some(
@@ -130,6 +137,7 @@ export async function buildTurnRequest(
     (facts.length ? `\n\n${userContext(facts)}` : "") +
     (reminders ? `\n\n${reminders}` : "") +
     (request?.spoken && !config.conversationMode ? SPOKEN_REQUEST : "") +
+    (request?.driving ? DRIVING : "") +
     (objective !== text
       ? `\n\nPENDING SETUP REQUEST\n${JSON.stringify({ objective, follow_up: text })}\nCheck this original objective against new tool evidence; the acknowledgment alone proves no phone action.`
       : "") +

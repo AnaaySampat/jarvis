@@ -27,6 +27,10 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
     if spec_type == "tv_control" {
         return !matches!(do_text, "status" | "look");
     }
+    // A mission's preview saves nothing (manage_mission add without confirmed).
+    if spec_type == "mission" {
+        return !matches!(do_text, "list" | "preview");
+    }
     // A read again after a change must run again, not come back as the earlier one.
     if spec_type == "edit_artifact" {
         return do_text != "read";
@@ -50,6 +54,8 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
             | "notifications"
             | "missed"
             | "screenshot"
+            // The PC's read-only tools (remote/pc_tools.rs): only reads are listed.
+            | "pc_tool"
     )
 }
 
@@ -172,6 +178,7 @@ fn effect_target(spec: &Value) -> Option<String> {
         | "schedule"
         | "routine"
         | "intent"
+        | "mission"
         | "playbook"
         | "set_location"
         | "record"
@@ -351,12 +358,23 @@ mod tests {
             "screenshot",
             "places",
             "consult_agent",
+            "pc_tool",
         ] {
             assert!(!has_side_effect(ty, "undefined", true), "{ty}");
             assert!(!information_only(ty, "undefined", true), "{ty}");
         }
         assert!(!information_only("agenda", "get", false));
         assert!(!information_only("something_new", "undefined", true));
+    }
+
+    #[test]
+    fn a_mission_preview_and_list_are_reads_and_the_rest_are_effects() {
+        assert!(!has_side_effect("mission", "preview", false));
+        assert!(!has_side_effect("mission", "list", false));
+        for verb in ["add", "stop", "delete", "check"] {
+            assert!(has_side_effect("mission", verb, false), "{verb}");
+        }
+        assert!(!information_only("mission", "list", false));
     }
 
     #[test]
