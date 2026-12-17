@@ -18,6 +18,7 @@
 //! [`procedural::validate_workflow`] and collect three verified runs before it can run
 //! on its own.
 
+use super::atlas;
 use super::procedural;
 use super::CONSEQUENCE;
 use crate::js;
@@ -90,6 +91,18 @@ pub struct Event {
     pub text_ref: Option<TextRef>,
 }
 
+/// Where a value of the run sat in the trace's goal (App Atlas): words `[from, to)` of the
+/// goal as `wordsKey` reads it. `typed`: the value the step at `event` typed; `goal`: the
+/// phrase the tap at `event` picked a row by. The words themselves are in the goal.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalSlot {
+    pub source: String,
+    pub event: usize,
+    pub from: usize,
+    pub to: usize,
+}
+
 /// What `DemoRecorder.kt` hands over when recording stops.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,6 +122,12 @@ pub struct Recording {
     /// `trace` for an operator trace; empty for a demonstration.
     #[serde(default)]
     pub source: String,
+    /// A trace's task, as the user asked it (`OperatorTraceStore.kt` keeps it).
+    #[serde(default)]
+    pub goal: String,
+    /// Where the run's values sat in [`Recording::goal`].
+    #[serde(default)]
+    pub goal_slots: Vec<GoalSlot>,
 }
 
 /// The compile verdict. `ok` exactly when `problems` is empty and `candidate` is set.
@@ -148,6 +167,21 @@ fn consequential(anchor: &Anchor) -> bool {
             let spaced = js::re(r"[_./:\-]+", "g").replace_all(field, " ");
             js::test(CONSEQUENCE, "i", &spaced)
         })
+}
+
+/// May this anchor be a brink tap's selector: named alone on screen, storable, and a Send
+/// rather than a Pay ([`atlas::brinkable`])?
+fn brink_ok(anchor: &Anchor) -> bool {
+    has_anchor(anchor)
+        && anchor.count == 1
+        && (anchor.resource_id.is_empty() || js::test(RESOURCE, "", &anchor.resource_id))
+        && js::utf16_len(&anchor.resource_id) <= 128
+        && js::utf16_len(&label(anchor)) <= 40
+        && !anchor.content_description.chars().any(|c| c <= '\u{1f}')
+        && atlas::brinkable(&format!(
+            "{} {}",
+            anchor.resource_id, anchor.content_description
+        ))
 }
 
 /// Would the workflow schema accept this anchor as a selector?
@@ -216,6 +250,11 @@ fn handoff_line(shown: &str) -> String {
     format!("Leave “{shown}” for you to press")
 }
 
+/// A trace's last tap on Send (or the like) that a replay asks about before pressing.
+fn brink_line(shown: &str) -> String {
+    format!("Ask you, then tap “{shown}”")
+}
+
 /// A step JARVIS couldn't name: "Tap an unnamed control".
 fn unnamed_line(kind: &str) -> String {
     match kind {
@@ -278,6 +317,13 @@ pub fn describe_workflow(workflow: &Value, app: &str) -> Vec<String> {
         .and_then(Value::as_str)
     {
         lines.push(handoff_line(label));
+    }
+    if let Some(label) = workflow
+        .get("brink")
+        .and_then(|h| h.get("label"))
+        .and_then(Value::as_str)
+    {
+        lines.push(brink_line(label));
     }
     lines
 }
@@ -449,8 +495,13 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
     let mut procedure: Vec<Value> = Vec::new();
     // Recorded index of a typing step → the parameter it became.
     let mut typed_params: HashMap<usize, String> = HashMap::new();
+    // Recorded index of a tap that picked a row by a phrase of the goal → its parameter.
+    let mut goal_params: HashMap<usize, String> = HashMap::new();
     // The label of a last tap the playbook leaves to the user (Send).
     let mut handoff: Option<String> = None;
+    // A trace's last tap on Send that the operator asked about and the user allowed: a
+    // replay asks again, every run, before pressing it (App Atlas "brink replay").
+    let mut brink: Option<Value> = None;
     let mut add_parameter = |anchor: &Anchor, parameters: &mut Vec<Value>| {
         let param = parameter_name(anchor, parameters.len() + 1, &taken);
         taken.insert(param.clone());
@@ -472,6 +523,22 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         // What the operator's policy said when it acted. A demonstration has none: the
         // user did it themselves.
         let anchor_label = event.target.as_ref().filter(|t| has_anchor(t)).map(label);
+        if trace && event.kind == "tap" && event.risk == "R2" && i + 1 == events.len() {
+            if let Some(target) = event
+                .target
+                .as_ref()
+                .filter(|t| brink_ok(t) && !event.password)
+            {
+                let shown = label(target);
+                descriptions.push(brink_line(&shown));
+                brink = Some(json!({
+                    "label": shown,
+                    "selector": selector(package, target),
+                    "postconditions": derived_postconditions(package, &event.before, &recording.end, None),
+                }));
+                continue;
+            }
+        }
         if ["R2", "R3"].contains(&event.risk.as_str()) {
             problems.push(format!(
                 "Step {at}{} needed your OK when JARVIS did it, because it can send, pay, share or change something. Steps like that can't be learned.",
@@ -617,6 +684,9 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                 Some(p) => p,
                 None => {
                     let p = add_parameter(&row, &mut parameters);
+                    if let Some(at) = kept_at.get(i) {
+                        goal_params.insert(*at, p.clone());
+                    }
                     // The review line names the value it asks for.
                     if let Some(last) = descriptions.last_mut() {
                         *last = text_line(&event.kind, &shown, &p);
@@ -780,6 +850,40 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
     if let (Some(label), Some(fields)) = (handoff, candidate.as_object_mut()) {
         fields.insert("handoff".into(), json!({ "label": label }));
     }
+    if let (Some(brink), Some(fields)) = (brink, candidate.as_object_mut()) {
+        fields.insert("brink".into(), brink);
+    }
+    // App Atlas: the goal with its values as parameters, so the next request in the same
+    // shape can run the skill directly. Only for a trace whose every value has its place.
+    if trace && problems.is_empty() {
+        let slots: Vec<atlas::Slot> = recording
+            .goal_slots
+            .iter()
+            .filter_map(|g| {
+                let parameter = match g.source.as_str() {
+                    "typed" => alias.get(g.event).and_then(|e| typed_params.get(e)),
+                    "goal" => goal_params.get(&g.event),
+                    _ => None,
+                }?;
+                Some(atlas::Slot {
+                    from: g.from,
+                    to: g.to,
+                    parameter: parameter.clone(),
+                })
+            })
+            .collect();
+        let names: Vec<String> = parameters
+            .iter()
+            .filter_map(|p| p.get("name").and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        let words = atlas::words_key(&recording.goal);
+        if let (Some(template), Some(fields)) = (
+            atlas::build_template(&words, &slots, &names),
+            candidate.as_object_mut(),
+        ) {
+            fields.insert("atlas".into(), json!({ "template": template }));
+        }
+    }
 
     if problems.is_empty() {
         let mut playbook = candidate.as_object().cloned().unwrap_or_default();
@@ -839,6 +943,8 @@ mod tests {
             end,
             truncated: false,
             source: String::new(),
+            goal: String::new(),
+            goal_slots: Vec::new(),
         }
     }
 
@@ -1362,6 +1468,90 @@ mod tests {
             Some("Leave “Send” for you to press")
         );
         assert_eq!(lines.len(), out.steps.len());
+    }
+
+    /// The same message task, done by the operator: the user allowed the Send.
+    fn message_trace() -> Recording {
+        let mut r = message_demo();
+        r.source = "trace".into();
+        for (i, e) in r.events.iter_mut().enumerate() {
+            e.risk = if i == 5 { "R2" } else { "R1" }.into();
+        }
+        r.goal = "Message Dad saying hi there".into();
+        r.goal_slots = vec![
+            GoalSlot {
+                source: "typed".into(),
+                event: 1,
+                from: 1,
+                to: 2,
+            },
+            GoalSlot {
+                source: "typed".into(),
+                event: 4,
+                from: 3,
+                to: 5,
+            },
+        ];
+        r
+    }
+
+    #[test]
+    fn a_traced_send_becomes_a_step_jarvis_asks_about() {
+        let out = compile_demonstration(&message_trace(), "Message Dad", &["message dad".into()]);
+        assert_eq!(out.problems, Vec::<String>::new());
+        assert_eq!(
+            out.steps.last().map(String::as_str),
+            Some("Ask you, then tap “Send”")
+        );
+        let wf = out.candidate.expect("candidate");
+        assert!(wf.get("handoff").is_none());
+        assert_eq!(wf["brink"]["label"], "Send");
+        assert_eq!(
+            wf["brink"]["selector"],
+            json!({"packageName": PKG, "resourceId": format!("{PKG}:id/send"), "contentDescription": "Send"})
+        );
+        // Send is still never one of the steps a replay runs on its own.
+        assert!(!wf["procedure"].to_string().contains("id/send"));
+        assert_eq!(
+            wf["atlas"],
+            json!({"template": "message {search_input} saying {message}"})
+        );
+        assert_eq!(
+            describe_workflow(&wf, "WhatsApp")
+                .last()
+                .map(String::as_str),
+            Some("Ask you, then tap “Send”")
+        );
+    }
+
+    #[test]
+    fn a_traced_pay_or_a_send_partway_is_never_learned() {
+        let mut r = message_trace();
+        if let Some(last) = r.events.last_mut() {
+            last.target = Some(anchor("pay_button", "Pay"));
+        }
+        let out = compile(&r);
+        assert!(out.problems.iter().any(|p| p.contains("needed your OK")));
+        // A Send that isn't the last step can't be a brink either.
+        let mut r = message_trace();
+        let extra = r.events[3].clone();
+        r.events.push(Event {
+            risk: "R1".into(),
+            ..extra
+        });
+        let out = compile(&r);
+        assert!(out.problems.iter().any(|p| p.contains("needed your OK")));
+        // A demonstration still leaves Send to you.
+        let out = compile(&message_demo());
+        assert!(out.candidate.expect("candidate").get("brink").is_none());
+    }
+
+    #[test]
+    fn a_template_needs_every_value_in_the_goal() {
+        let mut r = message_trace();
+        r.goal_slots.pop();
+        let wf = compile(&r).candidate.expect("candidate");
+        assert!(wf.get("atlas").is_none());
     }
 
     #[test]
