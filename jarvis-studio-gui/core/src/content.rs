@@ -65,6 +65,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "file_note" => run(args, |(file, cap): (attachments::AttachedFile, usize)| {
             attachments::file_note(&file, cap)
         }),
+        "recall_screen" => run(args, |(text, labels): (String, Vec<String>)| {
+            attachments::recall_screen(&text, &labels)
+        }),
+        "earlier_screen_note" => run(args, |(name, text, minutes): (String, String, u32)| {
+            attachments::earlier_screen_note(&name, &text, minutes)
+        }),
         // tv
         "shell_quote" => run(args, |(s,): (String,)| tv::shell_quote(&s)),
         "tv_addresses" => run(args, |(host,): (String,)| tv::tv_addresses(&host)),

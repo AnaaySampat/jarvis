@@ -20,6 +20,20 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
+tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
+7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
+WebView: `AlarmClash.kt` reads the next Clock alarm (`AlarmManager.getNextAlarmClock`, any app's) and tomorrow's
+instances on visible calendars, and the core decides (`schedule.alarm_clash`, over JNI, with `AlarmClashCore.kt`'s Kotlin
+copy when the library can't load). It looks once an evening at 21:00 and whenever the next alarm changes between 18:00
+and 04:00, and posts each event-and-alarm pair once. Guesses, not measured: 45 minutes of lead (the masterplan's
+example), events before 04:00 ignored, the 21:00 look, the 18:00 window. Open: the button **adds** an alarm through
+Clock (`ACTION_SET_ALARM`), it can't move or delete the later one (Android offers no way to edit another app's alarm),
+and the notification stays up until the earlier time passes because the tap goes to Clock; JARVIS agenda items count
+only when calendar sync is on; needs calendar access (nothing happens without it); "Not needed" is counted but nothing
+reads the count yet; an alarm tonight before midnight hides tomorrow's first alarm. Checks: Rust tests
+(`alarm_clash.rs`), `AlarmClashCoreTest` on a plain JVM, and the Build APK workflow's Gradle compile.
+
 **Built 2026-12-16, never run on a device: hands-free with earbuds.** (MASTERPLAN idea 7, the earbuds slice.)
 Settings ▸ Voice ▸ Hands-free with earbuds (off by default). While it's on, JARVIS reads where its voice goes
 (`AudioRoute.kt`, polled through `poll_audio_route`: each device's type and a short product name, nothing else) and the
@@ -215,9 +229,18 @@ window). JARVIS's own windows, the keyboard, the shade and password fields are l
 (`kind: "screen"`), the same path as an attached file; a tap turns it off. The words stay in memory until the sheet
 closes and are never saved: history keeps "[screen: Gmail]". A direct command said over an app ("torch on") still runs
 directly; it just isn't learned as a phrasing. Open: text only, no screenshot for image-only screens yet; without app
-control nothing is read; "that summary" from an earlier turn isn't a named thing yet. Checks: JS, Rust; the Kotlin
+control nothing is read. Checks: JS, Rust; the Kotlin
 compiled in the Build APK workflow (run on `d30ff50`); `AssistInboxTest` gained three cases (not run here: CI runs
 Kotlin unit tests only on main, dev and PRs).
+
+**Built 2026-12-16, never run on a device: "This" remembers what it read.** (MASTERPLAN idea 3, named capture.) A
+screen that a request from the sheet actually carried (chip on) is kept in memory for 30 minutes after the sheet
+closes, newest three, never saved. A later request of the user's own that points back at it ("now send that summary
+to Rohan", "reply to that email", "what you read", or "that"/"this" with the app's name; core
+`content.recall_screen`) gets it again as an "EARLIER ON SCREEN" untrusted note, named by app and minutes ago, beside
+whatever screen is live now. A bare "it"/"that" ("turn it off") doesn't recall; WhatsApp, Telegram, PC and routine
+turns never do. 30 minutes and three screens are guesses. Open: no "forget what you read" control; the history
+marker doesn't say a recall happened. Checks: JS, Rust; device check in TESTS-NEEDED.
 
 **Built 2026-12-13, never run on a device: the self-test.** (MASTERPLAN F0, first step.) Settings ▸ Diagnostics ▸ Run
 self-test runs ten checks that need nothing from the user and change nothing: the Rust core, a storage round trip, the

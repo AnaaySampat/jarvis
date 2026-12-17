@@ -672,6 +672,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         createReminderChannel()
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
+        AlarmClash.arm(activity.applicationContext) // the chief of staff's evening look
         MediaSaves.watch(activity.applicationContext)
         TelegramBot.ensure(activity)
         // ~3s of loadLabel calls, paid now in the background instead of by the first task.

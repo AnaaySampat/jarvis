@@ -12,6 +12,21 @@ delete it from this list.
 - [ ] **Not answers.** A card that times out, and one closed by STOP on its phone task, add nothing.
 - [ ] **PC.** Approve one PC action: "Actions on your PC" appears.
 
+## The chief of staff's alarm rule (added 2026-12-16)
+
+Needs calendar access granted (Settings ▸ calendar sync) and notifications on.
+
+- [ ] **The offer.** Set a Clock alarm for 7:15 tomorrow and add a calendar event at 7:00 tomorrow. Reboot or wait for
+  21:00 (or change the alarm after 18:00): one notification "Earlier start tomorrow" names the event and both times and
+  offers "Add 6:15 alarm". Locked, it shows only the title.
+- [ ] **The button.** Tap "Add 6:15 alarm": Clock now has a 6:15 alarm labelled with the event; the 7:15 one is still
+  there. Note whether Clock showed any screen.
+- [ ] **Once.** Change something unrelated: no second notification for the same event and alarm. Move the alarm to 7:30:
+  a new one.
+- [ ] **Quiet cases.** An all-day event, an event after the alarm, a declined invite, or no alarm tomorrow: nothing.
+- [ ] **Not needed.** Tap it: the notification goes and nothing else happens.
+- [ ] **Core over JNI.** `adb logcat -s AlarmClash RustCore`: no "disagree" or "core call failed" lines.
+
 ## Hands-free with earbuds (added 2026-12-16)
 
 Build: an APK from `claude/pocket-jarvis-earbuds`. JS, Rust and `AudioRouteTest` pass; the Kotlin compiles in the
@@ -372,8 +387,13 @@ Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `
 - [ ] **Never JARVIS itself, never a password.** Open the gesture from JARVIS's own full screen: no chip. On a login
   screen with a password typed: the chip may show, and the password never reaches the answer (ask "what did I type?").
 - [ ] **Switches still direct.** Over any app with the chip on, "torch on": it's on at once, no model wait.
-- [ ] **Nothing kept.** After the sheet closes, open the full chat: the request shows with "[screen: Gmail]", and a
-  follow-up typed in the full app knows nothing of the screen.
+- [ ] **Nothing saved.** After the sheet closes, open the full chat: the request shows with "[screen: Gmail]", and a
+  follow-up typed in the full app that doesn't point back ("what's a good cat name?") knows nothing of the screen.
+- [ ] **"Send that summary" (added 2026-12-16).** Over a Gmail email, "summarise this". Let the sheet close, open
+  WhatsApp, then the gesture again: "now send that summary to Rohan". The approval card's message is the summary
+  (not WhatsApp's own screen). Also "reply to that email saying I'll be late" from the home screen within a few
+  minutes: JARVIS knows which email. After 30 minutes, "that email" gets "which email?" instead. With the chip tapped
+  off before asking, nothing is kept.
 - [ ] **Self-test.** Settings ▸ Diagnostics ▸ Run self-test: ten rows, each true to the phone (turn the wake word off:
   "Switched off in Settings"; with no PC paired: skipped). Share results opens the share sheet with
   `jarvis-self-test.json`; it lists the ten results and the ledger's empty keys.
