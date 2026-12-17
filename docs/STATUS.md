@@ -229,9 +229,18 @@ window). JARVIS's own windows, the keyboard, the shade and password fields are l
 (`kind: "screen"`), the same path as an attached file; a tap turns it off. The words stay in memory until the sheet
 closes and are never saved: history keeps "[screen: Gmail]". A direct command said over an app ("torch on") still runs
 directly; it just isn't learned as a phrasing. Open: text only, no screenshot for image-only screens yet; without app
-control nothing is read; "that summary" from an earlier turn isn't a named thing yet. Checks: JS, Rust; the Kotlin
+control nothing is read. Checks: JS, Rust; the Kotlin
 compiled in the Build APK workflow (run on `d30ff50`); `AssistInboxTest` gained three cases (not run here: CI runs
 Kotlin unit tests only on main, dev and PRs).
+
+**Built 2026-12-16, never run on a device: "This" remembers what it read.** (MASTERPLAN idea 3, named capture.) A
+screen that a request from the sheet actually carried (chip on) is kept in memory for 30 minutes after the sheet
+closes, newest three, never saved. A later request of the user's own that points back at it ("now send that summary
+to Rohan", "reply to that email", "what you read", or "that"/"this" with the app's name; core
+`content.recall_screen`) gets it again as an "EARLIER ON SCREEN" untrusted note, named by app and minutes ago, beside
+whatever screen is live now. A bare "it"/"that" ("turn it off") doesn't recall; WhatsApp, Telegram, PC and routine
+turns never do. 30 minutes and three screens are guesses. Open: no "forget what you read" control; the history
+marker doesn't say a recall happened. Checks: JS, Rust; device check in TESTS-NEEDED.
 
 **Built 2026-12-13, never run on a device: the self-test.** (MASTERPLAN F0, first step.) Settings ▸ Diagnostics ▸ Run
 self-test runs ten checks that need nothing from the user and change nothing: the Rust core, a storage round trip, the
