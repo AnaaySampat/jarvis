@@ -432,6 +432,7 @@ export function useBrain() {
     phoneApproval: tasks.phoneApproval,
     resolvePhoneApproval: tasks.resolvePhoneApproval,
     editPhoneApproval: tasks.editPhoneApproval,
+    holdPhoneApproval: tasks.holdPhoneApproval,
     // "Which Priya?": a choice between people named alike, and the resolver its sheet calls
     // with the index picked or "cancel".
     phoneChoice: tasks.phoneChoice,

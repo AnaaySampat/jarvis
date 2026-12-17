@@ -37,6 +37,10 @@ import {
 // (never that the user refused), and the request waits under Needs you in Tasks.
 // Shared with the phone task's journal deadline, which must outlast this wait.
 const PROMPT_TIMEOUT_MS = APPROVAL_PROMPT_TIMEOUT_MS;
+// While the user edits a card's words its 90 s wait is held: the card parked mid-edit and
+// lost the edit (device run 2026-12-17). Still bounded, so it never waits forever; after
+// the edit a fresh PROMPT_TIMEOUT_MS starts.
+const EDITING_TIMEOUT_MS = 10 * 60_000;
 // How often an open card checks whether its notification was answered first.
 const DECISION_POLL_MS = 700;
 
@@ -125,6 +129,11 @@ export function useTaskCenter() {
 
   // Edit on a message's card (Decisions.kt): the new words go to the native row first, so
   // the Send that follows sends exactly what the card now shows. Never sends by itself.
+  // The open card's hold: editing (true) swaps its wait for EDITING_TIMEOUT_MS, done
+  // (false) starts a fresh PROMPT_TIMEOUT_MS. Set by authorizePhoneAction per card.
+  const phoneApprovalHoldRef = useRef(null);
+  const holdPhoneApproval = useCallback((editing) => phoneApprovalHoldRef.current?.(editing), []);
+
   const editPhoneApproval = useCallback(async (text) => {
     const request = phoneApprovalRequestRef.current;
     const router = androidPlatform.direct?.decisions;
@@ -146,13 +155,15 @@ export function useTaskCenter() {
     // deny the newcomer rather than lose the pending one.
     if (phoneApprovalResolveRef.current) return Promise.resolve("deny");
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      const expire = () => {
         if (phoneApprovalResolveRef.current !== settle) return;
         phoneApprovalResolveRef.current = null;
         phoneApprovalRequestRef.current = null;
+        phoneApprovalHoldRef.current = null;
         setPhoneApproval(null);
         resolve("unanswered");
-      }, PROMPT_TIMEOUT_MS);
+      };
+      let timer = setTimeout(expire, PROMPT_TIMEOUT_MS);
       // A card with a native decision behind it (Decisions.kt, F4) also closes when its
       // Send / Cancel notification is answered first: polled, never the event bridge (§5).
       const router = androidPlatform.direct?.decisions;
@@ -185,10 +196,17 @@ export function useTaskCenter() {
       const settle = (decision) => {
         clearTimeout(timer);
         if (watch) clearInterval(watch);
+        if (phoneApprovalHoldRef.current === hold) phoneApprovalHoldRef.current = null;
         resolve(decision);
+      };
+      const hold = (editing) => {
+        if (phoneApprovalResolveRef.current !== settle) return;
+        clearTimeout(timer);
+        timer = setTimeout(expire, editing ? EDITING_TIMEOUT_MS : PROMPT_TIMEOUT_MS);
       };
       phoneApprovalResolveRef.current = settle;
       phoneApprovalRequestRef.current = request;
+      phoneApprovalHoldRef.current = hold;
       setPhoneApproval({
         risk: request.risk,
         action: request.action,
@@ -462,6 +480,7 @@ export function useTaskCenter() {
     phoneApproval,
     resolvePhoneApproval,
     editPhoneApproval,
+    holdPhoneApproval,
     phoneChoice,
     askPhoneChoice,
     resolvePhoneChoice,

@@ -123,6 +123,7 @@ export default function App() {
     phoneApproval,
     resolvePhoneApproval,
     editPhoneApproval,
+    holdPhoneApproval,
     phoneChoice,
     resolvePhoneChoice,
     muted,
@@ -234,8 +235,17 @@ export default function App() {
 
   // App owns the overlay state so JARVIS can drive them via ui_action too.
   const [chatOpen, setChatOpen] = useState(false);
-  // While the words of a waiting message are being edited, Send stays off.
+  // While the words of a waiting message are being edited, Send stays off and the card's
+  // wait is held (useTaskCenter's holdPhoneApproval). Stable: PhoneMessageWords calls it
+  // from an effect cleanup keyed on it.
   const [editingWords, setEditingWords] = useState(false);
+  const onEditingWords = useCallback(
+    (editing) => {
+      setEditingWords(editing);
+      holdPhoneApproval?.(editing);
+    },
+    [holdPhoneApproval],
+  );
   const [showSettings, setShowSettings] = useState(false);
   const [handsFreeOpen, setHandsFreeOpen] = useState(false);
   const closeHandsFree = useCallback(() => setHandsFreeOpen(false), []);
@@ -1530,7 +1540,7 @@ export default function App() {
               text={phoneApproval.text}
               editable={phoneApproval.editable}
               onEdit={editPhoneApproval}
-              onEditingChange={setEditingWords}
+              onEditingChange={onEditingWords}
             />
             <div className="perm-actions">
               <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>

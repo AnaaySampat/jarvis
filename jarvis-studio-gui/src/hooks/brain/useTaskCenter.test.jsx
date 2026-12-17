@@ -85,6 +85,35 @@ describe("the approval prompt", () => {
     expect(center.phoneApproval).toBeNull();
   });
 
+  it("holds its wait while the words are edited, then gives a fresh 90 s", async () => {
+    const asked = await ask();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(80_000);
+      center.holdPhoneApproval(true);
+      // Device run 2026-12-17: the card parked mid-edit and the edit was lost.
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+    });
+    expect(asked.decision).toBeUndefined();
+    await act(async () => {
+      center.holdPhoneApproval(false);
+      await vi.advanceTimersByTimeAsync(89_000);
+    });
+    expect(asked.decision).toBeUndefined();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(asked.decision).toBe("unanswered");
+  });
+
+  it("never waits forever on an edit left open", async () => {
+    const asked = await ask();
+    await act(async () => {
+      center.holdPhoneApproval(true);
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 500);
+    });
+    expect(asked.decision).toBe("unanswered");
+  });
+
   it("takes the user's answer, and a dismissal as a no", async () => {
     const allowed = await ask();
     await act(async () => center.resolvePhoneApproval("allow"));
