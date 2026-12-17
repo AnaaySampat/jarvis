@@ -15,8 +15,14 @@ vi.mock("../../brain/workflow", () => ({
   subscribeWorkflows: () => () => {},
 }));
 const decisionStatus = vi.hoisted(() => vi.fn(async () => ({ state: "open" })));
+const decisionEdit = vi.hoisted(() =>
+  vi.fn(async (_id, text) => ({ ok: true, summary: "", decision: { payload: { text } } })),
+);
 vi.mock("../../brain/platform", () => ({
-  androidPlatform: { phone: {}, direct: { decisions: { status: decisionStatus } } },
+  androidPlatform: {
+    phone: {},
+    direct: { decisions: { status: decisionStatus, edit: decisionEdit } },
+  },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 vi.mock("../../brain/tools/httpClient", () => ({ inTauri: () => false }));
@@ -113,6 +119,47 @@ describe("the approval prompt", () => {
     });
     expect(asked.decision).toBe("elsewhere");
     expect(center.phoneApproval).toBeNull();
+  });
+});
+
+describe("Edit on a message's card", () => {
+  it("is offered only where a native row holds the words, and changes them there", async () => {
+    await ask();
+    expect(center.phoneApproval.editable).toBe(false);
+    await act(async () => center.resolvePhoneApproval("deny"));
+
+    decisionStatus.mockResolvedValue({ state: "open" });
+    const asked = {};
+    await act(async () => {
+      center
+        .authorizePhoneAction({ ...REQUEST, decisionId: "d2" })
+        .then((d) => (asked.decision = d));
+    });
+    expect(center.phoneApproval.editable).toBe(true);
+    let res;
+    await act(async () => {
+      res = await center.editPhoneApproval("hi, running late");
+    });
+    expect(res.ok).toBe(true);
+    expect(decisionEdit).toHaveBeenCalledWith("d2", "hi, running late");
+    expect(center.phoneApproval.text).toBe("hi, running late");
+    // Editing sends nothing: the card still waits for Send.
+    expect(asked.decision).toBeUndefined();
+    await act(async () => center.resolvePhoneApproval("allow"));
+    expect(asked.decision).toBe("allow");
+  });
+
+  it("shows words changed on the notification", async () => {
+    decisionStatus.mockResolvedValue({ state: "open", payload: { text: "edited there" } });
+    await act(async () => {
+      center.authorizePhoneAction({ ...REQUEST, decisionId: "d3" });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(center.phoneApproval.text).toBe("edited there");
+    await act(async () => center.resolvePhoneApproval("deny"));
+    decisionStatus.mockResolvedValue({ state: "open" });
   });
 });
 

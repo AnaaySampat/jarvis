@@ -3449,3 +3449,35 @@ button {
 .sc-item .sp-btn {
   justify-self: start;
 }
+/* Edit on a message's card: change the words before Send. */
+.perm-edit {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.perm-edit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.perm-edit-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid var(--border);
+}
+.perm-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.perm-edit-error {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #ff97a3;
+}

@@ -94,6 +94,8 @@ permissions = [
     "allow-model-plan-sync",
     "allow-event-log-query",
     "allow-event-log-config",
+    "allow-event-log-forget",
+    "allow-decision-edit",
     "allow-decision-open",
     "allow-decision-answer",
     "allow-decision-status",

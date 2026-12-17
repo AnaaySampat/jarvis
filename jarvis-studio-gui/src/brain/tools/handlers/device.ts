@@ -105,7 +105,33 @@ export const missed: Handler = (spec, { platform }) => {
       ok: false,
       summary: "The event log only runs in the Android app.",
     });
-  return read(Date.now() - hours * 3_600_000, String(spec.app ?? ""), String(spec.from ?? ""));
+  return read(
+    Date.now() - hours * 3_600_000,
+    String(spec.app ?? ""),
+    String(spec.from ?? ""),
+    String(spec.source ?? ""),
+  );
+};
+/** "Forget" in the event log: deletes for good, only what the user named. */
+export const logForget: Handler = (spec, { platform }) => {
+  const forget = platform.direct.forgetLogged;
+  if (!forget)
+    return Promise.resolve({ ok: false, summary: "The event log only runs in the Android app." });
+  const f = {
+    app: String(spec.app ?? "").trim(),
+    person: String(spec.from ?? "").trim(),
+    about: String(spec.about ?? "").trim(),
+    source: String(spec.source ?? "").trim(),
+    hours: Math.min(168, Math.max(0, Number(spec.hours) || 0)),
+    all: spec.all === true,
+  };
+  if (!f.app && !f.person && !f.about && !f.source && !f.hours && !f.all)
+    return Promise.resolve({
+      ok: false,
+      error: "nothing_named",
+      summary: "Say what to forget: an app, a person, some words, a time span, or everything.",
+    });
+  return forget(f);
 };
 export const notificationAct: Handler = (spec, { platform }) =>
   platform.direct.pressNotification(

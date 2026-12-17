@@ -95,6 +95,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-model-plan-sync`
 - `allow-event-log-query`
 - `allow-event-log-config`
+- `allow-event-log-forget`
+- `allow-decision-edit`
 - `allow-decision-open`
 - `allow-decision-answer`
 - `allow-decision-status`
@@ -540,6 +542,32 @@ Denies the decision_answer command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-decision-edit`
+
+</td>
+<td>
+
+Enables the decision_edit command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-decision-edit`
+
+</td>
+<td>
+
+Denies the decision_edit command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-decision-open`
 
 </td>
@@ -767,6 +795,32 @@ Enables the event_log_config command without any pre-configured scope.
 <td>
 
 Denies the event_log_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-event-log-forget`
+
+</td>
+<td>
+
+Enables the event_log_forget command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-event-log-forget`
+
+</td>
+<td>
+
+Denies the event_log_forget command without any pre-configured scope.
 
 </td>
 </tr>

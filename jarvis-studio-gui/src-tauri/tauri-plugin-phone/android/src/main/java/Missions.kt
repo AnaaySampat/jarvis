@@ -390,7 +390,7 @@ object Missions {
         val access = JarvisNotificationListener.enabled(ctx)
         if (!EventLog.notificationsOn(ctx)) return MissionCore.messagesRead("log_off", access, null, tz, h24)
         return try {
-            MissionCore.messagesRead("ok", access, EventLog.query(ctx, since, app, from, MissionCore.MAX_READ), tz, h24)
+            MissionCore.messagesRead("ok", access, EventLog.query(ctx, since, app, from, MissionCore.MAX_READ, setOf("notification", "jarvis")), tz, h24)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

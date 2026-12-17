@@ -304,8 +304,8 @@ export const TOOL_GROUPS = {
   },
   notices: {
     blurb:
-      "pressing a notification's button (mark a chat read, archive an email, mute a chat), and what the user missed",
-    cue: /\b(what did i miss|(?:have i |did i )?missed|while i was (?:away|out|asleep|busy)|who (?:messaged|texted|called|wrote to) me|mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
+      "pressing a notification's button (mark a chat read, archive an email, mute a chat), what the user missed, and forgetting entries from that log",
+    cue: /\b(what did i miss|forget (?:\w+ ){0,6}(?:messages?|notifications?|log|calls?|sent|said|wrote|hours?|today|screen)|(?:have i |did i )?missed|while i was (?:away|out|asleep|busy)|who (?:messaged|texted|called|wrote to) me|mark(?: \w+){0,4} (?:as )?read|archive|mute (?:the |that |this |my )?(?:\w+ )?(?:chat|group|conversation|thread|email|notifications?))\b/i,
   },
   system: {
     blurb: "news headlines, the time or date, forgetting a remembered fact",

@@ -222,6 +222,10 @@ object NativeOperator {
                     },
                     onPlan = { run.plan = it },
                     onPolicy = { risk -> trace?.risk = risk },
+                    // Questions and single-step OKs go to a notification (Decisions.kt, F4):
+                    // JARVIS's own screen is behind the app the task drives.
+                    ask = { question, options -> Decisions.askForTask(app, question, options) { journal.isStopped() } },
+                    approve = { _, reason -> Decisions.approveForTask(app, reason) { journal.isStopped() } },
                 ),
             )
             val outcome = try {

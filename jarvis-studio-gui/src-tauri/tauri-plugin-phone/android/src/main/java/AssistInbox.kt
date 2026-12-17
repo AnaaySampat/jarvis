@@ -118,6 +118,8 @@ object AssistInbox {
             }
         }
         keepScreen(read?.app, label ?: "", read?.text ?: "", SystemClock.elapsedRealtime())
+        // Kept in the event log too, only while its "This" switch is on (EventLog, F3).
+        read?.let { EventLog.onScreen(context, it.app, label ?: "", it.text) }
     }
 
     /** Keep a capture (nothing when [app] is null: an older one must not stand in for it). */

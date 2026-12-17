@@ -20,6 +20,28 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-17, never run on a device: the rest of F3 and F4.** (MASTERPLAN foundations, item 1 of what was
+left.) *Event log (F3).* Settings ▸ Devices ▸ What did I miss now has a switch per source, each off by default and each
+deleting its own entries when turned off: notifications (as before), **calls** (from the phone app's own call
+notifications, category `call` / `missed_call`, so no call-log permission; a ringing call re-posted every second counts
+once per caller per 10 minutes), **calendar** (events that started in the window, read from the calendar when the log is
+asked, so nothing runs in the background; needs calendar access), **arrivals** (getting home, from the home Wi-Fi watcher;
+needs a home network marked) and **"This"** (the words "This" read off a screen, cut to 600 characters). `what_did_i_miss`
+takes a `source`. A new tool, `forget_from_log` (app, person, words, source, hours, or everything), deletes matching
+entries and keeps a tombstone (table `forgets`, migration 2→3) so a re-posted message or the next calendar read doesn't
+bring them back; "forget" with nothing named is refused. *Decisions (F4).* A message's card has **Edit** in the app and
+on the notification (a reply box; unlock first); the new words replace the row's by compare-and-set and nothing is sent
+until Send. A phone task can now **ask a question mid-task** (`{"do":"ask"}`, at most twice, 2 or 3 options): it goes
+to a notification with a button per option and waits up to 2 minutes; a pick carries on, Cancel stops, no answer leaves
+it there. A step that needs an OK (R2) without up-front consent is asked on an **"Allow" notification** (up to 3 a task,
+2 minutes each), covering that one step; a no stops; no answer parks as before. Critical steps (R3) still always stop.
+The lock screen shows only "JARVIS needs your OK for a step in a phone task". Guesses not confirmed by the developer:
+2-minute task waits, 2 questions and 3 step OKs a task, 10-minute call bucket. **Not built:** spoken approvals (a spoken
+"send" needs speaker verification first, SECURITY M2, and a spoken answer to a question card isn't taken yet) and PC
+approvals (the Windows side is in a separate repo). Checks: JS 1697 and Rust 493 tests pass; on the JVM here
+`OperatorCoreTest` (101), `EventLogPolicyTest` and `DecisionCoreTest` (22) pass; a Room migration test
+(`JarvisLogMigrationTest`) added for the emulator job; the Android-bound Kotlin compiled in the Build APK workflow.
+
 **Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
 tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
 7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
@@ -177,7 +199,7 @@ JARVIS's own are skipped. Capped at 3,000 entries, deleted after 7 days; turning
 writer is the decision router below: JARVIS's own sends and calls, verified only on the action's own result. A new
 read-only tool, `what_did_i_miss` (hours, app, person), reads it through `event_log_query`: oldest first, codes hidden,
 labelled as other people's words. It includes notifications already cleared, which `read_notifications` can't. Open: no
-other sources yet (calls, arrivals, calendar, "this"), no views beyond the one tool, no tombstones. Checks: JS and Rust
+views beyond the one tool (calls, calendar, arrivals, "This" and "forget" were added 2026-12-17, above). Checks: JS and Rust
 tests; the Kotlin compiled in the Build APK workflow; `EventLogPolicyTest` not run here.
 
 **Built 2026-12-13, never run on a device: native model calls, and a routine that briefs you.** (MASTERPLAN F1 and its
@@ -204,7 +226,7 @@ unlocks first (plus `setAuthenticationRequired` on Android 12+, and a keyguard c
 only "JARVIS needs your OK to send a message". An unanswered card no longer ends the request: after 90 s the reply says
 it's waiting on the notification, which stays answerable for 2 hours (a default not yet confirmed by the developer, as is hiding the person and words on the lock screen), runs the send with the
 WebView asleep, posts "JARVIS sent it" or why not, and is logged in the event log. Phone-task (operator) consent still
-uses the in-app card only. Open: no Edit button, no spoken or PC surface.
+uses the in-app card only. Open: no spoken or PC surface (Edit and phone-task asks were added 2026-12-17, above).
 Checks: JS tests; the Kotlin compiled in the Build APK workflow; `DecisionCoreTest` not run here.
 
 **Built 2026-12-16, never run on a device: "Which Priya?" as a question decision.** (MASTERPLAN F4 / idea 6.) "Message

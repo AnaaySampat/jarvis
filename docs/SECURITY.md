@@ -86,6 +86,12 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   notification is answered by native code after an unlock, which the WebView can't press, and native runs exactly the
   action the row holds, once. That closes part of N4. Not all of it: the in-app card's answer still comes through the
   WebView, `comm_action` can still be called directly, and phone-task consent is still a JS dialog.
+  Since 2026-12-17 (not yet run on a phone) a phone task without up-front consent can also get an OK for one R2 step on
+  an unlock-required "Allow" notification, answered natively (R3 still always stops), and Edit changes a waiting
+  message's words by compare-and-set; `decision_edit` is callable from the WebView like `decision_answer`, so a
+  compromised WebView could change the words of a card the user then approves (the notification shows the words
+  that would go). The event log's new sources (calls, calendar, arrivals, "This") are each off by default, and
+  `forget_from_log` deletes entries and keeps only what it matched (app, person, words, span) as a tombstone.
 - The event log ("what did I miss", F3, 2026-12-13, not yet run on a phone) keeps notifications (app, chat, sender,
   text) on the phone for 7 days, only while its switch is on (off by default; off deletes them). It's app-private
   storage with backups off. Reading it sends what was asked about to the chat model, labelled as other people's words:
