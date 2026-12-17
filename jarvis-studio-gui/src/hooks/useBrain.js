@@ -38,7 +38,8 @@ import { createStore } from "../brain/memory/store";
 import { MemorySyncExchange } from "../brain/memory/sync";
 import { normalizeWakeSensitivity } from "../brain/platform/wakeword";
 import { useChatActivity } from "./useChatActivity";
-import { WA_MODES, reachableModels, toBrainConfig } from "./brain/storage";
+import { WA_MODES, kv, nativeMcpTokens, reachableModels, toBrainConfig } from "./brain/storage";
+import { McpClient } from "../brain/remote/mcp";
 import { useWarnings } from "./brain/useWarnings";
 import { useStoredConfig } from "./brain/useStoredConfig";
 import { useTaskCenter } from "./brain/useTaskCenter";
@@ -138,6 +139,8 @@ export function useBrain() {
   const { tvConfig, tv, pairTV, unpairTV } = useTvLink();
   const cast = useCastLink();
   const { castTv } = cast;
+  // The user's MCP servers (brain/remote/mcp.ts): one client for the app's life.
+  const [mcp] = useState(() => new McpClient(kv, nativeMcpTokens));
   const { muted, mutedRef, setMute, stopSpeech, speak } = useSpeech({
     setStatus,
     busyRef,
@@ -191,6 +194,7 @@ export function useBrain() {
       remote,
       tv,
       castTv,
+      mcp,
       onAgentEvent,
       onUiCommand: emitUiCommand,
       onFallback: logModelFallback,
@@ -203,6 +207,7 @@ export function useBrain() {
     remote,
     tv,
     castTv,
+    mcp,
     onAgentEvent,
     emitUiCommand,
     taskPlatform,
@@ -443,6 +448,8 @@ export function useBrain() {
     pcTools: pc.pcTools,
     // Phone and PC as one (remote/deviceLink.ts): Settings' switch and the PC's presence.
     deviceLink: pc.deviceLink,
+    // The user's MCP servers (remote/mcp.ts): Settings ▸ Devices ▸ MCP servers.
+    mcp,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,

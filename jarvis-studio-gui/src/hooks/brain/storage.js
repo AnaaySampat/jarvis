@@ -12,6 +12,7 @@ import { resolveBrainConfig } from "../../brain/resolveConfig";
 import { normMac, tvAddresses } from "../../brain/remote/tv";
 import { isDead as isModelDead } from "../../brain/providers/catalog";
 import { loadAndAccumulateLegacyConfig, savePublicConfig } from "../../brain/configSecrets";
+import { keystoreTokens } from "../../brain/remote/mcp";
 
 const CONFIG_KEY = "jarvis.android.config.v1";
 const PC_KEY = "jarvis.android.pc.v1";
@@ -40,6 +41,9 @@ export const nativeConfigSecretBridge = {
   set: (name, value) => invoke("plugin:phone|config_secret_set", { name, value }),
   delete: (name) => invoke("plugin:phone|config_secret_delete", { name }),
 };
+
+// MCP servers' tokens (brain/remote/mcp.ts): Keystore, the same bridge, names mcpToken_<id>.
+export const nativeMcpTokens = keystoreTokens(invoke);
 
 export function loadStored() {
   return loadAndAccumulateLegacyConfig(kv, CONFIG_KEY, pendingLegacyConfigSecrets, {});

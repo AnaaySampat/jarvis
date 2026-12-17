@@ -37,6 +37,7 @@ import * as devices from "./handlers/devices";
 import * as files from "./handlers/files";
 import * as info from "./handlers/info";
 import * as iface from "./handlers/interface";
+import * as mcp from "./handlers/mcp";
 import * as memory from "./handlers/memory";
 import * as pc from "./handlers/pc";
 import * as phone from "./handlers/phone";
@@ -213,6 +214,8 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   // Phone, PC and TV as one (devices-v1)
   ["devices", devices.devicesTool],
   ["device_plan", devices.devicePlan],
+  // The user's MCP servers (remote/mcp.ts)
+  ["mcp_tool", mcp.mcpTool],
 ]);
 
 /** The spec types that have a handler: names only, never another way to run one

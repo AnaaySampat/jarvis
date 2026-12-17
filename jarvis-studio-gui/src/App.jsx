@@ -183,6 +183,7 @@ export default function App() {
     pcState,
     pcTools,
     deviceLink,
+    mcp,
     pairPC,
     unpairPC,
     tvConfig,
@@ -1247,6 +1248,7 @@ export default function App() {
             pcVersion={sysInfo.pc_version}
             pcTools={pcTools}
             deviceLink={deviceLink}
+            mcp={mcp}
             tasks={unifiedTasks}
             onPair={() => {
               setShowSettings(false);

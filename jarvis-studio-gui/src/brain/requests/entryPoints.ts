@@ -150,6 +150,7 @@ export async function resumeWorkflow(
         pcOnline: pcState(opts.remote) === "online",
         pcTools: opts.remote?.tools?.available() ?? [],
         tvPaired: hasTv(opts),
+        mcpServers: opts.mcp?.palette() ?? [],
       }).map((tool) => tool.name),
     );
     return (

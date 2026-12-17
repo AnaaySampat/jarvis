@@ -986,6 +986,9 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   entry at the top.
 - Phone and PC as one (12-17): hand-offs, files both ways and cross-device plans, phone half only, never run between
   devices. See the entry at the top.
+- MCP servers on the phone (12-17): built, never run on a device or against a real MCP server (unit tests against a
+  fake Streamable HTTP server only). Settings ▸ Devices ▸ MCP servers; one `mcp_tool`; anything not marked read-only
+  asks first. The Kotlin change (Keystore names `mcpToken_<16 hex>`) is uncompiled. See TESTS-NEEDED.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 

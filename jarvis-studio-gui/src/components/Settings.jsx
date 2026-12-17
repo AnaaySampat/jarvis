@@ -27,6 +27,7 @@ import StateMessage from "./StateMessage";
 import EventLogSettings from "./EventLogSettings";
 import PcToolsSettings from "./PcToolsSettings";
 import DeviceLinkSettings from "./DeviceLinkSettings";
+import McpSettings from "./McpSettings";
 import GestureControls from "./GestureControls";
 import VoicePicker from "./VoicePicker";
 import { ActionRow, Field, Group, More, Toggle, WIDE_QUERY, Warn } from "./Sheet";
@@ -344,6 +345,7 @@ export default function Settings({
   pcVersion,
   pcTools,
   deviceLink,
+  mcp,
   tasks,
   onPair,
 }) {
@@ -1898,7 +1900,7 @@ export default function Settings({
         icon: "phone",
         desc: "Your PC, your TV, WhatsApp, Telegram and what you missed.",
         words:
-          "pc windows whatsapp telegram bot paired remote tv television pair missed notifications log",
+          "pc windows whatsapp telegram bot paired remote tv television pair missed notifications log mcp server servers",
         value:
           waMode !== "off" && telegramOn
             ? "WhatsApp, Telegram"
@@ -1913,6 +1915,7 @@ export default function Settings({
         body: (
           <>
             {linkedPage}
+            <McpSettings mcp={mcp} />
             {whatsappGroup}
             {telegramGroup}
             <EventLogSettings />

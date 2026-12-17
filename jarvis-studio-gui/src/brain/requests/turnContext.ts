@@ -114,6 +114,7 @@ export async function buildTurnRequest(
     pcOnline: pc === "online" || (pc === "offline" && (namesPc(text) || namesPc(objective))),
     pcTools: deps.remote?.tools?.available() ?? [],
     tvPaired: hasTv(deps),
+    mcpServers: deps.mcp?.palette() ?? [],
     availability,
     imagesAvailable: routesFor(config, "smart", true).some(
       (route) => !isCompatProvider(route.provider),

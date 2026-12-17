@@ -164,6 +164,15 @@ the Cast device, and a link only the Cast device can play goes to it. "This" is 
 playable link on the screen, then the last share, then the newest thing JARVIS made with a
 link. A YouTube cast that opened the app but reported no media is said as "sent, not
 confirmed playing". The Cast socket goes only to a literal private-LAN address.
+## MCP on the phone
+
+Separate from devices-v1: the phone talks to the user's own MCP servers directly over
+Streamable HTTP, no PC in between (`remote/mcp.ts`, core `remote::mcp`, ARCHITECTURE §6).
+Settings ▸ Devices ▸ MCP servers adds one (name, address, optional token), each off until
+turned on; Test lists its tools as read-only, may change something, or refused and why. The
+model's one tool is `mcp_tool` (`list` / `call`). A read-only tool runs without asking; any
+other asks first with the same device decision as the acts above (target `mcp`, "Run <tool>
+on <server>?"). Built 17 Dec 2026, never run against a real server.
 
 ## Testing
 

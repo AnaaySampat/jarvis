@@ -14,12 +14,18 @@
 //!   text, which YouTube video a link is, what a link is and which Cast receiver plays it,
 //!   what "this" is, and whether the ADB TV or the Cast device gets it. The facade is
 //!   `src/brain/remote/cast.ts`; the Cast protocol itself is native (`CastClient.kt`).
+//! * [`mcp`] — MCP on the phone (MASTERPLAN idea 12, later step): which of the user's MCP
+//!   server addresses may be used, reading Streamable HTTP answers down to their JSON-RPC
+//!   response, which tools a server lends (and which are reads and which may change
+//!   something), a call's arguments, and the fenced, capped text a result becomes. Its
+//!   operations are named `remote.mcp_*`; the facade is `src/brain/remote/mcp.ts`.
 //!
 //! Born here, not ported. The facade is `src/brain/remote/pcTools.ts`, which keeps the
 //! effects: the link, the clock, storage, the SHA-256 digest and the native signature check.
 
 pub mod devices;
 pub mod cast;
+pub mod mcp;
 pub mod pc_tools;
 
 use crate::bridge::{run, unknown, CoreError};
@@ -118,6 +124,47 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 cast::choose_route(has_adb, &cast_name, &device)
             },
         ),
+        // MCP on the phone (mcp.rs).
+        "mcp_check_server" => run(args, |(label, url): (String, mcp::UrlParts)| {
+            mcp::check_server(&label, &url)
+        }),
+        "mcp_read_body" => run(
+            args,
+            |(status, content_type, body, request_id): (u16, String, String, String)| {
+                mcp::read_body(status, &content_type, &body, &request_id)
+            },
+        ),
+        "mcp_read_initialize" => run(
+            args,
+            |(response, session, label): (Value, String, String)| {
+                mcp::read_initialize(&response, &session, &label)
+            },
+        ),
+        "mcp_read_tools_page" => run(args, |(response, label): (Value, String)| {
+            mcp::read_tools_page(&response, &label)
+        }),
+        "mcp_sanitize_tools" => run(args, |(tools,): (Vec<Value>,)| mcp::sanitize_tools(&tools)),
+        "mcp_check_call" => run(args, |(tool, text): (mcp::McpTool, String)| {
+            mcp::check_call(&tool, &text)
+        }),
+        "mcp_call_summary" => run(args, |(tool, arguments): (mcp::McpTool, Value)| {
+            mcp::call_summary(&tool, &arguments)
+        }),
+        "mcp_read_call" => run(args, |(response, expect): (Value, mcp::CallExpect)| {
+            mcp::read_call(&response, &expect)
+        }),
+        "mcp_call_failure" => run(
+            args,
+            |(status, timed_out, reason, expect): (u16, bool, String, mcp::CallExpect)| {
+                mcp::call_failure(status, timed_out, &reason, &expect)
+            },
+        ),
+        "mcp_tools_brief" => run(args, |(servers,): (Vec<mcp::BriefServer>,)| {
+            mcp::tools_brief(&servers)
+        }),
+        "mcp_tools_note" => run(args, |(label, tools): (String, Vec<mcp::McpTool>)| {
+            mcp::tools_note(&label, &tools)
+        }),
         _ => unknown(name),
     }
 }
