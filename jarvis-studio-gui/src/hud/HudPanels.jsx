@@ -13,6 +13,7 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
 import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
+import MissionsWidget from "./MissionsWidget";
 import { LearnFromTasks } from "./LearnFromTasks";
 import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
@@ -421,6 +422,7 @@ export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, o
           <div className="ph-routines">
             <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
             <StandingRemindersWidget runAction={runAction} />
+            <MissionsWidget runAction={runAction} />
           </div>
         )}
         {!q && onTry && IS_MOBILE && (

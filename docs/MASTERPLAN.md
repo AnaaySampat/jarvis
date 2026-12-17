@@ -109,6 +109,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Depends on.** F1, F2 (plan runner), F3 (event log, for event triggers), F4 (ask from anywhere, or every mission stalls at the first question).
 **Size.** XL.
 **First step.** A read-only mission kind (web search, read notifications, read calendar) that runs on a daily tick through the native plan runner and reports by notification. Read-only needs no new consent model.
+**Status, 2026-12-16:** first slice built, never run on a device: read-only missions over the event log's messages and the calendar (web search cut: the phone has no grounded search of its own), checked once a day with JARVIS closed by `Missions.kt` (its own runner on the task store, beside `PlanRunner`), every decision in the core's `schedule::mission`; device checks in TESTS-NEEDED.
 
 ### 5. One Life Log: a single memory, many views
 **What it is.** One append-only, native log of what happened (notifications and their senders, calls, arrivals, calendar starts and ends, screen captures from "this", and receipts of Jarvis's own actions), each entry with its source, time and whether it was verified. Everything else becomes a view: "what did I miss" (messages, last 7 days), Today (my effects, today, with Undo), episodes ("what was that café you found Tuesday?"), people cards ("what did I last tell Priya?"), and a Life Graph of people, places and beliefs with provenance and expiry. Forgetting becomes precise: tombstone the events and every view drops them.
@@ -136,6 +137,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Depends on.** F4 for voice approvals; speaker verification later before voice can approve sends (SECURITY M2).
 **Size.** L, shipped in parts.
 **First step.** The follow-up window: after a spoken reply in conversation mode, reopen the mic for 5 seconds and measure how often it catches a real follow-up.
+**Status, 2026-12-16.** The follow-up window and the "On it" line are built (quick wins 4 and 5). The earbuds slice is built, not yet run on a phone: the audio route read natively (`AudioRoute.kt`, `poll_audio_route`), the core's `voice` domain deciding what each route allows, barge-in on earbuds and wired headsets (untuned energy onset), an 8 s follow-up after every spoken reply with earbuds in, a driving profile on a car's Bluetooth, and a route chip, all behind an off-by-default switch. Still to do: the earbud mic as the wake source, long-press to talk, live captions you can fix, milestone lines, voice approvals (F4 plus speaker verification) and the Live mode.
 
 ### 8. The chief of staff: Jarvis notices what matters
 **What it is.** A salience layer over the Life Log that decides, for each event, "tell now", "save for the brief" or "stay quiet", and attaches a ready action. "Your mock test is at 7:00 and your alarm is 7:15. Move it to 6:15?" "Coaching moved to 5 pm, and your 4:30 reminder no longer makes sense." A home that opens on "what happened, what needs me, what's next" instead of fixed starters, a welcome-back catch-up after you've been away, and a commitment tracker ("what did I promise, and to whom?") built from your own approved sends. Every dismissal lowers that kind of nudge.
@@ -172,6 +174,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Depends on.** F1 for overnight model calls; the first step needs nothing.
 **Size.** L.
 **First step.** A Settings ▸ Advanced "Self-test" button that runs ten checks needing no human and saves a JSON file shaped like `foundation-evidence.json`.
+**Status.** *The button is built (13 Dec 2026, F0). The overnight run's first slice is built 16 Dec 2026 (`SelfTestNight.kt`, core `setup.overnight_test` over JNI): off by default, once a night 01:00–05:00 while charging and idle, 15 rows (the volume read-back is the one change, put back; torch, timer, TV and PC links and Atlas skills skipped with why), the last 7 nights kept, a morning notification only on a failure. Not run on a phone yet. Replay cases, the nightly reflection, the competence ledger and the weekly report are still to do.*
 
 ### 12. One assistant across phone, PC and TV
 **What it is.** Devices become nodes that advertise what they can do and whether you're near them. The phone borrows the PC's reach one tool at a time (its Gmail, Notion, GitHub, Todoist and Home Assistant connectors) instead of handing it whole tasks. "Continue this on my PC", "send this PDF to my phone", "put this on the TV" with "this" resolved from the screen. One plan can span devices: "download the circular on my PC, then send it to the class group from my phone". Later, MCP on the phone and Google Cast for any TV.
@@ -181,6 +184,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 **Depends on.** Idea 9's typed intent (to route by device); the artifact manifest in ECOSYSTEM-PLAN Milestone 2.
 **Size.** L to XL.
 **First step.** A signed listing of the PC's read-only connector tools and one remote call (search mail) returning data labelled untrusted.
+**Status, 2026-12-16:** the first step's phone half is built, never run against a PC; the Windows side is not built. Its contract is `contracts/pc-tools-v1` and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do (STATUS has the entry). Still open: the Windows side, MCP on the phone, cross-device plans, "continue this on my PC", "send this PDF to my phone", "put this on the TV", Cast.
 
 ### Also strong, outside the top 12
 - **Smart home, verified like the TV** (world 7): Home Assistant from the phone, every action read back from the device. M.
@@ -214,7 +218,7 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 1. **Now (days to 2 weeks):** the quick wins below, "This" (3), the self-test button (F0), and the typed-intent logging (F5 first step). None needs a foundation. *All built by 13 Dec 2026; their device checks are in TESTS-NEEDED.*
 2. **Next (weeks):** F1, F3 and F4 in parallel. Ship the first visible wins on each: a native read-only routine, "what did I miss", and the native Send / Cancel notification. *F3's and F4's first wins built 13 Dec 2026 (device checks in TESTS-NEEDED). F1 built 13 Dec 2026 with its first win, a routine's read-only briefing (`ModelPlan.kt`, `RoutineBrief.kt`); not yet run on a phone.*
 3. **Then:** F2 (plan runner) and F6 (Atlas traces). Ship compiled routines and the first learned skills. *F2 built 13 Dec 2026 with its first win, compiled routines that run with JARVIS closed (`schedule/plan.rs`, `PlanRunner.kt`), and the JNI spike (`core_jni.rs`, `RustCore.kt`: the core's plan reader answers natively, 8 µs warm on a host build); not yet run on a phone.* *F6 built 13 Dec 2026 with App Atlas's first step: forward traces of checker-passed tasks (off by default), a count of how many could compile, a one-tap "Make playbook" in Memory ▸ Playbooks, and the "row whose text equals {parameter}" selector (`OperatorTrace.kt`, `memory/operatorTraces.ts`); not yet run on a phone. Brink replay, self-healing and shadow promotion are still to do.*
-4. **After that:** Missions with the JEE goal as the flagship, the chief of staff, the full Pocket Jarvis, earned trust.
+4. **After that:** Missions with the JEE goal as the flagship, the chief of staff, the full Pocket Jarvis, earned trust. *Missions' first slice built 16 Dec 2026: read-only, daily, with JARVIS closed (`Missions.kt`, `schedule/mission.rs`); not yet run on a phone.*
 5. **Later:** the Life Graph, one assistant across devices, the Rust core moved fully native, a local model as an optional speed-up, mini-apps, household roles.
 
 ---

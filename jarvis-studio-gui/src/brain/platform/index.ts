@@ -12,6 +12,7 @@ import { NativeOutcomeTracker, type NativeActionReply } from "./nativeOutcomes";
 import type { OperatorStartResult, OperatorStatus, PhoneController } from "../operator/controller";
 import { inTauri } from "../tools/httpClient";
 import type { PhoneMedia } from "../remote/tv";
+import type { AudioRouteSnapshot, RouteDevice } from "../handsFree";
 import { makeKV, readJson, writeJson } from "../memory/store";
 
 export interface NativeHealth {
@@ -27,6 +28,15 @@ export interface NativeHealth {
 export const readEcosystemHealth = () => phoneJson<NativeHealth>("health_status", {});
 export const exportDiagnostics = (diagnosticsJson: string) =>
   phoneInvoke("health_export", { diagnosticsJson });
+/** The overnight self-test's switch ("get" reads it) and the nights it kept, newest first,
+ *  each a self-test file (`selfTest.ts`) written natively with JARVIS closed
+ *  (SelfTestNight.kt, MASTERPLAN idea 11). Null off-device. */
+export interface SelfTestNightly {
+  enabled: boolean;
+  nights: unknown[];
+}
+export const selfTestNightly = (action: "get" | "on" | "off") =>
+  phoneJson<SelfTestNightly>("self_test_nightly", { action });
 /** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
  *  any artifact shares as a file; a document (as HTML) goes to Android's print screen, which
  *  saves PDFs. `name`: the title over the page or of the print job, or the file's name. */
@@ -198,11 +208,15 @@ export interface DirectControl {
 /** One native decision as it stands. */
 export interface DecisionView {
   id: string;
-  kind: "message" | "call";
+  /** "question": "which Priya?", answered by picking a person (nothing is sent by it). */
+  kind: "message" | "call" | "question";
   title: string;
   body: string;
-  /** open → approved → done | failed; open → declined | expired. */
-  state: "open" | "approved" | "done" | "failed" | "declined" | "expired";
+  /** open → approved → done | failed; open → declined | expired; a question: open →
+   *  answered | declined | expired. */
+  state: "open" | "approved" | "done" | "failed" | "declined" | "expired" | "answered";
+  /** A question's pick, by name, once answered ("" otherwise). */
+  choice?: string;
   /** "app" (the in-app card) or "notification" (tapped on an unlocked phone). */
   answeredBy: string;
   expiresAt: number;
@@ -212,17 +226,23 @@ export interface DecisionView {
   payload: Record<string, unknown>;
 }
 
+/** An answer to a decision: Send / Cancel for a send or call; "pick:N" (the Nth person
+ *  offered) or "cancel" for a question, or "park" when the card gave up (a pick on the
+ *  notification then carries the job on natively). */
+export type DecisionAnswer = "send" | "cancel" | "park" | `pick:${number}`;
+
 export interface DecisionRouter {
-  /** Open a decision for exactly this comm_action; its id, or null when it can't. */
+  /** Open a decision for exactly this comm_action, or a "which one?" question; its id,
+   *  or null when it can't. */
   open(
-    kind: "message" | "call",
+    kind: "message" | "call" | "question",
     title: string,
     body: string,
     payload: Record<string, unknown>,
   ): Promise<string | null>;
   /** The in-app card's answer. "send" runs the action natively and answers with its
    *  result; an answer that came second gets `error: "already_…"` and the row. */
-  answer(id: string, answer: "send" | "cancel"): Promise<ToolResult & { decision?: DecisionView }>;
+  answer(id: string, answer: DecisionAnswer): Promise<ToolResult & { decision?: DecisionView }>;
   status(id: string): Promise<DecisionView | null>;
 }
 
@@ -579,6 +599,29 @@ export function pollShare(): Promise<{ seq: number; text: string; boot: number }
 export async function pollAssist(): Promise<{ pressed: boolean; compact: boolean }> {
   const s = await phoneJson<{ pressed?: boolean; compact?: boolean }>("poll_assist", {});
   return { pressed: s?.pressed === true, compact: s?.compact === true };
+}
+
+/** Where JARVIS's voice goes (AudioRoute.kt): the output replies play on, the mic a
+ *  recording uses, and car mode. `seq` grows when any of it changes (polled, §5). Null off
+ *  the phone or when the poll fails. */
+export async function pollAudioRoute(): Promise<AudioRouteSnapshot | null> {
+  const s = await phoneJson<{
+    seq?: number;
+    output?: Partial<RouteDevice>;
+    input?: Partial<RouteDevice>;
+    carMode?: boolean;
+  }>("poll_audio_route", {});
+  if (!s || typeof s.seq !== "number") return null;
+  const device = (d?: Partial<RouteDevice>): RouteDevice => ({
+    type: typeof d?.type === "string" ? d.type : "",
+    name: typeof d?.name === "string" ? d.name : "",
+  });
+  return {
+    seq: s.seq,
+    output: device(s.output),
+    input: device(s.input),
+    carMode: s.carMode === true,
+  };
 }
 
 /** "This": the words of the app the sheet was opened over, read natively before it drew
@@ -1018,6 +1061,47 @@ export async function takePlanRuns(): Promise<PlanRun[]> {
 export async function decisionTake(): Promise<DecisionView[]> {
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_take", {});
   return res?.decisions ?? [];
+}
+
+// ── Missions (Missions.kt, MASTERPLAN idea 4): read-only goals checked once a day ──
+
+/** The phone's answer about missions. `missions` (mission_list) is the native store as
+ *  is; `nextAt`/`exact`/`notifications` (mission_save) say when its first check is due,
+ *  whether Android lets it fire on time and whether JARVIS's notifications can show. */
+export interface MissionReply {
+  ok: boolean;
+  summary: string;
+  missions?: unknown[];
+  nextAt?: number;
+  exact?: boolean;
+  notifications?: boolean;
+}
+
+/** Save a new mission (its JSON, built and checked by the core; native checks it again
+ *  over JNI) and arm its daily check. Null off-device. */
+export function missionSave(missionJson: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_save", { missionJson });
+}
+
+/** Every mission with its progress log. Null off-device. */
+export function missionList(): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_list", {});
+}
+
+/** Stop a mission's checks; its log is kept. Null off-device. */
+export function missionStop(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_stop", { id });
+}
+
+/** Delete a mission and its log. Null off-device. */
+export function missionDelete(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_delete", { id });
+}
+
+/** Queue today's check of a running mission now; ok = queued, not checked. Null
+ *  off-device. */
+export function missionRunNow(id: string): Promise<MissionReply | null> {
+  return phoneJson<MissionReply>("mission_run_now", { id });
 }
 
 const tauriPhone: PhoneController = {

@@ -36,6 +36,24 @@ export function approved(decision: PhoneApprovalDecision): boolean {
   return decision === "allow" || decision === "allow_task";
 }
 
+/** "Which Priya?": a choice between people the user named alike (comms.ts). Picking one
+ *  sends nothing; the send or call is still approved on its own card. */
+export interface PhoneChoiceRequest {
+  /** "Which Priya?" */
+  question: string;
+  /** The people offered, as saved. */
+  options: string[];
+  /** What it is for: "Message: “on my way”" or "Voice call". */
+  detail: string;
+  /** The native question (Decisions.kt) this card answers too: the card closes as
+   *  "elsewhere" once its notification is answered first. */
+  decisionId?: string;
+}
+
+/** The index of the person picked, a cancel, no answer in time, or answered on the
+ *  notification first ("elsewhere": the native row says what). */
+export type PhoneChoiceAnswer = { pick: number } | "cancel" | "unanswered" | "elsewhere";
+
 export interface PhonePolicyRequest {
   taskId: string;
   risk: PhoneRisk;

@@ -88,6 +88,9 @@ export interface ChatRequestContext {
   onDispatched?: DispatchDeps["onDispatched"];
   /** Said aloud (mic, wake word, assistant sheet): the reply is heard, so it stays short. */
   spoken?: boolean;
+  /** The user is driving (hands-free with earbuds, a car's audio: handsFree.ts): the reply
+   *  is short and asks for nothing on screen. */
+  driving?: boolean;
   /** A file the user attached (attachments.ts): read beside the request, never as it. */
   file?: AttachedFile;
   /** This request runs the user's saved routine of this name: its text is the routine's
@@ -119,6 +122,7 @@ export interface BrainOptions {
   onFallback?: DispatchDeps["onFallback"];
   shouldStopPhoneTask?: DispatchDeps["shouldStopPhoneTask"];
   authorizePhoneAction?: DispatchDeps["authorizePhoneAction"];
+  askPhoneChoice?: DispatchDeps["askPhoneChoice"];
   /** Fires after every action the brain dispatches — the HUD uses it to log the
    *  activity and re-render anything the action changed. */
   onDispatched?: DispatchDeps["onDispatched"];

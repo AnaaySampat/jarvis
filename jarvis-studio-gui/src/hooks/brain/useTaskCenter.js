@@ -169,6 +169,54 @@ export function useTaskCenter() {
     });
   }, []);
 
+  // ── "Which Priya?" (comms.ts) ──────────────────────────────────────────────
+  // A name that matches several people is a choice on a card (and on a notification with a
+  // button per person, Decisions.kt). Picking sends nothing: the send still has its own
+  // card. Same deadline as an approval; no answer is "unanswered", never a guess.
+  const [phoneChoice, setPhoneChoice] = useState(null);
+  const phoneChoiceResolveRef = useRef(null);
+
+  const resolvePhoneChoice = useCallback((answer) => {
+    const resolve = phoneChoiceResolveRef.current;
+    phoneChoiceResolveRef.current = null;
+    setPhoneChoice(null);
+    if (resolve) resolve(Number.isInteger(answer) ? { pick: answer } : "cancel");
+  }, []);
+
+  const askPhoneChoice = useCallback((request) => {
+    // One question at a time; a second can't be shown, so it isn't answered either.
+    if (phoneChoiceResolveRef.current || phoneApprovalResolveRef.current)
+      return Promise.resolve("unanswered");
+    return new Promise((resolve) => {
+      const close = (answer) => {
+        if (phoneChoiceResolveRef.current !== settle) return;
+        phoneChoiceResolveRef.current = null;
+        setPhoneChoice(null);
+        settle(answer);
+      };
+      const timer = setTimeout(() => close("unanswered"), PROMPT_TIMEOUT_MS);
+      const router = androidPlatform.direct?.decisions;
+      const watch =
+        request.decisionId && router
+          ? setInterval(async () => {
+              const view = await router.status(request.decisionId).catch(() => null);
+              if (view && view.state !== "open") close("elsewhere");
+            }, DECISION_POLL_MS)
+          : null;
+      const settle = (answer) => {
+        clearTimeout(timer);
+        if (watch) clearInterval(watch);
+        resolve(answer);
+      };
+      phoneChoiceResolveRef.current = settle;
+      setPhoneChoice({
+        question: request.question,
+        options: request.options,
+        detail: request.detail,
+      });
+    });
+  }, []);
+
   // Sends approved later on their notification ran natively; take them when JARVIS is
   // looked at again (polled on visibility, §5).
   useEffect(() => {
@@ -376,6 +424,9 @@ export function useTaskCenter() {
     requestPhoneStop,
     phoneApproval,
     resolvePhoneApproval,
+    phoneChoice,
+    askPhoneChoice,
+    resolvePhoneChoice,
     authorizePhoneAction,
     onAgentEvent,
     phoneTaskActive,

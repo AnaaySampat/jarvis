@@ -328,6 +328,8 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
         "manage_standing_reminder" if a.is("action", "cancel") && !a.flag("all") => {
             need(a, &["match"], errors);
         }
+        "manage_mission" if a.is("action", "add") => need(a, &["objective", "time"], errors),
+        "manage_mission" if a.is("action", "stop") => need(a, &["match"], errors),
         "manage_playbook" if !a.is("action", "list") => {
             need(a, &["name"], errors);
             if a.is("action", "add") {
@@ -359,6 +361,10 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
             clock(a, "new_time", errors);
         }
         "manage_routine" => clock(a, "time", errors),
+        "manage_mission" => {
+            clock(a, "time", errors);
+            date(a, "until", errors);
+        }
         "set_reminder" => {
             clock(a, "time", errors);
             date(a, "date", errors);
@@ -681,6 +687,31 @@ mod tests {
         assert!(both.contains("Give time or at_home, not both."));
         let words = call(with(json!({"time": "home"}))).unwrap();
         assert!(words.contains("time must be a 24-hour time, HH:MM."));
+    }
+
+    #[test]
+    fn a_mission_has_an_objective_a_daily_time_and_a_real_last_day() {
+        let d = loose(json!({
+            "action": {"type": "string"}, "objective": {"type": "string"},
+            "time": {"type": "string"}, "until": {"type": "string"},
+            "match": {"type": "string"}
+        }));
+        let call = |args: Value| summary("manage_mission", Some(entries(args)), None, Some(&d));
+        assert_eq!(
+            call(json!({"action": "add", "objective": "x", "time": "20:00"})),
+            None
+        );
+        assert_eq!(call(json!({"action": "list"})), None);
+        let msg = call(json!({"action": "add", "objective": "x"})).unwrap();
+        assert!(msg.contains("time is required for this action."));
+        let msg = call(json!({"action": "add", "objective": "x", "time": "evening"})).unwrap();
+        assert!(msg.contains("time must be a 24-hour time, HH:MM."));
+        let msg = call(
+            json!({"action": "add", "objective": "x", "time": "20:00", "until": "2027-02-30"}),
+        );
+        assert!(msg.is_some());
+        let msg = call(json!({"action": "stop"})).unwrap();
+        assert!(msg.contains("match is required for this action."));
     }
 
     #[test]

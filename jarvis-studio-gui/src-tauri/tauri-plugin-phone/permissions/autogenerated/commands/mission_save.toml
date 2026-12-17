@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mission-save"
+description = "Enables the mission_save command without any pre-configured scope."
+commands.allow = ["mission_save"]
+
+[[permission]]
+identifier = "deny-mission-save"
+description = "Denies the mission_save command without any pre-configured scope."
+commands.deny = ["mission_save"]

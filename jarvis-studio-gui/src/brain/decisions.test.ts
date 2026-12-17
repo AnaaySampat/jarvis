@@ -41,6 +41,7 @@ describe("decisions answered on the notification", () => {
       view("failed", false),
       view("declined", false),
       view("expired", false),
+      { ...view("declined", false), kind: "question" },
     ]);
     expect(approval.mock.calls.map(([e]) => e.yes)).toEqual([true, true, false]);
     expect(approval).toHaveBeenCalledWith({

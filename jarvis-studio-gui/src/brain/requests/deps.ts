@@ -104,6 +104,7 @@ export function makeDeps(
       request?.signal?.aborted === true || opts.shouldStopPhoneTask?.() === true,
     ...(request?.signal ? { signal: request.signal } : {}),
     authorizePhoneAction: opts.authorizePhoneAction,
+    askPhoneChoice: opts.askPhoneChoice,
     onDispatched: (spec, result) => {
       noteUndo(ctx.undo, result);
       try {

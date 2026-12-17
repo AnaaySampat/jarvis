@@ -20,6 +20,23 @@ vi.mock("../../brain/platform/webspeech", () => ({
   webSpeechTTS: { stop: vi.fn(), speak: vi.fn(async () => {}) },
   onSpeechTrouble: vi.fn(),
 }));
+// The barge-in watch (platform/bargeIn.ts, tested there): what useVoice asks of it, and
+// the hand-over it gets back when the user talks over a reply.
+const barge = vi.hoisted(() => ({ opts: null, starts: 0, stops: 0 }));
+vi.mock("../../brain/platform/bargeIn", () => ({
+  BargeInWatch: class {
+    constructor(opts) {
+      barge.opts = opts;
+    }
+    async start() {
+      barge.starts += 1;
+      return true;
+    }
+    stop() {
+      barge.stops += 1;
+    }
+  },
+}));
 vi.mock("../../brain/platform/wakeword", () => ({
   syncWakeWord: (opts) => {
     wake = opts;
@@ -63,6 +80,7 @@ function App(input) {
 beforeEach(async () => {
   vi.stubGlobal("document", new EventTarget()); // never "visible": no assistant polling
   Object.assign(mic, { done: null, noSpeechMs: undefined, starts: 0 });
+  Object.assign(barge, { starts: 0, stops: 0 });
   heard = "";
   sent = [];
   const voiceMarksRef = { current: null };
@@ -275,5 +293,120 @@ describe("mute", () => {
     expect(voice.muted).toBe(true);
     expect(voice.mutedRef.current).toBe(true);
     await act(async () => view.unmount());
+  });
+});
+
+describe("hands-free with earbuds", () => {
+  /** Re-render with `change` on top of the current props. */
+  async function rerender(change) {
+    Object.assign(props, change);
+    await act(async () => renderer.update(<App {...props} />));
+  }
+  const EARBUDS = { bargeIn: true, followUp: true, followUpMs: 8000 };
+  /** The recording the barge-in watch hands over: still running, with the words so far. */
+  function cutInRecording() {
+    return {
+      done: null,
+      history: null,
+      onSpeechEnd(done, _noSpeechMs, history) {
+        this.done = done;
+        this.history = history;
+      },
+      stop: vi.fn(async () => new Blob(["audio"])),
+      cancel: vi.fn(),
+    };
+  }
+
+  it("listens over a reply only on a route that allows it, while it's read on screen", async () => {
+    await rerender({ status: "speaking", handsFree: { ...EARBUDS, bargeIn: false } });
+    await rerender({ handsFree: EARBUDS }); // hidden: a WebView in the background can't record
+    expect(barge.starts).toBe(0);
+    document.visibilityState = "visible";
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(barge.starts).toBe(1);
+    let stops = barge.stops;
+    document.visibilityState = "hidden"; // left the screen mid-reply
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(barge.stops).toBe(stops + 1);
+    document.visibilityState = "visible";
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(barge.starts).toBe(2);
+    stops = barge.stops;
+    await rerender({ status: "idle" });
+    expect(barge.stops).toBe(stops + 1);
+  });
+
+  it("stops the reply, and what the user started saying goes out as the next request", async () => {
+    props.busyRef.current = true; // the turn reading the reply
+    vi.mocked(webSpeechTTS.stop).mockImplementationOnce(() => {
+      props.busyRef.current = false;
+    });
+    const recording = cutInRecording();
+    const levels = [0.002, 0.002, 0.2, 0.2, 0.2];
+    await act(async () => barge.opts.onBargeIn(recording, levels));
+    expect(webSpeechTTS.stop).toHaveBeenCalled();
+    expect(props.setStatus).toHaveBeenCalledWith("listening");
+    expect(props.listeningRef.current).toBe(true);
+    expect(recording.history).toEqual(levels); // the room is known from the first tick
+    expect(mic.starts).toBe(0); // no second mic: the barge-in's recording carries on
+
+    heard = "actually, make it eight";
+    await act(async () => recording.done({ heard: true, silenceMs: 1400 }));
+    expect(recording.stop).toHaveBeenCalled();
+    expect(sent).toEqual([
+      { text: "actually, make it eight", marks: expect.objectContaining({ cutIn: true }) },
+    ]);
+  });
+
+  it("drops the recording when a tap or a wake command is already recording", async () => {
+    vi.mocked(webSpeechTTS.stop).mockClear();
+    for (const ref of ["listeningRef", "wakeCaptureRef"]) {
+      props[ref].current = true;
+      const recording = cutInRecording();
+      await act(async () => barge.opts.onBargeIn(recording, [0.2]));
+      expect(recording.cancel).toHaveBeenCalled();
+      expect(recording.done).toBeNull();
+      props[ref].current = false;
+    }
+    expect(webSpeechTTS.stop).not.toHaveBeenCalled();
+    expect(props.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("drops it when the reply can't be stopped in time", async () => {
+    vi.useFakeTimers();
+    props.busyRef.current = true;
+    const recording = cutInRecording();
+    await act(async () => {
+      const taking = barge.opts.onBargeIn(recording, [0.2]);
+      await vi.advanceTimersByTimeAsync(2000);
+      await taking;
+    });
+    vi.useRealTimers();
+    expect(recording.cancel).toHaveBeenCalled();
+    expect(props.listeningRef.current).toBe(false);
+    expect(props.listenStartingRef.current).toBe(false);
+  });
+
+  /** A spoken request answered and read out to the end: does the mic open again? */
+  async function replyReadOut() {
+    document.visibilityState = "visible";
+    await act(async () => voice.triggerListen());
+    heard = "what's the weather";
+    await speakerStops();
+    const { onReplySpoken } = props.sendMessage.mock.calls.at(-1)[4];
+    const before = mic.starts;
+    await act(async () => onReplySpoken());
+    return mic.starts > before;
+  }
+
+  it("keeps the mic open longer after a reply, without conversation mode", async () => {
+    await rerender({ handsFree: EARBUDS });
+    expect(await replyReadOut()).toBe(true);
+    expect(mic.noSpeechMs).toBe(8000);
+  });
+
+  it("leaves the follow-up to conversation mode on the loudspeaker", async () => {
+    await rerender({ handsFree: { bargeIn: false, followUp: false, followUpMs: 5000 } });
+    expect(await replyReadOut()).toBe(false);
   });
 });

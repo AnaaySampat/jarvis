@@ -369,3 +369,24 @@ describe("onReplySpoken (conversation mode's follow-up window)", () => {
     expect(onReplySpoken).not.toHaveBeenCalled();
   });
 });
+
+describe("in the car (hands-free with earbuds)", () => {
+  it("makes even a typed request spoken, and tells the brain it's driving", async () => {
+    props.handsFreeRef = { current: { driving: true } };
+    await act(async () => renderer.update(<App {...props} />));
+    const { turn } = await type("what's next on my calendar");
+    voice.release?.();
+    await act(async () => turn);
+    expect(props.brainRef.current.ask.mock.calls[0][4]).toMatchObject({
+      spoken: true,
+      driving: true,
+    });
+
+    props.handsFreeRef.current = { driving: false };
+    const { turn: next } = await type("and after that");
+    voice.release?.();
+    await act(async () => next);
+    expect(props.brainRef.current.ask.mock.calls[1][4]).not.toHaveProperty("driving");
+    expect(props.brainRef.current.ask.mock.calls[1][4]).not.toHaveProperty("spoken");
+  });
+});

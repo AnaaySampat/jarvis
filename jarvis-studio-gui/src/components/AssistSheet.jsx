@@ -4,6 +4,7 @@
 // so a request that needs a tap is never stranded behind the sheet.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "./Icon";
+import RouteChip from "./RouteChip";
 import { onScreenChange, screenState, setScreenOn } from "../brain/assistScreen";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { useAndroidBack } from "../hooks/useAndroidBack";
@@ -116,6 +117,7 @@ export default function AssistSheet({
             {title}
           </div>
         )}
+        <RouteChip />
         {ask && <p className="as-ask">{plain(ask.text)}</p>}
         {replyText && <p className="as-reply">{replyText}</p>}
         {warning && <p className="as-warn">{warning.text}</p>}

@@ -7,13 +7,16 @@
  * network change), the task passkey + fingerprint gate in front of `runPcTask`,
  * the PC's approval/clarification dialogs, and — through useRemoteScreen — the
  * live view and direct control. Memory sync and PC commands are other hooks'; the
- * link reaches them through the refs it is handed. */
+ * link reaches them through the refs it is handed. The PC's read-only tools
+ * (remote/pcTools.ts) ride the same link: their client lives here, for as long as
+ * the app does. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readJson, writeJson } from "../../brain/memory/store";
 import { noteApproval } from "../../brain/memory/approvals";
 import { wolSend } from "../../brain/platform";
 import { RemotePC, sanitizeWakeTargets } from "../../brain/remote/pc";
+import { PcToolsClient } from "../../brain/remote/pcTools";
 import { TaskPasskeyPrompt } from "../../brain/remote/taskPasskeyPrompt";
 import { GestureRequests } from "../../gestures/request";
 import { clearKnownRemoteTaskCursors, loadKnownRemoteTaskCursors } from "../taskCenter";
@@ -52,6 +55,8 @@ export function usePcLink({
   const pcPinRef = useRef("");
   const pcConfigured = Boolean(pcConfig && pcConfig.host);
   const pcWakeRef = useRef(sanitizeWakeTargets(readJson(kv, PC_WAKE_KEY, [])));
+  // One client for the app's life; the effect below hands it each live RemotePC.
+  const [pcTools] = useState(() => new PcToolsClient(null, kv));
 
   const screen = useRemoteScreen({ pcRef, gestureRequestsRef, pcPasskeyGateRef, pushWarning });
   const {
@@ -115,6 +120,7 @@ export function usePcLink({
       onStateChange: (s) => {
         setPcState(s);
         if (s !== "online") {
+          pcTools.linkDown();
           memorySyncExchangeRef.current.reset();
           gestureRequestsRef.current.close();
           setPcVersion("");
@@ -134,6 +140,7 @@ export function usePcLink({
           queueMicrotask(() => {
             if (pcRef.current !== pc || !pc.isOnline) return;
             void syncMemoryRef.current?.();
+            void pcTools.linkUp();
             // Reached over its home address, not Tailscale: the phone is home.
             if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(pc.activeHost || "")) {
               markHomeNetwork();
@@ -146,11 +153,21 @@ export function usePcLink({
           });
         }
       },
-      onEvent: (ev) => handlePcEvent(ev, pc, events),
+      onEvent: (ev) => {
+        if (pcRef.current === pc && pcTools.receive(ev)) return;
+        handlePcEvent(ev, pc, events);
+      },
     });
     pcRef.current = pc;
+    pcTools.setLink({
+      online: () => pc.isOnline,
+      hostId: () => pc.hostId,
+      send: (type, data) => pc.signalConfirmed(type, data),
+      verify: (input) => pc.verifyHostSigned(input),
+    });
     pc.connect();
     return () => {
+      pcTools.setLink(null);
       pc.close();
       gestureRequestsRef.current.close();
       clearControlLease();
@@ -161,6 +178,7 @@ export function usePcLink({
   }, [
     pcConfig,
     pcConfigured,
+    pcTools,
     pushWarning,
     clearControlLease,
     setAgentTasks,
@@ -264,24 +282,33 @@ export function usePcLink({
           ? pcRef.current.wake(pcWakeRef.current, wolSend)
           : Promise.resolve({ ok: false, summary: "The PC link isn't running." }),
       online: () => Boolean(pcRef.current?.isOnline),
+      // The PC's read-only tools: `pc_tool` is offered only while their listing verifies.
+      tools: pcTools,
     };
-  }, [pcConfigured, runPcTask]);
+  }, [pcConfigured, runPcTask, pcTools]);
 
   // ── Pairing controls (Phase 3) ──────────────────────────────────────────────
   // Pair (or re-pair) only from a complete expiring QR identity claim.
-  const pairPC = useCallback((cfg) => {
-    const next = sanitizePcConfig(cfg);
-    if (!next || !savePcConfig(next)) return false;
-    // Hold the PIN in memory only (sanitizePcConfig deliberately drops it, so it's
-    // never written to storage). Used once for pairing.claim; reconnects don't need it.
-    pcPinRef.current = String(cfg?.pin || "").trim();
-    setPcConfig(next);
-    return true;
-  }, []);
+  const pairPC = useCallback(
+    (cfg) => {
+      const next = sanitizePcConfig(cfg);
+      const before = loadPcConfig()?.hostId;
+      if (!next || !savePcConfig(next)) return false;
+      // The switch for its read-only tools was the user's word about that PC, not a new one.
+      if (before && before !== next.hostId) pcTools.forget();
+      // Hold the PIN in memory only (sanitizePcConfig deliberately drops it, so it's
+      // never written to storage). Used once for pairing.claim; reconnects don't need it.
+      pcPinRef.current = String(cfg?.pin || "").trim();
+      setPcConfig(next);
+      return true;
+    },
+    [pcTools],
+  );
   const unpairPC = useCallback(() => {
     pcPasskeyGateRef.current.respond(null);
     void stopScreen();
     pcPinRef.current = "";
+    pcTools.forget();
     savePcConfig(null);
     kv.remove(PC_WAKE_KEY);
     pcWakeRef.current = [];
@@ -290,7 +317,7 @@ export function usePcLink({
     setAgentTasks((prev) => prev.filter((task) => task.source !== "pc"));
     setPermissionRequest(null);
     setClarifyRequest(null);
-  }, [stopScreen, setAgentTasks]);
+  }, [stopScreen, setAgentTasks, pcTools]);
 
   // Denials are immediate. Approvals require a fresh biometric and are cleared
   // only after RemotePC accepts an exact, unexpired challenge correlation.
@@ -338,6 +365,7 @@ export function usePcLink({
     pairPC,
     unpairPC,
     remote,
+    pcTools,
     pcPasskeyRequest,
     respondPcPasskey,
     permissionRequest,

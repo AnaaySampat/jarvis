@@ -20,7 +20,9 @@ export async function collectDecisions(
     if (d.state === "done" && d.ok && name) noteContactSent(name);
     // Native hands over only decisions answered away from the app (the card's own answers
     // are recorded where it was tapped), so nothing is counted twice.
-    if (d.state !== "expired")
+    // A "which one?" question (kind `question`) is not an approval: its pick leads to a
+    // Send / Cancel of its own.
+    if ((d.kind === "message" || d.kind === "call") && d.state !== "expired")
       noteApproval({
         kind: d.kind,
         contact: name,

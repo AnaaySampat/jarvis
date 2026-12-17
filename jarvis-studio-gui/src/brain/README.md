@@ -38,10 +38,11 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `modelPolicy.ts` | `policy.rs` |
 | `tools/validation.ts`, `tools/operations.ts` (side-effect rules), `results.ts`, `toolActivity.ts`, `toolMetrics.ts`, `turnTiming.ts`, `orchestration.ts` | `tools/` |
 | `memory/store.ts` (keyword recall, tombstones), `memory/digest.ts` (and the overnight night: `memory/overnight.ts`), `memory/profile.ts` (About you, personality), `memory/proceduralValidation.ts`, `skillStore.ts` | `memory/` |
-| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders) | `schedule/` |
+| `schedule/routines.ts`, `schedule/store.ts`, `schedule/intents.ts` (standing reminders), `schedule/missions.ts` (missions; `Missions.kt` asks the same module over JNI) | `schedule/` |
 | `turn/state.ts` `repeatCheck`, `stuckOnRepeat` (graded repeated calls) | `tools/repeat.rs` |
 | `setupCheck.ts` (Check my setup: rows, fixes, summary) | `setup.rs` |
-| `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS) | `setup/self_test.rs` |
+| `selfTest.ts` (the self-test's verdicts and evidence file; the probes stay TS; the overnight run's, from Kotlin over JNI) | `setup/self_test.rs` |
+| `remote/pcTools.ts` (the PC's read-only tools: the listing's checks, freshness, call arguments, the fenced result; the link, cache and timers stay TS) | `remote/pc_tools.rs` |
 | `intentLog.ts` (typed intent beside the word lists; storage stays TS) | `policy/intent.rs` |
 | `tools/http.ts`, `tools/location.ts` (parsing, formatting, the private-host check) | `info/` |
 | `errorClass.ts`, `quota.ts` (the bench ladder on a `QuotaBook` the facade holds and persists), `modelRemap.ts`, `modelCatalog.ts`, `modelRanker.ts` (the ranking's rows, the tier-first ladder order, the estimate prompt and parsing), `routes.ts` (the ladder's shape per config: head, stretch order, built-in tiers), `ask.ts` `fastFirst` (the order) | `routing/` |
@@ -50,6 +51,7 @@ TypeScript modules are typed facades over it, with the same exports as before:
 | `providers/catalog.ts` (the extra providers' pickers), `providers/models.ts` (Settings model filters), `providers/gemini.ts` `genConfig` and which calls get the thought-signature bypass (`unsignedSteps`), `providers/openaiCompat.ts` (`reasoning_effort`, `wordsInsteadOfCall`) | `providers/` |
 | `resolveConfig.ts` `resolveBrainConfig` (which provider and model a stored config starts from; it is told which credentials exist, never the keys) | `routing/tier.rs` |
 | `mobile/screenConfig.ts` (the home screen's look: `cleanLook`, `matchTheme`, a patch's merge with presets, `moveInColumn`, what a `customize_screen` call changes) | `hud.rs` |
+| `handsFree.ts` (hands-free with earbuds: what an audio route allows, the barge-in onset) | `voice.rs` |
 | `../pet/pet.ts` (Blip, the home screen's companion: its look per install, mood, idle acts, reactions; not the brain, but the same kind of decision) | `pet.rs` |
 
 The route ladder runs every turn, so its facades cache: `ladder` keeps the core's order
@@ -147,7 +149,7 @@ ARCHITECTURE §10 has the rules. On top of them:
 | `skillStore.ts`, `taskGuidance.ts` | Imported user skills ([docs/USER_SKILLS.md](../../../docs/USER_SKILLS.md)), built-in task notes |
 | `operator/controller.ts`, `operator/nativeRoutes.ts` | Starts and polls the native operator; the model routes native code may call (the operator, the overnight digest) |
 | `platform/` | JS side of the Kotlin plugin, speech, wake word, updates |
-| `schedule/routines.ts`, `schedule/intents.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
+| `schedule/routines.ts`, `schedule/intents.ts`, `schedule/missions.ts`, `whatsapp.ts`, `ecosystemHealth.ts`, `setupCheck.ts`, `mobile/` | Routines, standing reminders, missions (read-only goals checked daily on the phone), WhatsApp commands (Telegram's turns run in `hooks/brain/useTelegram.js`), health report, Check my setup, HUD look |
 | `memory/overnight.ts`, `memory/profile.ts` | The digest while charging overnight; About you and the personality |
 | `replay/` | Recorded model replies played through the real turn loop |
 
