@@ -114,12 +114,14 @@ class OperatorCoreTest {
         plan: Boolean = false,
         maxSteps: Int = OperatorLoop.DEFAULT_MAX_STEPS,
         lines: MutableList<String> = mutableListOf(),
+        ask: (suspend (String, List<String>) -> OperatorAnswer)? = null,
+        approve: (suspend (String, String) -> OperatorAnswer)? = null,
     ) = runBlocking {
         OperatorLoop(
             device, model, journal,
             OperatorOptions(
                 taskId = "t1", goal = goal, preAuthorizedR2 = preAuthorizedR2, plan = plan, maxSteps = maxSteps,
-                sleep = {}, onStep = { l, _, _ -> lines += l },
+                sleep = {}, onStep = { l, _, _ -> lines += l }, ask = ask, approve = approve,
             ),
             verifier,
         ).run()
@@ -1219,7 +1221,7 @@ class OperatorCoreTest {
         val m = ScriptedModel("""{"do":"ask","question":"Which one?"}""", """{"do":"tap","target":0}""", """{"do":"done","summary":"Went."}""")
         val out = run("press go", dev, m)
         assertTrue(out.ok)
-        assertTrue(m.prompts[1].contains("no one to ask"))
+        assertTrue(m.prompts[1].contains("nobody can answer here"))
     }
 
     @Test fun aCommandThePromptDoesntDeclareIsSentBackNotRun() {
@@ -1304,5 +1306,92 @@ class OperatorCoreTest {
         assertNotNull(parseCommand("sure: {\"do\":\"type\",\"text\":\"a } b\"} ok"))
         assertEquals(null, asIndex(""))
         assertEquals(3, asIndex("3"))
+    }
+
+    // ── Questions and step OKs during a task (MASTERPLAN F4) ──
+
+    @Test fun aQuestionWaitsForThePickAndTheTaskGoesOn() {
+        val dev = FakeDevice(listOf(screen(node(0, "Priya Shah"), node(1, "Priya Rao"))))
+        val asked = mutableListOf<Pair<String, List<String>>>()
+        val lines = mutableListOf<String>()
+        val out = run("open the chat with Priya", dev,
+            ScriptedModel(
+                """{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Rao"]}""",
+                """{"do":"tap","target":1}""", """{"do":"done","summary":"Opened Priya Rao."}""",
+            ),
+            lines = lines,
+            ask = { q, o -> asked += q to o; OperatorAnswer.Picked("Priya Rao") },
+        )
+        assertEquals(listOf("Which Priya?" to listOf("Priya Shah", "Priya Rao")), asked)
+        assertTrue(out.summary, out.ok)
+        assertTrue(lines.any { it.contains("the user chose \"Priya Rao\"") })
+    }
+
+    @Test fun aCancelledQuestionStopsAndAnUnansweredOneLeavesItThere() {
+        val q = """{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Rao"]}"""
+        val dev = FakeDevice(listOf(screen(node(0, "Priya Shah"))))
+        val no = run("open the chat with Priya", dev, ScriptedModel(q), ask = { _, _ -> OperatorAnswer.Declined })
+        assertFalse(no.ok)
+        assertEquals("cancelled", no.error)
+        assertTrue(dev.actions.isEmpty())
+        val quiet = run("open the chat with Priya", FakeDevice(listOf(screen(node(0, "Priya Shah")))), ScriptedModel(q),
+            ask = { _, _ -> OperatorAnswer.NoAnswer })
+        assertFalse(quiet.ok)
+        assertEquals("question_unanswered", quiet.error)
+    }
+
+    @Test fun withNobodyToAskOrABadQuestionTheModelIsToldToDecide() {
+        val lines = mutableListOf<String>()
+        val dev = FakeDevice(listOf(screen(node(0, "OK"))))
+        run("open settings", dev,
+            ScriptedModel("""{"do":"ask","question":"Which?","options":["A","B"]}""", """{"do":"done","summary":"x"}"""),
+            lines = lines)
+        assertTrue(lines.any { it.contains("nobody can answer here") })
+        assertEquals(null, askFrom(org.json.JSONObject("""{"do":"ask","question":"Which?","options":["A"]}""")))
+        assertEquals(null, askFrom(org.json.JSONObject("""{"do":"ask","question":"Which?","options":["A","a"]}""")))
+        assertEquals(null, askFrom(org.json.JSONObject("""{"do":"ask","question":"","options":["A","B"]}""")))
+        assertEquals("Which?" to listOf("A", "B"), askFrom(org.json.JSONObject("""{"do":"ask","question":"Which?","options":["A","B"]}""")))
+    }
+
+    @Test fun atMostTwoQuestionsATask() {
+        var n = 0
+        val q = """{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Rao"]}"""
+        val lines = mutableListOf<String>()
+        run("open the chat with Priya", FakeDevice(listOf(screen(node(0, "Priya Shah")))),
+            ScriptedModel(q, q, q, """{"do":"done","summary":"x"}"""), lines = lines,
+            ask = { _, _ -> n++; OperatorAnswer.Picked("Priya Shah") })
+        assertEquals(OperatorLoop.MAX_ASKS, n)
+        assertTrue(lines.any { it.contains("no more questions") })
+    }
+
+    @Test fun anOkOnTheNotificationCoversOneStepAndANoStops() {
+        val reasons = mutableListOf<String>()
+        val dev = FakeDevice(listOf(screen(node(0, "Send"))))
+        val out = run("tell mom I'm late on WhatsApp", dev,
+            ScriptedModel("""{"do":"tap","target":0}""", """{"do":"done","summary":"Sent."}"""),
+            approve = { _, r -> reasons += r; OperatorAnswer.Picked("allow") })
+        assertEquals(1, reasons.size)
+        assertEquals(listOf("tap:0"), dev.actions.take(1))
+        val denied = FakeDevice(listOf(screen(node(0, "Send"))))
+        val no = run("tell mom I'm late on WhatsApp", denied, ScriptedModel("""{"do":"tap","target":0}"""),
+            approve = { _, _ -> OperatorAnswer.Declined })
+        assertEquals("approval_denied", no.error)
+        assertTrue(denied.actions.isEmpty())
+        // No answer: the task parks as before, nothing pressed.
+        val quiet = FakeDevice(listOf(screen(node(0, "Send"))))
+        val parked = run("tell mom I'm late on WhatsApp", quiet, ScriptedModel("""{"do":"tap","target":0}"""),
+            approve = { _, _ -> OperatorAnswer.NoAnswer })
+        assertEquals("approval_required", parked.error)
+        assertTrue(quiet.actions.isEmpty())
+    }
+
+    @Test fun aCriticalStepIsNeverOkdOnANotification() {
+        var asked = false
+        val dev = FakeDevice(listOf(screen(node(0, "Pay ₹500"))))
+        val out = run("send ₹500 to Priya on GPay", dev, ScriptedModel("""{"do":"tap","target":0}"""),
+            preAuthorizedR2 = true, approve = { _, _ -> asked = true; OperatorAnswer.Picked("allow") })
+        assertFalse(asked)
+        assertTrue(out.needsApproval)
+        assertTrue(dev.actions.isEmpty())
     }
 }

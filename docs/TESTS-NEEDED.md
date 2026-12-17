@@ -3,6 +3,28 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Foundations F3 and F4 finished: more sources, "forget", Edit, and asks during a phone task (added 2026-12-17)
+
+- [ ] **Calls.** Turn on Calls in What did I miss; miss a call, then take one. "What did I miss?" lists the missed
+  call and the call once each (not once per second of ringing). Turn Calls off: they're gone from the list.
+- [ ] **Calendar.** Turn on Calendar (allow calendar access when asked). "What did I miss today?" lists today's events
+  that have started, with their place.
+- [ ] **Arrivals.** Mark the home Wi-Fi, turn on Arrivals, leave and come back: "Arrived home" is listed once.
+- [ ] **"This".** Turn on "This", use "This" over a web page, then ask what you missed: the page's words are listed
+  as read from that app.
+- [ ] **Forget.** "Forget the messages from <name>": they're gone, and a new notification from that chat re-posting
+  the old message doesn't bring it back. "Forget" alone is refused.
+- [ ] **Edit in the app.** Ask JARVIS to message someone; tap Edit on the card, change the words, Save words: the card
+  shows the new words and Send stays off while editing. Tap Send: the new words go.
+- [ ] **Edit on the notification.** Let the card time out, unlock, tap Edit on the notification and type new words:
+  the notification shows them; Send sends them.
+- [ ] **Question during a phone task.** Give a phone task with two possible matches (e.g. two contacts with one name):
+  a notification asks which, with a button each; the pick carries on. Cancel stops the task. No answer in 2 minutes
+  leaves it there and says so.
+- [ ] **Step OK during a phone task.** A phone task that needs to tap Send without consent up front: an "Allow"
+  notification appears; Allow does that one step only; Cancel stops. Locked, the notification shows no words.
+- [ ] **Upgrade.** Install over a build with the event log on: the old entries and parked decisions are still there.
+
 ## The background brain with JARVIS closed (added 2026-12-17)
 
 Turn on WhatsApp commands (or Telegram) and give JARVIS a model key first. "Closed" means swiped from Recents and the

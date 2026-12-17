@@ -571,6 +571,28 @@ pub struct DecisionStatusRequest {
 #[serde(rename_all = "camelCase")]
 pub struct EventLogConfigRequest {
     pub action: String,
+    /// Which switch: notifications, calls, calendar, arrivals or screen.
+    pub source: String,
+}
+
+/// "Forget": delete matching entries from the event log and keep them from coming back.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogForgetRequest {
+    pub app: String,
+    pub person: String,
+    pub about: String,
+    pub source: String,
+    pub hours: i32,
+    pub all: bool,
+}
+
+/// The in-app card's Edit: an open message's new words (never sends).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionEditRequest {
+    pub id: String,
+    pub text: String,
 }
 
 /// Logged events since a moment, newest first, for an app and a person (read only).
@@ -581,6 +603,8 @@ pub struct EventLogQueryRequest {
     pub app: String,
     pub from: String,
     pub limit: i32,
+    /// A comma list of sources to read; "" = every source.
+    pub sources: String,
 }
 
 /// A new mission for Missions.kt: its JSON, built and checked by the core

@@ -123,6 +123,23 @@ export function useTaskCenter() {
     [closePhoneApproval],
   );
 
+  // Edit on a message's card (Decisions.kt): the new words go to the native row first, so
+  // the Send that follows sends exactly what the card now shows. Never sends by itself.
+  const editPhoneApproval = useCallback(async (text) => {
+    const request = phoneApprovalRequestRef.current;
+    const router = androidPlatform.direct?.decisions;
+    if (!request?.decisionId || !router?.edit)
+      return { ok: false, summary: "Can't edit this one." };
+    const res = await router.edit(request.decisionId, text).catch(() => null);
+    if (!res?.ok) return res ?? { ok: false, summary: "Can't edit this one." };
+    const words = String(res.decision?.payload?.text ?? text);
+    if (phoneApprovalRequestRef.current === request) {
+      request.text = words;
+      setPhoneApproval((prev) => (prev ? { ...prev, text: words } : prev));
+    }
+    return res;
+  }, []);
+
   const authorizePhoneAction = useCallback((request) => {
     // A second request while one is already open would orphan the first task on a
     // promise that never settles. Tasks are single-flight, so this is defensive:
@@ -143,7 +160,20 @@ export function useTaskCenter() {
         request.decisionId && router
           ? setInterval(async () => {
               const view = await router.status(request.decisionId).catch(() => null);
-              if (!view || view.state === "open") return;
+              if (!view) return;
+              if (view.state === "open") {
+                // Edited on the notification: the card shows the words that would go.
+                const words = view.payload?.text;
+                if (
+                  typeof words === "string" &&
+                  words !== request.text &&
+                  phoneApprovalResolveRef.current === settle
+                ) {
+                  request.text = words;
+                  setPhoneApproval((prev) => (prev ? { ...prev, text: words } : prev));
+                }
+                return;
+              }
               if (phoneApprovalResolveRef.current !== settle) return;
               phoneApprovalResolveRef.current = null;
               phoneApprovalRequestRef.current = null;
@@ -165,6 +195,9 @@ export function useTaskCenter() {
         target: request.target,
         reason: request.reason,
         text: request.text,
+        decisionId: request.decisionId,
+        // Words can be changed before the yes only where a native row holds them.
+        editable: Boolean(request.decisionId && request.action === "message" && request.text),
       });
     });
   }, []);
@@ -424,6 +457,7 @@ export function useTaskCenter() {
     requestPhoneStop,
     phoneApproval,
     resolvePhoneApproval,
+    editPhoneApproval,
     phoneChoice,
     askPhoneChoice,
     resolvePhoneChoice,

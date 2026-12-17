@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -12,6 +13,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -20,6 +22,7 @@ import androidx.room.Query
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -56,6 +59,17 @@ import java.util.UUID
  * (2 h, a default set on 13 Dec 2026 that the developer hasn't confirmed yet, so a stale "running late" isn't sent
  * hours later). A late Send runs the send with the WebView asleep, posts its result, and
  * JS takes it on its next look (`decision_take`, polled, §5).
+ *
+ * A message's words can be changed before the yes (Edit): on the in-app card, or typed
+ * into the notification's Edit box (unlock required). The edit is a compare-and-set on the
+ * open row, so a Send that already landed sends what it was shown, and an edit only ever
+ * changes words; it never sends by itself.
+ *
+ * A phone task (OperatorCore) asks through here too, since JARVIS's own screen is behind
+ * the app it drives: a question with a button per option (kind "question", the task waits
+ * up to [DecisionCore.TASK_WAIT_MS]), and the OK for one R2 step it wasn't approved for up
+ * front (kind "step", Allow / Cancel). A step's OK runs nothing here: the task runs the
+ * step. Unanswered, both are withdrawn when the task stops waiting.
  */
 @Entity(tableName = "decisions")
 data class DecisionEntity(
@@ -108,6 +122,17 @@ abstract class DecisionDao {
     @Query("UPDATE decisions SET payloadJson = :payload WHERE id = :id AND kind = 'question' AND state = 'open'")
     abstract suspend fun park(id: String, payload: String): Int
 
+    /** Edit's compare-and-set: only an open, unexpired message changes its words. */
+    @Query(
+        "UPDATE decisions SET body = :body, payloadJson = :payload " +
+            "WHERE id = :id AND kind = 'message' AND state = 'open' AND expiresAtMs > :now",
+    )
+    abstract suspend fun edit(id: String, body: String, payload: String, now: Long): Int
+
+    /** A phone task stopped waiting: an open question or step OK it asked is withdrawn. */
+    @Query("UPDATE decisions SET state = 'expired', answeredBy = 'withdrawn', answeredAtMs = :now WHERE id = :id AND state = 'open'")
+    abstract suspend fun withdraw(id: String, now: Long): Int
+
     @Query("UPDATE decisions SET state = :state, resultOk = :ok, resultSummary = :summary WHERE id = :id AND state = 'approved'")
     abstract suspend fun finish(id: String, state: String, ok: Boolean, summary: String): Int
 
@@ -134,7 +159,11 @@ object DecisionCore {
     const val PARK_MS = 2L * 60 * 60 * 1000
     /** Finished rows are kept this long, for a late look from JS, then deleted. */
     const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
-    val KINDS = setOf("message", "call", "question", "device")
+    val KINDS = setOf("message", "call", "question", "step", "device")
+    /** How long a phone task waits on a question or a step's OK before it stops there. */
+    const val TASK_WAIT_MS = 2L * 60 * 1000
+    /** The longest message an Edit may leave. */
+    const val MAX_EDIT = 2_000
     /** A cross-device act (devices-v1, MASTERPLAN idea 12): a link or file handed to the PC, a
      *  cast to a TV, an MCP or plan step. Nothing runs natively: the approval is recorded and
      *  the app's own turn, which is waiting on it, carries it out. So it is never parked: it
@@ -150,13 +179,15 @@ object DecisionCore {
     private val PICK = Regex("^pick:(\\d{1,2})$")
 
     /** A new open row, or null when [kind] or the payload can't be a decision. */
-    fun open(id: String, kind: String, title: String, body: String, payload: JSONObject, now: Long): DecisionEntity? {
+    fun open(id: String, kind: String, title: String, body: String, payload: JSONObject, now: Long, ttlMs: Long = PARK_MS): DecisionEntity? {
         if (kind !in KINDS || title.isBlank()) return null
-        if (kind == "question") return question(id, title, body, payload, now)
+        if (kind == "question") return question(id, title, body, payload, now)?.copy(expiresAtMs = now + ttlMs)
         // The payload must be exactly the action the card names: a message carries its words,
         // or a file JARVIS made (sent as a WhatsApp attachment, with or without words).
         if (payload.optString("action") != kind) return null
         if (kind == "message" && payload.optString("text").isBlank() && !attachesFile(payload)) return null
+        // A phone task's step: what it would do, said in the body; it runs nothing itself.
+        if (kind == "step" && body.isBlank()) return null
         if (kind == "device" && (payload.optString("target") !in DEVICE_TARGETS || payload.optString("act").isBlank())) return null
         return DecisionEntity(
             id = id,
@@ -172,7 +203,7 @@ object DecisionCore {
             resultOk = false,
             resultSummary = "",
             reported = false,
-        )
+        ).let { if (kind == "step") it.copy(expiresAtMs = now + ttlMs) else it }
     }
 
     /** A "which one?": 2 to [MAX_OPTIONS] different people, and at most a job it holds. */
@@ -275,6 +306,7 @@ object DecisionCore {
     /** What the lock screen shows instead of the person and the words. */
     fun lockedText(kind: String): String = when (kind) {
         "call" -> "JARVIS needs your OK to place a call"
+        "step" -> "JARVIS needs your OK for a step in a phone task"
         "device" -> "JARVIS needs your OK to act on another device"
         else -> "JARVIS needs your OK to send a message"
     }
@@ -282,8 +314,29 @@ object DecisionCore {
     /** The approve button's label. */
     fun approveLabel(kind: String): String = when (kind) {
         "call" -> "Call"
-        "device" -> "Allow"
+        "step", "device" -> "Allow"
         else -> "Send"
+    }
+
+    /**
+     * [d] with its words changed to [text] (Edit), or why not: only an open, unexpired
+     * message, and only to words that aren't empty or too long. A file's line stays as it
+     * was. The (new body, new payload) to write by compare-and-set.
+     */
+    fun edited(d: DecisionEntity?, text: String, now: Long): Pair<Pair<String, String>?, String?> {
+        if (d == null) return null to "not_found"
+        if (d.kind != "message") return null to "not_editable"
+        if (d.state != "open") return null to "already_${d.state}"
+        if (now >= d.expiresAtMs) return null to "already_expired"
+        val words = text.trim()
+        val payload = runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject())
+        val file = attachesFile(payload)
+        if (words.isEmpty() && !file) return null to "empty"
+        if (words.length > MAX_EDIT) return null to "too_long"
+        payload.put("text", words)
+        val body = if (file) listOf(d.body.lineSequence().firstOrNull().orEmpty(), words).filter { it.isNotBlank() }.joinToString("\n")
+        else words
+        return (body.take(2_000) to payload.toString()) to null
     }
 
     /** The state an answer would move [d] to, or why it can't (first answer wins). A
@@ -346,6 +399,8 @@ object Decisions {
     const val CHANNEL_ID = "jarvis_approvals"
     const val EXTRA_ID = "com.jarvis.phone.DECISION_ID"
     const val EXTRA_ANSWER = "com.jarvis.phone.DECISION_ANSWER"
+    const val EDIT_KEY = "com.jarvis.phone.DECISION_EDIT"
+    const val ACTION_EDIT = "com.jarvis.phone.DECISION_EDIT_ACTION"
     private const val RESULT_BASE = 43_000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -403,6 +458,13 @@ object Decisions {
         }
         cancelNotification(ctx, id)
         val row = dao.get(id) ?: return JSONObject().put("ok", false).put("summary", "The decision vanished.")
+        // A phone task's step: the task runs it; nothing runs here.
+        if (row.kind == "step") {
+            if (next == "approved") dao.finish(id, "done", true, "Allowed")
+            Log.i(TAG, "step $id $next by $by")
+            return JSONObject().put("ok", true).put("summary", if (next == "approved") "Allowed." else "Cancelled.")
+                .put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+        }
         if (next == "declined") {
             Log.i(TAG, "decision $id declined by $by")
             planAnswered(ctx, id, "declined", false, "")
@@ -485,6 +547,92 @@ object Decisions {
             .put("summary", if (row.state == "answered") row.resultSummary else "Cancelled.")
             .put("decision", DecisionCore.toJson(row, now))
     }
+
+    /**
+     * Change an open message's words to [text] (Edit) from [by] ("app" or
+     * "notification"). Never sends: the Send still waits. The row as it stands, with ok
+     * false and why when it couldn't (already answered, not a message, empty).
+     */
+    suspend fun edit(ctx: Context, id: String, text: String, by: String): JSONObject {
+        val now = System.currentTimeMillis()
+        val dao = dao(ctx)
+        val (change, why) = DecisionCore.edited(dao.get(id), text, now)
+        val moved = change != null && dao.edit(id, change.first, change.second, now) == 1
+        val row = dao.get(id)
+        if (!moved) {
+            return JSONObject().put("ok", false).put("error", why ?: "already_${row?.state ?: "answered"}")
+                .put("summary", "That can't be changed now.")
+                .put("decision", row?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+        }
+        Log.i(TAG, "decision $id edited by $by")
+        // The notification shows the new words, still waiting on Send / Cancel.
+        row?.let { post(ctx, it) }
+        return JSONObject().put("ok", true).put("summary", "Changed. It still waits for Send.")
+            .put("decision", row?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
+    }
+
+    /**
+     * A phone task's question, on a notification with a button per option (the task's
+     * own screen is behind the app it drives). Waits for the pick, the Cancel, the task
+     * stopping ([stopped]) or [DecisionCore.TASK_WAIT_MS]; whatever is still open then is
+     * withdrawn. Never reaches JS's hand-over: the task reports its own outcome.
+     */
+    suspend fun askForTask(ctx: Context, question: String, options: List<String>, stopped: suspend () -> Boolean): OperatorAnswer {
+        val payload = JSONObject().put("action", "question").put("options", JSONArray(options)).put("task", true)
+        val body = "A phone task is waiting for your answer."
+        val row = DecisionCore.open(UUID.randomUUID().toString(), "question", question, body, payload, System.currentTimeMillis(), DecisionCore.TASK_WAIT_MS)
+            ?: return OperatorAnswer.NoAnswer
+        return waitForTask(ctx, row, stopped)
+    }
+
+    /** The OK for one R2 step of a phone task, on an Allow / Cancel notification. As
+     *  [askForTask]; "Allow" lets the task run that one step, and nothing runs here. */
+    suspend fun approveForTask(ctx: Context, reason: String, stopped: suspend () -> Boolean): OperatorAnswer {
+        val payload = JSONObject().put("action", "step")
+        val row = DecisionCore.open(
+            UUID.randomUUID().toString(), "step", "Allow this step?", "JARVIS wants to $reason.",
+            payload, System.currentTimeMillis(), DecisionCore.TASK_WAIT_MS,
+        ) ?: return OperatorAnswer.NoAnswer
+        return waitForTask(ctx, row, stopped)
+    }
+
+    private suspend fun waitForTask(ctx: Context, row: DecisionEntity, stopped: suspend () -> Boolean): OperatorAnswer {
+        // No notifications, no way to ask: the task goes on as if nobody answered.
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return OperatorAnswer.NoAnswer
+        val dao = dao(ctx)
+        sweep(ctx, System.currentTimeMillis())
+        dao.insert(row)
+        post(ctx, row)
+        try {
+            while (System.currentTimeMillis() < row.expiresAtMs && !stopped()) {
+                val d = dao.get(row.id) ?: return OperatorAnswer.NoAnswer
+                if (d.state != "open") return taskAnswer(d)
+                delay(TASK_POLL_MS)
+            }
+            // Withdraw it; an answer that landed meanwhile still counts (first answer wins).
+            dao.withdraw(row.id, System.currentTimeMillis())
+            cancelNotification(ctx, row.id)
+            return dao.get(row.id)?.let(::taskAnswer) ?: OperatorAnswer.NoAnswer
+        } finally {
+            // The task reports this itself; JS's hand-over must not report it again.
+            withContext(kotlinx.coroutines.NonCancellable) {
+                if (dao.get(row.id)?.state == "open") {
+                    dao.withdraw(row.id, System.currentTimeMillis())
+                    cancelNotification(ctx, row.id)
+                }
+                dao.markReported(listOf(row.id))
+            }
+        }
+    }
+
+    private fun taskAnswer(d: DecisionEntity): OperatorAnswer = when (d.state) {
+        "answered" -> OperatorAnswer.Picked(d.resultSummary)
+        "done", "approved" -> OperatorAnswer.Picked("allow")
+        "declined" -> OperatorAnswer.Declined
+        else -> OperatorAnswer.NoAnswer
+    }
+
+    private const val TASK_POLL_MS = 700L
 
     /** A parked question was answered: open the Send / Cancel for exactly the person picked
      *  (looked up as saved, with nobody asked), or say why not. Never sends by itself. */
@@ -586,12 +734,57 @@ object Decisions {
                 .setAutoCancel(false)
                 .setTimeoutAfter(row.expiresAtMs - row.createdAtMs)
                 .addAction(send)
+                .apply { editAction(ctx, row, nid)?.let(::addAction) }
                 .addAction(cancel)
                 .apply { open?.let(::setContentIntent) }
                 .build()
             NotificationManagerCompat.from(ctx).notify(nid, n)
         } catch (e: SecurityException) {
             Log.w(TAG, "approval notification not permitted: ${e.message}")
+        }
+    }
+
+    /** Edit on a message's notification: type new words in place (unlock first); they
+     *  replace the words, and the notification comes back with Send / Edit / Cancel. */
+    private fun editAction(ctx: Context, row: DecisionEntity, nid: Int): NotificationCompat.Action? {
+        if (row.kind != "message") return null
+        val input = RemoteInput.Builder(EDIT_KEY).setLabel("New words").build()
+        // Mutable so the system can add the typed words; explicit, so only our receiver gets it.
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+        val pi = PendingIntent.getBroadcast(
+            ctx,
+            nid + 3,
+            Intent(ctx, DecisionEditReceiver::class.java)
+                .setAction(ACTION_EDIT)
+                .putExtra(EXTRA_ID, row.id)
+                .setData(android.net.Uri.parse("jarvis-decision://${row.id}/edit")),
+            flags,
+        )
+        return NotificationCompat.Action.Builder(0, "Edit", pi)
+            .addRemoteInput(input)
+            .setAllowGeneratedReplies(false)
+            .setAuthenticationRequired(true)
+            .build()
+    }
+
+    /** From [DecisionEditReceiver]: the words typed into the notification's Edit box. */
+    fun fromEdit(ctx: Context, id: String, text: String, done: () -> Unit) {
+        val app = ctx.applicationContext
+        scope.launch {
+            try {
+                val r = edit(app, id, text, "notification")
+                // Refused (answered meanwhile, empty): put back the row's own notification,
+                // or take it down when it's no longer open.
+                if (!r.optBoolean("ok")) {
+                    val row = dao(app).get(id)
+                    if (row?.state == "open") post(app, row) else cancelNotification(app, id)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "edit $id failed: ${e.message}")
+            } finally {
+                done()
+            }
         }
     }
 
@@ -723,3 +916,19 @@ class DecisionActivity : Activity() {
     }
 }
 
+/**
+ * Where the notification's Edit lands: the words typed into its box. The Edit action
+ * requires an unlocked phone (setAuthenticationRequired); a locked keyguard here edits
+ * nothing. Not exported: only our own notification's PendingIntent reaches it.
+ */
+class DecisionEditReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != Decisions.ACTION_EDIT) return
+        val id = intent.getStringExtra(Decisions.EXTRA_ID).orEmpty()
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Decisions.EDIT_KEY)?.toString()
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (id.isEmpty() || text == null || km.isKeyguardLocked) return
+        val pending = goAsync()
+        Decisions.fromEdit(context, id, text) { pending.finish() }
+    }
+}

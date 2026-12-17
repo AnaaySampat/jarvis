@@ -189,13 +189,16 @@ phone_command!(digest_take() -> serde_json::Value);
 // routine briefing gets its weather (RoutineBrief.kt). Answers native's benches since.
 phone_command!(model_plan_sync(plan_json: String, place_json: String) -> serde_json::Value, ModelPlanSyncRequest);
 // Logged events since a moment, newest first, for an app and a person (read only).
-phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32) -> serde_json::Value, EventLogQueryRequest);
-// The event log's notification switch (EventLog.kt): get, on or off.
-phone_command!(event_log_config(action: String) -> serde_json::Value, EventLogConfigRequest);
+phone_command!(event_log_query(since_ms: i64, app: String, from: String, limit: i32, sources: String) -> serde_json::Value, EventLogQueryRequest);
+// The event log's switches, one per source (EventLog.kt): get, on or off.
+phone_command!(event_log_config(action: String, source: String) -> serde_json::Value, EventLogConfigRequest);
+// "Forget": delete matching entries and leave a tombstone so they can't come back.
+phone_command!(event_log_forget(app: String, person: String, about: String, source: String, hours: i32, all: bool) -> serde_json::Value, EventLogForgetRequest);
 // The native decision router (Decisions.kt): a message or call approval answered on a Send /
 // Cancel notification or the in-app card, first answer wins, run natively once approved.
 phone_command!(decision_open(kind: String, title: String, body: String, payload_json: String) -> serde_json::Value, DecisionOpenRequest);
 phone_command!(decision_answer(id: String, answer: String) -> serde_json::Value, DecisionAnswerRequest);
+phone_command!(decision_edit(id: String, text: String) -> serde_json::Value, DecisionEditRequest);
 phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
 phone_command!(decision_take() -> serde_json::Value);
 // The native plan runner (PlanRunner.kt): routines that ran with JARVIS closed, handed over once.

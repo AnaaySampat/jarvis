@@ -77,6 +77,9 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- The approval notification's Edit box (Decisions.kt): the typed words, from our
+             own notification only. -->
+        <receiver android:name="com.jarvis.phone.DecisionEditReceiver" android:exported="false" />
         <!-- A routine's phone task "Do it" (BackgroundTurn.kt): an activity so Android
              unlocks the phone first; no UI, it finishes once the task has started. -->
         <activity

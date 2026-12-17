@@ -123,6 +123,8 @@ object ArrivalWatcher {
             set.add(fp)
             prefs(ctx).edit().putStringSet("homes", set.toList().takeLast(MAX_HOMES).toSet())
                 .putString("last", "home").apply()
+            // The event log's arrivals switch watches only once there's a home to arrive at.
+            if (EventLog.isOn(ctx, "arrivals")) rearm(ctx)
         }
         return Triple(true, "This Wi-Fi is home.", set.size)
     }
@@ -134,8 +136,10 @@ object ArrivalWatcher {
     fun homeCount(ctx: Context) = homes(ctx).size
     fun atHome(ctx: Context) = currentWifi(ctx) in homes(ctx)
 
-    /** Anything waits for getting home: a routine, or a standing intent (StandingIntents). */
-    private fun watching(ctx: Context) = routines(ctx).isNotEmpty() || StandingIntents.hasHome(ctx)
+    /** Anything waits for getting home: a routine, a standing intent (StandingIntents), or
+     *  the event log's arrivals switch (EventLog, F3) with a home to arrive at. */
+    private fun watching(ctx: Context) = routines(ctx).isNotEmpty() || StandingIntents.hasHome(ctx) ||
+        (EventLog.isOn(ctx, "arrivals") && homes(ctx).isNotEmpty())
 
     /** JS's "when I get home" routines: watch while there are any. */
     fun sync(ctx: Context, namesJson: String) {
@@ -208,6 +212,7 @@ object ArrivalWatcher {
             val today = RoutineAlarms.isoDate(System.currentTimeMillis(), TimeZone.getDefault())
             for (name in toAnnounce(routines(ctx), today)) RoutineAlarms.post(ctx, name, today, "You're home: $name")
             StandingIntents.onArrival(ctx)
+            EventLog.onArrival(ctx)
         }
         return now
     }

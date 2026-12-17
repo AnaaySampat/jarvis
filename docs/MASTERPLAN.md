@@ -207,8 +207,8 @@ Ranked by how much each makes Jarvis easier and more sophisticated, favouring am
 - **F0. Self-test harness.** A tax on everything below: each item ships with on-device checks.
 - **F1. Native model calls.** Native code resolves routes and builds requests itself, with a native quota pacer. Keys are already in Keystore, so this is smaller than the scouts feared.
 - **F2. Native plan runner** on the existing task store's unused plan field, with a JNI spike of the Rust core alongside.
-- **F3. One native event log** (Room) with source, time, verified flag, and people bound to app plus conversation.
-- **F4. Native decision object** (the approval router), with unlock-required notification actions. Also closes part of SECURITY N4.
+- **F3. One native event log** (Room) with source, time, verified flag, and people bound to app plus conversation. *Calls, calendar, arrivals, "This" and "forget" (tombstones) built 17 Dec 2026; not yet run on a phone.*
+- **F4. Native decision object** (the approval router), with unlock-required notification actions. Also closes part of SECURITY N4. *Edit, questions during a phone task and one-step OKs for phone tasks on a notification built 17 Dec 2026; not yet run on a phone. Spoken approvals wait on speaker verification (M2); PC approvals need the Windows repo.*
 - **F5. Typed intent and plan** on the first forced call.
 - **F6. Forward operator trace** (anchors recorded at execution time) and a parameter-text selector.
 

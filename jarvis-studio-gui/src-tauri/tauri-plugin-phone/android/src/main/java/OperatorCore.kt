@@ -180,7 +180,25 @@ data class OperatorOptions(
     /** The policy's risk for the step about to run, before it runs: the operator trace
      *  (OperatorTrace.kt, MASTERPLAN F6) keeps it so a step that needed an OK is never learned. */
     val onPolicy: (risk: String) -> Unit = { },
+    /** A question for the user while the task runs (MASTERPLAN F4): asked on a notification
+     *  with a button per option, since JARVIS's own screen is behind the driven app. Waits
+     *  for the answer; null = nobody can be asked here, and "ask" is refused. */
+    val ask: (suspend (question: String, options: List<String>) -> OperatorAnswer)? = null,
+    /** The user's OK for one R2 step the task wasn't approved for up front, asked on a
+     *  notification (MASTERPLAN F4). Never asked for R3. null = no way to ask: the task
+     *  stops for approval as before. */
+    val approve: (suspend (risk: String, reason: String) -> OperatorAnswer)? = null,
 )
+
+/** How a question or an OK asked mid-task ended. */
+sealed class OperatorAnswer {
+    /** A question's pick (its option's words), or "allow" for an OK. */
+    data class Picked(val choice: String) : OperatorAnswer()
+    /** The user said no (Cancel): the task ends. */
+    object Declined : OperatorAnswer()
+    /** No answer in time, or the task was stopped meanwhile. */
+    object NoAnswer : OperatorAnswer()
+}
 
 /** What a step-feed line is, beside the action names an executed move reports as. */
 object StepKind {
@@ -190,6 +208,8 @@ object StepKind {
     const val WAIT = "wait"
     /** The completion checker's verdict. */
     const val CHECK = "check"
+    /** A question put to the user mid-task, and its answer. */
+    const val ASK = "ask"
     /** A nudge or a skipped step: the operator is told to change course. */
     const val WARN = "warn"
     /** Bookkeeping: diagnostics, what a move changed. */
@@ -222,6 +242,10 @@ class OperatorLoop(
         const val HARD_MAX_STEPS = 44
         const val STEP_EXTEND = 6
         const val DEFAULT_DEADLINE_MS = 180_000L
+        /** Questions one task may put to the user: past this it decides or fails. */
+        const val MAX_ASKS = 2
+        /** Single-step OKs one task may ask for on a notification. */
+        const val MAX_STEP_OKS = 3
         const val HARD_DEADLINE_MS = 420_000L
         const val TIME_EXTEND_MS = 60_000L
         const val MAX_FINDINGS = 20
@@ -327,7 +351,9 @@ class OperatorLoop(
         val hardSteps = maxOf(HARD_MAX_STEPS, stepBudget)
         var deadline = opts.deadlineMs
         val hardDeadline = maxOf(HARD_DEADLINE_MS, deadline)
-        val started = now
+        // Moves on by however long the user took to answer: waiting on a person isn't the
+        // task running out of time.
+        var started = now
         mediaAtStart = device.mediaSaved()
 
         val steps = mutableListOf<String>()
@@ -343,6 +369,8 @@ class OperatorLoop(
         var badReplies = 0
         var lastFailed = false
         var plan = ""
+        var asks = 0
+        var stepOks = 0
         var askPlan = opts.plan
         // The last `done` was rejected and nothing has been done since: a second
         // rejection of the same unchanged screen won't change, so it ends the task.
@@ -568,7 +596,7 @@ class OperatorLoop(
             if (action !in OPERATOR_COMMANDS) {
                 if (++badReplies >= 3) return partial(steps, "I couldn't work out the next step, sir.")
                 steps += "(\"${action.take(30)}\" isn't one of your commands — use only the listed ones; " +
-                    "there's no one to ask mid-task, so make your best assumption or fail honestly)"
+                    (if (opts.ask != null) "ask the user only with the ask command" else "there's no one to ask mid-task, so make your best assumption or fail honestly") + ")"
                 emit(steps.last(), false, StepKind.WARN)
                 continue
             }
@@ -617,6 +645,48 @@ class OperatorLoop(
                     queued = follow
                     queuedFrom = cur
                 }
+                continue
+            }
+            if (action == "ask") {
+                val q = askFrom(cmd)
+                when {
+                    opts.ask == null ->
+                        steps += "ask → nobody can answer here: make the most reasonable assumption, or fail and say what you'd need"
+                    q == null ->
+                        steps += "ask → skipped: give a short question and 2 or 3 short, different options"
+                    asks >= MAX_ASKS ->
+                        steps += "ask → no more questions this task: decide from what you have, or fail and say what you'd need"
+                    else -> {
+                        asks++
+                        emit("asking you: ${q.first} (${q.second.joinToString(" / ")})", kind = StepKind.ASK)
+                        val t0 = now
+                        val answer = opts.ask.invoke(q.first, q.second)
+                        started += now - t0
+                        if (journal.isStopped()) return cancelled(steps, "Stopped, sir.")
+                        when (answer) {
+                            is OperatorAnswer.Picked -> {
+                                steps += "asked \"${q.first.take(80)}\" → the user chose \"${answer.choice.take(60)}\""
+                                emit(steps.last(), kind = StepKind.ASK)
+                                // The screen may have moved on while the user answered.
+                                obs = null
+                                continue
+                            }
+                            OperatorAnswer.Declined -> return OperatorOutcome(
+                                false,
+                                "You cancelled it when I asked \"${q.first.take(80)}\", so I stopped there, sir.",
+                                "cancelled",
+                                steps = steps,
+                                findings = findings,
+                            )
+                            OperatorAnswer.NoAnswer -> return partialWithFindings(
+                                steps,
+                                findings,
+                                "I stopped to ask \"${q.first.take(80)}\" and got no answer, so I left it there, sir.",
+                            ).copy(error = "question_unanswered")
+                        }
+                    }
+                }
+                emit(steps.last(), false, StepKind.WARN)
                 continue
             }
             // ── Terminal commands ──
@@ -743,10 +813,36 @@ class OperatorLoop(
 
             val policy = classifyAction(opts.goal, cmd, cur, goalRisk)
             opts.onPolicy(policy.risk)
+            // An OK given on the notification covers this one step only.
+            var approvedNow = false
             if (policy.risk == "R2" || policy.risk == "R3") {
-                // Mid-task approval is impossible: JARVIS's UI is behind the driven app.
-                // R2 passes only on the up-front consent; R3 always stops for a human.
-                if (!allowed(policy.risk)) {
+                // JARVIS's UI is behind the driven app, so no in-app card can ask here. R2
+                // passes on the up-front consent, or on an OK for this one step given on a
+                // notification (unlock required); R3 always stops for a human.
+                if (!allowed(policy.risk) && policy.risk == "R2" && opts.approve != null && stepOks < MAX_STEP_OKS) {
+                    stepOks++
+                    emit("asking your OK to ${policy.reason}", kind = StepKind.ASK)
+                    val t0 = now
+                    val answer = opts.approve.invoke(policy.risk, policy.reason)
+                    started += now - t0
+                    if (journal.isStopped()) return cancelled(steps, "Stopped, sir.")
+                    when (answer) {
+                        is OperatorAnswer.Picked -> {
+                            steps += "the user OK'd this step on the notification: ${policy.reason.take(80)}"
+                            emit(steps.last(), kind = StepKind.ASK)
+                            approvedNow = true
+                        }
+                        OperatorAnswer.Declined -> return OperatorOutcome(
+                            false,
+                            "You said no to ${policy.reason}, so I stopped there, sir.",
+                            "approval_denied",
+                            steps = steps,
+                            findings = findings,
+                        )
+                        OperatorAnswer.NoAnswer -> {}
+                    }
+                }
+                if (!allowed(policy.risk) && !approvedNow) {
                     journal.checkpoint("suspended", step, "approval:${policy.risk}:$action")
                     return OperatorOutcome(
                         false,
@@ -1314,6 +1410,23 @@ class OperatorLoop(
 
 // ── Pure helpers (top-level so the tests can pin them directly) ──────────────
 
+/** An "ask" command's question and its 2 or 3 options (trimmed, different, short), or
+ *  null when it isn't one the user could answer with a tap. */
+internal fun askFrom(cmd: JSONObject): Pair<String, List<String>>? {
+    val q = (cmd.optString("question").ifBlank { cmd.optString("text") }).trim()
+    if (q.isEmpty() || q.length > ASK_QUESTION_MAX) return null
+    val arr = cmd.optJSONArray("options") ?: return null
+    val opts = (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+    if (opts.size < 2 || opts.size > ASK_OPTIONS_MAX || opts.any { it.length > ASK_OPTION_MAX }) return null
+    if (opts.map { it.lowercase() }.toSet().size != opts.size) return null
+    return q to opts
+}
+
+internal const val ASK_QUESTION_MAX = 160
+/** Android shows at most three buttons on a notification. */
+internal const val ASK_OPTIONS_MAX = 3
+internal const val ASK_OPTION_MAX = 40
+
 internal fun partial(steps: List<String>, summary: String) =
     OperatorOutcome(false, summary, "incomplete", steps = steps)
 
@@ -1456,8 +1569,11 @@ internal const val SYSTEM_PROMPT =
         "- To find a setting, option, song, contact or item, use the app's search (set_text on its Search " +
         "field or button, then enter) instead of browsing menus you'd have to guess through — in an app " +
         "you don't know, search first. open_app always lands on the app's main screen.\n" +
-        "- Nobody can answer questions mid-task: make the most reasonable assumption, or fail and say what " +
-        "you'd need. If an approach fails twice, try another or fail honestly.\n" +
+        "- Only when a choice is truly the user's (which of two people, items or times) and the screen and " +
+        "goal can't settle it, ask: {\"do\":\"ask\",\"question\":\"Which Priya?\",\"options\":[\"Priya Shah\",\"Priya Rao\"]} " +
+        "(2 or 3 short options, at most twice a task; the answer comes back as a step). Never ask to confirm a " +
+        "step, and if asking isn't possible make the most reasonable assumption, or fail and say what you'd " +
+        "need. If an approach fails twice, try another or fail honestly.\n" +
         "- JARVIS's own screen is never the target (open_app first). JARVIS's floating STOP near the " +
         "top-right edge (painted out of screenshots) ends YOUR task — never press it; use the app's buttons.\n" +
         "- Coordinate taps run only in low-risk tasks; anything that sends, pays, buys or deletes needs the " +
@@ -1761,7 +1877,7 @@ internal fun parseCommand(raw: String?): JSONObject? {
 }
 
 private val VERB_KEYS = listOf(
-    "done", "fail", "note", "tap", "open_app", "set_text", "enter", "type", "scroll", "back", "home", "look", "wait",
+    "done", "fail", "ask", "note", "tap", "open_app", "set_text", "enter", "type", "scroll", "back", "home", "look", "wait",
 )
 
 /** One command in the schema, from how models actually write it — each of these cost a
@@ -1780,6 +1896,7 @@ private fun normalizeCommand(obj: JSONObject): JSONObject? {
         "open_app" -> if (!obj.has("name") && value is String) obj.put("name", value)
         "scroll" -> if (!obj.has("direction") && value is String) obj.put("direction", value)
         "done", "fail" -> if (!obj.has("summary") && value is String && value != "summary") obj.put("summary", value)
+        "ask" -> if (!obj.has("question") && value is String) obj.put("question", value)
     }
     return obj
 }
@@ -2094,7 +2211,7 @@ private val ACTUATION_DOS = setOf(
 
 /** Every command SYSTEM_PROMPT declares: what moves the screen, plus the bookkeeping and
  *  terminal ones. */
-internal val OPERATOR_COMMANDS = ACTUATION_DOS + setOf("look", "wait", "note", "done", "fail")
+internal val OPERATOR_COMMANDS = ACTUATION_DOS + setOf("look", "wait", "note", "ask", "done", "fail")
 
 internal fun isActuationCmd(action: String) = action in ACTUATION_DOS
 

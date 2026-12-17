@@ -415,9 +415,18 @@ internal class DecisionIdArgs {
 }
 
 @InvokeArg
+internal class DecisionEditArgs {
+    var id: String = ""
+    /** The new words for an open message (Edit). */
+    var text: String = ""
+}
+
+@InvokeArg
 internal class EventLogConfigArgs {
-    /** "get" reads the switch; "on"/"off" sets it (off also forgets what it kept). */
+    /** "get" reads the switches; "on"/"off" sets one (off also forgets what it kept). */
     var action: String = "get"
+    /** Which switch: "notifications", "calls", "calendar", "arrivals" or "screen". */
+    var source: String = "notifications"
 }
 
 @InvokeArg
@@ -426,6 +435,20 @@ internal class EventLogQueryArgs {
     var app: String = ""
     var from: String = ""
     var limit: Int = 60
+    /** A comma list of sources to read ("calls,calendar"); "" = every source. */
+    var sources: String = ""
+}
+
+@InvokeArg
+internal class EventLogForgetArgs {
+    var app: String = ""
+    var person: String = ""
+    var about: String = ""
+    var source: String = ""
+    /** The last this many hours; 0 = everything the log holds. */
+    var hours: Int = 0
+    /** Required to forget with nothing named: never a wipe by accident. */
+    var all: Boolean = false
 }
 
 @InvokeArg
@@ -3028,6 +3051,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** The in-app card's Edit: an open message's new words. Never sends. */
+    @Command
+    fun decisionEdit(invoke: Invoke) {
+        val a = invoke.parseArgs(DecisionEditArgs::class.java)
+        launchCommand(invoke) {
+            val out = Decisions.edit(activity, a.id, a.text, "app")
+            invoke.resolve(JSObject().apply { out.keys().forEach { key -> put(key, out.get(key)) } })
+        }
+    }
+
     /** One decision as it stands (polled while its card is open). */
     @Command
     fun decisionStatus(invoke: Invoke) {
@@ -3132,20 +3165,29 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** The event log's notification switch (EventLog.kt, MASTERPLAN F3). */
+    /** The event log's switches, one per source (EventLog.kt, MASTERPLAN F3). */
     @Command
     fun eventLogConfig(invoke: Invoke) {
         val a = invoke.parseArgs(EventLogConfigArgs::class.java)
         launchCommand(invoke) {
+            val switch = a.source.trim().ifEmpty { "notifications" }
+            if (switch !in EventLogPolicy.SOURCE_OF) {
+                invoke.resolve(result(false, "Unknown source: $switch"))
+                return@launchCommand
+            }
             when (a.action.trim()) {
-                "on" -> EventLog.setNotificationsOn(activity, true)
-                "off" -> EventLog.setNotificationsOn(activity, false)
+                "on" -> EventLog.setOn(activity, switch, true)
+                "off" -> EventLog.setOn(activity, switch, false)
             }
             val on = EventLog.notificationsOn(activity)
-            invoke.resolve(result(true, if (on) "on" else "off").apply {
+            val state = EventLog.state(activity)
+            invoke.resolve(result(true, if (EventLog.isOn(activity, switch)) "on" else "off").apply {
                 put("enabled", on)
                 put("access", JarvisNotificationListener.enabled(activity))
-                put("count", EventLog.count(activity))
+                put("count", state.getInt("count"))
+                put("switches", state.getJSONObject("switches"))
+                put("calendarAccess", state.getBoolean("calendarAccess"))
+                put("homes", state.getInt("homes"))
             })
         }
     }
@@ -3155,12 +3197,32 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun eventLogQuery(invoke: Invoke) {
         val a = invoke.parseArgs(EventLogQueryArgs::class.java)
         launchCommand(invoke) {
-            val items = EventLog.query(activity, a.sinceMs, a.app, a.from, a.limit)
+            val items = EventLog.query(activity, a.sinceMs, a.app, a.from, a.limit, EventLogPolicy.sources(a.sources))
+            val on = JSONObject()
+            for (switch in EventLogPolicy.SOURCE_OF.keys) on.put(switch, EventLog.isOn(activity, switch))
             invoke.resolve(result(true, "${items.length()} events").apply {
                 put("enabled", EventLog.notificationsOn(activity))
                 put("access", JarvisNotificationListener.enabled(activity))
+                put("on", on)
                 put("items", items)
             })
+        }
+    }
+
+    /** "Forget": delete matching entries and keep them from coming back (EventLog.forget). */
+    @Command
+    fun eventLogForget(invoke: Invoke) {
+        val a = invoke.parseArgs(EventLogForgetArgs::class.java)
+        launchCommand(invoke) {
+            val r = EventLog.forget(activity, a.app, a.person, a.about, a.source, a.hours, a.all)
+            if (!r.getBoolean("ok")) {
+                invoke.resolve(result(false, "Say what to forget: an app, a person, some words, or everything.").apply {
+                    put("error", r.getString("error"))
+                })
+                return@launchCommand
+            }
+            val n = r.getInt("removed")
+            invoke.resolve(result(true, "Forgot $n ${if (n == 1) "entry" else "entries"}.").apply { put("removed", n) })
         }
     }
 

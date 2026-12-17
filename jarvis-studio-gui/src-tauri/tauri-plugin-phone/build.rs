@@ -100,6 +100,8 @@ const COMMANDS: &[&str] = &[
     "model_plan_sync",
     "event_log_query",
     "event_log_config",
+    "event_log_forget",
+    "decision_edit",
     "decision_open",
     "decision_answer",
     "decision_status",

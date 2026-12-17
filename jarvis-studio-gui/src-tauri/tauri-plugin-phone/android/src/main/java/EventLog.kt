@@ -1,18 +1,18 @@
 package com.jarvis.phone
 
+import android.Manifest
 import android.app.Notification
 import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.room.ColumnInfo
+import androidx.core.content.ContextCompat
 import androidx.room.Dao
 import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
-import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -24,47 +24,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 
-/**
- * One native event log (MASTERPLAN F3): what happened, each entry with its source, its
- * time and whether it was verified. Native, not IndexedDB, because the notification
- * listener writes while the WebView sleeps.
- *
- * Its first writer is the notification listener ("what did I miss", idea 5's first step):
- * behind its own switch (off until the user turns it on), capped at [EventLogPolicy.CAP]
- * entries and expired after [EventLogPolicy.KEEP_MS]. A message is bound to its app's
- * package plus its conversation, never to a name alone, so "Mum" in another app is not
- * Mum (MASTERPLAN Risks). Everything an app posted is someone else's words: stored with
- * verified = false, and handed to the model only as labelled data (what_did_i_miss). The
- * log is only read; nothing it holds starts an effect.
- *
- * Its second writer is the decision router (Decisions.kt, F4): JARVIS's own sends and
- * calls, verified only when the action's own return value said it went.
- */
-@Entity(
-    tableName = "life_events",
-    indices = [Index(value = ["dedupeKey"], unique = true), Index(value = ["atMs"])],
-)
-data class LifeEventEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** "notification" (another app posted it) or "jarvis" (JARVIS's own receipt). */
-    val source: String,
-    /** "message" (a chat message), "alert" (any other notification), "sent", "call". */
-    val kind: String,
-    /** The app's package: with [conversation], who this is. */
-    val pkg: String,
-    val app: String,
-    /** The chat's title (a group's name, or the person in a one-to-one chat). */
-    val conversation: String,
-    /** Who wrote it, as the app named them; "" when the app didn't say. */
-    val sender: String,
-    val text: String,
-    val atMs: Long,
-    val verified: Boolean,
-    /** One entry per message: WhatsApp re-posts the last few messages on every update. */
-    @ColumnInfo(defaultValue = "") val dedupeKey: String,
-)
+// The entries, the tombstones and the pure rules are in EventLogPolicy.kt (JVM-tested).
 
 @Dao
 abstract class LifeEventDao {
@@ -85,9 +46,26 @@ abstract class LifeEventDao {
 
     @Query("SELECT COUNT(*) FROM life_events")
     abstract suspend fun count(): Int
+
+    @Query("SELECT source, COUNT(*) AS n FROM life_events GROUP BY source")
+    abstract suspend fun countBySource(): List<SourceCount>
+
+    @Query("DELETE FROM life_events WHERE id IN (:ids)")
+    abstract suspend fun deleteIds(ids: List<Long>): Int
+
+    @Insert
+    abstract suspend fun insertForget(row: ForgetEntity): Long
+
+    @Query("SELECT * FROM forgets")
+    abstract suspend fun forgets(): List<ForgetEntity>
+
+    @Query("DELETE FROM forgets WHERE toMs < :before")
+    abstract suspend fun expireForgets(before: Long): Int
 }
 
-@Database(entities = [LifeEventEntity::class, DecisionEntity::class], version = 2, exportSchema = false)
+data class SourceCount(val source: String, val n: Int)
+
+@Database(entities = [LifeEventEntity::class, DecisionEntity::class, ForgetEntity::class], version = 3, exportSchema = false)
 abstract class JarvisLogDatabase : RoomDatabase() {
     abstract fun events(): LifeEventDao
     abstract fun decisions(): DecisionDao
@@ -119,151 +97,108 @@ abstract class JarvisLogDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 adds "forget" tombstones (ForgetEntity); the log and the decisions are kept. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `forgets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `app` TEXT NOT NULL,
+                        `person` TEXT NOT NULL,
+                        `about` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `fromMs` INTEGER NOT NULL,
+                        `toMs` INTEGER NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )""",
+                )
+            }
+        }
+
         fun get(context: Context): JarvisLogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 JarvisLogDatabase::class.java,
                 "jarvis_log.db",
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }
 
-/** The log's rules, pure so the JVM tests can hold them. */
-object EventLogPolicy {
-    /** "what did I miss" covers a week; nothing is kept longer. */
-    const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
-    const val CAP = 3_000
-    /** Longer messages are cut: a view needs the gist, not a pasted essay. */
-    const val MAX_TEXT = 600
-    const val MAX_QUERY = 200
-
-    /** One notification as the listener saw it, before it's cut into entries. */
-    data class Posted(
-        val pkg: String,
-        val app: String,
-        val title: String,
-        /** MessagingStyle's conversation title; "" when the app gave none. */
-        val conversation: String,
-        val group: Boolean,
-        val messages: List<Msg>,
-        /** The plain text (big text, else text) for a notification without messages. */
-        val text: String,
-        val postTime: Long,
-        val ongoing: Boolean,
-        val summary: Boolean,
-        val ownApp: Boolean,
-    )
-
-    data class Msg(val sender: String, val text: String, val atMs: Long)
-
-    /** What the log keeps of [p]: one entry per message, or one alert. JARVIS's own,
-     *  ongoing (music, downloads) and group-summary notifications are not events. */
-    fun entries(p: Posted): List<LifeEventEntity> {
-        if (p.ownApp || p.ongoing || p.summary) return emptyList()
-        if (p.messages.isNotEmpty()) {
-            // One-to-one chats have no conversation title: the chat is the title (the person).
-            val conversation = p.conversation.ifBlank { p.title }.trim()
-            return p.messages.mapNotNull { m ->
-                val text = m.text.trim()
-                if (text.isEmpty()) return@mapNotNull null
-                val sender = m.sender.trim().ifEmpty { if (p.group) "" else conversation }
-                val at = if (m.atMs > 0) m.atMs else p.postTime
-                LifeEventEntity(
-                    source = "notification",
-                    kind = "message",
-                    pkg = p.pkg,
-                    app = p.app,
-                    conversation = conversation,
-                    sender = sender,
-                    text = text.take(MAX_TEXT),
-                    atMs = at,
-                    verified = false,
-                    dedupeKey = digest("${p.pkg}\u001f$conversation\u001f$sender\u001f$at\u001f$text"),
-                )
-            }
-        }
-        val title = p.title.trim()
-        val text = p.text.trim()
-        if (title.isEmpty() && text.isEmpty()) return emptyList()
-        return listOf(
-            LifeEventEntity(
-                source = "notification",
-                kind = "alert",
-                pkg = p.pkg,
-                app = p.app,
-                conversation = title,
-                sender = "",
-                text = text.take(MAX_TEXT),
-                atMs = p.postTime,
-                verified = false,
-                // The same alert re-posted (a download's progress, an edited email preview)
-                // is one event: keyed by what it says, not when.
-                dedupeKey = digest("${p.pkg}\u001f$title\u001f$text"),
-            ),
-        )
-    }
-
-    /** Does [e] answer a query for [app] and [from] ("" = any)? The app by its label or
-     *  package; the person by the chat or the sender, exactly (DirectMatch.titleMatches). */
-    fun matches(e: LifeEventEntity, app: String, from: String): Boolean {
-        val a = app.trim()
-        if (a.isNotEmpty() && !e.app.equals(a, ignoreCase = true) && !e.pkg.equals(a, ignoreCase = true) &&
-            !e.app.contains(a, ignoreCase = true)
-        ) return false
-        val f = from.trim()
-        if (f.isNotEmpty() && !DirectMatch.titleMatches(e.conversation, f) && !DirectMatch.titleMatches(e.sender, f)) {
-            return false
-        }
-        return true
-    }
-
-    fun toJson(e: LifeEventEntity): JSONObject = JSONObject()
-        .put("source", e.source)
-        .put("kind", e.kind)
-        .put("pkg", e.pkg)
-        .put("app", e.app)
-        .put("conversation", e.conversation)
-        .put("sender", e.sender)
-        .put("text", e.text)
-        .put("at", e.atMs)
-        .put("verified", e.verified)
-
-    private fun digest(s: String): String =
-        MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
-            .take(16).joinToString("") { "%02x".format(it) }
-}
-
-/** The log's effects: its switch, the listener's writes, and the bridge's reads. */
+/** The log's effects: its switches, the writers, "forget", and the bridge's reads. */
 object EventLog {
     private const val TAG = "JarvisEventLog"
     private const val PREFS = "jarvis_event_log"
-    private const val KEY_ON = "notifications_on"
     /** Expire and trim every this many writes, not on each one. */
     private const val TIDY_EVERY = 50
+    /** A calendar read covers at most this many instances. */
+    private const val CALENDAR_MAX = 200
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var writes = 0
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Is the notification half on? Off until the user turns it on (Settings ▸ Privacy). */
-    fun notificationsOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ON, false)
+    /** The pref behind a switch: the notification one keeps its first name. */
+    private fun key(switch: String) = if (switch == "notifications") "notifications_on" else "${switch}_on"
 
-    /** Turning it off also forgets what it kept: off means nothing is held. */
-    suspend fun setNotificationsOn(ctx: Context, on: Boolean) {
-        prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
-        if (!on) JarvisLogDatabase.get(ctx).events().clearSource("notification")
+    /** Is [switch] ("notifications", "calls", "calendar", "arrivals", "screen") on? Every
+     *  one is off until the user turns it on (Settings ▸ Devices ▸ What did I miss). */
+    fun isOn(ctx: Context, switch: String): Boolean =
+        switch in EventLogPolicy.SOURCE_OF && prefs(ctx).getBoolean(key(switch), false)
+
+    /** Turning a switch off also forgets what it kept: off means nothing is held. */
+    suspend fun setOn(ctx: Context, switch: String, on: Boolean) {
+        val source = EventLogPolicy.SOURCE_OF[switch] ?: return
+        prefs(ctx).edit().putBoolean(key(switch), on).apply()
+        if (!on) JarvisLogDatabase.get(ctx).events().clearSource(source)
+        if (switch == "arrivals") ArrivalWatcher.rearm(ctx)
     }
+
+    fun notificationsOn(ctx: Context): Boolean = isOn(ctx, "notifications")
+
+    suspend fun setNotificationsOn(ctx: Context, on: Boolean) = setOn(ctx, "notifications", on)
 
     suspend fun count(ctx: Context): Int = JarvisLogDatabase.get(ctx).events().count()
 
+    /** Every switch with how many entries its source holds now, for the settings. */
+    suspend fun state(ctx: Context): JSONObject {
+        val counts = JarvisLogDatabase.get(ctx).events().countBySource().associate { it.source to it.n }
+        val switches = JSONObject()
+        for ((switch, source) in EventLogPolicy.SOURCE_OF) {
+            switches.put(switch, JSONObject().put("on", isOn(ctx, switch)).put("count", counts[source] ?: 0))
+        }
+        return JSONObject()
+            .put("switches", switches)
+            .put("count", counts.values.sum())
+            .put("calendarAccess", calendarAccess(ctx))
+            .put("homes", ArrivalWatcher.homeCount(ctx))
+    }
+
+    private fun calendarAccess(ctx: Context) =
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
     /** From the listener's thread: parse now (the notification may change), write later. */
     fun onPosted(ctx: Context, sbn: StatusBarNotification) {
-        if (!notificationsOn(ctx)) return
-        val rows = EventLogPolicy.entries(posted(ctx, sbn))
+        val notifications = isOn(ctx, "notifications")
+        val calls = isOn(ctx, "calls")
+        if (!notifications && !calls) return
+        val rows = EventLogPolicy.entries(posted(ctx, sbn), notifications, calls)
         if (rows.isEmpty()) return
         append(ctx, rows)
+    }
+
+    /** Getting home (ArrivalWatcher), while the arrivals switch is on. */
+    fun onArrival(ctx: Context) {
+        if (!isOn(ctx, "arrivals")) return
+        append(ctx, listOf(EventLogPolicy.arrivalEntry(System.currentTimeMillis())))
+    }
+
+    /** What "This" read (AssistInbox), while the screen switch is on. */
+    fun onScreen(ctx: Context, pkg: String, label: String, text: String) {
+        if (!isOn(ctx, "screen")) return
+        val row = EventLogPolicy.screenEntry(pkg, label, text, System.currentTimeMillis()) ?: return
+        append(ctx, listOf(row))
     }
 
     /** JARVIS's own receipt (a send or a call it made), verified only on its own word. */
@@ -293,7 +228,7 @@ object EventLog {
         scope.launch {
             try {
                 val dao = JarvisLogDatabase.get(app).events()
-                dao.insert(rows)
+                insert(dao, rows)
                 if (++writes % TIDY_EVERY == 1) tidy(dao)
             } catch (e: Exception) {
                 Log.w(TAG, "couldn't log an event: ${e.message}")
@@ -301,21 +236,93 @@ object EventLog {
         }
     }
 
-    private suspend fun tidy(dao: LifeEventDao) {
-        dao.expire(System.currentTimeMillis() - EventLogPolicy.KEEP_MS)
-        dao.trim(EventLogPolicy.CAP)
+    /** Insert what no "forget" covers: a forgotten message the app re-posts stays gone. */
+    private suspend fun insert(dao: LifeEventDao, rows: List<LifeEventEntity>) {
+        val forgets = dao.forgets()
+        val keep = if (forgets.isEmpty()) rows else rows.filter { e -> forgets.none { EventLogPolicy.forgotten(it, e) } }
+        if (keep.isNotEmpty()) dao.insert(keep)
     }
 
-    /** Entries since [sinceMs], newest first, for [app] and [from] ("" = any). Expired
-     *  entries go first, so a read never returns one older than a week. */
-    suspend fun query(ctx: Context, sinceMs: Long, app: String, from: String, limit: Int): JSONArray {
+    private suspend fun tidy(dao: LifeEventDao) {
+        val now = System.currentTimeMillis()
+        dao.expire(now - EventLogPolicy.KEEP_MS)
+        dao.trim(EventLogPolicy.CAP)
+        dao.expireForgets(now - EventLogPolicy.KEEP_MS)
+    }
+
+    /** Entries since [sinceMs], newest first, for [app] and [from] ("" = any), from
+     *  [sources] (entity sources; empty = all). Expired entries go first, so a read never
+     *  returns one older than a week; the calendar is read in first while its switch is on. */
+    suspend fun query(
+        ctx: Context,
+        sinceMs: Long,
+        app: String,
+        from: String,
+        limit: Int,
+        sources: Set<String> = emptySet(),
+    ): JSONArray {
         val dao = JarvisLogDatabase.get(ctx).events()
         tidy(dao)
-        val floor = maxOf(sinceMs, System.currentTimeMillis() - EventLogPolicy.KEEP_MS)
+        val now = System.currentTimeMillis()
+        val floor = maxOf(sinceMs, now - EventLogPolicy.KEEP_MS)
+        if (sources.isEmpty() || "calendar" in sources) backfillCalendar(ctx, dao, floor, now)
         val n = limit.coerceIn(1, EventLogPolicy.MAX_QUERY)
         // Filter after reading: the person match is DirectMatch's, not SQL's LIKE.
-        val rows = dao.since(floor, EventLogPolicy.CAP).filter { EventLogPolicy.matches(it, app, from) }.take(n)
+        val rows = dao.since(floor, EventLogPolicy.CAP).filter { EventLogPolicy.matches(it, app, from, sources) }.take(n)
         return JSONArray(rows.map(EventLogPolicy::toJson))
+    }
+
+    /** The calendar's events that started between [from] and [to], into the log (each
+     *  once: keyed by event and start). Nothing without the switch or the permission. */
+    private suspend fun backfillCalendar(ctx: Context, dao: LifeEventDao, from: Long, to: Long) {
+        if (!isOn(ctx, "calendar") || !calendarAccess(ctx) || to <= from) return
+        val rows = mutableListOf<LifeEventEntity>()
+        try {
+            CalendarContract.Instances.query(
+                ctx.contentResolver,
+                arrayOf(
+                    CalendarContract.Instances.EVENT_ID,
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.EVENT_LOCATION,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.ALL_DAY,
+                ),
+                from,
+                to,
+            )?.use { c ->
+                while (c.moveToNext() && rows.size < CALENDAR_MAX) {
+                    val begin = c.getLong(3)
+                    if (begin < from || begin > to) continue
+                    EventLogPolicy.calendarEntry(
+                        c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), begin, c.getInt(4) == 1,
+                    )?.let(rows::add)
+                }
+            }
+        } catch (e: SecurityException) {
+            return
+        } catch (e: Exception) {
+            Log.w(TAG, "couldn't read the calendar: ${e.message}")
+            return
+        }
+        if (rows.isNotEmpty()) insert(dao, rows)
+    }
+
+    /**
+     * "Forget": delete what matches [app], [person] and [about] over the last [hours]
+     * (0 = the whole week the log holds), from [source] ("" = every source), and leave a
+     * tombstone so it can't come back. Refuses a forget that names nothing unless [all].
+     * Returns {ok, removed} or {ok:false, error}.
+     */
+    suspend fun forget(ctx: Context, app: String, person: String, about: String, source: String, hours: Int, all: Boolean): JSONObject {
+        val now = System.currentTimeMillis()
+        val f = EventLogPolicy.forget(app, person, about, source, hours, all, now)
+            ?: return JSONObject().put("ok", false).put("error", "nothing_named")
+        val dao = JarvisLogDatabase.get(ctx).events()
+        val gone = dao.since(0, Int.MAX_VALUE).filter { EventLogPolicy.forgotten(f, it) }.map { it.id }
+        var removed = 0
+        for (chunk in gone.chunked(500)) removed += dao.deleteIds(chunk)
+        dao.insertForget(f)
+        return JSONObject().put("ok", true).put("removed", removed)
     }
 
     private fun posted(ctx: Context, sbn: StatusBarNotification): EventLogPolicy.Posted {
@@ -343,6 +350,8 @@ object EventLog {
             ongoing = sbn.isOngoing,
             summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             ownApp = sbn.packageName == ctx.packageName,
+            category = n.category.orEmpty(),
+            whenMs = n.`when`,
         )
     }
 }

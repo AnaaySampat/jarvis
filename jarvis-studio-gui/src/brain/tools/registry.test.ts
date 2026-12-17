@@ -422,6 +422,17 @@ describe("tool groups", () => {
       expect(groupsFor(said).has("notices"), said).toBe(false);
   });
 
+  it("offers forgetting from the event log when the request asks to forget it", () => {
+    for (const said of [
+      "forget the messages from Priya",
+      "forget the last two hours",
+      "forget what was on my screen",
+      "forget my calls today",
+    ])
+      expect(names(turnPalette(full, groupsFor(said))), said).toContain("forget_from_log");
+    expect(groupsFor("don't forget the milk").has("notices")).toBe(false);
+  });
+
   it("preloads the PC's tools when the request names mail or the PC's accounts", () => {
     for (const said of [
       "any email from Rohan about the invoice",

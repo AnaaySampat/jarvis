@@ -431,6 +431,7 @@ export function useBrain() {
     // resolver the approval sheet calls with "allow" / "allow_task" / "deny".
     phoneApproval: tasks.phoneApproval,
     resolvePhoneApproval: tasks.resolvePhoneApproval,
+    editPhoneApproval: tasks.editPhoneApproval,
     // "Which Priya?": a choice between people named alike, and the resolver its sheet calls
     // with the index picked or "cancel".
     phoneChoice: tasks.phoneChoice,

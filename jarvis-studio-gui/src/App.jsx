@@ -33,6 +33,7 @@ import { ACTIVE_TASK_STATES, activeTaskBanner } from "./hooks/taskCenter";
 import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
+import PhoneMessageWords from "./components/PhoneMessageWords";
 import { ChatFixContext } from "./components/chatFix";
 import { MAX_VISIBLE_WARNINGS } from "./hooks/brain/useWarnings";
 
@@ -121,6 +122,7 @@ export default function App() {
     clarifyRequest,
     phoneApproval,
     resolvePhoneApproval,
+    editPhoneApproval,
     phoneChoice,
     resolvePhoneChoice,
     muted,
@@ -232,6 +234,8 @@ export default function App() {
 
   // App owns the overlay state so JARVIS can drive them via ui_action too.
   const [chatOpen, setChatOpen] = useState(false);
+  // While the words of a waiting message are being edited, Send stays off.
+  const [editingWords, setEditingWords] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [handsFreeOpen, setHandsFreeOpen] = useState(false);
   const closeHandsFree = useCallback(() => setHandsFreeOpen(false), []);
@@ -1516,12 +1520,22 @@ export default function App() {
               <strong>{phoneApproval.target}</strong>?
             </div>
             {phoneApproval.file && <div className="perm-quote">📎 {phoneApproval.file}</div>}
-            {phoneApproval.text && <div className="perm-quote">“{phoneApproval.text}”</div>}
+            <PhoneMessageWords
+              key={phoneApproval.decisionId ?? phoneApproval.target}
+              text={phoneApproval.text}
+              editable={phoneApproval.editable}
+              onEdit={editPhoneApproval}
+              onEditingChange={setEditingWords}
+            />
             <div className="perm-actions">
               <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
                 Cancel
               </button>
-              <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
+              <button
+                className="perm-approve"
+                disabled={editingWords}
+                onClick={() => resolvePhoneApproval("allow")}
+              >
                 {phoneApproval.action === "call" ? "Call" : "Send"}
               </button>
             </div>

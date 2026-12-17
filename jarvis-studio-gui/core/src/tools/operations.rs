@@ -179,6 +179,16 @@ fn effect_target(spec: &Value) -> Option<String> {
             text("from"),
             text("all")
         ),
+        // The same tombstone again: a forget the app didn't confirm may still have landed.
+        "log_forget" => format!(
+            "log_forget:{}:{}:{}:{}:{}:{}",
+            text("app"),
+            text("from"),
+            text("about"),
+            text("source"),
+            text("hours"),
+            text("all")
+        ),
         "set_volume" | "play_media" | "navigate" => ty.to_owned(),
         // The same link, text or file to or from the PC again is the same act; another is
         // another (remote/devices.rs).
@@ -405,6 +415,23 @@ mod tests {
             assert!(has_side_effect("mission", verb, false), "{verb}");
         }
         assert!(!information_only("mission", "list", false));
+    }
+
+    #[test]
+    fn a_forget_repeats_only_the_same_forget() {
+        use serde_json::json;
+        let priya = json!({"type": "log_forget", "app": "", "from": "Priya", "about": "", "source": "", "hours": 0, "all": false});
+        let ran = [Some(priya.clone())];
+        assert!(repeats_uncertain(
+            &ran,
+            &json!({"type": "log_forget", "app": "", "from": " priya ", "about": "", "source": "", "hours": 0, "all": false})
+        ));
+        assert!(!repeats_uncertain(
+            &ran,
+            &json!({"type": "log_forget", "app": "", "from": "Rohan", "about": "", "source": "", "hours": 0, "all": false})
+        ));
+        assert!(has_side_effect("log_forget", "undefined", true));
+        assert!(!blocks_progress(&ran));
     }
 
     #[test]

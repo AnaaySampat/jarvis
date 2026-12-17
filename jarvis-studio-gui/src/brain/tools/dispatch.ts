@@ -181,6 +181,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   ["play_media", device.playMedia],
   ["notifications", device.notifications],
   ["missed", device.missed],
+  ["log_forget", device.logForget],
   ["notification_act", device.notificationAct],
   // Files
   ["open_file", files.openFile],

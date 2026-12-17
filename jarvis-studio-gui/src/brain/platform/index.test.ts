@@ -376,6 +376,7 @@ describe("what did I miss (the native event log)", () => {
       app: "",
       from: "",
       limit: 60,
+      sources: "",
     });
   });
 
@@ -391,5 +392,87 @@ describe("what did I miss (the native event log)", () => {
     expect(res?.ok).toBe(true);
     expect(res?.summary).toContain("Class group");
     expect(res?.summary).toContain("Notification access is off");
+  });
+
+  it("tells calls, calendar, arrivals and screen reads apart, and hides codes in each", () => {
+    const base = { pkg: "", sender: "", verified: false, at: now - 600_000 };
+    const text = formatMissed(
+      [
+        {
+          ...base,
+          source: "call",
+          kind: "missed_call",
+          app: "Phone",
+          conversation: "Mum",
+          text: "",
+        },
+        {
+          ...base,
+          source: "calendar",
+          kind: "event",
+          app: "Calendar",
+          conversation: "Physics test",
+          text: "Room 4",
+        },
+        { ...base, source: "arrival", kind: "arrived", app: "", conversation: "", text: "" },
+        {
+          ...base,
+          source: "screen",
+          kind: "screen",
+          app: "Chrome",
+          conversation: "",
+          text: "code 123456",
+        },
+      ],
+      now - 3_600_000,
+      now,
+    );
+    expect(text).toContain("Missed call (Phone) · Mum");
+    expect(text).toContain("Calendar: Physics test (Room 4)");
+    expect(text).toContain("Arrived home");
+    expect(text).toContain("On screen in Chrome");
+    expect(text).not.toContain("123456");
+  });
+
+  it("asks for one source when one is named, and counts any switch as the log being on", async () => {
+    invokeMock.mockResolvedValueOnce({
+      ok: true,
+      summary: "",
+      enabled: false,
+      on: { calls: true },
+      access: true,
+      items: [],
+    });
+    const res = await androidPlatform.direct.missed?.(now - 3_600_000, "", "", "calls");
+    expect(res?.ok).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("plugin:phone|event_log_query", {
+      sinceMs: now - 3_600_000,
+      app: "",
+      from: "",
+      limit: 60,
+      sources: "calls",
+    });
+  });
+
+  it("forgets through the native log and passes its answer on", async () => {
+    invokeMock.mockResolvedValueOnce({ ok: true, summary: "Forgot 3 entries.", removed: 3 });
+    const res = await androidPlatform.direct.forgetLogged?.({
+      app: "WhatsApp",
+      person: "Priya",
+      about: "",
+      source: "",
+      hours: 2,
+      all: false,
+    });
+    expect(res?.ok).toBe(true);
+    expect(res?.summary).toBe("Forgot 3 entries.");
+    expect(invokeMock).toHaveBeenCalledWith("plugin:phone|event_log_forget", {
+      app: "WhatsApp",
+      person: "Priya",
+      about: "",
+      source: "",
+      hours: 2,
+      all: false,
+    });
   });
 });

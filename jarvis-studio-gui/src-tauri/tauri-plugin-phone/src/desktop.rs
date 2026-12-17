@@ -293,6 +293,12 @@ impl<R: Runtime> Phone<R> {
     pub fn event_log_config(&self, _p: EventLogConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "enabled": false, "access": false, "count": 0 }))
     }
+    pub fn event_log_forget(&self, _p: EventLogForgetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The event log is only on Android.", "removed": 0 }))
+    }
+    pub fn decision_edit(&self, _p: DecisionEditRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android." }))
+    }
     pub fn decision_open(&self, _p: DecisionOpenRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Approvals from a notification are only on Android.", "id": "" }))
     }

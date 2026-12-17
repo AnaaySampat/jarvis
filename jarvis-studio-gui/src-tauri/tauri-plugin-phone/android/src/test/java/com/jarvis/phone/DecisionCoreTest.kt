@@ -152,6 +152,36 @@ class DecisionCoreTest {
     }
 
     @Test
+    fun editChangesAnOpenMessagesWordsOnly() {
+        val d = opened()
+        val (row, why) = DecisionCore.edited(d, "  running 10 min late ", now + 1)
+        assertNull(why)
+        assertEquals("running 10 min late", row!!.first)
+        assertEquals("running 10 min late", JSONObject(row.second).getString("text"))
+        // The rest of the payload is the same action to the same person.
+        assertEquals("Priya Shah", JSONObject(row.second).getString("name"))
+        assertEquals(null to "empty", DecisionCore.edited(d, "  ", now + 1))
+        assertEquals(null to "too_long", DecisionCore.edited(d, "x".repeat(DecisionCore.MAX_EDIT + 1), now + 1))
+        assertEquals(null to "already_done", DecisionCore.edited(d.copy(state = "done"), "hi", now + 1))
+        assertEquals(null to "already_expired", DecisionCore.edited(d, "hi", d.expiresAtMs))
+        assertEquals(null to "not_found", DecisionCore.edited(null, "hi", now))
+        val call = DecisionCore.open("c1", "call", "Call Priya?", "Voice call", payload(action = "call", text = ""), now)
+        assertEquals(null to "not_editable", DecisionCore.edited(call, "hi", now + 1))
+    }
+
+    @Test
+    fun aTaskStepNeedsWordsAndWaitsOnlyAsLongAsAsked() {
+        val step = JSONObject().put("action", "step")
+        assertNull(DecisionCore.open("s1", "step", "Allow this step?", " ", step, now))
+        val d = DecisionCore.open("s2", "step", "Allow this step?", "Tap Pay in GPay", step, now, DecisionCore.TASK_WAIT_MS)!!
+        assertEquals(now + DecisionCore.TASK_WAIT_MS, d.expiresAtMs)
+        // The lock screen says a step waits, never which.
+        assertEquals(false, DecisionCore.lockedText("step").contains("GPay"))
+        assertEquals("Allow", DecisionCore.approveLabel("step"))
+        assertEquals("approved" to null, DecisionCore.answerState(d, "send", now + 1))
+    }
+
+    @Test
     fun aDeviceActIsShortLivedAndNamesItsTarget() {
         val ok = JSONObject().put("action", "device").put("target", "pc").put("act", "handoff_url")
         val d = DecisionCore.open("dv", "device", "Open this on your PC?", "https://example.com", ok, now)!!

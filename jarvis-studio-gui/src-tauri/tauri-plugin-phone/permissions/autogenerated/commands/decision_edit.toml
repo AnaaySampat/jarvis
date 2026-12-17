@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-decision-edit"
+description = "Enables the decision_edit command without any pre-configured scope."
+commands.allow = ["decision_edit"]
+
+[[permission]]
+identifier = "deny-decision-edit"
+description = "Denies the decision_edit command without any pre-configured scope."
+commands.deny = ["decision_edit"]
