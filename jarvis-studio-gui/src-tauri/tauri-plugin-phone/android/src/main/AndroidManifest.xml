@@ -77,6 +77,14 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- A text hand-off from the paired PC, tapped (DeviceLink.kt): copies it, no UI. -->
+        <activity
+            android:name="com.jarvis.phone.DeviceLinkActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name="com.jarvis.phone.AppUpdateEntryActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name="com.jarvis.phone.AppUpdateInstallReceiver" android:exported="false" />
         <receiver android:name="com.jarvis.phone.AppUpdateDownloadReceiver" android:exported="true">

@@ -1,7 +1,8 @@
 # The PC's read-only tools (contract pc-tools-v1)
 
-**Status:** the phone half is built (2026-12-16) and has never run against a PC. **The
-Windows side is not built.** This page and `contracts/pc-tools-v1/` are everything it needs;
+**Status:** the phone half is built (2026-12-16) and has never run against a PC. The
+Windows side was built on 2026-12-17 in `jarvis-windows` (branch `claude/one-assistant-devices`) and
+has never run against the phone either. This page and `contracts/pc-tools-v1/` are everything it needs;
 nothing here depends on reading the phone's code.
 
 The paired Windows PC lends the phone the read-only tools its connectors already have

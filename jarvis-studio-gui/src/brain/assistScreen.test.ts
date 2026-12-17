@@ -8,6 +8,7 @@ import {
   forgetScreens,
   onScreenChange,
   screenFile,
+  screenForThis,
   screenState,
   setScreen,
   setScreenOn,
@@ -88,4 +89,19 @@ it("keeps only screens that were read, newest first, and picks the one named", (
   expect(earlierScreen("that message from App0", undefined, 100)?.screen.label).toBe(
     `App${KEEP_COUNT}`,
   );
+});
+
+it("gives 'this' the live screen, else the newest screen a request read", () => {
+  expect(screenForThis()).toBeUndefined();
+  setScreen({ app: "com.android.chrome", label: "Chrome", text: "watch https://a.b/v.mp4" });
+  expect(screenForThis()).toEqual({ label: "Chrome", text: "watch https://a.b/v.mp4" });
+  // Chip off: the live screen isn't offered, and nothing was read yet.
+  setScreenOn(false);
+  expect(screenForThis()).toBeUndefined();
+  setScreenOn(true);
+  const at = Date.now();
+  screenFile(at); // a request carried it: kept after the sheet closes
+  clearScreen();
+  expect(screenForThis(at + 1000)).toEqual({ label: "Chrome", text: "watch https://a.b/v.mp4" });
+  expect(screenForThis(at + KEEP_MS + 1)).toBeUndefined();
 });

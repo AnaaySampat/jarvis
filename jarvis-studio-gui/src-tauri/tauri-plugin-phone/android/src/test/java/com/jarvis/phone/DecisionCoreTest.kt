@@ -150,4 +150,18 @@ class DecisionCoreTest {
         assertEquals("Call Priya Mehta (+91 98)?", call[1])
         assertEquals("Voice call", call[2])
     }
+
+    @Test
+    fun aDeviceActIsShortLivedAndNamesItsTarget() {
+        val ok = JSONObject().put("action", "device").put("target", "pc").put("act", "handoff_url")
+        val d = DecisionCore.open("dv", "device", "Open this on your PC?", "https://example.com", ok, now)!!
+        // Nothing runs natively later, so it is answerable only while the app's turn waits.
+        assertEquals(now + DecisionCore.DEVICE_MS, d.expiresAtMs)
+        assertEquals("approved" to null, DecisionCore.answerState(d, "send", now + 1))
+        assertEquals("JARVIS needs your OK to act on another device", DecisionCore.lockedText("device"))
+        assertEquals("Allow", DecisionCore.approveLabel("device"))
+        assertNull(DecisionCore.open("dv2", "device", "?", "", JSONObject().put("action", "device").put("target", "fridge").put("act", "x"), now))
+        assertNull(DecisionCore.open("dv3", "device", "?", "", JSONObject().put("action", "device").put("target", "pc"), now))
+        assertNull(DecisionCore.open("dv4", "device", "?", "", JSONObject().put("action", "message").put("target", "pc").put("act", "x"), now))
+    }
 }

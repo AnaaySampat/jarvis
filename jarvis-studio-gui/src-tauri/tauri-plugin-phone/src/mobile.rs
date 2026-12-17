@@ -106,6 +106,11 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(tv_shell(payload: TvShellRequest) -> serde_json::Value, "tvShell");
     mobile_command!(wol_send(payload: WolSendRequest) -> ActionResponse, "wolSend");
     mobile_command!(tv_capture(payload: TvCaptureRequest) -> serde_json::Value, "tvCapture");
+    mobile_command!(cast_discover(payload: CastDiscoverRequest) -> serde_json::Value, "castDiscover");
+    mobile_command!(cast_play(payload: CastPlayRequest) -> serde_json::Value, "castPlay");
+    mobile_command!(cast_status(payload: CastTargetRequest) -> serde_json::Value, "castStatus");
+    mobile_command!(cast_stop(payload: CastTargetRequest) -> serde_json::Value, "castStop");
+    mobile_command!(cast_media(payload: CastMediaRequest) -> serde_json::Value, "castMedia");
     mobile_command!(media_now() -> serde_json::Value, "mediaNow");
     mobile_command!(arrival_sync(payload: ArrivalSyncRequest) -> serde_json::Value, "arrivalSync");
     mobile_command!(home_network(payload: HomeNetworkRequest) -> serde_json::Value, "homeNetwork");
@@ -146,6 +151,8 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(notification_action(payload: NotificationActionRequest) -> serde_json::Value, "notificationAction");
     mobile_command!(demonstration(payload: ActionOptionsRequest) -> serde_json::Value, "demonstration");
     mobile_command!(workflow_run(payload: ActionOptionsRequest) -> serde_json::Value, "workflowRun");
+    mobile_command!(device_handoff(payload: DeviceHandoffRequest) -> serde_json::Value, "deviceHandoff");
+    mobile_command!(device_file(payload: DeviceFileRequest) -> serde_json::Value, "deviceFile");
     mobile_command!(identity_info() -> IdentityInfoResponse, "identityInfo");
     mobile_command!(identity_sign_auth(payload: IdentityAuthRequest) -> IdentitySignedResponse, "identitySignAuth");
     mobile_command!(identity_sign_envelope(payload: IdentityEnvelopeRequest) -> IdentitySignedResponse, "identitySignEnvelope");

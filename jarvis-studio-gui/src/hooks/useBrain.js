@@ -13,6 +13,7 @@
  *   usePcLink.js        paired PC link, runPcTask gate, PC dialogs (+ pcEvents.js)
  *   useRemoteScreen.js  live view, control lease, direct input, hard stop
  *   useTvLink.js        the TV (network ADB)
+ *   useCastLink.js      the chosen Google Cast device
  *   useTaskStops.js     STOP at every scope + the cross-app STOP overlay
  *   useChatTurns.js     sendMessage/sendUpload/runAction, PC commands, agent + modes
  *   useWhatsApp.js      WhatsApp commands on the phone
@@ -37,13 +38,15 @@ import { createStore } from "../brain/memory/store";
 import { MemorySyncExchange } from "../brain/memory/sync";
 import { normalizeWakeSensitivity } from "../brain/platform/wakeword";
 import { useChatActivity } from "./useChatActivity";
-import { WA_MODES, reachableModels, toBrainConfig } from "./brain/storage";
+import { WA_MODES, kv, nativeMcpTokens, reachableModels, toBrainConfig } from "./brain/storage";
+import { McpClient } from "../brain/remote/mcp";
 import { useWarnings } from "./brain/useWarnings";
 import { useStoredConfig } from "./brain/useStoredConfig";
 import { useTaskCenter } from "./brain/useTaskCenter";
 import { useHud } from "./brain/useHud";
 import { usePcLink } from "./brain/usePcLink";
 import { useTvLink } from "./brain/useTvLink";
+import { useCastLink } from "./brain/useCastLink";
 import { useTaskStops } from "./brain/useTaskStops";
 import { useChatTurns } from "./brain/useChatTurns";
 import { useWhatsApp } from "./brain/useWhatsApp";
@@ -134,6 +137,10 @@ export function useBrain() {
   });
   const { pcRef, remote } = pc;
   const { tvConfig, tv, pairTV, unpairTV } = useTvLink();
+  const cast = useCastLink();
+  const { castTv } = cast;
+  // The user's MCP servers (brain/remote/mcp.ts): one client for the app's life.
+  const [mcp] = useState(() => new McpClient(kv, nativeMcpTokens));
   const { muted, mutedRef, setMute, stopSpeech, speak } = useSpeech({
     setStatus,
     busyRef,
@@ -186,6 +193,8 @@ export function useBrain() {
       memory: memoryRef.current,
       remote,
       tv,
+      castTv,
+      mcp,
       onAgentEvent,
       onUiCommand: emitUiCommand,
       onFallback: logModelFallback,
@@ -197,6 +206,8 @@ export function useBrain() {
   }, [
     remote,
     tv,
+    castTv,
+    mcp,
     onAgentEvent,
     emitUiCommand,
     taskPlatform,
@@ -254,6 +265,7 @@ export function useBrain() {
     sendMessage,
     pushWarning,
     tvSetUp: Boolean(tvConfig),
+    castSetUp: Boolean(cast.castConfig),
   });
   const convo = useConversations({
     memoryRef,
@@ -434,11 +446,22 @@ export function useBrain() {
     unpairPC: pc.unpairPC,
     // Its read-only tools (remote/pcTools.ts): Settings' switch and what it lists.
     pcTools: pc.pcTools,
+    // Phone and PC as one (remote/deviceLink.ts): Settings' switch and the PC's presence.
+    deviceLink: pc.deviceLink,
+    // The user's MCP servers (remote/mcp.ts): Settings ▸ Devices ▸ MCP servers.
+    mcp,
 
     // The user's TV (network ADB) — set up from the same Remote screen.
     tvConfig,
     pairTV,
     unpairTV,
+    // The chosen Google Cast device — Settings ▸ "Find Cast devices".
+    castConfig: cast.castConfig,
+    castFound: cast.castFound,
+    castScanning: cast.castScanning,
+    findCast: cast.findCast,
+    pickCast: cast.pickCast,
+    forgetCast: cast.forgetCast,
 
     // Remote desktop (live WebRTC screen view + direct control).
     screenState: pc.screenState,

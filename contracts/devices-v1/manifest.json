@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "canonical": "aura-android",
+  "sha256": {
+    "bundle.json": "e9898f68c86d3d9b195b244a3d625d18df265744163289f8da349b4aa1837e6d",
+    "golden.json": "dc3d33094d29db059f5e0931e1791f5b824b6bc3f91e3b92fb5da45df91d6da6"
+  }
+}

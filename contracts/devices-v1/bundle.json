@@ -1,0 +1,714 @@
+{
+ "version": "1.0.0",
+ "protocol": 1,
+ "limits": {
+  "max_file_bytes": 52428800,
+  "chunk_bytes": 262144,
+  "offer_ttl_ms": 1800000,
+  "node_fresh_ms": 120000,
+  "handoff_text_chars": 20000,
+  "url_chars": 2048,
+  "presence": {
+   "active_below_idle_s": 120,
+   "idle_below_idle_s": 900
+  },
+  "blocked_extensions": [
+   "apk",
+   "aab",
+   "xapk",
+   "apks",
+   "exe",
+   "msi",
+   "msix",
+   "appx",
+   "bat",
+   "cmd",
+   "com",
+   "scr",
+   "pif",
+   "ps1",
+   "psm1",
+   "vbs",
+   "vbe",
+   "js",
+   "jse",
+   "wsf",
+   "wsh",
+   "hta",
+   "jar",
+   "dll",
+   "sys",
+   "lnk",
+   "reg",
+   "sh",
+   "bash",
+   "cpl",
+   "inf",
+   "iso",
+   "img",
+   "vhd",
+   "vhdx"
+  ],
+  "blocked_media_types": [
+   "application/vnd.android.package-archive",
+   "application/x-msdownload",
+   "application/x-msdos-program",
+   "application/x-ms-installer",
+   "application/x-msi",
+   "application/x-sh",
+   "application/x-bat",
+   "application/java-archive",
+   "application/x-executable",
+   "application/hta",
+   "application/x-ms-shortcut"
+  ]
+ },
+ "messages": {
+  "phone_to_pc": {
+   "node.hello": "node_hello",
+   "handoff.offer": "handoff_offer",
+   "handoff.result": "handoff_result",
+   "artifact.offer": "artifact_offer",
+   "artifact.fetch": "artifact_fetch",
+   "artifact.chunk": "artifact_chunk",
+   "artifact.done": "artifact_done",
+   "artifact.pull": "artifact_pull"
+  },
+  "pc_to_phone": {
+   "node.status": "node_status",
+   "handoff.offer": "handoff_offer",
+   "handoff.result": "handoff_result",
+   "artifact.offer": "artifact_offer",
+   "artifact.fetch": "artifact_fetch",
+   "artifact.chunk": "artifact_chunk",
+   "artifact.done": "artifact_done"
+  }
+ },
+ "schemas": {
+  "node_hello": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "request_id",
+    "node"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "request_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "node": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "node_id",
+      "kind",
+      "name",
+      "capabilities",
+      "presence",
+      "issued_at_ms"
+     ],
+     "properties": {
+      "node_id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "kind": {
+       "enum": [
+        "phone",
+        "pc",
+        "tv"
+       ]
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "capabilities": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 32,
+       "items": {
+        "enum": [
+         "tools.read",
+         "handoff.url",
+         "handoff.text",
+         "files.receive",
+         "files.send",
+         "files.recent",
+         "presence"
+        ]
+       }
+      },
+      "presence": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "state",
+        "idle_s",
+        "since_ms"
+       ],
+       "properties": {
+        "state": {
+         "enum": [
+          "active",
+          "idle",
+          "away",
+          "locked",
+          "unknown"
+         ]
+        },
+        "idle_s": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        },
+        "since_ms": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        }
+       }
+      },
+      "issued_at_ms": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "node_status": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "request_id",
+    "node"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "request_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{0,128}$"
+    },
+    "node": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "node_id",
+      "kind",
+      "name",
+      "capabilities",
+      "presence",
+      "issued_at_ms"
+     ],
+     "properties": {
+      "node_id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "kind": {
+       "enum": [
+        "phone",
+        "pc",
+        "tv"
+       ]
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "capabilities": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 32,
+       "items": {
+        "enum": [
+         "tools.read",
+         "handoff.url",
+         "handoff.text",
+         "files.receive",
+         "files.send",
+         "files.recent",
+         "presence"
+        ]
+       }
+      },
+      "presence": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "state",
+        "idle_s",
+        "since_ms"
+       ],
+       "properties": {
+        "state": {
+         "enum": [
+          "active",
+          "idle",
+          "away",
+          "locked",
+          "unknown"
+         ]
+        },
+        "idle_s": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        },
+        "since_ms": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        }
+       }
+      },
+      "issued_at_ms": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "handoff_offer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "handoff_id",
+    "kind",
+    "title",
+    "created_at_ms",
+    "from"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "handoff_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "kind": {
+     "enum": [
+      "url",
+      "text"
+     ]
+    },
+    "title": {
+     "type": "string",
+     "minLength": 0,
+     "maxLength": 200
+    },
+    "url": {
+     "type": "string",
+     "maxLength": 2048,
+     "pattern": "^https?://[^\\s]+$"
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 20000
+    },
+    "created_at_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "from": {
+     "enum": [
+      "phone",
+      "pc"
+     ]
+    }
+   },
+   "oneOf": [
+    {
+     "properties": {
+      "kind": {
+       "const": "url"
+      }
+     },
+     "required": [
+      "url"
+     ],
+     "not": {
+      "required": [
+       "text"
+      ]
+     }
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "text"
+      }
+     },
+     "required": [
+      "text"
+     ],
+     "not": {
+      "required": [
+       "url"
+      ]
+     }
+    }
+   ]
+  },
+  "handoff_result": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "handoff_id",
+    "status",
+    "completed_at_ms"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "handoff_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "status": {
+     "enum": [
+      "opened",
+      "shown",
+      "refused",
+      "failed"
+     ]
+    },
+    "error": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "enum": [
+        "refused",
+        "not_accepted",
+        "bad_request",
+        "too_large",
+        "blocked_type",
+        "checksum_mismatch",
+        "unknown_artifact",
+        "expired",
+        "busy",
+        "timeout",
+        "failed",
+        "offline"
+       ]
+      },
+      "message": {
+       "type": "string",
+       "minLength": 0,
+       "maxLength": 300
+      }
+     }
+    },
+    "completed_at_ms": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "artifact_offer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "offer_id",
+    "purpose",
+    "manifest",
+    "expires_at_ms"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "offer_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "request_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{0,128}$"
+    },
+    "purpose": {
+     "enum": [
+      "send",
+      "pull",
+      "handoff"
+     ]
+    },
+    "note": {
+     "type": "string",
+     "minLength": 0,
+     "maxLength": 200
+    },
+    "manifest": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "contract_version",
+      "artifact_id",
+      "filename",
+      "media_type",
+      "size",
+      "sha256",
+      "task_id",
+      "owning_device"
+     ],
+     "properties": {
+      "contract_version": {
+       "const": "1.0.0"
+      },
+      "artifact_id": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_-]{1,128}$"
+      },
+      "filename": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "pattern": "^[^/\\\\:]+$",
+       "not": {
+        "enum": [
+         ".",
+         ".."
+        ]
+       }
+      },
+      "media_type": {
+       "type": "string",
+       "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$"
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 52428800
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[a-f0-9]{64}$"
+      },
+      "task_id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "owning_device": {
+       "enum": [
+        "phone",
+        "windows"
+       ]
+      }
+     }
+    },
+    "expires_at_ms": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "artifact_fetch": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "artifact_id",
+    "offset",
+    "length"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "artifact_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "length": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 262144
+    }
+   }
+  },
+  "artifact_chunk": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "artifact_id",
+    "offset",
+    "data",
+    "eof"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "artifact_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "data": {
+     "type": "string",
+     "maxLength": 349528,
+     "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+    },
+    "eof": {
+     "type": "boolean"
+    },
+    "error": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "enum": [
+        "refused",
+        "not_accepted",
+        "bad_request",
+        "too_large",
+        "blocked_type",
+        "checksum_mismatch",
+        "unknown_artifact",
+        "expired",
+        "busy",
+        "timeout",
+        "failed",
+        "offline"
+       ]
+      },
+      "message": {
+       "type": "string",
+       "minLength": 0,
+       "maxLength": 300
+      }
+     }
+    }
+   }
+  },
+  "artifact_done": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "artifact_id",
+    "status"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "artifact_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "status": {
+     "enum": [
+      "saved",
+      "refused",
+      "failed"
+     ]
+    },
+    "saved_as": {
+     "type": "string",
+     "minLength": 0,
+     "maxLength": 200
+    },
+    "error": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "enum": [
+        "refused",
+        "not_accepted",
+        "bad_request",
+        "too_large",
+        "blocked_type",
+        "checksum_mismatch",
+        "unknown_artifact",
+        "expired",
+        "busy",
+        "timeout",
+        "failed",
+        "offline"
+       ]
+      },
+      "message": {
+       "type": "string",
+       "minLength": 0,
+       "maxLength": 300
+      }
+     }
+    }
+   }
+  },
+  "artifact_pull": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contract_version",
+    "request_id",
+    "artifact_id"
+   ],
+   "properties": {
+    "contract_version": {
+     "const": "1.0.0"
+    },
+    "request_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "artifact_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    }
+   }
+  }
+ }
+}

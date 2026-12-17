@@ -70,6 +70,11 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-identity-verify-host-envelope`
 - `allow-tv-shell`
 - `allow-tv-capture`
+- `allow-cast-discover`
+- `allow-cast-play`
+- `allow-cast-status`
+- `allow-cast-stop`
+- `allow-cast-media`
 - `allow-wol-send`
 - `allow-media-now`
 - `allow-arrival-sync`
@@ -111,6 +116,8 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-demonstration`
 - `allow-workflow-run`
 - `allow-companion-config`
+- `allow-device-handoff`
+- `allow-device-file`
 
 ## Permission Table
 
@@ -325,6 +332,136 @@ Enables the capture_screenshot command without any pre-configured scope.
 <td>
 
 Denies the capture_screenshot command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-cast-discover`
+
+</td>
+<td>
+
+Enables the cast_discover command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-cast-discover`
+
+</td>
+<td>
+
+Denies the cast_discover command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-cast-media`
+
+</td>
+<td>
+
+Enables the cast_media command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-cast-media`
+
+</td>
+<td>
+
+Denies the cast_media command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-cast-play`
+
+</td>
+<td>
+
+Enables the cast_play command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-cast-play`
+
+</td>
+<td>
+
+Denies the cast_play command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-cast-status`
+
+</td>
+<td>
+
+Enables the cast_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-cast-status`
+
+</td>
+<td>
+
+Denies the cast_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-cast-stop`
+
+</td>
+<td>
+
+Enables the cast_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-cast-stop`
+
+</td>
+<td>
+
+Denies the cast_stop command without any pre-configured scope.
 
 </td>
 </tr>
@@ -663,6 +800,58 @@ Enables the device_action command without any pre-configured scope.
 <td>
 
 Denies the device_action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-device-file`
+
+</td>
+<td>
+
+Enables the device_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-device-file`
+
+</td>
+<td>
+
+Denies the device_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-device-handoff`
+
+</td>
+<td>
+
+Enables the device_handoff command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-device-handoff`
+
+</td>
+<td>
+
+Denies the device_handoff command without any pre-configured scope.
 
 </td>
 </tr>

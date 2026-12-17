@@ -20,6 +20,16 @@ dry-run APK of `14c753e` (2.5.6-rc.4, just before the Keenable search backup) an
 per-item results were written down, so the items in [TESTS-NEEDED.md](TESTS-NEEDED.md) stay open until they are; the
 Keenable backup itself has not run on a device.
 
+**Built 2026-12-17, never run on a device: Google Cast and "put this on the TV" (MASTERPLAN idea 12).** JARVIS finds
+Chromecast / Google TV / Cast TVs on the Wi-Fi (Remote PC & TV ▸ Google Cast ▸ "Find Cast devices") and casts with the
+Cast v2 protocol it speaks itself (`CastClient.kt`, no Play services): media links on the Default Media Receiver,
+YouTube through the YouTube receiver (best effort). "Put this on the TV" takes the link on the screen, the last share,
+or a QR code JARVIS made, asks "Put this on <TV>?" first (on the ADB TV too), and reports playing only from the
+device's read-back. With an ADB TV too, ADB goes first unless the Cast device is named. Tested: Rust core (cast.rs),
+TypeScript (routing, approval, read-back wording), Kotlin JVM tests against a fake Cast device. Not run: any real Cast
+device, discovery on a phone, the YouTube lounge calls, or the Gradle build (no Android SDK where it was written). The
+device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md) ("Google Cast and put this on the TV"). ARCHITECTURE §6a.
+
 **Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
 tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
 7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
@@ -120,8 +130,8 @@ Gradle (no Android SDK here): the plugin's new `mission_*` commands in `PhonePlu
 `Missions.kt` against the real Android libraries wait for the Build APK workflow.
 
 **Built 2026-12-16, never run against a PC: the PC's read-only tools on the phone.** (MASTERPLAN idea 12, first step,
-phone half.) **The Windows side is not built**: no JARVIS for Windows answers these messages yet, so with the switch on
-the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
+phone half.) The Windows side was built on 2026-12-17 in `jarvis-windows` (branch `claude/one-assistant-devices`, never run
+against this phone); with a PC that doesn't have it, the phone waits 10 seconds and says the PC didn't answer. Its contract is `contracts/pc-tools-v1` (schemas, golden
 fixtures signed by a throwaway key) and [PC-TOOLS.md](PC-TOOLS.md) says what the PC must do. Settings ▸ Devices ▸ Your
 PC ▸ "Let JARVIS use my PC's read-only tools" (off by default) asks the paired PC for its connectors' read-only tools
 over the existing link. The PC signs the listing with its pairing key; the phone verifies it natively, and the core
@@ -129,10 +139,33 @@ drops the whole listing if any tool isn't marked read-only and refuses single to
 like an effect (send, delete, pay, post, create…) or whose arguments are outside the supported schema subset. Settings
 lists what was offered and what was refused. The model gets one tool, `pc_tool` (list or call), only with a connected
 PC and a verified listing. Results are capped at 4,000 characters and fenced as untrusted data from the named connector;
-a timeout, a lost link or a malformed result is a failure. Open: the Windows side; any run against a real PC or model;
-no structured result items; no MCP on the phone, cross-device plans, "continue this on my PC" or Cast. Checks: Rust
+a timeout, a lost link or a malformed result is a failure. Open: any run against a real PC or model; no structured
+result items. (MCP on the phone, cross-device plans, "continue this on my PC" and Cast were built 2026-12-17, below.) Checks: Rust
 tests (the golden fixtures included), the client and `pc_tool` through the real dispatcher against a fake PC speaking
 the fixtures, the Settings switch, and `npm run test:contracts`.
+
+**Built 2026-12-17, never run between devices: phone and PC as one, phone half.** (MASTERPLAN idea 12, contract
+`contracts/devices-v1`, [DEVICES.md](DEVICES.md).) The Windows half is its own branch in `jarvis-windows`; with a PC that
+doesn't speak devices-v1 every act waits 10 seconds and says the PC didn't answer. Settings ▸ Devices ▸ Your PC ▸ "Let
+my phone and PC work together" (off by default, beside the read-only tools switch). The `devices` tool: `status` (the
+phone, the PC with its presence in words, the TV; asks nothing), `continue_on_pc` (a link or text; "this" is the
+request's own link or text, else a link on the screen JARVIS read, else the last shared link, else JARVIS's last reply),
+`send_to_pc` (a file JARVIS made or one attached in this chat, offered under an opaque id for 30 minutes, served chunk
+by chunk to the PC) and `get_from_pc` (by the id from the PC's `files.recent`). Each act needs the switch and the phone's
+yes (approveDeviceAct: card and F4 notification), and reports exactly what the PC answered; a silent PC is a failure.
+From the PC: a hand-off is only a notification "From your PC: <title>" (`DeviceLink.kt`, tap opens the link or copies
+the text), and a file is fetched into a temp file, checked against its SHA-256, refused by type (35 extensions, 11
+media types) and saved in Download/JARVIS under a unique name with an "<name> from your PC" notification; both only
+while the switch is on, with no prompt. `device_plan` runs at most 6 steps, checked whole by the Rust core first
+(`core/src/remote/devices.rs`), each through the dispatcher with its own gate, stopping at the first failure or no; it
+is not offered to turns from the PC, WhatsApp or Telegram. Open: any run between devices; Android 9 and older save into
+the app's own Downloads/JARVIS folder, not the public one; files from the PC arrive only while the app is open (the
+WebView drives the transfer); `tv.cast` in a plan takes a link, not a step's file; MCP on the phone and Cast. Checks:
+Rust tests (every devices-v1 golden fixture), the client against a fake PC whose every received message is checked
+against the contract's schemas, the tools through the real dispatcher, the Settings switch, `npm run test:contracts`,
+and `DeviceLinkCoreTest` (6 JVM tests, run with Gradle and Kotlin 2.0.21 outside the Android build). `DeviceLink.kt`'s
+Android part, the two new plugin commands in `PhonePlugin.kt` and the manifest entry have not been compiled (no Android
+SDK here) and wait for the Build APK workflow.
 
 **Built 2026-12-13, never run on a device: a native plan runner, and routines that run with JARVIS closed.** (MASTERPLAN
 F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A timed routine's form has a new switch,
@@ -949,8 +982,13 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   offered only `wake_pc`, a picked Desktop or Browser agent runs on the phone, and the tool descriptions and prompt
   say a browser search is `web_search` on the phone even when the PC is on. A request naming the PC ("on my PC…")
   still gets `pc_task`. The live-model check (`npm run test:live`) has not been run.
-- The PC's read-only tools (12-16): phone half only, never run against a PC; the Windows side isn't built. See the
-  entry at the top.
+- The PC's read-only tools (12-16): both halves built (Windows on 12-17 in `jarvis-windows`), never run together. See
+  the entry at the top.
+- Phone and PC as one (12-17): hand-offs, files both ways and cross-device plans, phone half only, never run between
+  devices. See the entry at the top.
+- MCP servers on the phone (12-17): built, never run on a device or against a real MCP server (unit tests against a
+  fake Streamable HTTP server only). Settings ▸ Devices ▸ MCP servers; one `mcp_tool`; anything not marked read-only
+  asks first. The Kotlin change (Keystore names `mcpToken_<16 hex>`) is uncompiled. See TESTS-NEEDED.
 - "Turn on my PC" (Wake-on-LAN): the failure path is live (10-20), a successful wake never. The test laptop's Wi-Fi
   cannot wake it, and the failure advice does not cover that case.
 
@@ -978,7 +1016,8 @@ Network ADB from the phone, nothing installed on the TV (ARCHITECTURE §6a).
   it used to send several keys in one `input keyevent`).
 
 **Open**
-- A TV that changes IP is not rediscovered; pair it again.
+- A TV that changes IP is not rediscovered; pair it again. (A Cast device is: found again by its id, 2026-12-17,
+  built only.)
 
 **Measured behaviour** (keep in mind when changing `tv.ts`)
 - The phone must be able to reach the TV (same network); first connection needs the on-TV prompt.

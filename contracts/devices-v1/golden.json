@@ -1,0 +1,461 @@
+[
+ {
+  "schema": "node_hello",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "hello-1",
+   "node": {
+    "node_id": "device-golden-0001",
+    "kind": "phone",
+    "name": "Phone",
+    "capabilities": [
+     "handoff.url",
+     "handoff.text",
+     "files.receive",
+     "files.send",
+     "presence"
+    ],
+    "presence": {
+     "state": "active",
+     "idle_s": null,
+     "since_ms": null
+    },
+    "issued_at_ms": 1797400000000
+   }
+  }
+ },
+ {
+  "schema": "node_status",
+  "valid": true,
+  "note": "The PC answers with its capabilities and whether the user is at it.",
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "hello-1",
+   "node": {
+    "node_id": "host-golden-0001",
+    "kind": "pc",
+    "name": "Anaay's laptop",
+    "capabilities": [
+     "tools.read",
+     "handoff.url",
+     "handoff.text",
+     "files.receive",
+     "files.send",
+     "files.recent",
+     "presence"
+    ],
+    "presence": {
+     "state": "active",
+     "idle_s": 14,
+     "since_ms": 1797399990000
+    },
+    "issued_at_ms": 1797400000000
+   }
+  }
+ },
+ {
+  "schema": "node_status",
+  "valid": true,
+  "note": "Unsolicited, when presence changes.",
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "",
+   "node": {
+    "node_id": "host-golden-0001",
+    "kind": "pc",
+    "name": "Anaay's laptop",
+    "capabilities": [
+     "tools.read",
+     "handoff.url",
+     "handoff.text",
+     "files.receive",
+     "files.send",
+     "files.recent",
+     "presence"
+    ],
+    "presence": {
+     "state": "locked",
+     "idle_s": null,
+     "since_ms": 1797399000000
+    },
+    "issued_at_ms": 1797400000000
+   }
+  }
+ },
+ {
+  "schema": "node_status",
+  "valid": false,
+  "note": "An unknown capability.",
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "hello-1",
+   "node": {
+    "node_id": "host-golden-0001",
+    "kind": "pc",
+    "name": "Anaay's laptop",
+    "capabilities": [
+     "tools.write"
+    ],
+    "presence": {
+     "state": "active",
+     "idle_s": 14,
+     "since_ms": 1797399990000
+    },
+    "issued_at_ms": 1797400000000
+   }
+  }
+ },
+ {
+  "schema": "node_status",
+  "valid": false,
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "hello-1",
+   "node": {
+    "node_id": "host-golden-0001",
+    "kind": "server",
+    "name": "Anaay's laptop",
+    "capabilities": [
+     "tools.read",
+     "handoff.url",
+     "handoff.text",
+     "files.receive",
+     "files.send",
+     "files.recent",
+     "presence"
+    ],
+    "presence": {
+     "state": "active",
+     "idle_s": 14,
+     "since_ms": 1797399990000
+    },
+    "issued_at_ms": 1797400000000
+   }
+  }
+ },
+ {
+  "schema": "handoff_offer",
+  "valid": true,
+  "note": "Continue this on my PC.",
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-1",
+   "kind": "url",
+   "title": "Physics circular",
+   "url": "https://school.example/circular.pdf",
+   "created_at_ms": 1797400000000,
+   "from": "phone"
+  },
+  "phone": {
+   "pc": "open in the default browser"
+  }
+ },
+ {
+  "schema": "handoff_offer",
+  "valid": true,
+  "note": "Continue this on my phone: text.",
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-2",
+   "kind": "text",
+   "title": "Notes",
+   "text": "Chapter 4: rotational motion",
+   "created_at_ms": 1797400000000,
+   "from": "pc"
+  },
+  "phone": {
+   "phone": "notification with Open"
+  }
+ },
+ {
+  "schema": "handoff_offer",
+  "valid": false,
+  "note": "Only http(s) links are handed off.",
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-3",
+   "kind": "url",
+   "title": "x",
+   "url": "file:///C:/Windows/system32",
+   "created_at_ms": 1797400000000,
+   "from": "phone"
+  }
+ },
+ {
+  "schema": "handoff_offer",
+  "valid": false,
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-4",
+   "kind": "url",
+   "title": "x",
+   "url": "javascript:alert(1)",
+   "created_at_ms": 1797400000000,
+   "from": "phone"
+  }
+ },
+ {
+  "schema": "handoff_offer",
+  "valid": false,
+  "note": "A url offer carries no text.",
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-5",
+   "kind": "url",
+   "title": "x",
+   "url": "https://a.example",
+   "text": "both",
+   "created_at_ms": 1797400000000,
+   "from": "phone"
+  }
+ },
+ {
+  "schema": "handoff_result",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-1",
+   "status": "opened",
+   "completed_at_ms": 1797400001000
+  }
+ },
+ {
+  "schema": "handoff_result",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-1",
+   "status": "refused",
+   "error": {
+    "code": "not_accepted",
+    "message": "This PC is set not to open links from the phone."
+   },
+   "completed_at_ms": 1797400001000
+  }
+ },
+ {
+  "schema": "handoff_result",
+  "valid": false,
+  "value": {
+   "contract_version": "1.0.0",
+   "handoff_id": "hand-1",
+   "status": "maybe",
+   "completed_at_ms": 1797400001000
+  }
+ },
+ {
+  "schema": "artifact_offer",
+  "valid": true,
+  "note": "Send this PDF to my phone.",
+  "value": {
+   "contract_version": "1.0.0",
+   "offer_id": "offer-1",
+   "request_id": "",
+   "purpose": "send",
+   "note": "From your PC",
+   "manifest": {
+    "contract_version": "1.0.0",
+    "artifact_id": "art_golden_1",
+    "filename": "circular.pdf",
+    "media_type": "application/pdf",
+    "size": 120394,
+    "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "task_id": "handoff-golden",
+    "owning_device": "windows"
+   },
+   "expires_at_ms": 1797401800000
+  },
+  "phone": {
+   "phone": "fetch when 'Accept files from my PC' is on, else refuse not_accepted"
+  }
+ },
+ {
+  "schema": "artifact_offer",
+  "valid": true,
+  "note": "Send this to my PC.",
+  "value": {
+   "contract_version": "1.0.0",
+   "offer_id": "offer-2",
+   "purpose": "send",
+   "manifest": {
+    "contract_version": "1.0.0",
+    "artifact_id": "art_phone_1",
+    "filename": "photo.jpg",
+    "media_type": "image/jpeg",
+    "size": 120394,
+    "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "task_id": "handoff-golden",
+    "owning_device": "phone"
+   },
+   "expires_at_ms": 1797401800000
+  }
+ },
+ {
+  "schema": "artifact_offer",
+  "valid": false,
+  "note": "Path separators in a filename.",
+  "value": {
+   "contract_version": "1.0.0",
+   "offer_id": "offer-3",
+   "purpose": "send",
+   "manifest": {
+    "contract_version": "1.0.0",
+    "artifact_id": "art_golden_1",
+    "filename": "../../evil.pdf",
+    "media_type": "application/pdf",
+    "size": 120394,
+    "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "task_id": "handoff-golden",
+    "owning_device": "windows"
+   },
+   "expires_at_ms": 1797401800000
+  }
+ },
+ {
+  "schema": "artifact_offer",
+  "valid": false,
+  "note": "Over 50 MiB.",
+  "value": {
+   "contract_version": "1.0.0",
+   "offer_id": "offer-4",
+   "purpose": "send",
+   "manifest": {
+    "contract_version": "1.0.0",
+    "artifact_id": "art_golden_1",
+    "filename": "circular.pdf",
+    "media_type": "application/pdf",
+    "size": 52428801,
+    "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "task_id": "handoff-golden",
+    "owning_device": "windows"
+   },
+   "expires_at_ms": 1797401800000
+  }
+ },
+ {
+  "schema": "artifact_offer",
+  "valid": true,
+  "note": "Schema-valid but blocked by type: the receiver refuses it.",
+  "value": {
+   "contract_version": "1.0.0",
+   "offer_id": "offer-5",
+   "purpose": "send",
+   "manifest": {
+    "contract_version": "1.0.0",
+    "artifact_id": "art_golden_1",
+    "filename": "jarvis.apk",
+    "media_type": "application/vnd.android.package-archive",
+    "size": 120394,
+    "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+    "task_id": "handoff-golden",
+    "owning_device": "windows"
+   },
+   "expires_at_ms": 1797401800000
+  },
+  "phone": {
+   "phone": "refuse blocked_type"
+  }
+ },
+ {
+  "schema": "artifact_fetch",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "offset": 0,
+   "length": 262144
+  }
+ },
+ {
+  "schema": "artifact_fetch",
+  "valid": false,
+  "note": "Chunks are at most 256 KiB.",
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "offset": 0,
+   "length": 1048576
+  }
+ },
+ {
+  "schema": "artifact_fetch",
+  "valid": false,
+  "note": "Never a path.",
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "C:\\Users\\x\\secret.txt",
+   "offset": 0,
+   "length": 10
+  }
+ },
+ {
+  "schema": "artifact_chunk",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "offset": 0,
+   "data": "JVBERi0xLjQK",
+   "eof": false
+  }
+ },
+ {
+  "schema": "artifact_chunk",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "offset": 0,
+   "data": "",
+   "eof": true,
+   "error": {
+    "code": "expired",
+    "message": "That file is no longer offered."
+   }
+  }
+ },
+ {
+  "schema": "artifact_done",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "status": "saved",
+   "saved_as": "circular.pdf"
+  }
+ },
+ {
+  "schema": "artifact_done",
+  "valid": true,
+  "value": {
+   "contract_version": "1.0.0",
+   "artifact_id": "art_golden_1",
+   "status": "failed",
+   "error": {
+    "code": "checksum_mismatch",
+    "message": "The file arrived damaged."
+   }
+  }
+ },
+ {
+  "schema": "artifact_pull",
+  "valid": true,
+  "note": "Fetch a file the PC listed in files.recent.",
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "pull-1",
+   "artifact_id": "art_golden_1"
+  }
+ },
+ {
+  "schema": "artifact_pull",
+  "valid": false,
+  "note": "Never a path.",
+  "value": {
+   "contract_version": "1.0.0",
+   "request_id": "pull-1",
+   "path": "C:/Users/x/Downloads/circular.pdf"
+  }
+ }
+]
