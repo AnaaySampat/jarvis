@@ -106,6 +106,8 @@ permissions = [
     "allow-decision-status",
     "allow-decision-take",
     "allow-plan-take",
+    "allow-background-config",
+    "allow-background-take",
     "allow-mission-save",
     "allow-mission-list",
     "allow-mission-stop",

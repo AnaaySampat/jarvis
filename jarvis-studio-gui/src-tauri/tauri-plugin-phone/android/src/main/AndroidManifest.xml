@@ -80,6 +80,15 @@
         <!-- The approval notification's Edit box (Decisions.kt): the typed words, from our
              own notification only. -->
         <receiver android:name="com.jarvis.phone.DecisionEditReceiver" android:exported="false" />
+        <!-- A routine's phone task "Do it" (BackgroundTurn.kt): an activity so Android
+             unlocks the phone first; no UI, it finishes once the task has started. -->
+        <activity
+            android:name="com.jarvis.phone.BackgroundTaskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- A text hand-off from the paired PC, tapped (DeviceLink.kt): copies it, no UI. -->
         <activity
             android:name="com.jarvis.phone.DeviceLinkActivity"

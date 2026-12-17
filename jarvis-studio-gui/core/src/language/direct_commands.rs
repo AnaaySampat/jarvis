@@ -351,7 +351,7 @@ fn device_words(action: &str) -> String {
 }
 
 /// "5 minutes", "2 hours", "1 second": a timer length in its largest whole unit.
-fn duration(seconds: u64) -> String {
+pub(crate) fn duration(seconds: u64) -> String {
     let (count, unit) = if seconds > 0 && seconds.is_multiple_of(3600) {
         (seconds / 3600, "hour")
     } else if seconds > 0 && seconds.is_multiple_of(60) {
@@ -363,7 +363,7 @@ fn duration(seconds: u64) -> String {
 }
 
 /// "7:30 AM", "12:00 PM" for a 24-hour `hour`.
-fn clock_time(hour: u64, minute: u64) -> String {
+pub(crate) fn clock_time(hour: u64, minute: u64) -> String {
     let half = if hour < 12 { "AM" } else { "PM" };
     let twelve = match hour % 12 {
         0 => 12,

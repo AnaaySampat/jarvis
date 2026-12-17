@@ -107,6 +107,8 @@ const COMMANDS: &[&str] = &[
     "decision_status",
     "decision_take",
     "plan_take",
+    "background_config",
+    "background_take",
     "mission_save",
     "mission_list",
     "mission_stop",
