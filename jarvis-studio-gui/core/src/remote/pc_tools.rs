@@ -1148,21 +1148,17 @@ fn describe_param(p: &Param, required: bool) -> String {
 /// ([`tools_note`]) goes to the model alone, in the result's `note`: a reply composed from
 /// the results quoted it, fences and all (device run 2026-12-18, on an MCP server).
 pub fn tools_summary(tools: &[Value]) -> String {
-    const SHOWN: usize = 8;
+    if tools.is_empty() {
+        return "Your PC has no read-only tools turned on.".to_owned();
+    }
     let names: Vec<&str> = tools
         .iter()
         .map(|t| t.get("name").and_then(Value::as_str).unwrap_or_default())
         .collect();
-    match names.len() {
-        0 => "Your PC has no read-only tools turned on.".to_owned(),
-        1 => format!("Your PC has 1 read-only tool: {}.", names[0]),
-        n if n <= SHOWN => format!("Your PC has {n} read-only tools: {}.", names.join(", ")),
-        n => format!(
-            "Your PC has {n} read-only tools: {}, and {} more.",
-            names[..SHOWN].join(", "),
-            n - SHOWN
-        ),
-    }
+    format!(
+        "Your PC has {}.",
+        super::mcp::counted_names(&names).replacen(" tool", " read-only tool", 1)
+    )
 }
 
 /// `pc_tool`'s `list` answer for the model, the result's `note`: each tool with its

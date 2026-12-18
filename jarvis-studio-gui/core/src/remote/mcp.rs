@@ -1512,17 +1512,28 @@ const NAMES_SHOWN: usize = 8;
 /// the result's `note`. In the summary it was quoted, fences and all, by a reply composed
 /// from the results (device run 2026-12-18).
 pub fn tools_summary(label: &str, tools: &[McpTool]) -> String {
-    let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
-    match names.len() {
-        0 => format!("{label} has no tools JARVIS can use."),
-        1 => format!("{label} has 1 tool: {}.", names[0]),
-        n if n <= NAMES_SHOWN => format!("{label} has {n} tools: {}.", names.join(", ")),
-        n => format!(
-            "{label} has {n} tools: {}, and {} more.",
-            names[..NAMES_SHOWN].join(", "),
-            n - NAMES_SHOWN
-        ),
+    if tools.is_empty() {
+        return format!("{label} has no tools JARVIS can use.");
     }
+    let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+    format!("{label} has {}.", counted_names(&names))
+}
+
+/// "2 tools: search_notes, add_note", the first [`NAMES_SHOWN`] named, then "and N more".
+pub(crate) fn counted_names(names: &[&str]) -> String {
+    let n = names.len();
+    let shown: Vec<&str> = names.iter().take(NAMES_SHOWN).copied().collect();
+    let more = n.saturating_sub(NAMES_SHOWN);
+    format!(
+        "{n} {}: {}{}",
+        if n == 1 { "tool" } else { "tools" },
+        shown.join(", "),
+        if more > 0 {
+            format!(", and {more} more")
+        } else {
+            String::new()
+        }
+    )
 }
 
 /// `mcp_tool`'s `list` answer for the model, the result's `note`: each tool with its
