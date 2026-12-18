@@ -139,7 +139,9 @@ phone the same night; "device" below means checked there over adb, "tests" means
 - **MCP and PC tool lists out of composed replies** (tests: core `partial_reply_quotes_a_tools_data_without_its_wrapping`,
   `handlers/mcp.test.ts`, `loop.test.ts`). A list answers the user with the tool names; the fenced catalogue and
   "To use one: action call…" go to the model in `note`, so the device run's fallback reply after a list and a hung
-  call no longer quotes them. A call's data is quoted without its lead or fence lines. `check_action_outcome` with
+  call no longer quotes them. A call's data is quoted without its lead or fence lines, in a composed reply and in a
+  lone failure's own words (an MCP `isError` reply was quoted fences and all); "say so if the answer may be further
+  on" moved to `note`. `check_action_outcome` with
   no receipt names the MCP server ("Check Laptop notes…") instead of the phone.
 - **Memory's section tabs** (headless Chrome at 412 px, the width of a 1080-wide phone). The six tabs wrap onto two
   rows with whole labels instead of "A… / Pl… / S…".
@@ -156,8 +158,9 @@ phone the same night; "device" below means checked there over adb, "tests" means
 - First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;
   the next launch spoke at about 6 s).
 - Settings switches and Playbooks checkboxes aren't in the accessibility tree. A model reply showed literal `**`
-  ("Added **Note:** …", after an MCP add_note): not reproduced from code, since every reply surface renders through
-  `InlineMarkdown`, which draws that text bold; the exact reply wasn't kept. Record the whole text if it shows again.
+  ("Added **Note:** …", after an MCP add_note): not reproduced from code. The chat bubble and the home answer render
+  through `InlineMarkdown`, which draws that text bold; the Tasks sheet (`AgentActivity`) and the desktop control
+  overlay show a task's summary as plain text. The exact reply and where it showed weren't kept: record both.
 - **make_artifact cut off** on 2 of 3 one-line pages (once after 4.2 s), cause not shown from code. A long write sends
   no output cap: Gemini keeps its default (thinking counts against it), OpenAI-style routes send neither
   `max_tokens` nor `reasoning_effort`, so a reasoning model's provider default applies, and a cut-off fails at once

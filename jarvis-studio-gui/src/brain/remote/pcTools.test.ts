@@ -223,7 +223,8 @@ describe("a call", () => {
       const r = await client.call("gmail.search", '{"query":"invoice"}');
       expect(r.ok, fixture.note).toBe(fixture.phone!.ok);
       if (!r.ok) expect(r.error, fixture.note).toBe(fixture.phone!.error);
-      if (r.ok) expect(r.summary.endsWith("further on.)"), fixture.note).toBe(fixture.phone!.cut);
+      if (r.ok)
+        expect((r.note ?? "").endsWith("further on."), fixture.note).toBe(fixture.phone!.cut);
     }
   });
 

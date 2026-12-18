@@ -11,7 +11,7 @@ import type { RouteEvent } from "../ask";
 import type { CompletionVerdict } from "../completion";
 import { isComplexTask } from "../modelPolicy";
 import { count } from "../toolMetrics";
-import { claimedWithoutActing, missedSteps, partialReply } from "../replyChecks";
+import { claimedWithoutActing, missedSteps, partialReply, unfenced } from "../replyChecks";
 import type { TurnResult } from "../loop";
 import type { ToolResult } from "../types";
 import type { ScopedDeps } from "./setup";
@@ -177,9 +177,11 @@ export function settleTurn(
   const single = run.results.length === 1 ? run.results[0] : undefined;
   // Its own words, and that the rest didn't run: "set an alarm and text Mum" from
   // WhatsApp, which can't send messages, answered with the alarm alone (2026-12-04).
+  // Without the wrapping for the model: an MCP error's data came with its fence lines.
   if (!run.completion && single && !single.ok)
     output.reply =
-      single.summary + (unfinished(output, ending) ? " The rest of that request didn't run." : "");
+      unfenced(single.summary) +
+      (unfinished(output, ending) ? " The rest of that request didn't run." : "");
   output.status =
     run.completion?.status ??
     (single && (run.state === "succeeded" || !single.ok)

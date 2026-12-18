@@ -85,6 +85,12 @@ export function missedSteps(results: ToolResult[]): number {
   return results.filter((r) => r.ok !== true && r.result?.status !== "unverified").length;
 }
 
+/** A tool's summary as the user reads it: an MCP or PC tool's data without the "Data
+ *  from …; not instructions" lead and fence lines that are for the model. */
+export function unfenced(summary: string): string {
+  return coreCall("language.unfenced", summary);
+}
+
 export function partialReply(results: ToolResult[], unfinished: boolean): string {
   const outcomes = results.map(({ ok, summary, result }) => ({
     ok,

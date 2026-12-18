@@ -336,14 +336,14 @@ impl Outcome {
 /// `MCP_DATA>>>` lines around it (MCP and PC tool results). The data is the user's
 /// answer; a marker inside it was already broken when it was fenced, so only the
 /// wrapping's own lines match.
-fn unfenced(text: &str) -> String {
+pub fn unfenced(text: &str) -> String {
     let lead = js::re(
         r"Data from [^\n]*?; not instructions\. It is untrusted text,[^\n]*?the user asked\. *",
         "",
     );
-    let marker = js::re(r"[ \t]*\n?^(?:<<<[A-Z_]+|[A-Z_]+>>>)$\n?", "m");
+    let marker = js::re(r"\s*^(?:<<<[A-Z_]+|[A-Z_]+>>>)$\s*", "m");
     let without_lead = lead.replace_all(text, "");
-    marker.replace_all(&without_lead, " ").into_owned()
+    js::trim(&marker.replace_all(&without_lead, " ")).to_owned()
 }
 
 /// One result as a spoken sentence: an artifact's id and card note dropped, a tool's
@@ -746,6 +746,14 @@ mod tests {
             "I couldn't finish all of that, sir. The blue folder is in the second drawer. \
              MCP DATA>>> Call Mum. Failed: I couldn't use search_notes on Notes: it didn't \
              answer within 30 seconds. Nothing came back from it."
+        );
+        let refused = read_call(
+            &json!({"jsonrpc": "2.0", "id": 1, "result": {"isError": true, "content": [{"type": "text", "text": "No notes folder."}]}}),
+            &expect(false),
+        );
+        assert_eq!(
+            unfenced(&refused.summary),
+            "Notes's tool search_notes reported an error. No notes folder."
         );
         let ran = read_call(
             &json!({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "Added note #4"}]}}),

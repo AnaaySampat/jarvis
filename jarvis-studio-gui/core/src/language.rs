@@ -102,6 +102,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "partial_reply" => run(args, |(results, unfinished): (Vec<Outcome>, bool)| {
             reply_checks::partial_reply(&results, unfinished)
         }),
+        "unfenced" => run(args, |(text,): (String,)| reply_checks::unfenced(&text)),
         "task_guidance_kind" => run(args, |(text,): (String,)| {
             task_guidance::task_guidance_kind(&text)
         }),

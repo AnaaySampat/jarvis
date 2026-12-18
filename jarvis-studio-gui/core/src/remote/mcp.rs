@@ -1418,18 +1418,17 @@ pub fn read_call(response: &Value, expect: &CallExpect) -> ToolResult {
         };
     }
     let (fenced, cut) = fence(&body, TEXT_CAP);
-    let mut summary = format!("{ran}{lead}\n{fenced}");
-    if cut {
-        summary.push_str(
-            "\n(Only the first 4,000 characters are shown: say so if the answer may be further on.)",
-        );
-    }
+    // Words for the model, so in `note`: a reply composed from the results quotes summaries.
+    let note = cut.then(|| {
+        "Only the first 4,000 characters are shown: say so if the answer may be further on."
+            .to_owned()
+    });
     ToolResult {
         ok: true,
-        summary,
+        summary: format!("{ran}{lead}\n{fenced}"),
         data: data(expect, cut),
         error: None,
-        note: None,
+        note,
     }
 }
 
@@ -2036,7 +2035,12 @@ mod tests {
             json!({"content": [{"type": "text", "text": "y".repeat(5_000)}]}),
         );
         let r = read_call(&long, &expect(false));
-        assert!(r.summary.contains("first 4,000 characters"));
+        assert!(r
+            .note
+            .as_deref()
+            .unwrap_or("")
+            .contains("first 4,000 characters"));
+        assert!(!r.summary.contains("first 4,000 characters"));
         assert_eq!(
             r.data.and_then(|d| d.get("truncated").cloned()),
             Some(json!(true))

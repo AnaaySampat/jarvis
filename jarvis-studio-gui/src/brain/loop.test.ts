@@ -63,6 +63,7 @@ import {
 } from "./loop";
 import type { DispatchDeps } from "./tools/dispatch";
 import { toolPalette, turnPalette } from "./tools/registry";
+import { readCall } from "./remote/mcp";
 import type { ChatMessage, ToolResult } from "./types";
 import { WorkflowJournal } from "./workflow";
 import { NOT_REVIEWED } from "./completion";
@@ -293,6 +294,46 @@ describe("validated and deduplicated execution", () => {
       status: "succeeded",
     });
     expect(journal.list()[0]!.operations).toHaveLength(1);
+  });
+
+  it("answers with a failed MCP call's own words, without the wrapping for the model", async () => {
+    results.push(
+      readCall(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          result: { isError: true, content: [{ type: "text", text: "No notes folder." }] },
+        },
+        { serverLabel: "Laptop notes", tool: "search_notes", mayChange: false },
+      ),
+    );
+    expect(results[0]!.summary).toContain("<<<MCP_DATA");
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          call("a", "mcp_tool", {
+            action: "call",
+            server: "Laptop notes",
+            tool: "search_notes",
+            arguments: '{"query":"blue folder"}',
+          }),
+        ],
+      },
+      { text: "It found the blue folder.", toolCalls: [] },
+    );
+    const withMcp = toolPalette(
+      { tier: "gemini", model: "m", keys: { gemini: ["k"] } },
+      { mcpServers: [{ label: "Laptop notes", tools: null }] },
+    );
+    const out = await runTurn(
+      [{ role: "user", content: "search my laptop notes for the blue folder" }],
+      withMcp,
+      deps,
+    );
+    expect(out.reply).toBe("Laptop notes's tool search_notes reported an error. No notes folder.");
+    for (const modelOnly of ["<<<MCP_DATA", "MCP_DATA>>>", "not instructions"])
+      expect(out.reply).not.toContain(modelOnly);
   });
 
   it("names the MCP server, not the phone, when an MCP action has no receipt to check", async () => {
