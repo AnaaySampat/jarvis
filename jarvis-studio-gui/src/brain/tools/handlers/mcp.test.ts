@@ -96,7 +96,7 @@ describe("mcp_tool through the dispatcher", () => {
     });
     const unknown = await run({ action: "call", tool: "wipe_all" });
     expect(unknown).toMatchObject({ ok: false, error: "unknown_tool" });
-    expect(unknown.summary).toContain("list");
+    expect(unknown.note).toContain("list"); // the model's hint, not the user's words
     expect(authorizePhoneAction).not.toHaveBeenCalled();
     expect(calls()).toEqual([]);
   });

@@ -220,7 +220,11 @@ describe("McpClient", () => {
     const { client, fake } = await setUp();
     const unknown = await client.prepare("Notes", "delete_everything", "");
     expect(unknown).toMatchObject({ ready: false, result: { ok: false, error: "unknown_tool" } });
-    if (!unknown.ready) expect(unknown.result.summary).toContain("Use action list");
+    if (!unknown.ready) {
+      // Words for the user (a failure reply quotes them); the hint is the model's.
+      expect(unknown.result.summary).toBe('Notes has no tool called "delete_everything". It has: search_notes, add_note.');
+      expect(unknown.result.note).toMatch(/action "list"/);
+    }
     const refused = await client.prepare("", "query_db", "");
     if (!refused.ready) expect(refused.result.summary).toContain("nested objects");
     const bad = await client.prepare("", "search_notes", '{"q": "x"}');
