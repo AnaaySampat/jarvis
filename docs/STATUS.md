@@ -136,6 +136,8 @@ phone the same night; "device" below means checked there over adb, "tests" means
   `OutboxTest`, `DecisionCoreTest`), dispatch and three replay fixtures (the turns after each refusal are
   constructed). Not known yet: whether WhatsApp honours `jid` with `ACTION_SEND_MULTIPLE`; if not, it asks which chat.
   Known cost: "share my photo on Instagram" is refused as a phone task too (the guard reads the request's words).
+- **Paper size from the phone's own data** (tests, `PaperSizeTest`). Android 9+ asks ICU (`LocaleData.getPaperSize`)
+  for the locale's paper; CLDR's Letter list is only the fallback before Android 9 or if ICU fails.
 
 *Still open:*
 - First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;

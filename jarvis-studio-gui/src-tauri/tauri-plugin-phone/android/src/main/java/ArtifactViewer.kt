@@ -132,9 +132,9 @@ internal object ArtifactViewer {
                     if (sent) return
                     sent = true
                     val manager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                    // The paper the user's country uses (PaperSize): the print service's own
+                    // The paper the user's locale uses (PaperSize): the print service's own
                     // pick was Letter on an Indian phone.
-                    val media = if (PaperSize.isLetter(Locale.getDefault().country)) {
+                    val media = if (PaperSize.isLetter(Locale.getDefault())) {
                         PrintAttributes.MediaSize.NA_LETTER
                     } else {
                         PrintAttributes.MediaSize.ISO_A4
