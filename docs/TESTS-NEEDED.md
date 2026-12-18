@@ -19,10 +19,31 @@ Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a perso
   "Working on it…", not "Thinking…".
 - [ ] **Keyboard.** Type a request on the home bar and press Enter (no harness): the keyboard closes.
 - [ ] **File requests by voice.** "Send that page to <contact> by SMS" and "send my photos to <contact>" never give a
-  words-only send card. Photos may become a phone task (with its consent card): check what it really attaches.
+  words-only send card or a phone-task card (photos: see the next section).
 - [ ] **Model-only words.** An MCP call that never answers and an Accessibility-off request: the reply has no
   "Don't run it again without asking the user" or "Call request_tool_access…" text.
 - [ ] **qwen 413.** After one 413 from `qwen/qwen3.8-27b`, later long turns no longer start with a failed call to it.
+
+## Photos you pick, sent on WhatsApp (added 2026-12-18)
+
+Branch `claude/device-run-fixes`, second pass. Needs the user to pick photos; sends go to the test contact only.
+
+- [ ] **Two photos.** "Send my holiday photos to <contact> on WhatsApp": the photo picker opens (after "which one?" if
+  the name is shared); tick 2 photos and Done. The card reads "Send 2 photos to <contact> (…) on WhatsApp?" with
+  their names and size; Send. WhatsApp opens on that contact's chat with both attached, not sent; tap Send there.
+  The reply and the chat row say attached, never sent.
+- [ ] **`jid` with several photos.** In the check above, note whether WhatsApp opened that chat directly or asked
+  which chat. Either is safe; record which.
+- [ ] **One video, one photo.** Same with a short video and a photo: the card says "1 photo and 1 video".
+- [ ] **Picker closed.** Back out of the picker, and once tick nothing and close it: "No photos were picked", no card,
+  nothing in WhatsApp.
+- [ ] **Card cancelled.** Pick photos, then Cancel on the card: nothing opens in WhatsApp.
+- [ ] **By SMS.** "Send my holiday photos to <contact> by SMS": refused (WhatsApp only), no picker, no card.
+- [ ] **Parked, then sent.** Pick photos and let the card park (90 s), then Send on the notification: WhatsApp opens
+  with them attached and the result notification reads "JARVIS attached 2 photos: tap Send in WhatsApp".
+- [ ] **No phone task.** Say it a few ways ("share the trip pictures with <contact>"): never a phone-task consent card.
+- [ ] **A page still goes as its file.** "Make a short page and send it to <contact> on WhatsApp": the file card as
+  before, no picker.
 
 ## App Atlas: learned skills from your phone tasks (added 2026-12-17)
 
@@ -423,9 +444,8 @@ version.
 - [ ] **Not WhatsApp.** "send that page to Dad by SMS": JARVIS says it can only attach files on WhatsApp; nothing
   opens.
   *(2026-12-17 run, see STATUS: FAILS: JARVIS offered a words-only SMS card instead of refusing.)*
-- [ ] **A file it didn't make.** "send my holiday photos to Dad on WhatsApp": JARVIS says it can only attach a page,
-  document or code it made; no card.
-  *(2026-12-17 run, see STATUS: FAILS: JARVIS offered a words-only WhatsApp card ("Here are my holiday photos.").)*
+- [ ] **A file it didn't make.** "send my downloaded PDF to Dad on WhatsApp": JARVIS says it can attach only what it
+  made or photos you pick; no card. (Photos now go through the picker: "Photos you pick, sent on WhatsApp", above.)
 - [ ] **File gone.** Approve a send, then clear JARVIS's cache in Settings before approving a second parked one: the
   result says the file is no longer there; WhatsApp doesn't open.
 - [ ] **Never "sent".** After any of the above, the reply and the activity log say "attached", not "sent".

@@ -471,11 +471,15 @@ What was on screen when the assistant sheet opened rides the same path as kind `
   gets beside the result and nobody sees. Availability reasons (`platform.toolAvailability`)
   are user words too; `request_tool_access` is named to the model only (the palette's
   ACCESS REQUIRED line and a refused call's `note`).
-- A request to send a file (`language.asks_to_send_file`: the user's own words, before any
-  dictated message, name a page, document, photo…) is never met with words: a
-  `send_message` without `file` is refused before any card (`turn/calls.ts`), and the
-  `note` says how to attach one JARVIS made. A file send carries no words (WhatsApp sends a
-  document without them), so the card shows only the file.
+- A request to send a file (core `asks_to_send_file`: the user's own words, before any
+  dictated message, name a page, document, photo…) is never met with words or a phone task
+  (`language.file_request_refusal`, checked in `turn/calls.ts` before any card): a
+  `send_message` with neither `file` nor `pick_photos` is refused, and so is a `phone_task`,
+  which would attach it by hand outside the send approval. The `note` says how: photos or
+  videos with `pick_photos`, a page, document or code JARVIS made with `file`. A file send
+  carries no words (WhatsApp sends a document without them), so the card shows only the
+  file. The phone-task refusal is keyed on the request's words, so "share my photo on
+  Instagram" is refused as a phone task too.
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
@@ -768,6 +772,24 @@ name and shown on the same approval with "as before for …"; declining it forge
 through a showing notification's reply, otherwise a click-to-chat link plus one
 accessibility tap on Send, confirmed by the box emptying.
 
+A WhatsApp message can attach instead of saying words: a page, document or code JARVIS made
+(`file`, written into the Outbox by `save_attachment`), or **photos and videos the user
+picks** (`pick_photos`). For a pick, `runComm` first finds the person (and asks "which
+one?"), then calls `pick_media`: Android's photo picker (androidx `PickMultipleVisualMedia`:
+the system picker, the backported one, or a multi-select document picker on old phones),
+through Tauri's `startActivityForResult`, so the invoke itself answers when the picker
+closes. Native copies what was picked, in the order picked, into one Outbox folder
+(`Outbox.newFolder`, refused past half the free space) off the main thread: a parked send can
+run 2 h later, past the picker's grant. It refuses when JARVIS isn't in front (Android starts
+no activity for a background app), and the JS side bounds the wait (`PICK_MEDIA_TIMEOUT_MS`).
+The card reads "Send 3 photos to Priya on WhatsApp?" with their names and size, and the
+payload's `file` is the folder: `DirectActions.whatsappFile` attaches every file in it
+(`Outbox.attachments`, only a folder the Outbox made) with `ACTION_SEND_MULTIPLE` and the
+same `jid` extra (`MediaPick.share`). Either way WhatsApp opens with them attached and the
+user taps Send there, so the result is `attached`, never sent. A closed or empty picker sends
+nothing (`approval_denied`); anything but WhatsApp is refused before the picker opens. The
+copies are deleted with the Outbox's other folders after 24 h.
+
 People saved only in WhatsApp (no Android contact) are found two more ways:
 - `WhatsAppDirectory.kt` learns name → number from WhatsApp's own notifications (the chat
   title, and the conversation shortcut id `<number>@s.whatsapp.net`), private chats only,
@@ -1047,6 +1069,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AutonomySupervisorService.kt` / `ActiveTaskRegistry.kt` / `NavigationWaitGate.kt` | Task lifecycle; which task may act; an accepted navigation is not a verified one (STOP wins). A dead WebView leaves the task *suspended*, never auto-repeated |
 | `AutonomyBootReceiver.kt` / `AutonomyRecoveryWorker.kt` | Reconcile tasks after reboot or upgrade |
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
+| `Outbox.kt` / `MediaPick.kt` | Files a WhatsApp message attaches (§3 One-step phone actions): a file JARVIS made, or the photos the user picked (`pick_media`), each send in a folder of its own, deleted after 24 h; `MediaPick` names a pick ("3 photos"), orders it and decides the share (`ACTION_SEND` or `ACTION_SEND_MULTIPLE`, the common type, the `jid`), JVM-tested |
 | `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine itself; a tap does, as an ordinary turn, except a routine whose alarm carries a compiled plan, which goes to `PlanRunner.kt`, or a background turn (routine words that need the model, "Run with JARVIS closed" on), which goes to `BackgroundTurn.kt`. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |

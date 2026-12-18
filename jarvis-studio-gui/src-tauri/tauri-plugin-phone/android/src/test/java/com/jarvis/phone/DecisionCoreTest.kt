@@ -59,10 +59,22 @@ class DecisionCoreTest {
         assertEquals(false, DecisionCore.attachesFile(payload()))
         assertEquals("/cache/artifacts/outbox/x/Jet.html", DecisionCore.commArgs(file).file)
         // The user taps WhatsApp's Send: a notification never says "sent" for a file.
-        assertEquals("JARVIS attached the file: tap Send in WhatsApp", DecisionCore.resultTitle("message", true, true))
-        assertEquals("JARVIS couldn't attach the file", DecisionCore.resultTitle("message", true, false))
-        assertEquals("JARVIS sent it", DecisionCore.resultTitle("message", false, true))
-        assertEquals("JARVIS placed the call", DecisionCore.resultTitle("call", false, true))
+        assertEquals("Jet.html", DecisionCore.attachedLabel(file))
+        assertEquals("", DecisionCore.attachedLabel(payload()))
+        assertEquals("JARVIS attached Jet.html: tap Send in WhatsApp", DecisionCore.resultTitle("message", "Jet.html", true))
+        assertEquals("JARVIS couldn't attach Jet.html", DecisionCore.resultTitle("message", "Jet.html", false))
+        assertEquals("JARVIS sent it", DecisionCore.resultTitle("message", "", true))
+        assertEquals("JARVIS placed the call", DecisionCore.resultTitle("call", "", true))
+        // A row from before fileName was kept still says what it is.
+        assertEquals("the file", DecisionCore.attachedLabel(payload(text = "").put("file", "/x/a.html")))
+    }
+
+    @Test
+    fun photosPickedAreOneMessageThatAttachesTheirFolder() {
+        val photos = payload(text = "").put("file", "/cache/artifacts/outbox/7f3a").put("fileName", "3 photos")
+        assertNotNull(DecisionCore.open("p1", "message", "Send 3 photos to Dad?", "3 photos (4.2 MB)", photos, now))
+        assertEquals("/cache/artifacts/outbox/7f3a", DecisionCore.commArgs(photos).file)
+        assertEquals("JARVIS attached 3 photos: tap Send in WhatsApp", DecisionCore.resultTitle("message", DecisionCore.attachedLabel(photos), true))
     }
 
     @Test

@@ -13,10 +13,10 @@ import {
 import { documentHtml, fileName, getArtifact, listArtifacts, type Artifact } from "../../artifacts";
 import { receivedFile } from "../../chatFiles";
 import type { ActionSpec, ToolResult } from "../../types";
-import type { DecisionRouter, DecisionView } from "../../platform";
+import type { DecisionRouter, DecisionView, DirectControl } from "../../platform";
 import type { DispatchDeps, Handler } from "./shared";
 import { UNANSWERED, approved } from "../../operator/controller";
-import { ATTACH_ON_WHATSAPP_ONLY } from "../attach";
+import { ATTACH_ON_WHATSAPP_ONLY, PHOTOS_ON_WHATSAPP_ONLY } from "../attach";
 
 export const comm: Handler = (spec, deps) => runComm(deps, spec);
 
@@ -30,21 +30,27 @@ export const comm: Handler = (spec, deps) => runComm(deps, spec);
  * with a button per person and the same choice on a notification: `askWhichOne`); once answered and
  * sent, the answer is offered first for that name next time (memory/contactChoices.ts),
  * still through the same approval, and declining it forgets the choice.
+ *
+ * A message can carry a file JARVIS made (`file`) or photos and videos the user picks in
+ * Android's photo picker (`pickPhotos`), on WhatsApp only. The picker opens once the person
+ * is known, and the card names what was picked; WhatsApp opens with it attached and the user
+ * taps Send there, so the result says attached, never sent.
  */
 async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult> {
   const calling = spec.type === "call";
   const to = String(spec.to ?? "").trim();
   const fileRef = calling ? "" : String(spec.file ?? "").trim();
+  const picking = !calling && !fileRef && spec.pickPhotos === true;
   // Words never go with a file: WhatsApp sends a document without them, so a card showing
   // them beside the file promised words that never arrived (device run 2026-12-17).
   const said = String(spec.text ?? "").trim();
-  const text = fileRef ? "" : said;
+  const text = fileRef || picking ? "" : said;
   if (!to)
     return {
       ok: false,
       summary: calling ? "Who should I call, sir?" : "Who should I message, sir?",
     };
-  if (!calling && !text && !fileRef)
+  if (!calling && !text && !fileRef && !picking)
     return { ok: false, summary: "What should the message say, sir?" };
 
   const direct = deps.platform.direct;
@@ -56,6 +62,8 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   // A file JARVIS made, found before anyone is looked up: a wrong one stops here.
   const outgoing = fileRef ? await attachment(fileRef, app) : null;
   if (outgoing && !outgoing.ok) return outgoing.refusal;
+  if (picking && app !== "whatsapp")
+    return { ok: false, summary: PHOTOS_ON_WHATSAPP_ONLY, error: "unsupported" };
   const video = calling && app === "whatsapp" && spec.video === true;
   let found = await direct.resolveContact(to, app);
   // "Which Priya?" answered before: offer that one, by its full name, to the same approval.
@@ -73,6 +81,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
         text,
         video: calling && app === "whatsapp" && spec.video === true,
         file: Boolean(fileRef),
+        photos: picking,
       });
       if (asked.kind === "stop") return asked.result;
       if (asked.kind === "picked") {
@@ -111,7 +120,11 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   }
   // The file is written out only now, for exactly the send the user is about to approve.
   let file: { path: string; label: string; name: string } | null = null;
-  if (outgoing?.ok && outgoing.path) {
+  if (picking) {
+    const picked = await pickPhotos(direct);
+    if (!picked.ok) return picked.refusal;
+    file = picked.file;
+  } else if (outgoing?.ok && outgoing.path) {
     file = {
       path: outgoing.path,
       name: outgoing.name,
@@ -170,7 +183,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
             ? "Video call"
             : "Voice call"
           : file
-            ? `File: ${file.label}. You tap Send in WhatsApp.`
+            ? `${picking ? "" : "File: "}${file.label}. You tap Send in WhatsApp.`
             : text,
         payload,
       )
@@ -267,6 +280,8 @@ interface PendingComm {
   text: string;
   video: boolean;
   file: boolean;
+  /** Photos the user will pick once the person is known. */
+  photos: boolean;
 }
 
 type WhichOne =
@@ -297,17 +312,20 @@ async function askWhichOne(
     ? job.video
       ? "Video call"
       : "Voice call"
-    : job.file
-      ? "To send a file"
-      : `Message: “${job.text.slice(0, 200)}”`;
+    : job.photos
+      ? "To send photos you pick"
+      : job.file
+        ? "To send a file"
+        : `Message: “${job.text.slice(0, 200)}”`;
   const router = deps.platform.direct.decisions;
   const payload = {
     action: "question",
     query: to,
     options: q.options,
     // Native carries a parked job on only where it can, exactly (DecisionCore.chainable);
-    // a file is written out only for an approved send, so it never rides along.
-    ...(job.file
+    // a file is written out only for an approved send, and photos are picked only once the
+    // person is known, so neither rides along.
+    ...(job.file || job.photos
       ? {}
       : {
           then: {
@@ -384,6 +402,57 @@ async function askWhichOne(
   return fromRow(reply.decision);
 }
 
+/** How many picked names the card lists before "and N more". */
+const NAMES_SHOWN = 5;
+
+/**
+ * Photos and videos the user picks for this send, in Android's photo picker (pick_media):
+ * native copies them into one outbox folder, which the message attaches whole. Closing the
+ * picker or picking nothing sends nothing.
+ */
+async function pickPhotos(
+  direct: DirectControl,
+): Promise<
+  | { ok: true; file: { path: string; label: string; name: string } }
+  | { ok: false; refusal: ToolResult }
+> {
+  if (!direct.pickMedia)
+    return {
+      ok: false,
+      refusal: {
+        ok: false,
+        summary: "I can only attach photos on the phone, sir. Nothing was sent.",
+        error: "capability_unavailable",
+      },
+    };
+  const picked = await direct.pickMedia();
+  if (!picked.ok)
+    return {
+      ok: false,
+      refusal:
+        picked.error === "nothing_picked"
+          ? {
+              ok: false,
+              summary: "No photos were picked, sir, so nothing was attached or sent.",
+              // The user's own no, like a Cancel on the card.
+              error: "approval_denied",
+            }
+          : // Native's own words, which say nothing was attached (PhonePlugin.pickMedia).
+            { ok: false, summary: picked.summary, error: picked.error },
+    };
+  const shown = picked.names.slice(0, NAMES_SHOWN).join(", ");
+  const more = picked.names.length - NAMES_SHOWN;
+  const names = more > 0 ? `${shown} and ${more} more` : shown;
+  return {
+    ok: true,
+    file: {
+      path: picked.path,
+      name: picked.label,
+      label: `${picked.label} (${sizeLabel(picked.bytes)})${names ? `: ${names}` : ""}`,
+    },
+  };
+}
+
 /** For the model, when it gave words with a file: they were left out, and why. */
 const WORDS_LEFT_OUT =
   "The words given with the file were left out: WhatsApp sends a file without them. If " +
@@ -430,9 +499,10 @@ async function attachment(ref: string, app: string): Promise<Outgoing> {
         ok: false,
         summary:
           `I can't find “${ref}” among the pages, documents and code I've made, so nothing ` +
-          "was sent. I can only attach something I made; photos and other files on the phone " +
-          "can't be attached.",
+          "was sent. I can attach something I made, or photos and videos you pick; other " +
+          "files on the phone can't be attached.",
         error: "file_not_found",
+        note: "For photos or videos on the phone, call send_message with pick_photos true instead of `file`.",
       },
     };
   return { ok: true, title: made.title, ...attachmentOf(made) };

@@ -126,6 +126,17 @@ phone the same night; "device" below means checked there over adb, "tests" means
   a keyboard shows, so the device check was inconclusive.
 - **qwen 413** (tests). A model whose learned per-minute token limit can't fit the prompt is asked last.
 
+*Second fix pass, 2026-12-18* (same branch; built into a release APK, never run on a device):
+- **Photos you pick, sent on WhatsApp** (tests). "Send my holiday photos to <contact> on WhatsApp" is `send_message`
+  with `pick_photos`: once the person is found, Android's photo picker opens (`pick_media`); what's picked is copied
+  into one Outbox folder, the card reads "Send 3 photos to … on WhatsApp?" with names and size, and Send opens
+  WhatsApp on that chat with all of them attached (`ACTION_SEND_MULTIPLE`, `jid`), for the user's own Send. A closed
+  picker sends nothing; SMS is refused. A `phone_task` for a file request is refused before any card
+  (`language.file_request_refusal`), so the 12-17 phone-task card can't come back. Rust, Kotlin (`MediaPickTest`,
+  `OutboxTest`, `DecisionCoreTest`), dispatch and three replay fixtures (the turns after each refusal are
+  constructed). Not known yet: whether WhatsApp honours `jid` with `ACTION_SEND_MULTIPLE`; if not, it asks which chat.
+  Known cost: "share my photo on Instagram" is refused as a phone task too (the guard reads the request's words).
+
 *Still open:*
 - First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;
   the next launch spoke at about 6 s).

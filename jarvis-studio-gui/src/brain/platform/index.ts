@@ -168,6 +168,14 @@ export interface ContactTarget {
 export type SavedAttachment =
   { ok: true; path: string; name: string; bytes: number } | { ok: false; summary: string };
 
+/** Photos and videos the user picked in Android's photo picker (`pick_media`), copied into
+ *  one outbox folder (`path`) that a WhatsApp message attaches whole. `label` is what they
+ *  are ("3 photos", "1 photo and 1 video"); `names` their own names, in the order picked.
+ *  Nothing is shared or sent. `error` "nothing_picked": the picker was closed or left empty. */
+export type PickedMedia =
+  | { ok: true; path: string; label: string; count: number; bytes: number; names: string[] }
+  | { ok: false; summary: string; error: string };
+
 /** A failed lookup: `names` are the contacts it was torn between ("ambiguous") or the
  *  nearest saved names ("not_found"), when native gave them. */
 export type ContactLookup =
@@ -194,6 +202,9 @@ export interface DirectControl {
   /** A file JARVIS made, written as a real file a message can attach (Outbox.kt). Nothing
    *  is shared or sent. Absent where there is no native side. */
   saveAttachment?(name: string, content: string): Promise<SavedAttachment>;
+  /** Open Android's photo picker and copy what the user picks (pick_media). Waits on the
+   *  user, bounded by PICK_MEDIA_TIMEOUT_MS. Absent where there is no native side. */
+  pickMedia?(): Promise<PickedMedia>;
   /** A phone call, or a WhatsApp voice/video call when `target.app` is "whatsapp". */
   call(target: ContactTarget, video?: boolean): Promise<ToolResult>;
   readNotifications(app: string, from: string): Promise<ToolResult>;
@@ -293,16 +304,16 @@ const UNBOUNDED_COMMANDS = new Set([
  *  wedging the whole phone_task loop until the app was restarted. Generous enough
  *  that a slow-but-real action still completes. */
 const PHONE_INVOKE_TIMEOUT_MS = 15_000;
-async function boundedNativeRead<T>(call: Promise<T>): Promise<T> {
+/** How long the photo picker may wait on the user's pick. Its answer comes from an activity
+ *  result, which never arrives if Android drops the activity. */
+export const PICK_MEDIA_TIMEOUT_MS = 10 * 60_000;
+async function boundedNativeRead<T>(call: Promise<T>, ms = PHONE_INVOKE_TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       call,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("Native read did not respond.")),
-          PHONE_INVOKE_TIMEOUT_MS,
-        );
+        timer = setTimeout(() => reject(new Error("Native read did not respond.")), ms);
       }),
     ]);
   } finally {
@@ -1218,10 +1229,7 @@ export interface WaitingReminder {
 /** The later-day reminders still to ring, soonest first. Null when the phone couldn't
  *  be read (off-device too). */
 export async function reminderList(): Promise<WaitingReminder[] | null> {
-  const res = await phoneJson<{ ok?: boolean; reminders?: WaitingReminder[] }>(
-    "reminder_list",
-    {},
-  );
+  const res = await phoneJson<{ ok?: boolean; reminders?: WaitingReminder[] }>("reminder_list", {});
   return res?.ok && Array.isArray(res.reminders) ? res.reminders : null;
 }
 
@@ -1611,6 +1619,40 @@ export const androidPlatform: Platform = {
         path: String(res.path),
         name: String(res.name ?? name),
         bytes: Number(res.bytes ?? 0),
+      };
+    },
+    async pickMedia() {
+      if (!inTauri())
+        return { ok: false, summary: "This only works on the device.", error: "not_on_device" };
+      let res: NativeReply & {
+        path?: string;
+        label?: string;
+        count?: number;
+        bytes?: number;
+        names?: unknown;
+      };
+      try {
+        res = await boundedNativeRead(invoke("plugin:phone|pick_media", {}), PICK_MEDIA_TIMEOUT_MS);
+      } catch {
+        return {
+          ok: false,
+          summary: "The photo picker didn't answer, so nothing was attached or sent.",
+          error: "pick_failed",
+        };
+      }
+      if (!res?.ok || !res.path)
+        return {
+          ok: false,
+          summary: res?.summary || "No photos were picked, so nothing was attached or sent.",
+          error: String(res?.code || "pick_failed"),
+        };
+      return {
+        ok: true,
+        path: String(res.path),
+        label: String(res.label ?? ""),
+        count: Number(res.count ?? 0),
+        bytes: Number(res.bytes ?? 0),
+        names: Array.isArray(res.names) ? res.names.map(String) : [],
       };
     },
     call: async (target, video = false) => toResult(await commAction("call", { ...target, video })),

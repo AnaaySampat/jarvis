@@ -114,10 +114,12 @@ export const PHONE_TOOLS: ToolDef[] = [
       "and text. Other apps (Telegram, Instagram…) only work as a reply to a " +
       "notification from that person. To send a page, document or code JARVIS made with " +
       "make_artifact, put its artifact id in `file` (WhatsApp only, one file per call, no " +
-      "words: WhatsApp sends a file without them). WhatsApp opens with the file attached and the " +
-      "user taps Send there, so it is attached, not sent: never say a file was sent. No " +
-      "other file can be attached (no photos, downloads or phone files), so don't text a " +
-      "summary instead and call that sending the file.",
+      "words: WhatsApp sends a file without them). To send photos or videos from the phone " +
+      '("send my holiday photos to Papa"), set `pick_photos` true instead: the user picks ' +
+      "them in Android's photo picker (WhatsApp only, no words). WhatsApp opens with them " +
+      "attached and the user taps Send there, so they are attached, not sent: never say a " +
+      "file or photo was sent. No other file can be attached (downloads, other phone files), " +
+      "so don't text a summary instead and call that sending the file.",
     params: {
       to: str("Who: the contact's name as the user said it, or a phone number."),
       text: str("The exact message to send. Leave it out with `file`: no words go with a file."),
@@ -126,6 +128,10 @@ export const PHONE_TOOLS: ToolDef[] = [
         "WhatsApp only: the id of an artifact JARVIS made (from make_artifact's " +
           "'(artifact <id>)'), to attach as a file. Omit for a text message. A file " +
           "brought from the user's PC with devices get_from_pc is attached by its saved name.",
+      ),
+      pick_photos: bool(
+        "WhatsApp only: true to send photos or videos from the phone. The user picks which " +
+          "in the photo picker; leave out `text` and `file`.",
       ),
     },
     required: ["to"],
@@ -136,6 +142,7 @@ export const PHONE_TOOLS: ToolDef[] = [
       text: a.text ?? "",
       app: a.app ?? "whatsapp",
       ...(a.file ? { file: a.file } : {}),
+      ...(a.pick_photos === true ? { pickPhotos: true } : {}),
     }),
   },
   {
@@ -336,8 +343,9 @@ export const PHONE_CONTROL_TOOLS: ToolDef[] = [
       "not just opening its settings page. A request gets ONE phone_task: put every part " +
       "of it that needs one into that goal, in the user's order ('turn on Wi-Fi, then " +
       "Bluetooth'); a second is refused. Parts the one-step tools cover (torch, DND, " +
-      "volume, alarms, timers, messages) go to those tools, not into the goal. After it " +
-      "succeeds, use its answer and findings instead of launching it again.",
+      "volume, alarms, timers, messages) go to those tools, not into the goal; so does " +
+      "sending someone photos or a file (send_message), which a phone task never does. " +
+      "After it succeeds, use its answer and findings instead of launching it again.",
     params: {
       goal: str(
         "The whole task, every phone part of the request in order, e.g. 'open WhatsApp and " +

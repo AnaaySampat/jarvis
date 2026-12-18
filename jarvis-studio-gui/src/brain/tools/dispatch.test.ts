@@ -460,6 +460,155 @@ describe("one-step messages and calls", () => {
     });
   });
 
+  describe("photos the user picks (send my holiday photos on WhatsApp)", () => {
+    const picked = {
+      ok: true as const,
+      path: "/cache/artifacts/outbox/7f3a",
+      label: "3 photos",
+      count: 3,
+      bytes: 4_404_019,
+      names: ["IMG_2041.jpg", "IMG_2042.jpg", "IMG_2050.jpg"],
+    };
+    function picking(
+      pick: unknown = picked,
+      decision: "allow" | "deny" = "allow",
+      lookup?: unknown,
+    ) {
+      const base = commDeps({ decision, lookup });
+      const pickMedia = vi.fn(async () => pick);
+      const decisions = {
+        open: vi.fn(async () => "d1"),
+        answer: vi.fn(async (_id: string, answer: string) =>
+          answer === "send"
+            ? {
+                ok: true,
+                summary:
+                  "I opened WhatsApp with 3 photos attached for Mom. It isn't sent yet: check it's Mom's chat and tap Send.",
+              }
+            : { ok: true, summary: "Cancelled." },
+        ),
+        status: vi.fn(async () => null),
+      };
+      Object.assign(base.direct, { pickMedia, decisions });
+      return { ...base, pickMedia, decisions };
+    }
+    const ask = { type: "message", to: "mom", text: "", pickPhotos: true };
+
+    it("opens the picker once the person is known, then asks about exactly what was picked", async () => {
+      const { deps, direct, pickMedia, decisions, authorizePhoneAction } = picking();
+      const res = await dispatch(ask, deps);
+      expect(direct.resolveContact.mock.invocationCallOrder[0]).toBeLessThan(
+        pickMedia.mock.invocationCallOrder[0]!,
+      );
+      expect(decisions.open).toHaveBeenCalledWith(
+        "message",
+        "Send 3 photos to Mom (+91 98200 12345) on WhatsApp?",
+        "3 photos (4.2 MB): IMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg. You tap Send in WhatsApp.",
+        expect.objectContaining({
+          action: "message",
+          text: "",
+          file: "/cache/artifacts/outbox/7f3a",
+          fileName: "3 photos",
+        }),
+      );
+      expect(authorizePhoneAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          file: "3 photos (4.2 MB): IMG_2041.jpg, IMG_2042.jpg, IMG_2050.jpg",
+        }),
+      );
+      // Attached for the user's own tap on Send: never "sent" (rule 3).
+      expect(res).toMatchObject({ ok: true, data: { attached: "3 photos", sent: false } });
+      expect(res.summary).toMatch(/isn't sent yet/);
+    });
+
+    it("sends nothing when the picker is closed or left empty", async () => {
+      const { deps, decisions, authorizePhoneAction } = picking({
+        ok: false,
+        summary: "No photos were picked, so nothing was attached or sent.",
+        error: "nothing_picked",
+      });
+      const res = await dispatch(ask, deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+      expect(res.summary).toMatch(/No photos were picked/);
+      expect(decisions.open).not.toHaveBeenCalled();
+      expect(authorizePhoneAction).not.toHaveBeenCalled();
+    });
+
+    it("says why when the picker couldn't open", async () => {
+      const { deps } = picking({
+        ok: false,
+        summary: "Open JARVIS to pick the photos: nothing was attached or sent.",
+        error: "needs_foreground",
+      });
+      expect(await dispatch(ask, deps)).toMatchObject({
+        ok: false,
+        error: "needs_foreground",
+        summary: "Open JARVIS to pick the photos: nothing was attached or sent.",
+      });
+    });
+
+    it("a no on the card leaves nothing attached", async () => {
+      const { deps } = picking(picked, "deny");
+      const res = await dispatch(ask, deps);
+      expect(res).toMatchObject({ ok: false, error: "approval_denied" });
+      expect(res.data).toBeUndefined();
+    });
+
+    it("picks on WhatsApp only, and only where there is a picker", async () => {
+      const sms = picking();
+      expect(await dispatch({ ...ask, app: "sms" }, sms.deps)).toMatchObject({
+        ok: false,
+        error: "unsupported",
+      });
+      expect(sms.pickMedia).not.toHaveBeenCalled();
+      expect(sms.direct.resolveContact).not.toHaveBeenCalled();
+      const noPicker = commDeps({});
+      expect(await dispatch(ask, noPicker.deps)).toMatchObject({
+        ok: false,
+        error: "capability_unavailable",
+      });
+      expect(noPicker.direct.message).not.toHaveBeenCalled();
+    });
+
+    it("an unknown person stops before the picker opens", async () => {
+      const { deps, pickMedia } = picking(picked, "allow", {
+        ok: false,
+        summary: "I couldn't find Mom in your contacts.",
+        error: "not_found",
+      });
+      expect(await dispatch(ask, deps)).toMatchObject({ ok: false, error: "not_found" });
+      expect(pickMedia).not.toHaveBeenCalled();
+    });
+
+    it("leaves words out, as for a file", async () => {
+      const { deps, decisions } = picking();
+      const res = await dispatch({ ...ask, text: "From the trip" }, deps);
+      expect(decisions.open).toHaveBeenCalledWith(
+        "message",
+        expect.any(String),
+        expect.any(String),
+        expect.objectContaining({ text: "" }),
+      );
+      expect(res.note).toMatch(/left out/);
+    });
+
+    it("lists a long pick by its first names and how many more", async () => {
+      const names = Array.from({ length: 8 }, (_, i) => `IMG_${i + 1}.jpg`);
+      const { deps, authorizePhoneAction } = picking({
+        ...picked,
+        label: "8 photos",
+        count: 8,
+        names,
+      });
+      await dispatch(ask, deps);
+      expect(authorizePhoneAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          file: "8 photos (4.2 MB): IMG_1.jpg, IMG_2.jpg, IMG_3.jpg, IMG_4.jpg, IMG_5.jpg and 3 more",
+        }),
+      );
+    });
+  });
+
   describe("with the native decision router (F4)", () => {
     function routed(
       decision: "allow" | "deny" | "unanswered" | "elsewhere",

@@ -758,8 +758,8 @@
     }
   },
   {
-    "name": "'send my holiday photos' sent as words only is refused before any card",
-    "source": "device run 2026-12-17 on SM-E156B: a card 'Send to Papa on WhatsApp?' with only \"Here are my holiday photos.\" (docs/STATUS.md)",
+    "name": "'send my holiday photos' sent as words only is refused, then the user picks them",
+    "source": "device run 2026-12-17 on SM-E156B: a card 'Send to Papa on WhatsApp?' with only \"Here are my holiday photos.\" (docs/STATUS.md); the pick_photos turn after the refusal is constructed, not live-observed",
     "context": {},
     "user": "send my holiday photos to Papa on WhatsApp",
     "model": [
@@ -775,13 +775,159 @@
         ]
       },
       {
-        "text": "I couldn't attach the photos, sir."
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "pick_photos": true
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "I opened WhatsApp with 3 photos attached for Papa. It isn't sent yet: check it's Papa's chat and tap Send.",
+        "data": {
+          "attached": "3 photos",
+          "sent": false
+        }
       }
     ],
     "expect": {
-      "specs": [],
-      "dispatched": 0,
-      "reply": "only attach a page, document or code I made"
+      "specs": [
+        {
+          "type": "message",
+          "to": "Papa",
+          "text": "",
+          "pickPhotos": true
+        }
+      ],
+      "reply": "attached"
+    },
+    "live": {
+      "firstTool": "send_message",
+      "firstArgs": {
+        "pick_photos": true
+      }
+    }
+  },
+  {
+    "name": "'send my holiday photos' as a phone task is refused and goes through the photo picker",
+    "source": "device run 2026-12-17 on SM-E156B: \"send my holiday photos to Papa on WhatsApp\" became a phone task's consent card (docs/STATUS.md); the turns after the refusal are constructed, not live-observed",
+    "context": {},
+    "user": "send my holiday photos to Papa on WhatsApp",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "phone_task",
+            "args": {
+              "goal": "Open WhatsApp, open Papa's chat and attach the holiday photos from the gallery",
+              "consequence": "external"
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "pick_photos": true
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "I opened WhatsApp with 2 photos attached for Papa. It isn't sent yet: check it's Papa's chat and tap Send.",
+        "data": {
+          "attached": "2 photos",
+          "sent": false
+        }
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "message",
+          "to": "Papa",
+          "pickPhotos": true
+        }
+      ],
+      "reply": "attached"
+    },
+    "live": {
+      "firstTool": "send_message",
+      "firstArgs": {
+        "pick_photos": true
+      }
+    }
+  },
+  {
+    "name": "'send that page' as a phone task is refused and goes as the artifact's file",
+    "source": "constructed: the phone-task file guard (device run 2026-12-17) must keep a page JARVIS made on the artifact path",
+    "context": {},
+    "history": [
+      {
+        "role": "user",
+        "content": "make a calculator using html"
+      },
+      {
+        "role": "assistant",
+        "content": "Made the web page \"Calculator\" (artifact calc01)."
+      }
+    ],
+    "user": "send that page to Papa on WhatsApp",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "phone_task",
+            "args": {
+              "goal": "Share the Calculator page with Papa on WhatsApp",
+              "consequence": "external"
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "file": "calc01"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "I opened WhatsApp with Calculator.html attached for Papa. It isn't sent yet: check it's Papa's chat and tap Send.",
+        "data": {
+          "attached": "Calculator.html",
+          "sent": false
+        }
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "message",
+          "to": "Papa",
+          "file": "calc01"
+        }
+      ],
+      "reply": "attached"
     }
   }
 ]

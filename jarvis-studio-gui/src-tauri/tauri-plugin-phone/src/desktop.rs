@@ -154,6 +154,13 @@ impl<R: Runtime> Phone<R> {
             name: None,
         })
     }
+    pub fn pick_media(&self) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({
+            "ok": false,
+            "summary": "On-phone control is only available on Android.",
+            "code": "not_on_device"
+        }))
+    }
     pub fn list_directory(&self, _p: FileOpRequest) -> crate::Result<ListDirectoryResponse> {
         Ok(ListDirectoryResponse {
             ok: false,

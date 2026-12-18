@@ -227,6 +227,30 @@ pub fn asks_to_send_file(user_text: &str) -> bool {
         .any(|m| !about.is_match(&own[m.end()..]))
 }
 
+/// Why a call is refused when the user asked to send a file ([`asks_to_send_file`]), or
+/// `None` when it may run. `spec` is the lowered call (`toSpec`).
+///
+/// - `"words"`: a send_message with words and nothing attached. Never what was asked.
+/// - `"phone_task"`: the operator attaching it by hand. send_message attaches a file JARVIS
+///   made (`file`) or photos the user picks (`pickPhotos`), behind the same approval as any
+///   send. Device run 2026-12-17: "send my holiday photos to Papa on WhatsApp" became a
+///   phone task's consent card.
+pub fn file_request_refusal(user_text: &str, spec: &Value) -> Option<&'static str> {
+    let kind = spec.get("type").and_then(Value::as_str).unwrap_or("");
+    if !matches!(kind, "message" | "phone_task") || !asks_to_send_file(user_text) {
+        return None;
+    }
+    if kind == "phone_task" {
+        return Some("phone_task");
+    }
+    let file = spec
+        .get("file")
+        .and_then(Value::as_str)
+        .is_some_and(|f| !js::trim(f).is_empty());
+    let pick = spec.get("pickPhotos") == Some(&Value::Bool(true));
+    (!file && !pick).then_some("words")
+}
+
 /// A sending verb in the past or perfect: the deed claimed as done.
 const SENT_VERB: &str =
     r"\b(?:sent|shared|forwarded|delivered|emailed|mailed|whatsapped|on its way|went through)\b";
@@ -372,6 +396,33 @@ pub fn partial_reply(results: &[Outcome], unfinished: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_request_goes_by_send_message_with_something_attached() {
+        use serde_json::json;
+        let photos = "send my holiday photos to Asha on WhatsApp";
+        let words = json!({"type": "message", "to": "Asha", "text": "Here are my photos."});
+        assert_eq!(file_request_refusal(photos, &words), Some("words"));
+        let pick = json!({"type": "message", "to": "Asha", "text": "", "pickPhotos": true});
+        assert_eq!(file_request_refusal(photos, &pick), None);
+        let task = json!({"type": "phone_task", "goal": "attach photos in WhatsApp", "consequence": "external"});
+        assert_eq!(file_request_refusal(photos, &task), Some("phone_task"));
+        // A page JARVIS made goes as its file, never by the operator.
+        let page = "send that page to Ravi";
+        let made = json!({"type": "message", "to": "Ravi", "text": "", "file": "a1b2c3"});
+        assert_eq!(file_request_refusal(page, &made), None);
+        assert_eq!(file_request_refusal(page, &task), Some("phone_task"));
+        // Not a file request, or not a send: nothing to refuse.
+        let chat = "message Asha saying the photos are ready";
+        assert_eq!(file_request_refusal(chat, &words), None);
+        assert_eq!(file_request_refusal("open my gallery", &task), None);
+        let alarm = json!({"type": "clock", "do": "alarm"});
+        assert_eq!(file_request_refusal(photos, &alarm), None);
+        assert_eq!(
+            file_request_refusal(photos, &json!({"pickPhotos": "true"})),
+            None
+        );
+    }
 
     #[test]
     fn a_request_to_send_a_file_is_told_from_one_for_words() {

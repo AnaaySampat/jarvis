@@ -345,9 +345,16 @@ fn check_actions(name: &str, a: &Args, errors: &mut Vec<String>) {
                 errors.push("An edit requires new_time or new_task.".into());
             }
         }
-        // Words, or a file JARVIS made to attach (WhatsApp); a send of neither says nothing.
-        "send_message" if js::trim(&a.text_or_empty("file")).is_empty() => {
-            need(a, &["text"], errors);
+        // Words, a file JARVIS made, or photos the user picks (WhatsApp); a send of none of
+        // them says nothing, and a file and a pick at once is two different sends.
+        "send_message" => {
+            let file = !js::trim(&a.text_or_empty("file")).is_empty();
+            let pick = a.flag("pick_photos");
+            if file && pick {
+                errors.push("Give file or pick_photos, not both.".into());
+            } else if !file && !pick {
+                need(a, &["text"], errors);
+            }
         }
         "customize_screen" => customize_screen(a, errors),
         "tv_control" => tv_control(a, errors),
@@ -823,5 +830,29 @@ mod tests {
                 .contains("Volume steps must be positive.")
         );
         assert!(run("device_control", json!({"action": "volume_up", "value": 2})).is_none());
+    }
+
+    #[test]
+    fn a_message_is_words_a_file_or_a_pick_of_photos() {
+        let any = loose(json!({
+            "to": {"type": "string"}, "text": {"type": "string"},
+            "file": {"type": "string"}, "pick_photos": {"type": "boolean"}
+        }));
+        let run = |args: Value| summary("send_message", Some(entries(args)), None, Some(&any));
+        assert!(run(json!({"to": "Papa"}))
+            .unwrap()
+            .contains("text is required for this action."));
+        assert!(run(json!({"to": "Papa", "text": "hi"})).is_none());
+        assert!(run(json!({"to": "Papa", "file": "abc123"})).is_none());
+        // The user picks them: no words, no file.
+        assert!(run(json!({"to": "Papa", "pick_photos": true})).is_none());
+        assert!(run(json!({"to": "Papa", "pick_photos": false}))
+            .unwrap()
+            .contains("text is required for this action."));
+        assert!(
+            run(json!({"to": "Papa", "file": "abc123", "pick_photos": true}))
+                .unwrap()
+                .contains("Give file or pick_photos, not both.")
+        );
     }
 }

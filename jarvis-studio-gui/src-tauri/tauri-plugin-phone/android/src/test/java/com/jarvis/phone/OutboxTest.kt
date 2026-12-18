@@ -54,6 +54,37 @@ class OutboxTest {
     }
 
     @Test
+    fun aPickedFolderAttachesAllItsFilesInOrder() {
+        val c = cache()
+        val dir = Outbox.newFolder(c)
+        File(dir, "002-b.jpg").writeText("b")
+        File(dir, "001-a.jpg").writeText("a")
+        val picked = Outbox.attachments(c, dir.absolutePath)!!
+        assertTrue(picked.folder)
+        assertEquals(listOf("001-a.jpg", "002-b.jpg"), picked.files.map { it.name })
+        // One file JARVIS made is still one file.
+        val made = Outbox.save(c, "Jet.html", "x")
+        val one = Outbox.attachments(c, made.absolutePath)!!
+        assertFalse(one.folder)
+        assertEquals(listOf(made.canonicalFile), one.files)
+    }
+
+    @Test
+    fun onlyAFolderTheOutboxMadeIsAttached() {
+        val c = cache()
+        File(c, "secrets.db").writeText("key")
+        assertNull(Outbox.attachments(c, c.absolutePath)) // the cache itself
+        assertNull(Outbox.attachments(c, Outbox.root(c).absolutePath)) // every send at once
+        val dir = Outbox.newFolder(c)
+        assertNull(Outbox.attachments(c, dir.absolutePath)) // empty: nothing to attach
+        val inner = File(dir, "inner").apply { mkdirs() }
+        File(inner, "x.jpg").writeText("x")
+        assertNull(Outbox.attachments(c, inner.absolutePath)) // not one the outbox made
+        assertNull(Outbox.attachments(c, "${dir.absolutePath}/../../../"))
+        assertNull(Outbox.attachments(c, ""))
+    }
+
+    @Test
     fun tooLargeIsRefused() {
         val ok = runCatching { Outbox.save(cache(), "Big.html", "x".repeat(Outbox.MAX_BYTES + 1)) }
         assertTrue(ok.isFailure)

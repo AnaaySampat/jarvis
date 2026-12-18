@@ -31,13 +31,18 @@ export function claimsFileSent(userText: string, reply: string): boolean {
 }
 
 /**
- * "Asked to send a file": the user's own words (before any message they dictate) name a
- * thing that goes as a file ("send that page to Papa by SMS", "send my holiday photos").
- * A send_message with words only is then refused before it reaches the approval card
- * (turn/calls.ts): on the 2026-12-17 device run both became cards with words and no file.
+ * Why a call is refused when the user asked to send a file (core `asks_to_send_file`: the
+ * user's own words, before any message they dictate, name a thing that goes as a file), or
+ * null when it may run:
+ * "words" (send_message with words and nothing attached) or "phone_task" (the operator
+ * attaching it by hand; send_message attaches a file JARVIS made or photos the user picks).
+ * `spec` is the lowered call.
  */
-export function asksToSendFile(userText: string): boolean {
-  return coreCall("language.asks_to_send_file", userText);
+export function fileRequestRefusal(
+  userText: string,
+  spec: Record<string, unknown>,
+): "words" | "phone_task" | null {
+  return coreCall("language.file_request_refusal", userText, spec);
 }
 
 /** What tools returned on earlier turns: the results history replays (conversation.ts

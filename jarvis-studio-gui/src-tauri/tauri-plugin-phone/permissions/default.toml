@@ -48,6 +48,7 @@ permissions = [
     "allow-get-device-stats",
     "allow-capture-screenshot",
     "allow-pick-folder",
+    "allow-pick-media",
     "allow-list-directory",
     "allow-read-file",
     "allow-clock-action",

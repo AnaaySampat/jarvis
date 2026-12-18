@@ -86,6 +86,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::get_device_stats,
             commands::capture_screenshot,
             commands::pick_folder,
+            commands::pick_media,
             commands::list_directory,
             commands::read_file,
             commands::clock_action,

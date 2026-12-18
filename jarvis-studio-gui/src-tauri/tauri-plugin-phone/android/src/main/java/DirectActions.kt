@@ -1027,21 +1027,23 @@ internal object DirectActions {
     }
 
     /**
-     * A file JARVIS made (Outbox.kt), handed to WhatsApp as an attachment: ACTION_SEND with
-     * a FileProvider URI, aimed at the approved number's chat (WhatsApp's "jid" extra). Click-
-     * to-chat links carry words only, so this is the one way in for a file.
+     * A file JARVIS made, or the photos the user picked (Outbox.kt: one file, or a folder of
+     * them), handed to WhatsApp as attachments: ACTION_SEND with a FileProvider URI, or
+     * ACTION_SEND_MULTIPLE with one per photo (MediaPick.share), aimed at the approved number's
+     * chat (WhatsApp's "jid" extra). Click-to-chat links carry words only, so this is the one
+     * way in for a file.
      *
      * JARVIS doesn't press Send here: WhatsApp's preview screen is left for the user's tap,
-     * and the result says the file is attached and not sent. Without a number (a group, or
-     * someone saved only in WhatsApp) WhatsApp asks which chat, and the user picks it.
+     * and the result says it is attached and not sent. Without a number (a group, or someone
+     * saved only in WhatsApp) WhatsApp asks which chat, and the user picks it.
      */
     private fun whatsappFile(act: Activity, a: CommActionArgs): JSObject {
         val name = a.name.ifBlank { a.number }.ifBlank { "them" }
         if (appOf(a.app) != "whatsapp") {
             return res(false, "I can only attach a file on WhatsApp. Nothing was sent.", "unsupported")
         }
-        val file = Outbox.find(act.cacheDir, a.file)
-            ?: return res(false, "The file I made for $name isn't on the phone any more, so nothing was attached or sent. Ask me to send it again.", "file_missing")
+        val outgoing = Outbox.attachments(act.cacheDir, a.file)
+            ?: return res(false, "What I was to attach for $name isn't on the phone any more, so nothing was attached or sent. Ask me to send it again.", "file_missing")
         if (JarvisAccessibilityService.instance?.isDeviceLocked() == true) {
             return res(false, "The phone is locked, so I couldn't open WhatsApp. Nothing was attached or sent.", "device_locked")
         }
@@ -1051,26 +1053,36 @@ internal object DirectActions {
             internationalDigits(act, a.number)
                 ?: return res(false, "I couldn't turn ${a.number} into an international number for WhatsApp. Nothing was attached or sent.", "bad_number")
         }
-        val uri = FileProvider.getUriForFile(act, "${act.packageName}.fileprovider", file)
-        val send = Intent(Intent.ACTION_SEND)
+        val uris = outgoing.files.map { FileProvider.getUriForFile(act, "${act.packageName}.fileprovider", it) }
+        // A page's own type first (Outbox.mimeOf), else the one Android gives its extension.
+        val types = outgoing.files.mapIndexed { i, f ->
+            Outbox.mimeOf(f.name).takeUnless { it == MediaPick.OCTET }
+                ?: act.contentResolver.getType(uris[i]) ?: MediaPick.OCTET
+        }
+        val share = MediaPick.share(types, digits)
+        val send = Intent(share.action)
             .setPackage(pkg)
-            .setType(Outbox.mimeOf(file.name))
-            .putExtra(Intent.EXTRA_STREAM, uri)
+            .setType(share.type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (uris.size == 1) send.putExtra(Intent.EXTRA_STREAM, uris[0])
+        else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         // The grant travels with the ClipData on Android 10+; EXTRA_STREAM alone may not carry it.
-        send.clipData = ClipData.newRawUri(file.name, uri)
+        send.clipData = ClipData.newRawUri(outgoing.files[0].name, uris[0]).apply {
+            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+        }
         if (a.text.isNotBlank()) send.putExtra(Intent.EXTRA_TEXT, a.text.trim())
-        if (digits != null) send.putExtra("jid", "$digits@s.whatsapp.net")
+        share.jid?.let { send.putExtra("jid", it) }
+        val what = if (outgoing.folder) MediaPick.label(types) else outgoing.files[0].name
         if (!open(act, send)) {
-            return res(false, "WhatsApp wouldn't take ${file.name}. Nothing was attached or sent.", "not_sent")
+            return res(false, "WhatsApp wouldn't take $what. Nothing was attached or sent.", "not_sent")
         }
         val summary = if (digits != null) {
-            "I opened WhatsApp with ${file.name} attached for $name. It isn't sent yet: check it's $name's chat and tap Send."
+            "I opened WhatsApp with $what attached for $name. It isn't sent yet: check it's $name's chat and tap Send."
         } else {
-            "I opened WhatsApp with ${file.name} attached. It isn't sent yet: pick $name's chat and tap Send."
+            "I opened WhatsApp with $what attached. It isn't sent yet: pick $name's chat and tap Send."
         }
         return res(true, summary).apply {
-            put("attached", file.name)
+            put("attached", what)
             put("sent", false)
         }
     }

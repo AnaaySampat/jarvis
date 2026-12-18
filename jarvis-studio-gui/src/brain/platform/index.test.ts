@@ -268,6 +268,7 @@ describe("every native call sends every key Rust requires", () => {
       p.direct.call(target),
       p.direct.readNotifications("", ""),
       p.direct.pressNotification("mark_read", "WhatsApp", "Class group", false),
+      p.direct.pickMedia!(),
     ]);
     const required = requiredKeys();
     const missing: string[] = [];
@@ -278,7 +279,7 @@ describe("every native call sends every key Rust requires", () => {
       for (const k of keys!) if (!(k in (args ?? {}))) missing.push(`${name}.${k}`);
     }
     expect(missing).toEqual([]);
-    expect(invokeMock).toHaveBeenCalledTimes(18);
+    expect(invokeMock).toHaveBeenCalledTimes(19);
   });
 
   it("covers the overnight self-test's switch", async () => {

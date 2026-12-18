@@ -48,6 +48,7 @@ const COMMANDS: &[&str] = &[
     "get_device_stats",
     "capture_screenshot",
     "pick_folder",
+    "pick_media",
     "list_directory",
     "read_file",
     "clock_action",

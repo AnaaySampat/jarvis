@@ -307,6 +307,10 @@ object DecisionCore {
     fun attachesFile(payload: JSONObject): Boolean =
         payload.optString("action") == "message" && payload.optString("file").isNotBlank()
 
+    /** What a message attaches, as the card named it ("Jet.html", "3 photos"); "" for words. */
+    fun attachedLabel(payload: JSONObject): String =
+        if (!attachesFile(payload)) "" else payload.optString("fileName").trim().ifEmpty { "the file" }
+
     /** What the lock screen shows instead of the person and the words. */
     fun lockedText(kind: String): String = when (kind) {
         "call" -> "JARVIS needs your OK to place a call"
@@ -390,13 +394,14 @@ object DecisionCore {
         file = payload.optString("file")
     }
 
-    /** The result notification's title for an answer given away from the app. */
-    fun resultTitle(kind: String, attaches: Boolean, ok: Boolean): String = when {
+    /** The result notification's title for an answer given away from the app; [attached] is
+     *  [attachedLabel], "" for words. */
+    fun resultTitle(kind: String, attached: String, ok: Boolean): String = when {
         ok && kind == "call" -> "JARVIS placed the call"
-        ok && attaches -> "JARVIS attached the file: tap Send in WhatsApp"
+        ok && attached.isNotEmpty() -> "JARVIS attached $attached: tap Send in WhatsApp"
         ok -> "JARVIS sent it"
         kind == "call" -> "JARVIS couldn't place the call"
-        attaches -> "JARVIS couldn't attach the file"
+        attached.isNotEmpty() -> "JARVIS couldn't attach $attached"
         else -> "JARVIS couldn't send it"
     }
 }
@@ -875,7 +880,7 @@ object Decisions {
     private fun postResult(ctx: Context, row: DecisionEntity, ok: Boolean, summary: String) {
         try {
             val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
-            val title = DecisionCore.resultTitle(row.kind, DecisionCore.attachesFile(payload), ok)
+            val title = DecisionCore.resultTitle(row.kind, DecisionCore.attachedLabel(payload), ok)
             val n = NotificationCompat.Builder(ctx, PhonePlugin.REMINDER_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)

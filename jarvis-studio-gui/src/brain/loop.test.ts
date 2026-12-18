@@ -1289,7 +1289,7 @@ describe("runTurn — said it did it but didn't", () => {
       // No card: words never stand in for a file the user asked for (device run 2026-12-17).
       expect(dispatched).toEqual([]);
       expect(seen.at(-1)!.at(-1)).toMatch(/make_artifact/);
-      expect(out.reply).toMatch(/only attach a page, document or code I made/);
+      expect(out.reply).toMatch(/attach a page, document or code I made, or photos/);
       expect(out.reply).not.toMatch(/make_artifact/);
     });
 

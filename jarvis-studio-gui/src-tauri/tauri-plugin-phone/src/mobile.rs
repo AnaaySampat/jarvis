@@ -90,6 +90,7 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(get_device_stats() -> DeviceStatsResponse, "getDeviceStats");
     mobile_command!(capture_screenshot() -> crate::models::CaptureScreenshotResponse, "captureScreenshot");
     mobile_command!(pick_folder() -> PickFolderResponse, "pickFolder");
+    mobile_command!(pick_media() -> serde_json::Value, "pickMedia");
     mobile_command!(list_directory(payload: FileOpRequest) -> ListDirectoryResponse, "listDirectory");
     mobile_command!(read_file(payload: FileOpRequest) -> ReadFileResponse, "readFile");
     mobile_command!(clock_action(payload: ClockActionRequest) -> ActionResponse, "clockAction");

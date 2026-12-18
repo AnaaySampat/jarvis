@@ -23,6 +23,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -30,9 +31,12 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.widget.TextView
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -597,7 +601,8 @@ internal class CommActionArgs {
     var route: String = ""
     /** call on WhatsApp: video instead of voice. */
     var video: Boolean = false
-    /** message on WhatsApp: a file JARVIS made, as Outbox.save wrote it (its path). */
+    /** message on WhatsApp: a file JARVIS made, as Outbox.save wrote it (its path), or the
+     *  folder of photos pickMedia copied (all of them are attached). */
     var file: String = ""
 }
 
@@ -2721,6 +2726,88 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         out.put("uri", uri.toString())
         out.put("name", name)
         invoke.resolve(out)
+    }
+
+    // ── Photos to send on WhatsApp (MediaPick.kt) ────────────────────────────────
+    // Android's photo picker (the backported one, or a document picker, on older phones):
+    // nothing to grant, and JARVIS reads only what the user ticks. What they pick is copied
+    // into one Outbox folder at once: a send can wait 2 h on its notification (Decisions.kt),
+    // longer than the picker's grant is sure to last. The folder's path is what a WhatsApp
+    // message attaches (comms.ts, DirectActions.whatsappFile).
+
+    @Command
+    fun pickMedia(invoke: Invoke) {
+        // Android starts no activity for an app that isn't in front (a WhatsApp or Telegram
+        // command), and the picker's answer would never come.
+        if (!AppFront.inFront) {
+            invoke.resolve(pickFailure("Open JARVIS to pick the photos: nothing was attached or sent.", "needs_foreground"))
+            return
+        }
+        val intent = ActivityResultContracts.PickMultipleVisualMedia()
+            .createIntent(activity, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        startActivityForResult(invoke, intent, "pickMediaResult")
+    }
+
+    @ActivityCallback
+    private fun pickMediaResult(invoke: Invoke, activityResult: ActivityResult) {
+        val uris = ActivityResultContracts.PickMultipleVisualMedia()
+            .parseResult(activityResult.resultCode, activityResult.data)
+        if (uris.isEmpty()) {
+            invoke.resolve(pickFailure("No photos were picked, so nothing was attached or sent.", "nothing_picked"))
+            return
+        }
+        // Off the main thread: a video can take seconds to copy.
+        launchCommand(invoke) { invoke.resolve(copyPicked(uris)) }
+    }
+
+    private fun pickFailure(summary: String, code: String): JSObject =
+        result(false, summary).apply { put("code", code) }
+
+    /** Copy what was picked, in the order picked, into a new Outbox folder. */
+    private fun copyPicked(uris: List<Uri>): JSObject {
+        val resolver = activity.contentResolver
+        class Item(val uri: Uri, val name: String?, val size: Long, val type: String)
+        val items = uris.map { uri ->
+            var name: String? = null
+            var size = 0L
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    name = if (c.isNull(0)) null else c.getString(0)
+                    size = if (c.isNull(1)) 0L else c.getLong(1)
+                }
+            }
+            Item(uri, name, size, resolver.getType(uri) ?: MediaPick.OCTET)
+        }
+        val label = MediaPick.label(items.map { it.type })
+        val wanted = items.sumOf { it.size }
+        if (!MediaPick.fits(wanted, activity.cacheDir.usableSpace)) {
+            return pickFailure("What you picked comes to ${wanted / (1024 * 1024)} MB, more than the phone has room to copy. Pick fewer: nothing was attached or sent.", "too_large")
+        }
+        val dir = Outbox.newFolder(activity.cacheDir)
+        return try {
+            val types = MimeTypeMap.getSingleton()
+            val names = JSArray()
+            var bytes = 0L
+            items.forEachIndexed { i, item ->
+                val own = item.name?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
+                val saysItsType = own != null && types.getMimeTypeFromExtension(own) == item.type
+                val saved = MediaPick.savedName(i, item.name, if (saysItsType) null else types.getExtensionFromMimeType(item.type))
+                val input = resolver.openInputStream(item.uri) ?: throw java.io.IOException("couldn't open ${item.name ?: "a pick"}")
+                input.use { from -> java.io.File(dir, saved).outputStream().use { bytes += from.copyTo(it) } }
+                names.put(MediaPick.shownName(saved))
+            }
+            result(true, "Picked $label.").apply {
+                put("path", dir.absolutePath)
+                put("label", label)
+                put("count", items.size)
+                put("bytes", bytes)
+                put("names", names)
+            }
+        } catch (e: Exception) {
+            dir.deleteRecursively()
+            android.util.Log.w("PhonePlugin", "copying the pick failed", e)
+            pickFailure("I couldn't copy what you picked (${e.message ?: e.javaClass.simpleName}), so nothing was attached or sent.", "pick_failed")
+        }
     }
 
     /** Walk from the granted tree root through `/`-separated path segments. */
