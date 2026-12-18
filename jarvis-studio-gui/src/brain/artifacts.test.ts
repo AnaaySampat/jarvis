@@ -74,7 +74,11 @@ describe("make_artifact", () => {
     const failed = await makeArtifact(ask(), async () => {
       throw new Error("quota");
     });
-    expect(failed).toMatchObject({ ok: false, error: "model_failed" });
+    expect(failed).toMatchObject({
+      ok: false,
+      error: "model_failed",
+      summary: "I couldn't write it: quota.",
+    });
     expect(await makeArtifact(ask(), async () => "  ")).toMatchObject({ ok: false });
     expect(await makeArtifact(ask(), async () => "no tags at all")).toMatchObject({ ok: false });
     expect(await makeArtifact(ask({ editId: "nope" }), async () => PAGE)).toMatchObject({

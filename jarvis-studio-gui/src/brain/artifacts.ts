@@ -192,8 +192,11 @@ export async function makeArtifact(
       await write(writerMessages(kind, title, request, language, old?.content)),
     );
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: "model_failed", summary: `I couldn't write it: ${why}` };
+    const why = (error instanceof Error ? error.message : String(error)).trim();
+    // A sentence of its own: "…before the end The rest of that request didn't run." read
+    // as one on the phone (device run 2026-12-18).
+    const said = /[.!?…]$/.test(why) ? why : `${why}.`;
+    return { ok: false, error: "model_failed", summary: `I couldn't write it: ${said}` };
   }
   if (!content || (kind === "page" && !/<[a-z!]/i.test(content))) {
     return {

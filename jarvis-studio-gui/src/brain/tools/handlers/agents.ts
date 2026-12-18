@@ -51,13 +51,20 @@ export const artifact: Handler = (spec, deps) =>
       editId: String(spec.edit_id ?? ""),
     },
     async (messages) => {
+      // The model that answered ("gemini-3.8-flash ok 4.2s"), so a cut-off names it: one
+      // that came back cut off after 4.2 s on the phone (2026-12-18) had no route on record.
+      let model = "";
       const r = await chatOverLadder(messages, [], deps.config, deps.onFallback, {
         longWrite: true,
         timeoutMs: 150_000,
         signal: deps.signal,
+        onAttempt: (line) => {
+          model = line.split(" ")[0] ?? "";
+        },
       });
       // A half page saved as "Made" would be a claim the result doesn't back (rule 3).
-      if (r.cutOff) throw new Error("the model ran out of room before the end");
+      if (r.cutOff)
+        throw new Error(`the model${model ? ` (${model})` : ""} ran out of room before the end`);
       return r.text ?? "";
     },
   );

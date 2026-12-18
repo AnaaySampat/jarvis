@@ -146,6 +146,9 @@ phone the same night; "device" below means checked there over adb, "tests" means
 - **Self-test rows in the card's padding** (tests, `SelfTest.test.jsx`). The device run's note said Check my setup,
   but its own log names the self-test: its results, error and the intent log sat straight in the card, outside
   any field. Check my setup's rows were already inside fields.
+- **make_artifact's failure names the model and ends its sentence** (tests, `agents.test.ts`, `artifacts.test.ts`).
+  A cut-off now reads "the model (gemini-…) ran out of room before the end."; the reply had run it into "The rest
+  of that request didn't run". The cut-off itself is open (below).
 - **Paper size from the phone's own data** (tests, `PaperSizeTest`). Android 9+ asks ICU (`LocaleData.getPaperSize`)
   for the locale's paper; CLDR's Letter list is only the fallback before Android 9 or if ICU fails.
 
@@ -155,6 +158,14 @@ phone the same night; "device" below means checked there over adb, "tests" means
 - Settings switches and Playbooks checkboxes aren't in the accessibility tree. A model reply showed literal `**`
   ("Added **Note:** …", after an MCP add_note): not reproduced from code, since every reply surface renders through
   `InlineMarkdown`, which draws that text bold; the exact reply wasn't kept. Record the whole text if it shows again.
+- **make_artifact cut off** on 2 of 3 one-line pages (once after 4.2 s), cause not shown from code. A long write sends
+  no output cap: Gemini keeps its default (thinking counts against it), OpenAI-style routes send neither
+  `max_tokens` nor `reasoning_effort`, so a reasoning model's provider default applies, and a cut-off fails at once
+  without trying another route. Which route cut off wasn't on record; the failure now names it. Next repro: read the
+  model from the reply, then decide between an explicit cap per provider and one more route on a cut-off.
+  The ranked list in Settings showing `z-ai/glm-5.3:free` (OpenRouter) at #2 is the ranker's score order, not the
+  request ladder: `routesFor` keeps OpenRouter, NVIDIA and Mistral out of the ranked part (tail only) unless the user
+  picked one as the provider, so it isn't a rule-13 breach, but the list reads as if it were the order tried.
 - With the MCP server off, "use the laptop notes server…" made the model start a phone task looking for a Notes app.
   Once the model called an MCP read with no arguments ("search_notes needs query", nothing sent).
 - "volume up, volume up" (to the model because a TV is paired) took 63 s and 14 calls, though the result was right.
