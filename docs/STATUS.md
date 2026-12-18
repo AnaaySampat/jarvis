@@ -136,14 +136,20 @@ phone the same night; "device" below means checked there over adb, "tests" means
   `OutboxTest`, `DecisionCoreTest`), dispatch and three replay fixtures (the turns after each refusal are
   constructed). Not known yet: whether WhatsApp honours `jid` with `ACTION_SEND_MULTIPLE`; if not, it asks which chat.
   Known cost: "share my photo on Instagram" is refused as a phone task too (the guard reads the request's words).
+- **Memory's section tabs** (headless Chrome at 412 px, the width of a 1080-wide phone). The six tabs wrap onto two
+  rows with whole labels instead of "A… / Pl… / S…".
+- **Self-test rows in the card's padding** (tests, `SelfTest.test.jsx`). The device run's note said Check my setup,
+  but its own log names the self-test: its results, error and the intent log sat straight in the card, outside
+  any field. Check my setup's rows were already inside fields.
 - **Paper size from the phone's own data** (tests, `PaperSizeTest`). Android 9+ asks ICU (`LocaleData.getPaperSize`)
   for the locale's paper; CLDR's Letter list is only the fallback before Android 9 or if ICU fails.
 
 *Still open:*
 - First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;
   the next launch spoke at about 6 s).
-- Settings switches and Playbooks checkboxes aren't in the accessibility tree; Memory's tab labels truncate to
-  "A… / Pl… / S…"; Check my setup's rows sit outside the card padding; a model reply showed literal `**` markup.
+- Settings switches and Playbooks checkboxes aren't in the accessibility tree. A model reply showed literal `**`
+  ("Added **Note:** …", after an MCP add_note): not reproduced from code, since every reply surface renders through
+  `InlineMarkdown`, which draws that text bold; the exact reply wasn't kept. Record the whole text if it shows again.
 - With the MCP server off, "use the laptop notes server…" made the model start a phone task looking for a Notes app.
   Once the model called an MCP read with no arguments ("search_notes needs query", nothing sent).
 - "volume up, volume up" (to the model because a TV is paired) took 63 s and 14 calls, though the result was right.

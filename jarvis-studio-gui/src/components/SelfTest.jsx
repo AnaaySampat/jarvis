@@ -74,10 +74,12 @@ function Overnight({ now = () => new Date(), onPhone = false }) {
   }, []);
   if (state === null && onPhone)
     return (
-      <p className="sp-desc" role="status">
-        Couldn&apos;t read the overnight self-test&apos;s switch from the phone. Close and reopen
-        Settings to try again.
-      </p>
+      <div className="sp-field">
+        <p className="sp-desc" role="status">
+          Couldn&apos;t read the overnight self-test&apos;s switch from the phone. Close and reopen
+          Settings to try again.
+        </p>
+      </div>
     );
   if (!state) return null;
   const set = async (on) => {
@@ -160,13 +162,21 @@ export function SelfTestGroup({ onRun, sysInfo, pcState, now, onPhone = false })
         </button>
       </Field>
       <Overnight now={now} onPhone={onPhone} />
-      {error && <p className="sp-desc">The self-test couldn't run: {error}</p>}
+      {error && (
+        <div className="sp-field">
+          <p className="sp-desc">The self-test couldn&apos;t run: {error}</p>
+        </div>
+      )}
       {t && (
         <>
-          <p className="sp-desc" role="status">
-            {t.passed} passed, {t.failed} failed, {t.skipped} skipped.
-          </p>
-          <Results results={t.results} />
+          {/* Inside a field: straight in the card, the rows sat flush with its edge
+              (device run 2026-12-17). */}
+          <div className="sp-field">
+            <p className="sp-desc" role="status">
+              {t.passed} passed, {t.failed} failed, {t.skipped} skipped.
+            </p>
+            <Results results={t.results} />
+          </div>
           <Field hint="Saved as JSON shaped like the foundation evidence ledger. Not live runs: the foundation gate doesn't count it.">
             <button
               type="button"
@@ -194,32 +204,34 @@ export function IntentLogGroup() {
   const s = intentSummary(entries);
   return (
     <Group title="Typed intent (logging)">
-      <p className="sp-desc">
-        For two weeks, each request you make here logs what the English word lists decided (how hard
-        it is, which tools to offer) beside what the model made of it. Nothing changes how JARVIS
-        answers. It stays on this phone, with the first 80 characters of each request.
-      </p>
-      {s.turns === 0 ? (
-        <p className="sp-desc">Nothing logged yet.</p>
-      ) : (
-        <ul className="sp-selftest">
-          <li>
-            {s.turns} requests; the model rated {s.labelled}.
-          </li>
-          <li>
-            Class differed on {s.class_differs}: the words rated {s.words_lighter} lighter and{" "}
-            {s.words_heavier} heavier than the model.
-          </li>
-          <li>
-            {s.missed_turns} needed tools the words didn't offer
-            {s.missed_turns ? ` (${groupsLine(s.missed_by_group)})` : ""}.
-          </li>
-          <li>
-            {s.unused_turns} were offered tools they didn't use
-            {s.unused_turns ? ` (${groupsLine(s.unused_by_group)})` : ""}.
-          </li>
-        </ul>
-      )}
+      <div className="sp-field">
+        <p className="sp-desc">
+          For two weeks, each request you make here logs what the English word lists decided (how
+          hard it is, which tools to offer) beside what the model made of it. Nothing changes how
+          JARVIS answers. It stays on this phone, with the first 80 characters of each request.
+        </p>
+        {s.turns === 0 ? (
+          <p className="sp-desc">Nothing logged yet.</p>
+        ) : (
+          <ul className="sp-selftest">
+            <li>
+              {s.turns} requests; the model rated {s.labelled}.
+            </li>
+            <li>
+              Class differed on {s.class_differs}: the words rated {s.words_lighter} lighter and{" "}
+              {s.words_heavier} heavier than the model.
+            </li>
+            <li>
+              {s.missed_turns} needed tools the words didn't offer
+              {s.missed_turns ? ` (${groupsLine(s.missed_by_group)})` : ""}.
+            </li>
+            <li>
+              {s.unused_turns} were offered tools they didn't use
+              {s.unused_turns ? ` (${groupsLine(s.unused_by_group)})` : ""}.
+            </li>
+          </ul>
+        )}
+      </div>
       <Field>
         <button
           type="button"

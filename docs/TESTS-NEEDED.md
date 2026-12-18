@@ -18,6 +18,8 @@ Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a perso
 - [ ] **Working on it.** During a slow tool (a web search, a phone task) the line under the running row reads
   "Working on it…", not "Thinking…".
 - [ ] **Keyboard.** Type a request on the home bar and press Enter (no harness): the keyboard closes.
+- [ ] **Memory tabs and self-test rows** (second pass). Memory shows all six section names in two rows, none cut
+  short; Settings ▸ Diagnostics ▸ Run self-test lists its results inside the card's padding, as the intent log does.
 - [ ] **File requests by voice.** "Send that page to <contact> by SMS" and "send my photos to <contact>" never give a
   words-only send card or a phone-task card (photos: see the next section).
 - [ ] **Model-only words.** An MCP call that never answers and an Accessibility-off request: the reply has no

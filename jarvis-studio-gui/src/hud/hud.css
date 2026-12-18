@@ -646,9 +646,12 @@ html.app-mobile--overlay-open body {
   display: flex;
   flex-direction: column;
 }
-/* Sections as a segmented control, like Customize's choices. */
+/* Sections as a segmented control, like Customize's choices. Six sections don't fit one
+   row of a phone (on a 1080-wide screen they read "A… / Pl… / S…"), so the segments wrap
+   onto a second row, each as wide as its whole label, the rows filled edge to edge. */
 .home--phone .memx-nav {
   flex-direction: row;
+  flex-wrap: wrap;
   gap: 0;
   margin: 12px 16px 0;
   padding: 3px;
@@ -659,11 +662,11 @@ html.app-mobile--overlay-open body {
 .home--phone .memx-navbtn {
   display: flex;
   align-items: center;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   justify-content: center;
-  min-width: 0;
+  max-width: 100%;
   min-height: 38px;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border: none;
   border-radius: 8px;
   background: none;
@@ -677,9 +680,9 @@ html.app-mobile--overlay-open body {
 .home--phone .memx-sw {
   display: none;
 }
+/* The whole label: a segment that can't fit wraps to the next row instead. */
 .home--phone .memx-navl {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
 }
 .home--phone .memx-navnote {

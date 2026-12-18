@@ -1,6 +1,6 @@
 import { act, create } from "react-test-renderer";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SelfTestGroup } from "./SelfTest";
+import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 
 const native = vi.hoisted(() => ({ selfTestNightly: vi.fn(), artifactAction: vi.fn() }));
 vi.mock("../brain/platform", () => ({ ...native, readEcosystemHealth: vi.fn() }));
@@ -112,4 +112,46 @@ it("names an older night by its date, and counts a failure", async () => {
   });
   const view = await render();
   expect(status(view)).toMatch(/^Night of .*14.*: 8 passed, 1 failed, 6 skipped\.$/);
+});
+
+/** The card's own rows: the first host element under each child of `.sp-well`. */
+function wellRows(view) {
+  const well = view.root.find((n) => n.props.className === "sp-well");
+  const rows = (node) =>
+    node.children.flatMap((c) =>
+      typeof c === "string" ? [c] : typeof c.type === "string" ? [c] : rows(c),
+    );
+  return rows(well);
+}
+const padded = (row) =>
+  typeof row !== "string" &&
+  String(row.props.className ?? "")
+    .split(" ")
+    .includes("sp-field");
+
+it("keeps every row inside the card's padding (device run 2026-12-17)", async () => {
+  native.selfTestNightly.mockResolvedValue({ enabled: false, nights: [] });
+  const file = nightFile("2026-12-16");
+  let view;
+  await act(async () => {
+    view = create(
+      <SelfTestGroup
+        onRun={vi.fn(async () => file)}
+        sysInfo={{}}
+        pcState=""
+        now={morning}
+        onPhone
+      />,
+    );
+  });
+  await act(async () => button(view, "Run self-test").props.onClick());
+  expect(text(view.root.findByProps({ className: "sp-selftest-passed" }))).toContain(
+    "Media volume",
+  );
+  expect(wellRows(view).filter((r) => !padded(r))).toEqual([]);
+  let log;
+  await act(async () => {
+    log = create(<IntentLogGroup />);
+  });
+  expect(wellRows(log).filter((r) => !padded(r))).toEqual([]);
 });
