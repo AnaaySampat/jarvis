@@ -137,6 +137,26 @@ describe("native availability and uncertain outcomes", () => {
     );
   });
 
+  it("leaves Accessibility settings closed when access is already on", async () => {
+    invokeMock.mockResolvedValue({ ok: true, sdk: 36, permissions: { accessibility: true } });
+    const reply = await androidPlatform.requestToolAccess!("phone_task");
+    expect(reply).toMatchObject({ ok: true, summary: expect.stringContaining("nothing was opened") });
+    expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|open_accessibility_settings", expect.anything());
+    expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|open_accessibility_settings");
+  });
+
+  it("opens Accessibility settings when access is off or unknown", async () => {
+    for (const health of [{ ok: true, sdk: 36, permissions: { accessibility: false } }, null]) {
+      invokeMock.mockReset();
+      invokeMock.mockImplementation(async (cmd: string) =>
+        cmd === "plugin:phone|health_status" ? health : { ok: true, summary: "Accessibility settings opened." },
+      );
+      const reply = await androidPlatform.requestToolAccess!("take_screenshot");
+      expect(reply.summary).toContain("settings opened");
+      expect(invokeMock.mock.calls.map((c) => c[0])).toContain("plugin:phone|open_accessibility_settings");
+    }
+  });
+
   it("checks current volume and a delayed original receipt without setting volume twice", async () => {
     let finish!: (r: unknown) => void;
     invokeMock.mockImplementation((cmd: string) =>

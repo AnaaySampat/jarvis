@@ -1405,8 +1405,18 @@ export const androidPlatform: Platform = {
     return availability;
   },
   async requestToolAccess(tool) {
-    if (tool === "phone_task" || tool === "run_workflow" || tool === "take_screenshot")
+    if (tool === "phone_task" || tool === "run_workflow" || tool === "take_screenshot") {
+      // Already on: Settings would only pull the user out of JARVIS (a model asked for it
+      // after a photo pick was closed, device run 2026-12-18). Notification access is the
+      // same no-op natively.
+      const health = await readEcosystemHealth();
+      if (health?.ok && health.permissions.accessibility === true)
+        return {
+          ok: true,
+          summary: "JARVIS already has Accessibility access, so nothing was opened.",
+        };
       return androidPlatform.openAccessibilitySettings();
+    }
     if (tool === "read_notifications" || tool === "act_on_notification")
       return requestNotificationAccess();
     if (tool === "read_file" || tool === "list_directory") return pickGrantedFolder();
