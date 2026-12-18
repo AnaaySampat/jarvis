@@ -48,6 +48,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "tools_brief" => run(args, |(tools,): (Vec<Value>,)| {
             pc_tools::tools_brief(&tools)
         }),
+        "tools_summary" => run(args, |(tools,): (Vec<Value>,)| {
+            pc_tools::tools_summary(&tools)
+        }),
         "tools_note" => run(
             args,
             |(tools, listing_id, revision): (Vec<Value>, String, u64)| {
@@ -164,6 +167,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         }),
         "mcp_tools_note" => run(args, |(label, tools): (String, Vec<mcp::McpTool>)| {
             mcp::tools_note(&label, &tools)
+        }),
+        "mcp_tools_summary" => run(args, |(label, tools): (String, Vec<mcp::McpTool>)| {
+            mcp::tools_summary(&label, &tools)
         }),
         _ => unknown(name),
     }

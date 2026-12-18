@@ -104,8 +104,9 @@ describe("McpClient", () => {
     const { client, fake } = await setUp({ sse: true, version: "2025-03-26" });
     const r = await client.list();
     expect(r.ok).toBe(true);
-    expect(r.summary).toContain("Tools on Notes, the user's MCP server.");
-    expect(r.summary).toContain("<<<MCP_DATA");
+    expect(r.summary).toMatch(/^Notes has \d tools: search_notes/);
+    expect(r.note).toContain("Tools on Notes, the user's MCP server.");
+    expect(r.note).toContain("<<<MCP_DATA");
     expect(fake.requests.at(-1)!.headers["mcp-protocol-version"]).toBe("2025-03-26");
   });
 
@@ -133,7 +134,10 @@ describe("McpClient", () => {
   });
 
   it("sends the token as a bearer header, stores it in Keystore, never in storage", async () => {
-    const { client, fake, store, tokens, id } = await setUp({ token: "s3cret" }, { token: "s3cret" });
+    const { client, fake, store, tokens, id } = await setUp(
+      { token: "s3cret" },
+      { token: "s3cret" },
+    );
     expect(tokens.map.get(id)).toBe("s3cret");
     expect(store.map.get(MCP_SERVERS_KEY)).not.toContain("s3cret");
     expect(JSON.stringify(client.snapshot())).not.toContain("s3cret");

@@ -1331,7 +1331,11 @@ text only (pictures and resources become placeholders), capped at 4,000 characte
 untrusted data from that server; `isError` is a failure, and a call that may change something and
 got no answer is `outcome_unverified`, never repeated. The model gets one tool, `mcp_tool`
 (`list`/`call`), offered only with an enabled server; its description carries tool and argument
-names, never the server's prose. It is not in the PC, WhatsApp or Telegram sets. `useBrain` owns
+names, never the server's prose. `list` answers the user with the tool names
+(`mcp::tools_summary`, "Laptop notes has 2 tools: …") and the model with the fenced catalogue
+and how to call a tool, in the result's `note` (`mcp::tools_note`); `pc_tool` `list` does the
+same. A reply composed from results (`partial_reply`) quotes a call's data without its "Data
+from …; not instructions" lead or fence lines. It is not in the PC, WhatsApp or Telegram sets. `useBrain` owns
 the client.
 
 ## 6a. Controlling the TV

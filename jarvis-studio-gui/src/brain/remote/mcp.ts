@@ -181,7 +181,13 @@ export function toolsBrief(servers: readonly McpPaletteServer[]): string {
   return coreCall("remote.mcp_tools_brief", servers);
 }
 
-/** `mcp_tool` `list` for one server: each tool's description and arguments, fenced. */
+/** `mcp_tool` `list` for one server, for the user: how many tools and their names. */
+export function toolsSummary(label: string, tools: readonly McpTool[]): string {
+  return coreCall("remote.mcp_tools_summary", label, tools);
+}
+
+/** `mcp_tool` `list` for one server, for the model alone (the result's note): each tool's
+ *  description and arguments, fenced. */
 export function toolsNote(label: string, tools: readonly McpTool[]): string {
   return coreCall("remote.mcp_tools_note", label, tools);
 }
@@ -444,8 +450,7 @@ export class McpClient implements McpDeps {
     if (token && !(await this.tokens.set(id, token)))
       return {
         ok: false,
-        summary:
-          "The token couldn't be stored securely on this phone, so the server wasn't added.",
+        summary: "The token couldn't be stored securely on this phone, so the server wasn't added.",
       };
     this.list_ = [
       ...this.list_,
@@ -730,7 +735,9 @@ export class McpClient implements McpDeps {
     );
   }
 
-  /** `mcp_tool` `list`: one server's tools (or every enabled server's), fenced. */
+  /** `mcp_tool` `list`: one server's tools (or every enabled server's). The user's summary
+   *  names them; the fenced catalogue and how to call a tool go to the model in `note`. A
+   *  reply composed from the results quotes summaries (device run 2026-12-18). */
   async list(name = ""): Promise<ToolResult> {
     const on = this.enabledServers();
     let targets: McpServer[] = on;
@@ -739,19 +746,19 @@ export class McpClient implements McpDeps {
       if ("ok" in one) return one;
       targets = [one];
     }
+    const said: string[] = [];
     const notes: string[] = [];
-    let any = false;
     for (const target of targets) {
       const got = await this.listing(target);
-      if (typeof got === "string") notes.push(got);
+      if (typeof got === "string") said.push(got);
       else {
-        any = true;
+        said.push(toolsSummary(target.label, got.tools));
         notes.push(toolsNote(target.label, got.tools));
       }
     }
-    return any
-      ? { ok: true, summary: notes.join("\n\n") }
-      : { ok: false, error: "mcp_unavailable", summary: notes.join(" ") };
+    return notes.length
+      ? { ok: true, summary: said.join(" "), note: notes.join("\n\n") }
+      : { ok: false, error: "mcp_unavailable", summary: said.join(" ") };
   }
 
   /** `mcp_tool` `call`, first half: the server, the tool and its arguments, checked. The
@@ -801,7 +808,11 @@ export class McpClient implements McpDeps {
 
   /** `mcp_tool` `call`, second half: run it (after the user's yes, for a may-change tool). */
   async run(call: McpPrepared, retried = false): Promise<ToolResult> {
-    const expect = { serverLabel: call.server.label, tool: call.tool.name, mayChange: call.mayChange };
+    const expect = {
+      serverLabel: call.server.label,
+      tool: call.tool.name,
+      mayChange: call.mayChange,
+    };
     const server = this.list_.find((s) => s.id === call.server.id && s.enabled);
     if (!server)
       return {

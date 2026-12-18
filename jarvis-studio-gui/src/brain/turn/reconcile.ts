@@ -20,6 +20,15 @@ export interface ReconcileContext {
   resultActivities: Map<string, ActivityEntry>;
 }
 
+/** Where to look for an action JARVIS has no receipt to check: the MCP server it ran on
+ *  (an MCP add_note was sent to "the phone", device run 2026-12-18), else the phone. */
+function placeToCheck(tool: string | undefined, result: ToolResult | undefined): string {
+  const server = (result?.data as { mcp_server?: unknown } | undefined)?.mcp_server;
+  if (typeof server === "string" && server.trim()) return server.trim();
+  if (tool === "mcp_tool") return "the MCP server it ran on";
+  return tool ? "the phone" : "whether it happened";
+}
+
 export function outcomeReconciler(ctx: ReconcileContext): (id: string) => Promise<ToolResult> {
   const { journal, run, deps, objective, executionResults, resultActivities } = ctx;
   return async (id: string): Promise<ToolResult> => {
@@ -35,7 +44,10 @@ export function outcomeReconciler(ctx: ReconcileContext): (id: string) => Promis
       return {
         ok: false,
         error: "no_native_receipt",
-        summary: "There's no record of that one I can check, sir. Check the phone before trying it again.",
+        summary: `There's no record of that one I can check, sir. Check ${placeToCheck(
+          operation?.tool,
+          executionResults.find((r) => r.result?.result_id === id),
+        )} before trying it again.`,
         note: "No checkable native receipt exists for that result_id in this workflow.",
       };
     if (original.status !== "unverified")

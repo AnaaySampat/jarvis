@@ -300,13 +300,15 @@ describe("a call", () => {
     expect(pc.sent.filter((m) => m.type === "tools.call")).toHaveLength(2);
   });
 
-  it("list returns the PC's descriptions fenced as data", async () => {
+  it("list names the tools for the user and gives the model their descriptions fenced", async () => {
     const { client } = await onClient();
     const r = await client.list();
     expect(r.ok).toBe(true);
-    expect(r.summary).toMatch(
+    expect(r.summary).toMatch(/^Your PC has \d read-only tools?: gmail\.search/);
+    expect(r.summary).not.toContain("PC_DATA");
+    expect(r.note).toMatch(
       /^Your PC's read-only tools \(listing listing-golden-good, revision 3\)/,
     );
-    expect(r.summary).toContain("<<<PC_DATA\ngmail.search (Gmail, version 2):");
+    expect(r.note).toContain("<<<PC_DATA\ngmail.search (Gmail, version 2):");
   });
 });

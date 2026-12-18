@@ -134,7 +134,13 @@ export function toolsBrief(tools: readonly PcTool[]): string {
   return coreCall("remote.tools_brief", tools);
 }
 
-/** `pc_tool` `list`: every tool's description and arguments, fenced as the PC's words. */
+/** `pc_tool` `list` for the user: how many tools and their names (the result's summary). */
+export function toolsSummary(tools: readonly PcTool[]): string {
+  return coreCall("remote.tools_summary", tools);
+}
+
+/** `pc_tool` `list` for the model (the result's note): every tool's description and
+ *  arguments, fenced as the PC's words. */
 export function toolsNote(tools: readonly PcTool[], listingId: string, revision: number): string {
   return coreCall("remote.tools_note", tools, listingId, revision);
 }
@@ -488,7 +494,11 @@ export class PcToolsClient {
   async list(): Promise<ToolResult> {
     const v = await this.ready();
     if ("ok" in v) return v;
-    return { ok: true, summary: toolsNote(v.tools, v.listingId, v.revision) };
+    return {
+      ok: true,
+      summary: toolsSummary(v.tools),
+      note: toolsNote(v.tools, v.listingId, v.revision),
+    };
   }
 
   /** `pc_tool` `call`: one read-only tool, with its arguments as a JSON object in text. */

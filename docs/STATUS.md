@@ -136,6 +136,11 @@ phone the same night; "device" below means checked there over adb, "tests" means
   `OutboxTest`, `DecisionCoreTest`), dispatch and three replay fixtures (the turns after each refusal are
   constructed). Not known yet: whether WhatsApp honours `jid` with `ACTION_SEND_MULTIPLE`; if not, it asks which chat.
   Known cost: "share my photo on Instagram" is refused as a phone task too (the guard reads the request's words).
+- **MCP and PC tool lists out of composed replies** (tests: core `partial_reply_quotes_a_tools_data_without_its_wrapping`,
+  `handlers/mcp.test.ts`, `loop.test.ts`). A list answers the user with the tool names; the fenced catalogue and
+  "To use one: action call…" go to the model in `note`, so the device run's fallback reply after a list and a hung
+  call no longer quotes them. A call's data is quoted without its lead or fence lines. `check_action_outcome` with
+  no receipt names the MCP server ("Check Laptop notes…") instead of the phone.
 - **Memory's section tabs** (headless Chrome at 412 px, the width of a 1080-wide phone). The six tabs wrap onto two
   rows with whole labels instead of "A… / Pl… / S…".
 - **Self-test rows in the card's padding** (tests, `SelfTest.test.jsx`). The device run's note said Check my setup,

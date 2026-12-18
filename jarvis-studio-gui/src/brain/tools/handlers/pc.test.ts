@@ -55,7 +55,8 @@ describe("pc_tool through the dispatcher", () => {
     const r = await run({ action: "list" });
     expect(r.ok).toBe(true);
     expect(r.summary).toContain("gmail.search");
-    expect(r.summary).toContain("<<<PC_DATA");
+    expect(r.summary).not.toContain("PC_DATA");
+    expect(r.note).toContain("<<<PC_DATA");
     expect(pc.sent.map((m) => m.type)).toEqual(["tools.list"]);
   });
 

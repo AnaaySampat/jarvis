@@ -295,6 +295,49 @@ describe("validated and deduplicated execution", () => {
     expect(journal.list()[0]!.operations).toHaveLength(1);
   });
 
+  it("names the MCP server, not the phone, when an MCP action has no receipt to check", async () => {
+    const journal = new WorkflowJournal();
+    results.push({
+      ok: false,
+      error: "outcome_unverified",
+      summary:
+        "Laptop notes didn't answer add_note clearly (timed out), so whether it ran is unknown: check before running it again.",
+      data: { mcp_server: "Laptop notes", mcp_tool: "add_note", may_change: true },
+      note: "Don't run it again without asking the user.",
+    });
+    replies.push(
+      {
+        text: "",
+        toolCalls: [
+          call("a", "mcp_tool", {
+            action: "call",
+            server: "Laptop notes",
+            tool: "add_note",
+            arguments: '{"text":"buy batteries"}',
+          }),
+        ],
+      },
+      { text: "", toolCalls: [call("b", "check_action_outcome", { result_id: "pending" })] },
+      answer,
+    );
+    onReply = () => {
+      if (replies[0]?.toolCalls[0]?.name === "check_action_outcome")
+        replies[0].toolCalls[0].args.result_id = journal.list()[0]?.results[0]?.result_id;
+    };
+    const withMcp = toolPalette(
+      { tier: "gemini", model: "m", keys: { gemini: ["k"] } },
+      { mcpServers: [{ label: "Laptop notes", tools: null }] },
+    );
+    await runTurn([{ role: "user", content: "add a note on my laptop: buy batteries" }], withMcp, {
+      ...deps,
+      journal,
+    });
+    expect(dispatched).toEqual(["mcp_tool", "check_action_outcome"]);
+    const told = String(seen.at(-1)!.at(-1));
+    expect(told).toContain("Check Laptop notes before trying it again.");
+    expect(told).not.toContain("Check the phone");
+  });
+
   it("updates saved action evidence when its native reply arrives after the chat turn", async () => {
     const journal = new WorkflowJournal();
     let arrived: (() => void) | undefined;

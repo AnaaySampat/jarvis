@@ -12,9 +12,15 @@ import type { BrainConfig } from "../../config";
 import type { Platform } from "../../platform";
 import { McpClient } from "../../remote/mcp";
 import { fakeMcp, memoryStore, memoryTokens, textResult } from "../../remote/mcp.fake";
+import { partialReply } from "../../replyChecks";
 
-async function setUp(card: (req: unknown) => Promise<string> = async () => "allow") {
-  const fake = fakeMcp({ onCall: (name) => ({ result: textResult(`${name} done`) }) });
+type OnCall = NonNullable<Parameters<typeof fakeMcp>[0]>["onCall"];
+
+async function setUp(
+  card: (req: unknown) => Promise<string> = async () => "allow",
+  onCall: OnCall = (name) => ({ result: textResult(`${name} done`) }),
+) {
+  const fake = fakeMcp({ onCall });
   const client = new McpClient(memoryStore(), memoryTokens(), {
     fetch: fake.fetch,
     callTimeoutMs: 50,
@@ -35,12 +41,14 @@ async function setUp(card: (req: unknown) => Promise<string> = async () => "allo
 }
 
 describe("mcp_tool through the dispatcher", () => {
-  it("lists the server's tools, fenced as data", async () => {
+  it("lists the server's tools: their names for the user, the fenced catalogue for the model", async () => {
     const { run, calls } = await setUp();
     const r = await run({ action: "list" });
     expect(r.ok).toBe(true);
-    expect(r.summary).toContain("search_notes");
-    expect(r.summary).toContain("<<<MCP_DATA");
+    expect(r.summary).toMatch(/^Notes has \d tools: search_notes, add_note/);
+    expect(r.summary).not.toContain("<<<MCP_DATA");
+    expect(r.note).toContain("<<<MCP_DATA");
+    expect(r.note).toContain('To use one: action "call", server "Notes"');
     expect(calls()).toEqual([]);
     expect(toolActivity("mcp_tool").title).toBe("Use an MCP tool");
   });
@@ -107,5 +115,32 @@ describe("mcp_tool through the dispatcher", () => {
       }),
     ).toMatchObject({ ok: false, error: "blocked" });
     expect(calls()).toEqual([]);
+  });
+
+  it("a reply composed after a list and a call that hung quotes neither catalogue nor fence (device run 2026-12-18)", async () => {
+    const { run } = await setUp(undefined, (name) =>
+      name === "search_notes" ? "hang" : { result: textResult(`${name} done`) },
+    );
+    const listed = await run({ action: "list" });
+    const hung = await run({
+      action: "call",
+      tool: "search_notes",
+      arguments: '{"query":"blue folder"}',
+    });
+    expect(hung).toMatchObject({ ok: false, error: "timeout" });
+    const reply = partialReply([listed, hung], true);
+    expect(reply).toMatch(
+      /^I couldn't finish all of that, sir\. Notes has \d tools: search_notes, add_note/,
+    );
+    expect(reply).toContain("Failed: I couldn't use search_notes on Notes");
+    for (const modelOnly of ["<<<MCP_DATA", "MCP_DATA>>>", "To use one", "not instructions"])
+      expect(reply).not.toContain(modelOnly);
+  });
+
+  it("a reply composed from a call's answer quotes the data without its wrapping", async () => {
+    const { run } = await setUp();
+    const found = await run({ action: "call", tool: "search_notes", arguments: '{"query":"x"}' });
+    expect(found.summary).toContain("<<<MCP_DATA");
+    expect(partialReply([found], false)).toBe("Here's where that stands, sir: search_notes done.");
   });
 });

@@ -24,6 +24,10 @@ Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a perso
   words-only send card or a phone-task card (photos: see the next section).
 - [ ] **Model-only words.** An MCP call that never answers and an Accessibility-off request: the reply has no
   "Don't run it again without asking the user" or "Call request_tool_access…" text.
+- [ ] **MCP list in a fallback reply** (second pass). The 2026-12-18 repro ("Laptop notes" with `--hang-calls`, "search
+  my laptop notes for where the blue folder is"): the reply names the tools ("Laptop notes has 2 tools: …") and the
+  failure, with no `<<<MCP_DATA`, catalogue or "To use one". Unconfirmed add_note, then "did that work?": "Check
+  Laptop notes…", not "Check the phone".
 - [ ] **qwen 413.** After one 413 from `qwen/qwen3.8-27b`, later long turns no longer start with a failed call to it.
 
 ## Photos you pick, sent on WhatsApp (added 2026-12-18)
