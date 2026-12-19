@@ -12,7 +12,7 @@ There's an ecosystem foundation preview that adds Health and private diagnostics
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
 · [Website](https://anaaysampat.github.io/jarvis/)
 · [Get started](#get-started)
-· [What's new in 3.1](https://github.com/AnaaySampat/jarvis/releases/tag/v3.1.0)
+· [What's new in 3.2](https://github.com/AnaaySampat/jarvis/releases/tag/v3.2.0)
 · [Windows companion](https://github.com/AnaaySampat/jarvis-windows)
 
 <p align="center"><img src="screenshot-home.png" width="340" alt="JARVIS for Android - home screen" /></p>
@@ -117,7 +117,7 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 
 ## Get started
 
-**Android 7.0+ · 64-bit ARM · Current release: v3.1.0**
+**Android 7.0+ · 64-bit ARM · Current release: v3.2.0**
 
 1. **[Grab the latest APK](https://github.com/AnaaySampat/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.

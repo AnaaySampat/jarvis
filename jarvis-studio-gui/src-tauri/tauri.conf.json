@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "JARVIS",
-  "version": "3.2.0-rc.3",
+  "version": "3.2.0",
   "identifier": "com.jarvis.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -94,7 +94,7 @@
       }
     },
     "android": {
-      "versionCode": 3020003
+      "versionCode": 3020004
     }
   }
 }

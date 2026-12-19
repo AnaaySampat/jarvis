@@ -1,0 +1,277 @@
+{
+  "versionName": "3.2.0",
+  "title": "JARVIS does stuff while it's closed, learns by watching you, and has a little buddy now",
+  "features": [
+    {
+      "id": "routines-closed",
+      "title": "Routines run with JARVIS closed",
+      "description": "Do Not Disturb on and volume at 20 every night? It just happens, no tap. Calls still ask you first."
+    },
+    {
+      "id": "blip",
+      "title": "Meet Blip",
+      "description": "A tiny drone on your home bar. Tap it to see what's up, hold it to pet it."
+    },
+    {
+      "id": "home-chat",
+      "title": "Your chat is on the home screen",
+      "description": "The whole thing, plus what JARVIS used for each reply. New chat puts the old one in Recent chats."
+    },
+    {
+      "id": "send-from-notification",
+      "title": "Send or Cancel from the notification",
+      "description": "Fix the words there too. The lock screen never shows who it's for or what it says."
+    },
+    {
+      "id": "whatsapp-files-photos",
+      "title": "Send files and photos on WhatsApp",
+      "description": "Stuff JARVIS made, or photos you pick. It attaches them, you hit Send."
+    },
+    {
+      "id": "missions",
+      "title": "Missions",
+      "description": "\"Every evening at 8, check the class group and tell me if the timetable changed.\" It only reads, it never replies for you."
+    },
+    {
+      "id": "what-did-i-miss",
+      "title": "What did I miss?",
+      "description": "Switch it on, then just ask. Messages, calls, calendar, all that. Codes show up as dots."
+    },
+    {
+      "id": "this",
+      "title": "Ask about \"this\"",
+      "description": "Pull JARVIS up over an email, a chat or a web page and say \"summarise this\"."
+    },
+    {
+      "id": "teach-by-showing",
+      "title": "Teach it by showing it",
+      "description": "Hit record, do the thing once, test it three times. Now it's a command. Under Memory ▸ Playbooks."
+    },
+    {
+      "id": "learn-from-tasks",
+      "title": "It learns from your phone tasks",
+      "description": "Turn it on, and stuff you ask for a lot gets way quicker. It still asks before it hits Send."
+    },
+    {
+      "id": "telegram",
+      "title": "JARVIS on Telegram",
+      "description": "Make your own bot and text it from anywhere. It won't message people for you."
+    },
+    {
+      "id": "answers-closed",
+      "title": "It can answer while it's closed",
+      "description": "WhatsApp and Telegram commands get a reply without you opening the app. Turn on \"Answer with JARVIS closed\"."
+    },
+    {
+      "id": "google-cast",
+      "title": "Put this on the TV",
+      "description": "Works with Chromecast and Google TV now. Videos, songs, pictures and YouTube links."
+    },
+    {
+      "id": "earbuds",
+      "title": "Hands-free with earbuds",
+      "description": "Talk over JARVIS to cut it off, and ask a follow-up without \"Hey Jarvis\". Short answers in the car."
+    },
+    {
+      "id": "mcp",
+      "title": "Plug in your own tools",
+      "description": "Add your own MCP servers in Settings ▸ Devices. Anything that might change something asks first."
+    },
+    {
+      "id": "standing-reminders",
+      "title": "Reminders that wait",
+      "description": "\"Next time I get home\" or \"when Priya messages\" instead of a time."
+    },
+    {
+      "id": "brief-me",
+      "title": "Brief me",
+      "description": "A routine can give you the weather and the rest of your day in its notification."
+    },
+    {
+      "id": "which-priya",
+      "title": "\"Which Priya?\"",
+      "description": "Same name twice? You get a button for each, and it remembers who you picked."
+    },
+    {
+      "id": "whatsapp-only-contacts",
+      "title": "Finds people you only saved in WhatsApp"
+    },
+    {
+      "id": "about-you",
+      "title": "About you",
+      "description": "Tell JARVIS about yourself and pick its personality."
+    },
+    {
+      "id": "languages",
+      "title": "Hindi and English",
+      "description": "Mix them however you like. Pick yours under \"Languages I speak\"."
+    },
+    {
+      "id": "undo",
+      "title": "Undo",
+      "description": "Puts back the last switch or volume change."
+    },
+    {
+      "id": "quick-tile",
+      "title": "Talk to Jarvis tile",
+      "description": "Add it to Quick Settings and you're one tap away."
+    },
+    {
+      "id": "switches-while-busy",
+      "title": "Switches while it's busy",
+      "description": "Torch, volume and Do Not Disturb work while JARVIS is doing something else."
+    },
+    {
+      "id": "follow-up",
+      "title": "Keep talking",
+      "description": "In conversation mode it listens for your follow-up, and says \"On it\" when something will take a while."
+    },
+    {
+      "id": "notification-actions",
+      "title": "Clean up notifications by voice",
+      "description": "\"Mark the family group as read\", \"archive that email\", \"mute this group\"."
+    },
+    {
+      "id": "alarm-clash",
+      "title": "Alarm too late?",
+      "description": "If tomorrow starts before your alarm does, JARVIS offers an earlier one."
+    },
+    {
+      "id": "check-my-setup",
+      "title": "Check my setup",
+      "description": "One tap checks everything, and anything broken comes with a button to fix it."
+    },
+    {
+      "id": "remember-this",
+      "title": "Remember this",
+      "description": "Say something your own way, tap the button, and next time it's instant."
+    },
+    {
+      "id": "task-plan",
+      "title": "See the plan",
+      "description": "Phone tasks show their steps, and can stop to ask you something halfway."
+    },
+    {
+      "id": "approvals",
+      "title": "See what you usually OK",
+      "description": "Under Memory ▸ Approvals, and you can make it forget."
+    },
+    {
+      "id": "clear-errors",
+      "title": "Errors that make sense",
+      "description": "Plain words, and a button that fixes it."
+    },
+    {
+      "id": "overnight-digest",
+      "title": "Memory digest while you sleep",
+      "description": "It runs while your phone charges, even with JARVIS closed."
+    },
+    {
+      "id": "new-look-bits",
+      "title": "New startup screen and Appearance menu"
+    }
+  ],
+  "fixes": [
+    {
+      "id": "no-more-hanging",
+      "title": "No more hanging forever",
+      "description": "When an AI model, the speech service or a website goes quiet halfway through, JARVIS gives up and moves on."
+    },
+    {
+      "id": "consent-any-language",
+      "title": "Asks first in any language",
+      "description": "Messages and calls ask for your OK no matter what language your phone is in."
+    },
+    {
+      "id": "long-replies",
+      "title": "Long answers get read out",
+      "description": "And typing over one stops it."
+    },
+    {
+      "id": "charts-aloud",
+      "title": "Charts aren't read out as code"
+    },
+    {
+      "id": "okay-answer",
+      "title": "\"Okay\" counts as an answer"
+    },
+    {
+      "id": "wake-then-pause",
+      "title": "\"Hey Jarvis\", pause, then talk",
+      "description": "That works now. If it heard nothing, it says so."
+    },
+    {
+      "id": "stuck-speaking",
+      "title": "No more getting stuck on \"Speaking\""
+    },
+    {
+      "id": "later-day-reminders",
+      "title": "Reminders for another day ring",
+      "description": "Even if you restarted your phone."
+    },
+    {
+      "id": "late-routines",
+      "title": "Late-night routines",
+      "description": "One that runs after midnight doesn't skip the next night, and one that failed gets another go."
+    },
+    {
+      "id": "switching-chats",
+      "title": "Switching chats keeps both",
+      "description": "No more lost or doubled chats."
+    },
+    {
+      "id": "expired-key",
+      "title": "Expired Gemini keys",
+      "description": "It tells you, instead of just failing."
+    },
+    {
+      "id": "groq-voice-keys",
+      "title": "Voice tries all your Groq keys"
+    },
+    {
+      "id": "search-on-phone",
+      "title": "Web searches stay on your phone when your PC is off"
+    },
+    {
+      "id": "web-pages",
+      "title": "Reads more websites",
+      "description": "And giant pages don't choke it."
+    },
+    {
+      "id": "folder-pdf",
+      "title": "PDFs in your folder",
+      "description": "It tells you to attach it, instead of making a mess."
+    },
+    {
+      "id": "pdf-a4",
+      "title": "Save as PDF uses A4",
+      "description": "Unless you're somewhere that uses Letter."
+    },
+    {
+      "id": "risky-buttons",
+      "title": "Asks before sneaky Delete and Share buttons"
+    },
+    {
+      "id": "unanswered",
+      "title": "Not answering isn't a \"no\" anymore"
+    },
+    {
+      "id": "places-down",
+      "title": "Says when the map service is down",
+      "description": "Instead of \"nothing nearby\"."
+    },
+    {
+      "id": "going-in-circles",
+      "title": "Notices when it's going in circles, and stops"
+    },
+    {
+      "id": "stop-button",
+      "title": "The floating STOP only shows up over other apps"
+    },
+    {
+      "id": "small-fixes",
+      "title": "Small stuff",
+      "description": "The keyboard goes away after you send, and sharing a theme works."
+    }
+  ]
+}

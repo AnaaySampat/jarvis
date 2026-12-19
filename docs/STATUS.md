@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **3.1.0** (Android build 3010001, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.2.0** (Android build 3020004, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08); entries dated later were added with their change. History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -10,7 +10,15 @@ code 2026-11-28 (last code commit 2026-11-08); entries dated later were added wi
 
 Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Sony KD-55X8500D (Android TV 8.0).
 
-**Published: v3.1.0 (2026-12-04)**, built and signed by the release workflow from its tag. The v3.0.0 GitHub release
+**Release 3.2.0 (2026-12-19).** Everything since 3.1.0; 3.2.0-rc.1 to rc.3 were test builds and never published. What
+ran on the phone is the 2026-12-17 run below (rc.3) plus the fixes marked "device" under it; the rest, the 12-18 and
+12-19 fixes included, has only been through tests, and its notes say so.
+Emulator, 2026-12-19 (x86_64 debug build of 3.2.0 over 3.1.0): the upgrade kept the old chats and showed them on the
+home; the startup screen, Blip and the 3D home drew; "what's the weather" and "what time is it" were answered; with a
+dead Gemini key Google's 401 became "An API key was refused… Check your keys" with Open API keys; no crash and no
+unhandled rejection. Models, voice and phone control weren't run there.
+
+**Published before it: v3.1.0 (2026-12-04)**, built and signed by the release workflow from its tag. The v3.0.0 GitHub release
 is no longer up, so 2.5.6-RC3 installs update straight to 3.1.0. 3.1.0 was tagged at the developer's call with nothing
 added since 3.0.0 run on a device (chained commands, direct commands from words, learned phrasings, the editor, the
 wake word stopping on swipe, reminder days, emergency numbers): those checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
@@ -193,6 +201,12 @@ WhatsApp-only contacts), WRITE_SETTINGS (brightness and its undo), the PC, devic
 inbound WhatsApp/Telegram/PC requests (MCP "Not from elsewhere"), an overnight wait, and anything that would message
 Papa again (Parked then sent later, File gone, A document, Send after Edit in the app or on the notification for a
 text message).
+
+**Built 2026-12-19: a request's timeout covers its body.** `resilientFetch` cleared its timer at the headers, so a model,
+speech, TV or MCP server that went quiet mid-answer held the turn for good; it now reads the whole body under the same
+deadline (ARCHITECTURE, Requests reuse their connections). Checked against a real local server that stalls and one that
+drips a byte at a time, and through the real HTTP plugin's JavaScript with its native calls faked. A model that sends
+headers early and then takes over 30 s used to get through and now counts as timed out.
 
 **Built 2026-12-19, never run on a device: no Kotlin copies of the core's rules.** Three rules native code kept a second
 copy of now exist only in the Rust core, asked over JNI: which control a learned skill may press last, which words no
