@@ -26,6 +26,21 @@ android {
     }
 }
 
+// The unit tests ask the real Rust core, not a stand-in: its JNI door is built for this
+// computer first (needs cargo, as the APK does). RustCore.kt loads it from there.
+val hostCoreDir = layout.buildDirectory.dir("host-core")
+val hostCore = tasks.register<Exec>("hostCore") {
+    workingDir = file("../../core-jni-host")
+    commandLine("cargo", "build", "--locked", "--target-dir", hostCoreDir.get().asFile.path)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(hostCore)
+    val lib = hostCoreDir.get().file("debug/${System.mapLibraryName("jarvis_studio_gui_lib")}")
+    inputs.file(lib) // a change in the core alone reruns the tests
+    systemProperty("java.library.path", lib.asFile.parent)
+    systemProperty("jarvis.core.required", "true")
+}
+
 dependencies {
     // Explicit gesture-camera sessions; versions are pinned for reproducible APKs.
     implementation("androidx.camera:camera-camera2:1.4.2")

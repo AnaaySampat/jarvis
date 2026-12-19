@@ -3,9 +3,8 @@
 //!
 //! No model and no I/O. The Kotlin side (`AlarmClash.kt`) reads the phone's next Clock
 //! alarm (`AlarmManager.getNextAlarmClock`) and tomorrow's calendar instances, works out
-//! tomorrow's local midnights, and asks `schedule.alarm_clash`. It keeps its own copy of
-//! this rule for when the core library isn't loadable (`RustCore.kt`), and the two are
-//! held to the same cases by `alarm_clash` tests here and `AlarmClashTest.kt`.
+//! tomorrow's local midnights, and asks `schedule.alarm_clash` over JNI (`RustCore.kt`).
+//! It keeps no copy of this rule: with no answer, nothing is offered.
 //!
 //! The numbers marked GUESS were picked for a first version, not measured.
 

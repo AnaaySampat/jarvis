@@ -1087,19 +1087,19 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
 | `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
 | `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
-| `PlanRunner.kt` / `PlanCore.kt` | The native plan runner (MASTERPLAN F2). A timed routine switched to "Run with JARVIS closed" whose words compile (core `schedule::plan`, `schedule.routine_plan`) carries a typed plan in its alarm entry. At the time, a WorkManager job reads it with `PlanCore.check` and the core's `schedule.check_plan` over JNI (`RustCore.kt`); both must agree. It begins one task per routine per day in the task store (plan in `typedPlanJson`, idempotency key = task id), runs device and volume steps through `DirectActions.quiet*` (no settings screens), checkpoints each step with a typed code, and finishes `succeeded` with a deterministic receipt or `failed`. A call step resolves the contact and opens a `Decisions.kt` decision; the task waits in `policy_check` until `Decisions` reports the answer (`PlanRunner.onDecision`; expiry is checked by `PlanExpireWorker`). Late by over 30 minutes, or refused by a reader: the usual tap-to-run notice. Runs are handed to JS once with `plan_take`, which marks the routine run for the day. `PlanCore` is pure and JVM-tested |
+| `PlanRunner.kt` / `PlanCore.kt` | The native plan runner (MASTERPLAN F2). A timed routine switched to "Run with JARVIS closed" whose words compile (core `schedule::plan`, `schedule.routine_plan`) carries a typed plan in its alarm entry. At the time, a WorkManager job has the core's `schedule.check_plan` read it over JNI (`PlanCore.check`, `RustCore.kt`). It begins one task per routine per day in the task store (plan in `typedPlanJson`, idempotency key = task id), runs device and volume steps through `DirectActions.quiet*` (no settings screens), checkpoints each step with a typed code, and finishes `succeeded` with a deterministic receipt or `failed`. A call step resolves the contact and opens a `Decisions.kt` decision; the task waits in `policy_check` until `Decisions` reports the answer (`PlanRunner.onDecision`; expiry is checked by `PlanExpireWorker`). Late by over 30 minutes, refused by the reader, or no answer from it: the usual tap-to-run notice. Runs are handed to JS once with `plan_take`, which marks the routine run for the day. `PlanCore` is pure and JVM-tested |
 | `BackgroundTurn.kt` / `BackgroundCore.kt` | The background brain (MASTERPLAN idea 1): a turn answered with JARVIS closed. `WhatsAppInbox` and `TelegramBot` hand it a command once the WebView has slept over 6 s and "Answer with JARVIS closed" is on (`background_config`); `RoutineAlarms` hands it a timed routine whose words need the model (`turn` in the alarm entry, core `Routine::background_turn`). The core decides everything over JNI (`background.claim` / `direct` / `prompt` / `read` / `check` / `reply`); Kotlin makes the one `ModelPlan.complete` call, runs the checked steps (device, volume, timer, alarm, reminder, time, day, weather, answer; a routine may end in one phone task behind an unlocked "Do it" notification that starts `NativeOperator`), journals a `bg-…` task with step kinds only, sends the core's reply, and keeps a record for JS (`background_take`, applied by `useBackgroundTurns`). No core, late or refused: the old tap-to-run notice. `BackgroundCore` is pure and JVM-tested |
 | `Missions.kt` / `MissionCore.kt` | Missions (MASTERPLAN idea 4, §8 Missions): the phone's store of read-only missions and their progress logs (preferences, JSON as the core writes it), `mission_save` / `mission_list` / `mission_stop` / `mission_delete` / `mission_run_now`, one exact alarm for the earliest (`MissionAlarmReceiver`, re-armed on boot and time zone change), and the check: a WorkManager job (online) that asks the core over JNI for every decision (`schedule.mission_*`), begins one task per mission per day in the task store, claims the day in the log, reads the event log and the calendar, makes one `ModelPlan.complete` call and posts the core's notice hidden on the lock screen. No Kotlin copy of a decision: without the core nothing is saved or checked. `MissionCore` (requests, store JSON, journal shapes) is pure and JVM-tested |
 | `DeviceLink.kt` (`DeviceLinkCore`, `DeviceLinkActivity`) | Phone and PC as one (MASTERPLAN idea 12, devices-v1, §6): `device_handoff` posts "From your PC: <title>" (channel `jarvis_devices`; the tap opens an http(s) link or copies the text, never opened by itself); `device_file` (`begin` / `append` / `finish` / `abort`) writes a file from the PC into `cacheDir/devices-in/<id>.part`, hashes it as it arrives, checks size and SHA-256 on `finish`, refuses blocked types and names with a path, saves into Download/JARVIS (MediaStore, `IS_PENDING`; Android 9 and older: the app's own Downloads/JARVIS) under a unique name, keeps a copy in the Outbox for a WhatsApp send and posts "<name> from your PC" with Open. Every decision is the core's first; `DeviceLinkCore` (blocked lists, names, ids, http(s)) is native's pure second look, JVM-tested |
-| `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash` is the Kotlin copy used when the core can't load), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ Advanced ▸ Calendar; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
-| `RustCore.kt` | The JNI spike: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. Never throws; `null` when the library can't load (JVM unit tests), and callers fall back to their Kotlin reader (the overnight self-test instead records the night as failed) |
+| `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash`; no answer, no offer), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ Advanced ▸ Calendar; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
+| `RustCore.kt` | The Rust core from Kotlin: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. `ask(op, args)` unwraps the answer. Never throws; `null` when there is no answer, and the caller does the careful thing, since Kotlin keeps no second copy: a plan waits for a tap, a playbook isn't replayed, a night is recorded as failed |
 | `SelfTestNight.kt` / `SelfTestNightCore.kt` | The overnight self-test (MASTERPLAN idea 11, §8 Self-test). `self_test_nightly` (get, on, off) is its switch, off by default, and answers the kept nights. One unique WorkManager job (charging + device idle) wakes in the 01:00–05:00 local window, runs only with the screen off, gathers probes natively (core over JNI, a no-backup file, `PlanCore.check` on two known plans, `EcosystemHealth`, whether JARVIS last started the wake word, `ModelPlan` routes with a key, a media-volume step through `DirectActions.quietVolume` read back and put back) and asks the core's `setup.overnight_test` for the verdicts, the file and the notice; it re-arms itself (`APPEND_OR_REPLACE`). Files in `noBackupFilesDir/self_test`, newest 7. A night is marked started before anything is touched, so a stopped wake is recorded once and never rerun; a volume change is committed before it's made and put back on the next wake only if it still shows what the run set. The notice is posted at 08:00 by its own job: low importance, secret on the lock screen. `SelfTestNightCore` (window arithmetic, volume step, restore rule, file names, the no-core fallback) is pure and JVM-tested |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
-| `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
+| `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. What a control's words allow (a Send it may ask about, a control no repair may touch, a search box) and which apps are payment apps are the core's, asked over JNI (`ControlWords`: `memory.control_words`, `memory.atlas_money_app`); with no answer everything is refused. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
 | `OperatorTrace.kt` / `OperatorTraceStore.kt` | The forward operator trace (MASTERPLAN F6). With Memory ▸ Playbooks ▸ Learn from my phone tasks on (off by default), `NativeOperator` wraps its device in `TracingDevice`, which notes each action that worked the way `DemoRecorder` does (resource id and vetted description of the control, the anchors on screen, the policy's risk for the step via `OperatorOptions.onPolicy`). When the checker passes the task, `OperatorTraceStore` keeps the trace on the phone (`noBackupFilesDir`, newest 20, 14 days; turning the switch off deletes them all). `demonstration trace_*` lists and deletes them. Where a tapped row's words equal a value the task typed or a phrase of its goal, the trace keeps only that fact (`textRef`), which compiles to a text-row selector. Pure parts JVM-tested (`OperatorTraceTest`) |
 | `CompanionMood.kt` / `CompanionOverlay.kt` | Blip beside the STOP during a phone task (§8 Startup screen and Blip): its own not-touchable overlay window whose face follows the steps the loop reports (`onStep`, `onWait`) and whether the last observation held a password field. `companion_config` stores its on/off switch and look in SharedPreferences, since the WebView is paused by then. The face table is plain Kotlin, tested on a JVM |
 | `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
@@ -1508,7 +1508,7 @@ Check which one a feature reads.
    press and wait_for and never in a condition, and runs the operator's own
    `classifyAction` on the row before touching it, since the run supplies the words.
    `press_enter` is learnable only in a field whose id or description says search, query,
-   find, url or omnibox (procedural.rs and WorkflowCore agree), and `back` compiles; a
+   find, url or omnibox (one rule in procedural.rs, which WorkflowCore asks), and `back` compiles; a
    launch partway, Home, coordinate taps, drags and adding to a field's existing text are
    refused with the reason. A made playbook starts as a candidate and needs three verified
    test runs like a recorded one; the trace is deleted once it's saved.
@@ -1675,7 +1675,7 @@ through `artifact_action` ("share").
 **The overnight self-test** (MASTERPLAN idea 11, first slice) is the same file written by
 native code with JARVIS closed (`SelfTestNight.kt`, §5): a switch under the button ("Also run
 it overnight", off by default) arms one WorkManager job for 01:00–05:00 local while charging
-and idle. Its probes are the button's that make sense natively, plus the plan readers and a
+and idle. Its probes are the button's that make sense natively, plus the plan reader and a
 media-volume read-back that puts the volume back; the torch, a timer, the dispatcher, the PC
 and TV links and playbooks are rows skipped with their reason, because they'd light, ring,
 drive the screen or need the app. The core's `setup.overnight_test` (reached over JNI, §10)
@@ -1863,7 +1863,7 @@ together. ("Functional core, imperative shell.")
  …typed TS facades ────────┘   (one door, sync)       (one table)            …one module per domain
 ```
 
-**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~2.1 MB) and
+**How it runs.** The crate compiles to WebAssembly (`cdylib`, ~3.0 MB) and
 `src/brain/core.ts` loads it once: `main.jsx` awaits `initCore()` before rendering, and
 the Vitest setup (`core/vitest-setup.mjs`) loads it synchronously in every worker. Calls
 are then synchronous, so ported functions kept their signatures, and the browser preview,
@@ -1930,7 +1930,7 @@ typed-intent comparison (`policy::intent`). Provider request bodies and reply pa
 stay TypeScript: a body is the whole palette plus history, and shipping it across the
 bridge on every model call measured ~10× slower. What else stays TypeScript, and why, is
 in the brain README. The facade-by-facade map
-and the order of the remaining ports are in `src/brain/README.md` ("What runs in Rust").
+is in `src/brain/README.md` ("What runs in Rust").
 
 **What doesn't belong here.** The operator loop stays Kotlin (§4) and the turn loop stays
 TypeScript: both are mostly I/O and timing, and the operator needs the AccessibilityService.
@@ -1939,33 +1939,42 @@ microseconds in either language. The reasons are a typed, unit-tested, panic-fre
 can't touch the network or storage by construction, and one implementation the Tauri shell
 can link natively later.
 
-**Where the line sits now.** An audit of what is left found little pure logic still in
-TypeScript: `ecosystemHealth.ts`, `remote/pc/taskResult.ts` (its results carry screenshots,
-which would have to be stripped before crossing), the small helpers in `turn/state.ts`, and
-the gesture engine `gestures/engine.ts` (pure but stateful per camera frame, shared with
-Windows). Those are the next candidates, in that order. What stays: the turn loop, providers,
-storage and the native bridge (effects), and the React UI. Rewriting the UI in a Rust
-framework would replace ~25,000 lines and lose React, KaTeX and the WebGL views for no gain
-the user would notice. The larger prize is the **Kotlin** side, which mirrors decisions the
-core now owns: `RoutePacer.kt` restates the bench windows of `routing/quota.rs` and
-`errors.rs` (its limit patterns pinned by `providerLimits.test.ts`), and `WorkflowCore.kt` the procedural memory in `memory/`. Linking the core's
-`rlib` into the Android process over JNI would remove those copies, at the cost of `unsafe`
-FFI, a panic that kills the process instead of a WASM instance `core.ts` can replace, and a
-harder JVM test setup. That wants a measured spike, not a rewrite.
+**Where the line sits now: the port is finished (2026-12-19).** New pure logic still
+starts in Rust; nothing that exists is waiting to move. What's left stays where it is:
 
-**The JNI spike (F2, 2026-12-13).** On Android the Tauri shell now also depends on the
-core as an `rlib` (`src-tauri/Cargo.toml`, Android target only) and exports one JNI
-function, `core_jni.rs`, which takes the same `{"op","args"}` JSON as `coreCall` and
-answers with the bridge's `{"ok"}`/`{"err"}`. `RustCore.kt` loads the library and calls
-it; its first user is the plan runner, which has the Rust plan reader confirm the Kotlin
-one. The second is the overnight self-test (2026-12-16), whose verdicts come from
-`setup.overnight_test` over the same door. Measured on a host build of the same entry point: 8 µs for a warm `check_plan` call.
-The rules above still hold (one door, pure, no panics); a panic would abort the process,
-because release builds use `panic = "abort"`. Its second user, missions (2026-12-16), asks it
-every decision with no Kotlin copy at all: without the library a mission is neither saved
-nor checked. The debug arm64 APK artifact grew by about
-7 MB (76.7 → 83.8 MB). Not measured yet: the call on a phone and the release build's growth. A JVM test loads a host build when one is given
-(`-Djava.library.path=…`), and checks the fallback otherwise.
+- *TypeScript:* `ecosystemHealth.ts` and `remote/pc/taskResult.ts` are small, have one copy
+  and work (the second's results carry screenshots). The gesture engine
+  (`gestures/engine.ts`) keeps state per camera frame; port it only if Windows will run the
+  Rust one too. The turn loop, providers, storage, the native bridge and the React UI are
+  effects. On a laptop a small core call costs about 37 µs against 0.5 µs for the same two
+  regexes in JavaScript, so speed is never the reason.
+- *Kotlin:* the operator's decisions (the second half of `OperatorCore.kt`) have one copy,
+  JVM tests and a record on real phones. `RoutePacer.kt` still restates the limit patterns of
+  `routing/errors.rs`, pinned by `providerLimits.test.ts`; its bench lengths differ on
+  purpose (one task, not a day's quota book).
+
+Rewriting the UI in a Rust framework would replace ~25,000 lines and lose React, KaTeX and
+the WebGL views for no gain the user would notice.
+
+**Kotlin asks the core too.** On Android the Tauri shell depends on the core as an `rlib`
+(`src-tauri/Cargo.toml`, Android target only) and exports one JNI function, `core_jni.rs`,
+which takes the same `{"op","args"}` JSON as `coreCall` and answers with the bridge's
+`{"ok"}`/`{"err"}`. `RustCore.kt` is the only caller. It began as a spike (F2, 2026-12-13)
+with the plan runner checking its own Kotlin reader against the core's; since 2026-12-19
+**Kotlin keeps no copy of a decision it can ask for**: the plan reader, the alarm rule and
+the replay's word lists are the core's alone, as missions, background turns and the
+overnight self-test's verdicts already were. The library is the one the app itself opens
+with, so a missing answer is a fault, and the caller takes the careful way out rather than
+deciding alone. The rules above still hold (one door, pure, no panics): release builds use
+`panic = "abort"`, so a panic here would end the app's process. Cost: 6.8 ms for the one
+call measured on the test phone (JARVIS closed, 2026-12-17), 8 µs warm on a laptop; the debug arm64 APK
+grew by about 7 MB (76.7 → 83.8 MB). Not measured: a warm call on a phone, the release
+build's growth.
+
+**The Kotlin unit tests call the real core.** Gradle first builds
+`src-tauri/core-jni-host` (the same `core_jni.rs`, for the computer running the tests) and
+points `java.library.path` at it, so `:tauri-plugin-phone:testDebugUnitTest` needs `cargo`,
+and a change made only in Rust reruns those tests.
 
 Commands, from `jarvis-studio-gui/core`: `cargo test`, `cargo fmt`, `cargo clippy
 --all-targets -- -D warnings`, `cargo clippy --target wasm32-unknown-unknown -- -D

@@ -197,7 +197,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             atlas::approve(&workflow, now)
         }),
         "atlas_clean_run" => run(args, |(state,): (Value,)| atlas::clean_run(&state)),
+        // Both also asked over JNI by the native replay (WorkflowCore.kt).
         "atlas_money_app" => run(args, |(package,): (String,)| atlas::money_app(&package)),
+        "control_words" => run(args, |(named,): (String,)| atlas::control_words(&named)),
         "atlas_run_count" => run(args, |(workflow,): (Value,)| atlas::run_count(&workflow)),
 
         // User skills (skillStore.ts)

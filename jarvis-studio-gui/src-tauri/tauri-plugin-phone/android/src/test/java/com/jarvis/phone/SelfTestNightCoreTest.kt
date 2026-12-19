@@ -176,7 +176,7 @@ class SelfTestNightCoreTest {
         }
         val readers = JSONArray(SelfTestNightCore.READER_PLANS.map { (plan, ok) ->
             JSONObject().put("plan", JSONObject(plan)).put("expect_ok", ok)
-                .put("kotlin", SelfTestNightCore.verdictJson(PlanCore.check(plan)))
+                .put("read", SelfTestNightCore.verdictJson(PlanCore.check(plan)))
         })
         val volume = JSONObject().put("before", 7).put("target", 6).put("set_ok", true).put("read", 6).put("after", 7)
         return JSONObject()
@@ -192,7 +192,7 @@ class SelfTestNightCoreTest {
             .put("ms", JSONObject().put("core", 1))
     }
 
-    @Test fun theCoreAnswersTheButtonsQuestionsAndTheReadersAgree() {
+    @Test fun theCoreAnswersTheButtonsQuestionsAndReadsTheKnownPlans() {
         if (!RustCore.available()) {
             assertFalse("the Rust core library didn't load", required)
             return
@@ -201,11 +201,9 @@ class SelfTestNightCoreTest {
             SelfTestNightCore.answer(RustCore.bridge(SelfTestNightCore.request(op, arg)))
         }
         assertEquals(listOf("dumb", "very-smart"), answers)
-        for ((plan, ok) in SelfTestNightCore.READER_PLANS) {
-            val kotlin = PlanCore.check(plan)
-            assertEquals(plan, ok, kotlin.ok)
-            assertEquals(plan, kotlin, PlanCore.rustVerdict(RustCore.bridge(PlanCore.checkRequest(plan)!!)))
-        }
+        for ((plan, ok) in SelfTestNightCore.READER_PLANS) assertEquals(plan, ok, PlanCore.check(plan).ok)
+        // No answer reaches the core as none, never as a refusal it might have expected.
+        assertEquals(JSONObject.NULL, SelfTestNightCore.verdictJson(PlanCore.verdict(null)))
     }
 
     @Test fun theCoreJudgesTheNightOverJni() {

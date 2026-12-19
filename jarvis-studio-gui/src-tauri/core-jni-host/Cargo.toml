@@ -1,0 +1,18 @@
+# The Rust core's JNI door (../src/core_jni.rs) built for the computer running the Kotlin
+# unit tests, under the name RustCore.kt loads. Gradle builds it before those tests
+# (tauri-plugin-phone/android/build.gradle.kts); it never ships in the app.
+[package]
+name = "core-jni-host"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "jarvis_studio_gui_lib"
+crate-type = ["cdylib"]
+
+[dependencies]
+jarvis-core = { path = "../../core" }
+jni = "0.21"
+
+[workspace]

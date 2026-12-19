@@ -183,7 +183,7 @@ object SelfTestNight {
         probes.put("readers", timed("plan_readers") {
             JSONArray(SelfTestNightCore.READER_PLANS.map { (plan, ok) ->
                 JSONObject().put("plan", JSONObject(plan)).put("expect_ok", ok)
-                    .put("kotlin", SelfTestNightCore.verdictJson(PlanCore.check(plan)))
+                    .put("read", SelfTestNightCore.verdictJson(PlanCore.check(plan)))
             })
         })
         val health = runCatching { EcosystemHealth.status(ctx, accessibilityOn(ctx)) }.getOrNull()

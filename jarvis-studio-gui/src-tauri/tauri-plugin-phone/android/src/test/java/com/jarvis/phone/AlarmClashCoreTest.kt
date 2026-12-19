@@ -9,8 +9,8 @@ import org.junit.Test
 import java.util.Calendar
 import java.util.TimeZone
 
-/** The same cases as `core/src/schedule/alarm_clash.rs`'s tests, so the Kotlin copy and
- *  the core answer alike. */
+/** The cases of `core/src/schedule/alarm_clash.rs`'s tests, asked over JNI: the facts go
+ *  across and the answer comes back whole. */
 class AlarmClashCoreTest {
     private val day = 1_797_465_600_000L // 2026-12-17 00:00 UTC
     private val h = 3_600_000L
@@ -52,21 +52,14 @@ class AlarmClashCoreTest {
         assertNull(AlarmClashCore.clash(facts(at, e).copy(now = day + 5 * h + 30 * m)))
     }
 
-    @Test fun theCoresAnswerWinsAndItsAbsenceFallsBack() {
-        val f = facts(day + 7 * h + 15 * m, Event("Mock test", day + 7 * h))
-        assertEquals(AlarmClashCore.clash(f), AlarmClashCore.decide(f, null))
-        assertEquals(AlarmClashCore.clash(f), AlarmClashCore.decide(f, """{"err":"no"}"""))
-        assertNull(AlarmClashCore.decide(f, """{"ok":null}"""))
-        // What the core sends: numbers as doubles.
-        val reply = """{"ok":{"title":"Mock test","eventAt":${day + 7 * h}.0,"alarmAt":${day + 7 * h + 15 * m}.0,""" +
-            """"suggestAt":${day + 6 * h + 15 * m}.0,"key":"${day + 7 * h}|${day + 7 * h + 15 * m}"}}"""
-        assertEquals(AlarmClashCore.clash(f), AlarmClashCore.decide(f, reply))
+    @Test fun anythingButAClashIsNoOffer() {
+        for (answer in listOf(null, JSONObject.NULL, "x", JSONObject(), JSONObject("""{"title":"x","eventAt":1.0,"alarmAt":2.0}"""))) {
+            assertNull(AlarmClashCore.fromCore(answer))
+        }
     }
 
-    @Test fun theRequestCarriesEveryFact() {
-        val r = JSONObject(AlarmClashCore.request(facts(day + 7 * h, Event("x", day + 6 * h, declined = true))))
-        assertEquals("schedule.alarm_clash", r.getString("op"))
-        val a = r.getJSONArray("args").getJSONObject(0)
+    @Test fun theFactsCarryEveryField() {
+        val a = AlarmClashCore.facts(facts(day + 7 * h, Event("x", day + 6 * h, declined = true)))
         assertEquals(day + 7 * h, a.getLong("alarmAt"))
         assertEquals(day, a.getLong("dayStart"))
         assertEquals(true, a.getJSONArray("events").getJSONObject(0).getBoolean("declined"))

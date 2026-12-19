@@ -1,20 +1,16 @@
-//! The Rust core, called straight from Kotlin (MASTERPLAN F2's JNI spike).
+//! The Rust core, called straight from Kotlin.
 //!
-//! The core (`../core`, `jarvis_core`) normally runs as WebAssembly inside the WebView,
-//! so native code that runs while JARVIS is closed (`PlanRunner.kt`) couldn't ask it
-//! anything. This is the one entry point it can: `RustCore.call(request)` in Kotlin, the
-//! same `{"op","args"} → {"ok"}|{"err"}` bridge the WebAssembly ABI uses
-//! (`jarvis_core::bridge::call_json`, which never panics on any input).
-//!
-//! The spike's question (ARCHITECTURE §10): can the app's own native library, loaded in
-//! a process the WebView never started, answer the core's pure decisions, and at what
-//! cost? The plan runner asks as a second reader of a plan it has already read itself
-//! (`PlanCore.agreed`); the overnight self-test (`SelfTestNight.kt`) asks for its verdicts
-//! (`setup.overnight_test`). Nothing here touches the phone.
+//! The core (`../core`, `jarvis_core`) also runs as WebAssembly inside the WebView, where
+//! native code working with JARVIS closed can't reach it. This is the one entry point it
+//! can: `RustCore.call(request)` in Kotlin, the same `{"op","args"} → {"ok"}|{"err"}`
+//! bridge the WebAssembly ABI uses (`jarvis_core::bridge::call_json`, which never panics
+//! on any input). Nothing here touches the phone (ARCHITECTURE §10).
 //!
 //! Panics: the release profile aborts on panic, so a panic here would end the app's
 //! process. Nothing on this path panics: the bridge returns errors as values, and every
-//! JNI call's failure is answered with `null` (Kotlin then decides alone).
+//! JNI call's failure is answered with `null`, which Kotlin treats as a refusal.
+//!
+//! `core-jni-host` builds this file for a computer, for the Kotlin unit tests.
 
 use jni::objects::{JObject, JString};
 use jni::sys::jstring;

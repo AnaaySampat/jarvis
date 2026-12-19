@@ -12,10 +12,9 @@
 //! and can't reach anyone are run outright; a call is never placed by the plan itself,
 //! it becomes an F4 decision (`Decisions.kt`) the user approves on an unlocked phone.
 //!
-//! [`check_plan`] is the strict reader of a stored plan. The Kotlin runner reads every
-//! plan with its own copy (`PlanCore.check`) and, where the Rust core loads in the app
-//! process (the JNI spike, `RustCore.kt`), with this one too: the two must agree, or
-//! nothing runs.
+//! [`check_plan`] is the strict reader of a stored plan, and the only one: the Kotlin
+//! runner asks it over JNI (`PlanCore.check`, `RustCore.kt`) before every run, and a plan
+//! it can't ask about is left for a tap.
 
 use crate::bridge::{run, CoreError};
 use crate::js;
@@ -108,12 +107,12 @@ fn says(call: &DirectCall) -> Option<String> {
     Some(describe(&step))
 }
 
-/// What [`check_plan`] found. Also read back from Kotlin's `PlanCore.check`, which the
-/// overnight self-test compares with this reader on the phone (`setup::self_test`).
+/// What [`check_plan`] found. Also read back from the phone: the overnight self-test
+/// sends what `PlanCore.check` was told over JNI (`setup::self_test`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Verdict {
     pub ok: bool,
-    /// Empty when ok; otherwise one short code, the same codes `PlanCore.check` gives.
+    /// Empty when ok; otherwise one short code.
     pub reason: String,
     pub steps: usize,
 }

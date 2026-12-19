@@ -15,8 +15,10 @@
 //!   turned on with one tap. A repaired skill earns it again the same way.
 //! * [`brinkable`]: may a skill's last step be a tap JARVIS asks about before pressing
 //!   ("brink replay")? Send, share, post, reply: yes. Pay, buy, delete, sign in: never.
+//! * [`control_words`] and [`money_app`]: the same rules for the native replay
+//!   (`WorkflowCore.kt`, over JNI), which keeps no copy of them.
 
-use super::CONSEQUENCE;
+use super::{procedural, CONSEQUENCE};
 use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -473,10 +475,33 @@ pub fn clean_run(atlas: &Value) -> Value {
 /// one tap JARVIS asks about before pressing? `text` is read with ids' `_` and `/` as
 /// spaces, like every consequence check.
 pub fn brinkable(text: &str) -> bool {
-    let spaced = js::re(r"[_./:\-]+", "g").replace_all(text, " ");
+    let spaced = procedural::semantic(text);
     js::test(BRINK, "i", &spaced)
         && !js::test(NEVER_BRINK, "i", &spaced)
         && js::test(CONSEQUENCE, "i", &spaced)
+}
+
+/// What a control's own words (its ids, description and text, space-joined) allow a
+/// replay to do with it. The native replay asks this about each control it finds on
+/// screen; what a skill may contain is checked by the same rules when it's saved
+/// (`procedural::validate_workflow`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlWords {
+    /// It may be the tap JARVIS asks about first ([`brinkable`]).
+    pub brinkable: bool,
+    /// It sends, pays, deletes or signs in: a repair may never land on it.
+    pub consequential: bool,
+    /// It's a search or address box, the only field Enter is pressed in.
+    pub search_field: bool,
+}
+
+pub fn control_words(named: &str) -> ControlWords {
+    ControlWords {
+        brinkable: brinkable(named),
+        consequential: procedural::consequential(named),
+        search_field: js::test(procedural::SEARCH_FIELD, "i", named),
+    }
 }
 
 /// Is `package` an app where a send can move money? Then a learned path never ends in a
@@ -689,6 +714,23 @@ mod tests {
         let thin = json!({"revision": 1, "atlas": {"revision": 1, "shadow": [true]}});
         assert!(approve(&thin, 5.0).get("approvedAt").is_none());
         assert!(clean_run(&healed).get("healedFrom").is_none());
+    }
+
+    #[test]
+    fn a_controls_words_are_judged_together() {
+        let words = |named| {
+            let w = control_words(named);
+            (w.brinkable, w.consequential, w.search_field)
+        };
+        assert_eq!(words("com.whatsapp:id/send Send"), (true, true, false));
+        assert_eq!(words("com.app:id/pay Pay"), (false, true, false));
+        assert_eq!(words("com.app:id/emoji Emoji"), (false, false, false));
+        assert_eq!(words("com.app:id/search_box"), (false, false, true));
+        // The names Kotlin reads over JNI.
+        assert_eq!(
+            crate::bridge::call("memory.control_words", json!(["Send"])),
+            Ok(json!({"brinkable": true, "consequential": true, "searchField": false}))
+        );
     }
 
     #[test]

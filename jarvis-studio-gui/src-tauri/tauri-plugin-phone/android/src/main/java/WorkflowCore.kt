@@ -106,6 +106,7 @@ data class Workflow(
         /** Parses the JS store's typed workflow. Throws [IllegalArgumentException] on anything
          *  this executor can't run, so a malformed workflow never half-runs. */
         fun parse(json: JSONObject): Workflow {
+            require(RustCore.available()) { "JARVIS's decision core didn't load" }
             val app = json.optJSONObject("app") ?: throw IllegalArgumentException("no app constraint")
             val pkg = app.optString("packageName").ifEmpty { throw IllegalArgumentException("no package") }
             fun selector(o: JSONObject?, textOk: Boolean = false): WfSelector {
@@ -159,10 +160,10 @@ data class Workflow(
                 val action = o.optString("action")
                 require(action in SUPPORTED_ACTIONS) { "unsupported action $action" }
                 if (action == "press_enter") {
-                    // Enter in a chat box sends: only a search field's (procedural.rs agrees).
+                    // Enter in a chat box sends: only a search field's.
                     val sel = o.optJSONObject("selector")
                     val named = listOf("resourceId", "contentDescription", "testTag").joinToString(" ") { sel?.optString(it).orEmpty() }
-                    require(SEARCH_FIELD.containsMatchIn(named)) { "Enter outside a search field" }
+                    require(ControlWords.of(named).searchField) { "Enter outside a search field" }
                 }
                 WfStep(
                     stepId = o.optString("stepId"),
@@ -184,7 +185,7 @@ data class Workflow(
                 val label = b.optString("label").trim()
                 require(label.isNotEmpty() && label.length <= 40) { "a brink without a label" }
                 val sel = selector(b.optJSONObject("selector"))
-                require(brinkable("${sel.resourceId} ${sel.contentDescription} ${sel.testTag}") && !moneyApp(pkg)) {
+                require(ControlWords.of("${sel.resourceId} ${sel.contentDescription} ${sel.testTag}").brinkable && !ControlWords.moneyApp(pkg)) {
                     "a brink that doesn't send (it may never pay, delete or sign in, or sit in a payment app)"
                 }
                 WfBrink(label, sel, conditions(b.optJSONArray("postconditions")).also {
@@ -207,52 +208,41 @@ data class Workflow(
             )
         }
 
-        private fun spaced(s: String) = s.replace(Regex("[_./:\\-]+"), " ")
-
-        /** procedural.rs/atlas.rs agree: Send or Share may be a brink; money, deleting,
-         *  accounts, installs and calls never. */
-        fun brinkable(named: String): Boolean {
-            val t = spaced(named)
-            return BRINK.containsMatchIn(t) && !NEVER_BRINK.containsMatchIn(t) && CONSEQUENCE.containsMatchIn(t)
-        }
-
-        /** atlas.rs money_app: apps where a Send can move money never get a brink. */
-        fun moneyApp(pkg: String): Boolean {
-            val p = pkg.lowercase()
-            return p in MONEY_APPS || MONEY_WORDS.any { p.contains(it) }
-        }
-
-        private val MONEY_APPS = setOf(
-            "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user",
-            "in.org.npci.upiapp", "in.amazon.mshop.android.shopping", "com.dreamplug.androidapp",
-            "com.mobikwik_new", "com.freecharge.android", "com.bharatpe.app", "money.super.payments",
-            "com.sbi.lotusintouch", "com.sbi.upi", "com.csam.icici.bank.imobile", "com.snapwork.hdfc",
-            "com.axis.mobile", "com.msf.kbank.mobile", "com.zerodha.kite3", "com.nextbillion.groww",
-            "com.paypal.android.p2pmobile",
-        )
-        private val MONEY_WORDS = listOf(
-            "pay", "upi", "bank", "wallet", "paisa", "money", "cash", "finance", "loan", "credit",
-            "trade", "trading", "invest", "crypto", "broker", "insur", "kite", "groww",
-        )
-
-        /** core/src/memory.rs CONSEQUENCE: a control a repair may never land on. */
-        fun consequential(named: String): Boolean = CONSEQUENCE.containsMatchIn(spaced(named))
-
-        private val BRINK = Regex("\\b(send|share|post|reply)\\b", RegexOption.IGNORE_CASE)
-        private val NEVER_BRINK = Regex(
-            "\\b(pay|payment|money|cash|upi|amount|donate|tip|purchase|buy|checkout|order|transfer|wire|bank|crypto|wallet|delete|trash|erase|remove|install|uninstall|password|passcode|pin|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission|call)\\b",
-            RegexOption.IGNORE_CASE,
-        )
-        private val CONSEQUENCE = Regex(
-            "\\b(send|submit|publish|post|share|upload|delete|trash|erase|remove|purchase|pay|buy|checkout|transfer|install|uninstall|password|passcode|otp|one time|verification code|credential|log in|login|sign in|security|administrator|root|permission)\\b",
-            RegexOption.IGNORE_CASE,
-        )
-
         val SELECTOR_ACTIONS = setOf("tap", "long_press", "set_text", "clear_text", "scroll", "wait_for", "press_enter")
         val TEXT_SELECTOR_ACTIONS = setOf("tap", "long_press", "wait_for")
-        val SEARCH_FIELD = Regex("search|query|find|url|omnibox", RegexOption.IGNORE_CASE)
         // read_element is in the schema but returns data, which a replay has nowhere to put.
         val SUPPORTED_ACTIONS = SELECTOR_ACTIONS + setOf("open_app", "back", "home")
+    }
+}
+
+/**
+ * What a control's own words allow a replay to do with it, and which apps may never get a
+ * Send: the Rust core's rules (`core/src/memory/atlas.rs`), asked over JNI. The word lists
+ * and the payment apps live there only. With no answer, everything is refused.
+ */
+internal data class ControlWords(
+    /** Send, share, post or reply, and nothing about money, deleting or accounts. */
+    val brinkable: Boolean,
+    /** It sends, pays, deletes or signs in: a repair may never land on it. */
+    val consequential: Boolean,
+    /** A search or address box, the only field Enter is pressed in. */
+    val searchField: Boolean,
+) {
+    companion object {
+        /** [named]: the control's ids, description and text, space-joined. */
+        fun of(named: String): ControlWords = read(RustCore.ask("memory.control_words", named))
+
+        internal fun read(answer: Any?): ControlWords {
+            val o = answer as? JSONObject
+            return ControlWords(
+                brinkable = o?.opt("brinkable") == true,
+                consequential = o?.opt("consequential") != false,
+                searchField = o?.opt("searchField") == true,
+            )
+        }
+
+        /** An app where a send can move money. */
+        fun moneyApp(packageName: String): Boolean = RustCore.ask("memory.atlas_money_app", packageName) != false
     }
 }
 
@@ -399,7 +389,7 @@ class WorkflowRun(
             // An update renamed Send's id or label: find it by what stayed, if that's unique.
             val r = relax(b.selector, obs)
             val found = r?.let { sel -> obs.nodes.singleOrNull { sel.matches(it) } }
-            if (r != null && found != null && Workflow.brinkable("${found.id} ${found.description}")) {
+            if (r != null && found != null && ControlWords.of("${found.id} ${found.description}").brinkable) {
                 noteRepair("brink", "relaxed", b.selector, r)
                 node = found
             }
@@ -458,7 +448,7 @@ class WorkflowRun(
 
     /** The policy judges the brink as it would a tap the model asked for: R2 at most. */
     private fun sendsOnly(node: OpNode, obs: OpObservation): Boolean {
-        if (!Workflow.brinkable("${node.id} ${node.description} ${node.text}")) return false
+        if (!ControlWords.of("${node.id} ${node.description} ${node.text}").brinkable) return false
         val cmd = JSONObject().put("do", "tap").put("target", node.index)
         return classifyAction("", cmd, obs, "R2").risk in setOf("R0", "R1", "R2")
     }
@@ -542,7 +532,7 @@ class WorkflowRun(
             operatorRepairs++
             onStep("$appLabel changed its layout; working out “${stored.label()}” again", true, StepKind.WAIT)
             val r = repair.invoke(step, intentFor(step))
-            if (r != null && !Workflow.consequential("${r.resourceId} ${r.contentDescription} ${r.testTag}")) {
+            if (r != null && !ControlWords.of("${r.resourceId} ${r.contentDescription} ${r.testTag}").consequential) {
                 noteRepair(step.stepId, "operator", stored, r)
                 return OpResult(true, "repaired") to null
             }
@@ -705,7 +695,7 @@ class WorkflowRun(
             if (t.optInt("count") != 1) return null
             val s = WfSelector(packageName, t.optString("resourceId"), t.optString("contentDescription"))
             if (s.resourceId.isEmpty() && s.contentDescription.isEmpty()) return null
-            if (Workflow.consequential("${s.resourceId} ${s.contentDescription}")) return null
+            if (ControlWords.of("${s.resourceId} ${s.contentDescription}").consequential) return null
             return s
         }
 

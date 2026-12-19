@@ -83,7 +83,7 @@ const nightProbes = {
         steps: [{ kind: "device", action: "dnd_on", says: "turn Do Not Disturb on" }],
       },
       expect_ok: true,
-      kotlin: { ok: true, reason: "", steps: 1 },
+      read: { ok: true, reason: "", steps: 1 },
     },
   ],
   accessibility: true,

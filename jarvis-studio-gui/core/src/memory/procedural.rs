@@ -44,7 +44,7 @@ const SELECTOR_ACTIONS: &[&str] = &[
 const TEXT_SELECTOR_ACTIONS: &[&str] = &["tap", "long_press", "wait_for"];
 /// Enter submits a search, but in a chat box it sends: it is learnable only in a field
 /// whose own anchor says it is a search or address box.
-const SEARCH_FIELD: &str = r"search|query|find|url|omnibox";
+pub(super) const SEARCH_FIELD: &str = r"search|query|find|url|omnibox";
 const SENSITIVE_PARAMETER: &str =
     r"\b(password|passcode|pin|otp|token|secret|credential|api key|card|cvv|account number|auth)\b";
 const BANNED_KEYS: &[&str] = &[
@@ -185,13 +185,13 @@ fn iterated(value: Option<&Value>) -> Vec<Value> {
 }
 
 /// Separators read as spaces, so `delete_account` is judged like "delete account".
-fn semantic(value: &str) -> String {
+pub(super) fn semantic(value: &str) -> String {
     js::re(r"[_./:\-]+", "g")
         .replace_all(value, " ")
         .into_owned()
 }
 
-fn consequential(value: &str) -> bool {
+pub(super) fn consequential(value: &str) -> bool {
     js::test(CONSEQUENCE, "i", &semantic(value))
 }
 

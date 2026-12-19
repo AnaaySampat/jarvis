@@ -109,12 +109,7 @@ object AlarmClash {
             val alarmAt = am.nextAlarmClock?.triggerTime ?: -1L
             if (alarmAt <= 0) return
             val events = events(ctx, dayStart, dayEnd) ?: return
-            val facts = AlarmClashCore.Facts(now, alarmAt, dayStart, dayEnd, events)
-            val core = RustCore.bridge(AlarmClashCore.request(facts))
-            val fallback = AlarmClashCore.clash(facts)
-            val clash = AlarmClashCore.decide(facts, core)
-            if (core != null && clash != fallback) Log.w(TAG, "core and Kotlin disagree; using the core")
-            if (clash == null) return
+            val clash = AlarmClashCore.clash(AlarmClashCore.Facts(now, alarmAt, dayStart, dayEnd, events)) ?: return
             if (prefs(ctx).getString(KEY_POSTED, "") == clash.key) return
             post(ctx, clash)
             prefs(ctx).edit().putString(KEY_POSTED, clash.key).apply()

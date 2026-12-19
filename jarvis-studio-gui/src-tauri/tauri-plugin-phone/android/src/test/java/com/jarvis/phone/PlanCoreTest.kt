@@ -26,8 +26,8 @@ class PlanCoreTest {
         assertEquals(PlanCore.Step.Call("Mum", "phone", "call Mum"), steps[2])
     }
 
-    /** The same table as plan.rs `the_reader_refuses_anything_it_does_not_know`. */
-    @Test fun theReaderRefusesWhatItDoesNotKnowForTheSameReasonsAsRust() {
+    /** The same table as plan.rs `the_reader_refuses_anything_it_does_not_know`, over JNI. */
+    @Test fun theCoresReaderRefusesWhatItDoesNotKnow() {
         val cases = listOf(
             "[]" to "bad_steps",
             "\"x\"" to "bad_steps",
@@ -57,26 +57,12 @@ class PlanCoreTest {
         assertNull(PlanCore.steps(plan("[]")))
     }
 
-    @Test fun onlyAgreeingReadersRunAPlan() {
-        val k = PlanCore.check(bedtime)
-        assertTrue(PlanCore.agreed(k, null)) // no Rust core in this process: Kotlin alone
-        assertTrue(PlanCore.agreed(k, PlanCore.Verdict(true, "", 3)))
-        assertFalse(PlanCore.agreed(k, PlanCore.Verdict(false, "bad_keys", 0)))
-        assertFalse(PlanCore.agreed(k, PlanCore.Verdict(true, "", 2)))
-        assertFalse(PlanCore.agreed(PlanCore.Verdict(false, "bad_keys", 0), null))
-    }
-
-    @Test fun theBridgeReplyIsReadAsAVerdict() {
-        assertEquals(PlanCore.Verdict(true, "", 3), PlanCore.rustVerdict("""{"ok":{"ok":true,"reason":"","steps":3}}"""))
-        assertEquals(PlanCore.Verdict(false, "bad_keys", 0), PlanCore.rustVerdict("""{"ok":{"ok":false,"reason":"bad_keys","steps":0}}"""))
-        assertNull(PlanCore.rustVerdict("""{"err":"unknown operation"}"""))
-        assertNull(PlanCore.rustVerdict(null))
-        assertNull(PlanCore.rustVerdict("garbage"))
-        // Key order differs between Android's org.json and the JVM's: compare fields.
-        val req = org.json.JSONObject(PlanCore.checkRequest(bedtime)!!)
-        assertEquals("schedule.check_plan", req.getString("op"))
-        assertEquals(3, req.getJSONArray("args").getJSONObject(0).getJSONArray("steps").length())
-        assertNull(PlanCore.checkRequest("not json"))
+    @Test fun anythingButAVerdictIsARefusal() {
+        assertEquals(PlanCore.Verdict(true, "", 3), PlanCore.verdict(org.json.JSONObject("""{"ok":true,"reason":"","steps":3}""")))
+        assertEquals(PlanCore.Verdict(false, "bad_keys", 0), PlanCore.verdict(org.json.JSONObject("""{"ok":false,"reason":"bad_keys","steps":0}""")))
+        for (answer in listOf(null, org.json.JSONObject.NULL, "yes", true, org.json.JSONObject(), org.json.JSONObject("""{"ok":"true"}"""))) {
+            assertEquals(PlanCore.Verdict(false, PlanCore.NO_CORE, 0), PlanCore.verdict(answer))
+        }
     }
 
     @Test fun theJournalGetsCodesNeverWords() {
@@ -87,7 +73,7 @@ class PlanCoreTest {
         assertEquals("ok", step.getString("code"))
         assertEquals("other", PlanCore.safeCode("Do Not Disturb is on."))
         assertTrue(PlanCore.waitCheckpoint(2, "6f1c2a7e-0000-4000-8000-000000000000").contains("\"kind\":\"plan.wait\""))
-        assertTrue(PlanCore.checkCheckpoint("rust").contains("\"core\":\"rust\""))
+        assertTrue(PlanCore.checkCheckpoint().contains("\"core\":\"rust\""))
     }
 
     @Test fun oneTaskPerRoutinePerDayAndAReceiptTheStoreAccepts() {

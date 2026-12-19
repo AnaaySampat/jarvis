@@ -30,6 +30,15 @@ Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a perso
   Laptop notes…", not "Check the phone".
 - [ ] **qwen 413.** After one 413 from `qwen/qwen3.8-27b`, later long turns no longer start with a failed call to it.
 
+## Native code asks the Rust core, no Kotlin copies (added 2026-12-19)
+
+Rust, Kotlin and JS tests pass. One run each on a phone, with `adb logcat -s RustCore PlanRunner AlarmClash JarvisWorkflow`:
+no "core library unavailable", "core call missing" or "core call failed" line.
+
+- [ ] **A routine with JARVIS closed** runs at its time as before; the log says `plan read: ok (N µs)`.
+- [ ] **A playbook** replays; one with a search (Enter in the search box) does too.
+- [ ] **The early-alarm notice** still appears (the steps are under "The chief of staff's alarm rule").
+
 ## Photos you pick, sent on WhatsApp (added 2026-12-18)
 
 Branch `claude/device-run-fixes`, second pass. Needs the user to pick photos; sends go to the test contact only.
@@ -288,7 +297,7 @@ Needs calendar access granted (Settings ▸ calendar sync) and notifications on.
   a new one.
 - [ ] **Quiet cases.** An all-day event, an event after the alarm, a declined invite, or no alarm tomorrow: nothing.
 - [ ] **Not needed.** Tap it: the notification goes and nothing else happens.
-- [ ] **Core over JNI.** `adb logcat -s AlarmClash RustCore`: no "disagree" or "core call failed" lines.
+- [ ] **Core over JNI.** `adb logcat -s AlarmClash RustCore`: no "core library unavailable" or "core call failed" lines.
 
 ## Hands-free with earbuds (added 2026-12-16)
 
@@ -494,7 +503,7 @@ Grant Do Not Disturb access to JARVIS first (it's what most of these switch).
 - [ ] **It runs by itself.** Set the first routine 2 minutes ahead, save, swipe JARVIS away from Recents and lock the
   phone. At the time, Do Not Disturb comes on and media volume goes to 20% with no tap; one notification says "<name>
   ran" and, once unlocked, what each step did. The lock screen shows only "Unlock to see what JARVIS did." No "Time for
-  …" notice appears. `adb logcat -s PlanRunner` shows `plan read: kotlin=ok rust=ok (N µs)`: note N (the JNI call's
+  …" notice appears. `adb logcat -s PlanRunner` shows `plan read: ok (N µs)`: note N (the JNI call's
   cost on a phone).
   *(2026-12-17 run, see STATUS: with JARVIS swiped away it ran with no tap: DND on, media 20%, one "<name> ran"
   notification, no "Time for…", PlanRunner 6834 µs; the phone stayed unlocked, so the locked run and the real

@@ -1,18 +1,20 @@
 package com.jarvis.phone
 
 import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * The Rust core from Kotlin (MASTERPLAN F2's JNI spike; the Rust side is
- * `src-tauri/src/core_jni.rs`). The app's own native library, which Tauri loads for the
- * WebView, also carries the core's bridge, so native code running with JARVIS closed can
- * ask it the same questions the WebView asks its WebAssembly copy.
+ * The Rust core from Kotlin (the Rust side is `src-tauri/src/core_jni.rs`). The app's own
+ * native library, which Tauri loads for the WebView, also carries the core's bridge, so
+ * native code running with JARVIS closed can ask it the same questions the WebView asks
+ * its WebAssembly copy.
  *
- * Measured, not trusted: PlanRunner asks only as a second reader of a plan Kotlin has
- * already read (PlanCore.agreed). When the library can't load (a build without it, a
- * desktop JVM test), [bridge] answers null and Kotlin decides alone; a plan the two
- * readers disagree on is never run. The overnight self-test (SelfTestNight.kt) asks it
- * for its verdicts, and records a failed night when it answers null.
+ * Kotlin keeps no copy of a decision it can ask for here. The app can't open without this
+ * library, so "no answer" is a fault, not a mode: [bridge] and [ask] give null and the
+ * caller takes the careful way out (a plan is left for a tap, a playbook isn't replayed,
+ * the overnight self-test records a failed night). The unit tests load a build of the same
+ * code for the computer they run on (`src-tauri/core-jni-host`, built by Gradle).
  */
 object RustCore {
     private const val TAG = "RustCore"
@@ -22,7 +24,7 @@ object RustCore {
     @Volatile
     private var state = 0
 
-    /** What the last call cost, for the spike's numbers (logged, and in a plan run's record). */
+    /** What the last call cost (logged with each plan read). */
     @Volatile
     var lastMicros = -1L
         private set
@@ -65,6 +67,16 @@ object RustCore {
             null
         }
     }
+
+    /** The core's answer to [op] (JSONObject.NULL for a null one), or null when it gave none. */
+    fun ask(op: String, vararg args: Any): Any? {
+        val request = JSONObject().put("op", op).put("args", JSONArray().apply { args.forEach { put(it) } })
+        return answer(bridge(request.toString()))
+    }
+
+    /** The `ok` value of a bridge reply; null for an error, no reply, or anything else. */
+    internal fun answer(reply: String?): Any? =
+        runCatching { JSONObject(reply ?: return null) }.getOrNull()?.opt("ok")
 
     private fun log(msg: String) {
         try {

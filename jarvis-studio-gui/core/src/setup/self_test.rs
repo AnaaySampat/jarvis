@@ -272,15 +272,16 @@ pub fn evidence(p: &Probes, build_id: &str, at: &str) -> Value {
 
 // ── The overnight run (MASTERPLAN idea 11) ──
 
-/// One known plan, as Kotlin's `PlanCore.check` read it on the phone.
+/// One known plan, and what the phone's plan runner was told about it (`PlanCore.check`,
+/// this core's own reader asked over JNI).
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct ReaderProbe {
     pub plan: Value,
-    /// Whether both readers should accept it.
+    /// Whether the reader should accept it.
     pub expect_ok: bool,
-    /// Kotlin's verdict; None when it didn't answer.
-    pub kotlin: Option<PlanVerdict>,
+    /// The verdict the runner got; None when there was none.
+    pub read: Option<PlanVerdict>,
 }
 
 /// The media-volume read-back: one step down (up from the bottom), read back, put back.
@@ -337,7 +338,7 @@ const CORE_ANSWERS: [&str; 2] = ["dumb", "very-smart"];
 const NIGHT_ROWS: [(&str, &str); 15] = [
     ("core", "Decision core"),
     ("storage", "App storage"),
-    ("plan_readers", "Plan readers"),
+    ("plan_readers", "Plan reader"),
     ("app_control", "App control"),
     ("microphone", "Microphone"),
     ("background", "Runs in the background"),
@@ -386,41 +387,24 @@ fn readers_row(readers: &[ReaderProbe]) -> Row {
     if readers.is_empty() {
         return row(ID, Verdict::Skipped, "No plan was read.");
     }
-    let mut agreed = true;
-    let mut right = true;
     for r in readers {
-        let rust = check_plan(&r.plan);
-        match &r.kotlin {
-            None => {
-                return row(ID, Verdict::Failed, "Kotlin's plan reader didn't answer.");
-            }
-            Some(k) if *k != rust => agreed = false,
-            Some(_) => {}
+        let Some(read) = &r.read else {
+            return row(
+                ID,
+                Verdict::Failed,
+                "The plan reader didn't answer: routines set to run with JARVIS closed will wait for a tap.",
+            );
+        };
+        // Right means the expected answer, and the same one the reader gives here.
+        if read.ok != r.expect_ok || *read != check_plan(&r.plan) {
+            return row(ID, Verdict::Failed, "The plan reader misread a known plan.");
         }
-        right &= rust.ok == r.expect_ok;
     }
-    if !agreed {
-        row(
-            ID,
-            Verdict::Failed,
-            "Kotlin's plan reader and the core's disagreed: routines set to run with JARVIS closed will wait for a tap.",
-        )
-    } else if !right {
-        row(
-            ID,
-            Verdict::Failed,
-            "Both plan readers misread a known plan.",
-        )
-    } else {
-        row(
-            ID,
-            Verdict::Passed,
-            format!(
-                "Kotlin's reader and the core's agreed on {} known plans.",
-                readers.len()
-            ),
-        )
-    }
+    row(
+        ID,
+        Verdict::Passed,
+        format!("Read {} known plans correctly.", readers.len()),
+    )
 }
 
 fn volume_row(p: &NightProbes) -> Row {
@@ -744,11 +728,11 @@ mod tests {
 
     fn reader(plan: &str, expect_ok: bool) -> ReaderProbe {
         let plan: Value = serde_json::from_str(plan).unwrap_or_default();
-        let kotlin = Some(check_plan(&plan));
+        let read = Some(check_plan(&plan));
         ReaderProbe {
             plan,
             expect_ok,
-            kotlin,
+            read,
         }
     }
 
@@ -937,26 +921,25 @@ mod tests {
     }
 
     #[test]
-    fn the_plan_readers_must_agree_and_be_right() {
-        let mut disagree = night();
-        if let Some(r) = disagree.readers.get_mut(1) {
-            r.kotlin = Some(PlanVerdict {
+    fn the_plan_reader_must_answer_and_be_right() {
+        let mut garbled = night();
+        if let Some(r) = garbled.readers.get_mut(0) {
+            r.read = Some(PlanVerdict {
                 ok: true,
                 reason: String::new(),
-                steps: 1,
+                steps: 2, // accepted, as expected, but not the plan that was sent
             });
         }
-        let out = night_checks(&disagree);
+        let out = night_checks(&garbled);
         assert_eq!(status_of(&out, "plan_readers"), Verdict::Failed);
-        assert!(detail_of(&out, "plan_readers").contains("disagreed"));
+        assert!(detail_of(&out, "plan_readers").contains("misread"));
         let mut silent = night();
         if let Some(r) = silent.readers.get_mut(0) {
-            r.kotlin = None;
+            r.read = None;
         }
-        assert_eq!(
-            status_of(&night_checks(&silent), "plan_readers"),
-            Verdict::Failed
-        );
+        let out = night_checks(&silent);
+        assert_eq!(status_of(&out, "plan_readers"), Verdict::Failed);
+        assert!(detail_of(&out, "plan_readers").contains("didn't answer"));
         let mut misread = night();
         if let Some(r) = misread.readers.get_mut(1) {
             r.expect_ok = true;
@@ -965,7 +948,7 @@ mod tests {
         assert_eq!(status_of(&out, "plan_readers"), Verdict::Failed);
         assert_eq!(
             detail_of(&out, "plan_readers"),
-            "Both plan readers misread a known plan."
+            "The plan reader misread a known plan."
         );
     }
 
@@ -1051,7 +1034,7 @@ mod tests {
             .collect();
         assert_eq!(
             notice(&many).map(|n| n.text),
-            Some("Decision core, App storage, Plan readers and 2 more failed. Open Settings ▸ Diagnostics to see why.".to_string())
+            Some("Decision core, App storage, Plan reader and 2 more failed. Open Settings ▸ Diagnostics to see why.".to_string())
         );
     }
 
@@ -1095,7 +1078,7 @@ mod tests {
             "core_answers": ["dumb", "very-smart"],
             "storage": true,
             "readers": [{"plan": serde_json::from_str::<Value>(GOOD).unwrap_or_default(), "expect_ok": true,
-                         "kotlin": {"ok": true, "reason": "", "steps": 1}}],
+                         "read": {"ok": true, "reason": "", "steps": 1}}],
             "accessibility": true, "microphone": null,
             "battery_exempt": true, "background_restricted": false,
             "wake_word_on": false, "wake_listening": false,

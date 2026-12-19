@@ -218,8 +218,19 @@ class WorkflowAtlasTest {
         assertTrue(runCatching { Workflow.parse(json(sendId = "$pkg:id/submit", sendDesc = "Submit")) }.isFailure)
         val upi = "com.phonepe.app"
         assertTrue(runCatching { Workflow.parse(json(app = upi, sendId = "$upi:id/btn_send")) }.isFailure)
-        assertTrue(Workflow.moneyApp("net.one97.paytm"))
-        assertFalse(Workflow.moneyApp("com.whatsapp"))
+        assertTrue(ControlWords.moneyApp("net.one97.paytm"))
+        assertFalse(ControlWords.moneyApp("com.whatsapp"))
+    }
+
+    @Test
+    fun theCoreJudgesAControlsWordsAndNoAnswerRefusesEverything() {
+        assertEquals(ControlWords(brinkable = true, consequential = true, searchField = false), ControlWords.of("$pkg:id/send Send"))
+        assertEquals(ControlWords(brinkable = false, consequential = true, searchField = false), ControlWords.of("$pkg:id/pay Pay"))
+        assertEquals(ControlWords(brinkable = false, consequential = false, searchField = true), ControlWords.of("$pkg:id/search_box"))
+        val refused = ControlWords(brinkable = false, consequential = true, searchField = false)
+        for (answer in listOf(null, JSONObject.NULL, "yes", JSONObject(), JSONObject("""{"brinkable":"true"}"""))) {
+            assertEquals(refused, ControlWords.read(answer))
+        }
     }
 
     @Test

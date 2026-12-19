@@ -194,6 +194,17 @@ inbound WhatsApp/Telegram/PC requests (MCP "Not from elsewhere"), an overnight w
 Papa again (Parked then sent later, File gone, A document, Send after Edit in the app or on the notification for a
 text message).
 
+**Built 2026-12-19, never run on a device: no Kotlin copies of the core's rules.** Three rules native code kept a second
+copy of now exist only in the Rust core, asked over JNI: which control a learned skill may press last, which words no
+repair may touch and which apps are payment apps (`WorkflowCore.kt` `ControlWords`), the reader of a routine's plan
+(`PlanCore.check`), and the early-alarm rule (`AlarmClashCore.clash`). The copies matched when they were removed, so
+nothing should behave differently. With no answer from the core, a playbook isn't replayed, a plan waits for a tap and no
+alarm is offered. The self-test's "Plan readers" row is now "Plan reader". The Kotlin unit tests run against the real
+core in Gradle (`src-tauri/core-jni-host`). Checks: Rust 565 and Kotlin 443 pass; JS 1926 pass, and two
+file-transfer cases in `deviceLink.test.ts` hit the 5 s limit in full runs on the laptop but pass on their own, at the
+same speed as before this change; clippy (both targets), fmt, typecheck and lint clean; taking PhonePe out of the core's
+list alone fails a Kotlin test.
+
 **Built 2026-12-17, never run on a device: App Atlas (MASTERPLAN idea 2).** Behind a switch, off by default (Memory ▸
 Playbooks ▸ Learn from my phone tasks ▸ App Atlas; turning it on also turns on learning from phone tasks).
 *Learning.* After a typed or spoken request that ran exactly one phone task the checker passed, the task's trace is
@@ -270,7 +281,7 @@ kinds only, one checkpoint per step); a failed acting step stops the rest. Witho
 plan the core refuses, the old notice appears. When JARVIS opens, `useBackgroundTurns` shows each turn in the chat
 marked as answered while closed, adds reminders to the agenda and marks routines run (`background_take`). Open: PC
 requests still wait for JARVIS open (the PC link lives in the WebView); the phone-task ask is its own notification, not a
-`Decisions.kt` kind yet; the Kotlin copies in `PlanCore`/`RoutePacer` are not removed. Checks: Rust tests (12 new),
+`Decisions.kt` kind yet. Checks: Rust tests (12 new),
 `background.test.ts`, `BackgroundCoreTest` (JVM, JNI round trip when the library loads), Build APK in CI.
 
 **Built 2026-12-17, never run on a device: Google Cast and "put this on the TV" (MASTERPLAN idea 12).** JARVIS finds
@@ -287,8 +298,8 @@ device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md) ("Google Cast and put th
 tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
 7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
 WebView: `AlarmClash.kt` reads the next Clock alarm (`AlarmManager.getNextAlarmClock`, any app's) and tomorrow's
-instances on visible calendars, and the core decides (`schedule.alarm_clash`, over JNI, with `AlarmClashCore.kt`'s Kotlin
-copy when the library can't load). It looks once an evening at 21:00 and whenever the next alarm changes between 18:00
+instances on visible calendars, and the core decides (`schedule.alarm_clash`, over JNI;
+its Kotlin copy was removed 2026-12-19). It looks once an evening at 21:00 and whenever the next alarm changes between 18:00
 and 04:00, and posts each event-and-alarm pair once. Guesses, not measured: 45 minutes of lead (the masterplan's
 example), events before 04:00 ignored, the 21:00 look, the 18:00 window. Open: the button **adds** an alarm through
 Clock (`ACTION_SET_ALARM`), it can't move or delete the later one (Android offers no way to edit another app's alarm),
@@ -325,7 +336,7 @@ classes here, not compiled in Gradle.
 Diagnostics has a switch under Run self-test, "Also run it overnight" (off by default). When it's on, a WorkManager job
 (charging, device idle) wakes once a night between 01:00 and 05:00 local and, only with the screen off, runs the checks
 that are safe with nobody watching and JARVIS closed (`SelfTestNight.kt`, pure parts in `SelfTestNightCore.kt`). Fifteen
-rows: the Rust core over JNI, a no-backup file round trip, the Kotlin and Rust plan readers on two known plans, app
+rows: the Rust core over JNI, a no-backup file round trip, the plan reader on two known plans, app
 control, microphone, background limits, the wake word (a failure only if JARVIS last started it), background model routes
 with a readable key (no model call), and the media volume: one step down (up from the bottom, never to or from 0), set
 through a routine's own `DirectActions.quietVolume`, read back, put back and read again. Not while anything plays, a call
@@ -425,17 +436,17 @@ F2 and its first win, compiled routines, with the JNI spike of the Rust core.) A
 "Run with JARVIS closed" (off by default). When it's on and every step in the routine's words is one the phone can do by
 itself (Do Not Disturb, the flashlight, the ringer, auto-rotate, volume, and at most one call, last), the core compiles
 the words into a typed plan (`schedule/plan.rs`, the same parser as direct commands) and the form shows what will run.
-At the time, the alarm hands the plan to `PlanRunner.kt` instead of posting "tap to run": it checks the plan twice (a
-Kotlin reader, and the Rust core's own reader called over JNI, which must agree), records it as a task in the existing
+At the time, the alarm hands the plan to `PlanRunner.kt` instead of posting "tap to run": it has the Rust core's
+reader check the plan over JNI (a second, Kotlin reader was removed 2026-12-19), records it as a task in the existing
 task store with its plan in the unused plan field, runs each step with the same Android calls a direct command uses,
 journals each step, and posts what it did ("Do Not Disturb is on. Volume set to 20%."). A call is never placed by
 itself: it becomes the F4 Send / Cancel notification, and the plan waits until it's answered or expires after two hours.
 A routine runs at most once a day, stops at the first step that fails, never resumes after being interrupted, and falls
-back to the usual tap-to-run notice when it's more than 30 minutes late or a reader refuses the plan. Words that need
+back to the usual tap-to-run notice when it's more than 30 minutes late or the reader refuses the plan. Words that need
 the model, a timer, an alarm or an app still need a tap. JNI spike: the core links into the app's native library on
 Android (`src-tauri/src/core_jni.rs`, `RustCore.kt`), and a host build answered `check_plan` in 8 µs warm through the
 same JNI entry point. The Build APK workflow's debug arm64 APK artifact grew from 76.7 MB (F1) to 83.8 MB, about 7 MB
-for the core linked natively (unstripped debug; the release growth and the call on a phone are not measured yet). Open: learned phrasings aren't
+for the core linked natively (unstripped debug; the release growth is not measured yet; one call took 6.8 ms on the phone, 2026-12-17). Open: learned phrasings aren't
 used in plans; a plan can't run a model turn or open an app; nothing yet uses the runner except routines. Checks: JS
 and Rust tests; Kotlin compiled in the Build APK workflow; `PlanCoreTest`, `RustCoreTest` (against a host build of the
 JNI library) and the new `RoutineAlarmsTest` case passed in a standalone JVM harness, not in Gradle.

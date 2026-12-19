@@ -373,7 +373,8 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   `VISIBILITY_PRIVATE` on the lock screen); nothing in JS can approve it. After the OK the
   step is found again and pressed only if the same app, the typed words and the chosen
   contact's name in the chat are still on screen; a skill with nothing to tie it to one
-  chat is never asked or pressed. Screen text, a notification or the model can't press a
+  chat is never asked or pressed. The lists exist once, in the core; the native replay asks
+  it over JNI, and no answer refuses the step. Screen text, a notification or the model can't press a
   brink. A repair (self-healing) runs at R1 with every OK declined, so it can't learn a
   consequential step, and a repaired skill starts a new revision with no approval. Shadow
   observations store only "matched / didn't" per revision, never screen text; a shadow

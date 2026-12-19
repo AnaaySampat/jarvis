@@ -29,8 +29,7 @@ import java.util.concurrent.TimeUnit
  * `typedPlanJson`, typed codes only in the journal, never what a step said).
  *
  * What keeps it safe:
- * - Only what the plan readers accept runs: PlanCore.check here, and the Rust core's
- *   check_plan over JNI where it loads (RustCore, the spike). They must agree.
+ * - Only what the Rust core's plan reader accepts runs (PlanCore.check, over JNI).
  * - One task per routine per day (its id is the idempotency key): a second alarm, a
  *   reboot or a time change finds the task and runs nothing twice.
  * - A step that fails stops the plan; the rest don't run.
@@ -39,7 +38,7 @@ import java.util.concurrent.TimeUnit
  *   finished by [onDecision] when the user answers or the decision expires.
  * - Interrupted work is never replayed: if recovery suspended the task, the runner stops
  *   and says how far it got.
- * - Late by more than [LATE_MS], or refused by a reader: the usual tap-to-run notice.
+ * - Late by more than [LATE_MS], or refused by the reader: the usual tap-to-run notice.
  */
 object PlanRunner {
     private const val TAG = "PlanRunner"
@@ -65,15 +64,11 @@ object PlanRunner {
         WorkManager.getInstance(ctx).enqueueUniqueWork("plan-run:$name:$date", ExistingWorkPolicy.KEEP, request)
     }
 
-    /** What the two readers make of [plan]: whether it may run, and which core read it. */
-    private fun read(plan: String): Pair<List<PlanCore.Step>?, String> {
-        val kotlin = PlanCore.check(plan)
-        val request = PlanCore.checkRequest(plan)
-        val rust = request?.let { PlanCore.rustVerdict(RustCore.bridge(it)) }
-        val core = if (rust != null) "rust" else "kotlin"
-        Log.i(TAG, "plan read: kotlin=${kotlin.reason.ifEmpty { "ok" }} rust=${rust?.reason?.ifEmpty { "ok" } ?: "absent"} (${RustCore.lastMicros} µs)")
-        if (!PlanCore.agreed(kotlin, rust)) return null to core
-        return PlanCore.steps(plan) to core
+    /** The steps of [plan] when the core's reader accepts it, else null. */
+    private fun read(plan: String): List<PlanCore.Step>? {
+        val verdict = PlanCore.check(plan)
+        Log.i(TAG, "plan read: ${verdict.reason.ifEmpty { "ok" }} (${RustCore.lastMicros} µs)")
+        return if (verdict.ok) PlanCore.steps(plan) else null
     }
 
     internal suspend fun run(ctx: Context, name: String, date: String, at: Long, plan: String, brief: Boolean) {
@@ -83,9 +78,9 @@ object PlanRunner {
             fallback(ctx, name, date, brief, at)
             return
         }
-        val (steps, core) = read(plan)
+        val steps = read(plan)
         if (steps == null) {
-            Log.w(TAG, "$name: the plan readers didn't both accept it, left for a tap")
+            Log.w(TAG, "$name: the plan reader didn't accept it, left for a tap")
             fallback(ctx, name, date, brief, at)
             return
         }
@@ -115,7 +110,7 @@ object PlanRunner {
             Log.i(TAG, "$name: already ran for $date (${begun.task?.state ?: begun.conflict})")
             return
         }
-        if (dao.checkpoint(taskId, "policy_check", 0, "read", now, PlanCore.checkCheckpoint(core)) != 1 ||
+        if (dao.checkpoint(taskId, "policy_check", 0, "read", now, PlanCore.checkCheckpoint()) != 1 ||
             dao.checkpoint(taskId, "executing", 0, "start", System.currentTimeMillis()) != 1
         ) {
             stopped(ctx, name, date, taskId, emptyList(), "It was stopped before it started.")

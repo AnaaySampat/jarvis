@@ -38,7 +38,7 @@ object SelfTestNightCore {
         "policy.model_class_for" to "gemini-2.5-pro",
     )
 
-    /** Two known plans for the readers: one both must accept, one both must refuse. */
+    /** Two known plans for the plan reader: one it must accept, one it must refuse. */
     val READER_PLANS = listOf(
         """{"version":2,"strategy":"plan-runner","source":"routine","steps":[""" +
             """{"kind":"device","action":"dnd_on","says":"turn Do Not Disturb on"},""" +
@@ -183,9 +183,10 @@ object SelfTestNightCore {
     fun answer(reply: String?): String =
         runCatching { JSONObject(reply ?: return "").optString("ok", "") }.getOrDefault("")
 
-    /** Kotlin's plan verdict, as the core reads it back. */
-    fun verdictJson(v: PlanCore.Verdict): JSONObject =
-        JSONObject().put("ok", v.ok).put("reason", v.reason).put("steps", v.steps)
+    /** What the plan runner was told, as the core reads it back; null when it got no answer. */
+    fun verdictJson(v: PlanCore.Verdict): Any =
+        if (v.reason == PlanCore.NO_CORE) JSONObject.NULL
+        else JSONObject().put("ok", v.ok).put("reason", v.reason).put("steps", v.steps)
 
     fun overnightRequest(probes: JSONObject, buildId: String, at: String, night: String): String =
         request("setup.overnight_test", probes, buildId, at, night)
