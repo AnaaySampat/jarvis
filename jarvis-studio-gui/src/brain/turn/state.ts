@@ -108,6 +108,8 @@ export interface TurnState {
   claimChecked: boolean;
   /** The "said the file was sent" recheck (answerChecks.ts) has been given. */
   fileClaimChecked: boolean;
+  /** The "your reply had no text" retry (answerChecks.ts) has been given. */
+  blankRetried: boolean;
   phoneActedAndFailed: boolean;
   completedPhoneTask: ToolResult | undefined;
   uncertainEffect: boolean;
@@ -185,6 +187,7 @@ export function newTurnState(
     lastRefusal: undefined,
     claimChecked: false,
     fileClaimChecked: false,
+    blankRetried: false,
     phoneActedAndFailed: false,
     completedPhoneTask: undefined,
     uncertainEffect,

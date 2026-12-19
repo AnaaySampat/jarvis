@@ -78,6 +78,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "is_rate_limit_signal" => run(args, |(e,): (ErrorFacts,)| errors::is_rate_limit_signal(&e)),
         "limit_window" => run(args, |(e,): (ErrorFacts,)| errors::limit_window(&e)),
         "is_fatal_for_route" => run(args, |(e,): (ErrorFacts,)| errors::is_fatal_for_route(&e)),
+        "is_key_rejected" => run(args, |(e,): (ErrorFacts,)| errors::is_key_rejected(&e)),
         "is_model_gone" => run(args, |(e,): (ErrorFacts,)| errors::is_model_gone(&e)),
         "retired_model_replacement" => run(args, |(e,): (ErrorFacts,)| {
             errors::retired_model_replacement(&e)

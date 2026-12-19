@@ -47,6 +47,20 @@ class MissionCoreTest {
         assertEquals("text", MissionCore.answer("""{"ok":"text"}"""))
     }
 
+    @Test fun aQuietNoticeNeverReplacesAnAlertStillInTheShade() {
+        val mine = "mission:ms-test-0001"
+        fun may(alert: Boolean, vararg shade: MissionCore.Shown) = MissionCore.mayPost(mine, 7250, alert, shade.toList())
+        val unread = MissionCore.Shown(mine, 7250, true)
+        // Monday's "the timetable changed" is still up when Tuesday's check finds nothing new.
+        assertFalse(may(false, unread))
+        assertTrue(may(true, unread))
+        // Dismissed, or only a quiet notice up: as before.
+        assertTrue(may(false))
+        assertTrue(may(false, MissionCore.Shown(mine, 7250, false)))
+        // Another mission's alert, or another kind of notification, is none of its business.
+        assertTrue(may(false, MissionCore.Shown("mission:ms-test-0002", 7250, true), MissionCore.Shown(null, 7240, true)))
+    }
+
     @Test fun theStoreReplacesAddsAndRemovesById() {
         val a = mission()
         val b = JSONObject(a.toString()).put("id", "ms-test-0002")

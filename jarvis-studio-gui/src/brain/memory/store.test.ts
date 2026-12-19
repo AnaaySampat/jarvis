@@ -55,6 +55,87 @@ describe("UI-bound conversation history", () => {
   });
 });
 
+describe("switching chats", () => {
+  /** A store whose writes to `full.key` fail, as localStorage does when it's full. */
+  function setup() {
+    const kv = makeMapKV();
+    const full = { key: "" };
+    const store = new PersistentStore({
+      ...kv,
+      set: (key, value) => {
+        if (full.key && key.includes(full.key)) throw new Error("QuotaExceededError");
+        kv.set(key, value);
+      },
+    });
+    const say = (content: string) => store.appendTurn({ role: "user", content });
+    const active = async () => (await store.recentChatTurns()).map((t) => t.content);
+    const saved = async () => (await store.listRecents()).map((r) => r.title);
+    return { store, full, say, active, saved };
+  }
+  function makeMapKV() {
+    const entries = new Map<string, string>();
+    return {
+      get: (key: string) => entries.get(key) ?? null,
+      set: (key: string, value: string) => void entries.set(key, value),
+      remove: (key: string) => void entries.delete(key),
+    };
+  }
+
+  it("saves the open chat when another is opened, and never lists the opened one twice", async () => {
+    const { store, say, active, saved } = setup();
+    await say("old chat");
+    await store.archiveConversation();
+    await say("current chat");
+    const [old] = await store.listRecents();
+
+    expect(await store.restoreRecent(old!.id)).toBe(true);
+    expect(await active()).toEqual(["old chat"]);
+    expect(await saved()).toEqual(["current chat"]);
+
+    expect(await store.archiveConversation()).toBe(true);
+    expect(await active()).toEqual([]);
+    expect(await saved()).toEqual(["old chat", "current chat"]);
+  });
+
+  it("saves nothing extra when a chat is opened from an empty one", async () => {
+    const { store, say, active, saved } = setup();
+    await say("old chat");
+    await store.archiveConversation();
+    const [old] = await store.listRecents();
+    expect(await store.restoreRecent(old!.id)).toBe(true);
+    expect(await active()).toEqual(["old chat"]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it("keeps the chat when there's no room to archive it", async () => {
+    const { store, full, say, active, saved } = setup();
+    await say("current chat");
+    full.key = "recents";
+    expect(await store.archiveConversation()).toBe(false);
+    expect(await active()).toEqual(["current chat"]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it.each(["recents", "turns"])("leaves both chats alone when the %s write fails", async (key) => {
+    const { store, full, say, active, saved } = setup();
+    await say("old chat");
+    await store.archiveConversation();
+    await say("current chat");
+    const [old] = await store.listRecents();
+    full.key = key;
+    expect(await store.restoreRecent(old!.id)).toBe(false);
+    expect(await active()).toEqual(["current chat"]);
+    expect(await saved()).toEqual(["old chat"]);
+  });
+
+  it("changes nothing for a chat that's no longer saved", async () => {
+    const { store, say, active } = setup();
+    await say("current chat");
+    expect(await store.restoreRecent("t_gone")).toBe(false);
+    expect(await active()).toEqual(["current chat"]);
+  });
+});
+
 describe("keywordRank", () => {
   const facts = [
     "User's favorite coffee is a flat white",

@@ -4,7 +4,7 @@
 
 import { REPLY, REPLY_TOOL } from "../tools/registry";
 import { chatOverLadder, ExhaustedError, type RouteEvent } from "../ask";
-import { ProviderError } from "../errorClass";
+import { isKeyRejected, ProviderError } from "../errorClass";
 import type { LLMReply } from "../providers";
 import { count } from "../toolMetrics";
 import type { TurnState } from "./state";
@@ -63,12 +63,14 @@ function noteIntentClass(turn: TurnState, out: LLMReply): void {
   if (said) turn.intentClass = String(said.args!.class);
 }
 
-/** The ladder ran out on a 400: the last model's reply to this request failed, not its quota. */
+/** The ladder ran out on a 400: the last model's reply to this request failed, not its
+ *  quota (or its key, which Google also refuses with a 400). */
 function answeredBadly(err: unknown): boolean {
   return (
     err instanceof ExhaustedError &&
     err.lastError instanceof ProviderError &&
-    err.lastError.status === 400
+    err.lastError.status === 400 &&
+    !isKeyRejected(err.lastError)
   );
 }
 
@@ -76,8 +78,10 @@ function answeredBadly(err: unknown): boolean {
  *  Mixed with actions it stays a call (runToolCalls answers it with EARLY_REPLY). */
 function asAnswer(out: LLMReply): LLMReply {
   if (!out.toolCalls.length || out.toolCalls.some((c) => c.name !== REPLY)) return out;
+  // No text, or text that isn't words (missing, unreadable, an object), stays blank here:
+  // answerWithoutTools never shows a blank.
   const text = out.toolCalls
-    .map((c) => String(c.args?.text ?? "").trim())
+    .map((c) => (typeof c.args?.text === "string" ? c.args.text.trim() : ""))
     .filter(Boolean)
     .join("\n");
   const labels = out.toolCalls.map((c) => c.args?.done);

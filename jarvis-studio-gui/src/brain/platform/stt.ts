@@ -475,6 +475,8 @@ export async function transcribe(
  * the wake word, an empty command window would otherwise fire one of these as a real
  * command (JARVIS replying to a phantom "thank you"). This screens them out. Kept to
  * whole-utterance matches so it never eats a genuine short command like "call mom".
+ * "Okay" is also a real answer ("Shall I send it?"), so it goes through when the mic heard
+ * speech (`heard`, useVoice); the wake check doesn't say, and still drops it.
  */
 const HALLUCINATION_PHRASES = new Set([
   "thank you",
@@ -514,13 +516,16 @@ const HALLUCINATION_PHRASES = new Set([
 const PROMPT_ECHO =
   /^(hey jarvis )?(a voice command for a phone assistant|yeh phone assistant ke liye ek voice command hai|ek voice command hai)$/;
 
-export function isNoiseTranscript(text: string): boolean {
+const REAL_ANSWERS = new Set(["okay", "ok"]);
+
+export function isNoiseTranscript(text: string, heard = false): boolean {
   const norm = (text || "")
     .toLowerCase()
     .replace(/[.!?,;:"'”“]/g, "")
     .replace(/\s+/g, " ")
     .trim();
   if (!norm) return true;
+  if (heard && REAL_ANSWERS.has(norm)) return false;
   return HALLUCINATION_PHRASES.has(norm) || PROMPT_ECHO.test(norm);
 }
 

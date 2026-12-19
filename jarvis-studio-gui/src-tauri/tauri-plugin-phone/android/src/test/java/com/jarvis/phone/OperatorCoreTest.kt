@@ -1081,6 +1081,87 @@ class OperatorCoreTest {
         assertEquals("R2", classifyAction("message mom", cmd("""{"do":"tap","target":0}"""), obs).risk)
     }
 
+    /** A clickable container with no words of its own, saying [labels] through its children. */
+    private fun container(i: Int, vararg labels: String, id: String = "") = listOf(
+        OpNode(i, "", "LinearLayout", id = id, clickable = true, selector = "sel$i", windowId = 3,
+            bounds = OpBounds(0, i * 100, 1080, 90), path = "0.$i"),
+    ) + labels.mapIndexed { k, l ->
+        OpNode(i + 1 + k, l, "TextView", windowId = 3, bounds = OpBounds(40 + 300 * k, i * 100 + 20, 200, 40), path = "0.$i.$k")
+    }
+
+    private fun tapRisk(goal: String, vararg nodes: OpNode, target: Int = nodes[0].index) =
+        classifyAction(goal, parseCommand("""{"do":"tap","target":$target}""")!!, screen(*nodes)).risk
+
+    @Test fun aTapOnAContainerIsJudgedByTheLabelTheModelSaw() {
+        val goal = "tidy up my photos"
+        for (label in listOf("Delete", "Send", "Share", "Delete account", "Pay ₹500", "Uninstall")) {
+            val c = container(10, label, id = "com.test:id/bar_item_2")
+            assertTrue(renderObs(screen(*c.toTypedArray())).contains("\"$label\" (inside)"))
+            // It asks; child words alone never refuse (R3).
+            assertEquals(label, "R2", tapRisk(goal, *c.toTypedArray()))
+            assertEquals(label, "R2", classifyAction(goal, parseCommand("""{"do":"long_press","target":10}""")!!, screen(*c.toTypedArray())).risk)
+        }
+        // A checkout button's act is often its second label.
+        assertEquals("R2", tapRisk("open my basket", *container(10, "₹299", "TOTAL", "Place order").toTypedArray()))
+        // The same words on the control itself keep their own rule.
+        assertEquals("R3", tapRisk(goal, node(0, "Delete")))
+
+        val bin = container(10, "Delete").toTypedArray()
+        val dev = FakeDevice(listOf(screen(*bin)))
+        val out = run(goal, dev, ScriptedModel("""{"do":"tap","target":10}"""))
+        assertTrue(out.needsApproval)
+        assertTrue(out.summary, out.summary.startsWith("R2") && out.summary.contains("tap Delete"))
+        assertTrue(dev.actions.isEmpty())
+        // Nor is it reached by pixels, on its padding beside the word.
+        val xy = parseCommand("""{"do":"tap_xy","x":900,"y":1045,"label":"bin icon"}""")!!
+        assertEquals("R2", classifyAction(goal, xy, screen(*bin)).risk)
+    }
+
+    @Test fun ordinaryRowsAndButtonsWithChildLabelsStillRunWithoutAsking() {
+        val goal = "turn on dark mode"
+        for (labels in listOf(
+            listOf("Display", "Brightness, Eye comfort shield, Navigation bar"),
+            listOf("Dark mode", "Calendar style"),
+            listOf("5 minutes"),
+            listOf("Start"),
+            listOf("Stop"),
+            listOf("Messages", "45 MB"),
+            listOf("Priya", "10:32", "See you there"),
+            // A message's preview is someone's words, not what the row does.
+            listOf("Priya", "10:32", "Call me when you get home"),
+            listOf("VM-HDFCBK", "10:32", "482913 is your OTP. Do not share it with anyone."),
+            // An area of Settings is a place to go; what's done there is judged on its own.
+            listOf("Security and privacy", "Biometrics, Permission manager"),
+        )) assertEquals(labels.toString(), "R1", tapRisk(goal, *container(10, *labels.toTypedArray()).toTypedArray()))
+        // A label only beside a control is its neighbour's: a switch next to it isn't judged by it.
+        val text = OpNode(1, "Call waiting", "TextView", bounds = OpBounds(40, 600, 400, 60), path = "0.4.0")
+        val switch = OpNode(2, "", "Switch", clickable = true, checked = false, bounds = OpBounds(900, 600, 120, 60), path = "0.4.1")
+        assertEquals("R1", tapRisk(goal, switch, text))
+    }
+
+    @Test fun anOkdCoordinateTapIsMadeUnlessSomethingElseRiskyIsThereNow() {
+        val goal = "tidy up my photos"
+        val tap = """{"do":"tap_xy","x":900,"y":1045,"label":"bin icon"}"""
+        val bin = screen(*container(10, "Delete").toTypedArray())
+        val ok: suspend (String, String) -> OperatorAnswer = { _, _ -> OperatorAnswer.Picked("allow") }
+        val dev = FakeDevice(listOf(bin))
+        run(goal, dev, ScriptedModel(tap), approve = ok)
+        assertTrue(dev.actions.toString(), dev.actions.any { it.startsWith("tapXY") })
+        // The screen moved on while the user was being asked: the OK wasn't for this.
+        val moved = FakeDevice(listOf(bin, screen(*container(10, "Share").toTypedArray())))
+        run(goal, moved, ScriptedModel(tap), approve = ok)
+        assertTrue(moved.actions.toString(), moved.actions.none { it.startsWith("tapXY") })
+    }
+
+    @Test fun aContainerInASideEffectGoalStaysAtLeastAsStrict() {
+        // An unlabelled icon, and a container whose words say nothing risky: still ambiguous.
+        assertEquals("R2", tapRisk("message mom", *container(10).toTypedArray()))
+        assertEquals("R2", tapRisk("message mom", *container(10, "Mom", "online").toTypedArray()))
+        // With a resource id of its own it was R1 whatever it said: "Confirm" commits here.
+        assertEquals("R2", tapRisk("message mom", *container(10, "Confirm", id = "com.test:id/row").toTypedArray()))
+        assertEquals("R1", tapRisk("message mom", *container(10, "Mom", id = "com.test:id/row").toTypedArray()))
+    }
+
     @Test fun classifyGoalRiskMatchesTheTsClassifier() {
         assertEquals("R2", classifyGoalRisk("message Rahul that I'm running late"))
         assertEquals("R3", classifyGoalRisk("pay my phone bill"))

@@ -308,7 +308,8 @@ export function useVoice({
         }
       }
       // An auto-send may have heard nothing: don't send what Whisper invents for silence.
-      if ((auto || chain) && isNoiseTranscript(text)) text = "";
+      // "Okay" answers a question when someone did speak, but is never the rest of a chain.
+      if ((auto || chain) && isNoiseTranscript(text, !chain && end?.heard === true)) text = "";
       // A chain's first part goes with what came after it, or alone without its joiner.
       if (chain) text = joinChain(chain, text);
       await sendHeard(

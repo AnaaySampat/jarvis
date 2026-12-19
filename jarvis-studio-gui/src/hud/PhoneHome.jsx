@@ -97,6 +97,8 @@ export default function PhoneHome({
   if (latest) {
     const answer = latest.a;
     const said = answer ? plain(answer.text) : "";
+    // Not `said`: an answer that is only a table or code has no words and still shows.
+    const shown = Boolean(answer?.text?.trim());
     const size = said.length <= 80 ? "short" : said.length <= 220 ? "medium" : "long";
     return (
       <section className="ph ph--answer" aria-label="JARVIS">
@@ -112,7 +114,7 @@ export default function PhoneHome({
           </div>
         ))}
         <p className="ph-q">{plain(latest.q.text)}</p>
-        {answer && (said || answer.actions?.length || answer.toolActivity?.length) ? (
+        {answer && (shown || answer.actions?.length || answer.toolActivity?.length) ? (
           <div className={`ph-a ph-a--${size}`} aria-live="polite">
             {tools(answer)}
             <ResponseRenderer text={answer.text} actions={answer.actions} runAction={runAction} />
@@ -120,7 +122,7 @@ export default function PhoneHome({
         ) : null}
         {/* Until the reply's words come: under its tools while they run. A reply that
             ended with tools only (all failed, say) has no words to wait for. */}
-        {!(answer && (said || answer.actions?.length || answer.finalized)) && (
+        {!(answer && (shown || answer.actions?.length || answer.finalized)) && (
           <p className="ph-wait" role="status">
             {(status === "working" && activeGoal) ||
               // A tool row running above: it is working, not thinking (device run 2026-12-17).

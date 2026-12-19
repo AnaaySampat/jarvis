@@ -30,6 +30,35 @@ Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a perso
   Laptop notes…", not "Check the phone".
 - [ ] **qwen 413.** After one 413 from `qwen/qwen3.8-27b`, later long turns no longer start with a failed call to it.
 
+## Switching chats keeps both (added 2026-12-19)
+
+Unit tests pass.
+
+- [ ] **Open a saved chat.** With a chat open, open another from the history list: the first one is now in the list,
+  and the opened one isn't until you leave it. New chat then saves it once, not twice.
+- [ ] **Time and count.** Each saved chat in the list shows when it was and how many messages it has.
+
+## Bugs found while comparing with OpenClaw (added 2026-12-19)
+
+Rust, Kotlin and JS tests pass.
+
+- [ ] **"Okay" as an answer.** When JARVIS asks something and listens again, say just "okay": it's taken as the
+  answer. Say nothing instead: nothing is sent.
+- [ ] **A chart aloud.** Ask by voice for a chart or a table: no JSON is read out; with no words around it, JARVIS
+  says "It's on screen."
+- [ ] **Past midnight.** A routine at 23:30, JARVIS closed until 00:20: it runs once on opening, and again that night.
+- [ ] **Expired Gemini key.** With only an expired Gemini key saved, ask anything: the reply says to check the keys.
+- [ ] **Telegram after a kill.** With JARVIS closed and "Answer with JARVIS closed" off, send the bot a command, then
+  let Android kill the process (swipe from Recents with the wake word off; never `force-stop`): open JARVIS and it is
+  answered once. Kill it in the middle of an answer instead: the chat gets "I restarted before I could answer that."
+  and the command doesn't run again.
+- [ ] **Long Telegram answer.** Ask the bot for a very long list: it arrives as several messages, in order.
+- [ ] **Another bot.** Put a second bot's token in Settings: its first message is answered.
+- [ ] **A PDF in the folder.** "Read <name>.pdf": it says it can't read PDFs there and to use the paperclip.
+- [ ] **Mission alert kept.** Leave a "Needs you" notice unread past the next day's quiet check: it's still there.
+- [ ] **Delete button.** A phone task that reaches a bottom-bar Delete or Share asks on a notification, and OK makes
+  the tap (also when it taps by coordinates). Opening a chat whose preview says "call me…" doesn't ask.
+
 ## Native code asks the Rust core, no Kotlin copies (added 2026-12-19)
 
 Rust, Kotlin and JS tests pass. One run each on a phone, with `adb logcat -s RustCore PlanRunner AlarmClash JarvisWorkflow`:

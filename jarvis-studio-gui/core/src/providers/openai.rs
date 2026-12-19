@@ -1,6 +1,7 @@
 //! Decisions for the OpenAI-style chat-completions providers (Groq, OpenRouter, Mistral,
-//! NVIDIA NIM): where `reasoning_effort` is accepted, and when a rejected forced call is
-//! really an answer. Port of those parts of `src/brain/providers/openaiCompat.ts`.
+//! NVIDIA NIM): where `reasoning_effort` is accepted, when a rejected forced call is really
+//! an answer, and when an answer is really a call written out as text. Port of those parts
+//! of `src/brain/providers/openaiCompat.ts`.
 //!
 //! The request body and reply parsing stay in TypeScript, for the reason given in
 //! [`super::gemini`]: a body is the whole palette and history, on every call.
@@ -118,6 +119,83 @@ pub fn words_instead_of_call(detail: &str) -> String {
     }
 }
 
+/// Markup only a tool call has, as the chat templates write it: Qwen's and GLM's
+/// `<tool_call>`, Llama's `<function=…>`, Mistral's `[TOOL_CALLS]`, DeepSeek's and gpt-oss's
+/// tokens. Each needs what follows the tag in a real call, so a tag named in a sentence
+/// ("inside <tool_call> and </tool_call>") isn't one.
+const CALL_TAGS: &str = concat!(
+    r#"<tool_calls?>\s*(?:[\[{<]|[\w.-]+\s*(?:[({]|<arg_key>)|$)|[}\]>]\s*</tool_calls?>|"#,
+    r#"^<function[=/(]|<function=[\w.:-]+\s*>?\s*[\[{<]|"#,
+    r#"\[TOOL_CALLS\]\s*(?:[\w.-]+\s*)?[\[({]|<｜tool▁calls?▁begin｜>\s*[\w<]|"#,
+    r#"^<\|[a-z_]+\|>\s*(?:[\w.:]+\s*)?[\[({<]|<\|channel\|>(?:analysis|commentary|final)\b|"#,
+    r#"<\|message\|>\s*\{|\bto=functions\.\w"#,
+);
+
+/// A call written as JSON or as code; each captures the name, compared with the tools on
+/// offer. Found anywhere, so a broken object, or words around it, doesn't hide it.
+const CALL_SHAPES: [&str; 3] = [
+    r#"\{\s*(?:"(?:id|type)"\s*:\s*"[^"]*"\s*,\s*)*"(?:name|tool|tool_name)"\s*:\s*"([^"]+)"\s*,\s*"(?:arguments|parameters|args|input)"\s*:"#,
+    r#"([\w.:-]+)\(\s*\{\s*""#,
+    r#"^\[?\s*([\w.:-]+)\(\s*[a-z_]+\s*="#,
+];
+
+/// Whether `v` is nothing but a call to a tool on offer: its name and its arguments, in any
+/// order, with no key a call doesn't have (or a list of those).
+fn is_call(v: &Value, offered: &[String]) -> bool {
+    const NAME: [&str; 5] = ["name", "tool", "tool_name", "function", "recipient_name"];
+    const ARGS: [&str; 5] = ["arguments", "parameters", "args", "input", "tool_input"];
+    const OTHER: [&str; 4] = ["id", "type", "index", "call_id"];
+    if let Value::Array(calls) = v {
+        return !calls.is_empty() && calls.iter().all(|c| is_call(c, offered));
+    }
+    let Value::Object(call) = v else {
+        return false;
+    };
+    let only = |known: &[&[&str]]| call.keys().all(|k| known.concat().contains(&k.as_str()));
+    if let Some(list @ Value::Array(_)) = call.get("tool_calls") {
+        return only(&[&["tool_calls"]]) && is_call(list, offered);
+    }
+    if let Some(function @ Value::Object(_)) = call.get("function") {
+        return only(&[&["function"], &OTHER]) && is_call(function, offered);
+    }
+    only(&[&NAME, &ARGS, &OTHER])
+        && ARGS.iter().any(|k| call.contains_key(*k))
+        && NAME
+            .iter()
+            .any(|k| matches!(call.get(*k), Some(Value::String(s)) if on_offer(s, offered)))
+}
+
+fn on_offer(name: &str, offered: &[String]) -> bool {
+    let name = name.strip_prefix("functions.").unwrap_or(name);
+    offered.iter().any(|tool| tool == name)
+}
+
+/// A 200 whose text is the tool call itself, written out instead of made: the user would
+/// hear `<tool_call>{"name": …` as the answer, and nothing ran. Stricter than
+/// [`CALL_MARKUP`], which screens a reply the provider has already refused: here the text
+/// is usually a real answer, and it may be JSON or code the user asked for, a
+/// `[CHART …]{…}[/CHART]` block, or words about such a tag. So what stands in a code fence
+/// or in backticks counts only when one fence is the whole reply and holds nothing but a
+/// call to a tool on offer.
+pub fn written_call(text: &str, offered: &[String]) -> bool {
+    let text = js::trim(text);
+    let fenced = js::re(r"^```[\w-]*\s*([\[{][^`]*)```$", "")
+        .captures(text)
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str());
+    if json::parse(fenced.unwrap_or(text)).is_some_and(|v| is_call(&v, offered)) {
+        return true;
+    }
+    let shown = js::re(r"```[\s\S]*?(?:```|$)|`[^`\n]*`", "g").replace_all(text, " ");
+    let said = js::trim(&shown);
+    js::test(CALL_TAGS, "", said)
+        || CALL_SHAPES.iter().any(|shape| {
+            js::re(shape, "g")
+                .captures_iter(said)
+                .any(|c| c.get(1).is_some_and(|m| on_offer(m.as_str(), offered)))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +249,72 @@ mod tests {
         );
         assert_eq!(words_instead_of_call("not json"), "");
         assert_eq!(words_instead_of_call("null"), "");
+    }
+
+    #[test]
+    fn a_call_written_out_is_not_an_answer() {
+        let offered = ["reply", "set_alarm", "device_control"].map(String::from);
+        for call in [
+            // As each chat template writes one.
+            r#"<tool_call>{"name": "set_alarm", "arguments": {"hour": 7}}</tool_call>"#,
+            "Sure.\n<tool_call>\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 7}}",
+            "<tool_call>set_alarm\n<arg_key>hour</arg_key>\n<arg_value>7</arg_value>\n</tool_call>",
+            "<tool_call>",
+            r#"<function=set_alarm>{"hour": 7}</function>"#,
+            r#"<function=device_control{"action":"dnd_on"}>"#,
+            "<tool_call>\n<function=set_alarm>\n<parameter=hour>\n7\n</parameter>\n</function>",
+            r#"[TOOL_CALLS][{"name": "set_alarm", "arguments": {"hour": 7}}]"#,
+            r#"<|channel|>commentary to=functions.set_alarm <|constrain|>json<|message|>{"hour":7}"#,
+            r#"I need the alarm. to=functions.set_alarm json {"hour":7}"#,
+            "<|channel|>final<|message|>Tokyo.",
+            "<|python_tag|>set_alarm(hour=7)",
+            r#"[TOOL_CALLS]set_alarm[ARGS]{"hour": 7}"#,
+            "<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>set_alarm",
+            // Bare JSON or code naming a tool on offer, whole, wrapped, broken or fenced.
+            r#"{"name": "set_alarm", "arguments": {"hour": 7}}"#,
+            r#"{"name": "reply", "parameters": {"text": "Tokyo."}}"#,
+            r#"{"arguments": {"hour": 7}, "tool": "functions.set_alarm"}"#,
+            r#"[{"id": "a", "type": "function", "function": {"name": "set_alarm", "arguments": "{}"}}]"#,
+            r#"{"tool_calls": [{"name": "set_alarm", "arguments": {"hour": 7}}]}"#,
+            r#"{"type": "function", "name": "set_alarm", "parameters": {"hour": 7"#,
+            r#"I'll do that: {"name": "set_alarm", "arguments": {"hour": 7}}"#,
+            "```json\n{\"name\": \"set_alarm\", \"arguments\": {\"hour\": 7}}\n```",
+            r#"device_control({"action": "flashlight_on"})"#,
+            r#"[device_control(action="flashlight_on")]"#,
+        ] {
+            assert!(written_call(call, &offered), "{call}");
+        }
+        for answer in [
+            "It's 7 o'clock, sir.",
+            "",
+            // JARVIS's own blocks, and JSON or code the user asked for.
+            "[CHART type=\"bar\"]{\"labels\":[\"A\"],\"values\":[3]}[/CHART]",
+            "[TABLE]{\"columns\":[\"Name\"],\"rows\":[[\"Sam\"]]}[/TABLE]",
+            r#"{"name": "Sam", "age": 4}"#,
+            r#"{"name": "Sam", "input": "keyboard"}"#,
+            r#"[{"name": "reply", "description": "Answers.", "parameters": {"type": "object"}}]"#,
+            r#"{"name": "set_alarm"}"#,
+            "[1, 2, 3]",
+            "```json\n{\"hour\": 7, \"minute\": 30}\n```",
+            "```python\nset_alarm(hour=7)\n```",
+            "Run this:\n```js\ndevice_control({\"action\": \"dnd_on\"})\n```\nThat turns it on.",
+            // Words about the markup.
+            "Qwen puts a call inside <tool_call> and </tool_call> tags.",
+            "<tool_call> is the tag Qwen opens a call with.",
+            "It looks like this:\n```\n<tool_call>{\"name\": \"set_alarm\", \"arguments\": {}}</tool_call>\n```",
+            "Llama writes `<function=set_alarm>{\"hour\": 7}</function>` instead.",
+            "gpt-oss marks each part with a <|channel|> token.",
+            "<|constrain|> is the token that names the format.",
+            "Mistral's is the [TOOL_CALLS] token.",
+            "Call f(x) = 2x a function; f(name) isn't one.",
+        ] {
+            assert!(!written_call(answer, &offered), "{answer}");
+        }
+        // With nothing on offer, JSON that looks like a call is only JSON.
+        assert!(!written_call(
+            r#"{"name": "set_alarm", "arguments": {"hour": 7}}"#,
+            &[]
+        ));
     }
 
     #[test]

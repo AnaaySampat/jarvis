@@ -51,12 +51,12 @@ pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreErr
         "routine_turn" => run(a, |(name, prompt): (String, String)| {
             routine_turn(&name, &prompt)
         }),
-        "due_routines" => run(
-            a,
-            |(list, today, mins, day, catch_up): (Vec<Routine>, String, f64, u8, f64)| {
-                due_routines(&list, &today, mins, day, catch_up)
-            },
-        ),
+        "due_routines" => run(a, |(list, clock, catch_up): (Vec<Routine>, Clock, f64)| {
+            due_routines(&list, &clock, catch_up)
+        }),
+        "routine_due_day" => run(a, |(r, clock, catch_up): (Routine, Clock, f64)| {
+            due_day(&r, &clock, catch_up).map(str::to_owned)
+        }),
         "routine_key" => run(a, |(name,): (String,)| routine_key(&name)),
         "routine_changes" => run(
             a,
@@ -654,16 +654,41 @@ pub fn routine_turn(name: &str, prompt: &str) -> String {
     format!("Run my routine “{name}”. Do these now with your tools, in order, and tell me what actually happened: {prompt}")
 }
 
-/// Indexes of the timed routines whose moment has come (within `catch_up_min` after it)
-/// and that haven't run today. `today` is the local date, `minutes` minutes since local
-/// midnight, `day` the local `getDay()`.
-pub fn due_routines(
-    list: &[Routine],
-    today: &str,
-    minutes: f64,
-    day: u8,
-    catch_up_min: f64,
-) -> Vec<usize> {
+/// The phone's clock: local dates, minutes since local midnight, the local `getDay()` and
+/// the time in ms.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Clock {
+    pub today: String,
+    pub yesterday: String,
+    pub minutes: f64,
+    pub day: u8,
+    pub now: f64,
+}
+
+/// The day whose run of `r` is due now: its time has come, within `catch_up_min` after it,
+/// and that day's run hasn't happened. After midnight that can be yesterday's: 23:30 caught
+/// up at 00:20 goes by yesterday's weekday and counts as yesterday's run, or tonight's
+/// would be skipped. Not for a routine saved since: that one never missed it.
+pub fn due_day<'a>(r: &Routine, clock: &'a Clock, catch_up_min: f64) -> Option<&'a str> {
+    let time = r.timed()?;
+    let due = js_number(&js::utf16_slice(time, 0, 2)) * 60.0
+        + js_number(&js::utf16_slice(time, 3, usize::MAX));
+    let open = |minutes: f64| minutes >= due && minutes < due + catch_up_min;
+    let ran = r.last_run.as_deref().unwrap_or_default();
+    if open(clock.minutes) && ran != clock.today && covers(&r.days, clock.day) {
+        return Some(&clock.today);
+    }
+    let minutes = clock.minutes + 24.0 * 60.0; // since yesterday's midnight
+    let was_due_at = clock.now - (minutes - due) * 60_000.0;
+    (open(minutes)
+        && ran < clock.yesterday.as_str()
+        && covers(&r.days, (clock.day + 6) % 7)
+        && r.updated_at.unwrap_or(0.0) <= was_due_at)
+        .then_some(clock.yesterday.as_str())
+}
+
+/// Indexes of the timed routines that are due now ([`due_day`]) and that JARVIS runs itself.
+pub fn due_routines(list: &[Routine], clock: &Clock, catch_up_min: f64) -> Vec<usize> {
     list.iter()
         .enumerate()
         .filter(|(_, r)| {
@@ -675,15 +700,7 @@ pub fn due_routines(
                 // second time here; what the phone can't do comes back as the tap notice.
                 return false;
             }
-            let Some(time) = r.timed() else {
-                return false;
-            };
-            if r.last_run.as_deref() == Some(today) || !covers(&r.days, day) {
-                return false;
-            }
-            let due = js_number(&js::utf16_slice(time, 0, 2)) * 60.0
-                + js_number(&js::utf16_slice(time, 3, usize::MAX));
-            minutes >= due && minutes < due + catch_up_min
+            due_day(r, clock, catch_up_min).is_some()
         })
         .map(|(i, _)| i)
         .collect()
@@ -1126,11 +1143,11 @@ mod tests {
         let mut r = routine("Bedtime", Some("22:30"), "daily");
         r.prompt = "turn on do not disturb".into();
         r.extra.insert("background".into(), json!(true));
-        let minutes = 22.0 * 60.0 + 31.0;
-        assert!(due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0).is_empty());
+        let at = clock("2026-12-12", "2026-12-13", 0, 22.0, 31.0);
+        assert!(due_routines(&[r.clone()], &at, 120.0).is_empty());
         // Words the plan can't take: the phone's background turn fires it, so not here.
         r.prompt = "turn on dnd and tell me a joke".into();
-        assert!(due_routines(&[r.clone()], "2026-12-13", minutes, 0, 120.0).is_empty());
+        assert!(due_routines(&[r.clone()], &at, 120.0).is_empty());
         // The PC's own: its clock fires it, never the phone.
         let mut pc = r.clone();
         pc.origin = Some("pc".into());
@@ -1138,7 +1155,7 @@ mod tests {
         // Switched off: due as before.
         r.prompt = "turn on do not disturb".into();
         r.extra.remove("background");
-        assert_eq!(due_routines(&[r], "2026-12-13", minutes, 0, 120.0), vec![0]);
+        assert_eq!(due_routines(&[r], &at, 120.0), vec![0]);
     }
 
     #[test]
@@ -1230,6 +1247,66 @@ mod tests {
         assert_eq!(saved.map(|r| r.days), Some("weekdays".into()));
     }
 
+    /// `hour:minute` on `today`, a `day` of the week. `now` counts from yesterday's midnight.
+    fn clock(yesterday: &str, today: &str, day: u8, hour: f64, minute: f64) -> Clock {
+        let minutes = hour * 60.0 + minute;
+        Clock {
+            today: today.into(),
+            yesterday: yesterday.into(),
+            minutes,
+            day,
+            now: (24.0 * 60.0 + minutes) * 60_000.0,
+        }
+    }
+
+    #[test]
+    fn a_late_run_is_caught_up_after_midnight_as_the_day_it_was_due() {
+        let at = |hour, minute| clock("2026-09-30", "2026-10-01", 4, hour, minute);
+        let mut late = routine("late", Some("23:30"), "daily");
+        assert_eq!(
+            due_day(&late, &at(0.0, 20.0), 120.0),
+            Some("2026-09-30"),
+            "yesterday's run"
+        );
+        assert_eq!(due_day(&late, &at(1.0, 29.0), 120.0), Some("2026-09-30"));
+        assert_eq!(due_day(&late, &at(1.0, 30.0), 120.0), None);
+        assert_eq!(due_day(&late, &at(23.0, 30.0), 120.0), Some("2026-10-01"));
+        // Run, or counted as run, on that day or since: not again. Tonight's still comes.
+        for ran in ["2026-09-30", "2026-10-01"] {
+            late.last_run = Some(ran.into());
+            assert_eq!(due_day(&late, &at(0.0, 20.0), 120.0), None, "{ran}");
+        }
+        late.last_run = Some("2026-09-30".into());
+        assert_eq!(due_day(&late, &at(23.0, 30.0), 120.0), Some("2026-10-01"));
+        late.last_run = Some("2026-09-29".into());
+        assert_eq!(due_day(&late, &at(0.0, 20.0), 120.0), Some("2026-09-30"));
+        // Yesterday's weekday decides (a Wednesday), and Sunday wraps round to Saturday.
+        let wed = routine("wed", Some("23:30"), "wed");
+        let thu = routine("thu", Some("23:30"), "thu");
+        assert_eq!(
+            due_routines(&[wed, thu], &at(0.0, 20.0), 120.0),
+            vec![0],
+            "Wednesday's"
+        );
+        let sat = routine("sat", Some("23:30"), "sat");
+        let sunday = clock("2026-10-03", "2026-10-04", 0, 0.0, 20.0);
+        assert_eq!(due_day(&sat, &sunday, 120.0), Some("2026-10-03"));
+        // Saved at 23:29 it was there to be missed; saved at 00:10 it wasn't.
+        let mut new = routine("new", Some("23:30"), "daily");
+        new.updated_at = Some((23.0 * 60.0 + 29.0) * 60_000.0);
+        assert!(due_day(&new, &at(0.0, 20.0), 120.0).is_some());
+        new.updated_at = Some((24.0 * 60.0 + 10.0) * 60_000.0);
+        assert_eq!(due_day(&new, &at(0.0, 20.0), 120.0), None);
+        assert!(due_day(&new, &at(23.0, 30.0), 120.0).is_some());
+        // Nothing else about the small hours changes: the morning's run is still to come.
+        let morning = routine("am", Some("08:00"), "daily");
+        assert_eq!(due_day(&morning, &at(0.0, 20.0), 120.0), None);
+        assert_eq!(
+            due_day(&routine("ask", None, "daily"), &at(0.0, 20.0), 120.0),
+            None
+        );
+    }
+
     #[test]
     fn due_once_a_day_within_the_window() {
         let mut ran = routine("ran", Some("08:00"), "daily");
@@ -1239,12 +1316,13 @@ mod tests {
             ran,
             routine("wk", Some("08:00"), "sat"),
         ];
-        assert_eq!(
-            due_routines(&list, "2026-09-30", 8.0 * 60.0 + 30.0, 3, 120.0),
-            vec![0]
-        );
-        assert!(due_routines(&list, "2026-09-30", 10.0 * 60.0 + 1.0, 3, 120.0).is_empty());
-        assert!(due_routines(&list, "2026-09-30", 7.0 * 60.0, 3, 120.0).is_empty());
+        let due = |hour, minute| {
+            let at = clock("2026-09-29", "2026-09-30", 3, hour, minute);
+            due_routines(&list, &at, 120.0)
+        };
+        assert_eq!(due(8.0, 30.0), vec![0]);
+        assert!(due(10.0, 1.0).is_empty());
+        assert!(due(7.0, 0.0).is_empty());
     }
 
     #[test]

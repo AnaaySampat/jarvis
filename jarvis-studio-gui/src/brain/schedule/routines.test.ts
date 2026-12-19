@@ -260,6 +260,101 @@ describe("dueRoutines", () => {
   });
 });
 
+describe("a late-night routine, across midnight", () => {
+  // Saved on Tuesday, for 23:30. 2026-09-30 is a Wednesday, 1 October a Thursday.
+  const night = (h: number, m: number) => new Date(2026, 9, 1, h, m);
+  const late = (over: Partial<Parameters<typeof addRoutine>[0]> = {}) => {
+    vi.setSystemTime(new Date(2026, 8, 29, 12, 0));
+    expect(addRoutine({ name: "lock up", prompt: "x", time: "23:30", ...over }).ok).toBe(true);
+  };
+  const names = (now: Date) => dueRoutines(now).map((r) => r.name);
+  const lastRun = () => listRoutines()[0]?.lastRun;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    return () => vi.useRealTimers();
+  });
+
+  it("is still due after midnight until its window closes", () => {
+    late();
+    expect(names(at(23, 29))).toEqual([]);
+    expect(names(at(23, 45))).toEqual(["lock up"]);
+    expect(names(night(0, 20))).toEqual(["lock up"]);
+    expect(names(night(1, 29))).toEqual(["lock up"]);
+    expect(names(night(1, 30))).toEqual([]);
+  });
+
+  it("counts a run after midnight for the night it was due, so tonight's still comes", () => {
+    late();
+    markRoutineRan("lock up", night(0, 20));
+    expect(lastRun()).toBe("2026-09-30");
+    expect(names(night(0, 21))).toEqual([]); // not a second time
+    expect(names(night(23, 30))).toEqual(["lock up"]); // and not skipped
+    markRoutineRan("lock up", night(23, 31));
+    expect(lastRun()).toBe("2026-10-01");
+    expect(names(new Date(2026, 9, 2, 0, 20))).toEqual([]);
+  });
+
+  it("goes by the weekday it was due on, not the one it is now", () => {
+    late({ days: ["wed"] });
+    expect(names(night(0, 20))).toEqual(["lock up"]); // Thursday, for Wednesday
+    late({ days: ["thu"] });
+    expect(names(night(0, 20))).toEqual([]);
+    expect(names(new Date(2026, 9, 2, 0, 20))).toEqual(["lock up"]); // Friday, for Thursday
+  });
+
+  it("doesn't run what ran, or was asked for, before midnight", () => {
+    late();
+    claimRoutine("lock up", at(21, 0));
+    expect(names(at(23, 35))).toEqual([]);
+    expect(names(night(0, 20))).toEqual([]);
+    expect(names(night(23, 35))).toEqual(["lock up"]);
+  });
+
+  it("counts a missed night's run asked for by name as that night's", () => {
+    late();
+    claimRoutine("lock up", night(0, 20));
+    expect(names(night(0, 21))).toEqual([]);
+    expect(names(night(23, 35))).toEqual(["lock up"]);
+  });
+
+  it("isn't missed when it was only saved after midnight", () => {
+    late();
+    vi.setSystemTime(night(0, 10));
+    addRoutine({ name: "lock up", prompt: "y", time: "23:30" });
+    expect(names(night(0, 20))).toEqual([]);
+    expect(names(night(23, 30))).toEqual(["lock up"]);
+  });
+
+  it("counts a notice tapped in the morning for the night it was posted", () => {
+    late();
+    const tap = () => tappedRoutine("lock up", "2026-09-30")?.name;
+    expect(tap()).toBe("lock up");
+    markRoutineRan("lock up", night(8, 0), "2026-09-30");
+    expect(lastRun()).toBe("2026-09-30");
+    expect(tap()).toBeUndefined(); // a WebView reload reads the same tap again
+    expect(names(night(23, 30))).toEqual(["lock up"]);
+    // Tapped once the same night's run is due again: it is that one.
+    expect(tappedRoutine("lock up", "2026-10-01")?.name).toBe("lock up");
+    markRoutineRan("lock up", new Date(2026, 9, 2, 23, 31), "2026-10-01");
+    expect(lastRun()).toBe("2026-10-02");
+  });
+
+  it("hands a failed run back once, whichever side of midnight it failed on", () => {
+    late();
+    let mark = markRoutineRan("lock up", at(23, 59));
+    expect(unmarkRoutineRan("lock up", mark, night(0, 1))).toBe(true); // failed after midnight
+    expect(names(night(0, 2))).toEqual(["lock up"]);
+    mark = markRoutineRan("lock up", night(0, 2));
+    expect(unmarkRoutineRan("lock up", mark, night(0, 3))).toBe(false); // that night's one retry
+    expect(names(night(0, 4))).toEqual([]);
+    // Tonight's has its own.
+    mark = markRoutineRan("lock up", night(23, 31));
+    expect(unmarkRoutineRan("lock up", mark, night(23, 32))).toBe(true);
+    expect(lastRun()).toBe("2026-09-30");
+    expect(names(night(23, 33))).toEqual(["lock up"]);
+  });
+});
+
 describe("starter routines", () => {
   // A fresh module = a fresh in-memory store, i.e. a first launch.
   const firstLaunch = async () => {
@@ -366,20 +461,23 @@ describe("a routine run that failed", () => {
   it("is due again, once a day, and a later day's mark is left alone", () => {
     addRoutine({ name: "gym", prompt: "b", time: "07:00" });
     addRoutine({ name: "news", prompt: "c", time: "07:00" });
-    const prev = markRoutineRan("gym", at(7, 1));
-    expect(prev).toBeUndefined();
+    const mark = markRoutineRan("gym", at(7, 1));
+    expect(mark).toEqual({ day: "2026-09-30" });
     expect(dueRoutines(at(7, 2))).toHaveLength(1); // news only
-    expect(unmarkRoutineRan("gym", prev, at(7, 2))).toBe(true);
+    expect(unmarkRoutineRan("gym", mark, at(7, 2))).toBe(true);
     expect(listRoutines().find((r) => r.name === "gym")?.lastRun).toBeUndefined();
     expect(dueRoutines(at(7, 3)).map((r) => r.name)).toContain("gym");
     // Another routine's retry doesn't reset this one's.
-    const prevNews = markRoutineRan("news", at(7, 3));
-    expect(unmarkRoutineRan("news", prevNews, at(7, 3))).toBe(true);
+    const newsMark = markRoutineRan("news", at(7, 3));
+    expect(unmarkRoutineRan("news", newsMark, at(7, 3))).toBe(true);
     // Fails again the same day: stays marked.
-    markRoutineRan("gym", at(7, 4));
-    expect(unmarkRoutineRan("gym", undefined, at(7, 5))).toBe(false);
+    const again = markRoutineRan("gym", at(7, 4));
+    expect(unmarkRoutineRan("gym", again, at(7, 5))).toBe(false);
     expect(dueRoutines(at(7, 6)).map((r) => r.name)).not.toContain("gym");
-    // Nothing to hand back if the mark isn't today's (a rename or another day's run).
-    expect(unmarkRoutineRan("gym", undefined, new Date(2026, 9, 1, 7, 5))).toBe(false);
+    // Nothing to hand back if the mark isn't that run's (another day's run), or it's gone.
+    const old = { day: "2026-09-29" };
+    expect(unmarkRoutineRan("gym", old, new Date(2026, 9, 1, 7, 5))).toBe(false);
+    expect(markRoutineRan("nothing", at(7, 5))).toBeUndefined();
+    expect(unmarkRoutineRan("nothing", undefined, at(7, 5))).toBe(false);
   });
 });

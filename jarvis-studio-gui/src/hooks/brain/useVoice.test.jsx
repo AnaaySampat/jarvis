@@ -296,6 +296,49 @@ describe("mute", () => {
   });
 });
 
+describe("a spoken okay", () => {
+  /** "Shall I send it?", read out: what the mic then hears in the follow-up window. */
+  async function answerIs(text, end) {
+    document.visibilityState = "visible";
+    Object.assign(props, { handsFree: { bargeIn: false, followUp: true, followUpMs: 5000 } });
+    await act(async () => renderer.update(<App {...props} />));
+    await act(async () => voice.triggerListen());
+    heard = "message Papa I'm late";
+    await speakerStops();
+    await act(async () => props.sendMessage.mock.calls.at(-1)[4].onReplySpoken());
+    sent.length = 0;
+    heard = text;
+    await speakerStops(end);
+    return sent.map((s) => s.text);
+  }
+
+  it("answers a question in the follow-up window", async () => {
+    expect(await answerIs("Okay.")).toEqual(["Okay."]);
+  });
+
+  it("is still dropped when nothing was said, as the recogniser's other inventions are", async () => {
+    expect(await answerIs("Okay.", { heard: false, silenceMs: 5000 })).toEqual([]);
+    expect(await answerIs("Thank you.")).toEqual([]);
+  });
+
+  it("tap-to-talk takes it when someone spoke, not when the room was quiet", async () => {
+    heard = "okay";
+    await act(async () => voice.triggerListen());
+    await speakerStops({ heard: false, silenceMs: 8000 });
+    expect(sent).toEqual([]);
+    await act(async () => voice.triggerListen());
+    await speakerStops();
+    expect(sent.map((s) => s.text)).toEqual(["okay"]);
+  });
+
+  it("isn't the rest of a chain", async () => {
+    await wakeSays("turn on the torch and");
+    heard = "Okay.";
+    await speakerStops();
+    expect(sent.map((s) => s.text)).toEqual(["turn on the torch"]);
+  });
+});
+
 describe("hands-free with earbuds", () => {
   /** Re-render with `change` on top of the current props. */
   async function rerender(change) {

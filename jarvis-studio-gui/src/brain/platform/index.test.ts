@@ -17,6 +17,7 @@ import {
   alarmClashConfig,
   decisionList,
   reminderList,
+  telegramReply,
 } from "./index";
 
 describe("Android durable cancellation polling", () => {
@@ -125,6 +126,19 @@ describe("native availability and uncertain outcomes", () => {
     expect(availability.take_screenshot?.state).toBe("unavailable");
     expect(availability.record?.state).toBe("unavailable");
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("waits for a long Telegram answer, which goes out as several messages", async () => {
+    const sent = { ok: false, summary: "Telegram took only 2 of the 3 messages." };
+    invokeMock.mockReturnValue(new Promise((r) => setTimeout(() => r(sent), 40_000)));
+    const reply = telegramReply(4, "a long answer");
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await reply).toMatchObject(sent);
+    // Still bounded, as every native call is.
+    invokeMock.mockReturnValue(new Promise(() => {}));
+    const lost = telegramReply(5, "another");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await lost).ok).toBe(false);
   });
 
   it("opens the existing permission path without claiming access was granted", async () => {

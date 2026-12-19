@@ -44,6 +44,9 @@ const beginChat = vi.fn(async (text, display) => {
   return { request: {}, finish: vi.fn(async () => {}) };
 });
 
+/** What useStoredConfig holds once Keystore's secrets are read. */
+const READY = { telegramOn: true, telegramAllowed: "123456", telegramToken: "111:AAtest" };
+
 function Harness({ stored }) {
   const current = useTelegram({
     stored,
@@ -80,7 +83,7 @@ it("tells native the switch and the allow list, and runs a message as a scoped t
     strangers: [{ id: 555555, name: "@stranger", at: Date.now() }],
   };
   await act(async () => {
-    view = create(<Harness stored={{ telegramOn: true, telegramAllowed: "123456" }} />);
+    view = create(<Harness stored={READY} />);
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 20));
@@ -91,6 +94,28 @@ it("tells native the switch and the allow list, and runs a message as a scoped t
   expect(native.replies).toEqual([{ seq: 1, text: "Timer set for 5 minutes." }]);
   expect(hook.telegram).toMatchObject({ state: "ok", bot: "jarvis_bot" });
   expect(hook.telegram.strangers.map((s) => s.id)).toEqual([555555]);
+});
+
+it("leaves what a restart kept waiting until the keys are read", async () => {
+  native.poll = {
+    boot: 3,
+    seq: 1,
+    state: "ok",
+    bot: "jarvis_bot",
+    commands: [{ seq: 1, sender: "Asha R", userId: 123456, text: "weather", at: Date.now() }],
+    strangers: [],
+  };
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 20)));
+  await act(async () => {
+    view = create(<Harness stored={{ ...READY, telegramToken: undefined }} />);
+  });
+  await settle();
+  // Not even polled: a polled command counts as handed over, and wouldn't survive a restart.
+  expect(native.poll.commands).toHaveLength(1);
+  expect(asked).toEqual([]);
+  await act(async () => view.update(<Harness stored={READY} />));
+  await settle();
+  expect(asked).toEqual([{ text: "weather", sender: "Asha R" }]);
 });
 
 it("tells the sender a message that waited too long, without running it", async () => {
@@ -111,7 +136,7 @@ it("tells the sender a message that waited too long, without running it", async 
     strangers: [],
   };
   await act(async () => {
-    view = create(<Harness stored={{ telegramOn: true, telegramAllowed: "123456" }} />);
+    view = create(<Harness stored={READY} />);
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 20));

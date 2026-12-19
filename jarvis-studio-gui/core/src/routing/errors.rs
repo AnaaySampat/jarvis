@@ -8,7 +8,8 @@
 //!
 //! * a real 429 means the QUOTA is spent → escalating bench, rotate keys
 //! * a timeout or 5xx means the provider is BUSY → short bench, never escalate
-//! * a 401/403/404 won't fix itself in a cooldown → park it for the day
+//! * a 401/403/404, or Google's 400 for a bad key, won't fix itself in a cooldown → park
+//!   it for the day
 //!
 //! Collapsing these (which is what a `/429|rate.?limit|.../.test(msg)` catch-all
 //! does) escalates a slow answer into a day-long quarantine, and re-tries a dead
@@ -120,11 +121,29 @@ pub(crate) const RETRY_DELAY: &str = r#""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s""#;
 pub(crate) const RETRY_PROSE: &str =
     r"(?:try again|retry) in ((?:\d+(?:\.\d+)?\s*(?:ms|s|m|h)\s*)+)";
 
+/// Google's 400 for a key that is wrong or has expired, read from the error's own message
+/// or reason (lowercased text). Anchored to those fields: a 400 can also quote the model's
+/// reply (Groq's `failed_generation`), and that reply may be about API keys.
+const BAD_KEY_BODY: &str = r#"^\s*api key (?:not valid|expired)|"message"\s*:\s*"api key (?:not valid|expired)|"reason"\s*:\s*"api_key_invalid""#;
+
+/// The provider refused the key itself: 401 or 403, or the 400 Gemini answers instead
+/// (`API_KEY_INVALID`: "API key not valid" / "API key expired. Please renew the API key.").
+pub fn is_key_rejected(err: &ErrorFacts) -> bool {
+    let status = err.status();
+    [401.0, 403.0].contains(&status)
+        || (status == 400.0
+            && js::test(
+                BAD_KEY_BODY,
+                "",
+                &err.detail.as_deref().unwrap_or_default().to_lowercase(),
+            ))
+}
+
 /// Won't recover within any sane cooldown: a rejected key, or a model this tier
 /// can't reach. Park it for the day and move on — saving keys in Settings clears
 /// the bench, which is the one action that actually fixes these.
 pub fn is_fatal_for_route(err: &ErrorFacts) -> bool {
-    [401.0, 403.0, 404.0, 410.0].contains(&err.status())
+    is_key_rejected(err) || is_model_gone(err)
 }
 
 /// MODEL-level, not key-level: every key on this provider fails a missing model
@@ -168,12 +187,12 @@ pub fn is_retryable(err: &ErrorFacts) -> bool {
     if is_abort(err) {
         return false;
     }
+    if is_key_rejected(err) {
+        return true;
+    }
     let status = err.status();
     if status != 0.0 {
-        return [
-            408.0, 409.0, 413.0, 422.0, 429.0, 401.0, 403.0, 404.0, 410.0,
-        ]
-        .contains(&status)
+        return [408.0, 409.0, 413.0, 422.0, 429.0, 404.0, 410.0].contains(&status)
             || status >= 500.0;
     }
     let msg = err.text();
@@ -263,6 +282,35 @@ mod tests {
         assert!(is_fatal_for_route(&provider(404.0, "404", None)));
         assert!(!is_fatal_for_route(&provider(429.0, "429", None)));
         assert!(is_model_gone(&provider(410.0, "gone", None)));
+    }
+
+    #[test]
+    fn reads_googles_400_for_a_bad_key_as_a_rejected_key() {
+        for body in [
+            r#"{"error": {"code": 400, "message": "API key expired. Please renew the API key.", "status": "INVALID_ARGUMENT"}}"#,
+            r#"{"error": {"message": "API key not valid. Please pass a valid API key."}}"#,
+            r#"{"error": {"message": "Bad key", "details": [{"reason": "API_KEY_INVALID"}]}}"#,
+            "API key not valid. Please pass a valid API key.",
+        ] {
+            let err = provider(400.0, "Gemini 400", Some(body));
+            assert!(is_key_rejected(&err), "{body}");
+            assert!(is_fatal_for_route(&err) && is_retryable(&err), "{body}");
+            assert!(!is_model_gone(&err) && !is_rate_limit_signal(&err));
+            assert!(!is_key_rejected(&provider(500.0, "x", Some(body))));
+        }
+        assert!(is_key_rejected(&provider(401.0, "groq 401", None)));
+        assert!(is_key_rejected(&provider(403.0, "groq 403", None)));
+        // Any other 400 stays what it was: that model's reply or request, not the key. The
+        // last one quotes a reply about keys.
+        for body in [
+            "Gemini returned no answer",
+            r#"{"error": {"message": "Request contains an invalid argument."}}"#,
+            r#"{"error":{"code":"tool_use_failed","failed_generation":"API key expired. {\"message\": \"API key not valid\", \"reason\": \"API_KEY_INVALID\"}"}}"#,
+        ] {
+            let err = provider(400.0, "400", Some(body));
+            assert!(!is_key_rejected(&err), "{body}");
+            assert!(!is_fatal_for_route(&err) && !is_retryable(&err), "{body}");
+        }
     }
 
     #[test]

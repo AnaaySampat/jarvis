@@ -2,12 +2,14 @@ package com.jarvis.phone
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.Log
@@ -63,6 +65,8 @@ object Missions {
     private const val LIST = "missions"
     private const val AT = "at"
     private const val NOTIFICATION_ID = 7250
+    /** On a notification that was posted as an alert, so a later check can tell. */
+    private const val EXTRA_ALERT = "com.jarvis.phone.MISSION_ALERT"
     /** How long one check's journal task may take, end to end. */
     private const val RUN_MS = 10 * 60_000L
     private const val MAX_EVENTS = 12
@@ -450,7 +454,20 @@ object Missions {
         post(ctx, id, "JARVIS mission", text, false, "JARVIS checked on a mission. Unlock to see it.")
     }
 
+    /** JARVIS's own notifications still in the shade; none when Android won't say. */
+    private fun shade(ctx: Context): List<MissionCore.Shown> = try {
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications
+            .map { MissionCore.Shown(it.tag, it.id, it.notification.extras.getBoolean(EXTRA_ALERT)) }
+    } catch (e: Exception) {
+        Log.w(TAG, "the shade is unreadable: ${e.message}")
+        emptyList()
+    }
+
     private fun post(ctx: Context, id: String, title: String, text: String, alert: Boolean, public: String) {
+        if (!MissionCore.mayPost(tag(id), NOTIFICATION_ID, alert, shade(ctx))) {
+            Log.i(TAG, "$id: its last alert is still up, so this quiet notice isn't posted")
+            return
+        }
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
@@ -463,6 +480,7 @@ object Missions {
             .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
             .setSilent(!alert)
+            .addExtras(Bundle().apply { putBoolean(EXTRA_ALERT, alert) })
             // Other people's messages went into it: the lock screen says only that it checked.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(

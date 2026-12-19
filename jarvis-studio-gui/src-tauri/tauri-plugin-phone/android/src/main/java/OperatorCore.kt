@@ -863,7 +863,7 @@ class OperatorLoop(
             val execT0 = now
             var retried = false
             val result = try {
-                val first = execute(cmd, cur)
+                val first = execute(cmd, cur, approvedNow)
                 // A page that keeps changing (an animation, a live counter) moves the
                 // native generation on during every model round-trip, so an action
                 // bound to that observation is rejected as stale again and again —
@@ -1055,7 +1055,8 @@ class OperatorLoop(
 
     // ── Command execution ────────────────────────────────────────────────────
 
-    private suspend fun execute(cmd: JSONObject, obs: OpObservation): OpResult {
+    /** [okd]: the user just OK'd this one R2 step, on what [obs] showed. */
+    private suspend fun execute(cmd: JSONObject, obs: OpObservation, okd: Boolean = false): OpResult {
         val target = { idx: Int -> obs.nodes.firstOrNull { it.index == idx } }
         val action = cmd.optString("do").lowercase()
         // A task starts with JARVIS itself on screen, and the model will happily "use"
@@ -1108,7 +1109,10 @@ class OperatorLoop(
                 // screen-generation check would fail every time. Check the app instead, and
                 // re-check what lies under the point on a fresh look right before acting.
                 val fresh = device.observe()
-                if (fresh.ready && !allowed(classifyAction(opts.goal, cmd, fresh, goalRisk).risk)) {
+                val risk = classifyAction(opts.goal, cmd, fresh, goalRisk).risk
+                // The user's OK was for what was there when they were asked, nothing since.
+                val stillOkd = okd && risk == "R2" && riskyUnder(cmd, obs).containsAll(riskyUnder(cmd, fresh))
+                if (fresh.ready && !allowed(risk) && !stillOkd) {
                     return OpResult(false, "Something risky is under that spot now — not touching it.", "policy_blocked")
                 }
                 if (action == "drag") {
@@ -2141,10 +2145,12 @@ private fun classifyPoint(goalRisk: String, cmd: JSONObject, obs: OpObservation)
         return PolicyDecision("R2", "external side effect: $base")
     }
     val pts = coordPoints(cmd, obs) ?: return PolicyDecision("R2", "ungrounded coordinate action: $base")
-    val under = obs.nodes.filter { n -> pts.any { (x, y) -> n.bounds.contains(x, y) } }
-        .joinToString(" ") { "${it.text} ${it.description} ${it.id}" }
+    val nodesUnder = obs.nodes.filter { n -> pts.any { (x, y) -> n.bounds.contains(x, y) } }
+    val under = nodesUnder.joinToString(" ") { "${it.text} ${it.description} ${it.id}" }
     if (R3_RE.containsMatchIn(under)) return PolicyDecision("R3", "critical action under the point: $base")
-    if (R2_RE.containsMatchIn(under) || R2_FINAL_COMMIT_RE.containsMatchIn(under)) {
+    if (R2_RE.containsMatchIn(under) || R2_FINAL_COMMIT_RE.containsMatchIn(under) ||
+        nodesUnder.any { riskyInside(it, obs) }
+    ) {
         return PolicyDecision("R2", "external side effect under the point: $base")
     }
     return PolicyDecision("R1", base)
@@ -2167,6 +2173,37 @@ internal fun classifyAction(
     }
 }
 
+/** What the model was shown for a label-less container ([renderObs]'s "(inside)"), or "". */
+private fun wordsInside(n: OpNode, obs: OpObservation): String =
+    if (n.clickable && n.text.isEmpty() && n.description.isEmpty()) innerLabel(n, obs) else ""
+
+/** Whether a label-less container says it sends or deletes: a tap on it asks first (R2) and
+ *  is never refused for its children's words (R3), since a row's subtitle is among them.
+ *  Only a label as short as a button's counts, not a message's preview ("Call me when you
+ *  get home", a bank's OTP text), nor an area ("Security and privacy"), which is a place to
+ *  go. A label only BESIDE a control ([nearbyLabel]) doesn't either: it's the nearest
+ *  neighbour's, and may belong to something else. */
+private fun riskyInside(n: OpNode, obs: OpObservation): Boolean =
+    wordsInside(n, obs).isNotEmpty() && labelsInside(n, obs)
+        .map { it.text.ifEmpty { it.description }.trim() }
+        .filter { it.split(Regex("\\s+")).size <= BUTTON_WORDS }
+        .any { R2_RE.containsMatchIn(it) || R3_RE.containsMatchIn(criticalWords(it, true)) }
+
+private const val BUTTON_WORDS = 3
+
+/** The risky things a coordinate command touches, by what they say. */
+private fun riskyUnder(cmd: JSONObject, obs: OpObservation): Set<String> {
+    val pts = coordPoints(cmd, obs).orEmpty()
+    return obs.nodes.filter { n -> pts.any { (x, y) -> n.bounds.contains(x, y) } }.mapNotNull { n ->
+        val words = "${n.text} ${n.description} ${n.id}"
+        when {
+            listOf(R3_RE, R2_RE, R2_FINAL_COMMIT_RE).any { it.containsMatchIn(words) } -> words
+            riskyInside(n, obs) -> wordsInside(n, obs)
+            else -> null
+        }
+    }.toSet()
+}
+
 private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, goalRisk: String): PolicyDecision {
     val idx = asIndex(firstValue(cmd, "target", "index", "element"))
     val node = idx?.let { i -> obs.nodes.firstOrNull { it.index == i } }
@@ -2177,8 +2214,9 @@ private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, g
     val action = cmd.optString("do").lowercase()
     val critical = criticalWords(target, walksSensitiveAreas(goal)) +
         if (action in setOf("type", "set_text")) " " + goalCriticalWords(goal) else ""
-    val base = "$action ${target.ifEmpty { "the selected control" }}".trim()
     val tapLike = action in setOf("tap", "long_press", "double_tap")
+    val inside = if (tapLike && node != null) wordsInside(node, obs) else ""
+    val base = "$action ${inside.ifEmpty { target }.ifEmpty { "the selected control" }}".trim()
     if (action in setOf("tap_point", "tap_xy", "drag")) return classifyPoint(goalRisk, cmd, obs)
     return when {
         action in setOf("open_app", "scroll", "back", "home", "wait", "quick_settings") ->
@@ -2193,8 +2231,8 @@ private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, g
         node?.password == true || R3_RE.containsMatchIn(critical) ||
             (goalRisk == "R3" && action in setOf("tap", "type", "set_text")) ->
             PolicyDecision("R3", "critical action: $base")
-        tapLike && R2_RE.containsMatchIn(target) -> PolicyDecision("R2", "external side effect: $base")
-        goalRisk == "R2" && tapLike && R2_FINAL_COMMIT_RE.containsMatchIn(target) ->
+        tapLike && (R2_RE.containsMatchIn(target) || (node != null && riskyInside(node, obs))) -> PolicyDecision("R2", "external side effect: $base")
+        goalRisk == "R2" && tapLike && R2_FINAL_COMMIT_RE.containsMatchIn("$target $inside") ->
             PolicyDecision("R2", "possible final external commit: $base")
         // An unlabeled icon in an external-side-effect workflow could be Send.
         goalRisk == "R2" && tapLike && target.isEmpty() -> PolicyDecision("R2", "ambiguous external commit control: $base")

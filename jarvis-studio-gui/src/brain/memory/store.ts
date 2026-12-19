@@ -40,15 +40,17 @@ export interface MemoryStore {
   saveChatTurn?(message: ChatMessage): Promise<boolean>;
   beginChatTurn?(user: ChatMessage, reply: ChatMessage): Promise<boolean>;
   updateChatTurn?(message: ChatMessage): Promise<boolean>;
-  /** "New chat" archives; voice "clear" destroys (mirrors S39 behaviour). */
-  archiveConversation(): Promise<void>;
+  /** "New chat" archives; voice "clear" destroys (mirrors S39 behaviour). FALSE when
+   *  the chat couldn't be saved: it stays the active one. */
+  archiveConversation(): Promise<boolean>;
   clearConversation(): Promise<ToolResult>;
   /** Saved threads for the chat Recents drawer. */
   listRecents(): Promise<ArchivedThread[]>;
   loadRecent(id: string): Promise<ChatMessage[] | null>;
   deleteRecent(id: string): Promise<void>;
   clearRecents(): Promise<void>;
-  /** Restore a saved thread as the active conversation turns. */
+  /** Make a saved thread the active conversation, saving the one it replaces. FALSE when
+   *  the thread is gone or the swap couldn't be saved: both stay where they were. */
   restoreRecent(id: string): Promise<boolean>;
 }
 
@@ -404,16 +406,14 @@ export class PersistentStore implements MemoryStore {
     writeJson(this.kv, TURNS_KEY, turns.slice(-MAX_TURNS));
   }
 
-  async archiveConversation(): Promise<void> {
+  async archiveConversation(): Promise<boolean> {
     const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
-    if (turns.length) {
-      const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
-      const firstUser = turns.find((t) => t.role === "user");
-      const title = (firstUser?.display ?? firstUser?.content ?? "Conversation").slice(0, 60);
-      recents.push({ id: threadId(), title, savedAt: Date.now(), turns });
-      writeJson(this.kv, RECENTS_KEY, recents.slice(-MAX_RECENTS));
-    }
-    writeJson(this.kv, TURNS_KEY, []);
+    if (!turns.length) return true;
+    const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
+    const saved = [...recents, asThread(turns)].slice(-MAX_RECENTS);
+    // Clear the chat only once its copy is stored: a full storage used to lose it.
+    if (!writeJson(this.kv, RECENTS_KEY, saved)) return false;
+    return writeJson(this.kv, TURNS_KEY, []);
   }
 
   async clearConversation(): Promise<ToolResult> {
@@ -445,16 +445,26 @@ export class PersistentStore implements MemoryStore {
   }
 
   async restoreRecent(id: string): Promise<boolean> {
-    const turns = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []).find(
-      (r) => r.id === id,
-    )?.turns;
-    if (!turns) return false;
-    return writeJson(this.kv, TURNS_KEY, turns);
+    const recents = readJson<ArchivedThread[]>(this.kv, RECENTS_KEY, []);
+    const opened = recents.find((r) => r.id === id);
+    if (!opened) return false;
+    const current = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
+    // The opened thread leaves the list while it's the active one (the desktop's
+    // pop_conversation), or New chat would save it a second time.
+    const rest = recents.filter((r) => r.id !== id);
+    if (current.length) rest.push(asThread(current));
+    if (!writeJson(this.kv, RECENTS_KEY, rest)) return false;
+    if (writeJson(this.kv, TURNS_KEY, opened.turns)) return true;
+    writeJson(this.kv, RECENTS_KEY, recents);
+    return false;
   }
 }
 
-function threadId(): string {
-  return `t_${Date.now().toString(36)}`;
+/** The active conversation as an entry of the Recents list. */
+function asThread(turns: ChatMessage[]): ArchivedThread {
+  const firstUser = turns.find((t) => t.role === "user");
+  const title = (firstUser?.display ?? firstUser?.content ?? "Conversation").slice(0, 60);
+  return { id: `t_${Date.now().toString(36)}`, title, savedAt: Date.now(), turns };
 }
 
 /** The default store the brain uses: persistent when storage is available. */

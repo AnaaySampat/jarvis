@@ -213,6 +213,15 @@ object MissionCore {
         JSONObject().put("date", date).put("at", at).put("status", "started")
             .put("note", "").put("report", "").put("code", "")
 
+    /** One of JARVIS's notifications in the shade: whose, and whether it was an alert. */
+    data class Shown(val tag: String?, val id: Int, val alert: Boolean)
+
+    /** Whether a notice for [tag] and [id] may be posted. They're the same for every check of a
+     *  mission, so posting replaces: an alert may replace anything, but a quiet notice never
+     *  an alert the user hasn't dismissed. (Every check is in the log either way.) */
+    fun mayPost(tag: String, id: Int, alert: Boolean, shade: List<Shown>): Boolean =
+        alert || shade.none { it.alert && it.tag == tag && it.id == id }
+
     /** A check that reached the model and got an answer it could read. */
     fun judged(status: String): Boolean = status in setOf("on_track", "needs_attention", "done")
 

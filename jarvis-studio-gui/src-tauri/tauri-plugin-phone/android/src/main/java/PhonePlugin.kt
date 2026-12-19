@@ -2863,25 +2863,18 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(false, "Couldn't find that file."))
             return
         }
-        val maxBytes = 200_000
-        if (file.length() > maxBytes) {
-            invoke.resolve(result(false, "That file is too large to read here (over ${maxBytes / 1000} KB)."))
-            return
-        }
-        try {
-            val text = activity.contentResolver.openInputStream(file.uri)?.use {
-                it.readBytes().toString(Charsets.UTF_8)
-            }
-            if (text == null) {
-                invoke.resolve(result(false, "Couldn't open that file."))
-                return
-            }
-            val out = result(true, "Read ${file.name}.")
-            out.put("content", text)
-            invoke.resolve(out)
+        val read = try {
+            activity.contentResolver.openInputStream(file.uri)?.use { FileText.read(file.name ?: "That file", it) }
         } catch (_: Exception) {
-            invoke.resolve(result(false, "Couldn't read that file as text — it may be binary."))
+            null
         }
+        invoke.resolve(
+            when {
+                read == null -> result(false, "Couldn't open that file.")
+                read.text == null -> result(false, read.problem)
+                else -> result(true, "Read ${file.name}.").apply { put("content", read.text) }
+            },
+        )
     }
 
     // ── Clock: alarms and timers in the user's REAL Clock app ───────────────────

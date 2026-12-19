@@ -37,7 +37,8 @@ export interface Routine {
   time?: string;
   /** "daily" | "weekdays" | "weekends" | "mon,wed,fri". */
   days: string;
-  /** Local date (YYYY-MM-DD) it last ran, so it fires once a day. */
+  /** Local date (YYYY-MM-DD) of its last run, so it fires once a day. A run caught up after
+   *  midnight, or from a notice tapped later, has the day it was due (`dueDay`). */
   lastRun?: string;
   /** "home": runs when the phone gets home (ArrivalWatcher.kt) instead of at a time. */
   trigger?: "home";
@@ -160,6 +161,8 @@ export async function timedRoutineNote(r: Routine): Promise<string> {
   return coreCall("schedule.timed_note", r.time ?? null, s, CATCH_UP_MIN);
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** The routine a tapped notification is for, unless it's gone or already ran on or after
  *  the notification's day (a WebView reload reads the same tap again). */
 export function tappedRoutine(name: string, date: string): Routine | undefined {
@@ -275,27 +278,41 @@ export function routineTurn(r: Routine): string {
   return coreCall("schedule.routine_turn", r.name, r.prompt);
 }
 
-/** Look a routine up for a voice run, and count it as today's run. */
+const dayBefore = (now: Date) =>
+  localISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+
+/** The phone's clock as the core reads it (`Clock` in routines.rs). */
+function clock(now: Date) {
+  return {
+    today: localISODate(now),
+    yesterday: dayBefore(now),
+    minutes: now.getHours() * 60 + now.getMinutes(),
+    day: now.getDay(),
+    now: now.getTime(),
+  };
+}
+
+/** The day whose run of `r` is due now, if one is. After midnight that can be yesterday:
+ *  last night's 23:30 can still be caught up, and counting that run as today's would skip
+ *  tonight's. */
+function dueDay(r: Routine, now: Date): string | null {
+  return coreCall("schedule.routine_due_day", r, clock(now), CATCH_UP_MIN);
+}
+
+/** Look a routine up for a voice run, and count it as the run that is due, or today's. */
 export function claimRoutine(query: string, now: Date = new Date()): RoutineResult {
   const list = load();
   const { hit, error } = resolve(list, query);
   if (!hit) return { ok: false, summary: error! };
-  hit.lastRun = localISODate(now);
+  hit.lastRun = dueDay(hit, now) ?? localISODate(now);
   save(list);
   return { ok: true, routine: hit, summary: routineTurn(hit) };
 }
 
-/** Timed routines whose moment has come and that haven't run today. */
+/** Timed routines whose moment has come and whose run for it hasn't happened. */
 export function dueRoutines(now: Date = new Date()): Routine[] {
   const list = load();
-  const due = coreCall<number[]>(
-    "schedule.due_routines",
-    list,
-    localISODate(now),
-    now.getHours() * 60 + now.getMinutes(),
-    now.getDay(),
-    CATCH_UP_MIN,
-  );
+  const due = coreCall<number[]>("schedule.due_routines", list, clock(now), CATCH_UP_MIN);
   return due.map((i) => list[i]!);
 }
 
@@ -322,7 +339,7 @@ export async function syncPlanRuns(take: () => Promise<PlanRun[]> = takePlanRuns
   let changed = 0;
   for (const run of runs) {
     const r = list.find((x) => x.name === run.name);
-    if (r && /^\d{4}-\d{2}-\d{2}$/.test(run.date) && !(r.lastRun && r.lastRun >= run.date)) {
+    if (r && ISO_DAY.test(run.date) && !(r.lastRun && r.lastRun >= run.date)) {
       r.lastRun = run.date;
       changed++;
     }
@@ -331,39 +348,55 @@ export async function syncPlanRuns(take: () => Promise<PlanRun[]> = takePlanRuns
   return changed;
 }
 
-/** Counts today's run before it starts (so a slow turn isn't started twice). Returns the
- *  run day it replaced, for unmarkRoutineRan. */
-export function markRoutineRan(name: string, now: Date = new Date()): string | undefined {
+/** What markRoutineRan did: the day it counted the run for, and the one that replaced. */
+export interface RunMark {
+  day: string;
+  previous?: string;
+}
+
+/** Counts a run before it starts (so a slow turn isn't started twice), for the day it was
+ *  due. One from a tapped notice is the notice's own day's (`tapDate`): last night's, tapped
+ *  in the morning, must not stand for tonight's. Returns what unmarkRoutineRan needs. */
+export function markRoutineRan(
+  name: string,
+  now: Date = new Date(),
+  tapDate = "",
+): RunMark | undefined {
+  const noticed = ISO_DAY.test(tapDate) ? tapDate : undefined;
   const list = load();
   const r = list.find((x) => x.name === name);
   if (!r) return undefined;
+  // An old notice tapped while a later run is due is that run: it isn't started again after.
+  const due = dueDay(r, now);
+  const day = noticed && (!due || noticed > due) ? noticed : (due ?? localISODate(now));
   const previous = r.lastRun;
-  r.lastRun = localISODate(now);
+  r.lastRun = day;
   save(list);
-  return previous;
+  return { day, ...(previous === undefined ? {} : { previous }) };
 }
 
-/** A run that failed (the turn wasn't taken, or ended in an error) doesn't count: today's
- *  mark goes back to `previous`, so the routine is due again. Once a day per routine: a
- *  routine that keeps failing stays marked rather than retrying every tick. Returns whether
- *  it was handed back. */
+/** A run that failed (the turn wasn't taken, or ended in an error) doesn't count: its mark
+ *  goes back to what it replaced, so the routine is due again. Once per day's run: a routine
+ *  that keeps failing stays marked rather than retrying every tick. Returns whether it was
+ *  handed back. */
 export function unmarkRoutineRan(
   name: string,
-  previous: string | undefined,
+  mark: RunMark | undefined,
   now: Date = new Date(),
 ): boolean {
-  const today = localISODate(now);
+  if (!mark) return false;
   const retried = readJson<Record<string, string>>(kv, RETRIED_KEY, {});
-  if (retried[name] === today) return false;
+  if (retried[name] === mark.day) return false;
   const list = load();
   const r = list.find((x) => x.name === name);
-  if (!r || r.lastRun !== today) return false; // gone, or changed since
-  r.lastRun = previous;
-  if (previous === undefined) delete r.lastRun;
+  if (!r || r.lastRun !== mark.day) return false; // gone, or changed since
+  r.lastRun = mark.previous;
+  if (mark.previous === undefined) delete r.lastRun;
   save(list);
-  // Only today's entries matter; older days drop out here.
-  const kept = Object.entries(retried).filter(([, day]) => day === today);
-  writeJson(kv, RETRIED_KEY, Object.fromEntries([...kept, [name, today]]));
+  // A run can still be due from yesterday on; older days drop out here.
+  const since = dayBefore(now);
+  const kept = Object.entries(retried).filter(([, day]) => day >= since);
+  writeJson(kv, RETRIED_KEY, Object.fromEntries([...kept, [name, mark.day]]));
   return true;
 }
 

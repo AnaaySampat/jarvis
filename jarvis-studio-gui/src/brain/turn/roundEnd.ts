@@ -10,6 +10,7 @@ import { count } from "../toolMetrics";
 import { ADAPTIVE_ROUND_LIMIT, progressing } from "../orchestration";
 import { partialReply } from "../replyChecks";
 import type { TurnResult } from "../loop";
+import { noAnswer } from "./answerChecks";
 import { askModel } from "./model";
 import { unverifiedOperations, type RoundState, type TurnState } from "./state";
 import { blocksProgress } from "../tools/operations";
@@ -91,5 +92,7 @@ export async function answerFromResults(turn: TurnState): Promise<TurnResult> {
   } catch {
     // Fall through to the tools' own words.
   }
+  // A blank on the last round, and no words again: "I worked on that" would be untrue.
+  if (turn.blankRetried && !toolResults.length) return noAnswer(turn);
   return { reply: partialReply(toolResults, true), toolResults, calledTools };
 }

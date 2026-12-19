@@ -7,7 +7,8 @@
  *
  *   - a real 429 means the QUOTA is spent → escalating bench, rotate keys
  *   - a timeout or 5xx means the provider is BUSY → short bench, never escalate
- *   - a 401/403/404 won't fix itself in a cooldown → park it for the day
+ *   - a 401/403/404, or Google's 400 for a bad key, won't fix itself in a cooldown →
+ *     park it for the day
  *
  * Collapsing these (which is what a `/429|rate.?limit|.../.test(msg)` catch-all
  * does) escalates a slow answer into a day-long quarantine, and re-tries a dead
@@ -87,6 +88,12 @@ export function isRateLimitSignal(err: unknown): boolean {
  */
 export function limitWindow(err: unknown): "minute" | "day" | null {
   return coreCall("routing.limit_window", factsOf(err));
+}
+
+/** The provider refused the key itself: 401 or 403, or Gemini's 400 `API_KEY_INVALID`
+ *  ("API key not valid" / "API key expired"). Any other 400 is about the request. */
+export function isKeyRejected(err: unknown): boolean {
+  return coreCall("routing.is_key_rejected", factsOf(err));
 }
 
 /** Won't recover within any sane cooldown: a rejected key, or a model this tier

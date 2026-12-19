@@ -5,6 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uid } from "./shared";
 
+export const NO_ROOM_WARNING =
+  "Couldn't save this chat: the app's storage is full. Delete some saved chats and try again.";
+
 export function useConversations({
   memoryRef,
   setMessages,
@@ -12,6 +15,7 @@ export function useConversations({
   removeChatActivity,
   hasKey,
   speak,
+  pushWarning,
 }) {
   const [conversations, setConversations] = useState([]);
   const [conversationHydrated, setConversationHydrated] = useState(false);
@@ -34,17 +38,22 @@ export function useConversations({
         return {
           id: r.id,
           title: r.title,
-          saved_at: r.savedAt,
+          // The PC's shape (list_conversations), for the same drawer: epoch seconds.
+          ts: Math.floor(r.savedAt / 1000),
+          count: r.turns.length,
           preview: (first?.display ?? first?.content ?? "").slice(0, 80),
         };
       }),
     );
   }, [memoryRef]);
   const newConversation = useCallback(async () => {
-    await memoryRef.current.archiveConversation();
+    if (!(await memoryRef.current.archiveConversation())) {
+      pushWarning(NO_ROOM_WARNING);
+      return;
+    }
     setMessages([]);
     void refreshConversations();
-  }, [memoryRef, setMessages, refreshConversations]);
+  }, [memoryRef, setMessages, refreshConversations, pushWarning]);
 
   const listConversations = useCallback(() => {
     void refreshConversations();
@@ -53,11 +62,12 @@ export function useConversations({
   const openConversation = useCallback(
     async (id) => {
       const ok = await memoryRef.current.restoreRecent(id);
-      if (!ok) return;
-      const turns = memoryRef.current.readChatTurns();
-      setMessages(restoreChat(turns));
+      if (ok) setMessages(restoreChat(memoryRef.current.readChatTurns()));
+      // Still listed, so it wasn't a stale tap: the two chats couldn't be swapped.
+      else if (await memoryRef.current.loadRecent(id)) pushWarning(NO_ROOM_WARNING);
+      void refreshConversations();
     },
-    [restoreChat, memoryRef, setMessages],
+    [restoreChat, memoryRef, setMessages, refreshConversations, pushWarning],
   );
 
   const deleteConversation = useCallback(

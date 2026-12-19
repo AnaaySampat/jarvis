@@ -19,6 +19,13 @@ describe("chatFailure", () => {
       text: "An API key was refused, so no AI model could answer. Check your keys.",
       fix: "keys",
     });
+    const expired = new ProviderError("Gemini 400", {
+      status: 400,
+      detail: '{"error":{"code":400,"message":"API key not valid. Please pass a valid API key."}}',
+    });
+    expect(chatFailure(new ExhaustedError(QUOTA, expired), calm)).toEqual(
+      chatFailure(refused, calm),
+    );
     const busy = new ExhaustedError(QUOTA, new ProviderError("groq 503", { status: 503 }));
     expect(chatFailure(busy, calm).fix).toBe("retry");
   });

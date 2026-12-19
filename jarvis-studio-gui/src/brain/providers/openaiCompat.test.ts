@@ -17,6 +17,7 @@ import {
   wordsInsteadOfCall,
 } from "./openaiCompat";
 import { isRetryable, ProviderError } from "../errorClass";
+import { rejectsTools } from "../ask";
 import type { BrainConfig } from "../config";
 import type { ChatMessage } from "../types";
 
@@ -129,6 +130,51 @@ describe("a forced call answered in words (Groq 400 tool_use_failed)", () => {
     expect(wordsInsteadOfCall(JSON.stringify(failed('{"name":"reply"}')))).toBe("");
     expect(wordsInsteadOfCall(JSON.stringify({ error: { code: "model_not_found" } }))).toBe("");
     expect(wordsInsteadOfCall("not json")).toBe("");
+  });
+});
+
+describe("a tool call written out as the answer (200)", () => {
+  const tools = [
+    { name: "reply", description: "answer" },
+    { name: "set_alarm", description: "alarm" },
+  ];
+  const say = (content: string, offered = tools) => {
+    body = { choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }] };
+    return new OpenAICompatProvider(cfg, "openrouter").chat(
+      [{ role: "user", content: "wake me at 7" }],
+      offered,
+      { model: "some/model:free" },
+    );
+  };
+
+  it("is a failed reply the ladder skips the model for, never words for the user", async () => {
+    for (const written of [
+      '<tool_call>{"name": "set_alarm", "arguments": {"hour": 7}}</tool_call>',
+      '<function=set_alarm>{"hour": 7}</function>',
+      '<|channel|>commentary to=functions.set_alarm <|constrain|>json<|message|>{"hour":7}',
+      '{"name": "set_alarm", "arguments": {"hour": 7}}',
+    ]) {
+      const err = await say(written).catch((e: unknown) => e);
+      expect(err, written).toBeInstanceOf(ProviderError);
+      expect((err as ProviderError).status).toBe(400);
+      // The model's own words stay out of it: a 400's text decides whether the model is
+      // marked as having no tools, or its key as rejected.
+      expect((err as ProviderError).detail).not.toContain("7");
+      expect(rejectsTools(err)).toBe(false);
+    }
+  });
+
+  it("leaves answers that only look like one alone", async () => {
+    for (const answer of [
+      '[CHART type="bar"]{"labels":["Apples"],"values":[3]}[/CHART]',
+      '{"name": "Sam", "age": 4}',
+      '```json\n{"hour": 7, "minute": 30}\n```',
+      'Qwen writes a call like this:\n```\n<tool_call>{"name": "x"}</tool_call>\n```',
+    ])
+      await expect(say(answer)).resolves.toEqual({ text: answer, toolCalls: [] });
+    // Nothing was on offer (a review, a page being written): it can't be a call.
+    const call = '{"name": "set_alarm", "arguments": {"hour": 7}}';
+    await expect(say(call, [])).resolves.toEqual({ text: call, toolCalls: [] });
   });
 });
 

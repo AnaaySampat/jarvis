@@ -462,8 +462,11 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   where the owner allows people, and is listed (name and id, memory only, five at most)
   in Settings ▸ Devices ▸ Telegram for the user to allow. Allowing is a deliberate edit
   and Save; the list warns to allow only known accounts.
-- Messages wait in native memory (20 at most) until JS takes them. The long-poll offset is
-  the only thing stored (app-private preferences).
+- Messages wait natively (20 at most) until they're answered. App-private preferences keep
+  the bot's id, the long-poll offset and the waiting messages, so a process kill loses none.
+  A message's words go from disk when it is handed over to be answered, and it never runs
+  again after a restart: its sender is asked to send it again. The allow list is applied
+  again when they're read back, and a different bot's token drops them.
 - Telegram's servers see the commands and the answers, under Telegram's terms.
 
 ### Overnight memory digest

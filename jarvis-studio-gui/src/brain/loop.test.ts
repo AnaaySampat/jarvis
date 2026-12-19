@@ -981,6 +981,78 @@ describe("forced function calls (act or reply)", () => {
     expect(out.reply).toBe("Hello.");
   });
 
+  // A lone `reply` with no text (missing, unreadable or empty) used to save and show an
+  // empty answer.
+  const blank = (args: Record<string, unknown> = {}, argumentError?: string): LLMReply => ({
+    text: "",
+    toolCalls: [{ id: "r", name: "reply", args, ...(argumentError ? { argumentError } : {}) }],
+  });
+
+  it("asks once more, silently, when a reply came with no text", async () => {
+    for (const empty of [
+      blank(),
+      blank({ text: "  ", done: false }),
+      blank({ text: { en: "Tokyo" } }),
+      blank({}, "Arguments must be a valid JSON object."),
+    ]) {
+      seen.length = 0;
+      replies.push(empty, {
+        text: "",
+        toolCalls: [{ id: "r", name: "reply", args: { text: "Tokyo." } }],
+      });
+      const out = await ask("what is the capital of Japan");
+      expect(out.reply).toBe("Tokyo.");
+      expect(seen).toHaveLength(2);
+      // The note goes alone: an empty assistant message is a 400 on some providers.
+      expect(seen[1]).toHaveLength(2);
+      expect(seen[1]![1]).toMatch(/^\(Automatic check, not from the user\.\)/);
+    }
+  });
+
+  it("says it has no answer when the second try is blank too: no blank, no claim, no third try", async () => {
+    replies.push(blank({ done: true }), blank());
+    const out = await ask("set an alarm for 7");
+    expect(seen).toHaveLength(2);
+    expect(dispatched).toEqual([]);
+    expect(out.reply).toBe(
+      "I couldn't put an answer together just now, so nothing new was done. Please ask me again.",
+    );
+    expect(out.status).not.toBe("succeeded");
+  });
+
+  it("gives a one-round turn that answered blank its one more try, then says so", async () => {
+    replies.push(blank(), blank());
+    const out = await runTurn([{ role: "user", content: "what is the capital of Japan" }], full, {
+      ...deps,
+      maxToolRounds: 1,
+    });
+    expect(seen).toHaveLength(2);
+    expect(out.reply).toMatch(/^I couldn't put an answer together/);
+  });
+
+  it("answers from the tools' own results when the reply after them is blank, running nothing again", async () => {
+    results.push({ ok: true, summary: "Timer set for 5 minutes." });
+    replies.push(
+      { text: "", toolCalls: [{ id: "t", name: "set_timer", args: { seconds: 300 } }] },
+      blank({ done: true }),
+    );
+    const out = await ask("Set a timer for five minutes and then tell me how long it has left");
+    expect(dispatched).toEqual(["clock"]);
+    expect(seen).toHaveLength(2);
+    expect(out.reply).toContain("Timer set for 5 minutes.");
+  });
+
+  it("doesn't retry a ladder whose key was refused with a 400", async () => {
+    const { ExhaustedError } = await import("./ask");
+    const expired = new ProviderError("Gemini 400", {
+      status: 400,
+      detail: '{"error":{"code":400,"message":"API key expired. Please renew the API key."}}',
+    });
+    ladderError = new ExhaustedError("My API key was refused.", expired);
+    await expect(ask("hi there")).rejects.toThrow("refused");
+    expect(seenForce).toEqual([true]);
+  });
+
   it("doesn't retry a ladder that ran out of quota", async () => {
     const { ExhaustedError } = await import("./ask");
     const limited = new ProviderError("rate limited", { status: 429 });

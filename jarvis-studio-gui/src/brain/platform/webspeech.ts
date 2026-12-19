@@ -13,7 +13,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TextToSpeech } from "./index";
 import { inTauri } from "../tools/httpClient";
-import { stripMarkdownForSpeech } from "../formatting";
+import { speechText } from "../formatting";
 
 function synth(): SpeechSynthesis | null {
   return typeof window !== "undefined" && "speechSynthesis" in window
@@ -173,7 +173,7 @@ export const webSpeechTTS: TextToSpeech = {
   async speak(text: string): Promise<boolean> {
     // The transcript can contain **bold** and other readable Markdown. Passing
     // it through unchanged makes Android literally say "asterisk asterisk".
-    const clean = stripMarkdownForSpeech(text);
+    const clean = speechText(text);
     if (!clean) return false;
 
     // On-device: speak through native Android TextToSpeech (the WebView has no

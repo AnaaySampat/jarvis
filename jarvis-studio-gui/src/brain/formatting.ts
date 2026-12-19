@@ -437,10 +437,31 @@ export function documentBlocks(text: string): DocBlock[] {
   return out;
 }
 
-/** Remove common Markdown decoration before sending a reply to TTS. */
+/** The blocks a reply draws a chart, table, schedule or flowchart with, as ResponseRenderer
+ *  finds them, and one the output limit cut off before its closing tag. */
+const VISUAL_BLOCK =
+  /\[(?:CHART[^\]]*|SCHEDULE|FLOWCHART|TABLE)\](?:[\s\S]*?\[\/(?:CHART|SCHEDULE|FLOWCHART|TABLE)\]|\s*[{[][\s\S]*$)/g;
+
+/** Said for a reply that is only a visual or only code. */
+export const ON_SCREEN = "It's on screen.";
+
+/** Whether a reply has something to look at and not a word to say aloud. */
+export function onlyVisual(text: string): boolean {
+  return Boolean((text ?? "").trim()) && !stripMarkdownForSpeech(text);
+}
+
+/** What JARVIS says for a reply: its words, or where to find an answer that has none. The
+ *  previews on screen take stripMarkdownForSpeech and say it their own way. */
+export function speechText(text: string): string {
+  return onlyVisual(text) ? ON_SCREEN : stripMarkdownForSpeech(text);
+}
+
+/** Remove common Markdown decoration before sending a reply to TTS: "" when it has no words,
+ *  only a visual or code. */
 export function stripMarkdownForSpeech(text: string): string {
-  // Code is for reading on screen, not aloud: a page of HTML read out took minutes.
-  const prose = splitCodeFences(text ?? "")
+  // Code is for reading on screen, not aloud: a page of HTML read out took minutes. So is
+  // the JSON a visual is drawn from.
+  const prose = splitCodeFences((text ?? "").replace(VISUAL_BLOCK, "\n"))
     .filter((b) => b.kind === "text")
     .map((b) => b.content)
     .join("\n");

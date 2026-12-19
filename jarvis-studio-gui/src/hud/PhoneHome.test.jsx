@@ -207,6 +207,27 @@ it("the + holds a photo, a web search for the next request, and the routines on 
   await act(async () => view.unmount());
 });
 
+// Only a table, or only code, has no words to say aloud, and the home showed nothing at all.
+it("shows an answer that is only a visual", async () => {
+  const home = (props) => (
+    <PhoneHome status="idle" messages={[]} onAsk={vi.fn()} runAction={vi.fn()} {...props} />
+  );
+  const ask = { role: "user", text: "make a table of fruit" };
+  const table = '[TABLE]{"columns":["Fruit"],"rows":[["Apples"]]}[/TABLE]';
+  let view;
+  for (const only of [table, "```js\nconst a = 1;\n```"]) {
+    const answer = { role: "jarvis", text: only, finalized: true };
+    await act(async () => {
+      view = create(home({ messages: [ask, answer] }));
+    });
+    // ResponseRenderer (stubbed here) gets the whole reply and draws it.
+    const drawn = view.root.findAll((n) => n.type === "span" && n.props.children === only);
+    expect(drawn).toHaveLength(1);
+    expect(text(view)).not.toContain("Thinking…");
+    await act(async () => view.unmount());
+  }
+});
+
 // The tools a reply runs used to show only in the chat: home said "Thinking…" while
 // make_artifact ran and send_message failed (2026-12-14).
 it("shows the tools a reply uses on the home, running and then failed", async () => {

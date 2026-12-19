@@ -52,14 +52,14 @@ export interface TurnEnding {
 }
 
 /** Steps of the request that were refused and never ran later in the turn. */
-function neverRan(output: TurnResult, ending: TurnEnding): string[] {
+function neverRan(output: Pick<TurnResult, "toolResults">, ending: TurnEnding): string[] {
   return ending.notRun.neverRan(
     output.toolResults.flatMap((result) => (result.call ? [result.call] : [])),
   );
 }
 
 /** Whether the request isn't done whatever the receipts say: a step never ran. */
-function unfinished(output: TurnResult, ending: TurnEnding): boolean {
+export function unfinished(output: Pick<TurnResult, "toolResults">, ending: TurnEnding): boolean {
   return ending.ranOut || neverRan(output, ending).length > 0;
 }
 

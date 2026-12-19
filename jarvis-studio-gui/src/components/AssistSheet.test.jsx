@@ -39,6 +39,29 @@ it("shows only this request, then steps back once it has been answered", async (
   expect(onClose).toHaveBeenCalledWith(false);
 });
 
+it("points at the app for an answer it can't show, and never shows its JSON", async () => {
+  const replied = async (reply) => {
+    await act(async () => {
+      view = create(sheet({ status: "thinking" }));
+    });
+    const messages = [...old, { role: "user", text: "a table of fruit" }, reply];
+    await act(async () => view.update(sheet({ messages })));
+    const shown = text();
+    await act(async () => view.unmount());
+    return shown;
+  };
+  const table = '[TABLE]{"columns":["Fruit"],"rows":[["Apples"]]}[/TABLE]';
+  for (const only of [table, "```js\nconst a = 1;\n```"]) {
+    const shown = await replied({ role: "jarvis", text: only });
+    expect(shown).toContain("Open JARVIS to see it.");
+    expect(shown).not.toContain("Fruit");
+  }
+  expect(await replied({ role: "jarvis", text: `Here you go.\n${table}` })).toContain(
+    '"Here you go."',
+  );
+  expect(await replied({ role: "jarvis", text: "" })).toContain("Done.");
+});
+
 it("stays up while a prompt waits and after a touch", async () => {
   const onClose = vi.fn();
   await act(async () => {

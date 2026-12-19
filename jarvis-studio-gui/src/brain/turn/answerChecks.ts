@@ -11,10 +11,12 @@ import {
   answeredTvWithoutLooking,
   claimedWithoutActing,
   claimsFileSent,
+  partialReply,
   restatesPastResult,
 } from "../replyChecks";
 import type { ToolResult } from "../types";
 import type { TurnResult } from "../loop";
+import { unfinished } from "./finish";
 import type { TurnState } from "./state";
 
 const CLAIM_CHECK_NOTE =
@@ -58,6 +60,43 @@ const FILE_NOT_ATTACHED_NOTE =
   "plainly what did happen. To attach a page, document or code you made, call " +
   "send_message with its artifact id as `file`; nothing else can be attached.";
 
+const BLANK_NOTE =
+  "(Automatic check, not from the user.) Your reply had no text, so the user was shown " +
+  "nothing. Answer now: call reply with the whole answer in its text. If the request needs an " +
+  "action, call the right tool now.";
+
+const NO_ANSWER =
+  "I couldn't put an answer together just now, so nothing new was done. Please ask me again.";
+
+/** The answer when the model had none and no tool ran: a refused call's own words (they say
+ *  what didn't happen), or that there is no answer. Never counted as done. */
+export function noAnswer(turn: TurnState): TurnResult {
+  const { run, toolResults, calledTools } = turn;
+  run.reason = "The assistant gave no answer.";
+  run.state = "suspended";
+  return { reply: turn.lastRefusal?.summary ?? NO_ANSWER, toolResults, calledTools };
+}
+
+/** A reply with no words in it: a `reply` call whose text was missing, unreadable or empty.
+ *  What the tools returned is the answer if any ran (nothing is run or asked again);
+ *  otherwise the model gets one silent retry. */
+function answerBlank(turn: TurnState): TurnResult | "recheck" {
+  const { run, toolResults, calledTools, convo } = turn;
+  if (toolResults.length)
+    return {
+      reply: partialReply(toolResults, unfinished(turn, turn)),
+      toolResults,
+      calledTools,
+    };
+  if (turn.blankRetried) return noAnswer(turn);
+  turn.blankRetried = true;
+  count(run.metrics, "empty_retries");
+  console.warn("[turn] reply had no text — asking once more");
+  // The note alone: an assistant message with no content is a 400 on Gemini and Mistral.
+  convo.push({ role: "user", content: BLANK_NOTE });
+  return "recheck";
+}
+
 /** The attach steps this turn: send_message results that put a file in a chat. */
 function attachedFiles(results: ToolResult[]): ToolResult[] {
   return results.filter(
@@ -78,6 +117,7 @@ function deviceNote(turn: TurnState, reply: LLMReply, ranTools: boolean): string
  *  more round (the check note is already in the conversation). */
 export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult | "recheck" {
   const { run, toolResults, calledTools, userText, past, convo } = turn;
+  if (!reply.text.trim()) return answerBlank(turn);
   // One silent recovery round, as main.py did: the claim is never spoken, and the
   // model gets to either make the call it skipped or answer honestly.
   const ranTools = toolResults.length > 0;

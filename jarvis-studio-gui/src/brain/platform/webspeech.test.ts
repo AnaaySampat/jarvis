@@ -3,10 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // The native engine as poll_speaking reports it: silent for `startAfter` polls, then
 // speaking for `speakingFor` polls (0 = it never starts).
 let polls = 0;
+const spoken: string[] = [];
 let startAfter = 0;
 let speakingFor = 0;
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (cmd: string) => {
+  invoke: async (cmd: string, args?: { text?: string }) => {
+    if (cmd === "plugin:phone|speak") spoken.push(args?.text ?? "");
     if (cmd === "plugin:phone|poll_speaking") {
       polls++;
       return { speaking: polls > startAfter && polls <= startAfter + speakingFor };
@@ -40,6 +42,16 @@ beforeEach(() => {
   polls = 0;
 });
 afterEach(() => vi.useRealTimers());
+
+it("says an answer is on screen when it is only a chart, never its JSON", async () => {
+  startAfter = 1;
+  speakingFor = 10;
+  spoken.length = 0;
+  await held('[CHART type="bar"]{"labels":["Apples"],"values":[3]}[/CHART]');
+  await held('Apples lead.\n[CHART type="bar"]{"labels":["Apples"],"values":[3]}[/CHART]');
+  expect(spoken).toEqual(["It's on screen.", "Apples lead."]);
+  await expect(webSpeechTTS.speak("")).resolves.toBe(false);
+});
 
 it("holds the turn while the engine speaks and lets go when it stops", async () => {
   startAfter = 2;

@@ -223,6 +223,15 @@ export class OpenAICompatProvider implements LLMProvider {
         detail: JSON.stringify(json ?? null).slice(0, 2_000),
       });
     }
+    // The call written out as the answer: nothing ran, and the markup would be spoken. A 400
+    // like Groq's own `tool_use_failed`: the ladder asks the next model and benches nothing.
+    // Without the model's words: a 400's detail also decides "no tool support" for good.
+    if (!toolCalls.length && tools.length && writtenCall(text, tools)) {
+      throw new ProviderError(`${this.preset.label} wrote its tool call out as text`, {
+        status: 400,
+        detail: '{"error":{"code":"tool_use_failed","message":"The call came back as text"}}',
+      });
+    }
     quota.onSuccess(route);
     const cutOff = json?.choices?.[0]?.finish_reason === "length";
     return { text, toolCalls, ...(cutOff ? { cutOff } : {}) };
@@ -239,6 +248,19 @@ export class OpenAICompatProvider implements LLMProvider {
  */
 export function wordsInsteadOfCall(detail: string): string {
   return coreCall("providers.words_instead_of_call", detail);
+}
+
+/**
+ * A 200 whose whole answer is a tool call written out (`<tool_call>{…}`, `<function=…>`,
+ * gpt-oss's raw tokens, or JSON naming a tool on offer) instead of made. JSON, code and
+ * `[CHART]` blocks the user asked for aren't. Rust: `openai::written_call`.
+ */
+function writtenCall(text: string, tools: ToolDeclaration[]): boolean {
+  return coreCall(
+    "providers.written_call",
+    text,
+    tools.map((tool) => tool.name),
+  );
 }
 
 /** `reasoningEffort` for the native operator's wire: the value that turns this model's

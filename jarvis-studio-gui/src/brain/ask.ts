@@ -19,6 +19,7 @@ import { routesFor } from "./routes";
 import * as quota from "./quota";
 import {
   isFatalForRoute,
+  isKeyRejected,
   isModelGone,
   isRateLimitSignal,
   isRetryable,
@@ -37,7 +38,7 @@ import { isOffline } from "./tools/httpClient";
 /** The ladder's answer when the phone has no connection: every route fails as a network
  *  error, which is no reason to quote a quota wait. Same words as httpClient's. */
 export const OFFLINE_REPLY = "You're offline — I can't reach the internet right now.";
-/** Every route left is parked because its provider rejected the key (401/403). */
+/** Every route left is parked because its provider rejected the key (`isKeyRejected`). */
 export const KEY_REJECTED_REPLY =
   "Your AI provider rejected the API key, sir. Check or replace it in Settings, then ask again.";
 
@@ -46,8 +47,6 @@ export const KEY_REJECTED_REPLY =
  *  A route that answers is forgotten here, and saving keys clears the bench. */
 const rejectedKeys = new Set<string>();
 const routeKey = (r: quota.Route) => `${r.provider}/${r.model}#${r.keyIndex}`;
-const keyRejected = (err: unknown) =>
-  err instanceof ProviderError && (err.status === 401 || err.status === 403);
 
 /** Raised when the whole ladder is spent. Its message is the honest wait time. */
 export class ExhaustedError extends Error {
@@ -69,7 +68,7 @@ export class ExhaustedError extends Error {
 function benchRoute(route: quota.Route, err: unknown): boolean {
   const detail = err instanceof ProviderError ? err.detail : String((err as Error)?.message ?? err);
   quota.learnLimit(route, detail);
-  if (keyRejected(err)) rejectedKeys.add(routeKey(route));
+  if (isKeyRejected(err)) rejectedKeys.add(routeKey(route));
   else rejectedKeys.delete(routeKey(route)); // parked for another reason now
 
   // Google retires model ids and names the replacement in the 404 itself. Record
@@ -408,8 +407,9 @@ export async function chatOverLadder(
     // tool call it can't read with 400 `tool_use_failed` — not a request no model
     // could serve. The native operator ladder learned that on 2026-09-25; in chat it
     // still ended turns with "I hit an error: Groq 400" (2026-09-26, three times in
-    // an evening). Try the next model this turn, without benching this one.
-    if (err instanceof ProviderError && err.status === 400) {
+    // an evening). Try the next model this turn, without benching this one. Not Google's
+    // 400 for an expired key: no request works with that, so it is parked like a 401.
+    if (err instanceof ProviderError && err.status === 400 && !isKeyRejected(err)) {
       skipModels.add(route.model);
       return;
     }

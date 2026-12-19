@@ -76,7 +76,8 @@ and providers give many routes.
 benches failed routes on an escalating ladder (2m → 10m → 1h → a day) and persists it. A
 failure with no quota signal (timeout, 5xx) gets its own short ladder, 20s → 2m → 10m for
 repeats within 30 minutes, reset by any success, so a slow route is never quarantined for
-a day. It mirrors the desktop's `llm/quota.py`; the phone currently leads (per-minute
+a day. A rejected key (401, 403, or Google's 400 `API_KEY_INVALID`: `is_key_rejected`)
+parks its route for the day and the reply says to check the keys. It mirrors the desktop's `llm/quota.py`; the phone currently leads (per-minute
 windows and the transient ladder).
 
 `modelPolicy.ts` classes a *request* as dumb / smart / very-smart (and a model id as
@@ -377,6 +378,11 @@ A forced call answered in words is that answer, not a failure: Groq returns it a
 `tool_use_failed` with the words in `failed_generation` (`openaiCompat.wordsInsteadOfCall`),
 and the loop checks it like any free-text reply. Failing over to the next model instead
 made one plain question cost several calls.
+
+The reverse is a failure: a 200 whose text is a tool call written out
+(`providers.written_call`) is treated as `tool_use_failed`, so the next model is asked. A
+`reply` with no text is never shown: the tools' own results answer, or the model gets one
+silent retry and then JARVIS says it has no answer (`turn/answerChecks.ts`).
 
 Replies don't stream (decided 2026-11-30). Streaming needs the answer as text, but it comes
 back as a forced `reply` call: Gemini's generateContent doesn't stream call arguments (only
@@ -874,8 +880,11 @@ or add a mid-task step that needs the WebView awake.
   external, critical) and the goal's English words; it fails closed, so a missing
   consequence asks first, and so does every task but a lookup on a phone whose language
   isn't English (the label checks can't read it). A step is rated by its label's words,
-  and at least R2 when the executor marks the command `"commits": true`. There is no mid-task approval or question, so an R3 step, or an R2
-  step without consent, suspends the task. `enter` is R2 in any messaging goal. A lookup
+  and at least R2 when the executor marks the command `"commits": true`. A label-less
+  container is rated by its children's button-length labels (three words at most, so not a
+  message's preview), R2 at most. An R2 step without consent asks on a notification, and the
+  OK covers that step only (a coordinate tap goes ahead only if nothing else risky is under
+  it by then); with no answer, or at R3, the task suspends. `enter` is R2 in any messaging goal. A lookup
   goal may walk through sensitive areas (security, permissions) without becoming R3. That
   is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my
   security patch level" stays R1, but a part that changes something in a sensitive area
@@ -1051,7 +1060,9 @@ your last request — STOP cancels it." and `sendMessage` resolves false, which 
 the chat box and the routine gesture read to keep the typed text or report the routine as
 not run. Nothing is queued. A turn that ran resolves true when answered, `"error"` when it
 ended in an error and null when STOPped: a timed routine whose run wasn't taken or ended in
-an error is handed back (`unmarkRoutineRan`) and is due again, once a day.
+an error is handed back (`unmarkRoutineRan`) and is due again, once for each day's run. A
+run counts for the day it was due (`routine_due_day`): 23:30 caught up at 00:20, or its
+notice tapped in the morning, is last night's, so tonight's still comes.
 Sensitivity (Settings → Voice, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
@@ -1080,7 +1091,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed, or from the Ideas sheet's Later reminders card (`reminder_list`, then the dispatcher's `reminder` with `do: "cancel"`); the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
-| `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
+| `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer, as up to five messages (so JS waits 60 s for it). `TelegramQueue.kt` (pure, JVM-tested) keeps the waiting commands, the offset and the bot's id in one write: after a restart, a command never handed over is queued again, and one that was is not run twice, its sender is told. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
 | `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take` / `decision_list` / `decision_edit` (`decision_list` is the home screen's Waiting card: open message, call and question rows, never device acts, which only their own turn can carry out, nor a task's step, which is pressed in the app behind JARVIS; Edit: an open message's words, compare-and-set; also a reply box on the notification, `DecisionEditReceiver`). The phone operator asks through it too: `{"do":"ask"}` becomes a question notification and an R2 step without consent a `step` decision ("Allow"), each waited on up to 2 minutes by `Decisions.askForTask` / `approveForTask`. Rules in `DecisionCore`, JVM-tested |
@@ -1739,7 +1750,7 @@ by default, 90 at most) and a budget of one model call per check. At most five r
   on track / needs attention / done with a note and a report; anything else, or an answer
   that claims JARVIS did something, is a failed check) → `mission_record` → `mission_notice`
   (loud only when it needs the user or looks done; the lock screen says only that it
-  checked). "Done" is a nudge; only the user stops a mission. The journal keeps typed
+  checked; a quiet notice never replaces an alert still in the shade). "Done" is a nudge; only the user stops a mission. The journal keeps typed
   shapes only (`mission.check`, `mission.read` with states and a count, `mission.answer`).
 - **The HUD's Missions card** (`hud/MissionsWidget.jsx`, in the Ideas sheet) reads the store
   when shown and every minute, and its Check now, Stop and Delete dispatch `mission`

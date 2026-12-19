@@ -65,20 +65,22 @@ export function useAutoTurns({
       const tap = await pollRoutineTap();
       if (!idle()) return;
       let due;
+      let tapDate;
       if (tap && tap.seq !== routineTapSeqRef.current) {
         routineTapSeqRef.current = tap.seq;
         due = tappedRoutine(tap.name, tap.date);
+        if (due) tapDate = tap.date;
       }
       due ??= dueRoutines()[0];
       if (!due) return;
       const routine = due.name;
-      const previous = markRoutineRan(routine);
+      const mark = markRoutineRan(routine, new Date(), tapDate);
       // A run that wasn't taken or ended in an error doesn't count (once a day); a STOP
       // (null) does.
       void Promise.resolve(
         sendMessage(routineTurn(due), `Run ${routine}`, undefined, false, { routine }),
       ).then((result) => {
-        if (result === false || result === "error") unmarkRoutineRan(routine, previous);
+        if (result === false || result === "error") unmarkRoutineRan(routine, mark);
       });
     };
     void tick();

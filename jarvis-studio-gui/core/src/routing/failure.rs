@@ -195,6 +195,11 @@ mod tests {
             chat_failure(&failure("exhausted", last(401.0, "gemini 401"))).fix,
             Some(Fix::Keys)
         );
+        // Google refuses an expired key with a 400.
+        assert_eq!(
+            chat_failure(&failure("exhausted", last(400.0, "API key expired."))),
+            chat_failure(&failure("exhausted", last(401.0, "gemini 401")))
+        );
         assert_eq!(
             chat_failure(&failure("exhausted", last(404.0, "gemini 404"))).fix,
             Some(Fix::Routing)

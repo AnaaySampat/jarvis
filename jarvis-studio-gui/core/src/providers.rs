@@ -5,8 +5,8 @@
 //!   pickers, the Gemini and Groq Settings lists);
 //! * [`gemini`] — the `generationConfig` a Gemini/Gemma model takes, and which calls in a
 //!   request carry Google's thought-signature bypass;
-//! * [`openai`] — where `reasoning_effort` is accepted, and when a rejected forced call
-//!   is really an answer;
+//! * [`openai`] — where `reasoning_effort` is accepted, when a rejected forced call is
+//!   really an answer, and when an answer is really a call written out as text;
 //! * [`json`] — JavaScript reads (`?.`, truthiness, `JSON.parse`) on untyped replies.
 //!
 //! The TypeScript facades (`src/brain/providers/{gemini,openaiCompat,catalog,models}.ts`)
@@ -49,6 +49,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "words_instead_of_call" => run(args, |(detail,): (String,)| {
             openai::words_instead_of_call(&detail)
         }),
+        "written_call" => run(args, |(text, offered): (String, Vec<String>)| {
+            openai::written_call(&text, &offered)
+        }),
         "pick_openrouter" => try_run(args, |(listing,): (Value,)| {
             catalog::pick_openrouter(&listing)
         }),
@@ -88,6 +91,10 @@ mod tests {
         assert_eq!(
             call("providers.words_instead_of_call", json!(["nope"])),
             Ok(json!(""))
+        );
+        assert_eq!(
+            call("providers.written_call", json!(["<tool_call>{", ["reply"]])),
+            Ok(json!(true))
         );
         assert_eq!(
             call(

@@ -86,6 +86,16 @@ describe("isNoiseTranscript", () => {
     expect(isNoiseTranscript("open YouTube")).toBe(false);
   });
 
+  it("takes 'okay' for an answer only when the mic heard someone speak", () => {
+    for (const said of ["Okay.", "ok", "OK!"]) {
+      expect(isNoiseTranscript(said), said).toBe(true); // silence, and the wake check
+      expect(isNoiseTranscript(said, true), said).toBe(false);
+    }
+    // Noise loud enough to count as speech still gets Whisper's stock phrases.
+    expect(isNoiseTranscript("Thank you.", true)).toBe(true);
+    expect(isNoiseTranscript("", true)).toBe(true);
+  });
+
   it("screens an echo of every prompt a language setting uses", () => {
     for (const languages of ["en", "en-hi", "auto"]) {
       const { prompt, wakePrompt } = speechOptions(languages);

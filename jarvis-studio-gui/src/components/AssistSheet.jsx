@@ -6,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Icon from "./Icon";
 import RouteChip from "./RouteChip";
 import { onScreenChange, screenState, setScreenOn } from "../brain/assistScreen";
-import { stripMarkdownForSpeech } from "../brain/formatting";
+import { onlyVisual, stripMarkdownForSpeech } from "../brain/formatting";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import "./assist-sheet.css";
 
@@ -30,6 +30,10 @@ const plain = (text) =>
     .replace(/\s+/g, " ")
     .trim();
 const latest = (items, role) => [...items].reverse().find((m) => m.role === role);
+/** The answer in words. The sheet draws no chart, table or code: those are in the app. */
+const replyLine = (reply) =>
+  plain(reply.text) ||
+  (reply.streaming ? "…" : onlyVisual(reply.text) ? "Open JARVIS to see it." : "Done.");
 /** The newest warning that wasn't already up when the sheet opened. */
 const latestNew = (warnings, seen) => [...warnings].reverse().find((w) => !seen.has(w.id)) ?? null;
 
@@ -79,7 +83,7 @@ export default function AssistSheet({
   const answered = Boolean(reply && !reply.streaming);
   const busy = status === "thinking" || status === "working" || status === "speaking";
 
-  const replyText = reply ? plain(reply.text) || (reply.streaming ? "…" : "Done.") : "";
+  const replyText = reply ? replyLine(reply) : "";
   useAndroidBack(true, () => onClose(false));
   useEffect(() => {
     if (touched || prompt || warning || status !== "idle") return undefined;

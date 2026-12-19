@@ -124,6 +124,34 @@ describe("chatOverLadder says why it gave up", () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
+  it("parks a Gemini key refused with a 400, which is how Google says an expired one", async () => {
+    const body = (message: string) =>
+      JSON.stringify({
+        error: {
+          code: 400,
+          message,
+          status: "INVALID_ARGUMENT",
+          details: [
+            { "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID" },
+          ],
+        },
+      });
+    chat.mockRejectedValue(
+      new ProviderError("Gemini 400", {
+        status: 400,
+        detail: body("API key expired. Please renew the API key."),
+      }),
+    );
+    // With tools on offer too: "renew", "valid" must not read as "this model has no tools".
+    const tools = [{ name: "set_timer", description: "" }];
+    const ask = () =>
+      chatOverLadder([{ role: "user", content: "hello" }], tools, cfg).catch((e: unknown) => e);
+    expect(((await ask()) as Error).message).toBe(KEY_REJECTED_REPLY);
+    const asked = chat.mock.calls.length;
+    expect(((await ask()) as Error).message).toBe(KEY_REJECTED_REPLY);
+    expect(chat).toHaveBeenCalledTimes(asked); // parked: the key isn't tried again
+  });
+
   it("goes back to the quota wording once saving keys clears the bench and quota is the reason", async () => {
     chat.mockRejectedValueOnce(new ProviderError("groq 401", { status: 401, detail: "bad key" }));
     await chatOverLadder([{ role: "user", content: "hello" }], [], cfg).catch(() => {});

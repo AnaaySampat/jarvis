@@ -398,11 +398,15 @@ async function phoneInvoke(
 }
 
 /** A native command whose reply is passed through as-is (not flattened into a
- *  ToolResult), with the same ceiling as phoneInvoke. Null on any failure. */
-async function phoneJson<T>(cmd: string, args: Record<string, unknown>): Promise<T | null> {
+ *  ToolResult), with the same ceiling as phoneInvoke unless `ms` says. Null on any failure. */
+async function phoneJson<T>(
+  cmd: string,
+  args: Record<string, unknown>,
+  ms?: number,
+): Promise<T | null> {
   if (!inTauri()) return null;
   try {
-    return await boundedNativeRead(invoke<T>(`plugin:phone|${cmd}`, args));
+    return await boundedNativeRead(invoke<T>(`plugin:phone|${cmd}`, args), ms);
   } catch {
     return null;
   }
@@ -765,9 +769,14 @@ export function pollTelegram(since: number): Promise<TelegramPoll | null> {
   return phoneJson("poll_telegram", { since });
 }
 
-/** Answer command `seq` in its chat. ok only once Telegram took the reply. */
+/** A long answer goes out as up to five messages, one after another. */
+const TELEGRAM_REPLY_TIMEOUT_MS = 60_000;
+
+/** Answer command `seq` in its chat. ok only once Telegram took the whole reply. */
 export async function telegramReply(seq: number, text: string): Promise<ToolResult> {
-  return toResult(await phoneJson<NativeReply>("telegram_reply", { seq, text }));
+  return toResult(
+    await phoneJson<NativeReply>("telegram_reply", { seq, text }, TELEGRAM_REPLY_TIMEOUT_MS),
+  );
 }
 
 /** Open Android's notification-access screen for JARVIS (no-op when it's on). */

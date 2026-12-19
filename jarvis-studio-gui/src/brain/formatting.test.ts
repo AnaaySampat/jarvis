@@ -7,6 +7,7 @@ import {
   previewPage,
   splitCodeFences,
   splitMarkdownTables,
+  speechText,
   stripMarkdownForSpeech,
 } from "./formatting";
 
@@ -58,6 +59,35 @@ describe("reply formatting", () => {
     expect(stripMarkdownForSpeech("| Day | Temp |\n|---|---|\n| Mon | 20 |")).toBe(
       "Day, Temp.\nMon, 20",
     );
+  });
+
+  it("never says a chart, table, flowchart or schedule block", () => {
+    const chart = '[CHART type="bar"]{"title":"Fruit","labels":["A|B"],"values":[3]}[/CHART]';
+    expect(stripMarkdownForSpeech(`Here's the **fruit** chart.\n${chart}\nApples lead.`)).toBe(
+      "Here's the fruit chart.\n\nApples lead.",
+    );
+    for (const block of [
+      chart,
+      '[TABLE]{"columns":["Fruit"],"rows":[["Apples"]]}[/TABLE]',
+      '[FLOWCHART]{"nodes":[{"id":"a","label":"Start"}],"edges":[]}[/FLOWCHART]',
+      '[SCHEDULE]{"items":[{"time":"09:00","task":"Run"}]}[/SCHEDULE]',
+      // Cut off at the output limit: the screen can't draw it, but nobody wants it read out.
+      '[TABLE]{"columns":["Fruit"],"rows":[["App',
+    ]) {
+      expect(stripMarkdownForSpeech(block), block).toBe("");
+      expect(stripMarkdownForSpeech(`Done.\n\n${block}`), block).toBe("Done.");
+    }
+    // Two in a reply: what stands between them is still said.
+    expect(stripMarkdownForSpeech(`${chart}\nAnd by price:\n${chart}`)).toBe("And by price:");
+    // Words in square brackets aren't a block.
+    expect(stripMarkdownForSpeech("See [TABLE] 4, sir.")).toBe("See [TABLE] 4, sir.");
+  });
+
+  it("says where the answer is when there is nothing of it to say aloud", () => {
+    expect(speechText('[TABLE]{"columns":["A"],"rows":[["1"]]}[/TABLE]')).toBe("It's on screen.");
+    expect(speechText("```js\nconst a = 1;\n```")).toBe("It's on screen.");
+    expect(speechText("**Done.**")).toBe("Done.");
+    for (const none of ["", "  \n"]) expect(speechText(none)).toBe("");
   });
 
   it("exposes bold segments for the safe React renderer", () => {

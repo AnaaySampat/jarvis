@@ -3,6 +3,7 @@ package com.jarvis.phone
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -39,7 +40,8 @@ import java.util.concurrent.TimeUnit
  * in Settings, where the user can allow them — that's how the user's own account is
  * paired, without looking an id up.
  *
- * Nothing is decided here. A command is queued with a `seq`; JS polls it (`poll_telegram`,
+ * Nothing is decided here. A command is queued with a `seq` (TelegramQueue, on disk with
+ * how far the bot's messages are read); JS polls it (`poll_telegram`,
  * never the event bridge, ARCHITECTURE §5), runs it as an ordinary brain turn limited to
  * FROM_TELEGRAM_TOOLS and sends the answer back with `telegram_reply`. When JS hasn't
  * polled for a while, the phone answers it itself (BackgroundTurn, with Settings ▸
@@ -48,7 +50,9 @@ import java.util.concurrent.TimeUnit
  *
  * Android stops and freezes a backgrounded app; this listens while the process runs
  * (the wake-word service keeps it running), and a periodic worker restarts it and gives
- * it a turn at least every 15 minutes otherwise.
+ * it a turn at least every 15 minutes otherwise. A command still waiting when Android
+ * killed the process is queued again; one already handed over isn't run twice, its sender
+ * is told.
  */
 object TelegramBot {
     private const val TAG = "TelegramBot"
@@ -57,7 +61,6 @@ object TelegramBot {
     private const val NOTIFICATION_ID = 7240
     private const val SECRET = "telegramToken"
     private const val API = "https://api.telegram.org/bot"
-    private const val KEPT = 20
     private const val STRANGERS_KEPT = 5
     /** How long Telegram holds a getUpdates open when nothing is new. */
     private const val LONG_POLL_S = 50
@@ -65,8 +68,13 @@ object TelegramBot {
     const val STALE_MS = 10 * 60_000L
     /** JS polls every ~1.5 s while it runs; longer than this and it's paused. */
     private const val JS_ASLEEP_MS = 6_000L
-    /** Telegram's cap is 4096 characters a message. */
-    private const val MAX_TEXT = 4_000
+    /** How long JS gets to start up and take what a restart left waiting. */
+    private const val JS_START_MS = 10_000L
+    /** One message of an answer: Telegram's cap is 4096 characters. */
+    private const val PART = 4_000
+    /** An answer goes out as at most this many messages. */
+    private const val MAX_PARTS = 5
+    private const val CUT_NOTE = "\n\n(The answer was too long for Telegram, so I stopped here.)"
 
     const val START_REPLY =
         "JARVIS here. Send me what you'd say to JARVIS: an alarm, a reminder, a question."
@@ -74,6 +82,10 @@ object TelegramBot {
     fun strangerReply(name: String) =
         "This is someone's private JARVIS. If it's yours, open JARVIS on your phone, then " +
             "Settings ▸ Devices ▸ Telegram, and allow “$name”."
+
+    fun restartReply(commands: Int) =
+        if (commands == 1) "I restarted before I could answer that. Please send it again."
+        else "I restarted before I could answer your last $commands messages. Please send them again."
 
     data class Update(
         val updateId: Long,
@@ -153,7 +165,41 @@ object TelegramBot {
         else -> "offline"
     }
 
-    fun clip(text: String) = text.trim().take(MAX_TEXT)
+    /** The bot a token belongs to: the digits before its ":". "" when it isn't a token. */
+    fun botId(token: String): String = Regex("""^(\d+):""").find(token.trim())?.groupValues?.get(1).orEmpty()
+
+    /** An answer as the messages that carry it, in order, each cut at a line or a space where
+     *  it has one. Past [MAX_PARTS] the last one says that it stops short. */
+    fun parts(text: String): List<String> {
+        val out = mutableListOf<String>()
+        var rest = text.trim()
+        while (rest.length > PART && out.size < MAX_PARTS - 1) {
+            val at = cutAt(rest, PART)
+            out += rest.take(at).trimEnd()
+            rest = rest.drop(at).trimStart()
+        }
+        if (rest.length > PART) rest = rest.take(cutAt(rest, PART - CUT_NOTE.length)).trimEnd() + CUT_NOTE
+        return if (rest.isEmpty()) out else out + rest
+    }
+
+    /** Where to cut [s], at most [max] in: after its last line or word, unless that would
+     *  leave a short piece, and never inside a surrogate pair (an emoji). */
+    private fun cutAt(s: String, max: Int): Int {
+        for (c in charArrayOf('\n', ' ')) s.lastIndexOf(c, max).takeIf { it > max / 2 }?.let { return it }
+        return if (s[max - 1].isHighSurrogate()) max - 1 else max
+    }
+
+    /** Send [text] to [who] with [post], a message at a time, stopping at the first one
+     *  Telegram doesn't take. True only when it took them all. */
+    fun deliver(who: String, text: String, post: (String) -> Boolean): Pair<Boolean, String> {
+        val parts = parts(text)
+        val sent = parts.takeWhile(post).size
+        return when (sent) {
+            parts.size -> true to "Answered $who on Telegram."
+            0 -> false to "Telegram didn't take the answer to $who."
+            else -> false to "Telegram took only $sent of the ${parts.size} messages of the answer to $who."
+        }
+    }
 
     // ── State ──
 
@@ -168,13 +214,11 @@ object TelegramBot {
     /** The bot's @username, once Telegram said it. */
     @Volatile var bot = ""
         private set
-    @Volatile var seq = 0
-        private set
+    /** The commands waiting, under this object's lock; made with the first Context. */
+    private var queue: TelegramQueue? = null
+    val seq: Int get() = synchronized(this) { queue?.seq ?: 0 }
     /** When this process started: `seq` restarts with it (like WhatsAppInbox). */
     val boot: Long = System.currentTimeMillis()
-    private val queue = ArrayDeque<Command>()
-    /** Commands the phone is answering natively (BackgroundTurn): not for JS's poll. */
-    private val claimed = HashSet<Int>()
     private val strangers = ArrayDeque<Stranger>()
     /** Strangers already told, this process: one answer each. */
     private val told = HashSet<Long>()
@@ -186,6 +230,32 @@ object TelegramBot {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private class Prefs(private val p: SharedPreferences) : TelegramQueue.Disk {
+        override val botId get() = p.getString("botId", "").orEmpty()
+        override val offset get() = p.getLong("offset", 0L)
+        override val queue get() = p.getString("queue", "").orEmpty()
+        // commit, not apply: the caller acts on it being on disk.
+        override fun save(botId: String, offset: Long, queue: String): Boolean =
+            p.edit().putString("botId", botId).putLong("offset", offset).putString("queue", queue).commit()
+    }
+
+    private fun queueOf(ctx: Context): TelegramQueue =
+        queue ?: TelegramQueue(Prefs(prefs(ctx.applicationContext))).also { queue = it }
+
+    /** The current bot's commands, held to the allow list as it is now. What a restart left
+     *  waiting is there for JS at once, and for the phone if JS doesn't come for it. */
+    private fun openLocked(ctx: Context) {
+        if (!on) return
+        val q = queueOf(ctx)
+        q.allow(allowed)
+        val back = q.open(botId(token), allowed)
+        if (back.isEmpty()) return
+        scope.launch {
+            delay(JS_START_MS)
+            route(ctx, back)
+        }
+    }
 
     private fun readToken(ctx: Context): String =
         runCatching { SecureSecretStore(ctx.applicationContext).get(SECRET) }.getOrNull()?.trim().orEmpty()
@@ -203,9 +273,10 @@ object TelegramBot {
             token = tok
             loaded = true
             if (!enable) {
-                queue.clear()
+                queueOf(app).clear()
                 strangers.clear()
             }
+            openLocked(app)
             strangers.removeAll { it.id in allowed }
             if (restart) restartLocked(app)
         }
@@ -222,6 +293,7 @@ object TelegramBot {
                 allowed = parseAllowed(p.getString("allowed", "").orEmpty())
                 token = if (on) readToken(app) else ""
                 loaded = true
+                openLocked(app)
             }
             if (on && loop?.isActive != true) restartLocked(app)
         }
@@ -270,7 +342,8 @@ object TelegramBot {
             }
         }
         while (gen == generation) {
-            val offset = prefs(ctx).getLong("offset", 0L)
+            tellInterrupted(ctx, tok, gen)
+            val offset = synchronized(this) { queueOf(ctx).offset }
             val body = JSONObject()
                 .put("timeout", LONG_POLL_S)
                 .put("offset", offset)
@@ -281,7 +354,7 @@ object TelegramBot {
             when (state) {
                 "ok" -> {
                     backoff = 2_000L
-                    take(ctx, tok, parseUpdates(res?.second.orEmpty()))
+                    take(ctx, tok, gen, parseUpdates(res?.second.orEmpty()))
                 }
                 // Nothing changes until the token does (configure restarts it).
                 "unauthorized" -> {
@@ -298,18 +371,15 @@ object TelegramBot {
         }
     }
 
-    private fun take(ctx: Context, tok: String, updates: List<Update>) {
+    private fun take(ctx: Context, tok: String, gen: Int, updates: List<Update>) {
         if (updates.isEmpty()) return
-        val fresh = mutableListOf<Command>()
+        // Past these, so Telegram drops them; a crash before this re-delivers them.
+        val fresh = synchronized(this) {
+            if (gen != generation) return // the bot was changed meanwhile: these may be the old one's
+            queueOf(ctx).add(updates.filter { sort(it, allowed) == Kind.RUN }, updates.maxOf { it.updateId } + 1)
+        }
         for (u in updates) {
             when (sort(u, allowed)) {
-                Kind.RUN -> synchronized(this) {
-                    seq += 1
-                    val c = Command(seq, u.chatId, u.userId, u.name, clip(u.text), u.at)
-                    queue.addLast(c)
-                    while (queue.size > KEPT) claimed.remove(queue.removeFirst().seq)
-                    fresh += c
-                }
                 Kind.START -> send(tok, u.chatId, START_REPLY)
                 Kind.STRANGER -> {
                     synchronized(this) {
@@ -319,16 +389,20 @@ object TelegramBot {
                     }
                     if (synchronized(this) { told.add(u.userId) }) send(tok, u.chatId, strangerReply(u.name))
                 }
-                Kind.SKIP -> Unit
+                Kind.RUN, Kind.SKIP -> Unit
             }
         }
-        // Past these, so Telegram drops them; a crash before this re-delivers them.
-        prefs(ctx).edit().putLong("offset", updates.maxOf { it.updateId } + 1).apply()
         if (fresh.isEmpty()) return
         Log.i(TAG, "${fresh.size} command(s)")
+        route(ctx, fresh)
+    }
+
+    /** Commands just queued: JS's while it's awake, else the phone's own or a notice's. */
+    private fun route(ctx: Context, commands: List<Command>) {
         if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return
         var noticed: Command? = null
-        for (c in fresh) {
+        for (c in commands) {
+            if (synchronized(this) { queue?.waiting(c.seq) } != true) continue
             val age = System.currentTimeMillis() - c.at
             val action = BackgroundTurn.claim(ctx, "telegram", SystemClock.elapsedRealtime() - lastPoll, age)
             if (action == "answer" && claim(c.seq)) {
@@ -349,25 +423,17 @@ object TelegramBot {
      *  lock as its poll's view of the queue), so JS and the phone never both answer. */
     private fun claim(cmdSeq: Int): Boolean = synchronized(this) {
         if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return false
-        if (queue.none { it.seq == cmdSeq }) return false
-        claimed.add(cmdSeq)
+        queue?.claim(cmdSeq) == true
     }
 
-    /** The phone couldn't answer it: back to JS, queued again under a new `seq` (JS may
-     *  have moved its cursor past the old one meanwhile). Null when it's gone. */
-    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) {
-        claimed.remove(cmdSeq)
-        val c = queue.firstOrNull { it.seq == cmdSeq } ?: return null
-        queue.removeAll { it.seq == cmdSeq }
-        seq += 1
-        c.copy(seq = seq).also { queue.addLast(it) }
-    }
+    /** The phone couldn't answer it: back to JS. Null when it's gone. */
+    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) { queue?.unclaim(cmdSeq) }
 
     /** Commands after [since], and who asked to be let in (`poll_telegram`). Polling is
      *  also how JS says it's awake. */
     fun poll(since: Int): Pair<List<Command>, List<Stranger>> {
         lastPoll = SystemClock.elapsedRealtime()
-        return synchronized(this) { queue.filter { it.seq > since && it.seq !in claimed } to strangers.toList() }
+        return synchronized(this) { queue?.poll(since).orEmpty() to strangers.toList() }
     }
 
     /** JARVIS isn't running its brain right now: say a command is waiting. */
@@ -400,21 +466,32 @@ object TelegramBot {
     /** Send [text] to command [cmdSeq]'s chat. Blocks on the network: call it off the
      *  main thread. A blank [text] drops the command unanswered. */
     fun reply(cmdSeq: Int, text: String): Pair<Boolean, String> {
-        val c = synchronized(this) {
-            claimed.remove(cmdSeq)
-            queue.firstOrNull { it.seq == cmdSeq }?.also { found -> queue.removeAll { it.seq == found.seq } }
-        } ?: return false to "That Telegram message isn't waiting any more."
-        if (text.isBlank()) return true to "Left unanswered."
+        val c = synchronized(this) { queue?.remove(cmdSeq) }
+            ?: return false to "That Telegram message isn't waiting any more."
         val tok = token
-        if (tok.isBlank()) return false to "Telegram has no bot token, so I couldn't answer there."
-        return if (send(tok, c.chatId, text)) true to "Answered ${c.sender} on Telegram."
-        else false to "Telegram didn't take the answer to ${c.sender}."
+        val said = when {
+            text.isBlank() -> true to "Left unanswered."
+            tok.isBlank() -> false to "Telegram has no bot token, so I couldn't answer there."
+            else -> deliver(c.sender, text) { send(tok, c.chatId, it) == 200 }
+        }
+        // Only now: killed in the middle of sending, its sender still hears of the restart.
+        synchronized(this) { queue?.settle() }
+        return said
     }
 
-    private fun send(tok: String, chatId: Long, text: String): Boolean {
-        val body = JSONObject().put("chat_id", chatId).put("text", clip(text))
-        return call(tok, "sendMessage", body, 20_000, null)?.first == 200
+    /** Commands handed over before a restart won't be run again: say so, once a chat. */
+    private fun tellInterrupted(ctx: Context, tok: String, gen: Int) {
+        val chats = synchronized(this) { queueOf(ctx).interrupted }.groupBy { it.chatId }
+        for ((chatId, commands) in chats) {
+            // Told, or it can't be (the chat is gone, the bot blocked). Else at the next turn.
+            if (send(tok, chatId, restartReply(commands.size)) !in setOf(200, 400, 403)) continue
+            synchronized(this) { if (gen == generation) queueOf(ctx).told(chatId) }
+        }
     }
+
+    /** One message of at most 4096 characters; Telegram's HTTP status, or null offline. */
+    private fun send(tok: String, chatId: Long, text: String): Int? =
+        call(tok, "sendMessage", JSONObject().put("chat_id", chatId).put("text", text), 20_000, null)?.first
 
     /** One Bot API call: (status, body), or null when the network failed. [gen] marks a
      *  listener's own call, which a restart cuts off. */

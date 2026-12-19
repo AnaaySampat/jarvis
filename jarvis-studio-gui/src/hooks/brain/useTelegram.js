@@ -96,6 +96,9 @@ export function useTelegram({
       show(OFF);
       return undefined;
     }
+    // It comes from Keystore with the model keys, after the first render. What a restart left
+    // waiting is there at once: taken before the keys, it would be spent on a missing-key error.
+    if (!token) return undefined;
     let running = false;
     const tick = async () => {
       if (running) return;
@@ -117,7 +120,7 @@ export function useTelegram({
     void tick();
     const id = setInterval(() => void tick(), TG_POLL_MS);
     return () => clearInterval(id);
-  }, [on, runTelegram, show]);
+  }, [on, token, runTelegram, show]);
 
   return { telegram };
 }

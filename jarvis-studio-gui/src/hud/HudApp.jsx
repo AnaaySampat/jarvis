@@ -45,7 +45,7 @@ import {
   AgentRow,
 } from "./HudPanels";
 import { agentById } from "../brain/agents";
-import { stripMarkdownForSpeech } from "../brain/formatting";
+import { onlyVisual, stripMarkdownForSpeech } from "../brain/formatting";
 import { DEFAULT_LOOK, panelShown } from "../brain/mobile/screenConfig";
 import AppControlGuide from "../components/AppControlGuide";
 
@@ -513,7 +513,9 @@ export function JarvisHUD({
                         ? "…"
                         : replyExtras
                           ? "Done — see the result in the chat."
-                          : "…")}
+                          : onlyVisual(lastReply.text)
+                            ? "See the answer in the chat."
+                            : "…")}
                   </span>
                   <span className="hero-reply-more">
                     {replyExtras > 0 && `${replyExtras} result${replyExtras === 1 ? "" : "s"} · `}

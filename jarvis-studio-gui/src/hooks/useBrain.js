@@ -276,6 +276,7 @@ export function useBrain() {
     removeChatActivity,
     hasKey,
     speak,
+    pushWarning,
   });
   const { memory, listMemory, rememberFact, forgetMemory } = useMemorySync({
     memoryRef,

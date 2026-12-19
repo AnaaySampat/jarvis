@@ -71,13 +71,27 @@ it("hands a run back that wasn't taken or ended in an error (it's due again)", a
   expect(send).toHaveBeenCalledWith("Run the routine gym", "Run gym", undefined, false, {
     routine: "gym",
   });
-  expect(r.markRoutineRan).toHaveBeenCalledWith("gym");
+  expect(r.markRoutineRan).toHaveBeenCalledWith("gym", expect.any(Date), undefined);
   expect(r.unmarkRoutineRan).toHaveBeenCalledWith("gym", "2026-12-09");
   await act(async () => view.unmount());
   view = null;
   vi.clearAllMocks();
   await runOnce("error");
   expect(r.unmarkRoutineRan).toHaveBeenCalledWith("gym", "2026-12-09");
+});
+
+it("counts a tapped notice's run for the notice's day, and one that already ran not at all", async () => {
+  r.tappedRoutine.mockReturnValueOnce({ name: "lock up", prompt: "x" });
+  platform.pollRoutineTap.mockResolvedValueOnce({ seq: 1, name: "lock up", date: "2026-12-09" });
+  await runOnce(true);
+  expect(r.markRoutineRan).toHaveBeenCalledWith("lock up", expect.any(Date), "2026-12-09");
+  await act(async () => view.unmount());
+  view = null;
+  vi.clearAllMocks();
+  // Already ran: what is due runs instead, and not as the notice's.
+  platform.pollRoutineTap.mockResolvedValueOnce({ seq: 1, name: "lock up", date: "2026-12-09" });
+  await runOnce(true);
+  expect(r.markRoutineRan).toHaveBeenCalledWith("gym", expect.any(Date), undefined);
 });
 
 it("keeps the run counted when it was answered, or when the user stopped it", async () => {
