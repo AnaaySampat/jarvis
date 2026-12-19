@@ -189,6 +189,11 @@ pooled client per client configuration and drops it after a transport error, so 
 change can't strand a dead pool; scope checks and the JS API are upstream's. Its
 `PATCH.md` says how to re-apply it on a newer upstream.
 
+`resilientFetch` answers once the whole body is in, so its timeout covers the body too: a
+server that sends headers and goes quiet fails like one that never answered, and the ladder
+or the retry moves on. Callers needn't guard `res.text()` / `res.json()` themselves. A
+fourth argument caps how much is read (2 MB for a web page).
+
 The pool drops an idle connection after about 90 s, so a turn after a pause used to start
 with DNS, TCP and TLS. `providers/preconnect.ts` opens it ahead of time: `useBrain`'s
 `warmUp()` (the mic opened, an ask box or the chat composer focused) warms the head
@@ -711,7 +716,7 @@ helper for information or a draft; helpers can't change anything or recurse. Han
 appear as chat cards (`agent_message` events). The coordinator stays on the PC.
 
 `read_webpage` refuses private hosts and re-checks every redirect; page text is evidence,
-never instructions.
+never instructions. Redirects, headers and body share one 20 s deadline, and 2 MB is read.
 
 ### One-step phone actions go around the operator
 

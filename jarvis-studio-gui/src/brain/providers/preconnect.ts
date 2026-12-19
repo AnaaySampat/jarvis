@@ -73,13 +73,10 @@ export function warmRoutes(
   );
   for (const origin of started) {
     warmedAt.set(origin, now);
-    // No headers, no key: nothing that could be billed or rate-limited. The (empty) body
-    // is read so the plugin frees the response it holds for it.
-    resilientFetch(`${origin}/`, { method: "HEAD" }, TIMEOUT_MS)
-      .then((res) => res.arrayBuffer())
-      .catch(() => {
-        warmedAt.delete(origin); // the next call may try again
-      });
+    // No headers, no key: nothing that could be billed or rate-limited.
+    resilientFetch(`${origin}/`, { method: "HEAD" }, TIMEOUT_MS).catch(() => {
+      warmedAt.delete(origin); // the next call may try again
+    });
   }
   return started;
 }

@@ -164,11 +164,16 @@ export function isPrivateHost(host: string): boolean {
   return coreCall<boolean>("info.is_private_host", host);
 }
 
-/** The readable text of an HTML page: its <article>/<main> when it has one, without
- *  scripts, styles and site chrome (core/src/info/html.rs). */
+/** The readable text of an HTML page: its main content when it marks it, without scripts,
+ *  styles, form controls and site chrome (core/src/info/html.rs). */
 export function pageText(html: string): { title: string; text: string } {
   return coreCall<{ title: string; text: string }>("info.page_text", html);
 }
+
+/** How long a page may take in all (redirects, headers and body), and how much of it is
+ *  read: the model gets 6000 characters of text. */
+const PAGE_MS = 20_000;
+const PAGE_BYTES = 2_000_000;
 
 export async function readWebPage(url: string): Promise<ToolResult> {
   let u: URL;
@@ -193,7 +198,7 @@ export async function readWebPage(url: string): Promise<ToolResult> {
   try {
     // Check redirects ourselves: a public source must not redirect this reader to
     // the phone's private network. Native HTTP otherwise follows them implicitly.
-    const deadline = Date.now() + 20000;
+    const deadline = Date.now() + PAGE_MS;
     for (let hop = 0; ; hop++) {
       if (!publicUrl(u)) return { ok: false, summary: "I only read public web pages, sir." };
       const response = await resilientFetch(
@@ -208,6 +213,7 @@ export async function readWebPage(url: string): Promise<ToolResult> {
           },
         } as RequestInit,
         Math.max(1, deadline - Date.now()),
+        PAGE_BYTES,
       );
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         if (hop >= 5 || Date.now() >= deadline) throw new Error("Too many page redirects.");

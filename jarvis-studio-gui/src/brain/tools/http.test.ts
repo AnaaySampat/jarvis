@@ -448,6 +448,37 @@ describe("reading a web page (research without a PC)", () => {
     expect((await readWebPage("https://example.org/blocked")).summary).toContain("HTTP 403");
   });
 
+  it("asks for two megabytes at most, with one deadline for every hop", async () => {
+    const { readWebPage } = await import("./http");
+    vi.useFakeTimers();
+    try {
+      resilientFetch
+        .mockImplementationOnce(async () => {
+          vi.advanceTimersByTime(8_000);
+          return new Response(null, { status: 302, headers: { location: "/moved" } });
+        })
+        .mockResolvedValueOnce(page());
+      expect((await readWebPage("https://example.org/source")).ok).toBe(true);
+      expect(resilientFetch.mock.calls.map((c) => c.slice(2))).toEqual([
+        [20_000, 2_000_000],
+        [12_000, 2_000_000],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads a page whose whole body sits inside a form", async () => {
+    const { readWebPage } = await import("./http");
+    const rows = Array.from({ length: 40 }, (_, i) => `<p>Paragraph ${i + 1} of the notice.</p>`);
+    resilientFetch.mockResolvedValueOnce(
+      new Response(`<form action="./n.aspx"><input type="hidden">${rows.join("")}</form>`),
+    );
+    const r = await readWebPage("https://example.org/n.aspx");
+    expect(r.ok).toBe(true);
+    expect(r.summary).toContain("Paragraph 40 of the notice.");
+  });
+
   it("keeps the article's words, not its scripts, menus or entities", async () => {
     const { pageText } = await import("./http");
     const html =

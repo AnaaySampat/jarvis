@@ -549,7 +549,6 @@ export class McpClient implements McpDeps {
       );
       const status = res.type === "opaqueredirect" ? 302 : res.status;
       if (notification) {
-        void res.text().catch(() => "");
         return status >= 200 && status < 300
           ? { ok: true, response: {}, sessionHeader: "" }
           : { ok: false, status, timedOut: false, reason: `it answered HTTP ${status}` };
@@ -789,7 +788,9 @@ export class McpClient implements McpDeps {
           : `${server.label} has no tool called "${name.slice(0, 64)}". It has: ${names}.`,
         // The model's next step, not the user's: a failure reply quotes the summary word
         // for word (device run 2026-12-18).
-        ...(refused ? {} : { note: `Use action "list" on ${server.label} to see each tool's arguments.` }),
+        ...(refused
+          ? {}
+          : { note: `Use action "list" on ${server.label} to see each tool's arguments.` }),
       });
     }
     const check = checkCall(tool, String(argsText ?? ""));

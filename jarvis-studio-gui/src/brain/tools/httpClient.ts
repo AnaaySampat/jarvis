@@ -86,6 +86,47 @@ function stripForbidden(init: RequestInit): RequestInit {
   return { ...init, headers: rest };
 }
 
+/** The whole of a response, up to `maxBytes`, or a rejection once `signal` aborts. Raced
+ *  against the signal because a body isn't sure to notice it: the plugin misses an abort
+ *  that lands between its headers and its first listener. Cancelling the reader drops the
+ *  request, in a WebView fetch and through the plugin alike. */
+async function wholeResponse(
+  res: Response,
+  signal: AbortSignal,
+  maxBytes: number,
+): Promise<Response> {
+  if (!res.body) return res;
+  const reader = res.body.getReader();
+  const hungUp = new Promise<never>((_, reject) => {
+    const stop = () => reject(new Error("Request cancelled"));
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+  });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (size < maxBytes) {
+      const { done, value } = await Promise.race([reader.read(), hungUp]);
+      if (done) break;
+      const chunk = value.subarray(0, maxBytes - size);
+      chunks.push(chunk);
+      size += chunk.length;
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  const { status, statusText, headers } = res;
+  const whole = new Response(bytes, { status, statusText, headers });
+  Object.defineProperty(whole, "url", { value: res.url });
+  return whole;
+}
+
 /**
  * The core transport — the single way the brain reaches the network.
  *
@@ -95,40 +136,66 @@ function stripForbidden(init: RequestInit): RequestInit {
  * own `fetch`, which still reaches the CORS-friendly endpoints (Gemini, Open-Meteo,
  * ipwho…). A timeout ALWAYS applies, so a stalled request can never freeze a turn —
  * that silent stall is exactly what made chat/voice look like they "did nothing".
+ *
+ * It answers once the whole body is in (`maxBytes` of it at most), so `timeoutMs` covers
+ * the body too and reading the response can't hang. The timer used to stop at the headers:
+ * a model, speech or TV server that then went quiet held the turn for good.
  */
 export async function resilientFetch(
   url: string,
   init: RequestInit = {},
   timeoutMs = 30000,
+  maxBytes = Infinity,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const hangUp = () => controller.abort();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    hangUp();
+  }, timeoutMs);
   const external = init.signal as AbortSignal | null | undefined;
-  if (external) {
-    if (external.aborted) controller.abort();
-    else external.addEventListener("abort", () => controller.abort(), { once: true });
-  }
+  if (external?.aborted) hangUp();
+  else external?.addEventListener("abort", hangUp, { once: true });
   const opts: RequestInit = { ...init, signal: controller.signal };
+  // Our own timeout is said as one: the transports' word for it is "aborted", which the
+  // model ladder reads as the user hanging up.
+  const failure = (err: unknown, nativeErr?: unknown) =>
+    requestFailure(
+      url,
+      timedOut ? `timed out after ${Math.ceil(timeoutMs / 1000)}s` : err,
+      nativeErr,
+    );
   try {
+    let res: Response;
     if (inTauri()) {
       try {
-        return await (tauriFetch as typeof fetch)(url, opts);
+        res = await (tauriFetch as typeof fetch)(url, opts);
       } catch (e) {
-        if (controller.signal.aborted) throw requestFailure(url, e);
+        if (controller.signal.aborted) throw failure(e);
         try {
-          return await fetch(url, stripForbidden(opts));
+          res = await fetch(url, stripForbidden(opts));
         } catch (fallbackErr) {
-          throw requestFailure(url, fallbackErr, e);
+          throw failure(fallbackErr, e);
         }
+      }
+    } else {
+      try {
+        res = await fetch(url, stripForbidden(opts));
+      } catch (e) {
+        throw failure(e);
       }
     }
     try {
-      return await fetch(url, stripForbidden(opts));
+      return await wholeResponse(res, controller.signal, maxBytes);
     } catch (e) {
-      throw requestFailure(url, e);
+      throw failure(e);
     }
   } finally {
     clearTimeout(timer);
+    // A caller's later cancel must not reach a finished request: the plugin would be told
+    // to drop a body it has already let go of.
+    external?.removeEventListener("abort", hangUp);
   }
 }
 
