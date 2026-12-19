@@ -34,15 +34,17 @@ export function claimsFileSent(userText: string, reply: string): boolean {
  * Why a call is refused when the user asked to send a file (core `asks_to_send_file`: the
  * user's own words, before any message they dictate, name a thing that goes as a file), or
  * null when it may run:
- * "words" (send_message with words and nothing attached) or "phone_task" (the operator
- * attaching it by hand; send_message attaches a file JARVIS made or photos the user picks).
- * `spec` is the lowered call.
+ * "words" (send_message with words and nothing attached, before any file went) or
+ * "phone_task" (the operator attaching it by hand; send_message attaches a file JARVIS
+ * made or photos the user picks). Other parts of the request run. `spec` is the lowered
+ * call; `attached`: a file or photos already went with a send_message this turn.
  */
 export function fileRequestRefusal(
   userText: string,
   spec: Record<string, unknown>,
+  attached: boolean,
 ): "words" | "phone_task" | null {
-  return coreCall("language.file_request_refusal", userText, spec);
+  return coreCall("language.file_request_refusal", userText, spec, attached);
 }
 
 /** What tools returned on earlier turns: the results history replays (conversation.ts

@@ -395,10 +395,17 @@ const sameSelector = (a: StableSelector | undefined, b: StableSelector): boolean
   (a!.testTag || "") === (b.testTag || "") &&
   (a!.textEquals?.parameter || "") === (b.textEquals?.parameter || "");
 
-function repairConditions(conditions: WorkflowCondition[], r: WorkflowRepair): WorkflowCondition[] {
-  return conditions.map((c) =>
-    "selector" in c && sameSelector(c.selector, r.from) ? { ...c, selector: clone(r.to) } : c,
-  );
+/** The replay's own `fix` (WorkflowCore.kt): a repaired selector counts wherever the skill
+ *  names it, whichever step or check found the repair; the last repair of one wins. */
+function repairer(repairs: WorkflowRepair[]) {
+  const good = repairs.filter((r) => r?.to?.packageName && r?.from?.packageName).reverse();
+  const fix = (s: StableSelector): StableSelector => {
+    const r = good.find((item) => sameSelector(s, item.from));
+    return r ? clone(r.to) : s;
+  };
+  const conditions = (list: WorkflowCondition[]): WorkflowCondition[] =>
+    list.map((c) => ("selector" in c ? { ...c, selector: fix(c.selector) } : c));
+  return { fix, conditions };
 }
 
 /**
@@ -420,20 +427,19 @@ export function healWorkflow(
     return { ok: false, summary: "Nothing to repair." };
   }
   const healed: Playbook = clone(workflow);
-  for (const r of repairs) {
-    if (!r?.to?.packageName || !r?.from?.packageName) continue;
-    if (r.stepId === "brink" && healed.brink) {
-      if (sameSelector(healed.brink.selector, r.from)) healed.brink.selector = clone(r.to);
-      continue;
-    }
-    healed.procedure = healed.procedure.map((step) => {
-      if (step.stepId !== r.stepId) return step;
-      const fixed = { ...step, postconditions: repairConditions(step.postconditions, r) };
-      if (r.how !== "check" && step.selector && sameSelector(step.selector, r.from)) {
-        fixed.selector = clone(r.to);
-      }
-      return fixed;
-    });
+  const { fix, conditions } = repairer(repairs);
+  healed.preconditions = conditions(healed.preconditions);
+  healed.procedure = healed.procedure.map((step) => ({
+    ...step,
+    ...(step.selector ? { selector: fix(step.selector) } : {}),
+    postconditions: conditions(step.postconditions),
+  }));
+  if (healed.brink) {
+    healed.brink = {
+      ...healed.brink,
+      selector: fix(healed.brink.selector),
+      postconditions: conditions(healed.brink.postconditions),
+    };
   }
   healed.revision = workflow.revision + 1;
   healed.status = "candidate";
@@ -532,6 +538,10 @@ export function recordVerifiedWorkflowSuccess(
   }
   workflow.successHistory.push(stored);
   workflow.successHistory = workflow.successHistory.slice(-100);
+  // Native gives a receipt only to a run that repaired nothing: repairs in a row start over.
+  if (workflow.atlas?.healedFrom) {
+    workflow.atlas = coreCall<WorkflowAtlas>("memory.atlas_clean_run", workflow.atlas);
+  }
   const verified = qualifyingSuccesses(workflow).length;
   const promoted = workflowReady(workflow);
   workflow.status = promoted ? "promoted" : "candidate";

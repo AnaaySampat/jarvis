@@ -280,6 +280,41 @@ describe("App Atlas: learning skills from phone tasks", () => {
     });
   });
 
+  it("a forget that names a kind of log entry leaves learned skills alone", async () => {
+    store([trace()]);
+    await learnFromTask(REQUEST, "Message Dad saying hi there", noWait);
+    const deleted = store([trace({ goal: "Message Dad saying later" })]);
+    const calls = { app: "", person: "", about: "", source: "calls", hours: 24, all: false };
+    const none = { skills: 0, traces: 0 };
+    expect(await forgetLearned(calls)).toEqual(none);
+    expect(await forgetLearned({ ...calls, app: "Chat", source: "notifications" })).toEqual(none);
+    expect(await forgetLearned({ ...calls, hours: 0, all: true })).toEqual(none);
+    expect(deleted).toEqual([]);
+    // Nothing but a time span: what was learned in it goes too.
+    expect(await forgetLearned({ ...calls, source: "" })).toEqual({ skills: 1, traces: 1 });
+  });
+
+  it("learns from a goal longer than the 120 characters a trace keeps", async () => {
+    // Native counts each value's place in the whole goal; only its start is stored.
+    const goal =
+      "Open the Chat app, use the search box to look for Dad, open that conversation once it " +
+      "shows up, then write this message in the text box: hi there";
+    const words = goal.toLowerCase().match(/[a-z0-9]+/g)!;
+    expect(goal.indexOf("hi there")).toBeGreaterThan(120);
+    const dad = words.indexOf("dad");
+    store([
+      trace({
+        goal: goal.slice(0, 120),
+        goalSlots: [
+          { source: "typed", event: 1, from: dad, to: dad + 1 },
+          { source: "typed", event: 4, from: words.length - 2, to: words.length },
+        ],
+      }),
+    ]);
+    expect((await learnFromTask(REQUEST, goal, noWait)).kind).toBe("learned");
+    expect(listPlaybooks()[0].atlas?.template).toBe("send {search_input} a note saying {message}");
+  });
+
   it("says how fast it was and how often it has done it", () => {
     const wf = {
       successHistory: ["a", "b", "c", "d"].map((runId) => ({ runId })),

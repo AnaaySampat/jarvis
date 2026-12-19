@@ -422,6 +422,8 @@ internal class DecisionIdArgs {
     var id: String = ""
     /** decision_answer: "send" or "cancel"; a question's "pick:N", "cancel" or "park". */
     var answer: String = ""
+    /** decision_answer: "list" from the Waiting list, otherwise the card. */
+    var by: String? = null
 }
 
 @InvokeArg
@@ -3183,13 +3185,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** The in-app card's answer to a decision. The first answer wins; "send" runs the
-     *  approved action here and answers with its own result. */
+    /** The in-app card's or Waiting list's answer to a decision. The first answer wins;
+     *  "send" runs the approved action here and answers with its own result. */
     @Command
     fun decisionAnswer(invoke: Invoke) {
         val a = invoke.parseArgs(DecisionIdArgs::class.java)
         launchCommand(invoke) {
-            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), "app")
+            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), DecisionCore.answeredFrom(a.by))
             invoke.resolve(JSObject().apply { out.keys().forEach { key -> put(key, out.get(key)) } })
         }
     }

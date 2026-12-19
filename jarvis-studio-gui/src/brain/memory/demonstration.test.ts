@@ -14,7 +14,11 @@ import {
   saveDemonstration,
   type Recording,
 } from "./demonstration";
-import { listPlaybooks, playbooksPromptHint } from "./proceduralLearning";
+import { atlasReadiness, listPlaybooks, playbooksPromptHint } from "./proceduralLearning";
+import type { StableSelector } from "./proceduralTypes";
+import { agentResult } from "../results";
+import { runWorkflow } from "../tools/handlers/phone";
+import type { DispatchDeps } from "../tools/dispatch";
 import { qualifyingSuccesses } from "./proceduralValidation";
 
 const PKG = "com.google.android.deskclock";
@@ -222,6 +226,90 @@ describe("teaching by demonstration", () => {
     const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
     expect(out.ok).toBe(false);
     expect(out.summary).toContain("doesn't count");
+  });
+
+  /** The label box, as stored, and as a replay finds it once its description changed. */
+  const from: StableSelector = {
+    packageName: PKG,
+    resourceId: id("edit_label"),
+    contentDescription: "Alarm label",
+  };
+  const to: StableSelector = { packageName: PKG, resourceId: id("edit_label") };
+  const repairedRun = () => ({
+    ok: true,
+    kind: "repaired",
+    summary: "Clock had changed, so I repaired 1 step and every result was checked.",
+    repairs: [{ stepId: "check", how: "relaxed", from, to }],
+  });
+  const stored = (workflowId: string) => listPlaybooks().find((p) => p.workflowId === workflowId)!;
+
+  it("keeps a repair everywhere the replay used it, also one made by a step's check", async () => {
+    const wf = save();
+    // The box is one step's expected result and the next step's target.
+    expect(JSON.stringify(wf.procedure).match(/Alarm label/g)!.length).toBeGreaterThan(1);
+    scriptNative(repairedRun);
+    const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(out.summary).toContain("I kept the repair as a new version");
+    const healed = stored(wf.workflowId);
+    expect(healed.revision).toBe(wf.revision + 1);
+    expect(JSON.stringify([healed.preconditions, healed.procedure])).not.toContain("Alarm label");
+    expect(JSON.stringify(healed.procedure)).toContain(id("edit_label"));
+  });
+
+  it("counts repairs in a row: a clean run starts the count over", async () => {
+    const wf = save();
+    const run = () => replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    for (let i = 1; i <= 2; i++) {
+      scriptNative(repairedRun);
+      await run();
+      expect(stored(wf.workflowId).atlas?.healedFrom?.heals).toBe(i);
+    }
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    }));
+    expect((await run()).ok).toBe(true);
+    expect(stored(wf.workflowId).atlas?.healedFrom).toBeUndefined();
+    expect(atlasReadiness(stored(wf.workflowId)).heals).toBe(0);
+  });
+
+  it("reports a Send that was pressed but not seen to work as unknown, not as a failure", async () => {
+    const wf = save();
+    scriptNative((runId, revision) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    }));
+    for (let i = 0; i < 3; i++)
+      await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    const spec = {
+      type: "run_workflow",
+      workflow_id: wf.workflowId,
+      parameters: '{"alarm_label":"Gym"}',
+    };
+    const deps = { config: {} } as unknown as DispatchDeps;
+    scriptNative(() => ({
+      ok: false,
+      kind: "brink_unverified",
+      brink: "unverified",
+      summary: "I pressed “Send”, but couldn't confirm it went through.",
+    }));
+    const unknown = await runWorkflow(spec, deps);
+    expect(unknown).toMatchObject({ ok: false, data: { acted: true } });
+    expect(agentResult(unknown, "", "run_workflow").status).toBe("unverified");
+    // The press itself failed: nothing was sent, so nothing is unknown.
+    scriptNative(() => ({
+      ok: false,
+      kind: "brink_failed",
+      brink: "failed",
+      summary: "I couldn't press “Send”. Nothing was sent.",
+    }));
+    const failed = await runWorkflow(spec, deps);
+    expect(failed.data).toBeUndefined();
+    expect(agentResult(failed, "", "run_workflow").status).toBe("failed");
   });
 
   it("drift turns the workflow off", async () => {

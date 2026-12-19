@@ -98,10 +98,16 @@ function compileFor(trace: OperatorTrace, request: string): Compiled {
   return compileDemonstration(trace, "skill", []);
 }
 
+/** The trace a task with this goal just left, with the goal whole again: native keeps only
+ *  its first 120 characters, but its slots count words of all of it (a message's words
+ *  come last), so a cut goal has no words where they point. */
 async function traceFor(goal: string): Promise<OperatorTrace | undefined> {
-  const key = goal.trim().slice(0, 120);
+  const whole = goal.trim();
   const recent = Date.now() - 5 * 60_000;
-  return (await listTraces()).find((t) => t.goal === key && t.finishedAt >= recent);
+  const kept = (await listTraces()).find(
+    (t) => t.goal === whole.slice(0, 120) && t.finishedAt >= recent,
+  );
+  return kept && { ...kept, goal: whole };
 }
 
 export type Learned =
@@ -203,6 +209,8 @@ export interface ForgetFilter {
   app: string;
   person: string;
   about: string;
+  /** One kind of log entry ("calls", "notifications"…), or "" for any. */
+  source?: string;
   hours: number;
   all: boolean;
 }
@@ -231,9 +239,11 @@ function fits(f: ForgetFilter, text: string, label: string, pkg: string, at: num
 /**
  * "Forget" (F3) reaching what was learned from phone tasks: the skills App Atlas
  * learned (never a playbook the user recorded) and the kept task traces, wherever they
- * fit everything the user named.
+ * fit everything the user named. A named source is a kind of log entry, which nothing
+ * learned here is: "forget my calls from today" must not take today's skills with it.
  */
 export async function forgetLearned(f: ForgetFilter): Promise<{ skills: number; traces: number }> {
+  if (f.source?.trim()) return { skills: 0, traces: 0 };
   const skills = learned().filter((p) =>
     fits(
       f,

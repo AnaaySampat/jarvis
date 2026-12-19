@@ -564,6 +564,9 @@ pub struct DecisionOpenRequest {
 pub struct DecisionAnswerRequest {
     pub id: String,
     pub answer: String,
+    /// "list" when the Waiting list answered; absent for the card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 /// One decision as it stands.

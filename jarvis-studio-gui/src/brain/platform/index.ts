@@ -243,7 +243,8 @@ export interface DecisionView {
   state: "open" | "approved" | "done" | "failed" | "declined" | "expired" | "answered";
   /** A question's pick, by name, once answered ("" otherwise). */
   choice?: string;
-  /** "app" (the in-app card) or "notification" (tapped on an unlocked phone). */
+  /** "app" (the in-app card), "list" (the Waiting list) or "notification" (tapped on an
+   *  unlocked phone). */
   answeredBy: string;
   expiresAt: number;
   /** done/failed: what the action itself reported. */
@@ -267,8 +268,13 @@ export interface DecisionRouter {
     payload: Record<string, unknown>,
   ): Promise<string | null>;
   /** The in-app card's answer. "send" runs the action natively and answers with its
-   *  result; an answer that came second gets `error: "already_…"` and the row. */
-  answer(id: string, answer: DecisionAnswer): Promise<ToolResult & { decision?: DecisionView }>;
+   *  result; an answer that came second gets `error: "already_…"` and the row. `by`
+   *  "list": from the Waiting list, where no turn reports it, so `decisionTake` does. */
+  answer(
+    id: string,
+    answer: DecisionAnswer,
+    by?: "list",
+  ): Promise<ToolResult & { decision?: DecisionView }>;
   status(id: string): Promise<DecisionView | null>;
   /** Edit: an open message's new words, by compare-and-set (never sends). */
   edit?(id: string, text: string): Promise<ToolResult & { decision?: DecisionView }>;
@@ -1112,12 +1118,13 @@ const decisionRouter: DecisionRouter = {
     });
     return res?.ok && res.id ? res.id : null;
   },
-  async answer(id, answer) {
+  async answer(id, answer, by) {
     if (!inTauri()) return { ok: false, summary: "This only works on the device." };
     const call = () =>
       invoke<NativeReply & { decision?: DecisionView }>("plugin:phone|decision_answer", {
         id,
         answer,
+        ...(by ? { by } : {}),
       });
     // A send is an effect: bounded and tracked like comm_action, never reissued.
     const res =
@@ -1128,6 +1135,7 @@ const decisionRouter: DecisionRouter = {
         : await phoneJson<NativeReply & { decision?: DecisionView }>("decision_answer", {
             id,
             answer,
+            ...(by ? { by } : {}),
           });
     const out: ToolResult & { decision?: DecisionView } = toResult(res);
     if (res?.decision) out.decision = res.decision;
@@ -1203,15 +1211,15 @@ export async function takeBackgroundTurns(): Promise<BackgroundTurnRecord[]> {
   return Array.isArray(res?.turns) ? res.turns : [];
 }
 
-/** Decisions answered away from the app (a late Send on the notification) or expired,
- *  handed over once (polled, §5). Empty off-device. */
+/** Decisions no turn reported (a late Send on the notification, an answer in the Waiting
+ *  list) or expired, handed over once (polled, §5). Empty off-device. */
 export async function decisionTake(): Promise<DecisionView[]> {
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_take", {});
   return res?.decisions ?? [];
 }
 
-/** What still waits for an answer on the phone, newest first: sends, calls, "which
- *  one?" questions and phone-task steps, parked or not (Decisions.kt). The app's
+/** What still waits for an answer on the phone, newest first: sends, calls and "which
+ *  one?" questions, parked or not (Decisions.kt). The app's
  *  Waiting list answers them with the same router as the card. Empty off-device. */
 export async function decisionList(): Promise<DecisionView[]> {
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_list", {});

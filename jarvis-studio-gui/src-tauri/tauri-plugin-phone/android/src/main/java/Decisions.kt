@@ -85,7 +85,8 @@ data class DecisionEntity(
     /** open → approved → done | failed; open → declined | expired; a question: open →
      *  answered (the name picked is [resultSummary]) | declined | expired. */
     val state: String,
-    /** "app" (the in-app card, via the WebView) or "notification" (native, unlocked). */
+    /** "app" (the in-app card, via the WebView), "list" (the app's Waiting list) or
+     *  "notification" (native, unlocked). */
     val answeredBy: String,
     val createdAtMs: Long,
     val expiresAtMs: Long,
@@ -361,8 +362,15 @@ object DecisionCore {
         return next to null
     }
 
-    /** The kinds the in-app list shows and answers (Decisions.waiting). */
-    fun listable(kind: String): Boolean = kind in setOf("message", "call", "question", "step")
+    /** The kinds the in-app list shows and answers (Decisions.waiting). Not a step: the task
+     *  presses it in the app it drives, and an OK from inside JARVIS puts JARVIS in front of
+     *  that app, so the OK was used up and nothing was pressed (review, 2026-12-19). */
+    fun listable(kind: String): Boolean = kind in setOf("message", "call", "question")
+
+    /** Who a `decision_answer` from the WebView came from. The card's own turn reports what
+     *  it answered ("app", which [DecisionDao.unreported] leaves out); nobody does for the
+     *  Waiting list, so its answers ("list") are handed over like the notification's. */
+    fun answeredFrom(by: String?): String = if (by == "list") "list" else "app"
 
     fun toJson(d: DecisionEntity, now: Long): JSONObject = JSONObject()
         .put("id", d.id)
@@ -441,9 +449,9 @@ object Decisions {
         return dao(ctx).get(id)?.let { DecisionCore.toJson(it, now) }
     }
 
-    /** The open decisions the app can answer itself (decision_list): a send, a call, a
-     *  "which one?" and a phone task's step. A device hand-off is left out: only the
-     *  turn that opened it can carry it out, so a yes from the list would do nothing. */
+    /** The open decisions the app can answer itself (decision_list): a send, a call and a
+     *  "which one?". Left out: a device hand-off, which only the turn that opened it can
+     *  carry out, and a phone task's step, answered over the app the task drives. */
     suspend fun waiting(ctx: Context): JSONArray {
         val now = System.currentTimeMillis()
         sweep(ctx, now)
@@ -451,7 +459,8 @@ object Decisions {
         return JSONArray(rows.map { DecisionCore.toJson(it, now) })
     }
 
-    /** Finished decisions answered away from the app (or expired), handed over once. */
+    /** Finished decisions no turn of the app reported (answered on the notification or the
+     *  Waiting list, or expired), handed over once. */
     suspend fun take(ctx: Context): JSONArray {
         val now = System.currentTimeMillis()
         sweep(ctx, now)
@@ -462,7 +471,7 @@ object Decisions {
     }
 
     /**
-     * Answer [id] with "send" or "cancel" from [by] ("app" or "notification"). The first
+     * Answer [id] with "send" or "cancel" from [by] ("app", "list" or "notification"). The first
      * answer wins; a later one gets the row as it stands. Approving runs the comm action
      * on [act] and answers with its result.
      */
@@ -529,8 +538,8 @@ object Decisions {
             },
             ok && !attaches,
         )
-        // The app's turn reports its own answer; one answered elsewhere says so here.
-        if (by != "app") postResult(ctx, row, ok, summary)
+        // The app's card and Waiting list show the result themselves; a notification says so here.
+        if (by == "notification") postResult(ctx, row, ok, summary)
         return JSONObject(result.toString()).put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
     }
 

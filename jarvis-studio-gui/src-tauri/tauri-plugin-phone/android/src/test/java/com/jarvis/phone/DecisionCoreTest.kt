@@ -208,10 +208,21 @@ class DecisionCoreTest {
     }
 
     @Test
-    fun theWaitingListLeavesOutDeviceActs() {
+    fun theWaitingListLeavesOutWhatItCannotCarryOut() {
         // The app's Waiting list answers these itself; a device act only its own turn can do.
-        listOf("message", "call", "question", "step").forEach { assertEquals(true, DecisionCore.listable(it)) }
+        listOf("message", "call", "question").forEach { assertEquals(true, DecisionCore.listable(it)) }
         assertEquals(false, DecisionCore.listable("device"))
         assertEquals(false, DecisionCore.listable("pay"))
+        // A step is pressed in the app the task drives: an OK from inside JARVIS puts JARVIS
+        // in front, so the press could never happen. Its notification asks over that app.
+        assertEquals(false, DecisionCore.listable("step"))
+    }
+
+    @Test
+    fun anAnswerFromTheWaitingListIsHandedToTheApp() {
+        // decision_take leaves out "app" (the card's own turn reports those), so the list's
+        // answers need their own name, and nothing else may claim another.
+        assertEquals("list", DecisionCore.answeredFrom("list"))
+        listOf(null, "", "app", "notification", "List").forEach { assertEquals("app", DecisionCore.answeredFrom(it)) }
     }
 }

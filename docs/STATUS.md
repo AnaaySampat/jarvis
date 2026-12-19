@@ -135,7 +135,7 @@ phone the same night; "device" below means checked there over adb, "tests" means
   (`language.file_request_refusal`), so the 12-17 phone-task card can't come back. Rust, Kotlin (`MediaPickTest`,
   `OutboxTest`, `DecisionCoreTest`), dispatch and three replay fixtures (the turns after each refusal are
   constructed). Not known yet: whether WhatsApp honours `jid` with `ACTION_SEND_MULTIPLE`; if not, it asks which chat.
-  Known cost: "share my photo on Instagram" is refused as a phone task too (the guard reads the request's words).
+  (It also refused "share my photo on Instagram" as a phone task; narrowed 2026-12-19, below.)
 - **MCP and PC tool lists out of composed replies** (tests: core `partial_reply_quotes_a_tools_data_without_its_wrapping`,
   `handlers/mcp.test.ts`, `loop.test.ts`). A list answers the user with the tool names; the fenced catalogue and
   "To use one: action call…" go to the model in `note`, so the device run's fallback reply after a list and a hung
@@ -153,6 +153,20 @@ phone the same night; "device" below means checked there over adb, "tests" means
   of that request didn't run". The cut-off itself is open (below).
 - **Paper size from the phone's own data** (tests, `PaperSizeTest`). Android 9+ asks ICU (`LocaleData.getPaperSize`)
   for the locale's paper; CLDR's Letter list is only the fallback before Android 9 or if ICU fails.
+
+*Review pass, 2026-12-19* (same branch; a cloud code review of everything since PR #55 found ten bugs, all confirmed in
+the code and fixed; tests only, never run on a device):
+- **The page reader is back to ports 80 and 443** (`info.is_public_url`). The any-port HTTP scope had also opened every
+  port on the LAN to a public name that resolves there.
+- **The Waiting card's answers settle** like a notification's (`answeredBy` "list"): chat row, contact choice, approval
+  ledger. It no longer lists a phone task's step: an OK from inside JARVIS put JARVIS in front, so nothing was pressed.
+- **App Atlas.** A repair found by a step's check was dropped, so the skill repaired the same control every run until it
+  was turned off; it's now kept everywhere the skill names the control. "Repairs in a row" starts over after a clean
+  run. A goal over 120 characters can be learned. "Forget my calls from today" no longer deletes that day's skills. A
+  Send that was pressed but not confirmed counts as unknown, so the same turn can't send it again another way.
+- **The file guard refuses only what stands in for the file.** "Send Papa the photos and tell him I'm on my way" sends
+  both; an unrelated phone task in the same request runs; "a message about photos" and "ask Papa to send me the photos"
+  are words; a file for an app the user names other than WhatsApp may be a phone task, with its consent.
 
 *Still open:*
 - First launch after the install showed "The phone's text-to-speech didn't start talking" (the greeting started late;
@@ -191,7 +205,7 @@ screen); after the OK it presses only if the same app, the typed words and the c
 showing, and a skill with neither typed words nor a contact to check is never asked or pressed. A press that isn't seen
 to go through is never called sent and never counts as a verified run. *Self-healing.* A step that no longer matches is
 repaired, first by what stayed of its selector, then by the operator doing that one step at R1 (nothing pre-approved,
-any OK declined, at most 2 a run, a skill healed more than 3 times stops running). **A repair makes a model call** with
+any OK declined, at most 2 a run, a skill healed more than 3 times with no clean run between stops running). **A repair makes a model call** with
 the step's intent, which for a typing step includes the value being typed. A repaired run gives no receipt; the repair
 is kept as the next revision with no shadow record and no approval, so it earns trust again. *Shadow promotion.* While
 the switch is on, each slow run of a request a candidate fits is compared with that candidate's path; at 3 matches and
@@ -206,7 +220,7 @@ Self-test night's Atlas checks. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.
 
 **Built 2026-12-17, never run on a device: reaching new features from the app.** An audit found 16 of 48 recent
 features reachable only by voice or not at all, plus two wrong bits on screen. Added: the alarm clash switch (Settings ▸
-Advanced ▸ Calendar, `alarm_clash_config`); a home "Waiting for you" card for parked sends, calls, questions and steps
+Advanced ▸ Calendar, `alarm_clash_config`); a home "Waiting for you" card for parked sends, calls and questions
 (`decision_list`, answered through `decision_answer`); a Later reminders card in the Ideas sheet with Cancel
 (`reminder_list`, dispatcher `reminder` `do: "cancel"`, which also drops the agenda row); "Not now" on a routine's ask
 notification; Forget on phone approvals and a Contact picks tab in Memory (`approval_forget` in the core); the "As

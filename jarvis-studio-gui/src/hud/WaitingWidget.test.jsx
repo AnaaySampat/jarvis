@@ -6,6 +6,8 @@ vi.mock("../brain/platform", async (importOriginal) => ({
   androidPlatform: {},
   decisionList: vi.fn(async () => []),
 }));
+const collected = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("../brain/decisions", () => ({ collectDecisions: collected }));
 import WaitingWidget from "./WaitingWidget";
 
 const text = (node) => node.children.map((c) => (typeof c === "string" ? c : text(c))).join("");
@@ -52,7 +54,10 @@ it("answers a parked send and says what the phone said", async () => {
   const view = await render(list, router);
   expect(text(view.root)).toContain("Send to Priya Shah on WhatsApp?");
   await act(async () => button(view, "Send").props.onClick());
-  expect(router.answer).toHaveBeenCalledWith("d1", "send");
+  expect(router.answer).toHaveBeenCalledWith("d1", "send", "list");
+  // Native hands this answer over like one from the notification: the chat row, the
+  // contact and the approval ledger settle from it at once.
+  expect(collected).toHaveBeenCalledTimes(1);
   expect(text(view.root)).toContain("Sent to Priya Shah.");
 });
 
@@ -62,7 +67,7 @@ it("offers every person and a Cancel for a question, even with three", async () 
   const view = await render(list, router);
   for (const name of which.payload.options) expect(button(view, name)).toBeTruthy();
   await act(async () => button(view, "Priya Rao").props.onClick());
-  expect(router.answer).toHaveBeenLastCalledWith("q1", "pick:2");
+  expect(router.answer).toHaveBeenLastCalledWith("q1", "pick:2", "list");
   await act(async () => button(view, "Cancel").props.onClick());
-  expect(router.answer).toHaveBeenLastCalledWith("q1", "cancel");
+  expect(router.answer).toHaveBeenLastCalledWith("q1", "cancel", "list");
 });

@@ -210,38 +210,109 @@ const SEND_FILE: &str = concat!(
     r"videos?|screenshots?|spreadsheets?|presentations?|slides)\b"
 );
 
+/// Words before the file that make the message about it, not the file itself: "send Papa a
+/// message about photos".
+const ABOUT_A_FILE: &str = r"\b(?:about|regarding|concerning|asking|telling)\b";
+
+/// A message named before the file, with the word after it: "a text with the photos" still
+/// attaches them, "a reminder for the documents" or "a note on the slides" doesn't.
+const MESSAGE_THEN: &str =
+    r"\b(?:message|text|note|reminder|reply|sms|e-?mail)\s+([\w'’-]+)\s+[\w'’-]+";
+const CARRIES: &str = r"^(?:with|and|plus|including|containing|attaching)$";
+
+/// What comes right before the verb when somebody else would send the file, or the sentence
+/// is the message itself: "ask Papa to", "message Rahul if he can", "text mum I'll". The
+/// messaging verb opens a clause ("a message from Papa" doesn't).
+const SOMEONE_ELSE: &str = concat!(
+    r"(?:^|[.!?,;]|\b(?:and|then|please|to|you|jarvis|also|just|now|can))\s*",
+    r"\b(?:ask|tell|message|text|msg|ping)\b((?:\s+[\w'’-]+){1,8})\s*$"
+);
+/// A word that ends that message and starts another request.
+const NEW_REQUEST: &str = r"\b(?:and|then|also|app)\b";
+
+/// The part of a request that is the user's own, before any message they dictate.
+fn own_words(user_text: &str) -> &str {
+    match js::re(DICTATED, "i").find(user_text) {
+        Some(m) => &user_text[..m.start()],
+        None => user_text,
+    }
+}
+
+/// Is `ask` ("send … photos", preceded by `before`) about words rather than the file?
+fn words_only(before: &str, ask: &str) -> bool {
+    js::test(ABOUT_A_FILE, "i", ask)
+        || js::re(MESSAGE_THEN, "i")
+            .captures(ask)
+            .is_some_and(|c| !js::test(CARRIES, "i", &c[1]))
+        || js::re(SOMEONE_ELSE, "i")
+            .captures(before)
+            .is_some_and(|c| !js::test(NEW_REQUEST, "i", &c[1]))
+}
+
 /// The user asked to send a file, not words: their own words (before any dictated message)
 /// name a thing that goes as a file. send_message with words only is then never what was
 /// asked, whatever the model put in `text`. Device run 2026-12-17: "send that page to Papa
 /// by SMS" became a card with "Here is the calculator you asked for." and no file, and
 /// "send my holiday photos to Papa on WhatsApp" one with "Here are my holiday photos.".
 pub fn asks_to_send_file(user_text: &str) -> bool {
-    let own = match js::re(DICTATED, "i").find(user_text) {
-        Some(m) => &user_text[..m.start()],
-        None => user_text,
-    };
+    let own = own_words(user_text);
     // "the page link", "the photo's address": words about the thing, not the thing.
     let about = js::re(r"^['’]?s?\s+(?:link|url|address|title|name)s?\b", "i");
     js::re(SEND_FILE, "gi")
         .find_iter(own)
-        .any(|m| !about.is_match(&own[m.end()..]))
+        .any(|m| !about.is_match(&own[m.end()..]) && !words_only(&own[..m.start()], m.as_str()))
+}
+
+/// A way to send that isn't WhatsApp, named by the user: "on Telegram", "by email".
+/// send_message attaches nothing there.
+const ANOTHER_APP: &str = concat!(
+    r"\b(?:on|by|via|over|through|using|in|to|with)\s+(?:my\s+|the\s+|an?\s+)?(?:telegram|signal|",
+    r"insta(?:gram)?|messenger|facebook|snapchat|discord|slack|teams|linkedin|twitter|reddit|",
+    r"pinterest|e-?mail|gmail|outlook|(?:google\s+)?drive|dropbox|onedrive|bluetooth|",
+    r"(?:quick|nearby)\s+share)\b"
+);
+
+/// A phone task's goal that would send the file by hand: it attaches something, or sends,
+/// shares or uploads a file or the thing just named ("it").
+fn goal_sends_file(goal: &str) -> bool {
+    js::test(r"\battach", "i", goal)
+        || (js::test(
+            r"\b(?:send|sends|sending|shar(?:e|es|ing)|forward\w*|upload\w*|post(?:s|ing)?)\b",
+            "i",
+            goal,
+        ) && (js::test(FILE_NOUN, "i", goal)
+            || js::test(
+                r"\b(?:it|them|videos?|pics?|screenshots?|gallery)\b",
+                "i",
+                goal,
+            )))
 }
 
 /// Why a call is refused when the user asked to send a file ([`asks_to_send_file`]), or
 /// `None` when it may run. `spec` is the lowered call (`toSpec`).
 ///
-/// - `"words"`: a send_message with words and nothing attached. Never what was asked.
+/// Only the call that stands in for the file is refused, not the rest of the request:
+///
+/// - `"words"`: a send_message with words and nothing attached, while no file has gone yet
+///   (`attached`). After one has, "… and tell him I'm on my way" goes in its own message.
 /// - `"phone_task"`: the operator attaching it by hand. send_message attaches a file JARVIS
 ///   made (`file`) or photos the user picks (`pickPhotos`), behind the same approval as any
 ///   send. Device run 2026-12-17: "send my holiday photos to Papa on WhatsApp" became a
-///   phone task's consent card.
-pub fn file_request_refusal(user_text: &str, spec: &Value) -> Option<&'static str> {
+///   phone task's consent card. A goal that sends no file runs ("then turn on battery
+///   saver"), and so does one for an app the user named where send_message can't attach.
+pub fn file_request_refusal(user_text: &str, spec: &Value, attached: bool) -> Option<&'static str> {
     let kind = spec.get("type").and_then(Value::as_str).unwrap_or("");
     if !matches!(kind, "message" | "phone_task") || !asks_to_send_file(user_text) {
         return None;
     }
     if kind == "phone_task" {
-        return Some("phone_task");
+        let goal = spec.get("goal").and_then(Value::as_str).unwrap_or("");
+        let own = own_words(user_text);
+        let elsewhere = js::test(ANOTHER_APP, "i", own) && !js::test(r"\bwhats ?app\b", "i", own);
+        return (goal_sends_file(goal) && !elsewhere).then_some("phone_task");
+    }
+    if attached {
+        return None;
     }
     let file = spec
         .get("file")
@@ -417,24 +488,27 @@ mod tests {
         use serde_json::json;
         let photos = "send my holiday photos to Asha on WhatsApp";
         let words = json!({"type": "message", "to": "Asha", "text": "Here are my photos."});
-        assert_eq!(file_request_refusal(photos, &words), Some("words"));
+        assert_eq!(file_request_refusal(photos, &words, false), Some("words"));
         let pick = json!({"type": "message", "to": "Asha", "text": "", "pickPhotos": true});
-        assert_eq!(file_request_refusal(photos, &pick), None);
+        assert_eq!(file_request_refusal(photos, &pick, false), None);
         let task = json!({"type": "phone_task", "goal": "attach photos in WhatsApp", "consequence": "external"});
-        assert_eq!(file_request_refusal(photos, &task), Some("phone_task"));
+        assert_eq!(
+            file_request_refusal(photos, &task, false),
+            Some("phone_task")
+        );
         // A page JARVIS made goes as its file, never by the operator.
         let page = "send that page to Ravi";
         let made = json!({"type": "message", "to": "Ravi", "text": "", "file": "a1b2c3"});
-        assert_eq!(file_request_refusal(page, &made), None);
-        assert_eq!(file_request_refusal(page, &task), Some("phone_task"));
+        assert_eq!(file_request_refusal(page, &made, false), None);
+        assert_eq!(file_request_refusal(page, &task, false), Some("phone_task"));
         // Not a file request, or not a send: nothing to refuse.
         let chat = "message Asha saying the photos are ready";
-        assert_eq!(file_request_refusal(chat, &words), None);
-        assert_eq!(file_request_refusal("open my gallery", &task), None);
+        assert_eq!(file_request_refusal(chat, &words, false), None);
+        assert_eq!(file_request_refusal("open my gallery", &task, false), None);
         let alarm = json!({"type": "clock", "do": "alarm"});
-        assert_eq!(file_request_refusal(photos, &alarm), None);
+        assert_eq!(file_request_refusal(photos, &alarm, false), None);
         assert_eq!(
-            file_request_refusal(photos, &json!({"pickPhotos": "true"})),
+            file_request_refusal(photos, &json!({"pickPhotos": "true"}), false),
             None
         );
     }
@@ -461,9 +535,81 @@ mod tests {
             "make a calculator using html and send it to Papa on whatsapp",
             "send my location to Papa",
             "share the page link with Papa",
+            // A message whose words are about a file.
+            "send Papa a message about photos",
+            "send dad a text about pics",
+            "send Priya a note on slides",
+            "send a reminder for the documents",
+            // Someone else is asked to send it.
+            "ask Papa to send me the photos",
+            "can you tell Priya to share the document with me",
+            "message Rahul if he can forward the pdf",
+            "text mum I'll send the pictures tonight",
         ] {
             assert!(!asks_to_send_file(ask), "{ask}");
         }
+        // Still a file, whatever words sit around it.
+        for ask in [
+            "send Papa a message with photos",
+            "send Papa a text file",
+            "share the email attachment with Papa",
+            "text mum hi and forward the pdf to Papa",
+            "remind me at 5 and send the photos to Papa",
+            "send a text about pics and share the pdf with mum",
+        ] {
+            assert!(asks_to_send_file(ask), "{ask}");
+        }
+    }
+
+    #[test]
+    fn a_file_request_refuses_only_the_call_that_stands_in_for_the_file() {
+        use serde_json::json;
+        let task =
+            |goal: &str| json!({"type": "phone_task", "goal": goal, "consequence": "external"});
+        let words = json!({"type": "message", "to": "Papa", "text": "I'm on my way"});
+        // Once the file went, the words the user also wanted go in a message of their own.
+        let both = "send Papa the photos and tell him I'm on my way";
+        assert_eq!(file_request_refusal(both, &words, false), Some("words"));
+        assert_eq!(file_request_refusal(both, &words, true), None);
+        // Another part of the request is not the file.
+        let two = "send that page to Ravi on WhatsApp, then turn on battery saver in Settings";
+        assert_eq!(
+            file_request_refusal(two, &task("Turn on battery saver in Settings"), false),
+            None
+        );
+        for goal in [
+            "Open WhatsApp and share the page with Ravi",
+            "Open WhatsApp, open Ravi's chat and attach it",
+            "Open WhatsApp and send it to Ravi",
+        ] {
+            assert_eq!(
+                file_request_refusal(two, &task(goal), false),
+                Some("phone_task"),
+                "{goal}"
+            );
+        }
+        // send_message attaches only on WhatsApp: for another app the user named, a phone
+        // task (with its own consent) is the only way.
+        for ask in [
+            "send my holiday photos to Papa on Telegram",
+            "forward the screenshot to Rahul by email",
+            "share my photo on Instagram",
+        ] {
+            assert_eq!(
+                file_request_refusal(ask, &task("Open it and send the photo"), false),
+                None,
+                "{ask}"
+            );
+        }
+        // The app is the user's to name, not the model's.
+        assert_eq!(
+            file_request_refusal(
+                "send my photos to Papa",
+                &task("Share the photos on Telegram"),
+                false
+            ),
+            Some("phone_task")
+        );
     }
 
     #[test]

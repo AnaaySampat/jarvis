@@ -85,6 +85,13 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
 - [ ] **Waiting list.** Ask JARVIS to message someone and leave the card until it times out. Back on the home screen,
   "Waiting for you" lists the message with Send and Cancel and the minutes left. Send sends it once; the same send on
   the notification then says it was already answered. Nothing waiting: the card isn't there.
+  In the chat, that send's row changes from "Not run" to what happened without leaving the app.
+- [ ] **A phone task's step isn't in the list.** While a phone task waits on "Allow this step?", open JARVIS: the
+  Waiting card doesn't show it. Go back to the app and tap Allow on the notification: the step runs.
+- [ ] **Photos and words in one request.** "Send Papa the photos and tell him I'm on my way": the picker and the photo
+  card come first, then a separate card with the words.
+- [ ] **A file on another app.** "Send my holiday photos to <contact> on Telegram" asks for a phone task's consent
+  instead of refusing.
 - [ ] **Four-way question from the list.** With four Rahuls saved, "call Rahul" and let the card time out: the
   Waiting card shows all four names; tapping one moves on to the call's own Call/Cancel row.
 - [ ] **Later reminders.** "Remind me on 25 December at 9am to call the coaching office." Ideas sheet ▸ Later

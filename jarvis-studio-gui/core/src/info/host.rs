@@ -17,7 +17,10 @@
 //! multicast and broadcast.
 //!
 //! Not covered, by design of this layer: a public *name* that resolves to a private
-//! address (`127.0.0.1.nip.io`, DNS rebinding). Nothing here resolves names.
+//! address (`192-168-1-1.nip.io`, DNS rebinding). Nothing here resolves names. So
+//! [`is_public_url`] also takes only the scheme's own port: the phone's HTTP scope allows
+//! any port since 2026-12-17 (MCP servers), and the services worth reaching that way (a
+//! router's admin page, Home Assistant) mostly sit on one.
 
 use crate::js;
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -93,13 +96,21 @@ fn private_v6(ip: Ipv6Addr) -> bool {
         || (first & 0xffc0) == 0xfec0 // site-local fec0::/10 (deprecated, still private)
 }
 
-/// May this URL be fetched? Only `http(s)`, no private host, and no embedded
-/// credentials (`user:pass@`). Every redirect hop is checked with this again.
-pub fn is_public_url(protocol: &str, hostname: &str, username: &str, password: &str) -> bool {
+/// May this URL be fetched? Only `http(s)`, no private host, no embedded credentials
+/// (`user:pass@`) and no port of its own (`URL.port` is "" for the scheme's default).
+/// Every redirect hop is checked with this again.
+pub fn is_public_url(
+    protocol: &str,
+    hostname: &str,
+    username: &str,
+    password: &str,
+    port: &str,
+) -> bool {
     js::test(r"^https?:$", "", protocol)
         && !is_private_host(hostname)
         && username.is_empty()
         && password.is_empty()
+        && port.is_empty()
 }
 
 #[cfg(test)]
@@ -233,13 +244,23 @@ mod tests {
 
     #[test]
     fn public_url_needs_web_protocol_public_host_and_no_credentials() {
-        assert!(is_public_url("https:", "example.org", "", ""));
-        assert!(is_public_url("http:", "example.org", "", ""));
-        assert!(!is_public_url("file:", "", "", ""));
-        assert!(!is_public_url("ftp:", "example.org", "", ""));
-        assert!(!is_public_url("https:", "192.168.0.1", "", ""));
-        assert!(!is_public_url("https:", "example.org", "bob", ""));
-        assert!(!is_public_url("https:", "example.org", "", "pw"));
-        assert!(!is_public_url("HTTPS:", "example.org", "", ""));
+        assert!(is_public_url("https:", "example.org", "", "", ""));
+        assert!(is_public_url("http:", "example.org", "", "", ""));
+        assert!(!is_public_url("file:", "", "", "", ""));
+        assert!(!is_public_url("ftp:", "example.org", "", "", ""));
+        assert!(!is_public_url("https:", "192.168.0.1", "", "", ""));
+        assert!(!is_public_url("https:", "example.org", "bob", "", ""));
+        assert!(!is_public_url("https:", "example.org", "", "pw", ""));
+        assert!(!is_public_url("HTTPS:", "example.org", "", "", ""));
+        // Only the scheme's own port: a public name can resolve to a private address, and
+        // a service there (a router, Home Assistant) sits on a port of its own.
+        assert!(!is_public_url(
+            "http:",
+            "192-168-1-1.nip.io",
+            "",
+            "",
+            "8080"
+        ));
+        assert!(!is_public_url("https:", "example.org", "", "", "8443"));
     }
 }

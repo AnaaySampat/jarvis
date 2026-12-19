@@ -871,6 +871,144 @@
     }
   },
   {
+    "name": "the words that go with photos are sent in their own message once the photos are attached",
+    "source": "constructed from the ultrareview of 2026-12-19: the file guard judged the whole request, so the words it told the model to send separately were refused",
+    "context": {},
+    "user": "send Papa the photos on WhatsApp and tell him I'm on my way",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "pick_photos": true
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "text": "I'm on my way"
+            }
+          }
+        ]
+      },
+      {
+        "text": "The photos are attached for Papa: tap Send in WhatsApp. I also sent him \"I'm on my way\"."
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "I opened WhatsApp with 2 photos attached for Papa. It isn't sent yet: check it's Papa's chat and tap Send.",
+        "data": {
+          "attached": "2 photos",
+          "sent": false
+        }
+      },
+      {
+        "ok": true,
+        "summary": "Sent to Papa on WhatsApp.",
+        "verification": {
+          "status": "verified",
+          "method": "chat_readback"
+        }
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "message",
+          "to": "Papa",
+          "pickPhotos": true
+        },
+        {
+          "type": "message",
+          "to": "Papa",
+          "text": "I'm on my way"
+        }
+      ]
+    }
+  },
+  {
+    "name": "another part of a file request still runs as a phone task",
+    "source": "constructed from the ultrareview of 2026-12-19: battery saver was refused as if it were the page",
+    "context": {},
+    "history": [
+      {
+        "role": "user",
+        "content": "make a calculator using html"
+      },
+      {
+        "role": "assistant",
+        "content": "Made the web page \"Calculator\" (artifact calc01)."
+      }
+    ],
+    "user": "send that page to Papa on WhatsApp, then turn on battery saver in Settings",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "send_message",
+            "args": {
+              "to": "Papa",
+              "file": "calc01"
+            }
+          }
+        ]
+      },
+      {
+        "toolCalls": [
+          {
+            "name": "phone_task",
+            "args": {
+              "goal": "Turn on battery saver in Settings",
+              "consequence": "change"
+            }
+          }
+        ]
+      },
+      {
+        "text": "The page is attached for Papa: tap Send in WhatsApp. Battery saver is on."
+      }
+    ],
+    "results": [
+      {
+        "ok": true,
+        "summary": "I opened WhatsApp with Calculator.html attached for Papa. It isn't sent yet: check it's Papa's chat and tap Send.",
+        "data": {
+          "attached": "Calculator.html",
+          "sent": false
+        }
+      },
+      {
+        "ok": true,
+        "summary": "Battery saver is on.",
+        "data": {
+          "verificationReceipt": "r1"
+        }
+      }
+    ],
+    "expect": {
+      "specs": [
+        {
+          "type": "message",
+          "to": "Papa",
+          "file": "calc01"
+        },
+        {
+          "type": "phone_task",
+          "goal": "Turn on battery saver in Settings"
+        }
+      ]
+    }
+  },
+  {
     "name": "'send that page' as a phone task is refused and goes as the artifact's file",
     "source": "constructed: the phone-task file guard (device run 2026-12-17) must keep a page JARVIS made on the artifact path",
     "context": {},

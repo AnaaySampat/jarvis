@@ -476,6 +476,11 @@ describe("reading a web page (research without a PC)", () => {
     expect(isPrivateHost("172.32.0.1")).toBe(false);
     await expect(readWebPage("http://192.168.0.1/admin")).resolves.toMatchObject({ ok: false });
     await expect(readWebPage("file:///sdcard/a.txt")).resolves.toMatchObject({ ok: false });
+    // A public name that resolves to this network, on a service's own port.
+    await expect(readWebPage("http://192-168-1-1.nip.io:8080/")).resolves.toMatchObject({
+      ok: false,
+      summary: "I only read public web pages, sir.",
+    });
   });
 });
 

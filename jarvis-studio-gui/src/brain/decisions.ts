@@ -28,8 +28,9 @@ export async function collectDecisions(
   for (const d of done) {
     const name = String(d.payload?.name ?? "");
     if (d.state === "done" && d.ok && name) noteContactSent(name);
-    // Native hands over only decisions answered away from the app (the card's own answers
-    // are recorded where it was tapped), so nothing is counted twice.
+    // Native hands over only decisions no turn reported: answered on the notification or in
+    // the Waiting list (the card's own answers are recorded where it was tapped), so nothing
+    // is counted twice.
     // A "which one?" question (kind `question`) is not an approval: its pick leads to a
     // Send / Cancel of its own.
     if ((d.kind === "message" || d.kind === "call") && d.state !== "expired")

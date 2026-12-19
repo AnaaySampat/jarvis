@@ -1,24 +1,28 @@
 /* WaitingWidget.jsx — what still waits for your answer on the phone (Decisions.kt): a
-   send or call to approve, a "which one?" question, or a phone task's step. Most of these
+   send or call to approve, or a "which one?" question. A phone task's step isn't here: it
+   is pressed in the app the task drives, so it's answered over that app. Most of these
    are answered on the card or the notification; this list is for the ones that were
    parked there (the turn gave up, or the notification said "Open JARVIS to choose"), so
    each can still be answered, or cancelled, from inside the app. Nothing shows when
    nothing waits.
 
    Answers go through the same native router as the in-app card (decision_answer), so the
-   first answer wins wherever it is given, and a Send runs exactly what the row holds. The
-   list is read on open, when JARVIS comes back to the front, every 15 s while shown and
+   first answer wins wherever it is given, and a Send runs exactly what the row holds. No
+   turn waits on them, so native hands each one over like a notification's answer
+   (collectDecisions): the chat row, the contact and the approval ledger settle. The list is
+   read on open, when JARVIS comes back to the front, every 15 s while shown and
    after each answer. */
 
 import { useCallback, useEffect, useState } from "react";
+import { collectDecisions } from "../brain/decisions";
 import { androidPlatform, decisionList } from "../brain/platform";
 import { Widget } from "./widgets";
 
 const REFRESH_MS = 15_000;
 
-const APPROVE = { message: "Send", call: "Call", step: "Allow" };
+const APPROVE = { message: "Send", call: "Call" };
 
-/** The person or step a row is about, and the words that go, in plain lines. */
+/** The person a row is about, and the words that go, in plain lines. */
 function lines(d) {
   const p = d.payload || {};
   if (d.kind === "question") return [d.title, d.body].filter(Boolean);
@@ -68,13 +72,15 @@ export default function WaitingWidget({ list = decisionList, router }) {
     if (!r) return;
     setBusy(d.id);
     try {
-      const res = await r.answer(d.id, ans);
+      const res = await r.answer(d.id, ans, "list");
       // The phone's own words: "Cancelled.", the send's result, or "already answered".
       setSaid(res?.summary || (res?.ok ? "Done." : "That didn't go through."));
     } catch {
       setSaid("That didn't go through.");
     } finally {
       setBusy(null);
+      // A look that fails is made up for when JARVIS is next opened (useTaskCenter.js).
+      await collectDecisions().catch(() => {});
       await load();
     }
   };

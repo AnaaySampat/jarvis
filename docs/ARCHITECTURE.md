@@ -472,14 +472,16 @@ What was on screen when the assistant sheet opened rides the same path as kind `
   are user words too; `request_tool_access` is named to the model only (the palette's
   ACCESS REQUIRED line and a refused call's `note`).
 - A request to send a file (core `asks_to_send_file`: the user's own words, before any
-  dictated message, name a page, document, photo…) is never met with words or a phone task
+  dictated message, name a page, document, photo…; a message *about* one, or somebody else
+  asked to send it, is words) is never met with words or a phone task in its place
   (`language.file_request_refusal`, checked in `turn/calls.ts` before any card): a
-  `send_message` with neither `file` nor `pick_photos` is refused, and so is a `phone_task`,
-  which would attach it by hand outside the send approval. The `note` says how: photos or
+  `send_message` with neither `file` nor `pick_photos` is refused until a file has gone this
+  turn, and so is a `phone_task` whose goal sends a file, which would attach it by hand
+  outside the send approval. The rest of the request runs. The `note` says how: photos or
   videos with `pick_photos`, a page, document or code JARVIS made with `file`. A file send
   carries no words (WhatsApp sends a document without them), so the card shows only the
-  file. The phone-task refusal is keyed on the request's words, so "share my photo on
-  Instagram" is refused as a phone task too.
+  file. Where the user's own words name another app ("on Telegram", "by email"),
+  `send_message` can't attach, so the phone task may run, behind its own consent.
 - One exception, for speed: when a turn's only tool call is one one-step action
   (device_control, send_message, call_contact, timers, alarms, reminders, play_media,
   navigate_to), its receipt is `succeeded`, the request isn't compound, and the user's own
@@ -746,7 +748,9 @@ and the notification stays answerable for 2 hours (`DecisionCore.PARK_MS`). A la
 natively with the WebView asleep, posts "JARVIS sent it" or why not, and writes a receipt to
 the event log; JS takes finished rows once with `decision_take` when the app is next
 visible (`brain/decisions.ts`, which remembers the contact choice and records a Send / Cancel
-answer in the approval ledger). Without a native
+answer in the approval ledger). `decision_take` leaves out rows answered by "app", which the
+card's turn reports; the home's Waiting card passes `by: "list"`, since no turn waits on it,
+and takes them right after its answer. Without a native
 side (browser, desktop) the card alone asks, as before.
 
 A name that matches several people is a **question decision** (kind `question`, same table,
@@ -1079,7 +1083,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
-| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take` / `decision_list` / `decision_edit` (`decision_list` is the home screen's Waiting card: open message, call, question and step rows, never device acts, which only their own turn can carry out; Edit: an open message's words, compare-and-set; also a reply box on the notification, `DecisionEditReceiver`). The phone operator asks through it too: `{"do":"ask"}` becomes a question notification and an R2 step without consent a `step` decision ("Allow"), each waited on up to 2 minutes by `Decisions.askForTask` / `approveForTask`. Rules in `DecisionCore`, JVM-tested |
+| `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take` / `decision_list` / `decision_edit` (`decision_list` is the home screen's Waiting card: open message, call and question rows, never device acts, which only their own turn can carry out, nor a task's step, which is pressed in the app behind JARVIS; Edit: an open message's words, compare-and-set; also a reply box on the notification, `DecisionEditReceiver`). The phone operator asks through it too: `{"do":"ask"}` becomes a question notification and an R2 step without consent a `step` decision ("Allow"), each waited on up to 2 minutes by `Decisions.askForTask` / `approveForTask`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
 | `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
 | `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
@@ -1515,7 +1519,7 @@ Check which one a feature reads.
    (`match_request`; a tie runs neither), whether two runs took the same path
    (`same_path`), and readiness (verified runs, or a shadow record of at least 3 matches and
    4 in 5 of the last 10 plus the user's Turn on tap, both per revision; more than 3 heals
-   stops it). Effects are in TS (`memory/atlasSkills.ts`): after an instant turn that ran
+   with no clean run between them stops it). Effects are in TS (`memory/atlasSkills.ts`): after an instant turn that ran
    exactly one checker-passed phone task, `learnFromTurn` compiles its trace into a
    candidate named for its shape, or records a shadow observation when a candidate already
    fits; `atlasSkillFor` is the fast path in `requests/turn.ts`, which runs the skill
@@ -1523,8 +1527,12 @@ Check which one a feature reads.
    `directPaths.ts`) and falls back to the usual turn on `workflow_fallback`. The replay
    itself is native (`WorkflowCore.kt`): a brink step asks on an F4 decision, then re-finds
    the control and presses only if the app, typed words and contact name still show;
-   `repairStep` heals a drifted step with one R1 operator step. `forgetLearned` drops
-   Atlas skills and traces when "forget" names their person or app.
+   `repairStep` heals a drifted step with one R1 operator step, and `healWorkflow` keeps a
+   repair everywhere the skill names that control, as the replay used it. A brink pressed
+   but not confirmed comes back as `data.acted`, so the turn treats it as unknown, not
+   failed, and sends nothing again. `forgetLearned` drops Atlas skills and traces when
+   "forget" names their person or app, or only a time span; never when it names a log
+   source (calls, notifications…).
 
 Not memory, though the Memory view lists them on the phone: **learned phrasings**
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.

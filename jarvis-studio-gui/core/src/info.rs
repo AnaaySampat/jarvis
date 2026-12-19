@@ -87,9 +87,13 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "is_private_host" => run(args, |(host,): (String,)| is_private_host(&host)),
         "is_public_url" => run(
             args,
-            |(protocol, hostname, username, password): (String, String, String, String)| {
-                is_public_url(&protocol, &hostname, &username, &password)
-            },
+            |(protocol, hostname, username, password, port): (
+                String,
+                String,
+                String,
+                String,
+                String,
+            )| is_public_url(&protocol, &hostname, &username, &password, &port),
         ),
         "page_text" => run(args, |(html,): (String,)| page_text(&html)),
         "page_reading" => run(
@@ -191,7 +195,7 @@ mod tests {
         assert_eq!(
             ask(
                 "info.is_public_url",
-                json!(["https:", "example.org", "", ""])
+                json!(["https:", "example.org", "", "", ""])
             ),
             json!(true)
         );

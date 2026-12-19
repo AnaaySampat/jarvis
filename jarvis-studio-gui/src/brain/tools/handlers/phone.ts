@@ -52,6 +52,8 @@ export const runWorkflow: Handler = async (spec, deps) => {
     // model turn (requests/directPaths.ts `atlasTurn`), the operator the slow way.
     ...(out.fallback ? { error: "workflow_fallback" } : {}),
     ...(out.brink ? { brink: out.brink } : {}),
+    // Unknown, not failed: the turn must not send the same thing another way.
+    ...(out.acted ? { data: { acted: true } } : {}),
     ...(out.ok
       ? { verification: { status: "verified" as const, method: "workflow_postconditions" } }
       : {}),

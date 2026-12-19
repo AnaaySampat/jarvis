@@ -226,11 +226,12 @@ needed, from whoever talks (2026-12-16).
 - The CSP (`src-tauri/tauri.conf.json`) has `script-src 'unsafe-eval'` and `connect-src`
   `ws:`/`wss:` to any host. Arbitrary-host PC pairing relies on the latter.
 - `capabilities/phone-research.json` lets the native HTTP plugin fetch any `http` or
-  `https` URL on Android, on any port since 2026-12-17 (MCP servers sit on ports). A page the
-  reader is told to open can therefore reach a non-default port on a *public* host; private
-  hosts are still refused by `readWebPage` and MCP's own address check.
+  `https` URL on Android, on any port since 2026-12-17 (MCP servers sit on ports).
+  `readWebPage` refuses private hosts and, since 2026-12-19, any port but the scheme's own:
+  for two days the gap in the next item reached every port on the phone and its network, not
+  only 80 and 443 (never in a published release). MCP has its own address check.
 - `readWebPage` rejects private hosts by the URL's host only (`core/src/info/host.rs`): it
-  does not check what a *name* resolves to (`127.0.0.1.nip.io`, DNS rebinding). Literal
+  does not check what a *name* resolves to (`192-168-1-1.nip.io`, DNS rebinding). Literal
   addresses are judged by range since 2026-12-01 (closed-findings table).
 - Capability files include a `"*"` window entry.
 

@@ -65,7 +65,7 @@ function kotlinArgs(kotlinFn) {
 // A command that shares a Kotlin class with another and doesn't need these fields.
 const UNUSED_HERE = {
   tv_capture: ["command"], // TvShellArgs: a capture runs no shell command
-  decision_status: ["answer"], // DecisionIdArgs: reading a decision answers nothing
+  decision_status: ["answer", "by"], // DecisionIdArgs: reading a decision answers nothing
 };
 
 describe("the native bridge keeps every field", () => {

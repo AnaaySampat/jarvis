@@ -184,6 +184,7 @@ export async function readWebPage(url: string): Promise<ToolResult> {
       page.hostname,
       page.username,
       page.password,
+      page.port,
     );
   if (!publicUrl(u)) {
     return { ok: false, summary: "I only read public web pages, sir." };

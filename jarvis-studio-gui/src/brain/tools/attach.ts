@@ -24,7 +24,8 @@ const ATTACH_HOW =
   "the phone: call send_message on WhatsApp with pick_photos true, and the user picks them " +
   "in the photo picker. A page, document or code you can make: make it with make_artifact " +
   "(if not made yet), then call send_message on WhatsApp with its artifact id in `file`. " +
-  "Anything else can't be attached: say so.";
+  "Anything else can't be attached: say so. Words the user also wants sent go in a " +
+  "send_message of their own, after the file's.";
 
 /** The refusal for a words-only send_message when the user asked to send a file. */
 export function wordsInsteadOfFile(app: string): ToolResult {

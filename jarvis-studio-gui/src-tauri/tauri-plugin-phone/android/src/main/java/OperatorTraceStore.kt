@@ -18,6 +18,8 @@ import org.json.JSONObject
  *   • Only a task the checker passed and the journal committed is kept (NativeOperator).
  *   • On this phone only: one JSON file in noBackupFilesDir, never in a backup, never sent.
  *   • The newest [MAX_TRACES], each for [MAX_AGE_MS]; the goal is cut to [MAX_GOAL] chars.
+ *     `goalSlots` count words of the whole goal, so a reader needs that goal, not the cut
+ *     one, to place them (atlasSkills.ts `learnFromTask` has it).
  *
  * Read and written only through the `demonstration` command's trace_* actions, which the
  * Memory view calls: no model tool or remote path reaches them.

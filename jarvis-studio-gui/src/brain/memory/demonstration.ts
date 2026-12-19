@@ -71,6 +71,9 @@ export interface ReplayResult {
   /** For a skill ending on a step JARVIS asks about (App Atlas): what happened to it,
    *  as WorkflowRunner.kt reports it. Only `pressed` means it was sent. */
   brink?: string;
+  /** It may have taken effect though nothing confirmed it: Send was pressed and its result
+   *  not seen, or the replay was lost sight of. Never a plain failure: it isn't repeated. */
+  acted?: boolean;
   /** How long the steps took, in ms (App Atlas: "Done in 2 s"). */
   stepsMs?: number;
   /** Nothing the user asked for happened, and the slow way (the operator) may still do
@@ -258,6 +261,7 @@ export async function replayWorkflow(
       // Unknown, not failed: the app may have changed. Nothing is counted either way.
       return {
         ok: false,
+        acted: true,
         summary: `I lost track of “${workflow.name}” before it finished; check the app.`,
       };
     }
@@ -275,7 +279,8 @@ export async function replayWorkflow(
   // Pressed but not seen to work, or the press failed: never "sent", never a success,
   // never counted, and not the app's fault either, so the skill stays as it is.
   if (result.kind === "brink_unverified" || result.kind === "brink_failed") {
-    return { ok: false, summary: result.summary, brink, stepsMs };
+    const acted = result.kind === "brink_unverified";
+    return { ok: false, summary: result.summary, brink, stepsMs, ...(acted ? { acted } : {}) };
   }
   // The skill ends on a step JARVIS asks about, and it wasn't pressed: the path still
   // counts (its receipt below), but the task isn't done and nothing was sent.

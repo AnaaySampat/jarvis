@@ -249,7 +249,7 @@ function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolRe
   const { run } = turn;
   const isPhoneTask = call.name === "phone_task";
   let result: ToolResult;
-  const fileRefusal = fileRequestRefusal(turn.userText, spec);
+  const fileRefusal = fileRequestRefusal(turn.userText, spec, fileWent(turn));
   if (isPhoneTask && turn.completedPhoneTask) {
     // phone_task owns the whole phone goal. A reworded handoff must not
     // drive the phone again after its verified success (IMEI lookup, 2026-11-08).
@@ -304,6 +304,17 @@ function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolRe
       turn.notRun.addTool(call.name);
   } else return undefined;
   return result;
+}
+
+/** A file or photos went with a send_message this turn: attached, or waiting on its
+ *  notification for the user's yes. */
+function fileWent(turn: TurnState): boolean {
+  return turn.toolResults.some(
+    (r) =>
+      r.call?.name === "send_message" &&
+      Boolean(r.call.args.file || r.call.args.pick_photos) &&
+      (r.ok || r.error === "approval_parked"),
+  );
 }
 
 /** An effect that could repeat one this request ran whose outcome is unknown: the same
