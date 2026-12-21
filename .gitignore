@@ -42,3 +42,8 @@ local.properties
 *.aab
 .test-tmp/
 jarvis-studio-gui/android-update.json
+
+# The lab: results and build output stay on this machine
+lab/results/
+lab/messenger/build/
+lab/messenger/app/build/
