@@ -7,6 +7,8 @@ vi.mock("./TeachByShowing", () => ({ RecordDemonstration: () => null }));
 const traceStatus = vi.hoisted(() => vi.fn(async () => ({ available: false })));
 vi.mock("../brain/memory/operatorTraces", () => ({ traceStatus }));
 
+vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+
 it("reads newly kept tasks on reopening Playbooks and keeps closed Memory out of focus", async () => {
   const panel = (open) => <MemoryOverlay open={open} memory={{}} />;
   let view;

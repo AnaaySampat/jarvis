@@ -142,7 +142,7 @@ pub fn question(query: &str, names: &[String]) -> Option<Question> {
         title: format!("Which {shown}?"),
         spoken: format!("Which {shown}, sir: {list}?"),
         pick: if options.len() > 3 {
-            "Pick one under ?Waiting for you? in JARVIS"
+            "Pick one under “Waiting for you” in JARVIS"
         } else {
             "Pick one on the notification"
         },
@@ -272,7 +272,7 @@ mod tests {
         let people = names(&["A", "B", "C", "D"]);
         let pick = |n| question("Sam", &people[..n]).unwrap().pick;
         assert_eq!(pick(3), "Pick one on the notification");
-        assert_eq!(pick(4), "Pick one under ?Waiting for you? in JARVIS");
+        assert_eq!(pick(4), "Pick one under “Waiting for you” in JARVIS");
     }
 
     #[test]

@@ -379,7 +379,7 @@ fn not_run_reason(error: &str) -> &'static str {
         "approval_denied" => "Not run. You did not approve this action.",
         "approval_unavailable" => "Not run. Approval could not be requested.",
         "approval_parked" => "Not run yet. It is waiting for your OK on a notification.",
-        "question_parked" => "Choose a person under ?Waiting for you? in JARVIS.",
+        "question_parked" => "Choose a person under “Waiting for you” in JARVIS.",
         "duplicate_operation" => "Not run. This action was already attempted.",
         "retry_refused" => "Not run. Repeating the earlier action could duplicate its effects.",
         "uncertain_previous_effect" => "Not run. An earlier action still needs confirmation.",
