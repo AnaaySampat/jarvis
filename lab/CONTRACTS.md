@@ -5,7 +5,7 @@ The formats the lanes share. Change one only here, with the reason, before chang
 
 ## 1. The network seam (APP)
 
-- `JARVIS_LAB=1` in the environment of a **debug** build turns it on. `vite.config.ts` defines
+- `JARVIS_LAB=1` in the environment of a **debug** build turns it on. `vite.config.js` defines
   `__JARVIS_LAB__` and throws when the variable is set and `TAURI_ENV_DEBUG` isn't `true`.
 - JS: `resilientFetch` (the one way the brain reaches the network) sends `https://<host>/<path>?<q>` to
   `http://127.0.0.1:8787/<host>/<path>?<q>`. `http://` addresses (LAN, MCP, PC) are left alone.

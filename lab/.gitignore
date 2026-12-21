@@ -1,0 +1,5 @@
+results/
+*.apk
+messenger/.gradle/
+messenger/build/
+messenger/local.properties

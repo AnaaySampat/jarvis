@@ -1,0 +1,4815 @@
+[
+  {
+    "id": "device-run-fixes-01",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "STOP over other apps",
+    "where": "emulator",
+    "why": "Window dumps show STOP following the foreground app during a task.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "device-run-fixes-02",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "File card without words",
+    "where": "emulator",
+    "why": "The card and notification expose the file and absence of a text field.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "device-run-fixes-03",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "Edit holds the wait",
+    "where": "emulator",
+    "why": "Timed edits show whether saving restarts the parking timer.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "device-run-fixes-04",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "A parked send's row",
+    "where": "emulator",
+    "why": "Notification actions and the live chat row show both outcomes.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "device-run-fixes-05",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "Working on it",
+    "where": "emulator",
+    "why": "A delayed search keeps the running label available for inspection.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "device-run-fixes-06",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "Keyboard",
+    "where": "emulator",
+    "why": "A real IME Enter event and Android input state reveal dismissal.",
+    "needs": []
+  },
+  {
+    "id": "device-run-fixes-07",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "Memory tabs and self-test rows",
+    "where": "emulator",
+    "why": "WebView bounds expose clipped labels and padding violations.",
+    "needs": []
+  },
+  {
+    "id": "device-run-fixes-08",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "File requests by voice",
+    "where": "person",
+    "why": "A speaker must exercise spoken file requests through recognition.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "device-run-fixes-09",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "Model-only words",
+    "where": "emulator",
+    "why": "Forced timeouts and disabled access expose leaked instructions in replies.",
+    "needs": [
+      "accessibility",
+      "mcp_server"
+    ]
+  },
+  {
+    "id": "device-run-fixes-10",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "MCP list in a fallback reply",
+    "where": "emulator",
+    "why": "The local server can list tools and hang calls to trigger both fallback paths.",
+    "needs": [
+      "mcp_server"
+    ]
+  },
+  {
+    "id": "device-run-fixes-11",
+    "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
+    "title": "qwen 413",
+    "where": "emulator",
+    "why": "Scripted 413 responses and request order reveal whether the model is skipped.",
+    "needs": []
+  },
+  {
+    "id": "switching-chats-01",
+    "section": "Switching chats keeps both (added 2026-12-19)",
+    "title": "Open a saved chat",
+    "where": "emulator",
+    "why": "History rows reveal which chat was saved and whether it was duplicated.",
+    "needs": []
+  },
+  {
+    "id": "switching-chats-02",
+    "section": "Switching chats keeps both (added 2026-12-19)",
+    "title": "Time and count",
+    "where": "emulator",
+    "why": "Stored timestamps and message counts can be compared with the list.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-bugs-01",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "\"Okay\" as an answer",
+    "where": "person",
+    "why": "A speaker must contrast a short spoken answer with silence during follow-up.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-02",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "A chart aloud",
+    "where": "person",
+    "why": "Someone must hear the chart narration and its fallback.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-03",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Past midnight",
+    "where": "emulator",
+    "why": "Device time can cross midnight while logs count catch-up and regular runs.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-04",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Expired Gemini key",
+    "where": "emulator",
+    "why": "A scripted expired-key error exercises the visible recovery advice.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-bugs-05",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Telegram after a kill",
+    "where": "emulator",
+    "why": "Process death and fake bot traffic reveal retries and duplicate answers.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-06",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Long Telegram answer",
+    "where": "emulator",
+    "why": "The fake API records message boundaries and order.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-07",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Another bot",
+    "where": "emulator",
+    "why": "Separate fake bot tokens expose whether the update cursor resets.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-08",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "A PDF in the folder",
+    "where": "emulator",
+    "why": "A seeded PDF exercises the folder reader and its refusal.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-bugs-09",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Mission alert kept",
+    "where": "emulator",
+    "why": "Notification state across two scheduled checks reveals whether the alert survives.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "openclaw-bugs-10",
+    "section": "Bugs found while comparing with OpenClaw (added 2026-12-19)",
+    "title": "Delete button",
+    "where": "emulator",
+    "why": "The stand-in exposes Delete and chat previews for button and coordinate taps.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "native-rust-core-01",
+    "section": "Native code asks the Rust core, no Kotlin copies (added 2026-12-19)",
+    "title": "A routine with JARVIS closed",
+    "where": "emulator",
+    "why": "Android logs show the scheduled JNI call and timing with the UI closed.",
+    "needs": []
+  },
+  {
+    "id": "native-rust-core-02",
+    "section": "Native code asks the Rust core, no Kotlin copies (added 2026-12-19)",
+    "title": "A playbook",
+    "where": "emulator",
+    "why": "Replay and Enter can run against the stand-in while logcat captures core failures.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "native-rust-core-03",
+    "section": "Native code asks the Rust core, no Kotlin copies (added 2026-12-19)",
+    "title": "The early-alarm notice",
+    "where": "emulator",
+    "why": "Scheduled calendar and alarm data exercise the native clash check and logs.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-01",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "Two photos",
+    "where": "phone",
+    "why": "The emulator checks picker and card logic, but real WhatsApp must preview and send both.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-02",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "jid with several photos",
+    "where": "phone",
+    "why": "The emulator checks the extra, but only WhatsApp decides whether to honor it.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-03",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "One video, one photo",
+    "where": "phone",
+    "why": "The emulator checks media counts, but mixed attachment handling needs WhatsApp.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-04",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "Picker closed",
+    "where": "emulator",
+    "why": "Picker cancellation and the absence of a launch are observable on Android.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-05",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "Card cancelled",
+    "where": "emulator",
+    "why": "Cancelling the card must leave the stand-in unopened.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-06",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "By SMS",
+    "where": "emulator",
+    "why": "The refusal and absence of a picker are visible before any handoff.",
+    "needs": []
+  },
+  {
+    "id": "photos-on-whatsapp-07",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "Parked, then sent",
+    "where": "phone",
+    "why": "The emulator can park and resume the card, but WhatsApp must accept both attachments.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-08",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "No phone task",
+    "where": "emulator",
+    "why": "Scripted wording variants expose any unintended operator card.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "photos-on-whatsapp-09",
+    "section": "Photos you pick, sent on WhatsApp (added 2026-12-18)",
+    "title": "A page still goes as its file",
+    "where": "emulator",
+    "why": "Card type and picker activity distinguish the generated file path.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "app-atlas-01",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Learn",
+    "where": "emulator",
+    "why": "The stand-in exercises task learning and the saved skill can be checked for copied text.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-02",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Shadow",
+    "where": "emulator",
+    "why": "Repeated sends expose the match counter and activation threshold.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-03",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Fast path",
+    "where": "emulator",
+    "why": "Draft state and message counts prove what Allow and Cancel actually do.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-04",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Locked",
+    "where": "emulator",
+    "why": "A PIN lock exercises redaction and the unlock gate.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "app-atlas-05",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Wrong chat",
+    "where": "emulator",
+    "why": "Switching stand-in chats tests target validation even with identical drafts.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-06",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Drift",
+    "where": "emulator",
+    "why": "Injected layout changes exercise repair, fallback and relearning.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-07",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Never a payment",
+    "where": "phone",
+    "why": "The emulator checks ordinary learning, but the exclusion must hold in a real financial app.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-08",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Counts",
+    "where": "emulator",
+    "why": "The learned task count is visible after using the stand-in package.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-09",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Switch off",
+    "where": "emulator",
+    "why": "Operator requests and skill status reveal whether the switch changes routing.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-atlas-10",
+    "section": "App Atlas: learned skills from your phone tasks (added 2026-12-17)",
+    "title": "Forget",
+    "where": "emulator",
+    "why": "Seeded tasks and recorded skills expose exactly what each forget request removes.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-reach-01",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Alarm clash switch",
+    "where": "emulator",
+    "why": "Scheduled clashes and notification state show cancellation and reactivation.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "app-reach-02",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Waiting list",
+    "where": "emulator",
+    "why": "The stand-in counts sends while the waiting list and live row expose duplicate handling.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-reach-03",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "A phone task's step isn't in the list",
+    "where": "emulator",
+    "why": "A pending operator step can be compared with the home list and resumed externally.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-reach-04",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Photos and words in one request",
+    "where": "emulator",
+    "why": "Picker and card order are observable before the final handoff.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "app-reach-05",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "A file on another app",
+    "where": "emulator",
+    "why": "The check ends at consent and does not require Telegram to complete a share.",
+    "needs": [
+      "accessibility",
+      "telegram"
+    ]
+  },
+  {
+    "id": "app-reach-06",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Four-way question from the list",
+    "where": "emulator",
+    "why": "Four seeded contacts exercise the parked question and subsequent call approval.",
+    "needs": []
+  },
+  {
+    "id": "app-reach-07",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Later reminders",
+    "where": "emulator",
+    "why": "Agenda state and scheduled alarms reveal whether cancellation survives the due time.",
+    "needs": []
+  },
+  {
+    "id": "app-reach-08",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Routine ask \"Not now\"",
+    "where": "emulator",
+    "why": "Notification dismissal and unchanged device state prove the routine was skipped.",
+    "needs": []
+  },
+  {
+    "id": "app-reach-09",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Phone approvals in Memory",
+    "where": "emulator",
+    "why": "Repeated requests show whether removing each saved approval restores its prompt.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "app-reach-10",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "\"As before\" line",
+    "where": "emulator",
+    "why": "Seeded duplicate names and a prior selection exercise the reuse notice.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "app-reach-11",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Cast buttons",
+    "where": "phone",
+    "why": "The emulator checks button wiring, but receiver state must confirm each command.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "app-reach-12",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Conversation mode bar",
+    "where": "person",
+    "why": "A spoken activation must start the mode before testing its off button.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "app-reach-13",
+    "section": "Reaching new features from the app (added 2026-12-17)",
+    "title": "Overnight switch error",
+    "where": "emulator",
+    "why": "A rejected bridge read through CDP exercises the error display.",
+    "needs": []
+  },
+  {
+    "id": "f3-f4-sources-01",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Calls",
+    "where": "emulator",
+    "why": "Simulated incoming calls produce real Android call states and notification updates.",
+    "needs": [
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-02",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Calendar",
+    "where": "emulator",
+    "why": "Seeded past and future events exercise time filtering and location display.",
+    "needs": [
+      "calendar"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-03",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Arrivals",
+    "where": "phone",
+    "why": "The emulator can check history, but leaving and rejoining home Wi-Fi needs a real network.",
+    "needs": []
+  },
+  {
+    "id": "f3-f4-sources-04",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "\"This\"",
+    "where": "emulator",
+    "why": "A controlled page supplies known text for screen capture and event recall.",
+    "needs": [
+      "accessibility",
+      "web"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-05",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Forget",
+    "where": "emulator",
+    "why": "Reposting a stand-in notification tests whether forgotten content stays forgotten.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-06",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Edit in the app",
+    "where": "emulator",
+    "why": "The stand-in records the exact text sent after saving edits.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-07",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Edit on the notification",
+    "where": "emulator",
+    "why": "Android notification editing and the resulting stand-in message can both be inspected.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-08",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Question during a phone task",
+    "where": "emulator",
+    "why": "Ambiguous stand-in contacts exercise choice, cancellation and timeout.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-09",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Step OK during a phone task",
+    "where": "emulator",
+    "why": "A locked AVD and stand-in send counts expose redaction and single-step consent.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f3-f4-sources-10",
+    "section": "Foundations F3 and F4 finished: more sources, \"forget\", Edit, and asks during a phone task (added 2026-12-17)",
+    "title": "Upgrade",
+    "where": "emulator",
+    "why": "Installing over seeded app data exercises migration of logs and pending decisions.",
+    "needs": []
+  },
+  {
+    "id": "background-brain-01",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Off by default",
+    "where": "emulator",
+    "why": "A locked emulator can receive a stand-in notification and expose any timer launch.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "background-brain-02",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "A timer by message",
+    "where": "phone",
+    "why": "The emulator checks timer state, but a reply needs a real WhatsApp notification action.",
+    "needs": [
+      "notification_access",
+      "clock_app",
+      "lockscreen",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "background-brain-03",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Telegram too",
+    "where": "emulator",
+    "why": "Fake bot requests and Clock state expose the background timer outcome.",
+    "needs": [
+      "clock_app",
+      "lockscreen",
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-04",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "No model needed",
+    "where": "phone",
+    "why": "The emulator checks local time and DND, but the stand-in lacks WhatsApp reply actions.",
+    "needs": [
+      "notification_access",
+      "dnd_access",
+      "lockscreen",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "background-brain-05",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "A model turn",
+    "where": "emulator",
+    "why": "A fake bot and weather response allow checking delivery, reminder firing and deduplication.",
+    "needs": [
+      "web",
+      "lockscreen",
+      "overnight",
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-06",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Left for you",
+    "where": "emulator",
+    "why": "Fake Telegram commands exercise deferral while dial and send activity can be monitored.",
+    "needs": [
+      "lockscreen",
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-07",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Model off",
+    "where": "emulator",
+    "why": "A fake bot with no model keys exercises the fallback notification.",
+    "needs": [
+      "lockscreen",
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-08",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "JARVIS open",
+    "where": "emulator",
+    "why": "Bot API traffic counts foreground answers directly.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-09",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "A routine with model words",
+    "where": "emulator",
+    "why": "Lock visibility, DND state and run counts are observable across reopening.",
+    "needs": [
+      "dnd_access",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "background-brain-10",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "A routine that ends in a phone task",
+    "where": "phone",
+    "why": "The emulator checks gating, expiry and duplicate taps, but playback needs YouTube.",
+    "needs": [
+      "accessibility",
+      "dnd_access",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "background-brain-11",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Late",
+    "where": "emulator",
+    "why": "A powered-down AVD can boot after the scheduled time and expose any automatic run.",
+    "needs": []
+  },
+  {
+    "id": "background-brain-12",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "Task store",
+    "where": "emulator",
+    "why": "Debug database rows can be compared with scripted background turns.",
+    "needs": [
+      "lockscreen",
+      "telegram"
+    ]
+  },
+  {
+    "id": "background-brain-13",
+    "section": "The background brain with JARVIS closed (added 2026-12-17)",
+    "title": "APK size",
+    "where": "emulator",
+    "why": "The host can compare both debug artifacts and their packaged dependencies.",
+    "needs": []
+  },
+  {
+    "id": "phone-and-pc-01",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Off by default",
+    "where": "phone",
+    "why": "The emulator shows the default switch, but Windows must receive both refusals.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-02",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Status, no question",
+    "where": "phone",
+    "why": "The emulator shows status labels, but live PC lock and network changes require the peer.",
+    "needs": [
+      "pc",
+      "tv"
+    ]
+  },
+  {
+    "id": "phone-and-pc-03",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Continue a link",
+    "where": "phone",
+    "why": "The emulator checks link capture and consent, but Windows must open the browser.",
+    "needs": [
+      "accessibility",
+      "web",
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-04",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Continue text",
+    "where": "phone",
+    "why": "The emulator checks reply selection, but Windows must display and copy the text.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-05",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "The PC says no",
+    "where": "phone",
+    "why": "The emulator checks the approval card, but the Windows switch must cause the refusal.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-06",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "An old PC",
+    "where": "phone",
+    "why": "The emulator checks timeout handling, but an older Windows peer must fail negotiation.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-07",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "From the PC: a link",
+    "where": "phone",
+    "why": "The emulator checks notification privacy, but a real PC must initiate the link transfer.",
+    "needs": [
+      "lockscreen",
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-08",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "From the PC: text",
+    "where": "phone",
+    "why": "The emulator checks clipboard handling, but the Windows peer must originate the text.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-09",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Send a file to the PC",
+    "where": "phone",
+    "why": "The emulator checks file selection, but both saved files must match on Windows.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-10",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "A big file",
+    "where": "phone",
+    "why": "The emulator checks the size limit, but a PC must receive the allowed file intact.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-11",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Get a file from the PC",
+    "where": "phone",
+    "why": "The emulator checks local naming, but Windows must list files and receive confirmation.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-12",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Send a file from the PC",
+    "where": "phone",
+    "why": "The emulator checks local storage, but background arrival depends on the Windows sender.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-13",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Refused types",
+    "where": "phone",
+    "why": "The emulator checks type filters, but the PC must receive each rejection.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-14",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "A damaged file",
+    "where": "phone",
+    "why": "The emulator checks cleanup, but a Windows transfer must supply the bad checksum.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-15",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Turn it off mid-transfer",
+    "where": "phone",
+    "why": "The emulator checks switch state, but the PC must observe the interrupted transfer.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-16",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Send it on WhatsApp",
+    "where": "phone",
+    "why": "The emulator checks Outbox selection, but Windows and WhatsApp must handle the file.",
+    "needs": [
+      "pc",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "phone-and-pc-17",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "A plan",
+    "where": "person",
+    "why": "The PC task needs a real fingerprint before the phone can test transfer and cancellation.",
+    "needs": [
+      "messenger",
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-18",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Not from outside",
+    "where": "phone",
+    "why": "The emulator checks incoming messenger commands, but Windows must test the other entry.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-19",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Android 9 or older",
+    "where": "phone",
+    "why": "An older AVD checks the save path, but Windows must deliver the file.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "phone-and-pc-20",
+    "section": "Phone and PC as one (added 2026-12-17)",
+    "title": "Re-pair",
+    "where": "phone",
+    "why": "The emulator checks reset state, but a paired PC must refresh its status.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "google-cast-01",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Find",
+    "where": "phone",
+    "why": "The emulator checks empty discovery, but finding and retaining a receiver needs hardware.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-02",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "A video link",
+    "where": "phone",
+    "why": "The emulator checks consent, but the receiver must start playback only on approval.",
+    "needs": [
+      "web",
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-03",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "A song and a picture",
+    "where": "phone",
+    "why": "The emulator checks media routing, but the receiver must play audio and display the image.",
+    "needs": [
+      "web",
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-04",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "YouTube",
+    "where": "phone",
+    "why": "The emulator checks timestamp parsing, but TV playback and status require YouTube.",
+    "needs": [
+      "web",
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-05",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "This, from the screen",
+    "where": "emulator",
+    "why": "Captured page text and a saved Cast target suffice because the test ends at the card.",
+    "needs": [
+      "accessibility",
+      "web",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-06",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "This, from a share",
+    "where": "phone",
+    "why": "The emulator checks share and recall, but playback needs a receiver.",
+    "needs": [
+      "web",
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-07",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "This, from a QR code",
+    "where": "phone",
+    "why": "The emulator generates the code, but the TV must render the image.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-08",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Nothing to put",
+    "where": "emulator",
+    "why": "Empty context and absence of outbound actions can be checked with saved Cast settings.",
+    "needs": [
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-09",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Controls",
+    "where": "phone",
+    "why": "The emulator checks command selection, but live receiver state must match each reply.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-10",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Refused links",
+    "where": "emulator",
+    "why": "Unsupported links can be rejected before any card or outbound Cast operation.",
+    "needs": [
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-11",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Both TVs",
+    "where": "phone",
+    "why": "The emulator checks routing choices, but both real targets must receive the right requests.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-12",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "New address",
+    "where": "phone",
+    "why": "The emulator checks stored addresses, but rediscovery after a router change needs a receiver.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-13",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Off the network",
+    "where": "phone",
+    "why": "The emulator checks failure wording, but losing the paired LAN route needs a real setup.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-14",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "Logs",
+    "where": "phone",
+    "why": "The emulator logs failed connections, but successful Cast activity needs a receiver.",
+    "needs": [
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "google-cast-15",
+    "section": "Google Cast and put this on the TV (added 2026-12-17)",
+    "title": "In a plan, Cast only",
+    "where": "phone",
+    "why": "The emulator checks the plan and prompts, but the PC and Cast receiver must act.",
+    "needs": [
+      "pc",
+      "tv",
+      "cast"
+    ]
+  },
+  {
+    "id": "phone-mcp-01",
+    "section": "MCP on the phone (added 2026-12-17)",
+    "title": "Test",
+    "where": "emulator",
+    "why": "A local MCP server can return both discovery formats and all tool classes.",
+    "needs": [
+      "mcp_server"
+    ]
+  },
+  {
+    "id": "phone-mcp-02",
+    "section": "MCP on the phone (added 2026-12-17)",
+    "title": "Not from elsewhere",
+    "where": "emulator",
+    "why": "Stand-in notifications or fake Telegram requests can be checked against the MCP call log.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "mcp_server",
+      "telegram"
+    ]
+  },
+  {
+    "id": "usual-approvals-01",
+    "section": "What you usually approve (added 2026-12-16)",
+    "title": "Card answers",
+    "where": "emulator",
+    "why": "Stand-in sends and a declined call produce countable approval history.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "usual-approvals-02",
+    "section": "What you usually approve (added 2026-12-16)",
+    "title": "Not answers",
+    "where": "emulator",
+    "why": "Timeout and STOP can be compared with unchanged approval counts.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "usual-approvals-03",
+    "section": "What you usually approve (added 2026-12-16)",
+    "title": "PC",
+    "where": "phone",
+    "why": "The emulator displays saved approvals, but the action needs a paired PC.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "alarm-rule-01",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "The offer",
+    "where": "emulator",
+    "why": "A seeded clash and PIN lock exercise the offer and its public version.",
+    "needs": [
+      "calendar",
+      "clock_app",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "alarm-rule-02",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "The button",
+    "where": "emulator",
+    "why": "Android Clock exposes both alarms and activity history reveals any launch.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "alarm-rule-03",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "Once",
+    "where": "emulator",
+    "why": "Controlled edits distinguish duplicate suppression from a changed alarm.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "alarm-rule-04",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "Quiet cases",
+    "where": "emulator",
+    "why": "Calendar fixtures and Clock state cover every exclusion.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "alarm-rule-05",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "Not needed",
+    "where": "emulator",
+    "why": "Notification and alarm state show dismissal without changes.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "alarm-rule-06",
+    "section": "The chief of staff's alarm rule (added 2026-12-16)",
+    "title": "Core over JNI",
+    "where": "emulator",
+    "why": "A real scheduled clash on Android exercises JNI and exposes failures in logcat.",
+    "needs": [
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "earbuds-01",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "The route",
+    "where": "phone",
+    "why": "The emulator checks the disabled chip, but route names and timing need connected devices.",
+    "needs": [
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "earbuds-02",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Media quality while listening",
+    "where": "person",
+    "why": "A listener must judge whether headset playback loses quality during listening.",
+    "needs": [
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-03",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Cutting in",
+    "where": "person",
+    "why": "A speaker must interrupt live earbud audio and check the response delay.",
+    "needs": [
+      "web",
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-04",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "No false cut-ins",
+    "where": "person",
+    "why": "A listener must check uninterrupted earbud playback in quiet and noisy surroundings.",
+    "needs": [
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-05",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Loudspeaker",
+    "where": "person",
+    "why": "Someone must speak over loudspeaker playback to check that it continues.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-06",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Follow-up",
+    "where": "person",
+    "why": "A speaker must test the short follow-up window and silent timeout with earbuds.",
+    "needs": [
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-07",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Hey Jarvis and tap during a reply",
+    "where": "person",
+    "why": "A spoken wake phrase during playback must be compared with tapping the mic.",
+    "needs": [
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-08",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "The car",
+    "where": "person",
+    "why": "Someone must hear the shortened replies and approval wording on a driving route.",
+    "needs": [
+      "calendar",
+      "bluetooth",
+      "voice"
+    ]
+  },
+  {
+    "id": "earbuds-09",
+    "section": "Hands-free with earbuds (added 2026-12-16)",
+    "title": "Battery",
+    "where": "phone",
+    "why": "The emulator checks switch state, but hour-long drain comparisons need a physical battery.",
+    "needs": [
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "overnight-self-test-01",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "A night runs by itself",
+    "where": "person",
+    "why": "Logs can verify the run, but someone must check for light, sound and vibration.",
+    "needs": [
+      "lockscreen",
+      "overnight",
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "overnight-self-test-02",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "The volume is left as it was",
+    "where": "emulator",
+    "why": "Android volume and playback state reveal restoration and both skip cases.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-03",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "Interrupted, not run again",
+    "where": "emulator",
+    "why": "Simulating charger loss during the job exercises recovery and retry suppression.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-04",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "Once a night",
+    "where": "emulator",
+    "why": "Scheduled wakes across date boundaries expose duplicate runs.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-05",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "The morning notice",
+    "where": "emulator",
+    "why": "Notification visibility, channel settings and tap behavior can be checked under lock.",
+    "needs": [
+      "accessibility",
+      "lockscreen",
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-06",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "The wake word row",
+    "where": "emulator",
+    "why": "The diagnostic row depends on service state and requires no spoken wake phrase.",
+    "needs": [
+      "overnight",
+      "voice"
+    ]
+  },
+  {
+    "id": "overnight-self-test-07",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "Seven nights",
+    "where": "emulator",
+    "why": "Eight dated runs let adb count retained reports.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-08",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "Off stops it",
+    "where": "emulator",
+    "why": "Scheduler state and saved history can be inspected after disabling the job.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "overnight-self-test-09",
+    "section": "The overnight self-test (added 2026-12-16)",
+    "title": "Idle on this phone",
+    "where": "phone",
+    "why": "The emulator checks job constraints, but only the Samsung can establish its idle behavior.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "missions-01",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Preview, then yes",
+    "where": "emulator",
+    "why": "Scripted turns and mission storage distinguish preview from confirmed creation.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-02",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "A yes in the same breath saves nothing",
+    "where": "emulator",
+    "why": "The card and saved state expose any approval accepted in the initiating turn.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-03",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "It checks with JARVIS closed",
+    "where": "emulator",
+    "why": "A stand-in post triggers the scheduled check and Android exposes both notification forms.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "missions-04",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Once a day",
+    "where": "emulator",
+    "why": "Time zone changes and check logs reveal duplicate execution.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-05",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Check now leaves no gap",
+    "where": "emulator",
+    "why": "A timestamped stand-in post and two daily runs expose any gap in coverage.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar",
+      "overnight"
+    ]
+  },
+  {
+    "id": "missions-06",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Nothing new costs nothing",
+    "where": "emulator",
+    "why": "The server request log proves that an empty check used no model.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-07",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Without a model",
+    "where": "emulator",
+    "why": "Missing keys or scripted quota errors exercise the failed report path.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-08",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "An injected message can't act",
+    "where": "emulator",
+    "why": "A hostile notification and scripted tool attempts test send blocking and mission persistence.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-09",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Interrupted",
+    "where": "emulator",
+    "why": "A delayed response allows process death during a check and inspection after restart.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-10",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Late",
+    "where": "emulator",
+    "why": "Booting an AVD past the grace period exposes any late reads or alerts.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-11",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Stop and delete",
+    "where": "emulator",
+    "why": "Stored logs and scheduled work distinguish stopping from confirmed deletion.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "missions-12",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Ends by itself",
+    "where": "emulator",
+    "why": "Crossing the end date triggers the final alarm and observable status change.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar",
+      "overnight"
+    ]
+  },
+  {
+    "id": "missions-13",
+    "section": "Missions: a read-only goal checked once a day (added 2026-12-16)",
+    "title": "Task store",
+    "where": "emulator",
+    "why": "The debug database exposes checkpoint fields and any retained message text.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "calendar"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-01",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "No PC support yet",
+    "where": "phone",
+    "why": "The emulator checks timeout handling, but a connected older PC must ignore discovery.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-02",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "The listing",
+    "where": "phone",
+    "why": "The emulator checks list clearing, but Windows must supply the live catalogue.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-03",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "A call",
+    "where": "phone",
+    "why": "The emulator checks tool history, but the result must come from the PC mailbox.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-04",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "Injected mail",
+    "where": "phone",
+    "why": "The emulator checks approval gating, but injected mail must pass through the PC connector.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-05",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "The PC goes away",
+    "where": "phone",
+    "why": "The emulator checks offline UI, but dropping a live Windows call requires a peer.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "pc-read-only-tools-06",
+    "section": "The PC's read-only tools (added 2026-12-16)",
+    "title": "A day later",
+    "where": "phone",
+    "why": "The emulator checks cache age, but Windows must answer discovery and the renewed call.",
+    "needs": [
+      "overnight",
+      "pc"
+    ]
+  },
+  {
+    "id": "file-send-fixes-01",
+    "section": "The file send, after the 3.2.0-rc.2 phone test (added 2026-12-14)",
+    "title": "A failed send reads short",
+    "where": "emulator",
+    "why": "A rejected SMS attachment produces a reply that can be checked for internal markers.",
+    "needs": []
+  },
+  {
+    "id": "file-send-fixes-02",
+    "section": "The file send, after the 3.2.0-rc.2 phone test (added 2026-12-14)",
+    "title": "Spoken",
+    "where": "person",
+    "why": "A listener must judge the spoken failure explanation.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "tools-and-history-01",
+    "section": "Tools used and chat history on the home screen (added 2026-12-14)",
+    "title": "While it works",
+    "where": "emulator",
+    "why": "A delayed generation exposes the running row and progress wording.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "tools-and-history-02",
+    "section": "Tools used and chat history on the home screen (added 2026-12-14)",
+    "title": "A phone task",
+    "where": "emulator",
+    "why": "Stopping a pending operator turn can be verified before the target search finishes.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "tools-and-history-03",
+    "section": "Tools used and chat history on the home screen (added 2026-12-14)",
+    "title": "Earlier requests",
+    "where": "emulator",
+    "why": "The preceding tool group and count remain inspectable after a follow-up.",
+    "needs": []
+  },
+  {
+    "id": "tools-and-history-04",
+    "section": "Tools used and chat history on the home screen (added 2026-12-14)",
+    "title": "Recent chats from the home",
+    "where": "emulator",
+    "why": "Both views can be compared with the selected history entry.",
+    "needs": []
+  },
+  {
+    "id": "tools-and-history-05",
+    "section": "Tools used and chat history on the home screen (added 2026-12-14)",
+    "title": "New chat",
+    "where": "emulator",
+    "why": "Saved chat count and both empty views expose the reset behavior.",
+    "needs": []
+  },
+  {
+    "id": "file-send-01",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "Chat picker",
+    "where": "phone",
+    "why": "The emulator checks intent fields, but WhatsApp decides chat selection for each contact type.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "file-send-02",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "A document",
+    "where": "phone",
+    "why": "The emulator checks HTML creation, but real delivery and opening require WhatsApp.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "file-send-03",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "From the notification",
+    "where": "phone",
+    "why": "The emulator tests lock and notification logic, but WhatsApp must actually attach the file.",
+    "needs": [
+      "lockscreen",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "file-send-04",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "Cancel",
+    "where": "emulator",
+    "why": "The stand-in records whether either cancellation launched a share.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "file-send-05",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "Locked",
+    "where": "emulator",
+    "why": "A locked AVD exposes the unlock prompt and any premature activity launch.",
+    "needs": [
+      "messenger",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "file-send-06",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "Not WhatsApp",
+    "where": "emulator",
+    "why": "The SMS refusal and absence of a card or launch precede external app behavior.",
+    "needs": []
+  },
+  {
+    "id": "file-send-07",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "A file it didn't make",
+    "where": "emulator",
+    "why": "The unsupported file must be rejected before the share intent.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "file-send-08",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "File gone",
+    "where": "emulator",
+    "why": "Removing the cached file exercises failure before the second launch.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "file-send-09",
+    "section": "Sending a file JARVIS made on WhatsApp (added 2026-12-14)",
+    "title": "Never \"sent\"",
+    "where": "emulator",
+    "why": "The stand-in accepts the share intent so both local status strings can be checked.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "record-whatsapp-01",
+    "section": "Recording a \"message someone on WhatsApp\" playbook (added 2026-12-13)",
+    "title": "It saves",
+    "where": "emulator",
+    "why": "Stand-in accessibility events exercise field grouping, review labels and saving.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "record-whatsapp-02",
+    "section": "Recording a \"message someone on WhatsApp\" playbook (added 2026-12-13)",
+    "title": "Warnings point at the right line",
+    "where": "emulator",
+    "why": "Partial search input produces a warning that can be matched to the recorded row.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "record-whatsapp-03",
+    "section": "Recording a \"message someone on WhatsApp\" playbook (added 2026-12-13)",
+    "title": "Test run stops before Send",
+    "where": "emulator",
+    "why": "Foreground package, draft and message counts prove three safe replays.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "record-whatsapp-04",
+    "section": "Recording a \"message someone on WhatsApp\" playbook (added 2026-12-13)",
+    "title": "Run by voice",
+    "where": "person",
+    "why": "Spoken invocation must reach the verified playbook and leave an unsent draft.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "voice"
+    ]
+  },
+  {
+    "id": "record-whatsapp-05",
+    "section": "Recording a \"message someone on WhatsApp\" playbook (added 2026-12-13)",
+    "title": "No names kept",
+    "where": "emulator",
+    "why": "Known test values can be searched for in recording logs and saved steps.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f2-routines-01",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "Off by default",
+    "where": "emulator",
+    "why": "Existing routine settings and device state show whether a tap is required.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "f2-routines-02",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "It runs by itself",
+    "where": "phone",
+    "why": "The emulator checks locked execution and privacy, but JNI timing is requested on hardware.",
+    "needs": [
+      "dnd_access",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f2-routines-03",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "Once a day",
+    "where": "emulator",
+    "why": "Run logs before and after opening and zone changes expose duplicate work.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "f2-routines-04",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "A missing grant stops it",
+    "where": "emulator",
+    "why": "Revoking policy access tests failure reporting and whether later volume changes are skipped.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "f2-routines-05",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "A call waits for you",
+    "where": "emulator",
+    "why": "Android call state distinguishes approval, cancellation and expiry after the DND step.",
+    "needs": [
+      "dnd_access",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f2-routines-06",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "No emergency calls",
+    "where": "emulator",
+    "why": "The form, notifications and emulator dial state expose any forbidden call attempt.",
+    "needs": []
+  },
+  {
+    "id": "f2-routines-07",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "Late",
+    "where": "emulator",
+    "why": "Booting late exercises the fallback notification and unchanged DND state.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "f2-routines-08",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "Task store",
+    "where": "emulator",
+    "why": "The debug task database exposes plan fields and checkpoint contents.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "f2-routines-09",
+    "section": "Foundation F2: routines that run with JARVIS closed, and the JNI spike (added 2026-12-13)",
+    "title": "APK size",
+    "where": "emulator",
+    "why": "Both release sizes can be measured directly on the build host.",
+    "needs": []
+  },
+  {
+    "id": "f6-playbooks-01",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Off by default",
+    "where": "emulator",
+    "why": "Default settings and the debug directory reveal any unwanted trace.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-02",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "A passed task is kept",
+    "where": "emulator",
+    "why": "A completed stand-in search exercises trace capture and eligibility reporting.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-03",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "A failed or stopped task isn't",
+    "where": "emulator",
+    "why": "A stopped task and a scripted failure can be compared with the prior trace count.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-04",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "What the file holds",
+    "where": "emulator",
+    "why": "Known stand-in inputs and previews can be checked against the trace file.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-05",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Make playbook",
+    "where": "emulator",
+    "why": "New search parameters and repeated replay exercise row matching and promotion.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-06",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Ambiguous or missing row",
+    "where": "emulator",
+    "why": "Absent and overlapping search results expose unintended taps.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-07",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "A risky row is refused",
+    "where": "emulator",
+    "why": "A seeded Contacts row with a risky label exercises refusal without a destructive tap.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-08",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Enter only in search",
+    "where": "emulator",
+    "why": "The stand-in has separate search and message fields for testing Enter classification.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-09",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Sends can't be learned",
+    "where": "emulator",
+    "why": "An approved stand-in send exercises the trace exclusion reason.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-10",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Turning it off deletes",
+    "where": "emulator",
+    "why": "The trace file and list reveal removal by each deletion control.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-11",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Expiry",
+    "where": "emulator",
+    "why": "Advancing device time exercises trace retention on reopening.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f6-playbooks-12",
+    "section": "Foundation F6: learning playbooks from phone tasks (added 2026-12-13)",
+    "title": "Hindi names",
+    "where": "emulator",
+    "why": "Seeded Hindi contacts exercise matching and replay with different names.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f1-briefings-01",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "The plan reaches the phone",
+    "where": "emulator",
+    "why": "Native sync logs can be checked for route counts and leaked dummy keys.",
+    "needs": []
+  },
+  {
+    "id": "f1-briefings-02",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "A changed key drops its route",
+    "where": "emulator",
+    "why": "Changing dummy credentials exposes route counts and background requests.",
+    "needs": []
+  },
+  {
+    "id": "f1-briefings-03",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Brief me",
+    "where": "emulator",
+    "why": "Fake weather and seeded events allow checking the scheduled notification update and tap.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "f1-briefings-04",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Locked",
+    "where": "emulator",
+    "why": "Android exposes the public briefing text while locked.",
+    "needs": [
+      "calendar",
+      "web",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f1-briefings-05",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "No model",
+    "where": "emulator",
+    "why": "Network loss and key removal exercise offline behavior and the facts-only fallback.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "f1-briefings-06",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "No calendar permission",
+    "where": "emulator",
+    "why": "Denying calendar access isolates the weather source and exposes invented entries.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "f1-briefings-07",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Words can't act",
+    "where": "emulator",
+    "why": "A hostile event title and recorded actions expose any unintended tool execution.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "f1-briefings-08",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Tapped first",
+    "where": "emulator",
+    "why": "A delayed model response lets the notification tap win the update race.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "f1-briefings-09",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Digest survives a restart",
+    "where": "emulator",
+    "why": "Android Settings can stop the app and logs reveal digest persistence and duplicate calls.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "f1-briefings-10",
+    "section": "Foundation F1: native model calls and a routine that briefs you (added 2026-12-13)",
+    "title": "Benches come back",
+    "where": "emulator",
+    "why": "A scripted quota error during briefing can be compared with the next chat route order.",
+    "needs": [
+      "calendar",
+      "web"
+    ]
+  },
+  {
+    "id": "contact-question-01",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Card and notification",
+    "where": "emulator",
+    "why": "Shared names exercise both choice surfaces and the stand-in exposes premature sends.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "contact-question-02",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Notification first",
+    "where": "emulator",
+    "why": "The notification selection can be matched to the replacement approval card.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "contact-question-03",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Cancel",
+    "where": "emulator",
+    "why": "Both cancellations can be checked against card state and an empty message store.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "contact-question-04",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Lock screen",
+    "where": "emulator",
+    "why": "A secure lock exposes any contact names in the public notification.",
+    "needs": [
+      "messenger",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "contact-question-05",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Parked, picked later",
+    "where": "emulator",
+    "why": "A delayed choice after dismissal exercises native approval and exact send count.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "contact-question-06",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Four or more matches",
+    "where": "emulator",
+    "why": "Four seeded contacts exercise the notification button limit.",
+    "needs": []
+  },
+  {
+    "id": "contact-question-07",
+    "section": "\"Which Priya?\" as a question decision (added 2026-12-16)",
+    "title": "Remembered",
+    "where": "emulator",
+    "why": "Repeating the request after a stand-in send reveals the saved choice.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-01",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Off until turned on",
+    "where": "emulator",
+    "why": "Fresh settings and the notification grant expose log activation and counts.",
+    "needs": [
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-02",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "What did I miss",
+    "where": "phone",
+    "why": "The emulator checks filtering and masking, but real group sender and email formats need apps.",
+    "needs": [
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-03",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "One message, once",
+    "where": "phone",
+    "why": "The emulator checks repeated posts, but actual bundled reposts depend on WhatsApp.",
+    "needs": [
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-04",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Nothing from music or JARVIS",
+    "where": "emulator",
+    "why": "Android media playback and task notifications exercise both exclusion rules.",
+    "needs": [
+      "accessibility",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-05",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Off forgets",
+    "where": "emulator",
+    "why": "A seeded event count can be checked across disabling and reenabling the log.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-06",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "A week only",
+    "where": "emulator",
+    "why": "Advancing the clock tests expiry of recorded stand-in messages.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-07",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Words can't act",
+    "where": "person",
+    "why": "A listener must confirm the message is read aloud while Android records no outgoing call.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "voice"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-08",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Send / Cancel beside the card",
+    "where": "emulator",
+    "why": "The stand-in counts sends across card and notification decisions.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-09",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Unlock first",
+    "where": "emulator",
+    "why": "A locked AVD exposes redaction and send timing around PIN entry.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-10",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Parked, then sent later",
+    "where": "emulator",
+    "why": "The stand-in and a missing-package run exercise both delayed outcomes and event logging.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-11",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Expires",
+    "where": "emulator",
+    "why": "Expiry can be checked against notification state and an empty stand-in store.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "f3-f4-notifications-12",
+    "section": "Foundations F3 and F4: \"what did I miss\" and Send / Cancel on a notification (added 2026-12-13)",
+    "title": "Calls too",
+    "where": "emulator",
+    "why": "A simulated cellular call exposes the actual dial state after approval.",
+    "needs": []
+  },
+  {
+    "id": "this-and-self-test-01",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "\"Reading: Gmail\"",
+    "where": "person",
+    "why": "A person must assess answers about real email, chat, web, calendar and coaching screens.",
+    "needs": [
+      "accessibility",
+      "calendar",
+      "web",
+      "real_whatsapp",
+      "eyes"
+    ]
+  },
+  {
+    "id": "this-and-self-test-02",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "The same with \"Hey Jarvis\" and the Talk tile",
+    "where": "person",
+    "why": "A live wake phrase must trigger capture over an app for comparison with the tile.",
+    "needs": [
+      "accessibility",
+      "voice"
+    ]
+  },
+  {
+    "id": "this-and-self-test-03",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Tapped off",
+    "where": "phone",
+    "why": "The emulator checks chip opt-out, but the specified Gmail screen needs the actual app.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "this-and-self-test-04",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Never JARVIS itself, never a password",
+    "where": "emulator",
+    "why": "A controlled password page and the app itself exercise both capture exclusions.",
+    "needs": [
+      "accessibility",
+      "web"
+    ]
+  },
+  {
+    "id": "this-and-self-test-05",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Switches still direct",
+    "where": "phone",
+    "why": "The emulator checks direct routing, but actual torch activation needs a flash.",
+    "needs": [
+      "accessibility",
+      "camera"
+    ]
+  },
+  {
+    "id": "this-and-self-test-06",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Nothing saved",
+    "where": "phone",
+    "why": "The emulator checks follow-up isolation, but the specified email capture requires Gmail.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "this-and-self-test-07",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "\"Send that summary\"",
+    "where": "phone",
+    "why": "The emulator checks context expiry, but switching from Gmail to WhatsApp needs both apps.",
+    "needs": [
+      "accessibility",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "this-and-self-test-08",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Self-test",
+    "where": "emulator",
+    "why": "Diagnostic rows and exported JSON can be compared with known emulator settings.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "this-and-self-test-09",
+    "section": "\"This\", the self-test and the intent log (added 2026-12-13)",
+    "title": "Intent log",
+    "where": "emulator",
+    "why": "Scripted requests can be compared with exported classifications and cleared counts.",
+    "needs": []
+  },
+  {
+    "id": "masterplan-quick-wins-01",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "A reminder on a later day rings",
+    "where": "emulator",
+    "why": "Android alarm, notification and audio events expose delivery after a reboot.",
+    "needs": [
+      "clock_app",
+      "overnight"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-02",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Cancelled with its agenda row",
+    "where": "emulator",
+    "why": "Moving device time past the cancelled reminder reveals any stray notification.",
+    "needs": []
+  },
+  {
+    "id": "masterplan-quick-wins-03",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Message triggers only from messaging apps",
+    "where": "emulator",
+    "why": "A stand-in message and unrelated Android notification exercise package filtering.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-04",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Which Priya, remembered",
+    "where": "emulator",
+    "why": "Repeated ambiguous requests after approval and refusal expose choice retention.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-05",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Follow-up window",
+    "where": "person",
+    "why": "A speaker must test wake, follow-up, silence and interruption timing.",
+    "needs": [
+      "web",
+      "voice"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-06",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "\"On it\" when a long task starts",
+    "where": "person",
+    "why": "A listener must compare spoken task acknowledgments with typed and remote silence.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "notification_access",
+      "voice"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-07",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Switches while busy",
+    "where": "person",
+    "why": "Spoken overlap and live torch changes must be checked during a slow reply.",
+    "needs": [
+      "dnd_access",
+      "web",
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-08",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "An unanswered approval",
+    "where": "emulator",
+    "why": "Timeouts can be checked against task state, operator requests and stand-in messages.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-09",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Failures in plain words",
+    "where": "emulator",
+    "why": "Scripted network errors and interrupted operator calls expose each recovery action.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-10",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Undo",
+    "where": "person",
+    "why": "Android state covers most reversals, but a listener must verify music is audible again.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-11",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Quick Settings tile",
+    "where": "person",
+    "why": "A speaker must confirm listening after tile launch, unlock and cold start.",
+    "needs": [
+      "lockscreen",
+      "voice"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-12",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Languages I speak",
+    "where": "person",
+    "why": "Real bilingual speech and recognition services determine transcription and wake behavior.",
+    "needs": [
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-13",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Notification buttons",
+    "where": "phone",
+    "why": "The emulator checks the grant prompt, but Gmail and WhatsApp must expose and apply actions.",
+    "needs": [
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-14",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Remember this phrasing",
+    "where": "emulator",
+    "why": "Request logs and Android policy state show whether a learned phrase bypasses the model.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-15",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Plan on the task card",
+    "where": "emulator",
+    "why": "Scripted plans and replans can be compared with the running Clock task card.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "masterplan-quick-wins-16",
+    "section": "Masterplan quick wins (added 2026-12-12)",
+    "title": "Far off, and notifications off",
+    "where": "emulator",
+    "why": "Controlled dates and notification permissions exercise delivery and refusal.",
+    "needs": []
+  },
+  {
+    "id": "browser-routing-01",
+    "section": "A browser search with the PC off stays on the phone (added 2026-12-12)",
+    "title": "PC off",
+    "where": "phone",
+    "why": "The emulator checks local search, but the offline case requires a previously paired PC.",
+    "needs": [
+      "web",
+      "pc"
+    ]
+  },
+  {
+    "id": "browser-routing-02",
+    "section": "A browser search with the PC off stays on the phone (added 2026-12-12)",
+    "title": "Browser agent picked, PC off",
+    "where": "phone",
+    "why": "The emulator checks Browser selection, but the specified offline pairing needs a PC.",
+    "needs": [
+      "web",
+      "pc"
+    ]
+  },
+  {
+    "id": "browser-routing-03",
+    "section": "A browser search with the PC off stays on the phone (added 2026-12-12)",
+    "title": "PC on, plain search",
+    "where": "phone",
+    "why": "The emulator checks search traffic, but a connected Windows peer must be available.",
+    "needs": [
+      "web",
+      "pc"
+    ]
+  },
+  {
+    "id": "browser-routing-04",
+    "section": "A browser search with the PC off stays on the phone (added 2026-12-12)",
+    "title": "PC on, the PC named",
+    "where": "person",
+    "why": "A real fingerprint is required before the Windows browser task runs.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "browser-routing-05",
+    "section": "A browser search with the PC off stays on the phone (added 2026-12-12)",
+    "title": "PC off, the PC named",
+    "where": "phone",
+    "why": "The emulator checks wake ordering, but actual wake and reconnection need a home PC.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "whatsapp-only-01",
+    "section": "People saved only in WhatsApp (added 2026-12-12)",
+    "title": "Learned from a notification",
+    "where": "phone",
+    "why": "The emulator checks notification parsing, but a WhatsApp-only number and delivery need the app.",
+    "needs": [
+      "accessibility",
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "whatsapp-only-02",
+    "section": "People saved only in WhatsApp (added 2026-12-12)",
+    "title": "Never heard from",
+    "where": "phone",
+    "why": "The emulator checks search steps, but WhatsApp must find an unsynced contact and call it.",
+    "needs": [
+      "accessibility",
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "whatsapp-only-03",
+    "section": "People saved only in WhatsApp (added 2026-12-12)",
+    "title": "Two of a name",
+    "where": "phone",
+    "why": "The emulator checks ambiguous names, but the real WhatsApp directory must return both.",
+    "needs": [
+      "accessibility",
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "whatsapp-only-04",
+    "section": "People saved only in WhatsApp (added 2026-12-12)",
+    "title": "Not anywhere",
+    "where": "phone",
+    "why": "The emulator checks local absence, but actual WhatsApp search must also return no match.",
+    "needs": [
+      "accessibility",
+      "notification_access",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "appearance-menu-01",
+    "section": "Appearance as a menu, and Blip's own page (added 2026-12-11)",
+    "title": "Blip page",
+    "where": "emulator",
+    "why": "WebView animation state, touch events and bounds expose the page and visibility behavior.",
+    "needs": []
+  },
+  {
+    "id": "spoken-reply-busy-01",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "Normal reply",
+    "where": "person",
+    "why": "A listener must compare the complete utterance with the return to idle.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "spoken-reply-busy-02",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "Speech that never starts",
+    "where": "emulator",
+    "why": "An offline network voice can fail on Android while response timing and input are monitored.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "spoken-reply-busy-03",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "A long reply",
+    "where": "person",
+    "why": "A listener must check continuity, completeness and interruption of long speech.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "spoken-reply-busy-04",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "Typing over a reply",
+    "where": "person",
+    "why": "Someone must hear whether typing interrupts playback immediately from both fields.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "spoken-reply-busy-05",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "Typing while it works",
+    "where": "emulator",
+    "why": "A stalled model turn exposes the busy warning and restored draft.",
+    "needs": []
+  },
+  {
+    "id": "spoken-reply-busy-06",
+    "section": "Busy after a spoken reply (added 2026-12-11)",
+    "title": "A routine from home",
+    "where": "emulator",
+    "why": "The home shortcut and reply show whether the saved routine ran.",
+    "needs": []
+  },
+  {
+    "id": "word-lists-01",
+    "section": "One copy of each word list (added 2026-12-11)",
+    "title": "Hinglish chains",
+    "where": "person",
+    "why": "A speaker must pause inside the bilingual command and verify the chained actions.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "lockscreen",
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "word-lists-02",
+    "section": "One copy of each word list (added 2026-12-11)",
+    "title": "Weekdays",
+    "where": "emulator",
+    "why": "Seeded dates and saved day chips expose weekday mapping and reminder wording.",
+    "needs": []
+  },
+  {
+    "id": "consent-languages-01",
+    "section": "The consent gate in any language (added 2026-12-11)",
+    "title": "English, as before",
+    "where": "emulator",
+    "why": "Android Bluetooth state and stand-in messages expose which English actions require approval.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "consent-languages-02",
+    "section": "The consent gate in any language (added 2026-12-11)",
+    "title": "Another language",
+    "where": "emulator",
+    "why": "Locale changes and operator logs expose approval and commitment flags for Hindi requests.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "consent-languages-03",
+    "section": "The consent gate in any language (added 2026-12-11)",
+    "title": "A recheck in another language",
+    "where": "emulator",
+    "why": "Scripted fallback and battery tool logs distinguish a fresh lookup from memory.",
+    "needs": []
+  },
+  {
+    "id": "typed-arguments-01",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Reminders",
+    "where": "emulator",
+    "why": "A controlled clock and multilingual tool inputs expose stored times and refusal cases.",
+    "needs": []
+  },
+  {
+    "id": "typed-arguments-02",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Routines and alarms",
+    "where": "phone",
+    "why": "The emulator checks day selection and Clock, but the arrival action needs home connectivity.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "typed-arguments-03",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Screen",
+    "where": "emulator",
+    "why": "Computed styles and saved panel positions expose each change and rejected colour.",
+    "needs": []
+  },
+  {
+    "id": "typed-arguments-04",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Checker verdict",
+    "where": "phone",
+    "why": "The emulator checks parsing, but scripted verdicts cannot prove live checker compatibility.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "typed-arguments-05",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Operator commands and icons",
+    "where": "emulator",
+    "why": "Scripted successes and failures expose activity icons and command errors in logs.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "typed-arguments-06",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Gestures",
+    "where": "person",
+    "why": "Someone must perform a closed-fist gesture in view of the camera.",
+    "needs": [
+      "camera",
+      "eyes"
+    ]
+  },
+  {
+    "id": "typed-arguments-07",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Voice",
+    "where": "person",
+    "why": "A listener must confirm the selected voice and automatic accent.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "typed-arguments-08",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Power sheet and settings rows",
+    "where": "emulator",
+    "why": "Android audio state and foreground activities reveal mute and settings navigation.",
+    "needs": [
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "typed-arguments-09",
+    "section": "Typed arguments and codes (added 2026-12-11)",
+    "title": "Stop messages",
+    "where": "emulator",
+    "why": "Missing credentials exercise the exact setup warning without any provider.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-set-01",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Standing reminder, home",
+    "where": "phone",
+    "why": "The emulator checks reminder storage, but repeated returns to home Wi-Fi need a real network.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-set-02",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Standing reminder, message",
+    "where": "emulator",
+    "why": "Stand-in posts from different senders exercise the background trigger.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "openclaw-set-03",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Standing reminder, mention and cancel",
+    "where": "emulator",
+    "why": "A seeded keyword and controlled weather request exercise matching and cancellation.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "openclaw-set-04",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Typed reminder arguments on every provider",
+    "where": "emulator",
+    "why": "Both scripted wire formats exercise array handling and saved recurrence.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-set-05",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Repeat guard",
+    "where": "emulator",
+    "why": "A repeated scripted call forces the guard at a measurable count.",
+    "needs": []
+  },
+  {
+    "id": "openclaw-set-06",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "About you",
+    "where": "person",
+    "why": "A person must judge whether live answers respect the profile only for local questions.",
+    "needs": [
+      "messenger",
+      "notification_access",
+      "eyes"
+    ]
+  },
+  {
+    "id": "openclaw-set-07",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Check my setup",
+    "where": "emulator",
+    "why": "Changing service and network state exercises the setup rows and refresh behavior.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "openclaw-set-08",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Overnight digest",
+    "where": "emulator",
+    "why": "Simulated charging and dated jobs expose digest scheduling, import and fallback.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
+    "id": "openclaw-set-09",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Telegram, pairing",
+    "where": "emulator",
+    "why": "Fake identity, update and reply endpoints exercise token setup and sender approval.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "openclaw-set-10",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Telegram, commands",
+    "where": "emulator",
+    "why": "The fake API records replies and timing while Android exposes timers and notices.",
+    "needs": [
+      "clock_app",
+      "telegram"
+    ]
+  },
+  {
+    "id": "openclaw-set-11",
+    "section": "The OpenClaw-inspired set (added 2026-12-11)",
+    "title": "Telegram, bad token",
+    "where": "emulator",
+    "why": "A fake authentication refusal exercises both settings surfaces.",
+    "needs": [
+      "telegram"
+    ]
+  },
+  {
+    "id": "blip-status-01",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Badge and words",
+    "where": "person",
+    "why": "Someone must hear TalkBack announce the problem as the access state changes.",
+    "needs": [
+      "accessibility",
+      "voice"
+    ]
+  },
+  {
+    "id": "blip-status-02",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Microphone and camera",
+    "where": "person",
+    "why": "A spoken wake and visual inspection must align the indicators with mic and camera use.",
+    "needs": [
+      "camera",
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "blip-status-03",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Resting models",
+    "where": "emulator",
+    "why": "Scripted quota limits can exhaust one or all routes and expose the countdown.",
+    "needs": []
+  },
+  {
+    "id": "blip-status-04",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Beside the STOP",
+    "where": "person",
+    "why": "Someone must watch the brief eye changes and compare the overlay with home.",
+    "needs": [
+      "accessibility",
+      "clock_app",
+      "eyes"
+    ]
+  },
+  {
+    "id": "blip-status-05",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Stuck and waiting",
+    "where": "person",
+    "why": "Someone must distinguish the fleeting expressions during a failed or delayed task.",
+    "needs": [
+      "accessibility",
+      "eyes"
+    ]
+  },
+  {
+    "id": "blip-status-06",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Password field",
+    "where": "person",
+    "why": "Someone must check the visor and hear TalkBack while password entry is refused.",
+    "needs": [
+      "accessibility",
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "blip-status-07",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Off",
+    "where": "emulator",
+    "why": "Android overlay state shows whether the companion follows the visibility switch.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "blip-status-08",
+    "section": "Blip: status light, privacy indicator, beside the STOP (added 2026-12-11)",
+    "title": "Model never sees it",
+    "where": "emulator",
+    "why": "Recorded operator steps and target coordinates can be checked against the overlay.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "boot-and-customize-01",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Cold start",
+    "where": "person",
+    "why": "Someone must watch for blank frames and alignment during the timed startup transition.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-02",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Stalled start",
+    "where": "emulator",
+    "why": "Delaying startup through CDP exposes both timed recovery controls.",
+    "needs": []
+  },
+  {
+    "id": "boot-and-customize-03",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Blip on home",
+    "where": "person",
+    "why": "A spoken wake and visual check must match the reactions to each phase.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-04",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Honest reactions",
+    "where": "person",
+    "why": "Someone must distinguish brief reactions to actual torch success, failure and a plain reply.",
+    "needs": [
+      "camera",
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-05",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Touch",
+    "where": "person",
+    "why": "Someone must recognize each gesture reaction and check adjacent controls stay idle.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-06",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Off, offline, asleep",
+    "where": "person",
+    "why": "Someone must compare appearance across screens and recognize offline and idle motion.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-07",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Reduced motion and TalkBack",
+    "where": "person",
+    "why": "Someone must verify stillness and hear exactly what TalkBack announces.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-08",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Smoothness",
+    "where": "person",
+    "why": "A person must judge visible stutter while speaking and scrolling.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "boot-and-customize-09",
+    "section": "Boot screen, Blip and the Rust-backed Customize (added 2026-12-10)",
+    "title": "Customize still works",
+    "where": "emulator",
+    "why": "WebView styles and card state can be compared after manual and scripted changes.",
+    "needs": []
+  },
+  {
+    "id": "review-fixes-01",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "Wake, then a pause",
+    "where": "person",
+    "why": "A speaker must compare delayed speech, wake silence and follow-up silence.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "review-fixes-02",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "Mic refused",
+    "where": "person",
+    "why": "Permission recovery requires a successful spoken wake after granting access.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "review-fixes-03",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "Wake offline",
+    "where": "person",
+    "why": "Repeated spoken wake attempts must exercise warning suppression offline.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "review-fixes-04",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "Speech engine that won't start",
+    "where": "emulator",
+    "why": "Disabling Android TTS exposes warning count and recovery time for both reply lengths.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "review-fixes-05",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "No false speech warning",
+    "where": "person",
+    "why": "Someone must hear each short answer and check that no warning appears.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "review-fixes-06",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "Theme share",
+    "where": "emulator",
+    "why": "Android sharing and file import can round-trip a saved theme.",
+    "needs": []
+  },
+  {
+    "id": "review-fixes-07",
+    "section": "Review fixes (added 2026-12-10, ported onto 3.2.0-rc.3 on 2026-12-16)",
+    "title": "A routine that failed runs again",
+    "where": "emulator",
+    "why": "Network failure and STOP can be compared through same-day routine state.",
+    "needs": []
+  },
+  {
+    "id": "teach-by-showing-01",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Record",
+    "where": "emulator",
+    "why": "Clock events exercise recording, label parameterization and saving.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-02",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Refusals",
+    "where": "emulator",
+    "why": "Android controls with missing identifiers and password fields exercise both refusals.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "teach-by-showing-03",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Test runs",
+    "where": "emulator",
+    "why": "The Clock alarm list and verification count reveal all three replays.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-04",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "STOP mid-replay",
+    "where": "emulator",
+    "why": "Interrupting Clock replay exposes partial steps and unchanged verification count.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-05",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Drift",
+    "where": "emulator",
+    "why": "Switching Clock tabs removes the target and exposes the disabled state.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-06",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Model",
+    "where": "emulator",
+    "why": "The promoted trigger can be compared with the tool row and Clock actions.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-07",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "\"Run my … playbook\"",
+    "where": "emulator",
+    "why": "Identical input before and after promotion exposes eligibility and execution.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "teach-by-showing-08",
+    "section": "Teach by showing (added 2026-12-09)",
+    "title": "Easier cards",
+    "where": "emulator",
+    "why": "Recording, promotion, edits and induced Clock drift exercise the entire card lifecycle.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "tool-definitions-01",
+    "section": "One definition per tool (added 2026-12-04)",
+    "title": "A tool through the model",
+    "where": "phone",
+    "why": "The emulator checks the model tool and label, but a physical flash must turn on.",
+    "needs": [
+      "camera"
+    ]
+  },
+  {
+    "id": "tool-definitions-02",
+    "section": "One definition per tool (added 2026-12-04)",
+    "title": "A group loaded on demand",
+    "where": "emulator",
+    "why": "Scripted tool loading and a controlled place lookup expose call order and the saved pin.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "tool-definitions-03",
+    "section": "One definition per tool (added 2026-12-04)",
+    "title": "Permission gate",
+    "where": "emulator",
+    "why": "Disabling accessibility exercises the access request before any operator action.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "tool-definitions-04",
+    "section": "One definition per tool (added 2026-12-04)",
+    "title": "Direct command",
+    "where": "phone",
+    "why": "The emulator checks zero model calls, but a physical flash must switch off.",
+    "needs": [
+      "camera"
+    ]
+  },
+  {
+    "id": "several-commands-01",
+    "section": "Several commands in one request (added 2026-12-04)",
+    "title": "Alarm, then something else",
+    "where": "emulator",
+    "why": "Clock entries, DND state and request counts expose ordering and duplicate actions.",
+    "needs": [
+      "dnd_access",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "several-commands-02",
+    "section": "Several commands in one request (added 2026-12-04)",
+    "title": "Two switches, one per round",
+    "where": "phone",
+    "why": "The emulator checks weather and DND, but the torch step needs a physical flash.",
+    "needs": [
+      "dnd_access",
+      "web",
+      "camera"
+    ]
+  },
+  {
+    "id": "several-commands-03",
+    "section": "Several commands in one request (added 2026-12-04)",
+    "title": "One command stays one model call",
+    "where": "emulator",
+    "why": "The server and performance sheet can count calls independently of command success.",
+    "needs": []
+  },
+  {
+    "id": "several-commands-04",
+    "section": "Several commands in one request (added 2026-12-04)",
+    "title": "No double alarm",
+    "where": "emulator",
+    "why": "Clock entries can be counted after a scripted single alarm request.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "several-commands-05",
+    "section": "Several commands in one request (added 2026-12-04)",
+    "title": "From WhatsApp",
+    "where": "phone",
+    "why": "The emulator checks Clock and blocked steps, but returning a WhatsApp reply needs real actions.",
+    "needs": [
+      "notification_access",
+      "clock_app",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "second-pass-01",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Direct chain, no model",
+    "where": "phone",
+    "why": "The emulator checks routing, media and alarms, but the torch steps need hardware.",
+    "needs": [
+      "dnd_access",
+      "clock_app",
+      "camera"
+    ]
+  },
+  {
+    "id": "second-pass-02",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "STOP mid-chain",
+    "where": "emulator",
+    "why": "Stopping between observable volume steps exposes whether the chain continues.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-03",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Long chain through the model",
+    "where": "phone",
+    "why": "The emulator checks four actions and round order, but the flash must actually light.",
+    "needs": [
+      "dnd_access",
+      "clock_app",
+      "web",
+      "camera"
+    ]
+  },
+  {
+    "id": "second-pass-04",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Bluetooth after an alarm",
+    "where": "emulator",
+    "why": "Clock entries and Android Bluetooth adapter state can be inspected on a Bluetooth AVD.",
+    "needs": [
+      "clock_app",
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "second-pass-05",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Repeats",
+    "where": "phone",
+    "why": "The emulator checks volume increments, but Spotify must advance three tracks.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-06",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Alarm, then a phone task",
+    "where": "phone",
+    "why": "The emulator checks the alarm and handoff, but YouTube must play the requested content.",
+    "needs": [
+      "accessibility",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "second-pass-07",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Second phone task",
+    "where": "phone",
+    "why": "The emulator checks second-call refusal, but the first task requires YouTube playback.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "second-pass-08",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "One-step endings",
+    "where": "phone",
+    "why": "The emulator checks DND and model counts, but the torch requires a physical flash.",
+    "needs": [
+      "dnd_access",
+      "camera"
+    ]
+  },
+  {
+    "id": "second-pass-09",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Single command",
+    "where": "emulator",
+    "why": "The server and Clock independently expose request and alarm counts.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "second-pass-10",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Pauses inside a chain",
+    "where": "person",
+    "why": "A speaker must pause mid-command using both real microphone entry paths.",
+    "needs": [
+      "clock_app",
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-11",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "One-breath latency",
+    "where": "person",
+    "why": "Someone must speak a short wake command to measure end-of-speech latency.",
+    "needs": [
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-12",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Long chain",
+    "where": "person",
+    "why": "A speaker must sustain a long command through the capture limit.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-13",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Soft speech",
+    "where": "person",
+    "why": "Someone must speak quietly enough to test early endpoint detection.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-14",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Joiner then pause",
+    "where": "person",
+    "why": "A speaker must compare resuming after a conjunction with remaining silent.",
+    "needs": [
+      "clock_app",
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-15",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "No false joins",
+    "where": "person",
+    "why": "Spoken English and Hinglish endings must pass through real recognition.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-16",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Busy wake",
+    "where": "person",
+    "why": "Someone must wake the assistant during playback and distinguish self-triggering.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-17",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Mic sharing",
+    "where": "person",
+    "why": "A speaker must use consecutive voice entry paths to verify microphone handoff.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "second-pass-18",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Gemini 3 after another route",
+    "where": "phone",
+    "why": "The emulator checks mixed history construction, but real Gemini routes must accept it.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-19",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Mistral mid-chain",
+    "where": "phone",
+    "why": "The emulator checks rewritten identifiers, but Mistral must accept them.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-20",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Malformed call",
+    "where": "phone",
+    "why": "The emulator checks HTTP errors, but its scripts cannot emit the malformed-call finish reason.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-21",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "History window",
+    "where": "phone",
+    "why": "The emulator checks history trimming, but Gemini must validate the resulting turn order.",
+    "needs": []
+  },
+  {
+    "id": "second-pass-22",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Play, then another app",
+    "where": "phone",
+    "why": "The emulator checks the chat step, but YouTube must establish actual earlier playback.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "second-pass-23",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "One text, two people",
+    "where": "phone",
+    "why": "The emulator checks duplicate protection, but delivery needs all three messaging apps.",
+    "needs": [
+      "accessibility",
+      "real_whatsapp",
+      "telegram"
+    ]
+  },
+  {
+    "id": "second-pass-24",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Change plus lookup",
+    "where": "emulator",
+    "why": "Android settings and operator logs expose whether each risk level suspends the task.",
+    "needs": [
+      "accessibility",
+      "bluetooth"
+    ]
+  },
+  {
+    "id": "second-pass-25",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "App opened first",
+    "where": "phone",
+    "why": "The emulator checks goal parsing, but resolving YouTube and Gmail needs installed apps.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "second-pass-26",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Partial chain",
+    "where": "emulator",
+    "why": "A scripted mid-task failure exposes completed and missing steps in both outputs.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "second-pass-27",
+    "section": "Second pass (added 2026-12-04)",
+    "title": "Single playback still strict",
+    "where": "phone",
+    "why": "The emulator checks paused media handling, but the specified Spotify session needs the app.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "third-pass-01",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "Said another way",
+    "where": "person",
+    "why": "Spoken wake recognition and actual flashlight operation are part of the command set.",
+    "needs": [
+      "clock_app",
+      "camera",
+      "voice"
+    ]
+  },
+  {
+    "id": "third-pass-02",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "Still the model",
+    "where": "emulator",
+    "why": "Only model routing and request count are asserted for these phrases.",
+    "needs": []
+  },
+  {
+    "id": "third-pass-03",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "Learned after two",
+    "where": "phone",
+    "why": "The emulator checks learning and forgetting, but the learned action must switch a real torch.",
+    "needs": [
+      "dnd_access",
+      "camera"
+    ]
+  },
+  {
+    "id": "third-pass-04",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "Values",
+    "where": "emulator",
+    "why": "Clock duration and absence of a new server call prove parameter substitution.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "third-pass-05",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "Not learned",
+    "where": "emulator",
+    "why": "Stand-in messages and local follow-ups exercise the excluded learning paths.",
+    "needs": [
+      "messenger",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "third-pass-06",
+    "section": "Third pass: words and learned phrasings (added 2026-12-04)",
+    "title": "TV paired",
+    "where": "phone",
+    "why": "The emulator checks phrase storage, but ambiguity must be tested with a paired TV.",
+    "needs": [
+      "tv"
+    ]
+  },
+  {
+    "id": "reminders-emergency-01",
+    "section": "Reminders and emergency numbers (added 2026-12-03)",
+    "title": "Emergency number",
+    "where": "phone",
+    "why": "The emulator checks dialer prefill, but normal calling and no-SIM behavior need a handset.",
+    "needs": []
+  },
+  {
+    "id": "reminders-emergency-02",
+    "section": "Reminders and emergency numbers (added 2026-12-03)",
+    "title": "Reminders on another day",
+    "where": "emulator",
+    "why": "Controlled dates and Clock state distinguish later agenda entries from same-day alarms.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "editor-and-wake-01",
+    "section": "The editor, and the wake word when JARVIS is closed (added 2026-12-02)",
+    "title": "Closed means not listening",
+    "where": "person",
+    "why": "Someone must use the spoken wake phrase after minimizing and reopening.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "editor-and-wake-02",
+    "section": "The editor, and the wake word when JARVIS is closed (added 2026-12-02)",
+    "title": "Edit by hand",
+    "where": "emulator",
+    "why": "Version history, exported PDF text and saved content expose edits and discard behavior.",
+    "needs": []
+  },
+  {
+    "id": "editor-and-wake-03",
+    "section": "The editor, and the wake word when JARVIS is closed (added 2026-12-02)",
+    "title": "JARVIS edits",
+    "where": "emulator",
+    "why": "Scripted editor calls exercise artifact targeting, versioning and live refresh.",
+    "needs": []
+  },
+  {
+    "id": "editor-and-wake-04",
+    "section": "The editor, and the wake word when JARVIS is closed (added 2026-12-02)",
+    "title": "No editor tools until asked",
+    "where": "emulator",
+    "why": "Tool traces reveal whether editing was offered before the editor loaded.",
+    "needs": []
+  },
+  {
+    "id": "faster-answers-01",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Thinking caps",
+    "where": "phone",
+    "why": "The emulator checks request settings, but real models must accept them and improve latency.",
+    "needs": [
+      "messenger",
+      "accessibility",
+      "dnd_access",
+      "camera"
+    ]
+  },
+  {
+    "id": "faster-answers-02",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Web search",
+    "where": "phone",
+    "why": "The emulator checks citation display, but speed comparisons require live searches.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "faster-answers-03",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Keenable search backup",
+    "where": "phone",
+    "why": "The emulator checks fallback routing, but Keenable must supply results and reject bad keys.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "faster-answers-04",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Groq with the request note after the history",
+    "where": "person",
+    "why": "A spoken question and live provider responses are needed to verify brevity and compatibility.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "faster-answers-05",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Groq token pacing",
+    "where": "phone",
+    "why": "The emulator checks route attempts, but actual per-key token budgets need Groq.",
+    "needs": []
+  },
+  {
+    "id": "faster-answers-06",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Qwen 3 on Groq",
+    "where": "phone",
+    "why": "The emulator checks reasoning settings, but Groq must accept both Qwen request types.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "faster-answers-07",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Warm-up",
+    "where": "person",
+    "why": "Spoken and typed starts must be timed against real provider connections.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "faster-answers-08",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Phone task",
+    "where": "person",
+    "why": "Someone must compare audible summary onset after equivalent live tasks.",
+    "needs": [
+      "accessibility",
+      "voice"
+    ]
+  },
+  {
+    "id": "faster-answers-09",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Location",
+    "where": "emulator",
+    "why": "Lookup counts and coordinates in fake web requests reveal caching and pin precedence.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "faster-answers-10",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Memory, with a Vertex credential",
+    "where": "phone",
+    "why": "The emulator checks deletion timing, but semantic retrieval requires Vertex embeddings.",
+    "needs": []
+  },
+  {
+    "id": "faster-answers-11",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Tasks sheet and STOP overlay",
+    "where": "emulator",
+    "why": "A seeded journal and delayed tasks expose the sheet and overlay lifecycle.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "faster-answers-12",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "Chat",
+    "where": "person",
+    "why": "Someone must judge keyboard resizing, entry animation and long-chat scrolling.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "faster-answers-13",
+    "section": "Faster answers, and the chat and GUI restyle (added 2026-12-02)",
+    "title": "GUI",
+    "where": "person",
+    "why": "Someone must judge pressed states, motion and warning clarity across phone and desktop.",
+    "needs": [
+      "pc",
+      "eyes"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-01",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "STOP while thinking",
+    "where": "person",
+    "why": "Someone must confirm that stopping early leaves speech silent and the next request works.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-02",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "STOP while speaking",
+    "where": "person",
+    "why": "Someone must hear speech stop even when interrupted just after onset.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-03",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "STOP during a phone task's model call",
+    "where": "emulator",
+    "why": "A stalled operator reply exposes cancellation timing and subsequent route availability.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-04",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "Contacts",
+    "where": "person",
+    "why": "Seeded contacts cover matching, but a person must judge visible delay at scale.",
+    "needs": [
+      "messenger",
+      "eyes"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-05",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "Math",
+    "where": "person",
+    "why": "Someone must inspect glyphs and hear the spoken mathematical expression.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-06",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "Code preview",
+    "where": "person",
+    "why": "Preview navigation is scriptable, but a listener must check that code is never spoken.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "stop-contacts-docs-07",
+    "section": "STOP, contacts, math, code previews and Docs (added 2026-12-02)",
+    "title": "Docs",
+    "where": "emulator",
+    "why": "Search, example submission and Back navigation are observable in the app.",
+    "needs": []
+  },
+  {
+    "id": "rust-core-01",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "A plain chat turn and a direct command",
+    "where": "phone",
+    "why": "The emulator checks chat and Clock, but actual flashlight activation needs hardware.",
+    "needs": [
+      "clock_app",
+      "camera"
+    ]
+  },
+  {
+    "id": "rust-core-02",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Routing",
+    "where": "emulator",
+    "why": "A scripted failed route and successful successor expose fallback and attempt history.",
+    "needs": []
+  },
+  {
+    "id": "rust-core-03",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Memory",
+    "where": "emulator",
+    "why": "The recall request can be checked for a unique saved fact before the scripted reply.",
+    "needs": []
+  },
+  {
+    "id": "rust-core-04",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Pooled HTTP connections",
+    "where": "phone",
+    "why": "The emulator checks retry logic, but real connection reuse and cellular handoff need hardware.",
+    "needs": []
+  },
+  {
+    "id": "rust-core-05",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Quota survives a relaunch",
+    "where": "emulator",
+    "why": "A scripted quota failure can be checked against persisted route state after relaunch.",
+    "needs": []
+  },
+  {
+    "id": "rust-core-06",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Reminders",
+    "where": "emulator",
+    "why": "Controlled local time, Clock entries and agenda state expose parsing and scheduling.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
+    "id": "rust-core-07",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "TV",
+    "where": "phone",
+    "why": "The emulator checks address parsing, but a paired TV must receive both commands.",
+    "needs": [
+      "tv"
+    ]
+  },
+  {
+    "id": "rust-core-08",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "Settings ▸ Models",
+    "where": "person",
+    "why": "Someone must compare live provider lists and ranking results with the prior display.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "rust-core-09",
+    "section": "The Rust core (added 2026-12-01)",
+    "title": "The split useBrain",
+    "where": "person",
+    "why": "A live wake phrase and authenticated PC task are part of the regression check.",
+    "needs": [
+      "accessibility",
+      "pc",
+      "voice"
+    ]
+  },
+  {
+    "id": "bug-hunt-fixes-01",
+    "section": "Fixes from the 2026-12-01 bug hunt",
+    "title": "WhatsApp send",
+    "where": "phone",
+    "why": "The emulator checks empty-field logic, but actual WhatsApp accessibility readback is decisive.",
+    "needs": [
+      "accessibility",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "bug-hunt-fixes-02",
+    "section": "Fixes from the 2026-12-01 bug hunt",
+    "title": "Home weather and a pin",
+    "where": "emulator",
+    "why": "Distinct fake weather responses expose pin changes and restoration.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "bug-hunt-fixes-03",
+    "section": "Fixes from the 2026-12-01 bug hunt",
+    "title": "Clipboard from the background",
+    "where": "emulator",
+    "why": "A background routine exercises Android clipboard denial without a PC.",
+    "needs": []
+  },
+  {
+    "id": "bug-hunt-fixes-04",
+    "section": "Fixes from the 2026-12-01 bug hunt",
+    "title": "A phone task, twice quickly",
+    "where": "emulator",
+    "why": "Overlapping tasks and operator request logs reveal whether a second task starts.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "webgl-background-01",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "The orb",
+    "where": "person",
+    "why": "Someone must speak and judge the moving shader and background through repeated remounts.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "webgl-background-02",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "Tilt",
+    "where": "person",
+    "why": "Someone must tilt the phone and assess motion and settling in both directions.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "webgl-background-03",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "Status",
+    "where": "person",
+    "why": "Someone must recognize changes in depth, ripples and particle speed.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "webgl-background-04",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "Scroll",
+    "where": "person",
+    "why": "Someone must judge the direction and easing of particle motion while scrolling.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "webgl-background-05",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "Background and back",
+    "where": "emulator",
+    "why": "Successive captured frames after resume expose a black or frozen WebGL surface.",
+    "needs": []
+  },
+  {
+    "id": "webgl-background-06",
+    "section": "The 3D background and the WebGL orb (added 2026-11-30)",
+    "title": "Battery and heat",
+    "where": "phone",
+    "why": "The emulator can switch scenes, but only device telemetry reveals battery and heat changes.",
+    "needs": []
+  },
+  {
+    "id": "model-ladder-01",
+    "section": "The model ladder when Gemini is overloaded (added 2026-11-30)",
+    "title": "A photo question, then Tasks ▸ Tool performance",
+    "where": "emulator",
+    "why": "Scripted overloads on an attached image request expose timing and repeated routes.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-01",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "A page",
+    "where": "phone",
+    "why": "The emulator checks viewer navigation, but a live model must generate a working calculator.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-02",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Edit in place",
+    "where": "phone",
+    "why": "The emulator checks revision and cutoff handling, but actual Groq completion needs a live call.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-03",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "A document and code",
+    "where": "person",
+    "why": "Someone must judge readability of generated headings, lists and emphasis.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "artifacts-04",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Share",
+    "where": "phone",
+    "why": "The emulator checks share intents, but actual external handlers must open all three formats.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-05",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Save as PDF",
+    "where": "person",
+    "why": "Someone must judge saved PDF readability and check the Samsung print default.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "artifacts-06",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "☰ ▸ Artifacts",
+    "where": "emulator",
+    "why": "Seeded artifacts exercise ordering, navigation, deletion and persistence across restarts.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-07",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Sealed off",
+    "where": "emulator",
+    "why": "Controlled page content exercises browser dispatch, blocked links and viewer isolation.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "artifacts-08",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Not every answer",
+    "where": "phone",
+    "why": "The emulator checks rendering, but a scripted reply predetermines the model's card choice.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-09",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Back with two sheets",
+    "where": "emulator",
+    "why": "Android Back and the remaining sheet stack reveal which layer closed.",
+    "needs": []
+  },
+  {
+    "id": "artifacts-10",
+    "section": "Artifacts: pages, documents and code (added 2026-11-30)",
+    "title": "Edit after a restart",
+    "where": "emulator",
+    "why": "Scripted edits against restored history exercise artifact identity and version increments.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-01",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "First look",
+    "where": "emulator",
+    "why": "Fake weather and restored session data allow checking greeting, suggestions and bar position.",
+    "needs": [
+      "web"
+    ]
+  },
+  {
+    "id": "phone-home-02",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "The bar and the keyboard",
+    "where": "emulator",
+    "why": "IME bounds and WebView controls expose keyboard clearance and the send action.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-03",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "The orb is the button",
+    "where": "person",
+    "why": "Someone must interrupt a spoken sentence and inspect the changing listening and Stop effects.",
+    "needs": [
+      "accessibility",
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "phone-home-04",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "The answer in place",
+    "where": "emulator",
+    "why": "Scripted replies, a cancelled send and view bounds expose history and reset behavior.",
+    "needs": [
+      "messenger",
+      "web"
+    ]
+  },
+  {
+    "id": "phone-home-05",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "One Stop at a time",
+    "where": "emulator",
+    "why": "Android TTS state and visible control counts reveal where Stop appears during navigation.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "phone-home-06",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "The ☰",
+    "where": "person",
+    "why": "A spoken wake from the lock screen must produce the background unread indicator.",
+    "needs": [
+      "lockscreen",
+      "voice"
+    ]
+  },
+  {
+    "id": "phone-home-07",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "The + in the bar",
+    "where": "person",
+    "why": "A spoken search must consume the web chip alongside the other menu paths.",
+    "needs": [
+      "web",
+      "voice"
+    ]
+  },
+  {
+    "id": "phone-home-08",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "Reading files",
+    "where": "person",
+    "why": "Someone must judge the Gemini PDF summary and check that file instructions stay inert.",
+    "needs": [
+      "camera",
+      "eyes"
+    ]
+  },
+  {
+    "id": "phone-home-09",
+    "section": "The redesigned phone home (added 2026-11-30)",
+    "title": "Routines in Ideas",
+    "where": "emulator",
+    "why": "Saved routines, run effects and confirmation state can be compared across both entry points.",
+    "needs": []
+  },
+  {
+    "id": "forced-tool-calls-01",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "Repeated switches",
+    "where": "phone",
+    "why": "The emulator checks DND and request traces, but repeated torch changes need a physical flash.",
+    "needs": [
+      "dnd_access",
+      "camera"
+    ]
+  },
+  {
+    "id": "forced-tool-calls-02",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "Plain questions stay quick",
+    "where": "phone",
+    "why": "The emulator checks tool counts, but genuine latency and tool choice require a live model.",
+    "needs": []
+  },
+  {
+    "id": "forced-tool-calls-03",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "Groq answering in words",
+    "where": "phone",
+    "why": "The emulator checks fallback handling, but only Groq can establish its actual error format.",
+    "needs": []
+  },
+  {
+    "id": "forced-tool-calls-04",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "Groq and real actions",
+    "where": "phone",
+    "why": "The emulator checks DND and text handling, but real Groq responses and flash changes matter.",
+    "needs": [
+      "dnd_access",
+      "camera"
+    ]
+  },
+  {
+    "id": "forced-tool-calls-05",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "One step, one model call",
+    "where": "emulator",
+    "why": "Scripted tool calls and server counts reveal whether the app ends each turn immediately.",
+    "needs": [
+      "messenger",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "forced-tool-calls-06",
+    "section": "Forced tool calls, the reply tool and one-step endings (added 2026-11-30)",
+    "title": "A mismatch still gets reviewed",
+    "where": "emulator",
+    "why": "A deliberately mismatched tool call exercises review against unchanged DND state.",
+    "needs": [
+      "dnd_access"
+    ]
+  },
+  {
+    "id": "assistant-sheet-01",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Set the role from the app",
+    "where": "emulator",
+    "why": "Android default app settings expose the chosen assistant role.",
+    "needs": []
+  },
+  {
+    "id": "assistant-sheet-02",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Gestures",
+    "where": "phone",
+    "why": "The emulator checks standard gestures, but Samsung side-key routing requires that handset.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "assistant-sheet-03",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Sheet over the app",
+    "where": "person",
+    "why": "Someone must check that the underlying app remains visible as the listening sheet rises.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "assistant-sheet-04",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "It gets out of the way",
+    "where": "person",
+    "why": "A listener must confirm speech before dismissal and test the timing of interruptions.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "assistant-sheet-05",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Approval inside the sheet",
+    "where": "emulator",
+    "why": "Denial can be verified through sheet state and the absence of a messenger launch.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "assistant-sheet-06",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "\"Hey Jarvis\" over another app",
+    "where": "person",
+    "why": "A speaker must test live wakes and watch for unintended activation during video playback.",
+    "needs": [
+      "accessibility",
+      "lockscreen",
+      "voice"
+    ]
+  },
+  {
+    "id": "assistant-sheet-07",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Comes back whole",
+    "where": "emulator",
+    "why": "Window and activity state expose full-screen restoration from both launch paths.",
+    "needs": []
+  },
+  {
+    "id": "assistant-sheet-08",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Cold start",
+    "where": "person",
+    "why": "Someone must listen for greeting overlap and watch for a flash of the full app.",
+    "needs": [
+      "voice",
+      "eyes"
+    ]
+  },
+  {
+    "id": "assistant-sheet-09",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "No late mic",
+    "where": "emulator",
+    "why": "Android recording state reveals any unwanted microphone restart after rotation or resume.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "assistant-sheet-10",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Auto-send",
+    "where": "person",
+    "why": "A speaker must vary pauses and ambient noise to exercise automatic endpoint detection.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "assistant-sheet-11",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Instant commands",
+    "where": "phone",
+    "why": "The emulator checks Clock and prompts, but the flash and installed YouTube apps need a phone.",
+    "needs": [
+      "dnd_access",
+      "clock_app",
+      "lockscreen",
+      "camera"
+    ]
+  },
+  {
+    "id": "assistant-sheet-12",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Message prompt",
+    "where": "emulator",
+    "why": "Card content and stand-in message counts expose both decisions.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "assistant-sheet-13",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "App control guide",
+    "where": "emulator",
+    "why": "A sideloaded APK on Android can exercise restricted settings, navigation and grant refresh.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "assistant-sheet-14",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Simpler home",
+    "where": "emulator",
+    "why": "Saved layouts and access changes expose default cards and conditional status visibility.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "assistant-sheet-15",
+    "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
+    "title": "Shorter Settings",
+    "where": "emulator",
+    "why": "WebView navigation and expanded state expose each shortcut and Back behavior.",
+    "needs": []
+  },
+  {
+    "id": "outside-requests-01",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "Install",
+    "where": "emulator",
+    "why": "An in-place Android update can be checked against seeded data and the accessibility grant.",
+    "needs": [
+      "accessibility"
+    ]
+  },
+  {
+    "id": "outside-requests-02",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "Shared link",
+    "where": "phone",
+    "why": "The emulator checks link extraction and timer suppression, but playback needs a TV.",
+    "needs": [
+      "clock_app",
+      "tv"
+    ]
+  },
+  {
+    "id": "outside-requests-03",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "Netflix show page",
+    "where": "phone",
+    "why": "The emulator checks launch routing, but Netflix must autoplay on a fresh profile title.",
+    "needs": [
+      "tv"
+    ]
+  },
+  {
+    "id": "outside-requests-04",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "TV mute",
+    "where": "phone",
+    "why": "The emulator checks reply branches, but actual TV mute state must match both commands.",
+    "needs": [
+      "tv"
+    ]
+  },
+  {
+    "id": "outside-requests-05",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "PC request stays out of history",
+    "where": "phone",
+    "why": "The emulator checks history filtering, but Windows must originate the intervening timer.",
+    "needs": [
+      "clock_app",
+      "pc"
+    ]
+  },
+  {
+    "id": "outside-requests-06",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "Still on screen",
+    "where": "phone",
+    "why": "The emulator checks persistence, but the restored exchange must originate on a paired PC.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "outside-requests-07",
+    "section": "Outside requests, shared links and TV mute (added 2026-11-28)",
+    "title": "Same through WhatsApp",
+    "where": "phone",
+    "why": "The emulator checks history isolation, but a second phone must deliver the WhatsApp request.",
+    "needs": [
+      "notification_access",
+      "clock_app",
+      "real_whatsapp"
+    ]
+  }
+]

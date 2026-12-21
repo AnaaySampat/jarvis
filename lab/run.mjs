@@ -1,0 +1,83 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, mkdirSync, writeFileSync, accessSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { start } from "./server/index.mjs";
+import { validate, result } from "./runner/spec.mjs";
+import { nativeLab } from "./runner/build.mjs";
+import { boot } from "./runner/android.mjs";
+import { webview } from "./runner/cdp.mjs";
+import { configured, run } from "./runner/run.mjs";
+
+const root = import.meta.dirname;
+const debug = "../jarvis-studio-gui/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk";
+const messenger = join(root,"messenger/build/outputs/apk/debug/messenger-debug.apk");
+
+async function main() {
+  const {values,positionals} = parseArgs({allowPositionals:true,options:{
+    list:{type:"boolean"},keep:{type:"boolean"},apk:{type:"string"},
+  }});
+  const folder = join(root,"scenarios");
+  const specs = new Map();
+  for (const file of readdirSync(folder).filter(f=>f.endsWith(".json")).sort()) {
+    const s = validate(JSON.parse(readFileSync(join(folder,file),"utf8")));
+    if (specs.has(s.id)) throw Error("Duplicate scenario " + s.id);
+    specs.set(s.id,s);
+  }
+  const selected = positionals.length ? positionals.map(id=>{
+    if (!specs.has(id)) throw Error("Unknown scenario " + id);
+    return specs.get(id);
+  }) : [...specs.values()];
+  if (!selected.length) throw Error("No scenarios");
+  if (values.list) {
+    for (const s of selected) console.log(s.id + "  " + s.title);
+    return;
+  }
+  const apk = values.apk ? resolve(process.env.INIT_CWD || process.cwd(),values.apk) : resolve(root,debug);
+  const report = {build:apk,apk_sha256:null,device:null,started:new Date().toISOString(),scenarios:[]};
+  const results = join(root,"results");
+  mkdirSync(results,{recursive:true});
+  function note(entry, since) {
+    entry.ms = Date.now()-since;
+    report.scenarios.push(entry);
+    writeFileSync(join(results,"latest.json"),JSON.stringify(report,null,2)+"\n");
+    console.log(entry.id,entry.verdict,...entry.failures);
+    if (entry.verdict !== "passed") process.exitCode = 1;
+  }
+  let server, d;
+  const started = Date.now();
+  try {
+    const bytes = readFileSync(apk);
+    report.apk_sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (!nativeLab(bytes)) throw Error("Use a JARVIS_LAB debug APK with the native network rewrite");
+    accessSync(messenger);
+    server = await start();
+    d = await boot(values.keep);
+    report.device = d.serial + " jarvis_lab";
+    await d.install(apk,messenger);
+    await d.open();
+    const initial = await webview(d);
+    try { await configured(initial,{providerMode:"gemini",model:"gemini-3.6-flash",autoSwitchModels:true},true); }
+    finally { await initial.close(); }
+    await d.save();
+    for (const [index,s] of selected.entries()) {
+      const since = Date.now();
+      try {
+        if (index) await d.restore();
+        const view = await webview(d);
+        let entry;
+        try { entry = await run(s,d,view); }
+        finally { await view.close(); }
+        note(entry,since);
+      } catch (e) { note(result(s,[],[],e.message),since); }
+    }
+  } catch (err) {
+    for (const s of selected.slice(report.scenarios.length)) note(result(s,[],[],err.message),started);
+  } finally {
+    server?.close();
+    server?.closeAllConnections();
+    await d?.close();
+  }
+}
+
+main().catch(e=>{ console.error(e.message); process.exitCode = 1; });

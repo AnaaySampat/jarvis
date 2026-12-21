@@ -4,6 +4,7 @@
   "version": "3.2.0",
   "type": "module",
   "scripts": {
+    "lab": "node ../lab/run.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

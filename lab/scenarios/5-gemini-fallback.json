@@ -1,0 +1,50 @@
+{
+  "id": "gemini-fallback",
+  "title": "After Gemini overload the same question reaches Groq",
+  "kind": "state",
+  "checks": ["model-ladder-01"],
+  "needs": [],
+  "setup": {
+    "settings": {
+      "providerMode": "gemini",
+      "model": "gemini-3.6-flash",
+      "autoSwitchModels": true
+    }
+  },
+  "model": [
+    {
+      "when": "rainbow",
+      "status": 503,
+      "times": 2,
+      "body": {
+        "error": {
+          "message": "Model overloaded",
+          "status": "UNAVAILABLE"
+        }
+      }
+    },
+    {
+      "when": "rainbow",
+      "toolCalls": [
+        {
+          "name": "reply",
+          "args": {
+            "text": "Light separates into colors as it passes through raindrops.",
+            "done": false
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    { "say": "Why does a rainbow have different colors?" }
+  ],
+  "expect": [
+    {
+      "model": {
+        "chat": 3,
+        "routes": ["gemini:503", "gemini:503", "groq:200"]
+      }
+    }
+  ]
+}
