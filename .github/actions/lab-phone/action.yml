@@ -39,9 +39,16 @@ runs:
       shell: bash
       working-directory: jarvis-studio-gui
       run: bash ./src-tauri/gen/android/gradlew -p ../lab/messenger assembleDebug -q
+    # The emulator's own software renderer (swiftshader) segfaults on these machines a few minutes
+    # in, always; Mesa's on a made-up screen doesn't. Measured 2026-12-21, eight setups side by side.
     - name: Settings for a machine without a graphics card
       shell: bash
       run: |
-        echo LAB_GPU=swiftshader_indirect >> "$GITHUB_ENV"
+        sudo apt-get update -q
+        sudo apt-get install -yq xvfb libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers > /dev/null
+        nohup Xvfb :99 -screen 0 1280x1024x24 > /dev/null 2>&1 &
+        echo DISPLAY=:99 >> "$GITHUB_ENV"
+        echo LAB_GPU=host >> "$GITHUB_ENV"
+        echo LAB_ONCE=1 >> "$GITHUB_ENV"
         echo LAB_MEMORY=4096 >> "$GITHUB_ENV"
         echo LAB_PATIENCE=2 >> "$GITHUB_ENV"

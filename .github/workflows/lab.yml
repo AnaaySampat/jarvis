@@ -1,9 +1,12 @@
-# Temporary: which emulator settings survive on GitHub's machines? The real lab.yml is in 35c65ed.
+# JARVIS on emulators against a fake internet and a stand-in messenger (lab/README.md).
+# The two apps pass between jobs in the build cache, never as a download: the messenger has
+# WhatsApp's package name and must not be published.
 name: Lab
 
 on:
   push:
     branches: [claude/proving-ground]
+  workflow_dispatch:
 
 concurrency:
   group: lab-${{ github.ref }}
@@ -22,6 +25,7 @@ jobs:
       key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v4
+      # A change to the scenarios alone doesn't build the app again.
       - id: key
         run: echo "key=lab-apk-${{ hashFiles('jarvis-studio-gui/**') }}" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/lab-app
@@ -29,52 +33,47 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           apk: ${{ env.APK }}
 
-  probe:
+  scenarios:
     needs: build
-    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {name: swiftshader-once, gpu: swiftshader, once: 1}
-          - {name: swiftshader-novulkan, gpu: swiftshader, flags: "-feature -Vulkan"}
-          - {name: swiftshader-novulkan-once, gpu: swiftshader, flags: "-feature -Vulkan", once: 1}
-          - {name: swangle, gpu: swangle}
-          - {name: swangle-once, gpu: swangle, once: 1}
-          - {name: lavapipe, gpu: lavapipe}
-          - {name: lavapipe-once, gpu: lavapipe, once: 1}
-          - {name: mesa-xvfb-once, gpu: host, once: 1, wrap: "xvfb-run -a"}
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/lab-phone
         with:
           key: ${{ needs.build.outputs.key }}
           apk: ${{ env.APK }}
-      - if: matrix.wrap
-        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers
-      - working-directory: jarvis-studio-gui
-        env:
-          LAB_FLAGS: ${{ matrix.flags }}
-          LAB_ONCE: ${{ matrix.once }}
-        run: |
-          export LAB_GPU=${{ matrix.gpu }}
-          mkdir -p ../lab/results
-          (while sleep 3; do "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 logcat -v time >> ../lab/results/live.txt 2>/dev/null; done) &
-          ${{ matrix.wrap }} npm run -s lab -- direct-volume send-text-to-papa read-chat
-      - if: always()
-        run: tail -c 3000000 lab/results/live.txt > lab/results/live-tail.txt || true
+      - name: Run this machine's share
+        working-directory: jarvis-studio-gui
+        run: npm run -s lab -- --shard ${{ matrix.shard }}/8
+      - if: failure()
+        run: free -m; sudo dmesg | grep -iE "oom|killed|segfault|kvm" | tail
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: probe-${{ matrix.name }}
+          name: lab-${{ matrix.shard }}
           path: |
             lab/results/latest.json
             lab/results/first-start.txt
             lab/results/emulator.txt
-            lab/results/live-tail.txt
             lab/results/*/*.txt
+            lab/results/*/*.json
             lab/results/*/*.png
             !lab/results/avd/**
           if-no-files-found: ignore
+
+  summary:
+    needs: scenarios
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab-*
+          path: found
+      - run: node lab/summary.mjs found | tee -a "$GITHUB_STEP_SUMMARY"

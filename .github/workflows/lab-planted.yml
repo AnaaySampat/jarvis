@@ -5,7 +5,7 @@ name: Lab, planted bugs
 on:
   push:
     branches: [claude/proving-ground]
-    paths: [lab/planted.mjs, .github/workflows/lab-planted.yml]
+    paths: [lab/planted.mjs, .github/workflows/lab-planted.yml, .github/actions/**]
   workflow_dispatch:
 
 permissions:
@@ -43,5 +43,16 @@ jobs:
       - continue-on-error: true
         working-directory: jarvis-studio-gui
         run: npm run -s lab -- $(node ../lab/planted.mjs names)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: planted
+          path: |
+            lab/results/latest.json
+            lab/results/emulator.txt
+            lab/results/*/*.txt
+            lab/results/*/*.json
+            lab/results/*/*.png
+            !lab/results/avd/**
       - run: node lab/planted.mjs judge lab/results | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
         shell: bash
