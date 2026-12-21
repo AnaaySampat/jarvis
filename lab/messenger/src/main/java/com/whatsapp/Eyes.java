@@ -30,6 +30,7 @@ public class Eyes extends AccessibilityService {
     private static void add(MatrixCursor out, int window, AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 60 || !n.isVisibleToUser()) return;
         CharSequence words = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
+        if (words == null || words.length() == 0) words = n.getHintText();
         if (words != null && words.length() > 0) {
             Rect r = new Rect();
             n.getBoundsInScreen(r);
