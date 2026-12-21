@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -120,11 +120,15 @@ export async function boot(keep, show) {
     "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-save",
     ...(saved ? ["-snapshot",saved] : ["-no-snapshot-load","-wipe-data"]),"-gpu",process.env.LAB_GPU || "host",
     "-memory",process.env.LAB_MEMORY || "2560",...(process.env.CI ? ["-no-audio"] : []),
+    ...(process.env.LAB_FLAGS?.split(" ").filter(Boolean) ?? []),
   ], {...opts,stdio:["ignore",log(),log()],detached:true});
   let ended;
   if (!running) {
     emu.on("error", e => ended = e.message);
-    emu.on("exit", code => ended = "Emulator exited " + code);
+    emu.on("exit", (code,signal) => {
+      ended = "Emulator exited " + (signal ?? code);
+      writeSync(log(), new Date().toISOString() + " " + ended + "\n");
+    });
     emu.unref();
   }
   const target = async (...args) => {
@@ -208,7 +212,8 @@ export async function boot(keep, show) {
     async blank() {
       if (known && await has(base)) return load(base);
       await this.lighten();
-      await save(base);
+      // Worth keeping only where there's a next run.
+      if (!process.env.LAB_ONCE) await save(base);
     },
     open: () => shell("am","start","-W","-n",app+"/.MainActivity"),
     // The Play image syncs mail, photos and maps in the background, which on a small laptop is
