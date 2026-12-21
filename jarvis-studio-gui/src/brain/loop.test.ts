@@ -1497,6 +1497,34 @@ describe("runTurn — said it did it but didn't", () => {
       expect(out.status).toBe("unverified");
     });
 
+    const photos = (args: Record<string, unknown> = {}) => send({ pick_photos: true, ...args });
+    const attachedPhotos = (): ToolResult => ({
+      ok: true,
+      summary: "I opened WhatsApp with 2 photos attached for Dad. It isn't sent yet: tap Send.",
+      data: { attached: "2 photos", sent: false },
+    });
+
+    it("answers a plain attach with its receipt, in one model call", async () => {
+      results.push(attachedPhotos());
+      replies.push(photos());
+      const out = await ask("send my photos to Dad on WhatsApp");
+      expect(seen).toHaveLength(1);
+      expect(out.reply).toBe(attachedPhotos().summary);
+      expect(out.status).toBe("unverified");
+    });
+
+    it("sends the words after the photos, but attaches the photos once", async () => {
+      results.push(attachedPhotos(), { ok: true, summary: "Sent to Dad on WhatsApp." });
+      replies.push(photos(), photos(), send({ text: "on my way" }), { text: "Done.", toolCalls: [] });
+      const out = await ask("send Dad the photos on WhatsApp and tell him I'm on my way");
+      expect(dispatched).toEqual(["message", "message"]);
+      expect(seen[2]!.at(-1)).toMatch(/Already attached once/);
+      expect(out.reply).toContain(attachedPhotos().summary);
+      // The attaching itself is proven: only the user's Send is left.
+      expect(out.reply).not.toMatch(/not confirmed|failed/i);
+      expect(out.status).toBe("unverified");
+    });
+
     it("tells the model an attached file still waits on the user's Send", async () => {
       const attached =
         "I opened WhatsApp with Fighter-jets.html attached for Dad. It isn't sent yet: check it's Dad's chat and tap Send.";

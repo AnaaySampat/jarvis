@@ -332,7 +332,7 @@ function fileWent(turn: TurnState): boolean {
     (r) =>
       r.call?.name === "send_message" &&
       Boolean(r.call.args.file || r.call.args.pick_photos) &&
-      (r.result?.evidence.length || r.error === "approval_parked"),
+      (r.ok || r.error === "approval_parked"),
   );
 }
 

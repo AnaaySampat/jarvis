@@ -123,7 +123,8 @@ pub fn sets_absolute_state(spec_type: &str, do_text: &str) -> bool {
 /// An alarm at another time, a message to someone else or another switch is another
 /// step, not a retry. A label, the wording of a message or the app it goes through
 /// don't make it another one: "set it again, labelled" or "send it on SMS instead"
-/// repeats the effect.
+/// repeats the effect. A file and words to the same person are two things to send:
+/// words never go with a file, so they need a message of their own.
 fn effect_target(spec: &Value) -> Option<String> {
     let text = |key: &str| -> String {
         let raw = match spec.get(key) {
@@ -166,6 +167,9 @@ fn effect_target(spec: &Value) -> Option<String> {
         ),
         // A learned task is one fixed procedure in one app: running it again is the retry.
         "run_workflow" => format!("run_workflow:{}", text("workflow_id")),
+        "message" if !text("file").is_empty() || text("pickPhotos") == "true" => {
+            format!("message:file:{}", text("to"))
+        }
         "message" | "call" => format!("{ty}:{}", text("to")),
         // The same tool on the same MCP server, whatever its arguments: an unconfirmed
         // change there may have landed.
@@ -352,6 +356,17 @@ mod tests {
         assert!(!has_side_effect("notifications", "undefined", true));
         assert!(has_side_effect("phone_task", "undefined", true));
         assert!(has_side_effect("something_new", "undefined", true));
+    }
+
+    #[test]
+    fn a_file_and_the_words_beside_it_are_two_steps() {
+        use serde_json::json;
+        let words = json!({"type": "message", "to": "Papa", "text": "on my way"});
+        let photos = json!({"type": "message", "to": "Papa", "text": "", "pickPhotos": true});
+        let page = json!({"type": "message", "to": "Papa", "text": "", "file": "a1b2"});
+        assert!(!repeats_uncertain(&[Some(photos.clone())], &words));
+        assert!(!repeats_uncertain(&[Some(words)], &page));
+        assert!(repeats_uncertain(&[Some(photos)], &page));
     }
 
     #[test]

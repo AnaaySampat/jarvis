@@ -87,6 +87,12 @@ export function agentResult(r: ToolResult, task = "", tool = ""): AgentResult {
   });
 }
 
+/** A file that is in the chat and waits for the user's own Send. Its receipt is "unverified"
+ *  because nothing was sent, not because the outcome is unknown: the attaching has evidence. */
+export function attachedNotSent(r: AgentResult | undefined): boolean {
+  return r?.status === "unverified" && r.evidence.some((e) => e.source === "send_message");
+}
+
 export function modelToolResult(r: ToolResult, task: string, tool: string): AgentResult {
   const { ok, summary, ...details } = r.result ?? agentResult(r, task, tool);
   return { ok, summary, ...details };

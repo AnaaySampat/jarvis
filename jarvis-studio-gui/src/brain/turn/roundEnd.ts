@@ -9,6 +9,7 @@ import { namesAction } from "../oneStep";
 import { count } from "../toolMetrics";
 import { ADAPTIVE_ROUND_LIMIT, progressing } from "../orchestration";
 import { partialReply } from "../replyChecks";
+import { attachedNotSent } from "../results";
 import type { TurnResult } from "../loop";
 import { noAnswer } from "./answerChecks";
 import { askModel } from "./model";
@@ -41,7 +42,7 @@ export function settledByReceipt(
     !deps.resumeRun &&
     acts.length === 1 &&
     only?.ok &&
-    only.result?.status === "succeeded" &&
+    (only.result?.status === "succeeded" || attachedNotSent(only.result)) &&
     !isComplexTask(userText) &&
     namesAction(userText, first.name, first.args ?? {})
   )

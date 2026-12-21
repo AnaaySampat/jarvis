@@ -14,7 +14,7 @@ import {
   setsAbsoluteState,
 } from "../tools/operations";
 import { dispatch } from "../tools/dispatch";
-import { agentResult } from "../results";
+import { agentResult, attachedNotSent } from "../results";
 import type { Workflow } from "../workflow";
 import { count } from "../toolMetrics";
 import { parallelRead, TOOL_CALL_LIMIT } from "../orchestration";
@@ -79,8 +79,9 @@ export async function executeCall(
       : {
           ok: false,
           error: "duplicate_operation",
-          summary:
-            "Not run: this action was already attempted in this request. Check its existing outcome before retrying; it may already have taken effect.",
+          summary: attachedNotSent(original)
+            ? `Not run. Already attached once in this request. ${original!.summary}`
+            : "Not run: this action was already attempted in this request. Check its existing outcome before retrying; it may already have taken effect.",
         };
     turn.lastRefusal = result;
     return { result };
@@ -122,8 +123,9 @@ export async function executeCall(
   }
   if (!startedReads.has(callIndex))
     result.result = agentResult(result, JSON.stringify(call.args), call.name);
-  // Rule 3: the receipt's own verdict wins over the dispatcher's `ok`.
-  if (!result.result!.ok && result.ok) {
+  // Rule 3: the receipt's own verdict wins over the dispatcher's `ok`. An attached file did
+  // attach; that it isn't sent stays in its receipt, which the reply and the turn's status read.
+  if (!result.result!.ok && result.ok && !attachedNotSent(result.result)) {
     result = {
       ...result,
       ok: false,
