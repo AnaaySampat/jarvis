@@ -1,0 +1,46 @@
+{
+  "id": "routine-needs-dnd",
+  "title": "Without Do Not Disturb access a closed routine says so, leaves the volume alone and opens nothing",
+  "kind": "state",
+  "checks": ["f2-routines-04"],
+  "needs": ["clock-state","calendar-clash","notifications","accessible-taps","webview-dump","window-dump","notification-dump","debug-storage","recents-reconnect"],
+  "setup": {"device":{"volume.music":60,"dnd":"off"}},
+  "model": [
+    {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Turn on do not disturb and set volume to 20 percent","time":"20:02"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","cmd","notification","disallow_dnd","com.jarvis.app"]},
+    {"say":"Make a routine called kite break for 8:02 pm every day: turn on do not disturb and set volume to 20 percent"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"tap":{"text":"kite break"}},
+    {"tap":{"text":"Edit"}},
+    {"tap":{"text":"Run with JARVIS closed"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Run with JARVIS closed"}}},
+    {"tap":{"text":"Save"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"background\":true"}}},
+    {"app":"swipe"},
+    {"adb":["shell","settings","put","global","auto_time","0"]},
+    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Time\\n"}}},
+    {"tap":{"text":"Time"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},
+    {"tap":{"text":"8"}},
+    {"tap":{"text":"0"}},
+    {"tap":{"text":"PM"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"kite break stopped\\n[^\\n]*Do Not Disturb access[^\\n]*The rest didn't run"}},"ms":240000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"kite break stopped\\n[^\\n]*Do Not Disturb access[^\\n]*The rest didn't run"}},
+    {"device":{"volume.music":60,"dnd":"off"}},
+    {"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.settings )[^]*launcher"}},
+    {"model":{"chat":2,"operator":0,"check":0}}
+  ]
+}
