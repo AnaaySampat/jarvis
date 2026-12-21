@@ -1,0 +1,31 @@
+{
+  "id": "battery-in-hindi",
+  "title": "A Hindi battery question reaches the fallback and reads Android’s battery level",
+  "kind": "state",
+  "checks": ["consent-languages-03"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details"],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true}},
+  "model": [
+    {"status":429,"retryAfter":600,"times":2},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"What is my battery level?","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"quick_settings"}},
+    {"for":"operator","operator":{"do":"done","summary":"Battery charging, 100 percent"},"when":"Battery charging, 100 percent"},
+    {"for":"check","when":"Battery charging, 100 percent","text":"{\"checks\":[{\"need\":\"What is my battery level?\",\"met\":true,\"evidence\":\"Battery charging, 100 percent\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"मेरी बैटरी कितनी है?"},
+    {"waitFor":{"log":{"tag":"LabRequests","matches":"operator .*CURRENT SCREEN .*com\\.android\\.systemui.*Battery charging, 100 percent"}},"ms":45000},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}}},
+    {"adb":["shell","cmd","statusbar","collapse"]},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabRequests","matches":"operator .*CURRENT SCREEN .*com\\.android\\.systemui.*Battery charging, 100 percent"}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
+    {"model":{"routes":["gemini:429","gemini:429","groq:200","groq:200"],"operator":2,"check":1}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*100 percent"}}
+  ]
+}

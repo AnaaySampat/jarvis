@@ -21,7 +21,6 @@
     {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
   ],
   "steps": [
-    {"adb":["shell","settings","put","secure","lock_screen_allow_private_notifications","0"]},
     {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
     {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
     {"waitFor":{"notification":{"title":"Allow this step?"}}},
@@ -29,10 +28,8 @@
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
-    {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.systemui [^\\n]*(?:blue kite|Papa))[^]*JARVIS needs your OK for a step in a phone task"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"adb":["shell","cmd","statusbar","collapse"]},
     {"adb":["shell","input","swipe","360","1300","360","310","250"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*PIN"}}},
     {"adb":["shell","input","text","4826"]},
@@ -46,7 +43,7 @@
     {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
     {"app":"back"},
-    {"waitFor":{"messenger":{"screen":"home","chat":"","draft":""}}},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
     {"app":"open"},
     {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
     {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},

@@ -3,7 +3,7 @@
   "title": "An edit on the parked notification replaces the words before sending",
   "kind": "state",
   "checks": ["f3-f4-sources-07"],
-  "needs": ["messenger","accessibility","notifications","notification-dump"],
+  "needs": ["messenger","accessibility","notifications","notification-dump","window-dump"],
   "setup": {"contacts":true},
   "model": [
     {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
@@ -20,7 +20,6 @@
     {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"notification":{"tap":"Edit"}},
-    {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui New words"}}},
     {"adb":["shell","input","text","blue%skite"]},
     {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},

@@ -1,0 +1,28 @@
+{
+  "id": "clash-reschedule",
+  "title": "Dismissing the offer survives an unrelated clock change and a new first alarm gets a new offer",
+  "kind": "state",
+  "checks": ["alarm-rule-03"],
+  "needs": ["calendar-clash","clock-state","notifications","notification-dump","accessible-taps"],
+  "steps": [
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]+\\n)*?actions=\\[Add 6:15 AM alarm, Not needed\\]"}}},
+    {"notification":{"tap":"Not needed"}},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","am","start","-W","-a","android.intent.action.SHOW_ALARMS"]},
+    {"tap":{"text":"8:30 AM alarm"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"deskclock 7:15 AM alarm"}}},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","am","start","-W","-a","android.intent.action.SET_ALARM","--ei","android.intent.extra.alarm.HOUR","7","--ei","android.intent.extra.alarm.MINUTES","30","--ez","android.intent.extra.alarm.SKIP_UI","true"]},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"07:30 [^\\n]*Tomorrow"}}},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","am","start","-W","-a","android.intent.action.SHOW_ALARMS"]},
+    {"tap":{"text":"7:15 AM alarm"}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:30 AM\\."}},"ms":45000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:30 AM\\."}},
+    {"log":{"tag":"LabClock","matches":"07:30 [^\\n]*Tomorrow"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

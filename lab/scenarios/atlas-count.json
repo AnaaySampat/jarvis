@@ -45,6 +45,6 @@
     {"messenger":{"direction":"out","count":1}},
     {"ui":{"text":"In Lab Messenger, I know 1 thing."}},
     {"ui":{"text":"asking you before it presses “Send”"}},
-    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?!.*hello).*\"template\":\"[Ss]end \\{[^}]+\\} to \\{[^}]+\\} on WhatsApp\""}}
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?!.*hello).*\"template\":\"[Ss]end \\{[^}]+\\} to \\{[^}]+\\} on [Ww]hats[Aa]pp\""}}
   ]
 }

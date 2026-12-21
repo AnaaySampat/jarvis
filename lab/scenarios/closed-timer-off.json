@@ -1,0 +1,29 @@
+{
+  "id": "closed-timer-off",
+  "title": "While locked, leave “set a timer for 10 minutes” for a tap",
+  "kind": "state",
+  "checks": ["background-brain-01"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details","lockscreen","notification-dump","recents-reconnect"],
+  "setup": {"settings":{"waMode":"always","waAllowed":"Papa"}},
+  "steps": [
+    {"app":"swipe"},
+    {"adb":["shell","settings","put","global","stay_on_while_plugged_in","7"]},
+    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui \\d{1,2}:\\d[02468][^]*com\\.android\\.systemui Device locked"}},"ms":85000},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui \\d{1,2}:\\d[13579][^]*com\\.android\\.systemui Device locked"}},"ms":85000},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui \\d{1,2}:\\d[02468][^]*com\\.android\\.systemui Device locked"}},"ms":85000},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis set a timer for 10 minutes","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Jarvis set a timer for 10 minutes","count":1}}},
+    {"waitFor":{"log":{"tag":"WhatsAppInbox","matches":"1 command\\(s\\) from Papa"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"WhatsApp for JARVIS from Papa\\n“set a timer for 10 minutes” — tap and JARVIS answers it\\."}},"ms":45000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"WhatsApp for JARVIS from Papa\\n“set a timer for 10 minutes” — tap and JARVIS answers it\\."}},
+    {"log":{"tag":"WhatsAppInbox","matches":"1 command\\(s\\) from Papa"}},
+    {"log":{"tag":"BackgroundTurn","matches":"^(?![^]*answered natively)"}},
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}},
+    {"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}
+  ]
+}

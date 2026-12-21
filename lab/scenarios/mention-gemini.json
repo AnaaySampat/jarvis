@@ -1,14 +1,19 @@
 {
   "id": "mention-gemini",
-  "title": "Two keyword arrays and once-only limits survive gemini tool calls",
+  "title": "English and Spanish keyword arrays survive both Gemini and Groq with a one-fire limit",
   "kind": "state",
-  "checks": [],
+  "checks": ["openclaw-set-04"],
   "needs": ["messenger","notifications","accessible-taps","debug-storage"],
-  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":false}},
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true}},
   "model": [
     {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["travel","journey"],"remind":"pack the passport","times":1}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
     {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["viaje","viajar"],"remind":"llevar el pasaporte","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Listo.","done":false}}]},
+    {"status":429,"retryAfter":600,"times":2},
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["flight","flying"],"remind":"pack the tickets","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["vuelo","volar"],"remind":"llevar los billetes","times":1}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Listo.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
   ],
@@ -22,6 +27,17 @@
     {"say":"La próxima vez que mencione viaje o viajar recuérdame una vez llevar el pasaporte"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"app":"back"},
+    {"say":"Next time I mention flight or flying remind me just once to pack the tickets"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"waitFor":{"ui":{"text":"When you mention “flight” or “flying”"}}},
+    {"app":"back"},
+    {"say":"La próxima vez que mencione vuelo o volar recuérdame una vez llevar los billetes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Ideas"}}
   ],
   "expect": [
@@ -29,6 +45,10 @@
     {"ui":{"text":"When you mention “viaje” or “viajar”"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"travel\",\"journey\"\\][^}]*\"maxFires\":1"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"viaje\",\"viajar\"\\][^}]*\"maxFires\":1"}},
-    {"model":{"routes":["gemini:200","gemini:200","gemini:200","gemini:200"]}}
+    {"ui":{"text":"When you mention “flight” or “flying”"}},
+    {"ui":{"text":"When you mention “vuelo” or “volar”"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"flight\",\"flying\"\\][^}]*\"maxFires\":1"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"vuelo\",\"volar\"\\][^}]*\"maxFires\":1"}},
+    {"model":{"routes":["gemini:200","gemini:200","gemini:200","gemini:200","gemini:429","gemini:429","groq:200","groq:200","groq:200","groq:200"]}}
   ]
 }

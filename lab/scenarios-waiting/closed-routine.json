@@ -6,7 +6,7 @@
   "needs": ["volume-routine-due"],
   "setup": {"device":{"volume.music":60}},
   "steps": [
-    {"app":"home"},
+    {"app":"swipe"},
     {"waitFor":{"log":{"tag":"PlanRunner","matches":"plan read: ok \\(\\d+ µs\\)"}},"ms":180000},
     {"waitFor":{"device":{"volume.music":20}}}
   ],

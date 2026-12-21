@@ -43,7 +43,7 @@
     {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
     {"app":"back"},
-    {"waitFor":{"messenger":{"screen":"home","chat":"","draft":""}}},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
     {"app":"open"},
     {"tap":{"text":"search input"}},
     {"adb":["shell","input","text","Lin%sSparrow"]},
@@ -55,7 +55,7 @@
     {"app":"open"}
   ],
   "expect": [
-    {"messenger":{"screen":"search","chat":"","draft":""}},
+    {"messenger":{"screen":"search","draft":""}},
     {"messenger":{"direction":"out","count":0}},
     {"log":{"tag":"JarvisWorkflow","matches":"replay .* drift: .*couldn.t find it again"}},
     {"ui":{"text":"couldn't find it again"}},

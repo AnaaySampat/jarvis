@@ -10,7 +10,6 @@
     {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
   ],
   "steps": [
-    {"adb":["shell","settings","put","secure","lock_screen_allow_private_notifications","0"]},
     {"say":"Message Priya on WhatsApp saying hi"},
     {"waitFor":{"ui":{"text":"Which Priya?"}}},
     {"waitFor":{"ui":{"text":"Priya Shah"}}},
@@ -20,9 +19,7 @@
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
-    {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Priya))[^]*JARVIS has a question for you"}}},
-    {"adb":["shell","cmd","statusbar","collapse"]},
     {"adb":["shell","input","swipe","360","1300","360","310","250"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*PIN"}}},
     {"adb":["shell","input","text","4826"]},

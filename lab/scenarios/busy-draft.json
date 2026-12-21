@@ -3,7 +3,7 @@
   "title": "A second question stays in the composer while the first is thinking",
   "kind": "ui",
   "checks": ["spoken-reply-busy-05"],
-  "needs": ["accessible-taps","webview-dump","request-details"],
+  "needs": ["accessible-taps","webview-dump","request-details","window-dump"],
   "model": [
     {"stallMs":40000,"times":"always"}
   ],
@@ -11,6 +11,7 @@
     {"say":"plan a 3-day trip to Goa"},
     {"waitFor":{"ui":{"text":"Thinking…"}}},
     {"tap":{"text":"Ask JARVIS"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Ask JARVIS\" value=\"\""}}},
     {"adb":["shell","input","text","and%sthe%sweather"]},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Ask JARVIS\" value=\"and the weather\""}}},
     {"tap":{"text":"Send"}},

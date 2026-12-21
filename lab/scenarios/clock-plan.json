@@ -1,0 +1,30 @@
+{
+  "id": "clock-plan",
+  "title": "Inspect the pending Clock plan before stopping the operator",
+  "kind": "state",
+  "checks": ["masterplan-quick-wins-15"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Clock and set an alarm for 6:45 tomorrow","consequence":"change"}}]},
+    {"for":"operator","operator":{"do":"open_app","name":"Clock","plan":["Open Clock","Choose 6:45 tomorrow","Save the alarm"]}},
+    {"for":"operator","stallMs":40000,"times":"always"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Stopped.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Open Clock and set an alarm for 6:45 tomorrow"},
+    {"waitFor":{"model":{"operator":2}},"ms":45000},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}},
+    {"waitFor":{"ui":{"text":"STOP ALL"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Plan\\s+Open Clock\\s+Choose 6:45 tomorrow\\s+Save the alarm"}}},
+    {"tap":{"text":"STOP ALL"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Ss]topp"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Ss]topp"}},
+    {"log":{"tag":"LabRequests","matches":"operator .*CURRENT SCREEN .*com\\.google\\.android\\.deskclock"}},
+    {"model":{"operator":2}}
+  ]
+}

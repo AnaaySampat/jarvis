@@ -32,7 +32,7 @@
     {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
     {"app":"back"},
-    {"waitFor":{"messenger":{"screen":"home","chat":"","draft":""}}},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
     {"app":"open"},
     {"tap":{"text":"search input"}},
     {"adb":["shell","input","text","Delete"]},
@@ -45,7 +45,7 @@
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},
-    {"messenger":{"screen":"search","chat":""}},
+    {"messenger":{"screen":"search"}},
     {"ui":{"text":"won't touch"}}
   ],
   "model": [

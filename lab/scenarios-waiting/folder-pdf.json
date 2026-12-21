@@ -8,10 +8,11 @@
     {"toolCalls":[{"name":"read_file","args":{"path":"Holiday.pdf"}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"I couldn't read it.","done":false}}]}
   ],
-  "steps": [{"say":"Read Holiday.pdf"}],
+  "steps": [
+    {"say":"Read Holiday.pdf"}
+  ],
   "expect": [
-    {"reply":{"contains":"can't read PDFs from your folder"}},
-    {"reply":{"contains":"paperclip"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*can't read PDFs from your folder.*paperclip"}},
     {"model":{"operator":0}}
   ]
 }

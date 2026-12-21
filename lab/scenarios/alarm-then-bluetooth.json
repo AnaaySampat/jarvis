@@ -26,6 +26,6 @@
     {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
     {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
     {"ui":{"text":"Unconfirmed"}},
-    {"log":{"tag":"LabRequests","matches":"operator .*#qs_tile_large .{1,4}Bluetooth\\.[^\\n]{0,120}checked,state: On"}}
+    {"log":{"tag":"LabRequests","matches":"operator .*#qs_tile_large .{1,4}Bluetooth\\.[^\\n]{0,120},checked,state: On"}}
   ]
 }

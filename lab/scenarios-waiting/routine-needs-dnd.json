@@ -7,7 +7,7 @@
   "setup": {"device":{"volume.music":60,"dnd":"off"}},
   "steps": [
     {"adb":["shell","cmd","notification","disallow_dnd","com.jarvis.app"]},
-    {"app":"home"},
+    {"app":"swipe"},
     {"waitFor":{"log":{"tag":"PlanRunner","matches":"plan read: ok \\(\\d+ µs\\)"}},"ms":180000},
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"Do Not Disturb access[^]*didn't run"}}}
   ],

@@ -1,0 +1,37 @@
+{
+  "id": "home-weather-pin",
+  "title": "Pin London on the home screen then restore the automatically located weather",
+  "kind": "state",
+  "checks": ["bug-hunt-fixes-02"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details"],
+  "web": [
+    {"host":"nominatim.openstreetmap.org","path":"^/search","json":[{"lat":"51.5074","lon":"-0.1278","display_name":"London","address":{"city":"London"}}]}
+  ],
+  "model": [
+    {"toolCalls":[{"name":"load_tools","args":{"groups":"places"}}]},
+    {"toolCalls":[{"name":"set_my_location","args":{"action":"set","place":"London"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"toolCalls":[{"name":"load_tools","args":{"groups":"places"}}]},
+    {"toolCalls":[{"name":"set_my_location","args":{"action":"clear"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"waitFor":{"ui":{"text":"It's 23° and clear in Lab City."}}},
+    {"say":"Set my location to London"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to London"}}},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"It's 23° and clear in London."}},"ms":20000},
+    {"say":"Clear my location pin"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Cleared your pinned location"}}},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"It's 23° and clear in Lab City."}},"ms":20000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to London"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Cleared your pinned location"}},
+    {"ui":{"text":"It's 23° and clear in Lab City."}}
+  ]
+}

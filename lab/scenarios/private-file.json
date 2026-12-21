@@ -13,7 +13,6 @@
     {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
   ],
   "steps": [
-    {"adb":["shell","settings","put","secure","lock_screen_allow_private_notifications","0"]},
     {"say":"Make a calculator using HTML and send it to Papa on WhatsApp"},
     {"waitFor":{"ui":{"text":"Calculator.html"}}},
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
@@ -22,7 +21,6 @@
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
-    {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"notification":{"tap":"Send"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.systemui[^]*PIN"}}}
   ],
