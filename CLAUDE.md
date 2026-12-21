@@ -69,6 +69,10 @@ the GitHub release (README ▸ Releasing has the signing secrets it needs).
 accessibility service and every phone task fails until the user re-enables it. Restart
 with `adb install -r` or `am start` instead.
 
+**The lab** (`npm run lab -- <scenario>`, `lab/README.md`) runs scenarios on an emulator against a fake
+internet and a stand-in messenger, and judges them from Android's state, never JARVIS's words. The laptop is
+too weak for it: `.github/workflows/lab.yml` runs them all in the cloud on a push to `claude/proving-ground`.
+
 The emulator is for UI, onboarding and chat. It renders on the host GPU now (the old
 software-GPU AVD is what made SystemUI ANR). Audio, wake word, accessibility control and
 remote-PC pairing are only verified on a real device; `-Mic` is untested with them.
@@ -110,8 +114,9 @@ These are the ones that get broken by well-meaning changes. Details in ARCHITECT
    that keeps timing out) is phone-only — the desktop still uses a flat 20s. (§2)
 
 8. **"Memory" is ambiguous here — check which store.** Keyword recall
-   (`memory/store.ts`), semantic/embedding recall (`memory/vectorStore.ts`), and verified
-   procedural workflows (`memory/proceduralLearning.ts`) are three separate systems. (§7)
+   (`memory/store.ts`), semantic/embedding recall (`memory/vectorStore.ts`), verified
+   procedural workflows (`memory/proceduralLearning.ts`), and lessons from failed tasks
+   (`jarvis_lessons_v1`, native, each off until the user turns it on) are four separate systems. (§7)
 
 9. **Don't reintroduce a native STT/TTS plugin.** Speech deliberately uses the WebView
    (`platform/webspeech.ts`, `platform/stt.ts`). The native `speak`/`stop_speaking` commands

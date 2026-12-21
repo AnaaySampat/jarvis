@@ -3,6 +3,24 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## JARVIS checks itself, and answering from the home screen (added 2026-12-21)
+
+Branch `claude/proving-ground`. Unit tests pass and the lab ran it on emulators; these are what an emulator can't settle.
+
+- [ ] **Answer from the home screen.** From the home screen, with a phone task or a send waiting, tap Send or Allow on the
+  notification: the task goes on, and "Hey Jarvis" still answers afterwards.
+- [ ] **Swipe still stops listening.** Swipe JARVIS out of Recents: the listening notification goes and "Hey Jarvis" no longer
+  answers, as before. Same with gesture control on: the camera stops.
+- [ ] **Opening doesn't freeze.** Open JARVIS after swiping it away and scroll at once: no visible hang while "Hey Jarvis"
+  starts.
+- [ ] **What works here.** Run the same phone task three times, then open Tasks: What works here counts it, with a usual
+  time after the third. An alarm reads "Ran 1 time. 1 couldn't be checked.", not "Worked 0".
+- [ ] **Save as a test case.** On a request that failed, Tasks ▸ Save as a test case: the preview has no name, number, link or
+  message text in it, and Share opens Android's share sheet with `jarvis-test-case.json`.
+- [ ] **Lessons at night.** After a few failures, turn on Learn from failed tasks overnight (Settings ▸ Diagnostics) and leave
+  the phone charging: by morning Memory ▸ Lessons has at most three suggestions, each off until you turn it on, and the
+  switch is still on after a restart.
+
 ## Fixes after the 2026-12-17 device run (added 2026-12-17)
 
 Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a person (a send, a phone task or the lock).

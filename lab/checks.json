@@ -1,5 +1,66 @@
 [
   {
+    "id": "checks-itself-01",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "Answer from the home screen",
+    "where": "phone",
+    "why": "The lab saw the fix work; a real mic and Samsung's own task handling still count.",
+    "needs": [
+      "accessibility",
+      "voice",
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "checks-itself-02",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "Swipe still stops listening",
+    "where": "phone",
+    "why": "How the wake word stops on a swipe changed with that fix; needs the real launcher and mic.",
+    "needs": [
+      "voice"
+    ]
+  },
+  {
+    "id": "checks-itself-03",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "Opening doesn't freeze",
+    "where": "person",
+    "why": "Loading the wake word held cloud emulators for 0.6 s; only a real phone shows if you'd notice.",
+    "needs": [
+      "eyes"
+    ]
+  },
+  {
+    "id": "checks-itself-04",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "What works here",
+    "where": "emulator",
+    "why": "Tasks shows the count, and the ledger behind it can be read.",
+    "needs": [
+      "messenger",
+      "accessibility"
+    ]
+  },
+  {
+    "id": "checks-itself-05",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "Save as a test case",
+    "where": "emulator",
+    "why": "The share preview is on screen, and Android shows what was handed over.",
+    "needs": []
+  },
+  {
+    "id": "checks-itself-06",
+    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
+    "title": "Lessons at night",
+    "where": "phone",
+    "why": "One WorkManager job a night, on a charger, against a real model.",
+    "needs": [
+      "overnight"
+    ]
+  },
+  {
     "id": "device-run-fixes-01",
     "section": "Fixes after the 2026-12-17 device run (added 2026-12-17)",
     "title": "STOP over other apps",
