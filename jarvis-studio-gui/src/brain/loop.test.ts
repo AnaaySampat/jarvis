@@ -608,7 +608,8 @@ describe("validated and deduplicated execution", () => {
       { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
       answer,
     );
-    const out = await ask("I have a flight, make sure an alarm wakes me at 7");
+    // Not a request that names the alarm: that one ends on the alarm's own receipt.
+    const out = await ask("I have a flight, don't let me sleep past 7");
     expect(dispatched).toEqual(["clock"]);
     expect(seen[2]!.join(" ")).toContain("could repeat it");
     expect(seen[3]!.join(" ")).toContain("could repeat it");
@@ -705,7 +706,7 @@ describe("validated and deduplicated execution", () => {
       },
       { text: "Please check Clock.", toolCalls: [] },
     );
-    const out = await ask("Set an alarm for seven");
+    const out = await ask("Get me up at seven");
     expect(dispatched).toEqual(["clock", "time"]);
     expect(seen[2]!.join(" ")).toContain("Do not retry it through another tool");
     expect(out.status).toBe("unverified");
@@ -2078,6 +2079,17 @@ describe("runTurn — several commands in one request", () => {
     verification: { status: "unverified", method: "android_clock_intent_accepted" },
   };
   const done = { text: "All done, sir.", toolCalls: [] };
+
+  it("answers a lone alarm in one model call, still unconfirmed", async () => {
+    // Android never confirms a Clock request, so a second call could only reword this.
+    results.push(alarmSent);
+    replies.push(step("a", "set_alarm", { hour: 6, minute: 0 }), done);
+    const out = await ask("I have a flight, make sure an alarm wakes me at 6");
+    expect(dispatched).toEqual(["clock"]);
+    expect(seen).toHaveLength(1);
+    expect(out.reply).toBe(alarmSent.summary);
+    expect(out.status).toBe("unverified");
+  });
 
   it("runs a relative step as often as it was asked", async () => {
     // "Already completed once", then "caught myself repeating" (2026-12-04).
