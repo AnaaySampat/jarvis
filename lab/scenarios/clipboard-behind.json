@@ -1,0 +1,48 @@
+{
+  "id": "clipboard-behind",
+  "title": "A routine that reads the clipboard with another app in front is refused by Android, not told it is empty",
+  "kind": "state",
+  "checks": ["bug-hunt-fixes-03"],
+  "needs": ["messenger","accessible-taps","debug-storage"],
+  "model": [
+    {"toolCalls":[{"name":"open_application","args":{"name":"Settings"}}]},
+    {"toolCalls":[{"name":"read_clipboard","args":{}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't read it from the background.","done":false}}],"when":"Android only lets JARVIS read the clipboard while JARVIS is open on screen"},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Papa"}},
+    {"tap":{"text":"Message"}},
+    {"adb":["shell","input","text","blue%skite"]},
+    {"waitFor":{"messenger":{"draft":"blue kite"}}},
+    {"adb":["shell","input","keycombination","113","29"]},
+    {"adb":["shell","input","keycombination","113","31"]},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"tap":{"text":"Add a routine"}},
+    {"tap":{"text":"Routine name"}},
+    {"adb":["shell","input","text","Clip%scheck"]},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Routine name\"[^\\n]*value=\"Clip check\""}}},
+    {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
+    {"tap":{"text":"Steps"}},
+    {"adb":["shell","input","text","open%sSettings%sthen%sread%sout%sthe%scopied%swords"]},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Steps\"[^\\n]*value=\"open Settings then read out the copied words\""}}},
+    {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
+    {"tap":{"text":"Add"}},
+    {"waitFor":{"ui":{"text":"Clip check"}}},
+    {"tap":{"text":"Run Clip check"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings "}}},
+    {"waitFor":{"model":{"chat":3}},"ms":60000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Android only lets JARVIS read the clipboard while JARVIS is open on screen"}},
+    {"log":{"tag":"LabStorage","matches":"^(?![^]*Your clipboard is empty)"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

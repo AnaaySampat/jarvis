@@ -1,0 +1,40 @@
+{
+  "id": "check-setup-live",
+  "title": "Check my setup offers a fix for app control and the network, and rechecks by itself on the way back",
+  "kind": "state",
+  "checks": ["openclaw-set-07"],
+  "needs": ["accessibility","accessible-taps","webview-dump","window-dump"],
+  "steps": [
+    {"adb":["shell","settings","put","secure","enabled_accessibility_services","com.whatsapp/com.whatsapp.Eyes"]},
+    {"app":"home"},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"App control is off"}}},
+    {"tap":{"text":"Check everything else too"}},
+    {"waitFor":{"ui":{"text":"Check my setup"}}},
+    {"tap":{"text":"Check my setup"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"App control is off\\s+Needs you[^]*?\\nAllow"}}},
+    {"tap":{"text":"Allow"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Accessibility"}}},
+    {"adb":["shell","settings","put","secure","enabled_accessibility_services","com.jarvis.app/com.jarvis.phone.JarvisAccessibilityService:com.whatsapp/com.whatsapp.Eyes"]},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"App control is on"}},"ms":30000},
+    {"adb":["shell","am","start","-a","android.settings.AIRPLANE_MODE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Airplane mode"}}},
+    {"tap":{"text":"Airplane mode"}},
+    {"app":"open"},
+    {"tap":{"text":"Check again"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"No internet connection\\s+Needs you[^]*?Open Wi-Fi settings"}},"ms":30000},
+    {"tap":{"text":"Open Wi-Fi settings"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings "}}},
+    {"adb":["shell","am","start","-a","android.settings.AIRPLANE_MODE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Airplane mode"}}},
+    {"tap":{"text":"Airplane mode"}},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*No internet connection)[^]*App control is on"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*No internet connection)[^]*App control is on"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*App control is off)"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

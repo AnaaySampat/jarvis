@@ -1,0 +1,52 @@
+{
+  "id": "blip-off-task",
+  "title": "With Blip off only STOP floats over a phone task, and switched on again it is back beside it",
+  "kind": "state",
+  "checks": ["blip-status-07"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","stallMs":15000,"operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
+    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","stallMs":15000,"operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
+    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Appearance"}},
+    {"tap":{"text":"Blip"}},
+    {"tap":{"text":"Show Blip"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.pet\\.v1=[^\\n]*false"}}},
+    {"tap":{"text":"Done"}},
+    {"say":"Open Papa's chat in Lab Messenger"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Blip, JARVIS's companion)[^]*com\\.jarvis\\.app STOP[^]*com\\.whatsapp "}}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":60000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
+    {"app":"back"},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Appearance"}},
+    {"tap":{"text":"Blip"}},
+    {"tap":{"text":"Show Blip"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.pet\\.v1=[^\\n]*\"(?:on|enabled)\":false)"}}},
+    {"tap":{"text":"Done"}},
+    {"say":"Open Papa's chat in Lab Messenger"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app Blip, JARVIS's companion[^]*com\\.whatsapp |com\\.jarvis\\.app STOP[^]*com\\.jarvis\\.app Blip, JARVIS's companion"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisOperator","matches":"^(?=(?:[^]*?finished ok=true){2})(?!(?:[^]*?finished ok=true){3})"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

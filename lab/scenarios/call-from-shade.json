@@ -11,7 +11,6 @@
     {"tap":{"text":"Call"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"permissioncontroller"}}},
     {"tap":{"text":"Allow"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"mCurrentFocus=[^\\n]*com\\.jarvis\\.app"}}},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Call Papa"},

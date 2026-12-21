@@ -1,0 +1,24 @@
+{
+  "id": "first-look",
+  "title": "Opening JARVIS again starts on a greeting, the weather in words and three things to try, not the last answer",
+  "kind": "state",
+  "checks": ["phone-home-01"],
+  "needs": ["accessible-taps","webview-dump","window-dump","recents-reconnect"],
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}
+  ],
+  "steps": [
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\.\\s+It's 23° and clear in Lab City\\."}},"ms":30000},
+    {"say":"What is a glider?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
+    {"app":"swipe"},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\."}},"ms":30000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*An aircraft without an engine)[^]*Good (?:morning|afternoon|evening)\\.\\s+It's 23° and clear in Lab City\\."}},
+    {"log":{"tag":"LabWebView","matches":"Turn on the flashlight[^]*Set a timer for 5 minutes[^]*Open YouTube[^]*More: photo or file"}},
+    {"model":{"chat":1,"operator":0}}
+  ]
+}
