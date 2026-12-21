@@ -66,6 +66,8 @@ async function main() {
       const initial = await webview(d);
       try { await configured(initial,{providerMode:"gemini",model:"gemini-3.6-flash",autoSwitchModels:true},true); }
       finally { await initial.close(); }
+      // How long JARVIS's first start took, for whoever wonders.
+      writeFileSync(join(results,"first-start.txt"),await d.adb("logcat","-d","-v","time","-s","JarvisWW:V","Choreographer:V","ActivityTaskManager:I"));
       await d.save(sha);
     }
     for (const [index,s] of selected.entries()) {

@@ -1,0 +1,47 @@
+# Does the lab notice a broken JARVIS? Five bugs go into a copy of the app (lab/planted.mjs),
+# and the scenario named for each must not pass. Runs when that list changes, or by hand.
+name: Lab, planted bugs
+
+on:
+  push:
+    branches: [claude/proving-ground]
+    paths: [lab/planted.mjs, .github/workflows/lab-planted.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APK: jarvis-studio-gui/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node lab/planted.mjs plant
+      - id: key
+        run: echo "key=lab-planted-${{ hashFiles('jarvis-studio-gui/**') }}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/lab-app
+        with:
+          key: ${{ steps.key.outputs.key }}
+          apk: ${{ env.APK }}
+
+  caught:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/lab-phone
+        with:
+          key: ${{ needs.build.outputs.key }}
+          apk: ${{ env.APK }}
+      # They're meant to go wrong: the judge decides, not this step.
+      - continue-on-error: true
+        working-directory: jarvis-studio-gui
+        run: npm run -s lab -- $(node ../lab/planted.mjs names)
+      - run: node lab/planted.mjs judge lab/results | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+        shell: bash

@@ -1,0 +1,41 @@
+name: Build the lab app
+description: The debug JARVIS that talks to the lab's fake internet, kept in the build cache under one key
+inputs:
+  key:
+    description: Cache key; the app is only built when nothing is stored under it
+    required: true
+  apk:
+    description: Where the app is built to
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: apk
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.apk }}
+        key: ${{ inputs.key }}
+    - if: steps.apk.outputs.cache-hit != 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: jarvis-studio-gui/package-lock.json
+    - if: steps.apk.outputs.cache-hit != 'true'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    - if: steps.apk.outputs.cache-hit != 'true'
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: x86_64-linux-android, wasm32-unknown-unknown
+    - if: steps.apk.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: jarvis-studio-gui
+      env:
+        JARVIS_LAB: 1
+      run: |
+        export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+        npm ci
+        npx tauri android build --debug --apk --target x86_64

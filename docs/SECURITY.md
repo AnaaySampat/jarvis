@@ -480,6 +480,27 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   JARVIS next opens, then applied and deleted. Facts the user forgot in the meantime are
   still refused: the check runs when the reply is applied.
 
+### The lab build (added 2026-12-21)
+
+- A build made with `JARVIS_LAB=1` sends every request, API keys included, to a server on the
+  computer over plain HTTP. It holds dummy keys only and is for an emulator. `vite.config.js`
+  stops the build unless it is a debug one, release Kotlin has its own `LabNet` that returns
+  the URL unchanged, and `labSeam.test.js` checks both.
+- The stand-in messenger uses the package name `com.whatsapp` so JARVIS treats it as WhatsApp.
+  It must never be installed on a phone or published: the cloud job keeps it in the build
+  machine and uploads results only.
+
+### What worked, and lessons (added 2026-12-21)
+
+- The ledger and the failure list hold app, tool and model names, a status, a code and a time.
+  Never screen text, requests, contacts or messages.
+- The nightly call (off by default) sends the failure list to a configured model provider.
+  Its answer can only name an issue code and an app, action or model that was in the list;
+  anything else is dropped, and none of its words are kept. A lesson does nothing until the
+  user turns it on, and can't change what needs approval.
+- A saved test case is rebuilt from an allowlist of shapes, not redacted. It leaves the phone
+  only through the share sheet.
+
 ### Notifications, messages and calls
 
 - Contacts, SMS and phone permissions are requested on first use. Notification access is a
@@ -607,5 +628,6 @@ is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:â€
 | Answers to WhatsApp commands | The listed contact, through WhatsApp |
 | Telegram commands and their answers | Telegram (`api.telegram.org`), and the allowed account |
 | The overnight digest prompt (the user's recent messages and remembered facts) | The configured model providers, as by day |
+| The nightly lessons prompt (app, tool and model names with failure codes), when switched on | The configured model providers |
 
 A provider with no key configured receives nothing.

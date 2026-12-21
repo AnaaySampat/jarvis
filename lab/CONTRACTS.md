@@ -85,6 +85,36 @@ It refuses any device that isn't an emulator, uses its own AVD `jarvis_lab`, and
 `lab/checks.json` (committed): every open item of `docs/TESTS-NEEDED.md` as `{id, section, title, where: "emulator" |
 "phone" | "person", why, needs: []}`. Id = the section's slug + a 2-digit number. `phone` = needs real hardware but no person.
 
+### 4a. What the runner can do since 2026-12-21
+
+**Taps** go where the person is looking. With JARVIS in front, `tap.text` is a control's
+`aria-label`, its words, or one line of a row with a title and a description; it is scrolled
+to, and a control that is covered, switched off or named twice is an error that says so. With
+any other app in front (the photo picker, Clock, Lab Messenger, Settings), it is the one
+element on the screen with exactly those words. `notification.tap` opens the shade first.
+
+**`ui.text`** is only what is visible. A closed panel's words don't count.
+
+**`needs`** (`runner/needs.mjs`; each is undone when the next scenario loads the snapshot):
+`contacts`, `four-rahuls`, `lockscreen` (PIN 4826), `bluetooth-off`, `gemini-only`, `no-keys`,
+`photo-picker`, `calendar-clash` (Kite practice 07:00 tomorrow, first alarm 07:15), and names
+that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-taps`,
+`webview-dump`, `window-dump`, `notification-dump`, `native-controls`, `request-details`,
+`debug-storage`, `clock-state`, `decision-timing`, `recents-reconnect`.
+
+**Evidence read like a log** (`log: {tag, matches}`, one regex over the whole text):
+
+| Tag | What it holds |
+|---|---|
+| `LabWebView` | visible controls, one a line: `<button class="…" aria-label="…" disabled>Send</button>`, with `value=`, `clipped`, `occluded`; then the visible words |
+| `LabWindows` | `package words` for every element on the screen, the lock screen and system included; then `mInputShown=true\|false` |
+| `LabNotifications` | JARVIS's notifications: title, text, `actions=[Send, Cancel]`, `RemoteInput` |
+| `LabClock` | the Clock app's alarms, `07:15 Kite practice …` a line, 24-hour. No timers |
+| `LabRequests` | `kind provider model status tools=… "user text"` a line |
+| `LabStorage` | the page's `localStorage`, `key=value` a line |
+
+After `{"app": "swipe"}`, `{"app": "open"}` reconnects to the new page.
+
 ## 5. The core's `proof` domain (CORE `src/proof.rs`, `src/proof/*.rs`)
 
 Pure as every domain is: `now` is passed in, nothing kept. JSON names are as written here.

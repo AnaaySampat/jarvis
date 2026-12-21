@@ -121,6 +121,13 @@ supported or enabled (`ask.ts` `rejectsTools`) calls `markNoTools()`, which surv
 re-ranking. Any other 400 that merely mentions tools is about that one request. The native
 operator sends no tools, so it asks `usableRoutes(cfg, "dumb", false)`.
 
+**What failed here goes behind what didn't.** `routesFor` ends by asking the core's
+`proof.order_routes` for the order, from this phone's own ledger (§7, store 4) and the
+lessons the user turned on. Only the ranked stretch at the front can move: a model the user
+picked stays first, the tail and the pooled providers stay last, nothing is dropped, and no
+model is asked anything. A phone task is judged on phone tasks in the app its goal names; a
+chat turn on every tool its models chose, since which it will choose isn't known yet.
+
 ### Every pinned model id is a time bomb: `modelRemap.ts`
 
 Google retires Gemini ids on a schedule, and a 404 on a pinned id benches it for a day and
@@ -1110,6 +1117,8 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash`; no answer, no offer), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ Advanced ▸ Calendar; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
 | `RustCore.kt` | The Rust core from Kotlin: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. `ask(op, args)` unwraps the answer. Never throws; `null` when there is no answer, and the caller does the careful thing, since Kotlin keeps no second copy: a plan waits for a tap, a playbook isn't replayed, a night is recorded as failed |
 | `SelfTestNight.kt` / `SelfTestNightCore.kt` | The overnight self-test (MASTERPLAN idea 11, §8 Self-test). `self_test_nightly` (get, on, off) is its switch, off by default, and answers the kept nights. One unique WorkManager job (charging + device idle) wakes in the 01:00–05:00 local window, runs only with the screen off, gathers probes natively (core over JNI, a no-backup file, `PlanCore.check` on two known plans, `EcosystemHealth`, whether JARVIS last started the wake word, `ModelPlan` routes with a key, a media-volume step through `DirectActions.quietVolume` read back and put back) and asks the core's `setup.overnight_test` for the verdicts, the file and the notice; it re-arms itself (`APPEND_OR_REPLACE`). Files in `noBackupFilesDir/self_test`, newest 7. A night is marked started before anything is touched, so a stopped wake is recorded once and never rerun; a volume change is committed before it's made and put back on the next wake only if it still shows what the run set. The notice is posted at 08:00 by its own job: low importance, secret on the lock screen. `SelfTestNightCore` (window arithmetic, volume step, restore rule, file names, the no-core fallback) is pure and JVM-tested |
+| `LessonsNight.kt` (`LessonsNightCore`) | The nightly look at what failed (§7, store 4). `lessons_nightly` (`get`, `on`, `off`, `sync`, `take`) is its switch, off by default, the way in for the failures JS holds and the way out for what was proposed. One unique WorkManager job (charging, idle, online) in the same 01:00–05:00 window makes one `ModelPlan.complete` call. The core writes the prompt (`proof.lessons_prompt`) and reads the answer (`proof.lessons_read`). A night is marked taken before the call and never retried; `off` deletes the failures and any proposal natively. JS calls it when JARVIS is left (`sync`) and opened (`take`), nothing is pushed. `LessonsNightCore` is pure and JVM-tested |
+| `LabNet.kt` (one in `src/debug`, one in `src/release`) | The lab's network seam (§9 The lab). Debug: with `BuildConfig.LAB`, `https://host/path` becomes `http://127.0.0.1:8787/host/path` as the connection is opened. Release: returns the URL it was given; there is no other code in it |
 | `AssistInbox.kt` | `ACTION_ASSIST` on `MainActivity`: with JARVIS as the digital assistant app, the phone's assistant gesture opens it recording, as a see-through sheet over the app the user was in (`setTranslucent`, Android 11+; older phones get the full app). `onStop` turns it back into the full app. Ignored unless JARVIS holds that role. "Hey Jarvis" heard while JARVIS is off screen (unlocked, lit, no phone task running) brings it up as the same sheet: `WakeWordService` calls `surfaceForWake`, a process-local flag that `MainActivity` takes, never an intent extra. The background start needs app control on (a bound accessibility service is Android's exemption) |
 | `TalkTile.kt` | "Talk to Jarvis", a Quick Settings tile: a tap is an assistant press plus the sheet flag (`AssistInbox.pressFromTile`), then `startActivityAndCollapse` (a `PendingIntent` on Android 14+). Works without JARVIS holding the assistant role; only the system can bind a tile service, so no other app can open the mic this way. On a locked phone `unlockAndRun` asks for the unlock first. A refused start clears the press |
 | `TvAdb.kt` / `TvFrame.kt` / `WakeOnLan.kt` | TV transport, capture and magic packets (§6a) |
@@ -1465,7 +1474,8 @@ protocol directly**: no Google Play services and no new Gradle dependency.
 
 ## 7. Three memory systems, not one
 
-Check which one a feature reads.
+Check which one a feature reads. (A fourth store keeps what worked, not what was said: see
+*What worked, and lessons* at the end of this section.)
 
 1. **`memory/store.ts`**: facts and conversation turns in `localStorage`, keyword recall
    (`keywordRank()`).
@@ -1605,6 +1615,33 @@ into the system prompt as data written by the user, personality first; "about yo
 out of isolated turns (PC, WhatsApp, Telegram, consultations). Presets fill the personality
 box; nothing is sent anywhere else.
 
+### What worked, and lessons
+
+`brain/proof.ts` is store 4: facts about JARVIS's own work, never about the user. Three
+`localStorage` lists, and the core's `proof` domain decides everything about them:
+
+- **The ledger** (`jarvis_proof_ledger_v1`, 90 days): one row per finished tool or phone
+  task: app, action, the model that chose it, status, time taken. `dispatch.ts` writes it
+  from the tool's receipt (`tools.outcome`), so "worked" means checked, and a result nobody
+  could check stays "unconfirmed". It feeds *What works here* in Tasks
+  (`proof.scorecard`), the order models are tried in (§2) and "usually about 40 s" when a
+  phone task starts (`proof.usual_time`, three checked runs or more). Not counted: a send
+  approved later on its notification, and a phone task whose page died before the result was
+  read.
+- **Failures** (`jarvis_proof_failures_v1`, 200 rows, 30 days): codes and names only. A
+  dropped connection isn't kept, since it says nothing about an app or a model.
+- **Lessons** (`jarvis_lessons_v1`): proposed at night (`LessonsNight.kt`, §5), at most three,
+  and inert until the user turns each one on in Memory ▸ Lessons. The model can only pick
+  from lists the core gave it: an issue code, and an app, action or model already in the
+  failures. The core writes the sentence. No model words are stored or reach a later
+  prompt, and a lesson can add a note for the operator or move a model back, never loosen
+  an approval. Forgetting one deletes the failures behind it.
+
+**Save as a test case** (`brain/testCase.ts`, Tasks, on a request that failed) turns the turn
+into a replay fixture. `proof.scrub_case` builds a new case from an allowlist instead of
+cutting words from the old one, so names, numbers, links and message text can't get
+through. The last ten failed turns are held in memory only.
+
 ---
 
 ## 8. Desktop, mobile and app lifecycle
@@ -1670,7 +1707,7 @@ turns them into rows, each `fix`, `unknown` or `ok` with one fix action
 summary. A row appears only for what is in use, and something nobody could read is
 `unknown`, never "fine". It re-checks when the user comes back from a fix.
 
-### Self-test and the intent log
+### Self-test, the scorecard and the intent log
 
 Settings ▸ Diagnostics has two read-only tools from MASTERPLAN's "Now" phase.
 **Run self-test** (F0, `brain/selfTest.ts`, `components/SelfTest.jsx`) runs ten probes that
@@ -1847,6 +1884,14 @@ live runs.
   Release signing reads `keystore.properties` from `gen/android` (CI) or `~/.jarvis-signing`
   (dev machine, outside any synced folder); with neither the APK is unsigned, never
   debug-signed, because installed copies only accept the original key.
+- **The lab** (`lab/`, `lab/README.md`, formats in `lab/CONTRACTS.md`) runs the real debug app
+  on an emulator against a fake internet (`lab/server`) and a stand-in messenger
+  (`lab/messenger`, package `com.whatsapp`: emulator only, never published). A scenario
+  passes on what Android ended up with (messages sent, volume, notifications, model
+  requests), never on JARVIS's words. `JARVIS_LAB=1` is the only way in: `vite.config.js`
+  refuses it outside a debug build, `labSeam.test.js` checks release Kotlin holds none of it.
+  `.github/workflows/lab.yml` shares the scenarios out over eight cloud emulators. A lab pass
+  is an emulator pass; STATUS never calls it Live.
 - **CI** (`.github/workflows/ci.yml`): typecheck, lint, tests, contracts, web build, the
   Rust core (fmt, clippy for native and wasm32, `cargo test`), debug APK, Kotlin tests and
   emulator instrumentation.
