@@ -385,8 +385,8 @@ async function askWhichOne(
   );
   if (answer === "unanswered" && reply.ok) {
     const later = payload.then
-      ? `Pick one on the notification in the next 2 hours and I'll ask you to approve the ${verb === "call" ? "call" : "message"} for them.`
-      : "Pick one on the notification in the next 2 hours, then ask me again.";
+      ? `${q.pick} in the next 2 hours. I'll ask you to approve the ${verb === "call" ? "call" : "message"}.`
+      : `${q.pick} in the next 2 hours, then ask me again.`;
     return {
       kind: "stop",
       result: {

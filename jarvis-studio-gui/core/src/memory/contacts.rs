@@ -98,6 +98,7 @@ pub struct Question {
     pub title: String,
     /// What JARVIS says or writes: "Which Priya, sir: Priya Shah or Priya Mehta?".
     pub spoken: String,
+    pub pick: &'static str,
     /// The people to pick from, as saved, each once, at most [`MAX_OPTIONS`].
     pub options: Vec<String>,
 }
@@ -140,6 +141,11 @@ pub fn question(query: &str, names: &[String]) -> Option<Question> {
     Some(Question {
         title: format!("Which {shown}?"),
         spoken: format!("Which {shown}, sir: {list}?"),
+        pick: if options.len() > 3 {
+            "Pick one under “Waiting for you” in JARVIS"
+        } else {
+            "Pick one on the notification"
+        },
         options,
     })
 }
@@ -259,6 +265,14 @@ mod tests {
             three.spoken,
             "Which Rahul, sir: Rahul Gym, Rahul Verma or Rahul K?"
         );
+    }
+
+    #[test]
+    fn parked_contact_choices_point_to_buttons_that_exist() {
+        let people = names(&["A", "B", "C", "D"]);
+        let pick = |n| question("Sam", &people[..n]).unwrap().pick;
+        assert_eq!(pick(3), "Pick one on the notification");
+        assert_eq!(pick(4), "Pick one under “Waiting for you” in JARVIS");
     }
 
     #[test]

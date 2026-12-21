@@ -100,9 +100,19 @@ async function observe(e, d, view) {
 }
 
 const shade = n => n.pkg === "com.android.systemui";
-async function notificationTap(d, label) {
-  await d.shell("cmd","statusbar","expand-notifications");
-  await until("notification action " + label,()=>d.press(label,shade));
+export async function notificationTap(d, label) {
+  let expand = true;
+  const result = await until("notification action " + label,async () => {
+    if (expand) await d.shell("cmd","statusbar","expand-notifications");
+    try {
+      return await d.press(label,shade);
+    } catch (e) {
+      expand = e.message === "not on screen";
+      if (expand || e.message === "still moving") throw e;
+      return {error:e};
+    }
+  });
+  if (result.error) throw result.error;
   await sleep(400);
   // Edit types into the notification itself.
   if (label !== "Edit") await d.shell("cmd","statusbar","collapse");

@@ -74,6 +74,7 @@ export function rememberedContact(query: string, names: string[]): string | null
 export interface ContactQuestion {
   title: string;
   spoken: string;
+  pick: string;
   options: string[];
 }
 

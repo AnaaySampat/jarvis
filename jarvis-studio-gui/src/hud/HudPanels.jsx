@@ -682,7 +682,7 @@ export function MemoryOverlay({
     : null;
 
   return (
-    <div className={`memx ${open ? "open" : ""}`} aria-hidden={!open}>
+    <div className={`memx ${open ? "open" : ""}`} inert={open ? undefined : ""}>
       <div className="memx-scrim" onClick={onClose} />
       <section className="memx-panel" role="dialog" aria-label="Memory">
         <header className="memx-hd">
@@ -813,12 +813,14 @@ export function MemoryOverlay({
                     onMemoryChanged?.();
                   }}
                 />
-                <LearnFromTasks
-                  onSaved={(id) => {
-                    setJustSaved(id || null);
-                    onMemoryChanged?.();
-                  }}
-                />
+                {open && (
+                  <LearnFromTasks
+                    onSaved={(id) => {
+                      setJustSaved(id || null);
+                      onMemoryChanged?.();
+                    }}
+                  />
+                )}
               </>
             )}
 
