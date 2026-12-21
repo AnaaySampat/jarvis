@@ -112,6 +112,18 @@ async function type(text) {
 }
 
 describe("a request typed while JARVIS is busy", () => {
+  it.each([true, false])("waits for saved keys on first launch (stop=%s)", async (stop) => {
+    props.mutedRef.current = true;
+    await act(async () => renderer.update(<App key="launch" {...props} secretsReady={false} />));
+    const { turn } = await type("What is the capital of Peru?");
+    expect(props.brainRef.current.ask).not.toHaveBeenCalled();
+    if (stop) props.turnAbortRef.current.abort();
+    await act(async () => renderer.update(<App key="launch" {...props} secretsReady />));
+    await act(async () => { await turn; });
+    expect(props.brainRef.current.ask).toHaveBeenCalledTimes(stop ? 0 : 1);
+    expect(props.busyRef.current).toBe(false);
+  });
+
   it("stops the reading of the last reply and goes", async () => {
     const { turn: first } = await type("alpha bromo acid");
     expect(status).toBe("speaking");

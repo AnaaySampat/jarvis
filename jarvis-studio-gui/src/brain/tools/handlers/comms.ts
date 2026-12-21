@@ -218,9 +218,10 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
     if (decisionId)
       return {
         ok: false,
-        summary:
-          `I haven't ${calling ? "called" : "sent"} that yet, sir — it's waiting on a notification. ` +
-          `Tap ${calling ? "Call" : "Send"} there in the next 2 hours, with the phone unlocked, or Cancel.`,
+        summary: file
+          ? "Nothing sent yet. Unlock and tap Send on the notification within 2 hours to attach it. Then check the chat and tap Send in WhatsApp."
+          : `I haven't ${calling ? "called anyone" : "sent that"} yet, sir — it's waiting on a notification. ` +
+            `Tap ${calling ? "Call" : "Send"} there in the next 2 hours, with the phone unlocked, or Cancel.`,
         error: "approval_parked",
         // The chat row settles when this decision does (toolActivity.ts, decisions.ts).
         data: { decisionId },
@@ -233,8 +234,9 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
   }
   // An attached file waits on the user's own tap on WhatsApp's Send: the result says it is
   // attached, never sent, so no reply can turn it into "Sent to Dad" (rule 3).
-  const marked = (result: ToolResult): ToolResult =>
-    file && result.ok
+  const marked = (result: ToolResult): ToolResult => {
+    if (result.ok && !file) noteContactSent(target.name);
+    return file && result.ok
       ? {
           ...result,
           data: {
@@ -245,6 +247,7 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
           ...(said ? { note: WORDS_LEFT_OUT } : {}),
         }
       : result;
+  };
   if (!decisionId || !router) {
     if (!approved(decision)) return denied();
     const result = calling
@@ -252,7 +255,6 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       : file
         ? await direct.message(target, text, file.path)
         : await direct.message(target, text);
-    if (result.ok) noteContactSent(target.name);
     return marked(result);
   }
   // The card's answer goes to the native row; if the notification was answered first,
@@ -264,13 +266,12 @@ async function runComm(deps: DispatchDeps, spec: ActionSpec): Promise<ToolResult
       if (!approved(decision)) return denied();
       const result: ToolResult = { ...res };
       delete (result as { decision?: unknown }).decision;
-      if (result.ok) noteContactSent(target.name);
       return marked(result);
     }
     view = res.decision ?? null;
   }
   view = await settledDecision(router, decisionId, view);
-  return marked(decisionResult(view, verb, denied, target.name));
+  return marked(decisionResult(view, verb, denied));
 }
 
 /** The job a "which one?" is for, so its card and notification say what the pick leads to. */
@@ -359,7 +360,7 @@ async function askWhichOne(
     kind: "stop",
     result: {
       ok: false,
-      summary: `I didn't ${verb} anything, sir — you didn't say which one. ${q.spoken}`,
+      summary: `I didn't ${job.calling ? "call anyone" : "send anything"}. ${q.spoken}`,
       error: "approval_unanswered",
     },
   };
@@ -391,7 +392,7 @@ async function askWhichOne(
       kind: "stop",
       result: {
         ok: false,
-        summary: `I haven't ${job.calling ? "called" : "sent"} anything yet, sir. ${q.spoken} ${later}`,
+        summary: `I haven't ${job.calling ? "called anyone" : "sent anything"} yet. ${q.spoken} ${later}`,
         error: "question_parked",
       },
     };
@@ -561,7 +562,6 @@ function decisionResult(
   view: DecisionView | null,
   verb: string,
   denied: () => ToolResult,
-  name: string,
 ): ToolResult {
   if (!view || view.state === "approved")
     return {
@@ -576,7 +576,6 @@ function decisionResult(
       summary: `I didn't ${verb} that, sir — ${UNANSWERED}`,
       error: "approval_unanswered",
     };
-  if (view.ok) noteContactSent(name);
   return {
     ok: view.ok,
     summary: view.summary || (view.ok ? "Done." : `The ${verb} didn't go through.`),

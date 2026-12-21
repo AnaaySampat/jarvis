@@ -35,6 +35,7 @@ class WorkflowAtlasTest {
                     OpNode(1, id = sendId, description = sendDesc),
                 ) + if (header.isEmpty()) emptyList() else listOf(OpNode(2, id = id("header"), text = header))
                 "list" -> listOf(
+                    OpNode(2, id = id("search_input"), editable = true, text = typed),
                     OpNode(0, id = id("row"), text = "Dad", clickable = true),
                     OpNode(1, id = id("row"), text = "Mom", clickable = true),
                 )
@@ -178,6 +179,29 @@ class WorkflowAtlasTest {
         val params = org.json.JSONArray().put(JSONObject("""{"name":"contact","type":"text","required":true}"""))
         if (typing) params.put(wf.getJSONArray("parameters").get(0))
         return wf.put("procedure", procedure).put("parameters", params)
+    }
+
+    @Test
+    fun aSearchIsCheckedByTheChosenNameAndTheDraftByItsOwnBox() {
+        val original = Workflow.parse(contactJson())
+        val search = WfSelector(pkg, id("search_input"))
+        val step = WfStep("query", "set_text", selector = search, parameter = "contact",
+            postconditions = listOf(WfCondition.Value(search, "contact")))
+        val wf = original.copy(steps = original.steps.toMutableList().apply { add(1, step) })
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        for (change in listOf("none", "recipient", "draft")) {
+            val chat = FakeChat(withList = true)
+            var reason = ""
+            val out = run(chat, wf, approve = {
+                reason = it
+                if (change == "recipient") chat.header = "Mom"
+                if (change == "draft") chat.typed = "other words"
+                OperatorAnswer.Picked("yes")
+            }, params = params)
+            assertEquals("press “Send” in Chat for Dad: “running late”", reason)
+            assertEquals(change == "none", chat.actions.contains("tap:1"))
+            if (change != "none") assertFalse(out.summary.contains("All "))
+        }
     }
 
     @Test

@@ -747,6 +747,11 @@ class OperatorLoop(
                 } else if (unsent != null && (goalRisk == "R2" || CLAIMS_SENT_RE.containsMatchIn(summary))) {
                     "nothing was sent: $unsent, and no send has worked since"
                 } else {
+                    if (hardwareLookup && steps.none(::isActuation)) {
+                        if (!journal.checkpoint("policy_check", step, "R0:hardware_lookup") ||
+                            !journal.checkpoint("executing", step, "hardware_lookup:read")
+                        ) return journalRejected(steps, "hardware lookup")
+                    }
                     if (!journal.checkpoint("verifying", step, "claim:pending-verification")) {
                         return journalRejected(steps, "verification")
                     }
@@ -883,7 +888,7 @@ class OperatorLoop(
                         }
                         OperatorAnswer.Declined -> return OperatorOutcome(
                             false,
-                            "You said no to ${policy.reason}, so I stopped there, sir.",
+                            "You cancelled the step, so I stopped.",
                             "approval_denied",
                             steps = steps,
                             findings = findings,
@@ -2314,7 +2319,14 @@ private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, g
         node?.password == true || R3_RE.containsMatchIn(critical) ||
             (goalRisk == "R3" && action in setOf("tap", "type", "set_text")) ->
             PolicyDecision("R3", "critical action: $base")
-        tapLike && (R2_RE.containsMatchIn(target) || (node != null && riskyInside(node, obs))) -> PolicyDecision("R2", "external side effect: $base")
+        tapLike && (R2_RE.containsMatchIn(target) || (node != null && riskyInside(node, obs))) -> {
+            val label = listOfNotNull(node?.text, node?.description).filter { it.isNotBlank() }.distinct().singleOrNull()
+            val id = node?.id.orEmpty().substringAfterLast('/')
+            if (action == "tap" && label != null && R2_RE.containsMatchIn(label) &&
+                (id.isEmpty() || id.equals(label, ignoreCase = true))
+            ) PolicyDecision("R2", "press “$label”")
+            else PolicyDecision("R2", "external side effect: $base")
+        }
         goalRisk == "R2" && tapLike && R2_FINAL_COMMIT_RE.containsMatchIn("$target $inside") ->
             PolicyDecision("R2", "possible final external commit: $base")
         // An unlabeled icon in an external-side-effect workflow could be Send.

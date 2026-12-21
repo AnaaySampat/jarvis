@@ -79,6 +79,14 @@ class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
     }
 
     private val benchedUntil = LongArray(routeCount)
+    private val limitedUntil = LongArray(routeCount)
+
+    fun allRateLimited(estTokens: Int): Boolean {
+        val t = now()
+        return routeCount > 0 && limitedUntil.indices.all { i ->
+            limitedUntil[i] > t || (tokensLeft[i] ?: Long.MAX_VALUE) < estTokens && tokensResetAt[i] > t
+        }
+    }
 
     /** Keep [route] out for [forMs] from now, unless it is already out for longer: a bench
      *  learned before this call (ModelPlan's ledger, MASTERPLAN F1). */
@@ -115,6 +123,7 @@ class RoutePacer(private val routeCount: Int, private val now: () -> Long) {
         val forMs = benchMs(status, detail, retryAfterMs)
         val until = if (forMs >= GONE) GONE else now() + forMs
         benchedUntil[route] = until
+        limitedUntil[route] = if (status == 429 || status == 413 && limitWindow(detail) != null) until else 0L
         if (status == 404 || status == 410) sameModel.forEach { benchedUntil[it] = until }
         return forMs
     }

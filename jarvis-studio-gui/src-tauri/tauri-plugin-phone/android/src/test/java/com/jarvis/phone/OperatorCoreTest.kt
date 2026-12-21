@@ -97,8 +97,10 @@ class OperatorCoreTest {
     @Test fun hardwareLookupUsesAndroidEvidenceWithoutRequiringAScreenTap() {
         val observation = OpObservation("com.test", emptyList(), hardwareFacts = mapOf("model" to "SM-E156B", "android_version" to "16"))
         val device = FakeDevice(listOf(observation))
+        val journal = FakeJournal()
         val result = run("What is my phone model and Android version?", device,
-            ScriptedModel("""{"do":"done","summary":"Model SM-E156B; Android 16."}"""))
+            ScriptedModel("""{"do":"done","summary":"Model SM-E156B; Android 16."}"""), journal)
+        assertEquals(listOf("policy_check", "executing", "verifying"), journal.states.take(3))
         assertTrue(result.ok)
         assertTrue(result.verificationReceipt.isNotEmpty())
         assertTrue(device.actions.isEmpty())
@@ -1476,12 +1478,13 @@ class OperatorCoreTest {
         val out = run("tell mom I'm late on WhatsApp", dev,
             ScriptedModel("""{"do":"tap","target":0}""", """{"do":"done","summary":"Sent."}"""),
             approve = { _, r -> reasons += r; OperatorAnswer.Picked("allow") })
-        assertEquals(1, reasons.size)
+        assertEquals(listOf("press “Send”"), reasons)
         assertEquals(listOf("tap:0"), dev.actions.take(1))
-        val denied = FakeDevice(listOf(screen(node(0, "Send"))))
+        val denied = FakeDevice(listOf(screen(node(0, "Send", desc = "Send").copy(id = "com.test:id/send"))))
         val no = run("tell mom I'm late on WhatsApp", denied, ScriptedModel("""{"do":"tap","target":0}"""),
             approve = { _, _ -> OperatorAnswer.Declined })
         assertEquals("approval_denied", no.error)
+        assertEquals("You cancelled the step, so I stopped.", no.summary)
         assertTrue(denied.actions.isEmpty())
         // No answer: the task parks as before, nothing pressed.
         val quiet = FakeDevice(listOf(screen(node(0, "Send"))))

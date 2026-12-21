@@ -100,7 +100,10 @@ function answerBlank(turn: TurnState): TurnResult | "recheck" {
 /** The attach steps this turn: send_message results that put a file in a chat. */
 function attachedFiles(results: ToolResult[]): ToolResult[] {
   return results.filter(
-    (r) => r.ok && typeof (r.data as { attached?: unknown } | undefined)?.attached === "string",
+    (r) =>
+      r.call?.name === "send_message" &&
+      r.result?.evidence.length &&
+      typeof (r.data as { attached?: unknown } | undefined)?.attached === "string",
   );
 }
 

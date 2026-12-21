@@ -1092,6 +1092,20 @@ describe("workflow handover and completion", () => {
     },
   );
 
+  it("does not ask again for a declined message with different words in the same turn", async () => {
+    const deny = "You declined the message.";
+    results.push({ ok: false, summary: deny, error: "approval_denied" });
+    for (const text of ["see you soon", "blue kite"]) {
+      replies.push({
+        text: "",
+        toolCalls: [{ id: text, name: "send_message", args: { to: "Priya", text } }],
+      });
+    }
+    const out = await ask("Message Priya saying see you soon");
+    expect(dispatched).toEqual(["message"]);
+    expect(out.reply).toBe(deny);
+  });
+
   it("sends a message the model understood, in one model call, words untouched", async () => {
     // No grammar for "message X saying Y": the model reads the request, the tool sends.
     const sent: unknown[] = [];
@@ -1464,6 +1478,23 @@ describe("runTurn — said it did it but didn't", () => {
       const out = await ask("Make a document about fighter jets and send it to Dad on WhatsApp");
       expect(seen.at(-1)!.at(-1)).toMatch(/no file was\s+attached/);
       expect(out.reply).toBe("I texted Dad a summary; the document itself wasn't attached.");
+    });
+
+    it("keeps the manual Send visible despite Ready and a passing review", async () => {
+      results.push(
+        { ok: true, summary: "Made the page." },
+        { ok: true, summary: "Page attached. Tap Send.", data: { attached: "a.html", sent: false } },
+      );
+      replies.push(
+        { text: "", toolCalls: [{ id: "m", name: "make_artifact", args: {
+          kind: "page", title: "Jets", request: "Make a page about jets",
+        } }] },
+        send({ file: "Jets" }),
+        { text: "Ready.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(out.reply).toContain("Page attached. Tap Send.");
+      expect(out.status).toBe("unverified");
     });
 
     it("tells the model an attached file still waits on the user's Send", async () => {

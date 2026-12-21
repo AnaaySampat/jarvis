@@ -327,25 +327,21 @@ object DecisionCore {
         else -> "Send"
     }
 
-    /**
-     * [d] with its words changed to [text] (Edit), or why not: only an open, unexpired
-     * message, and only to words that aren't empty or too long. A file's line stays as it
-     * was. The (new body, new payload) to write by compare-and-set.
-     */
+    fun editablePayload(d: DecisionEntity): JSONObject? {
+        if (d.kind != "message") return null
+        return runCatching { JSONObject(d.payloadJson) }.getOrNull()?.takeUnless(::attachesFile)
+    }
+
     fun edited(d: DecisionEntity?, text: String, now: Long): Pair<Pair<String, String>?, String?> {
         if (d == null) return null to "not_found"
-        if (d.kind != "message") return null to "not_editable"
+        val payload = editablePayload(d) ?: return null to "not_editable"
         if (d.state != "open") return null to "already_${d.state}"
         if (now >= d.expiresAtMs) return null to "already_expired"
         val words = text.trim()
-        val payload = runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject())
-        val file = attachesFile(payload)
-        if (words.isEmpty() && !file) return null to "empty"
+        if (words.isEmpty()) return null to "empty"
         if (words.length > MAX_EDIT) return null to "too_long"
         payload.put("text", words)
-        val body = if (file) listOf(d.body.lineSequence().firstOrNull().orEmpty(), words).filter { it.isNotBlank() }.joinToString("\n")
-        else words
-        return (body.take(2_000) to payload.toString()) to null
+        return (words.take(2_000) to payload.toString()) to null
     }
 
     /** The state an answer would move [d] to, or why it can't (first answer wins). A
@@ -778,7 +774,7 @@ object Decisions {
     /** Edit on a message's notification: type new words in place (unlock first); they
      *  replace the words, and the notification comes back with Send / Edit / Cancel. */
     private fun editAction(ctx: Context, row: DecisionEntity, nid: Int): NotificationCompat.Action? {
-        if (row.kind != "message") return null
+        if (DecisionCore.editablePayload(row) == null) return null
         val input = RemoteInput.Builder(EDIT_KEY).setLabel("New words").build()
         // Mutable so the system can add the typed words; explicit, so only our receiver gets it.
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or

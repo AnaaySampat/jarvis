@@ -69,6 +69,7 @@ export function agentResult(r: ToolResult, task = "", tool = ""): AgentResult {
       proofPassed: proof.passed === true,
       proofEvidenceIds: proof.evidence_ids ?? null,
       acted: data.acted === true,
+      sent: typeof data.sent === "boolean" ? data.sent : null,
       artifacts: data.artifacts ?? null,
       findings: data.findings ?? null,
       sources: data.sources ?? null,

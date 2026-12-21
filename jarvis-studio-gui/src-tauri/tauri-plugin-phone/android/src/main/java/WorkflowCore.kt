@@ -343,10 +343,11 @@ class WorkflowRun(
                 brink = asked.first, repairs = repairs, stepsMs = stepsMs,
             )
         }
+        val stopped = asked.first.isNotEmpty() && asked.first != "pressed"
         if (repairs.length() > 0) {
             return WfOutcome(
                 true, "repaired",
-                "$appLabel had changed, so I repaired ${repairs.length()} step${if (repairs.length() == 1) "" else "s"} and every result was checked.${asked.second}",
+                if (stopped) asked.second.trim() else "$appLabel had changed, so I repaired ${repairs.length()} step${if (repairs.length() == 1) "" else "s"} and every result was checked.${asked.second}",
                 brink = asked.first, repairs = repairs, stepsMs = stepsMs,
             )
         }
@@ -366,7 +367,7 @@ class WorkflowRun(
             .put("verifiedAt", now())
         val left = if (workflow.handoffLabel.isEmpty()) "" else " “${workflow.handoffLabel}” is left for you to press; nothing was sent."
         return WfOutcome(
-            true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.$left${asked.second}",
+            true, "succeeded", if (stopped) asked.second.trim() else "All ${workflow.steps.size} steps ran and every result was checked.$left${asked.second}",
             receipt = receipt, brink = asked.first, stepsMs = stepsMs,
         )
     }
@@ -396,6 +397,9 @@ class WorkflowRun(
         }
         if (node == null) return "gone" to " “$label” wasn't on screen, so I didn't press anything."
         if (!sendsOnly(node, obs)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+        if (!sameMoment(obs, obs)) {
+            return "unanchored" to " I couldn't confirm the chat and draft. Nothing was sent."
+        }
         when (ask(brinkReason(label))) {
             is OperatorAnswer.Picked -> {}
             OperatorAnswer.Declined -> return "declined" to " You said no, so “$label” wasn't pressed and nothing was sent."
@@ -434,12 +438,25 @@ class WorkflowRun(
         val typed = typedAnchors()
         val who = whoAnchors()
         if (typed.isEmpty() && who.isEmpty()) return false
-        return typed.all { holds(it, now, null) } && who.all { key -> now.nodes.any { textMatches(it, key) } }
+        return typed.all { holds(it, now, null) } && who.all { key ->
+            val name = asked.nodes.singleOrNull { textMatches(it, key) }
+            name != null && name.id.isNotEmpty() && now.nodes.singleOrNull { textMatches(it, key) }?.id == name.id
+        }
     }
 
     private fun typedAnchors(): List<WfCondition.Value> =
-        workflow.steps.filter { it.action == "set_text" && it.selector != null }
-            .map { WfCondition.Value(it.selector!!, it.parameter) }
+        workflow.steps.mapIndexedNotNull { i, step ->
+            val field = step.selector ?: return@mapIndexedNotNull null
+            if (step.action != "set_text") return@mapIndexedNotNull null
+            val picked = workflow.steps.drop(i + 1).any {
+                it.action == "tap" && step.parameter.isNotEmpty() && it.selector?.textParameter == step.parameter
+            }
+            val value = WfCondition.Value(field, step.parameter)
+            if (picked && value in step.postconditions && ControlWords.of("${field.resourceId} ${field.contentDescription} ${field.testTag}").searchField) {
+                return@mapIndexedNotNull null
+            }
+            value
+        }
 
     /** The words of each value a "row whose text equals" step picked (the contact). */
     private fun whoAnchors(): List<String> =
@@ -457,7 +474,7 @@ class WorkflowRun(
     private fun brinkReason(label: String): String {
         val who = workflow.steps.mapNotNull { it.selector?.textParameter?.takeIf(String::isNotEmpty) }
             .firstNotNullOfOrNull { params[it]?.trim()?.takeIf(String::isNotEmpty) }
-        val what = workflow.steps.filter { it.action == "set_text" }
+        val what = typedAnchors()
             .firstNotNullOfOrNull { params[it.parameter]?.trim()?.takeIf(String::isNotEmpty) }
         return buildString {
             append("press “$label” in $appLabel")

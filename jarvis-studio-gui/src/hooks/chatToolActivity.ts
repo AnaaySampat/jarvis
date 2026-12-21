@@ -77,7 +77,7 @@ function settledState(d: { state: string; ok?: boolean }): ToolActivityEvent["st
  */
 export function settleParkedRows<T extends ToolChatMessage>(
   messages: T[],
-  decisions: Array<{ id: string; state: string; ok?: boolean }>,
+  decisions: Array<{ id: string; state: string; ok?: boolean; payload?: Record<string, unknown> }>,
   now = Date.now(),
 ): { messages: Array<T | ToolChatMessage>; changed: ToolChatMessage[] } {
   let next: Array<T | ToolChatMessage> = messages;
@@ -85,9 +85,11 @@ export function settleParkedRows<T extends ToolChatMessage>(
   for (const message of messages)
     for (const row of message.toolActivity ?? []) {
       const d = row.decisionId && decisions.find((x) => x.id === row.decisionId);
-      const state = d ? settledState(d) : null;
+      if (!d) continue;
+      const attached = row.tool === "send_message" && d.state === "done" && d.ok && !!d.payload?.file;
+      const state = attached ? "unconfirmed" : settledState(d);
       if (!state || state === row.state) continue;
-      next = updateChatToolActivity(next, message.id, { ...row, state, at: Math.max(now, row.at) });
+      next = updateChatToolActivity(next, message.id, { ...row, state, attached, at: Math.max(now, row.at) });
       changed.add(message.id);
     }
   return { messages: next, changed: next.filter((m) => changed.has(m.id)) };

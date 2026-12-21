@@ -619,12 +619,18 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
 
         let target = event.target.as_ref().filter(|t| has_anchor(t));
         let plain = target.filter(|t| t.count == 1 && usable(t));
-        // The control has no anchor of its own that names it alone (a list row: every row
-        // shares one id), but its words equalled a value of the run.
+        // Filtering can leave a single result with an id shared by every contact.
         let by_text = event
             .text_ref
             .as_ref()
-            .filter(|_| plain.is_none() && ["tap", "long_press"].contains(&event.kind.as_str()))
+            .filter(|_| ["tap", "long_press"].contains(&event.kind.as_str()))
+            .filter(|t| {
+                plain.is_none_or(|a| {
+                    t.source == "typed"
+                        && a.resource_id == t.resource_id
+                        && a.content_description.is_empty()
+                })
+            })
             .filter(|t| !t.resource_id.is_empty());
         if let Some(text_ref) = by_text {
             let row = Anchor {
@@ -1219,6 +1225,18 @@ mod tests {
             ],
             vec![header],
         )
+    }
+
+    #[test]
+    fn a_single_filtered_result_still_has_to_match_the_typed_name() {
+        let mut recording = message_demo();
+        recording.events[2].target = Some(anchor("conversations_row_contact_name", ""));
+        let out = compile(&recording);
+        let wf = out.candidate.expect("candidate");
+        assert_eq!(
+            wf["procedure"][2]["selector"]["textEquals"],
+            json!({"parameter": "search_input"})
+        );
     }
 
     #[test]

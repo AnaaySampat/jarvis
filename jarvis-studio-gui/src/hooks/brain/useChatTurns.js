@@ -41,6 +41,7 @@ export function useChatTurns({
   phoneTaskStopRef,
   turnAbortRef,
   storedRef,
+  secretsReady = true,
   pcRef,
   pcCommandRef,
   setStatus,
@@ -86,6 +87,14 @@ export function useChatTurns({
   // may cut short, as a spoken one does (useVoice freeToListen). Typed on the home bar it
   // used to be dropped without a word, and a long reply is read for minutes.
   const replySpeakingRef = useRef(false);
+  const [keys] = useState(() => {
+    let ready;
+    const loaded = new Promise((resolve) => { ready = resolve; });
+    return { loaded, ready };
+  });
+  useEffect(() => {
+    if (secretsReady) keys.ready();
+  }, [keys, secretsReady]);
 
   /** `options`: `action` (a spec to run instead of asking), `file` (an attachment),
    *  `routine` (the name of the saved routine this turn runs), `onReplySpoken` (called once
@@ -178,6 +187,10 @@ export function useChatTurns({
       let answered = false;
       const request = { ...chat.request, signal: stop.signal, ...(routine ? { routine } : {}) };
       try {
+        if (!spec && !secretsReady) {
+          await settleOrStop(keys.loaded, stop.signal, 0);
+          if (stop.signal.aborted) throw stop.signal.reason;
+        }
         const work = spec
           ? brainRef.current
               .executeAction(spec, request)
@@ -275,6 +288,8 @@ export function useChatTurns({
       userInteractedRef,
       setStatus,
       storedRef,
+      keys,
+      secretsReady,
       mutedRef,
       handsFreeRef,
     ],

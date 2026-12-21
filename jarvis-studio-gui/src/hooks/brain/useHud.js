@@ -12,7 +12,7 @@ import {
 import { loadCommands, saveCommands } from "./storage";
 import { uid } from "./shared";
 
-export function useHud({ syncMemoryRef }) {
+export function useHud({ syncMemoryRef, sendManualLocation }) {
   // JARVIS driving its own HUD (control_interface tool). App.jsx watches uiCommand.nonce.
   const [uiCommand, setUiCommand] = useState(null);
   const emitUiCommand = useCallback((cmd) => {
@@ -61,6 +61,9 @@ export function useHud({ syncMemoryRef }) {
   const onDispatched = useCallback(
     (spec, result) => {
       logCommand(spec, result);
+      if (spec?.type === "set_location" && result?.ok) {
+        sendManualLocation(spec.do === "clear" ? { clear: true } : { place: spec.place });
+      }
       // Re-read rather than trust result.data: a reset returns no config, and the
       // HUD kept the old look until the next launch.
       if (spec?.type === "screen" && result?.ok) setScreen(loadScreenConfig());
@@ -68,7 +71,7 @@ export function useHud({ syncMemoryRef }) {
         setTimeout(() => void syncMemoryRef.current?.(), 1500); // one memory with the PC
       }
     },
-    [logCommand, syncMemoryRef],
+    [logCommand, syncMemoryRef, sendManualLocation],
   );
 
   const sendScreen = useCallback((patch) => {

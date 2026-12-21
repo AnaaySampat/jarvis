@@ -137,6 +137,15 @@ export function applyVerdict(
     // A step that failed already says what didn't happen: "Failed: … nothing was sent."
     // followed by "Still unconfirmed: send it to Papa" said it twice (2026-12-14).
     const nothingLeft = !verdict.remaining.length;
+    if (
+      nothingLeft &&
+      !unfinished(output, ending) &&
+      run.results.length === 1 &&
+      run.results[0].status === "unverified" &&
+      run.results[0].evidence.some((e) => e.source === "send_message") &&
+      run.results[0].summary === output.reply
+    )
+      return;
     const saidAlready = !ownWords && missedSteps(output.toolResults) >= verdict.remaining.length;
     output.reply =
       (ownWords

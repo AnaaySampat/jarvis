@@ -698,7 +698,6 @@ object NativeOperator {
                 // whose remaining-token header says this request won't fit.
                 val estTokens = (system.length + user.length) / 4 + OUTPUT_TOKENS
                 var waited = 0L
-                var last = ""
                 while (true) {
                     // A route that just beat the ladder's first choice in a hedge goes first.
                     val order = routes.indices.sortedBy { if (routeId(routes[it]) == fastRoute) 0 else 1 }
@@ -717,7 +716,7 @@ object NativeOperator {
                             break
                         }
                         val r = routes[soonest]
-                        onWait("(rate limited — waiting ${(wait + 999) / 1000}s for ${r.provider}/${r.model})")
+                        onWait("(waiting ${(wait + 999) / 1000}s for ${r.provider}/${r.model})")
                         if (!sleepUnlessStopped(wait + 250)) {
                             // STOP during the wait: hand back no command. The loop treats
                             // it as an unclear reply and its own STOP check ends the task.
@@ -738,7 +737,6 @@ object NativeOperator {
                             throw ModelException("${r.provider} ${e.status}: ${e.detail.take(160)}")
                         }
                         bench(i, r, e)
-                        last = "${r.provider}/${r.model} ${if (e.status == 0) "unreachable" else e.status}"
                     }
                     val outcomes = hedged(ready, system, user, images, timeoutMs, estTokens)
                     // STOP cut the request off (hedged's watcher): no command, and the
@@ -754,9 +752,10 @@ object NativeOperator {
                     }
                     outcomes.forEach { (i, o) -> fail(i, o.exceptionOrNull()) }
                 }
+                val limited = pacer.allRateLimited(estTokens)
                 throw ModelException(
-                    "I've used up the free quota on every model I can reach" + if (last.isNotEmpty()) " ($last)." else ".",
-                    rateLimited = true,
+                    if (limited) "All models are rate limited." else "No model could answer. Try again later.",
+                    rateLimited = limited,
                     transient = true,
                 )
             }
