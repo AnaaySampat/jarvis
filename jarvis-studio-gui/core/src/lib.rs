@@ -39,6 +39,7 @@ pub mod language;
 pub mod memory;
 pub mod pet;
 pub mod policy;
+pub mod proof;
 pub mod providers;
 pub mod remote;
 pub mod routing;
