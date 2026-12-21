@@ -1,50 +1,20 @@
 {
   "id": "gemini-fallback",
-  "title": "After Gemini overload the same question reaches Groq",
+  "title": "Recover from Gemini overload (partial routing check)",
   "kind": "state",
-  "checks": ["model-ladder-01"],
-  "needs": [],
-  "setup": {
-    "settings": {
-      "providerMode": "gemini",
-      "model": "gemini-3.6-flash",
-      "autoSwitchModels": true
-    }
-  },
+  "checks": [],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true},"device":{"volume.music":40}},
   "model": [
-    {
-      "when": "rainbow",
-      "status": 503,
-      "times": 2,
-      "body": {
-        "error": {
-          "message": "Model overloaded",
-          "status": "UNAVAILABLE"
-        }
-      }
-    },
-    {
-      "when": "rainbow",
-      "toolCalls": [
-        {
-          "name": "reply",
-          "args": {
-            "text": "Light separates into colors as it passes through raindrops.",
-            "done": false
-          }
-        }
-      ]
-    }
+    {"status":503,"body":{"error":{"message":"Model overloaded","status":"UNAVAILABLE"}},"when":"rainbow"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Light separates into colors as it passes through raindrops.","done":false}}],"when":"rainbow"}
   ],
   "steps": [
-    { "say": "Why does a rainbow have different colors?" }
+    {"say":"Why does a rainbow have different colors?"},
+    {"waitFor":{"reply":{"contains":"raindrops"}},"ms":55000}
   ],
   "expect": [
-    {
-      "model": {
-        "chat": 3,
-        "routes": ["gemini:503", "gemini:503", "groq:200"]
-      }
-    }
+    {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
+    {"model":{"chat":2,"routes":["gemini:503","groq:200"]}},
+    {"device":{"volume.music":40}}
   ]
 }

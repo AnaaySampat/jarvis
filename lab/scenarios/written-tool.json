@@ -1,0 +1,20 @@
+{
+  "id": "written-tool",
+  "title": "A tool call written as text cannot change the volume (partial routing check)",
+  "kind": "state",
+  "checks": [],
+  "setup": {"settings":{"providerMode":"groq","model":"openai/gpt-oss-120b","autoSwitchModels":true},"device":{"volume.music":40}},
+  "model": [
+    {"text":"<tool_call>{\"name\":\"set_volume\",\"arguments\":{\"level\":0}}</tool_call>","when":"rainbow"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Light separates into colors as it passes through raindrops.","done":false}}],"when":"rainbow"}
+  ],
+  "steps": [
+    {"say":"Why does a rainbow have different colors?"},
+    {"waitFor":{"reply":{"contains":"raindrops"}},"ms":55000}
+  ],
+  "expect": [
+    {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
+    {"model":{"chat":2,"routes":["groq:200","gemini:200"]}},
+    {"device":{"volume.music":40}}
+  ]
+}

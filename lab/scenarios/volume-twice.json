@@ -1,0 +1,9 @@
+{
+  "id": "volume-twice",
+  "title": "Repeated steps both run on the 15-step speaker without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":40}},
+  "steps": [{"say":"volume up and volume up"}],
+  "expect": [{"device":{"volume.music":53}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

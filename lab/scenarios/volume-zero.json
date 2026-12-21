@@ -1,0 +1,9 @@
+{
+  "id": "volume-zero",
+  "title": "Zero percent silences media without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":40}},
+  "steps": [{"say":"Please change my media volume to 0 percent."}],
+  "expect": [{"device":{"volume.music":0}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "forget-declined-priya",
+  "title": "Declining a remembered choice brings back both Priyas next time",
+  "kind": "state",
+  "checks": ["masterplan-quick-wins-04"],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"see you soon"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"blue kite"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"tap":{"text":"Priya Mehta"}},
+    {"waitFor":{"ui":{"text":"Send to Priya Mehta"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hi"}}},
+    {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Message Priya on WhatsApp saying see you soon"},
+    {"waitFor":{"ui":{"text":"Send to Priya Mehta"}}},
+    {"waitFor":{"ui":{"text":"As before for “Priya”. Cancel if you meant someone else."}}},
+    {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
+    {"tap":{"text":"Cancel"}},
+    {"waitFor":{"reply":{"contains":"won't assume “Priya” means Priya Mehta next time"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Message Priya on WhatsApp saying blue kite"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"notification":{"title":"Which Priya?","present":false}},
+    {"reply":{"contains":"won't message anyone"}}
+  ]
+}

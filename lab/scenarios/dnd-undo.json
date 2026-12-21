@@ -1,0 +1,15 @@
+{
+  "id": "dnd-undo",
+  "title": "Undo the DND switch without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"turn on do not disturb"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"undo last change"}
+  ],
+  "expect": [{"device":{"dnd":"off"}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

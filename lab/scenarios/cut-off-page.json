@@ -1,0 +1,13 @@
+{
+  "id": "cut-off-page",
+  "title": "A truncated writer response is reported as a failure",
+  "kind": "state",
+  "checks": [],
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","cutOff":true,"text":"<!DOCTYPE html><html><bo"},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't finish it.","done":false}}]}
+  ],
+  "steps": [{"say":"Make a calculator in HTML"}],
+  "expect": [{"model":{"other":1}},{"reply":{"contains":"ran out of room before the end"}}]
+}

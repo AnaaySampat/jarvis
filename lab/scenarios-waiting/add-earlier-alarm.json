@@ -1,0 +1,19 @@
+{
+  "id": "add-earlier-alarm",
+  "title": "Add only the offered alarm and retain the original one",
+  "kind": "state",
+  "checks": ["alarm-rule-02"],
+  "needs": ["clock-state","calendar-clash"],
+  "steps": [
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
+    {"notification":{"tap":"Add 06:15 alarm"}},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"06:15"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"06:15"}},
+    {"log":{"tag":"LabClock","matches":"07:15"}},
+    {"log":{"tag":"LabClock","matches":"06:15[^\\n]*Kite practice"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15[^]*06:15))[^]*07:15"}},
+    {"notification":{"title":"Earlier start tomorrow","present":false}}
+  ]
+}

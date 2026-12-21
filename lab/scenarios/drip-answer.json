@@ -1,0 +1,13 @@
+{
+  "id": "drip-answer",
+  "title": "A slowly streamed body produces one complete answer",
+  "kind": "state",
+  "checks": [],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true}},
+  "model": [{"text":"Light separates into colors as it passes through raindrops.","drip":90}],
+  "steps": [{"say":"Why does a rainbow have different colors?"}],
+  "expect": [
+    {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
+    {"model":{"chat":1,"routes":["gemini:200"]}}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "pause-while-editing",
+  "title": "The edit holds for 90 seconds and saving starts a fresh 90-second wait",
+  "kind": "state",
+  "checks": ["device-run-fixes-03"],
+  "needs": ["messenger","accessibility","notifications","decision-timing","webview-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Edit"}},
+    {"waitFor":{"ui":{"text":"Save words"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_MOVE_END"]},
+    {"adb":["shell","input","text","%skite"]},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Save words"}},"ms":95000},
+    {"tap":{"text":"Save words"}},
+    {"waitFor":{"ui":{"text":"“hello kite”"}}},
+    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}},
+    {"reply":{"contains":"waiting on a notification"}}
+  ]
+}

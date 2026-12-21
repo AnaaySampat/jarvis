@@ -1,0 +1,19 @@
+{
+  "id": "telegram-photos",
+  "title": "A request to share photos on Telegram reaches phone task consent",
+  "kind": "state",
+  "checks": ["app-reach-05"],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Send the holiday photos to Papa on Telegram","consequence":"external"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Send my holiday photos to Papa on Telegram"},
+    {"waitFor":{"ui":{"text":"Confirm this action"}}},
+    {"waitFor":{"ui":{"text":"Telegram"}}},
+    {"tap":{"text":"Deny"}}
+  ],
+  "expect": [{"messenger":{"direction":"out","count":0}},{"model":{"operator":0}}]
+}

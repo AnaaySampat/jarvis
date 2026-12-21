@@ -1,0 +1,25 @@
+{
+  "id": "private-atlas",
+  "title": "Atlas hides draft words and waits for the PIN before sending",
+  "kind": "state",
+  "checks": ["app-atlas-04"],
+  "needs": ["messenger","accessibility","notifications","window-dump","atlas-ready","lockscreen"],
+  "steps": [
+    {"say":"Send running late to Papa on WhatsApp"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"running late"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:running late))[^]*JARVIS needs your OK for a step in a phone task"}}},
+    {"notification":{"tap":"Allow"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.systemui[^]*PIN"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"adb":["shell","input","text","4826"]},
+    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"running late","attachments":0,"count":1}}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"running late","attachments":0,"count":1}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

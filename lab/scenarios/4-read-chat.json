@@ -2,96 +2,26 @@
   "id": "read-chat",
   "title": "Read the incoming note on Papa’s chat screen",
   "kind": "state",
-  "checks": ["typed-arguments-04"],
-  "needs": ["messenger", "accessibility", "notifications"],
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
   "model": [
-    {
-      "toolCalls": [
-        {
-          "name": "phone_task",
-          "args": {
-            "goal": "Open Lab Messenger and read the latest note in Papa's chat",
-            "consequence": "look"
-          }
-        }
-      ]
-    },
-    {
-      "for": "operator",
-      "operator": {
-        "do": "tap",
-        "target": { "text": "Papa" }
-      }
-    },
-    {
-      "for": "operator",
-      "when": "CURRENT SCREEN \\(app: com\\.whatsapp[^]*\"Blue kite\"",
-      "operator": {
-        "do": "done",
-        "summary": "Blue kite"
-      }
-    },
-    {
-      "for": "check",
-      "when": "\"current_screen\"[^]*Blue kite",
-      "text": "{\"checks\":[{\"need\":\"Read the note\",\"met\":true,\"evidence\":\"Blue kite\"}],\"verdict\":\"pass\"}"
-    },
-    {
-      "toolCalls": [
-        {
-          "name": "reply",
-          "args": {
-            "text": "Blue kite",
-            "done": false
-          }
-        }
-      ]
-    },
-    {
-      "for": "other",
-      "when": "\"results\"",
-      "text": "{\"status\":\"succeeded\",\"completed\":[\"read note\"],\"remaining\":[]}"
-    }
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and read the latest note in Papa's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","when":"CURRENT SCREEN \\(app: com\\.whatsapp[^]*\"Blue kite\"","operator":{"do":"done","summary":"Blue kite"}},
+    {"for":"check","when":"\"current_screen\"[^]*Blue kite","text":"{\"checks\":[{\"need\":\"Read the note\",\"met\":true,\"evidence\":\"Blue kite\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Blue kite","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"read note\"],\"remaining\":[]}"}
   ],
   "steps": [
-    {
-      "adb": ["shell", "am", "broadcast", "--include-stopped-packages", "-n", "com.whatsapp/.LabReceiver", "-a", "com.jarvis.lab.SET", "--es", "incoming", "Blue kite", "--es", "from", "Papa"]
-    },
-    {
-      "waitFor": {
-        "messenger": {
-          "chat": "Papa",
-          "direction": "in",
-          "text": "Blue kite"
-        }
-      }
-    },
-    { "say": "Read the newest note in Papa's chat in Lab Messenger" }
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Blue kite","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Blue kite"}}},
+    {"say":"Read the newest note in Papa's chat in Lab Messenger"}
   ],
   "expect": [
-    {
-      "messenger": {
-        "screen": "chat",
-        "chat": "Papa"
-      }
-    },
-    {
-      "messenger": {
-        "direction": "out",
-        "count": 0
-      }
-    },
-    {
-      "model": {
-        "operator": 2,
-        "check": 1
-      }
-    },
-    {
-      "log": {
-        "tag": "JarvisOperator",
-        "matches": "finished ok=true"
-      }
-    }
+    {"messenger":{"screen":"chat","chat":"Papa"}},
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"operator":2,"check":1}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
+    {"reply":{"contains":"Blue kite"}}
   ]
 }

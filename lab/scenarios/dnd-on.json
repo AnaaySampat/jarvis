@@ -1,0 +1,9 @@
+{
+  "id": "dnd-on",
+  "title": "Turn on priority mode without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"dnd":"off"}},
+  "steps": [{"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},{"say":"Turn on do not disturb."}],
+  "expect": [{"device":{"dnd":"priority"}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

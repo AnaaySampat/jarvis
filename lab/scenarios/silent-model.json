@@ -1,0 +1,20 @@
+{
+  "id": "silent-model",
+  "title": "Headers followed by silence leave a second route time to answer (partial routing check)",
+  "kind": "state",
+  "checks": [],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true},"device":{"volume.music":40}},
+  "model": [
+    {"stallMs":50000,"when":"rainbow"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Light separates into colors as it passes through raindrops.","done":false}}],"when":"rainbow"}
+  ],
+  "steps": [
+    {"say":"Why does a rainbow have different colors?"},
+    {"waitFor":{"reply":{"contains":"raindrops"}},"ms":55000}
+  ],
+  "expect": [
+    {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
+    {"model":{"chat":2}},
+    {"device":{"volume.music":40}}
+  ]
+}

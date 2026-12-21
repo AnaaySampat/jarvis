@@ -1,0 +1,12 @@
+{
+  "id": "no-model-key",
+  "title": "Without keys the chat explains why it stopped",
+  "kind": "state",
+  "checks": ["typed-arguments-09"],
+  "needs": ["no-keys"],
+  "steps": [{"say":"What is the capital of Peru?"}],
+  "expect": [
+    {"reply":{"contains":"Set up an AI provider before continuing."}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

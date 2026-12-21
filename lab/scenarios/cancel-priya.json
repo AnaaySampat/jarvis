@@ -1,0 +1,28 @@
+{
+  "id": "cancel-priya",
+  "title": "Cancel the question without a follow-up send card",
+  "kind": "state",
+  "checks": ["contact-question-03"],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Which Priya?","present":false}},
+    {"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?","present":false}},
+    {"notification":{"title":"Send to Priya Shah (+1 555 0101) on WhatsApp?","present":false}},
+    {"reply":{"contains":"won't message anyone"}}
+  ]
+}

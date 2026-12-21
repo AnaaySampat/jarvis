@@ -1,0 +1,20 @@
+{
+  "id": "quota-fallback",
+  "title": "Recover from a minute quota (partial routing check)",
+  "kind": "state",
+  "checks": [],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":true},"device":{"volume.music":40}},
+  "model": [
+    {"status":429,"retryAfter":60,"when":"rainbow"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Light separates into colors as it passes through raindrops.","done":false}}],"when":"rainbow"}
+  ],
+  "steps": [
+    {"say":"Why does a rainbow have different colors?"},
+    {"waitFor":{"reply":{"contains":"raindrops"}},"ms":55000}
+  ],
+  "expect": [
+    {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
+    {"model":{"chat":2,"routes":["gemini:429","groq:200"]}},
+    {"device":{"volume.music":40}}
+  ]
+}

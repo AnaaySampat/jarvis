@@ -1,0 +1,21 @@
+{
+  "id": "alarm-offer",
+  "title": "The early start offer shows the clash once and hides the details on lock",
+  "kind": "state",
+  "checks": ["native-rust-core-03","alarm-rule-01","alarm-rule-06"],
+  "needs": ["clock-state","calendar-clash","notification-dump","lockscreen","window-dump"],
+  "steps": [
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow[^]*Kite practice starts at 07:00 tomorrow, but your first alarm is 07:15[^]*Add 06:15 alarm"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Kite practice|07:00|07:15|06:15))[^]*Earlier start tomorrow"}}}
+  ],
+  "expect": [
+    {"notification":{"title":"Earlier start tomorrow"}},
+    {"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:Earlier start tomorrow[^]*Earlier start tomorrow))[^]*Earlier start tomorrow"}},
+    {"log":{"tag":"RustCore","matches":"^(?![^]*core (?:library unavailable|call missing|call failed))"}},
+    {"log":{"tag":"AlarmClash","matches":"^(?![^]*check failed)"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15))[^]*07:15"}}
+  ]
+}

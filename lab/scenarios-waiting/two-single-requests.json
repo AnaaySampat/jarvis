@@ -1,0 +1,36 @@
+{
+  "id": "two-single-requests",
+  "title": "The torch reason and a conjunction in the message each take one model call",
+  "kind": "state",
+  "checks": ["several-commands-03"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"device_control","args":{"action":"flashlight_off"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"I'm late and hungry"}}]}
+  ],
+  "steps": [
+    {"say":"Turn the torch off please, it's too bright"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"model":{"chat":1}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}},
+    {"waitFor":{"ui":{"text":"Tool performance"}}},
+    {"waitFor":{"ui":{"text":"(1 call)"}}},
+    {"app":"back"},
+    {"say":"Message Papa on WhatsApp saying I'm late and hungry"},
+    {"waitFor":{"ui":{"text":"“I'm late and hungry”"}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"I'm late and hungry","attachments":0,"count":1}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}},
+    {"waitFor":{"ui":{"text":"Tool performance"}}}
+  ],
+  "expect": [
+    {"ui":{"text":"(1 call)"}},
+    {"model":{"chat":2}},
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"I'm late and hungry","attachments":0,"count":1}}
+  ]
+}

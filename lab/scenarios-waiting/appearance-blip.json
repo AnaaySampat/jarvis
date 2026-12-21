@@ -1,0 +1,16 @@
+{
+  "id": "appearance-blip",
+  "title": "Partial Blip check — switching visibility changes the Appearance row",
+  "kind": "ui",
+  "checks": [],
+  "needs": ["accessible-taps"],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Appearance"}},
+    {"tap":{"text":"Blip"}},
+    {"waitFor":{"ui":{"text":"What its faces mean"}}},
+    {"tap":{"text":"Show Blip"}},
+    {"app":"back"}
+  ],
+  "expect": [{"ui":{"text":"Appearance"}},{"ui":{"text":"Blip"}},{"ui":{"text":"Hidden"}}]
+}

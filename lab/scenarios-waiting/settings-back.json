@@ -1,0 +1,25 @@
+{
+  "id": "settings-back",
+  "title": "Partial Settings check — Advanced stays open after leaving Location",
+  "kind": "ui",
+  "checks": [],
+  "needs": ["accessible-taps"],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"waitFor":{"ui":{"text":"Voice"}}},
+    {"waitFor":{"ui":{"text":"API Keys"}}},
+    {"waitFor":{"ui":{"text":"Intelligence"}}},
+    {"waitFor":{"ui":{"text":"Devices"}}},
+    {"waitFor":{"ui":{"text":"Interface"}}},
+    {"tap":{"text":"Advanced"}},
+    {"tap":{"text":"Location"}},
+    {"app":"back"}
+  ],
+  "expect": [
+    {"ui":{"text":"Advanced"}},
+    {"ui":{"text":"Location"}},
+    {"ui":{"text":"Calendar"}},
+    {"ui":{"text":"Routing & Quota"}}
+  ]
+}

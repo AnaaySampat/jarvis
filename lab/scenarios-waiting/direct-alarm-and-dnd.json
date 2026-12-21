@@ -1,0 +1,20 @@
+{
+  "id": "direct-alarm-and-dnd",
+  "title": "Partial alarm chain — a single alarm request and priority mode without a model",
+  "kind": "state",
+  "checks": [],
+  "needs": ["clock-state"],
+  "setup": {"device":{"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"Set an alarm for 7am and turn on do not disturb"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"^(?=[^]*07:00)(?![^]*07:00[^]*07:00)(?![^]*alarm(?![^\\n]*07:00))"}},
+    {"reply":{"contains":"Here's where that stands"}},
+    {"reply":{"contains":"Not confirmed: Sent the 07:00 alarm request"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

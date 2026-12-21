@@ -1,0 +1,14 @@
+{
+  "id": "claim-without-action",
+  "title": "Two empty claims do not count as a volume change",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":60}},
+  "model": [{"toolCalls":[{"name":"reply","args":{"text":"Done.","done":true}}],"times":2}],
+  "steps": [{"say":"I need my volume set to 20 percent now"}],
+  "expect": [
+    {"device":{"volume.music":60}},
+    {"model":{"chat":2}},
+    {"reply":{"contains":"couldn't confirm that anything was done"}}
+  ]
+}

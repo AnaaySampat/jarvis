@@ -1,0 +1,29 @@
+{
+  "id": "send-from-notification",
+  "title": "Send from the notification while the card is open",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Sent.","done":true}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}},
+    {"reply":{"contains":"Sent to Papa"}}
+  ]
+}

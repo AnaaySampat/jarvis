@@ -1,60 +1,27 @@
 {
   "id": "cancel-text-to-papa",
-  "title": "Cancel on the message card leaves the outbox empty",
+  "title": "Cancel dismisses both copies of the request and leaves no draft",
   "kind": "state",
-  "checks": ["assistant-sheet-12"],
-  "needs": ["messenger", "accessibility"],
-  "setup": {
-    "contacts": true
-  },
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
   "model": [
-    {
-      "toolCalls": [
-        {
-          "name": "send_message",
-          "args": {
-            "to": "Papa",
-            "text": "hello",
-            "app": "whatsapp"
-          }
-        }
-      ]
-    },
-    {
-      "toolCalls": [
-        {
-          "name": "reply",
-          "args": {
-            "text": "Cancelled.",
-            "done": false
-          }
-        }
-      ]
-    }
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
   ],
   "steps": [
-    { "say": "send hello to Papa" },
-    {
-      "waitFor": {
-        "ui": { "text": "Send to Papa" }
-      }
-    },
-    {
-      "tap": { "text": "Cancel" }
-    }
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Cancel"}}
   ],
   "expect": [
-    {
-      "messenger": {
-        "direction": "out",
-        "count": 0
-      }
-    },
-    {
-      "messenger": {
-        "screen": "home",
-        "draft": ""
-      }
-    }
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}},
+    {"reply":{"contains":"didn't approve"}}
   ]
 }

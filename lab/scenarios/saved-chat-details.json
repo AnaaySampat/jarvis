@@ -1,0 +1,16 @@
+{
+  "id": "saved-chat-details",
+  "title": "The saved pair shows its age and message count",
+  "kind": "ui",
+  "checks": ["switching-chats-02"],
+  "model": [{"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}],
+  "steps": [
+    {"say":"What is a glider?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"Recent chats"}}},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}}
+  ],
+  "expect": [{"ui":{"text":"What is a glider?"}},{"ui":{"text":"just now, 2 messages"}}]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "recheck-a-claim",
+  "title": "A claim without a receipt gets one chance to actually turn on DND",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"dnd":"off"}},
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":true}}]},
+    {"toolCalls":[{"name":"device_control","args":{"action":"dnd_on"}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"I need Do Not Disturb on now"}
+  ],
+  "expect": [{"device":{"dnd":"priority"}},{"model":{"chat":2}},{"reply":{"contains":"Do Not Disturb is on"}}]
+}

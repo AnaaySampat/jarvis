@@ -1,0 +1,17 @@
+{
+  "id": "dismiss-clash",
+  "title": "Not needed dismisses the notice and leaves the original alarm alone",
+  "kind": "state",
+  "checks": ["alarm-rule-05"],
+  "needs": ["clock-state","calendar-clash"],
+  "steps": [
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
+    {"notification":{"tap":"Not needed"}},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15))[^]*07:15"}},
+    {"notification":{"title":"Earlier start tomorrow","present":false}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

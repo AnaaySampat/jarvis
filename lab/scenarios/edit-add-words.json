@@ -1,0 +1,33 @@
+{
+  "id": "edit-add-words",
+  "title": "Partial Edit check — save the changed words and deliver them once",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Sent.","done":true}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Edit"}},
+    {"waitFor":{"ui":{"text":"Save words"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_MOVE_END"]},
+    {"adb":["shell","input","text","%skite"]},
+    {"tap":{"text":"Save words"}},
+    {"waitFor":{"ui":{"text":"“hello kite”"}}},
+    {"tap":{"text":"Send"}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Papa","direction":"out","text":"hello kite","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+  ]
+}

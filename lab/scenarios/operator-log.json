@@ -1,0 +1,21 @@
+{
+  "id": "operator-log",
+  "title": "A finished task never names Blip in the operator log",
+  "kind": "state",
+  "checks": ["blip-status-08"],
+  "needs": ["messenger","accessibility","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
+    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [{"say":"Open Papa's chat in Lab Messenger"}],
+  "expect": [
+    {"messenger":{"screen":"chat","chat":"Papa","draft":""}},
+    {"messenger":{"direction":"out","count":0}},
+    {"log":{"tag":"JarvisOperator","matches":"^(?![^]*[Bb][Ll][Ii][Pp])[^]*finished ok=true"}}
+  ]
+}

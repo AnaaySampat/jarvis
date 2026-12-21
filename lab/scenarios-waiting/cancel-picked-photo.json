@@ -1,0 +1,26 @@
+{
+  "id": "cancel-picked-photo",
+  "title": "Cancel after picking a photo never opens the messenger",
+  "kind": "state",
+  "checks": ["photos-on-whatsapp-05"],
+  "needs": ["messenger","accessibility","notifications","photo-picker","native-controls"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","pick_photos":true}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Send my holiday photos to Papa on WhatsApp"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.google\\.android\\.providers\\.media|com\\.android\\.providers\\.media"}}},
+    {"tap":{"text":"Kite.jpg"}},
+    {"tap":{"text":"Add"}},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"reply":{"contains":"didn't approve"}}
+  ]
+}

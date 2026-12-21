@@ -1,0 +1,33 @@
+{
+  "id": "photos-stay-out-of-operator",
+  "title": "Different photo phrasings refuse a phone task before consent",
+  "kind": "state",
+  "checks": ["photos-on-whatsapp-08"],
+  "needs": ["messenger","accessibility","notifications","photo-picker"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open WhatsApp and attach holiday photos for Papa","consequence":"external"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","pick_photos":true}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open WhatsApp and attach holiday photos for Papa","consequence":"external"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","pick_photos":true}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Send my holiday photos to Papa on WhatsApp"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.google\\.android\\.providers\\.media|com\\.android\\.providers\\.media"}}},
+    {"app":"back"},
+    {"waitFor":{"reply":{"contains":"No photos were picked"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Share the trip pictures with Papa on WhatsApp"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.google\\.android\\.providers\\.media|com\\.android\\.providers\\.media"}}},
+    {"app":"back"}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"reply":{"contains":"No photos were picked"}},
+    {"model":{"operator":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+  ]
+}

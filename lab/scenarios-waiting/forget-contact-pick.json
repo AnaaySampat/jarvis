@@ -1,0 +1,46 @@
+{
+  "id": "forget-contact-pick",
+  "title": "Partial approvals check — forgetting a contact restores the question",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Priya Shah"}},
+    {"waitFor":{"ui":{"text":"Send to Priya Shah"}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Priya Shah","direction":"out","text":"hi","attachments":0,"count":1}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Contact picks"}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"tap":{"text":"Forget"}},
+    {"tap":{"text":"Confirm"}},
+    {"waitFor":{"ui":{"text":"No picks yet"}}},
+    {"app":"back"},
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Priya Shah","direction":"out","text":"hi","attachments":0,"count":1}},
+    {"notification":{"title":"Which Priya?","present":false}}
+  ]
+}

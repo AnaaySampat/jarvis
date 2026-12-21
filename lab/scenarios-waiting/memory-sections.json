@@ -1,0 +1,16 @@
+{
+  "id": "memory-sections",
+  "title": "Partial layout check — all six Memory section names are drawn",
+  "kind": "ui",
+  "checks": [],
+  "needs": ["accessible-taps"],
+  "steps": [{"tap":{"text":"Open menu"}},{"tap":{"text":"Memory"}}],
+  "expect": [
+    {"ui":{"text":"About you"}},
+    {"ui":{"text":"Playbooks"}},
+    {"ui":{"text":"Saved chats"}},
+    {"ui":{"text":"Learned phrasings"}},
+    {"ui":{"text":"Contact picks"}},
+    {"ui":{"text":"Approvals"}}
+  ]
+}

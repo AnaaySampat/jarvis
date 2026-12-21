@@ -1,0 +1,29 @@
+{
+  "id": "no-fake-sms",
+  "title": "Send that page to Papa by SMS is refused without a send or handoff",
+  "kind": "state",
+  "checks": ["file-send-06"],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","text":"<!doctype html><html><body><button onclick='this.textContent=2+2'>2 + 2</button></body></html>"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"sms","text":"Here is the calculator you asked for."}}]},
+    {"text":"I couldn't send that, sir."}
+  ],
+  "steps": [
+    {"say":"Make a calculator using HTML"},
+    {"waitFor":{"ui":{"text":"Calculator"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Send that page to Papa by SMS"}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"reply":{"contains":"only attach a file on WhatsApp"}},
+    {"model":{"operator":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+  ]
+}

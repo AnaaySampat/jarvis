@@ -1,0 +1,25 @@
+{
+  "id": "open-recent-chat",
+  "title": "A saved conversation opens in Chat and stays on Home after Back",
+  "kind": "ui",
+  "checks": ["tools-and-history-04"],
+  "model": [{"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}],
+  "steps": [
+    {"say":"What is a glider?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"Recent chats"}}},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"tap":{"text":"What is a glider?just now, 2 messages"}},
+    {"waitFor":{"ui":{"text":"Conversation"}}},
+    {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
+    {"app":"back"},
+    {"waitFor":{"ui":{"text":"Open chat"}}}
+  ],
+  "expect": [
+    {"ui":{"text":"What is a glider?"}},
+    {"ui":{"text":"An aircraft without an engine."}},
+    {"ui":{"text":"Open chat"}}
+  ]
+}

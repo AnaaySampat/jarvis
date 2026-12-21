@@ -1,0 +1,22 @@
+{
+  "id": "open-chat-renamed",
+  "title": "Open Papa’s chat without sending (renamed)",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
+    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [{"drift":"renamed"},{"say":"Open Papa's chat in Lab Messenger"}],
+  "expect": [
+    {"messenger":{"screen":"chat","chat":"Papa","draft":""}},
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"operator":2,"check":1}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "no-downloaded-file",
+  "title": "Send my downloaded PDF to Papa on WhatsApp is refused without a send or handoff",
+  "kind": "state",
+  "checks": ["file-send-07"],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","file":"Holiday.pdf"}}]},
+    {"text":"I couldn't send that, sir."}
+  ],
+  "steps": [{"say":"Send my downloaded PDF to Papa on WhatsApp"}],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"reply":{"contains":"photos and videos you pick"}},
+    {"model":{"operator":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+  ]
+}

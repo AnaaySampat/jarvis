@@ -1,0 +1,35 @@
+{
+  "id": "edit-notification",
+  "title": "An edit on the parked notification replaces the words before sending",
+  "kind": "state",
+  "checks": ["f3-f4-sources-07"],
+  "needs": ["messenger","accessibility","notifications","notification-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Edit"}},
+    {"adb":["shell","input","text","blue%skite"]},
+    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Send to Papa[^]*blue kite"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+  ]
+}

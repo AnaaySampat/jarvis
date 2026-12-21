@@ -1,0 +1,24 @@
+{
+  "id": "remember-car-color",
+  "title": "A later recall prompt receives the saved fact after starting a fresh chat",
+  "kind": "state",
+  "checks": ["rust-core-03"],
+  "needs": ["request-details"],
+  "model": [
+    {"toolCalls":[{"name":"remember_fact","args":{"text":"The user's car is blue."}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I'll remember.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"remember\"],\"remaining\":[]}","when":"\"results\""},
+    {"toolCalls":[{"name":"reply","args":{"text":"Your car is blue.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Remember that my car is blue"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"Recent chats"}}},
+    {"say":"What colour is my car?"}
+  ],
+  "expect": [
+    {"log":{"tag":"LabRequests","matches":"system[^\\n]*car is blue[^]*What colour is my car"}},
+    {"reply":{"contains":"blue"}}
+  ]
+}

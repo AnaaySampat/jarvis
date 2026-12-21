@@ -1,0 +1,31 @@
+{
+  "id": "photo-before-words",
+  "title": "Attach the photo before asking separately for the words",
+  "kind": "state",
+  "checks": ["app-reach-04"],
+  "needs": ["messenger","accessibility","notifications","photo-picker","native-controls"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","pick_photos":true}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"I'm on my way"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Send Papa the photos and tell him I'm on my way"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.google\\.android\\.providers\\.media|com\\.android\\.providers\\.media"}}},
+    {"tap":{"text":"Kite.jpg"}},
+    {"tap":{"text":"Add"}},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"ui":{"text":"photo"}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"screen":"preview","attachments":1}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"“I'm on my way”"}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"preview","attachments":1,"chat":"Papa","draft":""}}
+  ]
+}

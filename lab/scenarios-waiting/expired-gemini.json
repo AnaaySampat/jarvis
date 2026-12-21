@@ -1,0 +1,10 @@
+{
+  "id": "expired-gemini",
+  "title": "With only an expired Gemini key the reply points to keys",
+  "kind": "state",
+  "checks": ["openclaw-bugs-04"],
+  "needs": ["gemini-only"],
+  "model": [{"status":401,"body":{"error":{"message":"API key expired. Please renew the API key."}}}],
+  "steps": [{"say":"What is the capital of Peru?"}],
+  "expect": [{"reply":{"contains":"Check your keys"}},{"model":{"routes":["gemini:401"]}}]
+}

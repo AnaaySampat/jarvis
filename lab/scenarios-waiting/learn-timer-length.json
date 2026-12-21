@@ -1,0 +1,27 @@
+{
+  "id": "learn-timer-length",
+  "title": "Two demonstrated timers teach the wording while the third uses its new length",
+  "kind": "state",
+  "checks": ["third-pass-04"],
+  "needs": ["clock-state"],
+  "model": [
+    {"toolCalls":[{"name":"set_timer","args":{"seconds":300}}]},
+    {"toolCalls":[{"name":"set_timer","args":{"seconds":300}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"timer\"],\"remaining\":[]}","when":"\"results\"","times":2}
+  ],
+  "steps": [
+    {"say":"Pop a 5 min timer on"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"300"}}},
+    {"waitFor":{"model":{"chat":1}}},
+    {"say":"Pop a 5 min timer on"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"300[^]*300"}}},
+    {"waitFor":{"model":{"chat":2}}},
+    {"say":"Pop a 3 min timer on"}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"^(?=[^]*300[^]*300)(?![^]*300[^]*300[^]*300)(?=[^]*180)(?![^]*180[^]*180)"}},
+    {"model":{"chat":2}}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "atlas-fast-send",
+  "title": "Only Allow presses Send and the second attempt can still be declined",
+  "kind": "state",
+  "checks": ["app-atlas-03"],
+  "needs": ["messenger","accessibility","notifications","atlas-ready"],
+  "steps": [
+    {"say":"Send running late to Papa on WhatsApp"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"running late"}},"ms":30000},
+    {"waitFor":{"notification":{"title":"Allow this step?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Allow"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"running late","attachments":0,"count":1}}},
+    {"waitFor":{"reply":{"contains":"Done in "}}},
+    {"waitFor":{"reply":{"contains":" s, every step checked. I've done this "}}},
+    {"waitFor":{"reply":{"contains":" times."}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Send running late to Papa on WhatsApp"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"running late"}}},
+    {"waitFor":{"notification":{"title":"Allow this step?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":1}}},
+    {"notification":{"tap":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Papa","direction":"out","text":"running late","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}},
+    {"reply":{"contains":"nothing was sent"}}
+  ]
+}
