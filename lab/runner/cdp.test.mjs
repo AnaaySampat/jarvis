@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { look } from "./cdp.mjs";
+import { look, press } from "./cdp.mjs";
+
+test("a press that did nothing is an error to try again, and one that may have landed is never repeated", async () => {
+  const client = got => {
+    const sent = [];
+    return {sent,touch:async type=>{sent.push(type);},evaluate:async()=>{
+      if (got instanceof Error) throw got;
+      return got;
+    }};
+  };
+  const at = {x:1,y:2};
+  await assert.rejects(press(client(false),at,"Cancel"),/did nothing/);
+  // A press that reloads the page takes the count with it.
+  for (const got of [true,Error("WebView disconnected")]) {
+    const c = client(got);
+    await press(c,at,"Cancel");
+    assert.deepEqual(c.sent,["touchStart","touchEnd"]);
+  }
+});
 
 test("scrolls a covered row clear of a fixed header and checks the hit again", async () => {
   let y = 0;
@@ -18,8 +36,13 @@ test("scrolls a covered row clear of a fixed header and checks the hit again", a
     elementFromPoint:(_,top)=>top < 100 ? header : button,
   };
   globalThis.requestAnimationFrame = fn => fn();
+  let heard;
+  globalThis.addEventListener = (type,fn) => { if (type === "mousedown") heard = fn; };
   try {
     assert.deepEqual(await look({op:"tap",text:"New chat"}),{x:50,y:320});
+    assert.equal(globalThis.__labTaps,0);
+    heard();
+    assert.equal(globalThis.__labTaps,1);
     globalThis.requestAnimationFrame = fn => { y += 30; fn(); };
     assert.match((await look({op:"tap",text:"New chat"})).why ?? "",/moving/);
     globalThis.requestAnimationFrame = fn => fn();
@@ -36,6 +59,8 @@ test("scrolls a covered row clear of a fixed header and checks the hit again", a
     document.elementFromPoint = ()=>header;
     assert.match(look({op:"tap",text:"New chat"}).why,/covered/);
   } finally {
+    delete globalThis.addEventListener;
+    delete globalThis.__labTaps;
     delete globalThis.requestAnimationFrame;
     delete globalThis.document;
     delete globalThis.innerWidth;

@@ -161,8 +161,29 @@ export function look({op, text}) {
         first.el.getAttribute("aria-disabled") === "true") return resolve({why:"control still moving or covered"});
     const field = first.el.tagName === "TEXTAREA" ||
       first.el.tagName === "INPUT" && /^(text|email|password|search|tel|url|number)$/.test(first.el.type);
+    // press() asks whether this came. Chrome sends it only for a finished tap, and before the
+    // click, so before a list or a reload can take over.
+    globalThis.__labTaps = 0;
+    globalThis.addEventListener("mousedown",()=>{ globalThis.__labTaps++; },{capture:true,once:true});
     resolve({x:first.x,y:first.y,...(field && {field:true})});
   })));
+}
+
+function landed() {
+  const end = Date.now() + 1000;
+  return new Promise(resolve => {
+    const check = () => globalThis.__labTaps !== 0 ? resolve(true) : Date.now() > end ? resolve(false) : setTimeout(check,50);
+    check();
+  });
+}
+
+/** One finger, down and up. A press that may have landed is never repeated: what comes next
+ *  will show. One the page took for no tap pressed nothing (Chrome drops a tap made while the page
+ *  scrolls, or as the app comes back), so it is an error and the step tries again. */
+export async function press(client, at, text) {
+  await client.touch("touchStart",[at]).then(()=>client.touch("touchEnd",[]))
+    .catch(e=>console.error("Pressed " + text + " once: " + e.message));
+  if (!await client.evaluate(landed).catch(()=>true)) throw Error("the press on " + text + " did nothing");
 }
 
 export async function webview(device) {
@@ -203,13 +224,11 @@ export async function webview(device) {
           return qs.length > before && qs[qs.length-1].innerText.trim() === text;
         },{text,before}));
       },
-      /** One finger, down and up, on the control with this name. Throws the reason it can't. */
+      /** Presses the control with this name. Throws the reason it can't. */
       async tap(text) {
         const {why, field, ...at} = await js(look,{op:"tap",text});
         if (why) throw Error(why);
-        // Never pressed twice: one whose answer got lost may have landed, and what comes next will show.
-        await client.touch("touchStart",[at]).then(()=>client.touch("touchEnd",[]))
-          .catch(e=>console.error("Pressed " + text + " once: " + e.message));
+        await press(client,at,text);
         return field ? {focus:()=>js(look,{op:"focused",text})} : true;
       },
       text: () => js(look,{op:"text"}),
