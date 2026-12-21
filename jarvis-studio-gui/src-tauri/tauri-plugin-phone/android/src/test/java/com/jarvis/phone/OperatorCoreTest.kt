@@ -1447,6 +1447,29 @@ class OperatorCoreTest {
         assertTrue(lines.any { it.contains("no more questions") })
     }
 
+    @Test fun aSendThatFailedIsNeverReportedAsSentWhateverTheModelsSay() {
+        val open = """{"do":"back"}"""
+        val send = """{"do":"tap","target":0}"""
+        val sent = """{"do":"done","summary":"Sent blue kite"}"""
+        val ok: suspend (String, String) -> OperatorAnswer = { _, _ -> OperatorAnswer.Picked("allow") }
+        fun device(failures: Int) = FakeDevice(listOf(screen(node(0, "Send"), node(1, "Papa")))).apply {
+            repeat(failures) { tapFailures += "node_gone" }
+        }
+        for (goal in listOf("prepare a draft of blue kite for Papa", "send blue kite to Papa")) {
+            val out = run(goal, device(1), ScriptedModel(open, send, sent, sent), approve = ok)
+            assertFalse(goal, out.ok)
+            assertTrue(out.summary, out.summary.contains("nothing was sent"))
+            assertEquals("", out.verificationReceipt)
+        }
+        // A later send that works settles it.
+        val again = device(1)
+        assertTrue(run("send blue kite to Papa", again, ScriptedModel(open, send, sent, send, sent), approve = ok).ok)
+        assertEquals(listOf("back", "tapFailed:0:node_gone", "tap:0"), again.actions)
+        // A draft that says it's a draft never needed the send.
+        assertTrue(run("prepare a draft of blue kite for Papa", device(1),
+            ScriptedModel(open, send, """{"do":"done","summary":"The draft is ready."}"""), approve = ok).ok)
+    }
+
     @Test fun anOkOnTheNotificationCoversOneStepAndANoStops() {
         val reasons = mutableListOf<String>()
         val dev = FakeDevice(listOf(screen(node(0, "Send"))))

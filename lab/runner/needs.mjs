@@ -1,6 +1,3 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { until } from "./android.mjs";
 
 // What a scenario's `needs` puts on the phone before it starts. Loading the snapshot undoes all of it.
@@ -29,15 +26,18 @@ export const needs = {
   "bluetooth-off": d => d.shell("cmd","bluetooth_manager","disable"),
   "gemini-only": (d, view) => view.configure({},{geminiKey:"lab-gemini-1",groqKey:""}),
   "no-keys": (d, view) => view.configure({},{geminiKey:"",groqKey:""}),
-  /** One picture for the system photo picker, which names it by its date, not Kite.jpg. */
+  /** One picture for the system photo picker, which names it by its date. A tap on "Kite.jpg" finds it. */
   async "photo-picker"(d) {
-    const file = join(mkdtempSync(join(tmpdir(),"lab-")),"Kite.jpg");
-    writeFileSync(file,Buffer.from(jpeg,"base64"));
-    await d.adb("push",file,"/sdcard/Pictures/Kite.jpg");
+    await d.shell("mkdir","-p","/sdcard/Pictures");
+    await d.shell("screencap","-p","/sdcard/Pictures/Kite.png");
     await d.shell("content","call","--uri","content://media","--method","scan_volume","--arg","external_primary");
   },
-  /** Kite practice at 07:00 tomorrow, and a first alarm at 07:15. */
+  /** Kite practice at 07:00 tomorrow, and a first alarm at 07:15, set in the evening: JARVIS only looks then. */
   async "calendar-clash"(d) {
+    const hours = 19 - Number(await d.shell("date","-u","+%H")), ahead = hours > 14 ? hours - 24 : hours;
+    const zone = "Etc/GMT" + (ahead > 0 ? "-" : "+") + Math.abs(ahead);
+    await d.shell("cmd","alarm","set-timezone",zone);
+    await until("evening",async()=>await d.shell("date","+%H") === "19");
     for (const p of ["READ_CALENDAR","WRITE_CALENDAR"]) await d.shell("pm","grant","com.jarvis.app","android.permission."+p).catch(()=>{});
     const sync = "?caller_is_syncadapter=true&account_name=lab&account_type=LOCAL";
     await insert(d,"content://com.android.calendar/calendars"+sync,{account_name:"lab",account_type:"LOCAL",name:"lab",
@@ -70,6 +70,3 @@ export async function alarms(d) {
     return rows.map(r=>r.join(" ")).join("\n");
   } finally { await d.shell("input","keyevent","KEYCODE_BACK"); }
 }
-
-// A 1x1 picture.
-const jpeg = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";

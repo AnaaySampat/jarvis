@@ -66,7 +66,7 @@ async function seed({settings, keys}) {
   if (keys) {
     for (const [name,value] of Object.entries(keys)) {
       if (!(await store.invoke("plugin:phone|config_secret_set",{name,value})).ok ||
-          (await store.invoke("plugin:phone|config_secret_get",{name})).value !== value) return false;
+          ((await store.invoke("plugin:phone|config_secret_get",{name})).value ?? "") !== value) return false;
     }
   }
   const key = "jarvis.android.config.v1";
@@ -133,9 +133,11 @@ function look({op, text}) {
     return "<" + bits.join(" ") + ">" + (el.tagName === "FORM" ? "" : flat(el.textContent)) + "</" + el.tagName.toLowerCase() + ">";
   }).join("\n") + "\n" + text_();
   const free = controls.filter(el=>el.tagName !== "FORM");
-  // Its name, all its words, or one line of a row that has a title and a description.
+  // Its name, all its words, one line of a row that has a title and a description, or the start of a
+  // longer name ("Open menu, new reply").
   const found = [el=>name(el) === text, el=>flat(el.textContent) === text,
-    el=>[...el.querySelectorAll("*")].some(x=>flat(x.textContent) === text)].map(is=>free.filter(is)).find(l=>l.length) ?? [];
+    el=>[...el.querySelectorAll("*")].some(x=>flat(x.textContent) === text),
+    el=>name(el).startsWith(text + ", ") || name(el).startsWith(text + ": ")].map(is=>free.filter(is)).find(l=>l.length) ?? [];
   if (!found.length) return {why:"no such button"};
   const live = found.filter(el=>!el.disabled && el.getAttribute("aria-disabled") !== "true");
   if (!live.length) return {why:"it's switched off"};
@@ -199,7 +201,8 @@ export async function webview(device) {
       dump: () => js(look,{op:"dump"}),
       storage: () => js(()=>Object.entries(localStorage).map(([k,v])=>k + "=" + v).join("\n")),
       reply: () => js(()=>document.querySelector(".ph-a[aria-live]")?.innerText ?? ""),
-      idle: () => js(()=>!document.querySelector(".ph-wait,.perm-dialog") && !!document.querySelector(".ph--answer")),
+      idle: () => js(()=>!document.querySelector(".ph-wait,.perm-dialog") && 
+        (!!document.querySelector(".ph--answer") || !document.querySelector(".ph-q"))),
     };
   } catch (err) { await close(); throw err; }
 }

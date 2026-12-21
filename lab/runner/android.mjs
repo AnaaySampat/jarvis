@@ -193,10 +193,11 @@ export async function boot(keep, show) {
     frozen, screen,
     /** The package whose window has the focus. */
     focus: async () => (await shell("dumpsys","window")).match(/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)/)?.[1] ?? "",
-    /** Taps the middle of the one element with exactly these words, once it has stopped moving. */
+    /** Taps the middle of the first element with exactly these words, or matching them, once it has stopped moving. */
     async press(label, where = () => true) {
+      const says = label instanceof RegExp ? t => label.test(t) : t => t.toLowerCase() === label.toLowerCase();
       const find = async () => (await screen()).filter(n => n.enabled && where(n) &&
-        n.text.trim().toLowerCase() === label.toLowerCase() && n.right > n.left && n.bottom > n.top);
+        says(n.text.trim()) && n.right > n.left && n.bottom > n.top);
       const [n] = await find();
       if (!n) throw Error("not on screen");
       const [same] = await find();
@@ -224,6 +225,7 @@ export async function boot(keep, show) {
       for (const k of ["window_animation_scale","transition_animation_scale","animator_duration_scale"])
         await shell("settings","put","global",k,"0");
       await shell("settings","put","system","screen_off_timeout","1800000");
+      await shell("settings","put","system","notification_cooldown_enabled","0");
       await shell("wm","size","720x1600");
       await shell("wm","density","280");
     },
@@ -251,7 +253,8 @@ export async function boot(keep, show) {
       await shell("settings","put","secure","enabled_accessibility_services",
         app+"/com.jarvis.phone.JarvisAccessibilityService:com.whatsapp/com.whatsapp.Eyes");
       await shell("settings","put","secure","accessibility_enabled","1");
-      await shell("cmd","notification","allow_listener",app+"/com.jarvis.phone.JarvisNotificationListener");
+      for (const l of [app+"/com.jarvis.phone.JarvisNotificationListener","com.whatsapp/com.whatsapp.Quiet"])
+        await shell("cmd","notification","allow_listener",l);
     },
     async contacts() {
       await broadcast("--ez","contacts","true");

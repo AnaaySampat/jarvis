@@ -50,7 +50,9 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
-        route(i);
+        // Opened again from the launcher, it's where it was left, as WhatsApp is.
+        if (i.getData() == null && !preview && Intent.ACTION_MAIN.equals(Objects.toString(i.getAction(), Intent.ACTION_MAIN))) render();
+        else route(i);
     }
 
     @Override public void onBackPressed() {

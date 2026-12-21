@@ -411,6 +411,10 @@ class OperatorLoop(
         var doneRejected = false
         // The checker's verdict on that rejected done: which parts of the goal it saw met.
         var lastCheck: Verification? = null
+        // The last Send that failed, until one works. Neither model's word outweighs it: with the
+        // OK given and the tap stale, "Sent" passed the checker and nothing had gone out
+        // (lab, 2026-12-21).
+        var unsent: String? = null
         var lookRequested = false
         var lastWasCoordinate = false
         val appsSeen = mutableSetOf<String>()
@@ -740,6 +744,8 @@ class OperatorLoop(
                 // the model saying it isn't finished — send it back to work, don't end.
                 val rejection = if (summaryLooksIncomplete(summary)) {
                     "your own summary says it isn't finished"
+                } else if (unsent != null && (goalRisk == "R2" || CLAIMS_SENT_RE.containsMatchIn(summary))) {
+                    "nothing was sent: $unsent, and no send has worked since"
                 } else {
                     if (!journal.checkpoint("verifying", step, "claim:pending-verification")) {
                         return journalRejected(steps, "verification")
@@ -835,7 +841,9 @@ class OperatorLoop(
                 }
                 return giveUpUnlessMet(
                     step,
-                    partial(steps, "I caught myself going in circles, sir — stopping before I make a mess.", EndedBy.IN_CIRCLES),
+                    // Repeating a move the screen never answered is the screen's doing, not the model's.
+                    partial(steps, "I caught myself going in circles, sir — stopping before I make a mess.",
+                        if (noProgress > 0) EndedBy.SCREEN_STUCK else EndedBy.IN_CIRCLES),
                 )
             }
             // ── Duplicate-message guard ── only where a repeat could reach a person: retyping a
@@ -950,6 +958,9 @@ class OperatorLoop(
             val checkpointReceipt = "$action:${if (result.ok) "ok" else "failed:${result.code}"}"
             if (!journal.checkpoint("executing", step, checkpointReceipt, receiptJson)) {
                 return journalRejected(steps, "action checkpoint")
+            }
+            if (policy.risk == "R2") {
+                if (result.ok) unsent = null else if (sendsMessage(cmd, cur)) unsent = label
             }
             lastFailed = !result.ok
             lastWasCoordinate = result.ok && action in COORD_ACTIONS
@@ -1544,6 +1555,9 @@ internal fun duplicateSummary(dup: TypedText, typed: List<TypedText>): String {
     return "I've already entered \"${dup.text.take(60)}\"$where once, sir — I won't send it again, to avoid a duplicate." +
         if (sent.isNotEmpty()) " Sent before I stopped: $sent." else ""
 }
+
+/** A summary that says something reached someone. */
+private val CLAIMS_SENT_RE = Regex("(?i)\\b(sent|replied|posted|shared|submitted|published|forwarded)\\b")
 
 /** A view whose id says it's the conversation's title (WhatsApp's conversation_contact_name). */
 private val CHAT_TITLE_ID_RE = Regex("(?i)(contact|conversation|chat|thread|recipient|participant)_?(name|title)")

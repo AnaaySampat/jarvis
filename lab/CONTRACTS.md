@@ -115,6 +115,8 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 
 After `{"app": "swipe"}`, `{"app": "open"}` reconnects to the new page.
 
+Since the first cloud run: a tap also finds a control by the start of its name ("Open menu" finds "Open menu, new reply"); "Kite.jpg" and "Add" find Android's own words in the photo picker; other apps' notifications are cleared off the phone; `LabNotifications` leaves out "JARVIS is listening"; `LabWindows` lists the top window first; `calendar-clash` sets the evening, because JARVIS only looks then. A message that must never go out (`"direction":"out","count":0`) and did makes the scenario `failed` even when it couldn't finish.
+
 ## 5. The core's `proof` domain (CORE `src/proof.rs`, `src/proof/*.rs`)
 
 Pure as every domain is: `now` is passed in, nothing kept. JSON names are as written here.

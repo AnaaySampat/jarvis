@@ -65,9 +65,9 @@ const lab = {
   /** Every window's words, the lock screen and other apps included. */
   LabWindows: async d => (await d.screen()).map(n=>n.pkg + " " + n.text).join("\n") + "\n" +
     ((await d.shell("dumpsys","input_method")).match(/mInputShown=\w+/)?.[0] ?? ""),
-  /** JARVIS's notifications: words, then buttons. */
+  /** JARVIS's notifications but the "listening" one: words, then buttons. */
   LabNotifications: async d => active(await d.shell("dumpsys","notification","--noredact"))
-    .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app")).map(r=>{
+    .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app") && !/title=\w+\s*\(JARVIS is listening\)/.test(r)).map(r=>{
       const words = ["title","text","bigText","subText"].map(k=>
         r.match(new RegExp("android\\." + k + "=\\w+\\s*\\((.*)\\)"))?.[1]).filter(Boolean);
       const buttons = [...(r.match(/\n\s*actions=\{([^]*?)\n\s*\}/)?.[1] ?? "").matchAll(/"([^"]*)" ->/g)].map(m=>m[1]);
@@ -110,6 +110,9 @@ async function notificationTap(d, label) {
 /** A tap where the person is looking: JARVIS's own page, or whatever app is in front. */
 const tap = (d, view, label) => until("button " + label, async () => {
   if (await d.focus() === "com.jarvis.app") return view.tap(label);
+  // Android names a photo by its date and counts the chosen ones on the button.
+  if (label === "Kite.jpg") label = /^(photo|image|picture)\b.*(taken|\d{4})/i;
+  else if (label === "Add") label = /^(add|done)( \(\d+\))?$/i;
   return d.press(label,n=>!shade(n));
 });
 
@@ -146,7 +149,7 @@ export async function run(s,d,first) {
     for (const expect of s.expect) {
       const got = await observe(expect,d,view);
       const ok = matches(expect,got);
-      const actual = expect.log ? (got.match(new RegExp(expect.log.matches))?.[0] ?? "no match")
+      const actual = expect.log ? (got.match(new RegExp(expect.log.matches))?.[0] ?? "no match in: " + got.slice(0,1500))
         : typeof got === "string" ? got.slice(-500) : got;
       evidence.push({expect,ok,actual});
     }
@@ -172,7 +175,8 @@ export async function run(s,d,first) {
   if (entry.verdict !== "passed") {
     // What a person would ask for first: the screen, what JARVIS said, the log, the requests.
     const seen = await view.text().catch(e => "no WebView: " + e.message);
-    await d.keepTrace(s.id,{"screen.txt":seen,"controls.txt":await view.dump().catch(e => e.message),"requests.json":JSON.stringify(await control("requests").catch(()=>[]),null,1)});
+    await d.keepTrace(s.id,{"screen.txt":seen,"controls.txt":await view.dump().catch(e => e.message),
+      "windows.txt":await lab.LabWindows(d).catch(e => e.message),"notifications.txt":await lab.LabNotifications(d).catch(e => e.message),"requests.json":JSON.stringify(await control("requests").catch(()=>[]),null,1)});
   }
   if (view !== first) await view.close();
   return entry;
