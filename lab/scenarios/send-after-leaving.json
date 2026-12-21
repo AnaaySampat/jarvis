@@ -1,0 +1,43 @@
+{
+  "id": "send-after-leaving",
+  "title": "A message left unanswered is sent later from its notification with JARVIS swiped away, and What did I miss lists it",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","notification-dump","recents-reconnect","debug-storage"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"hello"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Waiting.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"failed\",\"completed\":[\"request\"],\"remaining\":[]}"},
+    {"toolCalls":[{"name":"what_did_i_miss","args":{"hours":24}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Listed.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
+    {"tap":{"text":"Keep a week of notifications"}},
+    {"waitFor":{"ui":{"text":"On. 0 kept on this phone"}}},
+    {"tap":{"text":"Close settings"}},
+    {"say":"Message Papa on WhatsApp saying hello"},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"app":"swipe"},
+    {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"JARVIS sent it\\n"}}},
+    {"app":"open"},
+    {"say":"What did I miss?"},
+    {"waitFor":{"model":{"chat":4}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Logged in the last 24 h[^\\\"\\n]*JARVIS sent [^\\\"\\n]*Papa[^\\\"\\n]*hello \\[confirmed\\]"}}
+  ]
+}

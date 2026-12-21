@@ -2,7 +2,7 @@
   "id": "promote-search",
   "title": "A learned search follows its new parameter on three verified replays",
   "kind": "state",
-  "checks": ["f6-playbooks-05"],
+  "checks": ["f6-playbooks-05","native-rust-core-02"],
   "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
   "model": [
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Search Lab Messenger for Papa and open Papa's chat","consequence":"look"}}]},

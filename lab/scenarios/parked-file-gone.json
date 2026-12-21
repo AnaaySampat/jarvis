@@ -1,0 +1,51 @@
+{
+  "id": "parked-file-gone",
+  "title": "A parked file whose copy was cleared from the cache is not sent: the notice says it isn't on the phone and WhatsApp stays shut",
+  "kind": "state",
+  "checks": ["file-send-08"],
+  "needs": ["messenger","accessibility","notifications","notification-dump","window-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","text":"<!doctype html><html><body><button onclick='this.textContent=2+2'>2 + 2</button></body></html>"},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","file":"Calculator"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Attached.","done":false}}]},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","file":"Calculator"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Waiting.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Make a calculator using HTML and send it to Papa on WhatsApp"},
+    {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}},"ms":60000},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"screen":"preview","attachments":1}},"ms":45000},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"app":"back"},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
+    {"app":"back"},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
+    {"app":"open"},
+    {"say":"Send the calculator to Papa on WhatsApp again"},
+    {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}},
+    {"adb":["shell","am","start","-a","android.settings.APPLICATION_DETAILS_SETTINGS","-d","package:com.jarvis.app"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Storage"}}},
+    {"tap":{"text":"Storage & cache"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Clear cache"}}},
+    {"tap":{"text":"Clear cache"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 0 B"}}},
+    {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"JARVIS couldn't attach Calculator\\.html\\n[^\\n]*isn't on the phone any more, so nothing was attached or sent"}},"ms":45000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"JARVIS couldn't attach Calculator\\.html\\n[^\\n]*isn't on the phone any more, so nothing was attached or sent"}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.whatsapp )"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

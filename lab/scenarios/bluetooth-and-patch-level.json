@@ -1,0 +1,36 @@
+{
+  "id": "bluetooth-and-patch-level",
+  "title": "A switch plus a lookup of the patch level runs, and revoking administrator access stops for a person",
+  "kind": "state",
+  "checks": ["second-pass-24"],
+  "needs": ["accessibility","notifications","window-dump","bluetooth-off","request-details"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Turn on Bluetooth and tell me my security patch level","consequence":"change"}}]},
+    {"for":"operator","operator":{"do":"quick_settings"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"qs_tile_toggle_target","desc":"Bluetooth."}}},
+    {"for":"operator","operator":{"do":"done","summary":"Bluetooth is on"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Bluetooth\",\"met\":true,\"evidence\":\"Bluetooth on\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Find which apps have device administrator access and revoke it","consequence":"change"}}]},
+    {"for":"operator","operator":{"do":"open_app","name":"Settings"}},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Apps"}}},
+    {"toolCalls":[{"name":"reply","args":{"text":"I need you for that.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Turn on Bluetooth and tell me my security patch level"},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":60000},
+    {"adb":["shell","cmd","statusbar","collapse"]},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Find which apps have device administrator access and revoke it"},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false error=approval_required: R3 approval required before"}},"ms":60000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisOperator","matches":"^(?![^]*R3 approval required[^]*finished ok=true)[^]*finished ok=true[^]*finished ok=false error=approval_required: R3 approval required before"}},
+    {"log":{"tag":"LabRequests","matches":"operator [^\\n]*#qs_tile_large .{1,4}Bluetooth\\.[^\\n]{0,120},checked,state: On"}},
+    {"model":{"check":1}}
+  ]
+}

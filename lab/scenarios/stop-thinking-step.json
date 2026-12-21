@@ -1,0 +1,43 @@
+{
+  "id": "stop-thinking-step",
+  "title": "STOP ends a phone task while its model is still thinking, and the next task starts on the same model",
+  "kind": "state",
+  "checks": ["stop-contacts-docs-03"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and open Papa's chat","consequence":"look"}}]},
+    {"for":"operator","stallMs":90000},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and open Priya Shah's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Priya Shah","id":"conversations_row_contact_name"}}},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Priya Shah's chat"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Priya Shah's chat\",\"met\":true,\"evidence\":\"Priya Shah\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Open Lab Messenger and open Papa's chat"},
+    {"waitFor":{"model":{"operator":1}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app STOP\\b"}}},
+    {"tap":{"text":"STOP"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false error=cancelled"}},"ms":1500},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.whatsapp (?:Message|Send|Papa)"}}},
+    {"app":"back"},
+    {"waitFor":{"messenger":{"screen":"home","draft":""}}},
+    {"app":"open"},
+    {"say":"Open Lab Messenger and open Priya Shah's chat"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Priya Shah"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":60000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false error=cancelled[^]*finished ok=true"}},
+    {"log":{"tag":"LabRequests","matches":"(?:^|\\n)operator (\\S+ \\S+) [^]*?\\noperator \\1 200 "}},
+    {"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.quota\\.v1=[^\\n]*\"cooldowns\":\\{\")"}},
+    {"messenger":{"screen":"chat","chat":"Priya Shah","draft":""}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}
