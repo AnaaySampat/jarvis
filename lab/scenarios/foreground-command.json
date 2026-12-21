@@ -1,0 +1,28 @@
+{
+  "id": "foreground-command",
+  "title": "One foreground WhatsApp command changes the volume and gets one reply",
+  "kind": "state",
+  "checks": ["background-brain-08"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage"],
+  "setup": {"settings":{"waMode":"always","waAllowed":"Papa","bgAnswer":true},"device":{"volume.music":60}},
+  "model": [
+    {"toolCalls":[{"name":"set_volume","args":{"level":20}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Changed.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis set the volume to 20 percent","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Jarvis set the volume to 20 percent","count":1}}},
+    {"waitFor":{"log":{"tag":"WhatsAppInbox","matches":"1 command\\(s\\) from Papa"}}},
+    {"waitFor":{"device":{"volume.music":20}}},
+    {"waitFor":{"messenger":{"direction":"out","count":1}}},
+    {"waitFor":{"notification":{"title":"WhatsApp for JARVIS from Papa","present":false}}}
+  ],
+  "expect": [
+    {"device":{"volume.music":20}},
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"direction":"out","chat":"Papa","attachments":0,"count":1}},
+    {"log":{"tag":"BackgroundTurn","matches":"^(?![^]*answered natively)"}},
+    {"log":{"tag":"WhatsAppInbox","matches":"1 command\\(s\\) from Papa"}}
+  ]
+}

@@ -6,14 +6,18 @@
   "needs": ["clock-state"],
   "model": [
     {"toolCalls":[{"name":"set_alarm","args":{"hour":7,"minute":0}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Check the Clock app.","done":false}}]},
     {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"alarm\"],\"remaining\":[]}","when":"\"results\""}
   ],
   "steps": [
     {"say":"I have a flight, make sure an alarm wakes me at 7"},
-    {"waitFor":{"log":{"tag":"LabClock","matches":"07:00"}}}
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Unconfirmed"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabClock","matches":"^(?=[^]*07:00)(?![^]*07:00[^]*07:00)(?![^]*alarm(?![^\\n]*07:00))"}},
-    {"model":{"chat":1}}
+    {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
+    {"model":{"chat":1}},
+    {"ui":{"text":"Unconfirmed"}}
   ]
 }

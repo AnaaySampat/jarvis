@@ -21,6 +21,7 @@
     {"waitFor":{"ui":{"text":"Send to Priya Shah"}}},
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"chat":"Priya Shah","direction":"out","text":"hi","attachments":0,"count":1}}},
+    {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Memory"}},
@@ -35,7 +36,7 @@
     {"waitFor":{"ui":{"text":"Priya Shah"}}},
     {"waitFor":{"ui":{"text":"Priya Mehta"}}},
     {"waitFor":{"notification":{"title":"Which Priya?"}}},
-    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"messenger":{"direction":"out","count":1}}},
     {"tap":{"text":"Cancel"}}
   ],
   "expect": [

@@ -3,7 +3,7 @@
   "title": "The request trace offers editing only after loading editor",
   "kind": "state",
   "checks": ["editor-and-wake-04"],
-  "needs": ["request-details"],
+  "needs": ["request-details","debug-storage"],
   "model": [
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Field notes","request":"Write a document about kites"}}]},
     {"for":"other","text":"# Field notes\\nPaper kites fly high."},
@@ -19,7 +19,7 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
   ],
   "expect": [
-    {"log":{"tag":"LabRequests","matches":"^[^]*?chat(?:(?!edit_artifact)[^])*load_tools[^]*editor[^]*chat[^]*edit_artifact"}},
+    {"log":{"tag":"LabRequests","matches":"chat [^\\n]*tools=(?![^\\n]*edit_artifact).*load_tools.*Change the title of my notes to Flight\\S*\\n(?:.*\\n)*?chat .*tools=.*edit_artifact.*Change the title of my notes to Flight"}},
     {"model":{"operator":0}}
   ]
 }

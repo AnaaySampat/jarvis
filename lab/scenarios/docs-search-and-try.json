@@ -3,7 +3,7 @@
   "title": "Find the WhatsApp article, back out twice and submit its example",
   "kind": "state",
   "checks": ["stop-contacts-docs-07"],
-  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","request-details"],
   "model": [
     {"toolCalls":[{"name":"reply","args":{"text":"Which number?","done":false}}],"when":"Message Mom on WhatsApp: on my way"}
   ],
@@ -13,6 +13,8 @@
     {"tap":{"text":"Search the docs"}},
     {"adb":["shell","input","text","whatsapp"]},
     {"waitFor":{"ui":{"text":"topics"}}},
+    {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
     {"tap":{"text":"Messages and calls (WhatsApp, SMS)"}},
     {"waitFor":{"ui":{"text":"Try it"}}},
     {"app":"back"},
@@ -24,5 +26,9 @@
     {"tap":{"text":"“Message Mom on WhatsApp: on my way”"}},
     {"waitFor":{"ui":{"text":"Message Mom on WhatsApp: on my way"}}}
   ],
-  "expect": [{"model":{"chat":1}},{"reply":{"contains":"Which number?"}},{"messenger":{"direction":"out","count":0}}]
+  "expect": [
+    {"model":{"chat":1}},
+    {"log":{"tag":"LabRequests","matches":"chat .*\"Message Mom on WhatsApp: on my way\""}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
 }

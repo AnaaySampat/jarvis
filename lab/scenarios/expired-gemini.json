@@ -3,8 +3,16 @@
   "title": "With only an expired Gemini key the reply points to keys",
   "kind": "state",
   "checks": ["openclaw-bugs-04"],
-  "needs": ["gemini-only"],
-  "model": [{"status":401,"body":{"error":{"message":"API key expired. Please renew the API key."}}}],
-  "steps": [{"say":"What is the capital of Peru?"}],
-  "expect": [{"reply":{"contains":"Check your keys"}},{"model":{"routes":["gemini:401"]}}]
+  "needs": ["gemini-only","request-details"],
+  "model": [
+    {"status":401,"body":{"error":{"message":"API key expired. Please renew the API key."}},"times":2}
+  ],
+  "steps": [
+    {"say":"What is the capital of Peru?"}
+  ],
+  "expect": [
+    {"reply":{"contains":"Check your keys"}},
+    {"model":{"routes":["gemini:401","gemini:401"]}},
+    {"log":{"tag":"LabRequests","matches":"chat gemini gemini-3\\.6-flash 401 .*\\n(?:.*\\n)*?chat gemini gemini-3\\.5-flash 401 "}}
+  ]
 }

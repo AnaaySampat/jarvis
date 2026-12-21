@@ -10,7 +10,11 @@
     {"tap":{"text":"Blip"}},
     {"waitFor":{"ui":{"text":"What its faces mean"}}},
     {"tap":{"text":"Show Blip"}},
-    {"app":"back"}
+    {"tap":{"text":"Blip"}}
   ],
-  "expect": [{"ui":{"text":"Appearance"}},{"ui":{"text":"Blip"}},{"ui":{"text":"Hidden"}}]
+  "expect": [
+    {"ui":{"text":"Appearance"}},
+    {"ui":{"text":"Blip"}},
+    {"ui":{"text":"Hidden"}}
+  ]
 }

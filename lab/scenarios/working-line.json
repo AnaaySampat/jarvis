@@ -3,13 +3,12 @@
   "title": "A running page writer shows Working on it under Tools used",
   "kind": "ui",
   "checks": ["device-run-fixes-05","tools-and-history-01"],
-  "setup": {"contacts":true},
   "model": [
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
     {"for":"other","stallMs":30000,"times":"always"}
   ],
   "steps": [
-    {"say":"Make a calculator using HTML and send it to Papa on WhatsApp"},
+    {"say":"Make a calculator using HTML"},
     {"waitFor":{"ui":{"text":"Make a page, document or code"}}},
     {"waitFor":{"ui":{"text":"Running"}}},
     {"waitFor":{"ui":{"text":"Working on it…"}}}

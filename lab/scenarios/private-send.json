@@ -10,6 +10,7 @@
     {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
   ],
   "steps": [
+    {"adb":["shell","settings","put","secure","lock_screen_allow_private_notifications","0"]},
     {"say":"Message Papa on WhatsApp saying hello"},
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
     {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
@@ -21,6 +22,8 @@
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
+    {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Papa|hello))[^]*JARVIS needs your OK to send a message"}}},
     {"notification":{"tap":"Send"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.systemui[^]*PIN"}}},

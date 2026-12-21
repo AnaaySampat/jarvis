@@ -1,0 +1,33 @@
+{
+  "id": "busy-phone-task",
+  "title": "A second phone task stays in the composer while the first is running",
+  "kind": "state",
+  "checks": ["bug-hunt-fixes-04"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","stallMs":40000,"times":"always"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Stopped.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Open Papa's chat in Lab Messenger"},
+    {"waitFor":{"model":{"operator":1}}},
+    {"app":"open"},
+    {"tap":{"text":"Ask JARVIS"}},
+    {"adb":["shell","input","text","Open%sLab%sMessenger%sand%sfind%sPriya"]},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"value=\"Open Lab Messenger and find Priya\""}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"ui":{"text":"Still working on your last request"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"value=\"Open Lab Messenger and find Priya\""}}},
+    {"tap":{"text":"Run a phone task"}},
+    {"waitFor":{"ui":{"text":"View tasks"}}},
+    {"tap":{"text":"Stop task"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Ss]topp"}},
+    {"log":{"tag":"LabRequests","matches":"^(?![^]*chat .*find Priya)[^]*operator .*Papa"}}
+  ]
+}

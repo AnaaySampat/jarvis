@@ -16,19 +16,22 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Tasks"}},
     {"waitFor":{"ui":{"text":"Tool performance"}}},
+    {"tap":{"text":"Tool performance · 1/1 tasks verified"}},
     {"waitFor":{"ui":{"text":"(1 call)"}}},
     {"app":"back"},
     {"say":"Message Papa on WhatsApp saying I'm late and hungry"},
     {"waitFor":{"ui":{"text":"“I'm late and hungry”"}}},
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"I'm late and hungry","attachments":0,"count":1}}},
+    {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Tasks"}},
-    {"waitFor":{"ui":{"text":"Tool performance"}}}
+    {"waitFor":{"ui":{"text":"Tool performance"}}},
+    {"tap":{"text":"Tool performance · 2/2 tasks verified"}}
   ],
   "expect": [
-    {"ui":{"text":"(1 call)"}},
+    {"log":{"tag":"LabWebView","matches":"Recent requests, newest first:[^]*?Message Papa[^\\n]*\\(1 call\\)[^]*?Turn the torch[^\\n]*\\(1 call\\)"}},
     {"model":{"chat":2}},
     {"messenger":{"direction":"out","count":1}},
     {"messenger":{"chat":"Papa","direction":"out","text":"I'm late and hungry","attachments":0,"count":1}}

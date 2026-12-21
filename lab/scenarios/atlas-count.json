@@ -1,0 +1,50 @@
+{
+  "id": "atlas-count",
+  "title": "A successful Messenger send teaches one skill without retaining the words",
+  "kind": "state",
+  "checks": ["app-atlas-01","app-atlas-08"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Send hello to Papa in Lab Messenger","consequence":"external"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"search"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"search_input"},"text":"Papa"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"conversations_row_contact_name","text":"Papa"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"hello"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"done","summary":"Message sent."}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Send to Papa\",\"met\":true,\"evidence\":\"hello\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":1}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"tap":{"text":"App Atlas"}},
+    {"waitFor":{"ui":{"text":"No skills yet"}}},
+    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}},
+    {"tap":{"text":"Close memory"}},
+    {"say":"Send hello to Papa on WhatsApp"},
+    {"waitFor":{"ui":{"text":"Confirm this action"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Allow once"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},"ms":45000},
+    {"waitFor":{"log":{"tag":"JarvisTrace","matches":"^(?=(?:[^]*?kept a trace of ){1})(?!(?:[^]*?kept a trace of ){2})"}},"ms":45000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"messenger":{"direction":"out","count":1}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"waitFor":{"ui":{"text":"In Lab Messenger, I know 1 thing."}}},
+    {"waitFor":{"ui":{"text":"asking you before it presses “Send”"}}},
+    {"waitFor":{"ui":{"text":"Learned from one of your phone tasks"}}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"ui":{"text":"In Lab Messenger, I know 1 thing."}},
+    {"ui":{"text":"asking you before it presses “Send”"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?!.*hello).*\"template\":\"[Ss]end \\{[^}]+\\} to \\{[^}]+\\} on WhatsApp\""}}
+  ]
+}

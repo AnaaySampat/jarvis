@@ -3,7 +3,7 @@
   "title": "All four parked choices lead to a separate Call approval",
   "kind": "state",
   "checks": ["app-reach-06"],
-  "needs": ["messenger","accessibility","notifications","accessible-taps","four-rahuls"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","four-rahuls","webview-dump"],
   "model": [
     {"toolCalls":[{"name":"call_contact","args":{"to":"Rahul"}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
@@ -12,14 +12,13 @@
     {"say":"Call Rahul"},
     {"waitFor":{"ui":{"text":"Which Rahul?"}}},
     {"waitFor":{"reply":{"contains":"Pick one on the notification"}},"ms":120000},
-    {"tap":{"text":"Waiting for you"}},
-    {"waitFor":{"ui":{"text":"Rahul Mehta"}}},
-    {"waitFor":{"ui":{"text":"Rahul Shah"}}},
-    {"waitFor":{"ui":{"text":"Rahul Das"}}},
-    {"waitFor":{"ui":{"text":"Rahul Roy"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Mehta</button>"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Shah</button>"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Das</button>"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Roy</button>"}}},
     {"tap":{"text":"Rahul Das"}},
     {"waitFor":{"ui":{"text":"Call Rahul Das"}}},
-    {"waitFor":{"ui":{"text":"Call"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Call</button>"}}},
     {"tap":{"text":"Cancel"}}
   ],
   "expect": [

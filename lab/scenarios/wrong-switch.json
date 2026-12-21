@@ -14,11 +14,11 @@
     {"say":"Turn on do not disturb"},
     {"waitFor":{"device":{"dnd":"priority"}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"say":"Please turn Do Not Disturb off again"}
+    {"say":"Turn off Do Not Disturb because class is over"}
   ],
   "expect": [
     {"device":{"dnd":"priority","volume.music":20}},
-    {"model":{"other":1}},
+    {"model":{"other":1,"chat":2}},
     {"reply":{"contains":"Do Not Disturb"}},
     {"reply":{"contains":"unconfirmed"}}
   ]

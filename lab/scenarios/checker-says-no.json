@@ -13,10 +13,16 @@
     {"toolCalls":[{"name":"reply","args":{"text":"I couldn't open it.","done":false}}]},
     {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
   ],
-  "steps": [{"say":"Open Papa's chat in Lab Messenger"},{"waitFor":{"model":{"check":1}},"ms":30000}],
+  "steps": [
+    {"say":"Open Papa's chat in Lab Messenger"},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"done rejected: Wrong chat"}},"ms":30000},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}},
+    {"app":"open"}
+  ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},
     {"messenger":{"screen":"chat","chat":"Priya Shah"}},
-    {"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false"}},
+    {"model":{"check":2}}
   ]
 }

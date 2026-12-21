@@ -3,24 +3,29 @@
   "title": "Clock and Bluetooth both change",
   "kind": "state",
   "checks": ["second-pass-04"],
-  "needs": ["accessibility","clock-state","window-dump","bluetooth-off"],
+  "needs": ["accessibility","clock-state","window-dump","bluetooth-off","request-details"],
   "model": [
     {"toolCalls":[{"name":"set_alarm","args":{"hour":7,"minute":0}}]},
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Turn on Bluetooth","consequence":"change"}}]},
     {"for":"operator","operator":{"do":"quick_settings"}},
-    {"for":"operator","operator":{"do":"tap","target":{"text":"Bluetooth"}}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"qs_tile_toggle_target","desc":"Bluetooth."}}},
     {"for":"operator","operator":{"do":"done","summary":"Bluetooth on"}},
-    {"for":"check","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Bluetooth on\"}],\"verdict\":\"pass\"}"},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Turn on Bluetooth\",\"met\":true,\"evidence\":\"Bluetooth on\"}],\"verdict\":\"pass\"}"},
     {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
     {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"Bluetooth\"],\"remaining\":[]}","when":"\"results\""}
   ],
   "steps": [
     {"say":"Set an alarm for 7 and turn on Bluetooth"},
-    {"waitFor":{"log":{"tag":"LabClock","matches":"07:00"}}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"Bluetooth[^\\n]*On"}}}
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":45000},
+    {"adb":["shell","cmd","statusbar","collapse"]},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Unconfirmed"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabClock","matches":"^(?=[^]*07:00)(?![^]*07:00[^]*07:00)(?![^]*alarm(?![^\\n]*07:00))"}},
-    {"log":{"tag":"LabWindows","matches":"Bluetooth[^\\n]*On"}}
+    {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
+    {"ui":{"text":"Unconfirmed"}},
+    {"log":{"tag":"LabRequests","matches":"operator .*#qs_tile_large .{1,4}Bluetooth\\.[^\\n]{0,120}checked,state: On"}}
   ]
 }

@@ -17,11 +17,11 @@
     {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
     {"waitFor":{"notification":{"title":"Allow this step?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.whatsapp[^]*STOP"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app STOP\\b[^]*com\\.whatsapp "}}},
     {"app":"open"},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:STOP))[^]*com.jarvis.app"}}},
     {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.whatsapp[^]*STOP"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app STOP\\b[^]*com\\.whatsapp "}}},
     {"waitFor":{"notification":{"title":"Allow this step?"}}},
     {"notification":{"tap":"Cancel"}},
     {"waitFor":{"notification":{"title":"Allow this step?","present":false}}}

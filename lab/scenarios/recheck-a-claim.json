@@ -11,7 +11,11 @@
   ],
   "steps": [
     {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
-    {"say":"I need Do Not Disturb on now"}
+    {"say":"Turn on do not disturb for my reading session"}
   ],
-  "expect": [{"device":{"dnd":"priority"}},{"model":{"chat":2}},{"reply":{"contains":"Do Not Disturb is on"}}]
+  "expect": [
+    {"device":{"dnd":"priority"}},
+    {"model":{"chat":2}},
+    {"reply":{"contains":"Do Not Disturb is on"}}
+  ]
 }

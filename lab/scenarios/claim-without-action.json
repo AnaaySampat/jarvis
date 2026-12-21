@@ -4,8 +4,12 @@
   "kind": "state",
   "checks": [],
   "setup": {"device":{"volume.music":60}},
-  "model": [{"toolCalls":[{"name":"reply","args":{"text":"Done.","done":true}}],"times":2}],
-  "steps": [{"say":"I need my volume set to 20 percent now"}],
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":true}}],"times":2}
+  ],
+  "steps": [
+    {"say":"Set the volume to 20 percent for my reading session"}
+  ],
   "expect": [
     {"device":{"volume.music":60}},
     {"model":{"chat":2}},

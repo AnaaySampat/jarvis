@@ -20,9 +20,11 @@
     {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"notification":{"tap":"Edit"}},
+    {"adb":["shell","cmd","statusbar","expand-notifications"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui New words"}}},
     {"adb":["shell","input","text","blue%skite"]},
     {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Send to Papa[^]*blue kite"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Send to Papa[^\\n]*\\n(?:[^\\n]+\\n)*?[^\\n]*blue kite"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"notification":{"tap":"Send"}},
     {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}}}

@@ -1,9 +1,0 @@
-{
-  "id": "atlas-count",
-  "title": "One learned skill is counted against its app",
-  "kind": "ui",
-  "checks": ["app-atlas-08"],
-  "needs": ["accessible-taps","atlas-ready"],
-  "steps": [{"tap":{"text":"Open menu"}},{"tap":{"text":"Memory"}},{"tap":{"text":"Playbooks"}}],
-  "expect": [{"ui":{"text":"App Atlas"}},{"ui":{"text":"In Lab Messenger, I know 1 thing."}}]
-}

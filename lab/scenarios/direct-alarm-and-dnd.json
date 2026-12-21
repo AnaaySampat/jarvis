@@ -9,12 +9,16 @@
     {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
     {"say":"Set an alarm for 7am and turn on do not disturb"},
     {"waitFor":{"device":{"dnd":"priority"}}},
-    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Unconfirmed"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabClock","matches":"^(?=[^]*07:00)(?![^]*07:00[^]*07:00)(?![^]*alarm(?![^\\n]*07:00))"}},
+    {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
     {"reply":{"contains":"Here's where that stands"}},
     {"reply":{"contains":"Not confirmed: Sent the 07:00 alarm request"}},
-    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}},
+    {"ui":{"text":"Unconfirmed"}},
+    {"device":{"dnd":"priority"}}
   ]
 }

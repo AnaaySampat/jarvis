@@ -1,0 +1,24 @@
+{
+  "id": "places-on-demand",
+  "title": "The second round offers the places group and saves the Pune pin",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage"],
+  "model": [
+    {"toolCalls":[{"name":"load_tools","args":{"groups":"places"}}]},
+    {"toolCalls":[{"name":"set_my_location","args":{"action":"set","place":"Pune"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Set my home location to Pune"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to Pune"}},
+    {"log":{"tag":"LabRequests","matches":"chat [^\\n]*tools=(?!.*set_my_location).*load_tools.*Set my home location to Pune[^]*chat .*tools=.*set_my_location.*Set my home location to Pune"}},
+    {"ui":{"text":"Pinned your location to Pune"}}
+  ]
+}

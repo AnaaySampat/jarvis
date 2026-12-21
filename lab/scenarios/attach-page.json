@@ -3,7 +3,7 @@
   "title": "A made page reaches Papa’s preview as one file and waits for a manual send",
   "kind": "state",
   "checks": ["photos-on-whatsapp-09"],
-  "needs": ["messenger","accessibility","notifications"],
+  "needs": ["messenger","accessibility","notifications","webview-dump","accessible-taps","debug-storage"],
   "setup": {"contacts":true},
   "model": [
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
@@ -18,12 +18,14 @@
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"tap":{"text":"Send"}},
-    {"waitFor":{"messenger":{"screen":"preview","attachments":1}}}
+    {"waitFor":{"messenger":{"screen":"preview","attachments":1}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},
     {"messenger":{"screen":"preview","chat":"Papa","attachments":1,"draft":""}},
-    {"reply":{"contains":"attached"}},
-    {"model":{"operator":0}}
+    {"model":{"operator":0}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Calculator\\.html attached[^\\n]*isn't sent yet"}}
   ]
 }

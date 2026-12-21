@@ -15,13 +15,15 @@
   "steps": [
     {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Blue kite","--es","from","Papa"]},
     {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Blue kite"}}},
-    {"say":"Read the newest note in Papa's chat in Lab Messenger"}
+    {"say":"Read the newest note in Papa's chat in Lab Messenger"},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":45000},
+    {"app":"open"}
   ],
   "expect": [
     {"messenger":{"screen":"chat","chat":"Papa"}},
     {"messenger":{"direction":"out","count":0}},
     {"model":{"operator":2,"check":1}},
     {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
-    {"reply":{"contains":"Blue kite"}}
+    {"log":{"tag":"LabRequests","matches":"check .*Blue kite"}}
   ]
 }

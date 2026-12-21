@@ -22,7 +22,7 @@
     {"app":"back"},
     {"tap":{"text":"Recent chats"}},
     {"waitFor":{"ui":{"text":"Saved chats"}}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider))[^]*capital of Peru"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru"}}},
     {"app":"back"},
     {"app":"back"},
     {"tap":{"text":"New chat"}},
@@ -30,7 +30,7 @@
     {"waitFor":{"ui":{"text":"Saved chats"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?=[^]*glider)(?=[^]*capital of Peru)(?![^]*glider[^]*glider)(?![^]*capital of Peru[^]*capital of Peru)"}},
+    {"log":{"tag":"LabWebView","matches":"^(?=[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)(?=[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru)(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru)"}},
     {"model":{"chat":2}}
   ]
 }

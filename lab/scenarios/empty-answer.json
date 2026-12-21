@@ -14,7 +14,9 @@
   ],
   "expect": [
     {"reply":{"contains":"Light separates into colors as it passes through raindrops."}},
-    {"model":{"chat":2,"routes":["gemini:200","groq:200"]}},
-    {"device":{"volume.music":40}}
-  ]
+    {"model":{"chat":2,"routes":["gemini:200","gemini:200"]}},
+    {"device":{"volume.music":40}},
+    {"log":{"tag":"LabRequests","matches":"chat gemini gemini-3\\.6-flash 200 .*\\n(?:.*\\n)*?chat gemini gemini-3\\.5-flash 200 "}}
+  ],
+  "needs": ["request-details"]
 }

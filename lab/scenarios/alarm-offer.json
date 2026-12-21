@@ -5,17 +5,26 @@
   "checks": ["native-rust-core-03","alarm-rule-01","alarm-rule-06"],
   "needs": ["clock-state","calendar-clash","notification-dump","lockscreen","window-dump"],
   "steps": [
+    {"adb":["shell","settings","put","secure","lock_screen_allow_private_notifications","0"]},
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow[^]*Kite practice starts at 07:00 tomorrow, but your first alarm is 07:15[^]*Add 06:15 alarm"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]+\\n)*?actions=\\[Add 6:15 AM alarm, Not needed\\]"}}},
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Kite practice|07:00|07:15|06:15))[^]*Earlier start tomorrow"}}}
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
+    {"adb":["shell","cmd","statusbar","expand-notifications"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.systemui [^\\n]*(?:Kite practice|7:00 AM|7:15 AM|6:15 AM))[^]*Earlier start tomorrow"}}},
+    {"adb":["shell","cmd","statusbar","collapse"]},
+    {"adb":["shell","input","swipe","360","1300","360","310","250"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*PIN"}}},
+    {"adb":["shell","input","text","4826"]},
+    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"app":"open"}
   ],
   "expect": [
     {"notification":{"title":"Earlier start tomorrow"}},
     {"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:Earlier start tomorrow[^]*Earlier start tomorrow))[^]*Earlier start tomorrow"}},
     {"log":{"tag":"RustCore","matches":"^(?![^]*core (?:library unavailable|call missing|call failed))"}},
     {"log":{"tag":"AlarmClash","matches":"^(?![^]*check failed)"}},
-    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15))[^]*07:15"}}
+    {"log":{"tag":"LabClock","matches":"^(?![^]*06:15)[^]*07:15"}}
   ]
 }

@@ -6,7 +6,7 @@
   "needs": ["clock-state","calendar-clash"],
   "steps": [
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
-    {"notification":{"tap":"Add 06:15 alarm"}},
+    {"notification":{"tap":"Add 6:15 AM alarm"}},
     {"waitFor":{"log":{"tag":"LabClock","matches":"06:15"}}}
   ],
   "expect": [

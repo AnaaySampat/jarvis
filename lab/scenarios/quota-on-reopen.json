@@ -3,18 +3,22 @@
   "title": "A live quota bench remains after reopening the activity",
   "kind": "state",
   "checks": ["rust-core-05"],
-  "needs": ["debug-storage"],
-  "model": [{"status":429,"retryAfter":180},{"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}],
+  "needs": ["debug-storage","request-details"],
+  "model": [
+    {"status":429,"retryAfter":180},
+    {"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}
+  ],
   "steps": [
     {"say":"What is the capital of Peru?"},
     {"waitFor":{"reply":{"contains":"Lima"}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis.quota.v1[^]*gemini-3.6-flash"}}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.quota\\.v1=.*gemini-3\\.6-flash"}}},
     {"app":"home"},
     {"app":"open"}
   ],
   "expect": [
-    {"log":{"tag":"LabStorage","matches":"jarvis.quota.v1[^]*gemini-3.6-flash"}},
-    {"model":{"routes":["gemini:429","groq:200"]}}
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.quota\\.v1=.*gemini-3\\.6-flash"}},
+    {"model":{"routes":["gemini:429","gemini:200"]}},
+    {"log":{"tag":"LabRequests","matches":"jarvis\\.quota\\.v1=.*gemini-3\\.6-flash"}}
   ]
 }

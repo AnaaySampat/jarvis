@@ -1,0 +1,24 @@
+{
+  "id": "repeat-day",
+  "title": "A sixth identical date lookup is refused after five volume steps",
+  "kind": "state",
+  "checks": ["openclaw-set-05"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage"],
+  "setup": {"device":{"volume.music":33}},
+  "model": [
+    {"toolCalls":[{"name":"get_day","args":{}},{"name":"device_control","args":{"action":"volume_up"}},{"name":"get_day","args":{}},{"name":"device_control","args":{"action":"volume_up"}},{"name":"get_day","args":{}},{"name":"device_control","args":{"action":"volume_up"}},{"name":"get_day","args":{}},{"name":"device_control","args":{"action":"volume_up"}},{"name":"get_day","args":{}},{"name":"device_control","args":{"action":"volume_up"}}]},
+    {"toolCalls":[{"name":"get_day","args":{}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Raise the volume five steps, checking the date before each step, then tell me the date"},
+    {"waitFor":{"device":{"volume.music":66}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"device":{"volume.music":66}},
+    {"model":{"chat":2}},
+    {"reply":{"contains":"kept trying the same step (get_day)"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis.android.workflows.v1=.*\"plan\":\\[(?:\"get_day\",\"device_control\",){4}\"get_day\",\"device_control\"\\]"}}
+  ]
+}

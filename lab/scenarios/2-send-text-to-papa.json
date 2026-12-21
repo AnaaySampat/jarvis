@@ -21,6 +21,7 @@
     {"waitFor":{"ui":{"text":"“hello”"}}},
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}}},
+    {"app":"open"},
     {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Papa on WhatsApp saying blue kite"},

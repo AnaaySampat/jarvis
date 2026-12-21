@@ -1,0 +1,34 @@
+{
+  "id": "mention-gemini",
+  "title": "Two keyword arrays and once-only limits survive gemini tool calls",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage"],
+  "setup": {"settings":{"providerMode":"gemini","model":"gemini-3.6-flash","autoSwitchModels":false}},
+  "model": [
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["travel","journey"],"remind":"pack the passport","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","when":"mention","about":["viaje","viajar"],"remind":"llevar el pasaporte","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Listo.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Next time I mention travel or journey remind me just once to pack the passport"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"waitFor":{"ui":{"text":"When you mention “travel” or “journey”"}}},
+    {"app":"back"},
+    {"say":"La próxima vez que mencione viaje o viajar recuérdame una vez llevar el pasaporte"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}}
+  ],
+  "expect": [
+    {"ui":{"text":"When you mention “travel” or “journey”"}},
+    {"ui":{"text":"When you mention “viaje” or “viajar”"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"travel\",\"journey\"\\][^}]*\"maxFires\":1"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"viaje\",\"viajar\"\\][^}]*\"maxFires\":1"}},
+    {"model":{"routes":["gemini:200","gemini:200","gemini:200","gemini:200"]}}
+  ]
+}

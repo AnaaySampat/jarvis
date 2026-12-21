@@ -3,7 +3,7 @@
   "title": "Four matches stay on the card and the notification sends the user to JARVIS",
   "kind": "state",
   "checks": ["contact-question-06"],
-  "needs": ["messenger","accessibility","notifications","four-rahuls","notification-dump"],
+  "needs": ["messenger","accessibility","notifications","four-rahuls","notification-dump","window-dump"],
   "model": [
     {"toolCalls":[{"name":"call_contact","args":{"to":"Rahul"}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
@@ -15,7 +15,10 @@
     {"waitFor":{"ui":{"text":"Rahul Shah"}}},
     {"waitFor":{"ui":{"text":"Rahul Das"}}},
     {"waitFor":{"ui":{"text":"Rahul Roy"}}},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:android\\.action|actions=\\[[^\\]]))[^]*Open JARVIS to choose"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Which Rahul\\?\\n(?:[^\\n]+\\n)*?actions=\\[\\]"}}},
+    {"adb":["shell","cmd","statusbar","expand-notifications"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*Open JARVIS to choose"}}},
+    {"adb":["shell","cmd","statusbar","collapse"]},
     {"tap":{"text":"Cancel"}}
   ],
   "expect": [

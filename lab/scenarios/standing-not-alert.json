@@ -1,0 +1,30 @@
+{
+  "id": "standing-not-alert",
+  "title": "A shell notification titled Papa cannot trigger the WhatsApp reminder",
+  "kind": "state",
+  "checks": ["masterplan-quick-wins-03"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage","recents-reconnect","notification-dump"],
+  "model": [
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","remind":"ask about Sunday","when":"message","from":"Papa","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"When Papa messages, remind me to ask about Sunday"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*ask about Sunday.*\"from\":\"Papa\""}}},
+    {"app":"swipe"},
+    {"adb":["shell","cmd","notification","post","-t","Papa","kite","Practice"]},
+    {"waitFor":{"notification":{"title":"Reminder: ask about Sunday","present":false}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Kite practice","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Kite practice","count":1}}},
+    {"waitFor":{"notification":{"title":"Reminder: ask about Sunday","present":true}},"ms":9000},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Reminder: ask about Sunday\\nPapa messaged you on WhatsApp"}}},
+    {"app":"open"}
+  ],
+  "expect": [
+    {"notification":{"title":"Reminder: ask about Sunday","present":true}},
+    {"log":{"tag":"StandingIntents","matches":"^(?![^]*standing reminder[^]*standing reminder)[^]*1 standing reminder.* on message"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

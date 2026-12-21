@@ -1,0 +1,25 @@
+{
+  "id": "permission-before-task",
+  "title": "Accessibility setup opens before the Android version request can run",
+  "kind": "state",
+  "checks": ["tool-definitions-03"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
+  "model": [
+    {"toolCalls":[{"name":"request_tool_access","args":{"tool":"phone_task"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Please enable Accessibility.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","settings","put","secure","enabled_accessibility_services","com.whatsapp/com.whatsapp.Eyes"]},
+    {"say":"Open Settings and tell me the Android version"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.settings Accessibility"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"model":{"operator":0,"check":0}},
+    {"log":{"tag":"LabRequests","matches":"chat .*request_tool_access"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*Android (?:16|15)|[^]*phone_task\\s+Completed)[^]*request_tool_access"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Accessibility"}}
+  ]
+}

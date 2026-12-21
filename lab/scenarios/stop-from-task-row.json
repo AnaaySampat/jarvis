@@ -12,6 +12,7 @@
   "steps": [
     {"say":"Open Papa's chat in Lab Messenger"},
     {"waitFor":{"model":{"operator":1}}},
+    {"app":"open"},
     {"tap":{"text":"Run a phone task"}},
     {"waitFor":{"ui":{"text":"View tasks"}}},
     {"tap":{"text":"Stop task"}},

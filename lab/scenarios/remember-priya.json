@@ -26,6 +26,7 @@
     {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}}},
+    {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Priya on WhatsApp saying see you soon"},
     {"waitFor":{"ui":{"text":"Send to Priya Mehta"}}},

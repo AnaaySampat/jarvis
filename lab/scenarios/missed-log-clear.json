@@ -1,0 +1,39 @@
+{
+  "id": "missed-log-clear",
+  "title": "Disabling notification history removes the old message before re-enabling it",
+  "kind": "state",
+  "checks": ["f3-f4-notifications-05"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage"],
+  "model": [
+    {"toolCalls":[{"name":"what_did_i_miss","args":{"hours":24}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
+    {"tap":{"text":"Keep a week of notifications"}},
+    {"waitFor":{"ui":{"text":"On. 0 kept on this phone"}}},
+    {"tap":{"text":"Close settings"}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Kite practice","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Kite practice","count":1}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"waitFor":{"ui":{"text":"On. 1 kept on this phone"}}},
+    {"tap":{"text":"Keep a week of notifications"}},
+    {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
+    {"tap":{"text":"Keep a week of notifications"}},
+    {"waitFor":{"ui":{"text":"On. 0 kept on this phone"}}},
+    {"tap":{"text":"Close settings"}},
+    {"say":"What did I miss today?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Nothing was logged in the last 24 h"}},
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"chat":2}}
+  ]
+}
