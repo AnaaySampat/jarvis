@@ -15,7 +15,7 @@ const messenger = join(root,"messenger/build/outputs/apk/debug/messenger-debug.a
 
 async function main() {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
-    list:{type:"boolean"},keep:{type:"boolean"},show:{type:"boolean"},apk:{type:"string"},
+    list:{type:"boolean"},keep:{type:"boolean"},show:{type:"boolean"},apk:{type:"string"},shard:{type:"string"},
   }});
   const folder = join(root,"scenarios");
   const specs = new Map();
@@ -24,10 +24,13 @@ async function main() {
     if (specs.has(s.id)) throw Error("Duplicate scenario " + s.id);
     specs.set(s.id,s);
   }
-  const selected = positionals.length ? positionals.map(id=>{
+  // "2/8": every eighth one from the third, so eight machines share them out.
+  const [part,parts] = (values.shard ?? "0/1").split("/").map(Number);
+  if (!(Number.isInteger(part) && part >= 0 && part < parts)) throw Error("Use --shard 0/8 to 7/8");
+  const selected = (positionals.length ? positionals.map(id=>{
     if (!specs.has(id)) throw Error("Unknown scenario " + id);
     return specs.get(id);
-  }) : [...specs.values()];
+  }) : [...specs.values()]).filter((_,i)=>i % parts === part);
   if (!selected.length) throw Error("No scenarios");
   if (values.list) {
     for (const s of selected) console.log(s.id + "  " + s.title);

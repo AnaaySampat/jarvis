@@ -17,8 +17,11 @@ const home = resolve(import.meta.dirname, "../results/avd");
 const env = {...process.env, ANDROID_AVD_HOME:home};
 const opts = {env, windowsHide:true};
 
+// A cloud machine draws the phone's screen in software, so everything there takes longer.
+const patience = Number(process.env.LAB_PATIENCE) || 1;
+
 export async function until(label, fn, ms = 20000, interval = 300) {
-  const deadline = Date.now() + ms;
+  const deadline = Date.now() + ms * patience;
   let error;
   do {
     try {
@@ -111,7 +114,8 @@ export async function boot(keep, show) {
   const known = !!running || !!saved;
   const emu = running ? {kill() {}} : spawn(join(sdk,"emulator","emulator"+exe),[
     "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-save",
-    ...(saved ? ["-snapshot",saved] : ["-no-snapshot-load","-wipe-data"]),"-gpu","host","-memory","2560",
+    ...(saved ? ["-snapshot",saved] : ["-no-snapshot-load","-wipe-data"]),"-gpu",process.env.LAB_GPU || "host",
+    "-memory",process.env.LAB_MEMORY || "2560",...(process.env.CI ? ["-no-audio"] : []),
   ], {...opts,stdio:"ignore",detached:true});
   let ended;
   if (!running) {
