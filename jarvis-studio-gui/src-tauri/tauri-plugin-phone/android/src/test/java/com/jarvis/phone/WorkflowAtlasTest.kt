@@ -24,6 +24,8 @@ class WorkflowAtlasTest {
         var screen = "jarvis"
         var typed = ""
         var header = ""
+        /** A name inside a message, below the header: a reply that quotes someone. */
+        var quoted = ""
         val actions = mutableListOf<String>()
         private var gen = 0L
 
@@ -33,7 +35,10 @@ class WorkflowAtlasTest {
                 "chat" -> listOf(
                     OpNode(0, id = id("entry"), description = "Message", editable = true, text = typed),
                     OpNode(1, id = sendId, description = sendDesc),
-                ) + if (header.isEmpty()) emptyList() else listOf(OpNode(2, id = id("header"), text = header))
+                ) + listOf(
+                    OpNode(3, id = id("quoted_title"), text = quoted, bounds = OpBounds(0, 900, 200, 40)),
+                    OpNode(2, id = id("header"), text = header, bounds = OpBounds(0, 40, 200, 40)),
+                ).filter { it.text.isNotEmpty() }
                 "list" -> listOf(
                     OpNode(2, id = id("search_input"), editable = true, text = typed),
                     OpNode(0, id = id("row"), text = "Dad", clickable = true),
@@ -96,10 +101,11 @@ class WorkflowAtlasTest {
         approve: (suspend (String) -> OperatorAnswer)? = null,
         repair: (suspend (WfStep, String) -> WfSelector?)? = null,
         params: Map<String, String> = mapOf("message" to "running late"),
+        stop: () -> Boolean = { false },
     ) = runBlocking {
         var t = 0L
         WorkflowRun(
-            device, wf, params, "run_1", 1L, "1",
+            device, wf, params, "run_1", 1L, "1", shouldStop = stop,
             pollMs = 1, resolveTimeoutMs = 20, postTimeoutMs = 20, now = { t++ },
             approve = approve, repair = repair, appLabel = "Chat",
         ).run()
@@ -218,6 +224,38 @@ class WorkflowAtlasTest {
         assertEquals("changed", out.brink)
         assertFalse(chat.actions.contains("tap:1"))
         assertTrue(out.summary, out.summary.contains("Nothing was sent"))
+    }
+
+    @Test
+    fun aNameQuotedInTheChatNeitherHidesItsHeaderNorStandsInForIt() {
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        val chat = FakeChat(withList = true).apply { quoted = "Dad" }
+        val ok = run(chat, Workflow.parse(contactJson()), approve = { OperatorAnswer.Picked("yes") }, params = params)
+        assertEquals(ok.summary, "pressed", ok.brink)
+
+        // Mom's chat, holding the same draft and a message that quotes Dad.
+        val other = FakeChat(withList = true).apply { quoted = "Dad" }
+        val out = run(other, Workflow.parse(contactJson()), approve = { other.header = "Mom"; OperatorAnswer.Picked("yes") }, params = params)
+        assertEquals("changed", out.brink)
+        assertFalse(other.actions.contains("tap:1"))
+    }
+
+    @Test
+    fun stopWhileJarvisWaitsForTheOkEndsTheRunUncounted() {
+        val chat = FakeChat()
+        var stopped = false
+        val out = run(chat, approve = { stopped = true; OperatorAnswer.NoAnswer }, stop = { stopped })
+        assertEquals("cancelled", out.kind)
+        assertNull(out.receipt)
+        assertFalse(chat.actions.contains("tap:1"))
+    }
+
+    @Test
+    fun stopAfterSendWasPressedStillSaysItWasPressed() {
+        val chat = FakeChat(inert = true)
+        val out = run(chat, approve = { OperatorAnswer.Picked("yes") }, stop = { "tap:1" in chat.actions })
+        assertEquals("brink_unverified", out.kind)
+        assertTrue(out.summary, out.summary.contains("I pressed “Send”"))
     }
 
     @Test

@@ -19,10 +19,13 @@ class WorkflowCoreTest {
         var screen = "home"
         var label = ""
         val actions = mutableListOf<String>()
+        /** Looks at the picker so far: a STOP can land in the middle of a wait. */
+        var pickerLooks = 0
         private var gen = 0L
 
         override suspend fun observe(): OpObservation {
             gen++
+            if (screen == "picker") pickerLooks++
             val nodes = when (screen) {
                 "jarvis" -> emptyList()
                 "list" -> listOf(OpNode(0, id = id("fab"), description = "Add alarm"), OpNode(1, id = id("tab_alarm"), description = "Alarm"))
@@ -156,6 +159,20 @@ class WorkflowCoreTest {
     fun stopEndsTheRunAsCancelled() {
         val out = run(FakeClock(), stop = { true })
         assertEquals("cancelled", out.kind)
+    }
+
+    /** A STOP recorded as drift or a failed step would switch the playbook off. */
+    @Test
+    fun stopDuringAWaitIsNotTheAppsFault() {
+        val unclear = FakeClock(okDuplicated = true)
+        // The first look checks the step before, the second starts this one: the third is the wait.
+        val looking = run(unclear, stop = { unclear.pickerLooks >= 3 })
+        assertEquals("cancelled", looking.kind)
+        assertEquals("", looking.driftReason)
+        assertEquals(listOf("open:$pkg", "tap:0"), unclear.actions)
+
+        val stuck = FakeClock(inert = true)
+        assertEquals("cancelled", run(stuck, stop = { "tap:0" in stuck.actions }).kind)
     }
 
     @Test
