@@ -181,7 +181,10 @@ fn classify(f: &ResultFacts, verified: bool) -> ResultStatus {
     let error = f.error.as_deref().unwrap_or("");
     if f.verification.as_ref().is_some_and(|c| c.unverified) {
         ResultStatus::Unverified
-    } else if f.needs_approval || error == "question_parked" || js::test("approval|blocked", "", error) {
+    } else if f.needs_approval
+        || error == "question_parked"
+        || js::test("approval|blocked", "", error)
+    {
         ResultStatus::Blocked
     } else if f.data.acted
         || js::test(

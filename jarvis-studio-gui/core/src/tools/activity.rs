@@ -271,7 +271,10 @@ pub fn sanitize_activity(event: &Value) -> Option<Value> {
     out.insert("input".into(), json!(base.input));
     out.insert("state".into(), json!(state));
     out.insert("at".into(), Value::Number(at.clone()));
-    if base.tool == "send_message" && state == "unconfirmed" && event.get("attached") == Some(&Value::Bool(true)) {
+    if base.tool == "send_message"
+        && state == "unconfirmed"
+        && event.get("attached") == Some(&Value::Bool(true))
+    {
         out.insert("attached".into(), json!(true));
         out.insert("summary".into(), json!("Attached. Tap Send in WhatsApp."));
     } else {
