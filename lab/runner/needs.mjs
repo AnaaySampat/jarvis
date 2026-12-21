@@ -22,7 +22,12 @@ export const needs = {
   "decision-timing":nothing, "recents-reconnect":nothing,
   contacts: d => d.contacts(),
   "four-rahuls": d => d.broadcast("--ez","rahuls","true"),
-  lockscreen: d => d.shell("locksettings","set-pin",pin),
+  // Locked, with whole notifications (Android 16 shows icons alone) that keep private words private.
+  async lockscreen(d) {
+    for (const [k,v] of [["lock_screen_notification_minimalism","0"],["lock_screen_show_only_unseen_notifications","0"],
+      ["lock_screen_show_notifications","1"],["lock_screen_allow_private_notifications","0"]]) await d.shell("settings","put","secure",k,v);
+    await d.shell("locksettings","set-pin",pin);
+  },
   "bluetooth-off": d => d.shell("cmd","bluetooth_manager","disable"),
   "gemini-only": (d, view) => view.configure({},{geminiKey:"lab-gemini-1",groqKey:""}),
   "no-keys": (d, view) => view.configure({},{geminiKey:"",groqKey:""}),

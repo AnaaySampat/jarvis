@@ -622,7 +622,7 @@ class GestureCameraService : LifecycleService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        finish("Camera stopped when JARVIS was closed.")
+        if (closesJarvis(this, rootIntent)) finish("Camera stopped when JARVIS was closed.")
         super.onTaskRemoved(rootIntent)
     }
 

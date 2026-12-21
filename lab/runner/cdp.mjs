@@ -65,7 +65,7 @@ async function seed({settings, keys}) {
   const store = window.__TAURI_INTERNALS__;
   if (keys) {
     for (const [name,value] of Object.entries(keys)) {
-      if (!(await store.invoke("plugin:phone|config_secret_set",{name,value})).ok ||
+      if (!(await store.invoke("plugin:phone|" + (value ? "config_secret_set" : "config_secret_delete"),{name,value})).ok ||
           ((await store.invoke("plugin:phone|config_secret_get",{name})).value ?? "") !== value) return false;
     }
   }

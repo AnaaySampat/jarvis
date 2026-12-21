@@ -108,7 +108,7 @@
             android:name="com.jarvis.phone.GestureCameraService"
             android:exported="false"
             android:foregroundServiceType="camera"
-            android:stopWithTask="true" />
+            android:stopWithTask="false" />
         <!-- The JARVIS accessibility service. Enabled by the user in Settings ▸
              Accessibility (it cannot be granted programmatically). The manifest
              merger folds this into the app's final manifest. -->
@@ -141,14 +141,14 @@
 
         <!-- Keeps "Hey Jarvis" listening while backgrounded/screen-locked. Shows an
              ongoing notification while active — required by Android, not optional.
-             stopWithTask: swiping JARVIS out of Recents ends it. It used to outlive the
-             swipe (or come back sticky after the process died) with its notification
-             up and no working mic: Android gives a background-started mic service none. -->
+             Swiping JARVIS out of Recents ends it (onTaskRemoved). Not with stopWithTask:
+             that also fires when the one-tap screen behind a notification's Send or Allow
+             goes, and "Hey Jarvis" went quiet after an answer (lab, 2026-12-21). -->
         <service
             android:name="com.jarvis.phone.WakeWordService"
             android:exported="false"
             android:foregroundServiceType="microphone"
-            android:stopWithTask="true" />
+            android:stopWithTask="false" />
 
         <!-- Native task identity/checkpoints and an always-visible emergency STOP.
              It never bypasses the keyguard or blindly repeats an uncertain action. -->

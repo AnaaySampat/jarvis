@@ -419,7 +419,7 @@ object NativeOperator {
         if (r.ok && !OperatorLoop.VERIFICATION_RECEIPT_RE.matches(r.verificationReceipt)) {
             r = r.copy(
                 ok = false,
-                summary = "The outcome looked complete, but Aura could not create durable verification evidence.",
+                summary = "That looked done, sir, but I couldn't confirm it. Please check the screen.",
                 error = "verification_unavailable",
             )
         }
@@ -434,7 +434,7 @@ object NativeOperator {
             finishJournalTask(context, dao, taskId, "suspended", "Verified outcome could not be committed; re-observation is required.", "")
             return r.copy(
                 ok = false,
-                summary = "Aura verified the screen, but the durable task journal rejected completion, so success was not reported.",
+                summary = "That looked done on screen, sir, but the task was closed before I could record it. Please check it.",
                 error = "verification_commit_failed",
             )
         }

@@ -314,6 +314,13 @@ class WakeWordService : Service() {
         }
     }
 
+    /** Swiped out of Recents, JARVIS stops listening: Android gives a service that outlives the
+     *  swipe no working mic. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (closesJarvis(this, rootIntent)) stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         android.util.Log.i(TAG, "onDestroy")
         recycleHandler.removeCallbacks(recycleRunnable)
