@@ -7,6 +7,8 @@ const win = process.platform === "win32";
 const avd = "jarvis_lab";
 const app = "com.jarvis.app";
 const snapshot = "lab_clean";
+// The slimmed phone before JARVIS is on it: a new build starts from here, not from a used one.
+const base = "lab_base";
 const spare = ["gms","gm","youtube","apps.youtube.music","apps.maps","apps.docs","apps.photos","googlequicksearchbox",
   "apps.wellbeing","apps.restore","apps.safetyhub","as","as.oss","federatedcompute","projection.gearhead","partnersetup",
   "adservices.api","ondevicepersonalization.services","odad","setupwizard","feedback","apps.accessibility.voiceaccess",
@@ -56,12 +58,12 @@ async function prepare(sdk) {
   mkdirSync(home, {recursive:true});
   const ini = join(home, avd + ".ini");
   if (existsSync(ini)) return;
-  const base = join(sdk, "system-images");
-  const images = readdirSync(base).filter(v=>/^android-36(?:\.\d+)?$/.test(v)).sort().reverse();
+  const all = join(sdk, "system-images");
+  const images = readdirSync(all).filter(v=>/^android-36(?:\.\d+)?$/.test(v)).sort().reverse();
   for (const api of images) {
     for (const tag of ["google_apis_playstore","google_apis","default"]) {
       const abi = process.arch === "arm64" ? "arm64-v8a" : "x86_64";
-      if (!existsSync(join(base, api, tag, abi, "system.img"))) continue;
+      if (!existsSync(join(all, api, tag, abi, "system.img"))) continue;
       const manager = join(sdk,"cmdline-tools","latest","bin","avdmanager" + (win ? ".bat" : ""));
       const args = ["create","avd","-n",avd,"-k",["system-images",api,tag,abi].join(";"),"-d","pixel_7","-p",join(home,avd+".avd")];
       if (win) await run("cmd.exe", ["/d","/c","call",manager,...args], 90000);
@@ -103,9 +105,12 @@ export async function boot(keep, show) {
   if (port > 5682) throw Error("No free lab emulator port");
   if (!running) await prepare(sdk);
   const serial = running ?? "emulator-" + port;
+  // The phone as it was last saved starts in seconds. Only the first time is a full boot.
+  const saved = [snapshot,base].find(name=>existsSync(join(home,avd+".avd","snapshots",name,"snapshot.pb")));
+  const known = !!running || !!saved;
   const emu = running ? {kill() {}} : spawn(join(sdk,"emulator","emulator"+exe),[
-    "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-load","-no-snapshot-save",
-    "-wipe-data","-gpu","host","-memory","2560",
+    "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-save",
+    ...(saved ? ["-snapshot",saved] : ["-no-snapshot-load","-wipe-data"]),"-gpu","host","-memory","2560",
   ], {...opts,stdio:"ignore",detached:true});
   let ended;
   if (!running) {
@@ -128,12 +133,69 @@ export async function boot(keep, show) {
     if (!/\bresult=1\b/.test(output)) throw Error("Lab Messenger did not acknowledge setup");
   };
   const stamp = "/data/local/tmp/lab_build";
+  const has = async name => (await target("emu","avd","snapshot","list")).includes(name);
+  // The phone's clock jumps ahead when a snapshot loads. A service that was still starting in it
+  // then looks stuck for as long as the snapshot is old, and Android says "isn't responding".
+  async function settled() {
+    let quiet = 0;
+    await until("every service to finish starting", async () => {
+      const busy = /executeNesting=[1-9]/.test(await shell("dumpsys","activity","services"));
+      quiet = busy ? 0 : quiet + 1;
+      return quiet >= 4;
+    }, 90000, 1000);
+  }
+  // A load now and then goes wrong: adb stays "offline" for minutes, or the jump in time makes
+  // Android restart itself or call an app stuck. Loading again clears it, so nothing starts on a
+  // phone that came back like that.
+  async function load(name) {
+    const online = new RegExp("^" + serial + "\\s+device\\b","m");
+    for (let tries = 4; ; tries--) {
+      await target("emu","avd","snapshot","load",name);
+      try {
+        await until("adb after the snapshot",async()=>online.test(await adb("devices")),10000,500);
+        await sleep(1000);
+        await ready();
+        const stuck = await frozen();
+        if (stuck) throw Error("The snapshot came back with " + stuck + " not responding");
+        return;
+      } catch (e) { if (!tries) throw e; }
+    }
+  }
+  /** The app Android is showing an "isn't responding" dialog for, or "". */
+  const frozen = async () =>
+    (await shell("dumpsys","window","windows")).match(/Application Not Responding: ([\w.]+)/)?.[1] ?? "";
+  async function save(name) {
+    await settled();
+    await target("emu","avd","snapshot","save",name);
+    if (!(await has(name))) throw Error("Snapshot missing: " + name);
+  }
+  /** Every element with words on the phone's screen: any app's, and the system's. */
+  const screen = async () => rows(await shell("content","query","--uri","content://com.jarvis.lab.messenger/eyes"));
   return {
+    frozen, screen,
+    /** The package whose window has the focus. */
+    focus: async () => (await shell("dumpsys","window")).match(/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)/)?.[1] ?? "",
+    /** Taps the middle of the one element with exactly these words, once it has stopped moving. */
+    async press(label, where = () => true) {
+      const find = async () => (await screen()).filter(n => n.enabled && where(n) &&
+        n.text.trim().toLowerCase() === label.toLowerCase() && n.right > n.left && n.bottom > n.top);
+      const [n] = await find();
+      if (!n) throw Error("not on screen");
+      const [same] = await find();
+      if (!same || same.top !== n.top || same.left !== n.left) throw Error("still moving");
+      await shell("input","tap",(n.left+n.right)>>1,(n.top+n.bottom)>>1);
+      return true;
+    },
     serial, adb:target, shell, broadcast,
     // The clean snapshot already holds these two APKs.
     async current(sha) {
-      return !!running && (await shell("cat",stamp).catch(()=>"")) === sha &&
-        (await target("emu","avd","snapshot","list")).includes(snapshot);
+      return known && (await shell("cat",stamp).catch(()=>"")) === sha && await has(snapshot);
+    },
+    /** A phone without JARVIS on it: the saved one, or this one slimmed down and saved. */
+    async blank() {
+      if (known && await has(base)) return load(base);
+      await this.lighten();
+      await save(base);
     },
     stamp: sha => target("shell","echo " + sha + " > " + stamp),
     open: () => shell("am","start","-W","-n",app+"/.MainActivity"),
@@ -148,6 +210,14 @@ export async function boot(keep, show) {
       await shell("wm","size","720x1600");
       await shell("wm","density","280");
     },
+    async keepTrace(id, files) {
+      const dir = resolve(home,"..",id);
+      mkdirSync(dir,{recursive:true});
+      for (const [name,text] of Object.entries(files)) writeFileSync(join(dir,name),text);
+      const png = "/data/local/tmp/lab.png";
+      await shell("screencap","-p",png).then(()=>target("pull",png,join(dir,"screen.png"))).catch(()=>{});
+      await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
+    },
     async swipeAway() {
       await shell("input","keyevent","KEYCODE_APP_SWITCH");
       await sleep(1500);
@@ -159,24 +229,18 @@ export async function boot(keep, show) {
       await target("install","-r",messenger);
       await target("install","-r",apk);
       for (const pkg of [app,"com.whatsapp"]) await shell("pm","grant",pkg,"android.permission.POST_NOTIFICATIONS");
+      await shell("pm","grant","com.whatsapp","android.permission.WRITE_CONTACTS");
       for (const p of ["READ_CONTACTS","RECORD_AUDIO"]) await shell("pm","grant",app,"android.permission."+p);
-      await shell("settings","put","secure","enabled_accessibility_services",app+"/com.jarvis.phone.JarvisAccessibilityService");
+      await shell("settings","put","secure","enabled_accessibility_services",
+        app+"/com.jarvis.phone.JarvisAccessibilityService:com.whatsapp/com.whatsapp.Eyes");
       await shell("settings","put","secure","accessibility_enabled","1");
       await shell("cmd","notification","allow_listener",app+"/com.jarvis.phone.JarvisNotificationListener");
     },
     async contacts() {
-      await shell("pm","grant","com.whatsapp","android.permission.WRITE_CONTACTS");
       await broadcast("--ez","contacts","true");
     },
-    async save() {
-      await target("emu","avd","snapshot","save",snapshot);
-      if (!(await target("emu","avd","snapshot","list")).includes(snapshot)) throw Error("Clean snapshot missing");
-    },
-    async restore() {
-      await target("emu","avd","snapshot","load",snapshot);
-      await sleep(1500);
-      await ready();
-    },
+    save: () => save(snapshot),
+    restore: () => load(snapshot),
     async close() {
       if (!keep) await target("emu","kill");
     },
@@ -202,7 +266,7 @@ export function rows(output) {
     for (const pair of line.replace(/^Row: \d+ /,"").split(", ")) {
       const [k,v] = pair.split("=");
       row[k] = ["text","chat","draft"].includes(k) ? Buffer.from(v,"hex").toString()
-        : ["attachments","at","_id"].includes(k) ? Number(v) : v;
+        : ["attachments","at","_id","window","left","top","right","bottom","enabled"].includes(k) ? Number(v) : v;
     }
     return row;
   });

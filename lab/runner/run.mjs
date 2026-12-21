@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { music, rows, until } from "./android.mjs";
+import { webview } from "./cdp.mjs";
+import { alarms, needs } from "./needs.mjs";
 import { matches, result } from "./spec.mjs";
 
 export async function control(path, data) {
@@ -35,8 +37,9 @@ async function readDevice(d, spec) {
 async function setup(s, d, view) {
   const {settings, device = {}, contacts} = s.setup ?? {};
   for (const need of s.needs ?? [])
-    if (!["accessibility","messenger","notifications","contacts"].includes(need)) throw Error("Unsupported need " + need);
-  if (contacts || s.needs?.includes("contacts")) await d.contacts();
+    if (!Object.hasOwn(needs,need)) throw Error("Unsupported need " + need);
+  if (contacts) await d.contacts();
+  for (const need of s.needs ?? []) if (need !== "contacts" || !contacts) await needs[need](d,view);
   if (settings && Object.keys(settings).length) await configured(view,settings);
   if ("volume.music" in device) {
     const {max} = music(await d.shell("dumpsys","audio"));
@@ -49,6 +52,34 @@ async function setup(s, d, view) {
   await control("load",{model:s.model,web:s.web});
 }
 
+function active(dump) {
+  const part = dump.split("Notification List:")[1]?.split(/\n\s*(?:Enqueued Notification List|Snoozed notifications|Ranking Config|Notification Archive|Historical notifications|Zen Mode|mUseAttentionLight)/i)[0];
+  if (part == null) throw Error("Cannot read active notifications");
+  return part;
+}
+
+// Evidence Android's log doesn't hold, read when asked and matched like a log.
+const lab = {
+  /** The page as the person has it: visible controls, one a line, then the visible words. */
+  LabWebView: (d, view) => view.dump(),
+  /** Every window's words, the lock screen and other apps included. */
+  LabWindows: async d => (await d.screen()).map(n=>n.pkg + " " + n.text).join("\n") + "\n" +
+    ((await d.shell("dumpsys","input_method")).match(/mInputShown=\w+/)?.[0] ?? ""),
+  /** JARVIS's notifications: words, then buttons. */
+  LabNotifications: async d => active(await d.shell("dumpsys","notification","--noredact"))
+    .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app")).map(r=>{
+      const words = ["title","text","bigText","subText"].map(k=>
+        r.match(new RegExp("android\\." + k + "=\\w+\\s*\\((.*)\\)"))?.[1]).filter(Boolean);
+      const buttons = [...(r.match(/\n\s*actions=\{([^]*?)\n\s*\}/)?.[1] ?? "").matchAll(/"([^"]*)" ->/g)].map(m=>m[1]);
+      return [...words,"actions=[" + buttons.join(", ") + "]",/RemoteInput/.test(r) ? "RemoteInput" : ""].join("\n");
+    }).join("\n\n"),
+  LabRequests: async () => (await control("requests")).map(r=>
+    [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user)].join(" ")).join("\n"),
+  /** The Clock app's alarms, "07:15 Kite practice" a line. */
+  LabClock: alarms,
+  LabStorage: (d, view) => view.storage(),
+};
+
 async function observe(e, d, view) {
   if (e.messenger) {
     const table = "screen" in e.messenger || "draft" in e.messenger ? "screen" : "messages";
@@ -58,45 +89,47 @@ async function observe(e, d, view) {
   if (e.model) return (await control("requests")).map(({kind,provider,model,status,matched,n})=>({n,kind,provider,model,status,matched}));
   if (e.notification) {
     const dump = await d.shell("dumpsys","notification","--noredact");
-    const active = dump.split("Notification List:")[1]?.split(/\n\s*(?:Enqueued Notification List|Snoozed notifications|Ranking Config|Notification Archive|Historical notifications|Zen Mode|mUseAttentionLight)/i)[0];
-    if (active == null) throw Error("Cannot read active notifications");
-    const titles = [...active.matchAll(/android\.title=(?:String|SpannableString|SpannedString)\s*\((.*)\)/g)].map(m=>m[1]);
-    if (titles.length !== (active.match(/android\.title=(?!null)/g) ?? []).length)
+    const titles = [...active(dump).matchAll(/android\.title=(?:String|SpannableString|SpannedString)\s*\((.*)\)/g)].map(m=>m[1]);
+    if (titles.length !== (active(dump).match(/android\.title=(?!null)/g) ?? []).length)
       throw Error("Unrecognized notification title format");
     return titles;
   }
+  if (e.log && lab[e.log.tag]) return lab[e.log.tag](d,view);
   if (e.log) return d.adb("logcat","-d","-v","raw","-s",e.log.tag+":V");
   return e.reply ? view.reply() : view.text();
 }
 
+const shade = n => n.pkg === "com.android.systemui";
 async function notificationTap(d, label) {
   await d.shell("cmd","statusbar","expand-notifications");
-  await until("notification action " + label,async()=>{
-    const xml = await d.shell("uiautomator","dump","/dev/tty");
-    for (const [node] of xml.matchAll(/<node [^>]+>/g)) {
-      const text = node.match(/ text="([^"]+)"/)?.[1];
-      const bounds = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-      if (text?.toLowerCase() !== label.toLowerCase() || !bounds) continue;
-      const [,left,top,right,bottom] = bounds.map(Number);
-      await d.shell("input","tap",(left+right)>>1,(top+bottom)>>1);
-      return true;
-    }
-  });
+  await until("notification action " + label,()=>d.press(label,shade));
+  await sleep(400);
   await d.shell("cmd","statusbar","collapse");
 }
 
-export async function run(s,d,view) {
+/** A tap where the person is looking: JARVIS's own page, or whatever app is in front. */
+const tap = (d, view, label) => until("button " + label, async () => {
+  if (await d.focus() === "com.jarvis.app") return view.tap(label);
+  return d.press(label,n=>!shade(n));
+});
+
+export async function run(s,d,first) {
   const evidence = [];
+  let view = first, swiped = false;
   let unexpected = [], blocked, turn = false, loaded = false;
   try {
     await setup(s,d,view);
     loaded = true;
     for (const step of s.steps) {
       if (step.say) { await view.say(step.say); turn = true; }
-      else if (step.tap) await view.tap(step.tap.text);
+      else if (step.tap) await tap(d,view,step.tap.text);
       else if (step.notification) await notificationTap(d,step.notification.tap);
-      else if (step.app === "open") await d.open();
-      else if (step.app === "swipe") await d.swipeAway();
+      else if (step.app === "open") {
+        await d.open();
+        // Swiped away, JARVIS comes back with a new page.
+        if (swiped) { view = await webview(d); swiped = false; }
+      }
+      else if (step.app === "swipe") { await d.swipeAway(); swiped = true; }
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
       else if (step.drift) await d.broadcast("--es","drift",step.drift);
       else if (step.adb) await d.shell(...step.adb.slice(1));
@@ -126,5 +159,15 @@ export async function run(s,d,view) {
       for (const {n,provider,kind,model} of unexpected) evidence.push({unexpected:n,provider,kind,model});
     } catch (e) { blocked ??= e.message; }
   }
-  return result(s,evidence,unexpected,blocked);
+  // A dialog over the app explains whatever else went wrong, and a pass under one isn't a pass.
+  const stuck = await d.frozen().catch(() => "");
+  if (stuck) blocked = stuck + " stopped responding" + (blocked ? ". " + blocked : "");
+  const entry = result(s,evidence,unexpected,blocked);
+  if (entry.verdict !== "passed") {
+    // What a person would ask for first: the screen, what JARVIS said, the log, the requests.
+    const seen = await view.text().catch(e => "no WebView: " + e.message);
+    await d.keepTrace(s.id,{"screen.txt":seen,"controls.txt":await view.dump().catch(e => e.message),"requests.json":JSON.stringify(await control("requests").catch(()=>[]),null,1)});
+  }
+  if (view !== first) await view.close();
+  return entry;
 }

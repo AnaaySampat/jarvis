@@ -1,0 +1,75 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { until } from "./android.mjs";
+
+// What a scenario's `needs` puts on the phone before it starts. Loading the snapshot undoes all of it.
+const nothing = async () => {};
+const pin = "4826";
+const day = 86_400_000;
+
+/** Tomorrow at this hour, by the phone's clock and time zone. */
+async function tomorrow(d, hour) {
+  const [now,h,m,s] = (await d.shell("date","+%s %H %M %S")).split(" ").map(Number);
+  return (now - h*3600 - m*60 - s) * 1000 + day + hour*3600_000;
+}
+
+const insert = (d, uri, row) => d.shell("content","insert","--uri",uri,
+  ...Object.entries(row).flatMap(([k,v])=>["--bind",k + (typeof v === "number" ? (v > 2**31 ? ":l:" : ":i:") : ":s:") + v]));
+
+export const needs = {
+  // On the lab phone already, or the runner reading or tapping something it can always read or tap.
+  accessibility:nothing, messenger:nothing, notifications:nothing,
+  "accessible-taps":nothing, "webview-dump":nothing, "window-dump":nothing, "notification-dump":nothing,
+  "native-controls":nothing, "request-details":nothing, "debug-storage":nothing, "clock-state":nothing,
+  "decision-timing":nothing, "recents-reconnect":nothing,
+  contacts: d => d.contacts(),
+  "four-rahuls": d => d.broadcast("--ez","rahuls","true"),
+  lockscreen: d => d.shell("locksettings","set-pin",pin),
+  "bluetooth-off": d => d.shell("cmd","bluetooth_manager","disable"),
+  "gemini-only": (d, view) => view.configure({},{geminiKey:"lab-gemini-1",groqKey:""}),
+  "no-keys": (d, view) => view.configure({},{geminiKey:"",groqKey:""}),
+  /** One picture for the system photo picker, which names it by its date, not Kite.jpg. */
+  async "photo-picker"(d) {
+    const file = join(mkdtempSync(join(tmpdir(),"lab-")),"Kite.jpg");
+    writeFileSync(file,Buffer.from(jpeg,"base64"));
+    await d.adb("push",file,"/sdcard/Pictures/Kite.jpg");
+    await d.shell("content","call","--uri","content://media","--method","scan_volume","--arg","external_primary");
+  },
+  /** Kite practice at 07:00 tomorrow, and a first alarm at 07:15. */
+  async "calendar-clash"(d) {
+    for (const p of ["READ_CALENDAR","WRITE_CALENDAR"]) await d.shell("pm","grant","com.jarvis.app","android.permission."+p).catch(()=>{});
+    const sync = "?caller_is_syncadapter=true&account_name=lab&account_type=LOCAL";
+    await insert(d,"content://com.android.calendar/calendars"+sync,{account_name:"lab",account_type:"LOCAL",name:"lab",
+      calendar_displayName:"Lab",calendar_access_level:700,ownerAccount:"lab",visible:1,sync_events:1});
+    const id = Number((await d.shell("content","query","--uri","content://com.android.calendar/calendars","--projection","_id"))
+      .match(/_id=(\d+)\s*$/)?.[1]);
+    const start = await tomorrow(d,7);
+    await insert(d,"content://com.android.calendar/events",{calendar_id:id,title:"Kite practice",dtstart:start,dtend:start+3600_000,
+      eventTimezone:await d.shell("getprop","persist.sys.timezone") || "UTC"});
+    await d.shell("am","start","-a","android.intent.action.SET_ALARM","--ei","android.intent.extra.alarm.HOUR","7",
+      "--ei","android.intent.extra.alarm.MINUTES","15","--ez","android.intent.extra.alarm.SKIP_UI","true");
+    await until("the 07:15 alarm",async()=>/07:15/.test(await alarms(d)));
+  },
+};
+
+/** The Clock app's alarms, "07:15 Kite practice on", one a line. Leaves the phone where it was. */
+export async function alarms(d) {
+  await d.shell("am","start","-W","-a","android.intent.action.SHOW_ALARMS");
+  try {
+    const words = await until("the Clock app's alarms", async () => {
+      const seen = (await d.screen()).filter(n=>n.pkg.endsWith(".deskclock")).map(n=>n.text.replace(/\s+/g," "));
+      return seen.length && seen;
+    });
+    const rows = [];
+    for (const w of words) {
+      const at = w.match(/^(\d{1,2}):(\d\d) ?([ap])m$/i) ?? w.match(/^(\d\d):(\d\d)$/);
+      if (at) rows.push([String(at[3] ? at[1]%12 + (/p/i.test(at[3]) ? 12 : 0) : at[1]).padStart(2,"0") + ":" + at[2]]);
+      else rows.at(-1)?.push(w);
+    }
+    return rows.map(r=>r.join(" ")).join("\n");
+  } finally { await d.shell("input","keyevent","KEYCODE_BACK"); }
+}
+
+// A 1x1 picture.
+const jpeg = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";

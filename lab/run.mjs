@@ -57,7 +57,7 @@ async function main() {
     const sha = createHash("sha256").update(bytes).update(readFileSync(messenger)).digest("hex");
     if (await d.current(sha)) await d.restore();
     else {
-      await d.lighten();
+      await d.blank();
       await d.install(apk,messenger);
       await d.stamp(sha);
       await d.open();

@@ -32,6 +32,7 @@ public class State extends ContentProvider {
 
     @Override public Cursor query(Uri uri, String[] projection, String where, String[] args, String order) {
         String table = uri.getLastPathSegment();
+        if ("eyes".equals(table)) return Eyes.look();
         if (!"messages".equals(table) && !"screen".equals(table)) throw new IllegalArgumentException();
         // adb content query has no escaping for embedded commas or newlines.
         if ("hex".equals(uri.getQueryParameter("format"))) {

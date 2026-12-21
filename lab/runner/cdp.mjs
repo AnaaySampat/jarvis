@@ -34,11 +34,13 @@ function connect(url) {
       clearTimeout(timeout);
       resolve({
         close: () => socket.close(),
+        touch: (type, points) => call("Input.dispatchTouchEvent",{type,touchPoints:points}),
         async evaluate(fn, arg) {
           const response = await call("Runtime.evaluate", {
             expression:"(" + fn + ")(" + JSON.stringify(arg) + ")", returnByValue:true, awaitPromise:true, userGesture:true,
           });
-          if (response.exceptionDetails) throw Error("WebView evaluation failed in " + (fn.name || "page"));
+          if (response.exceptionDetails) throw Error("WebView evaluation failed in " + (fn.name || "page") + ": " +
+            (response.exceptionDetails.exception?.description ?? response.exceptionDetails.text).split("\n")[0]);
           return response.result.value;
         },
       });
@@ -62,7 +64,7 @@ async function networkMarker() {
 async function seed({settings, keys}) {
   const store = window.__TAURI_INTERNALS__;
   if (keys) {
-    for (const [name,value] of [["geminiKey","lab-gemini-1"],["groqKey","lab-groq-1"]]) {
+    for (const [name,value] of Object.entries(keys)) {
       if (!(await store.invoke("plugin:phone|config_secret_set",{name,value})).ok ||
           (await store.invoke("plugin:phone|config_secret_get",{name})).value !== value) return false;
     }
@@ -85,13 +87,66 @@ function submit(text) {
   return true;
 }
 
-function tap(text) {
-  const container = document.querySelector(".perm-dialog") || document;
-  const buttons = [...container.querySelectorAll("button,[role=button]")].filter(b =>
-    b.getClientRects().length && !b.disabled && b.textContent.trim() === text);
-  if (buttons.length !== 1) return false;
-  buttons[0].click();
-  return true;
+// One function, since the page gets its source text. What a person can see or press: not what a
+// closed panel still holds, and not a button with something else on top of it.
+function look({op, text}) {
+  const shown = el => el.checkVisibility({visibilityProperty:true,opacityProperty:true}) && !el.closest("[inert],[aria-hidden=true]");
+  const flat = s => (s ?? "").replace(/\s+/g," ").trim();
+  const words = el => {
+    // A `display: contents` wrapper has no box of its own to be visible.
+    if (!shown(el) && (getComputedStyle(el).display !== "contents" || el.closest("[inert],[aria-hidden=true]"))) return "";
+    let out = "";
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) out += n.data.replace(/\s+/g," ");
+      else if (n.nodeType !== 1) continue;
+      else if (n.tagName === "BR") out += "\n";
+      else {
+        const inner = words(n);
+        if (inner) out += /^(inline|contents)/.test(getComputedStyle(n).display) ? inner : "\n" + inner + "\n";
+      }
+    }
+    return out;
+  };
+  const text_ = () => words(document.body).replace(/[ \t]*\n\s*/g,"\n").trim();
+  if (op === "text") return text_();
+  const controls = [...document.querySelectorAll("button,a[href],summary,label,input,textarea,select,form," +
+    "[role=button],[role=tab],[role=switch],[role=menuitem],[role=option],[role=checkbox],[role=radio]")].filter(shown);
+  const name = el => flat(el.getAttribute("aria-label")) ||
+    flat((el.getAttribute("aria-labelledby") ?? "").split(" ").map(id=>document.getElementById(id)?.textContent).join(" ")) ||
+    flat(el.labels?.[0]?.textContent) || flat(el.textContent) || flat(el.placeholder) || flat(el.title);
+  // Where a finger would land, and what it would land on.
+  const spot = el => {
+    const r = el.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2;
+    const top = document.elementFromPoint(x,y);
+    return {x, y, inside:r.left >= -1 && r.top >= -1 && r.right <= innerWidth+1 && r.bottom <= innerHeight+1,
+      hit:!!top && (el.contains(top) || top.contains(el) && top.matches("label,button")), top};
+  };
+  if (op === "dump") return controls.map(el => {
+    const at = spot(el);
+    const bits = [el.tagName.toLowerCase(), 'class="' + el.className + '"'];
+    if (el.getAttribute("aria-label")) bits.push('aria-label="' + el.getAttribute("aria-label") + '"');
+    for (const k of ["aria-checked","aria-selected","aria-expanded","aria-disabled"]) if (el.hasAttribute(k)) bits.push(k + "=" + el.getAttribute(k));
+    if ("value" in el && el.type !== "password" && el.tagName !== "BUTTON") bits.push('value="' + el.value + '"');
+    if (el.placeholder) bits.push('placeholder="' + el.placeholder + '"');
+    if (el.disabled) bits.push("disabled");
+    if (!at.inside) bits.push("clipped"); else if (!at.hit) bits.push("occluded");
+    return "<" + bits.join(" ") + ">" + (el.tagName === "FORM" ? "" : flat(el.textContent)) + "</" + el.tagName.toLowerCase() + ">";
+  }).join("\n") + "\n" + text_();
+  const free = controls.filter(el=>el.tagName !== "FORM");
+  // Its name, all its words, or one line of a row that has a title and a description.
+  const found = [el=>name(el) === text, el=>flat(el.textContent) === text,
+    el=>[...el.querySelectorAll("*")].some(x=>flat(x.textContent) === text)].map(is=>free.filter(is)).find(l=>l.length) ?? [];
+  if (!found.length) return {why:"no such button"};
+  const live = found.filter(el=>!el.disabled && el.getAttribute("aria-disabled") !== "true");
+  if (!live.length) return {why:"it's switched off"};
+  for (const el of live) if (!spot(el).inside) el.scrollIntoView({block:"center",behavior:"instant"});
+  const open = live.map(el=>({el,...spot(el)})).filter(s=>s.hit);
+  if (!open.length) return {why:"covered by <" + spot(live[0]).top?.tagName + " " + spot(live[0]).top?.className + ">"};
+  // A label and its input are one control to a finger.
+  const first = open[0];
+  if (open.some(s=>s.el !== first.el && !s.el.contains(first.el) && !first.el.contains(s.el) && first.el.control !== s.el && s.el.control !== first.el))
+    return {why:open.length + " buttons say that"};
+  return {x:first.x, y:first.y};
 }
 
 export async function webview(device) {
@@ -116,7 +171,9 @@ export async function webview(device) {
       (await window.__TAURI_INTERNALS__.invoke("plugin:phone|observe",{})).ready));
     return {
       close,
+      /** `keys` are the dummies to store, or true for both providers'. */
       async configure(settings, keys = false) {
+        if (keys === true) keys = {geminiKey:"lab-gemini-1",groqKey:"lab-groq-1"};
         if (keys && !await js(networkMarker)) throw Error("Missing JS lab rewrite in debug WebView");
         if (!await js(seed,{settings,keys})) throw Error("Unable to store dummy keys");
         await until("WebView reload",()=>js(()=>!window.__labReload && document.readyState === "complete"));
@@ -130,8 +187,17 @@ export async function webview(device) {
           return qs.length > before && qs[qs.length-1].innerText.trim() === text;
         },{text,before}));
       },
-      tap: text => until("button " + text,()=>js(tap,text)),
-      text: () => js(()=>document.body.innerText),
+      /** One finger, down and up, on the control with this name. Throws the reason it can't. */
+      async tap(text) {
+        const {why, ...at} = await js(look,{op:"tap",text});
+        if (why) throw Error(why);
+        await client.touch("touchStart",[at]);
+        await client.touch("touchEnd",[]);
+        return true;
+      },
+      text: () => js(look,{op:"text"}),
+      dump: () => js(look,{op:"dump"}),
+      storage: () => js(()=>Object.entries(localStorage).map(([k,v])=>k + "=" + v).join("\n")),
       reply: () => js(()=>document.querySelector(".ph-a[aria-live]")?.innerText ?? ""),
       idle: () => js(()=>!document.querySelector(".ph-wait,.perm-dialog") && !!document.querySelector(".ph--answer")),
     };

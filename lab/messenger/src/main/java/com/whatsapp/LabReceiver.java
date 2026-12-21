@@ -12,7 +12,12 @@ public class LabReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if (!"com.jarvis.lab.SET".equals(i.getAction())) return;
         if (i.getBooleanExtra("contacts", false)) {
-            seedContacts(c);
+            seedContacts(c, Arrays.copyOf(State.CHATS, State.NUMBERS.length), State.NUMBERS);
+            setResultCode(1);
+        }
+        if (i.getBooleanExtra("rahuls", false)) {
+            seedContacts(c, new String[]{"Rahul Mehta", "Rahul Shah", "Rahul Das", "Rahul Roy"},
+                new String[]{"+1 555 0111", "+1 555 0112", "+1 555 0113", "+1 555 0114"});
             setResultCode(1);
         }
         String drift = i.getStringExtra("drift");
@@ -41,9 +46,9 @@ public class LabReceiver extends BroadcastReceiver {
         setResultCode(1);
     }
 
-    private void seedContacts(Context c) {
+    private void seedContacts(Context c, String[] names, String[] numbers) {
         ContentResolver resolver = c.getContentResolver();
-        for (int n = 0; n < State.NUMBERS.length; n++) {
+        for (int n = 0; n < numbers.length; n++) {
             ContentValues local = new ContentValues();
             local.putNull(RawContacts.ACCOUNT_NAME);
             local.putNull(RawContacts.ACCOUNT_TYPE);
@@ -51,10 +56,10 @@ public class LabReceiver extends BroadcastReceiver {
             ContentValues row = new ContentValues();
             row.put(Data.RAW_CONTACT_ID, id);
             row.put(Data.MIMETYPE, StructuredName.CONTENT_ITEM_TYPE);
-            row.put(StructuredName.DISPLAY_NAME, State.CHATS[n]);
+            row.put(StructuredName.DISPLAY_NAME, names[n]);
             resolver.insert(Data.CONTENT_URI, row);
             row.put(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE);
-            row.put(Phone.NUMBER, State.NUMBERS[n]);
+            row.put(Phone.NUMBER, numbers[n]);
             row.put(Phone.TYPE, Phone.TYPE_MOBILE);
             resolver.insert(Data.CONTENT_URI, row);
         }
