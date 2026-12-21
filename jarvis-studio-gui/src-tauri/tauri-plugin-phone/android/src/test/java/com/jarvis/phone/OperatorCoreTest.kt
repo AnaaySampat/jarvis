@@ -1291,6 +1291,24 @@ class OperatorCoreTest {
         assertTrue(out.summary.contains("tap[0]"))
     }
 
+    /** Asked again without this, a task whose Send had worked would send twice. */
+    @Test fun anyModelFailureAfterActingSaysWhatWasDone() {
+        for (error in listOf(ModelException("No model could answer."), RuntimeException("boom"))) {
+            val dev = FakeDevice(listOf(screen(node(0, "Send"))))
+            val model = object : OperatorModelClient {
+                override val wantsImages = false
+                var n = 0
+                override suspend fun next(system: String, user: String, images: List<String>, timeoutMs: Long): String =
+                    if (n++ == 0) """{"do":"tap","target":0}""" else throw error
+            }
+            val out = run("message mom hi", dev, model, preAuthorizedR2 = true)
+            assertFalse(out.ok)
+            assertTrue(out.summary, out.summary.contains("check the screen"))
+            assertTrue(out.summary, out.summary.contains("tap[0]"))
+            assertFalse(out.summary, out.summary.contains("rate limit"))
+        }
+    }
+
     // ── Findings / ask / planner / focus / launch / budget ──
 
     @Test fun findingsPersistAndComeBackOnFailure() {

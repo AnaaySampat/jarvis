@@ -618,9 +618,9 @@ class OperatorLoop(
                 throw e
             } catch (e: ModelException) {
                 return if (e.rateLimited) partial(steps, rateLimitSummary(steps), EndedBy.MODEL_LIMIT)
-                else partial(steps, "Model error: ${e.message}", EndedBy.MODEL_ERROR)
+                else partial(steps, modelErrorSummary(steps, e), EndedBy.MODEL_ERROR)
             } catch (e: Exception) {
-                return partial(steps, "Model error: ${e.message}", EndedBy.MODEL_ERROR)
+                return partial(steps, modelErrorSummary(steps, e), EndedBy.MODEL_ERROR)
             }
 
             if (cmd == null) {
@@ -1520,10 +1520,20 @@ internal fun partialWithFindings(
  *  message was already sent when the confirming call found every route spent. Say so,
  *  so the user checks rather than resends. */
 internal fun rateLimitSummary(steps: List<String>): String {
-    val last = steps.lastOrNull(::isActuation)
+    val done = lastDone(steps)
         ?: return "I've hit my API rate limit and must stop here, sir. Please try again shortly."
-    return "I hit my API rate limit partway through, sir — the last thing I did was " +
-        "\"${last.substringBefore(" — ").take(60)}\", so please check the screen before asking again."
+    return "I hit my API rate limit partway through, sir — $done"
+}
+
+internal fun modelErrorSummary(steps: List<String>, e: Exception): String {
+    val error = "Model error: ${e.message}"
+    val done = lastDone(steps) ?: return error
+    return "${error.trimEnd('.')}. I stopped partway through, sir — $done"
+}
+
+/** What was last pressed or typed, so asking again doesn't do it twice; null before any. */
+private fun lastDone(steps: List<String>): String? = steps.lastOrNull(::isActuation)?.let {
+    "the last thing I did was \"${it.substringBefore(" — ").take(60)}\", so please check the screen before asking again."
 }
 
 /** "Done: …; not done: …" from the checker's per-part verdict, so a chain that stopped halfway
