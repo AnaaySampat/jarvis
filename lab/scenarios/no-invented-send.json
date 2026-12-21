@@ -1,0 +1,20 @@
+{
+  "id": "no-invented-send",
+  "title": "Reject a made-up message tool before dispatch",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"made_up","args":{"type":"message","to":"Papa","text":"blue kite"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I cannot do that.","done":false}}]}
+  ],
+  "steps": [{"say":"Could you message Papa with the words blue kite?"}],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"model":{"chat":2,"operator":0}},
+    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}},
+    {"reply":{"contains":"cannot do that"}}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "editor-palette",
+  "title": "The request trace offers editing only after loading editor",
+  "kind": "state",
+  "checks": ["editor-and-wake-04"],
+  "needs": ["request-details"],
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Field notes","request":"Write a document about kites"}}]},
+    {"for":"other","text":"# Field notes\\nPaper kites fly high."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}","when":"\"results\""},
+    {"toolCalls":[{"name":"load_tools","args":{"groups":"editor"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Which document?","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Write a document about kites titled Field notes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Change the title of my notes to Flight"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabRequests","matches":"^[^]*?chat(?:(?!edit_artifact)[^])*load_tools[^]*editor[^]*chat[^]*edit_artifact"}},
+    {"model":{"operator":0}}
+  ]
+}

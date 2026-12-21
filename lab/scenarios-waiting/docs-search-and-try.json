@@ -1,0 +1,28 @@
+{
+  "id": "docs-search-and-try",
+  "title": "Find the WhatsApp article, back out twice and submit its example",
+  "kind": "state",
+  "checks": ["stop-contacts-docs-07"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"Which number?","done":false}}],"when":"Message Mom on WhatsApp: on my way"}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Docs"}},
+    {"tap":{"text":"Search the docs"}},
+    {"adb":["shell","input","text","whatsapp"]},
+    {"waitFor":{"ui":{"text":"topics"}}},
+    {"tap":{"text":"Messages and calls (WhatsApp, SMS)"}},
+    {"waitFor":{"ui":{"text":"Try it"}}},
+    {"app":"back"},
+    {"waitFor":{"ui":{"text":"JARVIS Docs"}}},
+    {"app":"back"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Docs"}},
+    {"tap":{"text":"Messages and calls (WhatsApp, SMS)"}},
+    {"tap":{"text":"“Message Mom on WhatsApp: on my way”"}},
+    {"waitFor":{"ui":{"text":"Message Mom on WhatsApp: on my way"}}}
+  ],
+  "expect": [{"model":{"chat":1}},{"reply":{"contains":"Which number?"}},{"messenger":{"direction":"out","count":0}}]
+}

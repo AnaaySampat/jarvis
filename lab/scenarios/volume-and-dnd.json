@@ -1,0 +1,12 @@
+{
+  "id": "volume-and-dnd",
+  "title": "Both changes in one direct chain without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":20,"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"set volume to 40 and turn on do not disturb"}
+  ],
+  "expect": [{"device":{"volume.music":40,"dnd":"priority"}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

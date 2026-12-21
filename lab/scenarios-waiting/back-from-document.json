@@ -1,0 +1,26 @@
+{
+  "id": "back-from-document",
+  "title": "Back on an artifact leaves the chat underneath open",
+  "kind": "state",
+  "checks": ["artifacts-09"],
+  "needs": ["accessible-taps","webview-dump"],
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Field notes","request":"Write a document about kites"}}]},
+    {"for":"other","text":"# Field notes\\nPaper kites fly high."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Write a document about kites titled Field notes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open chat"}},
+    {"waitFor":{"ui":{"text":"Conversation"}}},
+    {"tap":{"text":"Field notes"}},
+    {"waitFor":{"ui":{"text":"Save as PDF"}}},
+    {"app":"back"}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Save as PDF))[^]*Conversation[^]*Field notes"}},
+    {"model":{"operator":0}}
+  ]
+}

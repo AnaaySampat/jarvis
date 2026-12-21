@@ -1,0 +1,17 @@
+{
+  "id": "pause-startup",
+  "title": "A stalled boot offers recovery at eight seconds and attention at forty",
+  "kind": "ui",
+  "checks": ["boot-and-customize-02"],
+  "needs": ["stalled-startup"],
+  "steps": [
+    {"waitFor":{"ui":{"text":"Continue with local features"}},"ms":10000},
+    {"waitFor":{"ui":{"text":"Retry startup"}},"ms":10000},
+    {"waitFor":{"ui":{"text":"Connection needs attention"}},"ms":35000}
+  ],
+  "expect": [
+    {"ui":{"text":"Connection needs attention"}},
+    {"ui":{"text":"Continue with local features"}},
+    {"ui":{"text":"Retry startup"}}
+  ]
+}

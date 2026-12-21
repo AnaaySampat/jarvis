@@ -1,0 +1,31 @@
+{
+  "id": "private-file",
+  "title": "A locked parked file approval cannot open a preview",
+  "kind": "state",
+  "checks": ["file-send-05"],
+  "needs": ["messenger","accessibility","notifications","window-dump","lockscreen"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","text":"<!doctype html><html><body><button onclick='this.textContent=2+2'>2 + 2</button></body></html>"},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","file":"Calculator"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Make a calculator using HTML and send it to Papa on WhatsApp"},
+    {"waitFor":{"ui":{"text":"Calculator.html"}}},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.systemui[^]*PIN"}}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}
+  ]
+}

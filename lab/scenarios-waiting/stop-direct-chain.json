@@ -1,0 +1,15 @@
+{
+  "id": "stop-direct-chain",
+  "title": "Stop after the first volume change keeps the remaining four changes from reaching Android",
+  "kind": "state",
+  "checks": ["second-pass-02"],
+  "needs": ["accessible-taps","pause-after-first-step"],
+  "setup": {"device":{"volume.music":0,"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"volume 20 then turn on dnd then volume 40 then volume 60 then volume 80"},
+    {"waitFor":{"device":{"volume.music":20}}},
+    {"tap":{"text":"Stop"}}
+  ],
+  "expect": [{"device":{"volume.music":20,"dnd":"off"}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

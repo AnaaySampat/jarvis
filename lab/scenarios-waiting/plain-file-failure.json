@@ -1,0 +1,22 @@
+{
+  "id": "plain-file-failure",
+  "title": "A failed attachment has one short reason without internal receipt fields",
+  "kind": "state",
+  "checks": ["file-send-fixes-01"],
+  "needs": ["messenger","accessibility","notifications","webview-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","text":"<!doctype html><html><body><button onclick='this.textContent=2+2'>2 + 2</button></body></html>"},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"sms","file":"Calculator"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't send that.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"partial\",\"completed\":[\"Calculator\"],\"remaining\":[\"send to Papa\"]}","when":"\"results\""}
+  ],
+  "steps": [{"say":"Make a calculator using HTML and send it to Papa by SMS"}],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"reply":{"contains":"only attach a file on WhatsApp"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:\\(artifact |\\(failed\\)|Still unconfirmed| — | – | - ))[^]*Made the web page"}}
+  ]
+}

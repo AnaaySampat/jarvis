@@ -1,0 +1,30 @@
+{
+  "id": "four-choices-later",
+  "title": "All four parked choices lead to a separate Call approval",
+  "kind": "state",
+  "checks": ["app-reach-06"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","four-rahuls"],
+  "model": [
+    {"toolCalls":[{"name":"call_contact","args":{"to":"Rahul"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Call Rahul"},
+    {"waitFor":{"ui":{"text":"Which Rahul?"}}},
+    {"waitFor":{"reply":{"contains":"Pick one on the notification"}},"ms":120000},
+    {"tap":{"text":"Waiting for you"}},
+    {"waitFor":{"ui":{"text":"Rahul Mehta"}}},
+    {"waitFor":{"ui":{"text":"Rahul Shah"}}},
+    {"waitFor":{"ui":{"text":"Rahul Das"}}},
+    {"waitFor":{"ui":{"text":"Rahul Roy"}}},
+    {"tap":{"text":"Rahul Das"}},
+    {"waitFor":{"ui":{"text":"Call Rahul Das"}}},
+    {"waitFor":{"ui":{"text":"Call"}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"notification":{"title":"Which Rahul?","present":false}},
+    {"model":{"operator":0}}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "checker-says-no",
+  "title": "Reject a false completion from the wrong chat",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Priya Shah"}}},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Papa's chat\",\"met\":false,\"evidence\":\"Priya Shah is open\"}],\"verdict\":\"fail\",\"reason\":\"Wrong chat\"}","times":"always"},
+    {"for":"operator","operator":{"do":"fail","summary":"Wrong chat"},"times":"always"},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't open it.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
+  ],
+  "steps": [{"say":"Open Papa's chat in Lab Messenger"},{"waitFor":{"model":{"check":1}},"ms":30000}],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"chat","chat":"Priya Shah"}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "volume-undo",
+  "title": "Volume 70 then undo restores the previous speaker step without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":20}},
+  "steps": [
+    {"say":"volume 70"},
+    {"waitFor":{"device":{"volume.music":66}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"undo"}
+  ],
+  "expect": [{"device":{"volume.music":20}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

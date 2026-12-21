@@ -1,0 +1,15 @@
+{
+  "id": "undo-last-step",
+  "title": "Undo affects only the last switch in a chain without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":20,"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"set volume to 40 then turn on do not disturb"},
+    {"waitFor":{"device":{"volume.music":40,"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"undo"}
+  ],
+  "expect": [{"device":{"volume.music":40,"dnd":"off"}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

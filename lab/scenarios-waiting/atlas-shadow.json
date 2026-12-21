@@ -1,0 +1,40 @@
+{
+  "id": "atlas-shadow",
+  "title": "Three matching sends make the skill eligible for Turn on",
+  "kind": "state",
+  "checks": ["app-atlas-02"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","atlas-two-matches"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Send blue kite to Papa in Lab Messenger","consequence":"external"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"done","summary":"Sent blue kite"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"blue kite\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"waitFor":{"ui":{"text":"Matched what you did 2 of 2 times"}}},
+    {"app":"back"},
+    {"say":"Message Papa on WhatsApp saying blue kite"},
+    {"waitFor":{"ui":{"text":"run this on your phone"}}},
+    {"tap":{"text":"Allow once"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"waitFor":{"ui":{"text":"Matched what you did 3 of 3 times"}}},
+    {"tap":{"text":"Turn on"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
+    {"ui":{"text":"Ready. Say something like"}},
+    {"ui":{"text":"asking you before it presses “Send”"}}
+  ]
+}

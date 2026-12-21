@@ -1,0 +1,9 @@
+{
+  "id": "volume-step",
+  "title": "One step up from 40% on the 15-step speaker without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":40}},
+  "steps": [{"say":"a bit louder please"}],
+  "expect": [{"device":{"volume.music":46}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

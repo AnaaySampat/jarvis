@@ -1,0 +1,36 @@
+{
+  "id": "pick-priya",
+  "title": "Both question surfaces offer both names and Cancel before any send",
+  "kind": "state",
+  "checks": ["contact-question-01"],
+  "needs": ["messenger","accessibility","notifications","notification-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"ui":{"text":"Cancel"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Which Priya\\?(?=[^]*Priya Shah)(?=[^]*Priya Mehta)(?=[^]*Cancel)"}}},
+    {"tap":{"text":"Priya Mehta"}},
+    {"waitFor":{"ui":{"text":"Send to Priya Mehta"}}},
+    {"waitFor":{"ui":{"text":"on WhatsApp?"}}},
+    {"waitFor":{"ui":{"text":"hi"}}},
+    {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Which Priya?","present":false}},
+    {"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?","present":false}}
+  ]
+}

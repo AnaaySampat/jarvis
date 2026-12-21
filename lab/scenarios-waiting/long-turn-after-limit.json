@@ -1,0 +1,24 @@
+{
+  "id": "long-turn-after-limit",
+  "title": "A second long turn skips the Qwen route after a TPM ceiling",
+  "kind": "state",
+  "checks": ["device-run-fixes-11"],
+  "needs": ["request-details","qwen-with-long-context"],
+  "setup": {"settings":{"providerMode":"groq","model":"qwen/qwen3.8-27b","autoSwitchModels":true}},
+  "model": [
+    {"status":413,"body":{"error":{"message":"Request too large for model qwen/qwen3.8-27b on tokens per minute (TPM): Limit 6000, Requested 9120, please reduce your message size and try again."}}},
+    {"toolCalls":[{"name":"reply","args":{"text":"Kite notes.","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Glider notes.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Summarize the long field notes about kites"},
+    {"waitFor":{"reply":{"contains":"Kite notes"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Summarize the long field notes about gliders"}
+  ],
+  "expect": [
+    {"log":{"tag":"LabRequests","matches":"^.*qwen/qwen3\\.8-27b.*413(?![^]*qwen/qwen3\\.8-27b)[^]*gliders"}},
+    {"model":{"chat":3}},
+    {"reply":{"contains":"Glider notes"}}
+  ]
+}

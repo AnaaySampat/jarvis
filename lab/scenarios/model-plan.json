@@ -1,0 +1,10 @@
+{
+  "id": "model-plan",
+  "title": "Sync a usable native route plan without logging credentials",
+  "kind": "state",
+  "checks": ["f1-briefings-01"],
+  "steps": [{"app":"open"},{"app":"home"},{"waitFor":{"log":{"tag":"ModelPlan","matches":"plan synced:"}}}],
+  "expect": [
+    {"log":{"tag":"ModelPlan","matches":"^(?![^]*(?:AIza|gsk_|lab-(?:gemini|groq)-1))[^]*plan synced: [1-9]\\d* routes, [1-9]\\d* with a key \\(ids only: [^)]+\\)"}}
+  ]
+}

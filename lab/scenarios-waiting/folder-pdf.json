@@ -1,0 +1,17 @@
+{
+  "id": "folder-pdf",
+  "title": "A PDF in the granted folder directs the reader to the paperclip",
+  "kind": "state",
+  "checks": ["openclaw-bugs-08"],
+  "needs": ["folder-with-holiday-pdf"],
+  "model": [
+    {"toolCalls":[{"name":"read_file","args":{"path":"Holiday.pdf"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't read it.","done":false}}]}
+  ],
+  "steps": [{"say":"Read Holiday.pdf"}],
+  "expect": [
+    {"reply":{"contains":"can't read PDFs from your folder"}},
+    {"reply":{"contains":"paperclip"}},
+    {"model":{"operator":0}}
+  ]
+}

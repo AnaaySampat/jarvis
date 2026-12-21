@@ -1,0 +1,38 @@
+{
+  "id": "keep-passed-task",
+  "title": "A successful stand-in search appears as a learnable task",
+  "kind": "state",
+  "checks": ["f6-playbooks-02"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Search Lab Messenger for Papa and open Papa's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"search"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"search_input"},"text":"Papa"}},
+    {"for":"operator","operator":{"do":"enter","target":{"id":"search_input"}}},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
+    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"tap":{"text":"Learn from my phone tasks"}},
+    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}},
+    {"app":"back"},
+    {"say":"Search Lab Messenger for Papa and open Papa's chat"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":""}},"ms":30000},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}}
+  ],
+  "expect": [
+    {"messenger":{"screen":"chat","chat":"Papa","draft":""}},
+    {"messenger":{"direction":"out","count":0}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},
+    {"ui":{"text":"1 of 1 recent phone task could become a playbook"}}
+  ]
+}

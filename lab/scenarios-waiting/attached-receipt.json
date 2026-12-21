@@ -1,0 +1,31 @@
+{
+  "id": "attached-receipt",
+  "title": "Neither the activity receipt nor the reply claims delivery after attaching",
+  "kind": "state",
+  "checks": ["file-send-09"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps","webview-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"page","title":"Calculator","request":"Make a calculator in HTML"}}]},
+    {"for":"other","text":"<!doctype html><html><body><button onclick='this.textContent=2+2'>2 + 2</button></body></html>"},
+    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","file":"Calculator"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Make a calculator using HTML and send it to Papa on WhatsApp"},
+    {"waitFor":{"ui":{"text":"Calculator.html"}}},
+    {"waitFor":{"ui":{"text":"Send to Papa"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"tap":{"text":"Send"}},
+    {"waitFor":{"messenger":{"screen":"preview","attachments":1}}},
+    {"waitFor":{"reply":{"contains":"attached"}}},
+    {"tap":{"text":"Send a message"}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:[Ss]ent to Papa|[Ff]ile sent|[Ss]ent Calculator))[^]*Result[^]*attached"}},
+    {"reply":{"contains":"attached"}},
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"preview","chat":"Papa","attachments":1}}
+  ]
+}

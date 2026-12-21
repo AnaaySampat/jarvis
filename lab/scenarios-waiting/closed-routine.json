@@ -1,0 +1,20 @@
+{
+  "id": "closed-routine",
+  "title": "A scheduled plan reads through JNI with JARVIS closed and changes media volume once",
+  "kind": "state",
+  "checks": ["native-rust-core-01"],
+  "needs": ["volume-routine-due"],
+  "setup": {"device":{"volume.music":60}},
+  "steps": [
+    {"app":"home"},
+    {"waitFor":{"log":{"tag":"PlanRunner","matches":"plan read: ok \\(\\d+ µs\\)"}},"ms":180000},
+    {"waitFor":{"device":{"volume.music":20}}}
+  ],
+  "expect": [
+    {"log":{"tag":"PlanRunner","matches":"plan read: ok \\(\\d+ µs\\)"}},
+    {"log":{"tag":"RustCore","matches":"^(?![^]*core (?:library unavailable|call missing|call failed))"}},
+    {"log":{"tag":"PlanRunner","matches":"^(?![^]*plan read:[^]*plan read:)[^]*plan read: ok"}},
+    {"device":{"volume.music":20}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

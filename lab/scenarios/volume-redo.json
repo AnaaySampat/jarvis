@@ -1,0 +1,17 @@
+{
+  "id": "volume-redo",
+  "title": "Undo can itself be undone without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":20}},
+  "steps": [
+    {"say":"set volume to 40"},
+    {"waitFor":{"device":{"volume.music":40}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"put it back"},
+    {"waitFor":{"device":{"volume.music":20}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"undo that"}
+  ],
+  "expect": [{"device":{"volume.music":40}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "failed-route-in-tasks",
+  "title": "The successor answers and Tasks records the refused request",
+  "kind": "state",
+  "checks": ["rust-core-02"],
+  "needs": ["accessible-taps"],
+  "model": [{"status":401},{"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}],
+  "steps": [
+    {"say":"What is the capital of Peru?"},
+    {"waitFor":{"reply":{"contains":"Lima."}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}},
+    {"waitFor":{"ui":{"text":"Tool performance"}}}
+  ],
+  "expect": [
+    {"model":{"chat":2,"routes":["gemini:401","groq:200"]}},
+    {"ui":{"text":"tried:"}},
+    {"ui":{"text":"HTTP 401"}},
+    {"ui":{"text":"openai/gpt-oss-120b ok"}}
+  ]
+}

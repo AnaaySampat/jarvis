@@ -1,0 +1,18 @@
+{
+  "id": "composer-clearance",
+  "title": "The visible composer sits above the keyboard and swaps Talk for Send",
+  "kind": "state",
+  "checks": ["phone-home-02"],
+  "needs": ["accessible-taps","window-dump","webview-dump"],
+  "steps": [
+    {"tap":{"text":"Ask JARVIS"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=true"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"ph-go--[^ ]*talk|aria-label=.Talk"}}},
+    {"adb":["shell","input","text","kite"]}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWindows","matches":"mInputShown=true"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:ph-go--talk|ph-field[^\\n]*(?:clipped|occluded)))[^]*ph-go--send"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

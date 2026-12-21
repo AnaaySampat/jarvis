@@ -1,0 +1,24 @@
+{
+  "id": "new-chat",
+  "title": "New chat archives the old turn and clears both home and conversation",
+  "kind": "state",
+  "checks": ["tools-and-history-05"],
+  "needs": ["webview-dump"],
+  "model": [{"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}],
+  "steps": [
+    {"say":"What is a glider?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"Recent chats"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider|aircraft))[^]*Good (morning|afternoon|evening)"}}},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"waitFor":{"ui":{"text":"What is a glider?"}}},
+    {"app":"back"},
+    {"waitFor":{"ui":{"text":"A new chat"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider|aircraft))[^]*A new chat"}},
+    {"model":{"chat":1}}
+  ]
+}

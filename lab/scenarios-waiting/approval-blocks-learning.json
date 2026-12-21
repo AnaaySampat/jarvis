@@ -1,0 +1,43 @@
+{
+  "id": "approval-blocks-learning",
+  "title": "A send needing step approval is excluded from ordinary playbooks",
+  "kind": "state",
+  "checks": ["f6-playbooks-09"],
+  "needs": ["messenger","accessibility","notifications","accessible-taps"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"done","summary":"Sent blue kite"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"blue kite\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"tap":{"text":"Learn from my phone tasks"}},
+    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}},
+    {"app":"back"},
+    {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
+    {"waitFor":{"notification":{"title":"Allow this step?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Allow"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"tap":{"text":"Playbooks"}},
+    {"tap":{"text":"Show 1"}},
+    {"tap":{"text":"Why not"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
+    {"ui":{"text":"needed your OK"}},
+    {"ui":{"text":"can't become a playbook"}}
+  ]
+}

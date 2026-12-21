@@ -1,0 +1,20 @@
+{
+  "id": "folded-tools",
+  "title": "A follow-up keeps the first tool count folded above the answer",
+  "kind": "ui",
+  "checks": ["tools-and-history-03"],
+  "model": [{"toolCalls":[{"name":"reply","args":{"text":"Usually blue.","done":false}}]}],
+  "steps": [
+    {"say":"Set volume to 20%"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"1 completed"}}},
+    {"say":"What color is the sky?"},
+    {"waitFor":{"ui":{"text":"Usually blue."}}}
+  ],
+  "expect": [
+    {"ui":{"text":"Set volume to 20%"}},
+    {"ui":{"text":"1 completed"}},
+    {"ui":{"text":"What color is the sky?"}},
+    {"ui":{"text":"Usually blue."}}
+  ]
+}

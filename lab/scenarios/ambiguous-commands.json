@@ -1,0 +1,31 @@
+{
+  "id": "ambiguous-commands",
+  "title": "A reason, negation, question and ambiguous time each take one model call",
+  "kind": "state",
+  "checks": ["third-pass-02"],
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"Which light?","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I'll leave it alone.","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I can't tell.","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"AM or PM?","done":false}}]}
+  ],
+  "steps": [
+    {"say":"turn on the torch so I can see"},
+    {"waitFor":{"reply":{"contains":"Which light?"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"model":{"chat":1}}},
+    {"say":"don't turn on the torch"},
+    {"waitFor":{"reply":{"contains":"I'll leave it alone."}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"model":{"chat":2}}},
+    {"say":"is the torch on?"},
+    {"waitFor":{"reply":{"contains":"I can't tell."}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"model":{"chat":3}}},
+    {"say":"set an alarm for 7:30"},
+    {"waitFor":{"reply":{"contains":"AM or PM?"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"model":{"chat":4}}}
+  ],
+  "expect": [{"model":{"chat":4,"operator":0}},{"reply":{"contains":"AM or PM?"}}]
+}

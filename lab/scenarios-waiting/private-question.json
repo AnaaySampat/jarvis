@@ -1,0 +1,31 @@
+{
+  "id": "private-question",
+  "title": "A locked contact question reveals neither name",
+  "kind": "state",
+  "checks": ["contact-question-04"],
+  "needs": ["messenger","accessibility","notifications","window-dump","lockscreen"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Priya))[^]*JARVIS has a question for you"}}},
+    {"adb":["shell","input","text","4826"]},
+    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"tap":{"text":"Cancel"}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"messenger":{"screen":"home","draft":"","attachments":0}},
+    {"notification":{"title":"Which Priya?","present":false}}
+  ]
+}

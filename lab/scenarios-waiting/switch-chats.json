@@ -1,0 +1,36 @@
+{
+  "id": "switch-chats",
+  "title": "Switching saves the current chat and excludes the open one until New chat",
+  "kind": "state",
+  "checks": ["switching-chats-01"],
+  "needs": ["webview-dump","accessible-taps"],
+  "model": [
+    {"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"What is a glider?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"New chat"}},
+    {"waitFor":{"ui":{"text":"Recent chats"}}},
+    {"say":"What is the capital of Peru?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"tap":{"text":"What is a glider?"}},
+    {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
+    {"app":"back"},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider))[^]*capital of Peru"}}},
+    {"app":"back"},
+    {"app":"back"},
+    {"tap":{"text":"New chat"}},
+    {"tap":{"text":"Recent chats"}},
+    {"waitFor":{"ui":{"text":"Saved chats"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"^(?=[^]*glider)(?=[^]*capital of Peru)(?![^]*glider[^]*glider)(?![^]*capital of Peru[^]*capital of Peru)"}},
+    {"model":{"chat":2}}
+  ]
+}

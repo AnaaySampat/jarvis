@@ -1,0 +1,34 @@
+{
+  "id": "step-not-in-waiting",
+  "title": "A step stays off the Waiting list and can still be approved in the other app",
+  "kind": "state",
+  "checks": ["app-reach-03"],
+  "needs": ["messenger","accessibility","notifications","webview-dump"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"done","summary":"Sent blue kite"}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"blue kite\"}],\"verdict\":\"pass\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
+    {"waitFor":{"notification":{"title":"Allow this step?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Allow this step\\?|Waiting for you))[^]*Open menu"}}},
+    {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}}},
+    {"notification":{"tap":"Allow"}},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}}}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":1}},
+    {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
+    {"notification":{"title":"Allow this step?","present":false}}
+  ]
+}

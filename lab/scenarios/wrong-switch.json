@@ -1,0 +1,25 @@
+{
+  "id": "wrong-switch",
+  "title": "Changing the volume leaves the requested DND change unconfirmed",
+  "kind": "state",
+  "checks": ["forced-tool-calls-06"],
+  "setup": {"device":{"dnd":"off","volume.music":60}},
+  "model": [
+    {"toolCalls":[{"name":"set_volume","args":{"level":20}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":true}}]},
+    {"for":"other","text":"{\"status\":\"partial\",\"completed\":[\"volume\"],\"remaining\":[\"Do Not Disturb off\"]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"Turn on do not disturb"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Please turn Do Not Disturb off again"}
+  ],
+  "expect": [
+    {"device":{"dnd":"priority","volume.music":20}},
+    {"model":{"other":1}},
+    {"reply":{"contains":"Do Not Disturb"}},
+    {"reply":{"contains":"unconfirmed"}}
+  ]
+}

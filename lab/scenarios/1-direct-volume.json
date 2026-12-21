@@ -2,30 +2,8 @@
   "id": "direct-volume",
   "title": "Set music volume from 60% to 20% without a model",
   "kind": "state",
-  "checks": ["tool-definitions-04"],
-  "needs": [],
-  "setup": {
-    "device": {
-      "volume.music": 60
-    }
-  },
-  "model": [],
-  "steps": [
-    { "say": "Set volume to 20%" }
-  ],
-  "expect": [
-    {
-      "device": {
-        "volume.music": 20
-      }
-    },
-    {
-      "model": {
-        "chat": 0,
-        "operator": 0,
-        "check": 0,
-        "other": 0
-      }
-    }
-  ]
+  "checks": [],
+  "setup": {"device":{"volume.music":60}},
+  "steps": [{"say":"Set volume to 20%"}],
+  "expect": [{"device":{"volume.music":20}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
 }

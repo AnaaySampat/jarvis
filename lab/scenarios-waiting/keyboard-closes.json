@@ -1,0 +1,20 @@
+{
+  "id": "keyboard-closes",
+  "title": "Enter submits from the real keyboard and hides the IME",
+  "kind": "state",
+  "checks": ["device-run-fixes-06"],
+  "needs": ["accessible-taps","window-dump"],
+  "setup": {"device":{"volume.music":20}},
+  "steps": [
+    {"tap":{"text":"Ask JARVIS"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=true"}}},
+    {"adb":["shell","input","text","volume%s40"]},
+    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"waitFor":{"device":{"volume.music":40}}}
+  ],
+  "expect": [
+    {"device":{"volume.music":40}},
+    {"log":{"tag":"LabWindows","matches":"mInputShown=false"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

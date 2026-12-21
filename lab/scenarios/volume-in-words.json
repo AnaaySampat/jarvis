@@ -1,0 +1,9 @@
+{
+  "id": "volume-in-words",
+  "title": "Set music volume in words without a model",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"volume.music":20}},
+  "steps": [{"say":"volume to forty percent"}],
+  "expect": [{"device":{"volume.music":40}},{"model":{"chat":0,"operator":0,"other":0,"check":0}}]
+}

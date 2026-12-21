@@ -1,0 +1,31 @@
+{
+  "id": "parked-priya",
+  "title": "Partial parked question — a late choice requires a second explicit answer",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Priya","app":"whatsapp","text":"hi"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]}
+  ],
+  "steps": [
+    {"say":"Message Priya on WhatsApp saying hi"},
+    {"waitFor":{"ui":{"text":"Which Priya?"}}},
+    {"waitFor":{"ui":{"text":"Priya Shah"}}},
+    {"waitFor":{"ui":{"text":"Priya Mehta"}}},
+    {"waitFor":{"notification":{"title":"Which Priya?"}}},
+    {"waitFor":{"reply":{"contains":"Pick one on the notification in the next 2 hours"}},"ms":120000},
+    {"notification":{"tap":"Priya Mehta"}},
+    {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
+    {"waitFor":{"messenger":{"direction":"out","count":0}}},
+    {"notification":{"tap":"Send"}},
+    {"waitFor":{"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}}}
+  ],
+  "expect": [
+    {"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}},
+    {"messenger":{"direction":"out","count":1}},
+    {"notification":{"title":"Which Priya?","present":false}},
+    {"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?","present":false}}
+  ]
+}
