@@ -797,12 +797,12 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (isDeviceLocked()) {
             return done(ActionReceipt(false, "The phone is locked; task suspended until unlock.", "device_locked", screenGeneration.get()))
         }
-        val beforeState = navigationStateDigest(snapshot())
+        val before = snapshot()
         val epoch = actionEpoch.get()
         if (!performGlobalAction(globalAction)) {
             return done(ActionReceipt(false, "Android rejected the $label action.", "action_failed", screenGeneration.get()))
         }
-        awaitNavigationPostcondition(beforeState, epoch, label, done)
+        awaitNavigationPostcondition(before, epoch, label, done)
     }
 
     fun isDeviceLocked(): Boolean =
@@ -887,11 +887,12 @@ class JarvisAccessibilityService : AccessibilityService() {
     // ── Screenshot evidence ──────────────────────────────────────────────────
 
     private fun awaitNavigationPostcondition(
-        beforeState: String,
+        before: Snapshot,
         epoch: Int,
         label: String,
         done: (ActionReceipt) -> Unit,
     ) {
+        val beforeState = navigationStateDigest(before)
         val started = SystemClock.elapsedRealtime()
         fun poll() {
             val now = SystemClock.elapsedRealtime()
@@ -905,12 +906,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                     lastEventAtMs = lastEventAtMs,
                     beforeState = beforeState,
                     afterState = navigationStateDigest(after),
+                    frontChanged = after.app.isNotEmpty() &&
+                        (after.app != before.app || after.windowId != before.windowId),
                     quietMs = QUIET_MS,
                     timeoutMs = QUIESCENCE_TIMEOUT_MS,
                 )
             ) {
                 NavigationWaitDecision.SUCCEEDED -> done(
-                    ActionReceipt(true, "$label completed and the UI settled.", "ok", after.generation),
+                    ActionReceipt(true, "$label completed and the screen changed.", "ok", after.generation),
                 )
                 NavigationWaitDecision.CANCELLED -> done(
                     ActionReceipt(false, "$label cancelled by STOP.", "cancelled", after.generation),
