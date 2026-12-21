@@ -112,7 +112,12 @@ pub fn scorecard(ledger: Value, now: Value) -> Scorecard {
         let tried = verified + unconfirmed + failed;
         let median_ms = median(&mut times);
         let unit = if tried == 1 { "time" } else { "times" };
-        let mut line = format!("Worked {verified} of {tried} {unit}");
+        // "Worked 0 of 5" would say it failed; nothing did, it's an action nobody can check.
+        let mut line = if verified + failed == 0 {
+            format!("Ran {tried} {unit}")
+        } else {
+            format!("Worked {verified} of {tried} {unit}")
+        };
         if let Some(ms) = median_ms.filter(|_| verified >= 3) {
             if ms < 1_000 {
                 line.push_str(", usually under 1 s");
@@ -273,6 +278,7 @@ mod tests {
         );
         assert_eq!(card["rows"][1]["median_ms"], Value::Null);
         assert_eq!(card["rows"][1]["unconfirmed"], 1);
+        assert_eq!(card["rows"][1]["line"], "Ran 1 time.");
     }
 
     #[test]
