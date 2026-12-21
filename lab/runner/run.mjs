@@ -40,7 +40,8 @@ async function setup(s, d, view) {
   if (settings && Object.keys(settings).length) await configured(view,settings);
   if ("volume.music" in device) {
     const {max} = music(await d.shell("dumpsys","audio"));
-    await d.shell("cmd","media_session","volume","--stream","3","--set", Math.round(device["volume.music"] * max / 100));
+    // `cmd media_session volume --set` answers and changes nothing on API 36.
+    await d.shell("cmd","audio","set-volume","3",Math.round(device["volume.music"] * max / 100));
   }
   if (device.dnd) await d.shell("cmd","notification","set_dnd",device.dnd === "off" ? "all" : device.dnd);
   await until("initial device state",async()=>matches({device},await readDevice(d,device)));
@@ -95,7 +96,7 @@ export async function run(s,d,view) {
       else if (step.tap) await view.tap(step.tap.text);
       else if (step.notification) await notificationTap(d,step.notification.tap);
       else if (step.app === "open") await d.open();
-      else if (step.app === "swipe") await d.shell("input","swipe","540","1750","540","450","350");
+      else if (step.app === "swipe") await d.swipeAway();
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
       else if (step.drift) await d.broadcast("--es","drift",step.drift);
       else if (step.adb) await d.shell(...step.adb.slice(1));

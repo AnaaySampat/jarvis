@@ -15,7 +15,7 @@ const messenger = join(root,"messenger/build/outputs/apk/debug/messenger-debug.a
 
 async function main() {
   const {values,positionals} = parseArgs({allowPositionals:true,options:{
-    list:{type:"boolean"},keep:{type:"boolean"},apk:{type:"string"},
+    list:{type:"boolean"},keep:{type:"boolean"},show:{type:"boolean"},apk:{type:"string"},
   }});
   const folder = join(root,"scenarios");
   const specs = new Map();
@@ -52,14 +52,20 @@ async function main() {
     if (!nativeLab(bytes)) throw Error("Use a JARVIS_LAB debug APK with the native network rewrite");
     accessSync(messenger);
     server = await start();
-    d = await boot(values.keep);
+    d = await boot(values.keep,values.show);
     report.device = d.serial + " jarvis_lab";
-    await d.install(apk,messenger);
-    await d.open();
-    const initial = await webview(d);
-    try { await configured(initial,{providerMode:"gemini",model:"gemini-3.6-flash",autoSwitchModels:true},true); }
-    finally { await initial.close(); }
-    await d.save();
+    const sha = createHash("sha256").update(bytes).update(readFileSync(messenger)).digest("hex");
+    if (await d.current(sha)) await d.restore();
+    else {
+      await d.lighten();
+      await d.install(apk,messenger);
+      await d.stamp(sha);
+      await d.open();
+      const initial = await webview(d);
+      try { await configured(initial,{providerMode:"gemini",model:"gemini-3.6-flash",autoSwitchModels:true},true); }
+      finally { await initial.close(); }
+      await d.save();
+    }
     for (const [index,s] of selected.entries()) {
       const since = Date.now();
       try {

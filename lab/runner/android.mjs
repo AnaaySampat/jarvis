@@ -7,6 +7,10 @@ const win = process.platform === "win32";
 const avd = "jarvis_lab";
 const app = "com.jarvis.app";
 const snapshot = "lab_clean";
+const spare = ["gms","gm","youtube","apps.youtube.music","apps.maps","apps.docs","apps.photos","googlequicksearchbox",
+  "apps.wellbeing","apps.restore","apps.safetyhub","as","as.oss","federatedcompute","projection.gearhead","partnersetup",
+  "adservices.api","ondevicepersonalization.services","odad","setupwizard","feedback","apps.accessibility.voiceaccess",
+  "configupdater","marvin.talkback","glasses.core"].map(p=>"com.google.android."+p).concat("com.android.vending");
 const home = resolve(import.meta.dirname, "../results/avd");
 const env = {...process.env, ANDROID_AVD_HOME:home};
 const opts = {env, windowsHide:true};
@@ -78,27 +82,37 @@ async function prepare(sdk) {
   throw Error("Install an API 36 or 36.1 system image for the host architecture first");
 }
 
+// A lab emulator left up by --keep. Booting one takes minutes, so the next run uses it.
+async function already(adb, listed) {
+  for (const [,serial] of listed.matchAll(/^(emulator-\d+)\s+device\b/gm))
+    if ((await adb("-s",serial,"emu","avd","name")).split("\n")[0].trim() === avd) return serial;
+  return null;
+}
+
 const quote = s => "'" + String(s).replaceAll("'", "'\\''") + "'";
 
-export async function boot(keep) {
+export async function boot(keep, show) {
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
   if (!sdk) throw Error("Set ANDROID_HOME");
   const exe = win ? ".exe" : "";
   const adb = (...args) => run(join(sdk,"platform-tools","adb"+exe),args,120000);
   const listed = await adb("devices");
+  const running = await already(adb, listed);
   let port = 5580;
   while (listed.includes("emulator-"+port)) port += 2;
   if (port > 5682) throw Error("No free lab emulator port");
-  await prepare(sdk);
-  const serial = "emulator-" + port;
-  const emu = spawn(join(sdk,"emulator","emulator"+exe),[
-    "-avd",avd,"-port",String(port),"-no-window","-no-boot-anim","-no-snapshot-load","-no-snapshot-save",
-    "-wipe-data","-gpu","host",
+  if (!running) await prepare(sdk);
+  const serial = running ?? "emulator-" + port;
+  const emu = running ? {kill() {}} : spawn(join(sdk,"emulator","emulator"+exe),[
+    "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-load","-no-snapshot-save",
+    "-wipe-data","-gpu","host","-memory","2560",
   ], {...opts,stdio:"ignore",detached:true});
   let ended;
-  emu.on("error", e => ended = e.message);
-  emu.on("exit", code => ended = "Emulator exited " + code);
-  emu.unref();
+  if (!running) {
+    emu.on("error", e => ended = e.message);
+    emu.on("exit", code => ended = "Emulator exited " + code);
+    emu.unref();
+  }
   const target = (...args) => adb("-s",serial,...args);
   const shell = (...args) => target("shell",args.map(quote).join(" "));
   async function ready() {
@@ -113,9 +127,34 @@ export async function boot(keep) {
     const output = await shell("am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET",...extras);
     if (!/\bresult=1\b/.test(output)) throw Error("Lab Messenger did not acknowledge setup");
   };
+  const stamp = "/data/local/tmp/lab_build";
   return {
     serial, adb:target, shell, broadcast,
+    // The clean snapshot already holds these two APKs.
+    async current(sha) {
+      return !!running && (await shell("cat",stamp).catch(()=>"")) === sha &&
+        (await target("emu","avd","snapshot","list")).includes(snapshot);
+    },
+    stamp: sha => target("shell","echo " + sha + " > " + stamp),
     open: () => shell("am","start","-W","-n",app+"/.MainActivity"),
+    // The Play image syncs mail, photos and maps in the background, which on a small laptop is
+    // enough to make JARVIS "not responding". A quarter of the pixels and still pictures help more.
+    async lighten() {
+      const have = new Set((await shell("pm","list","packages","-e")).split(/\r?\n/).map(l=>l.replace("package:","").trim()));
+      for (const pkg of spare) if (have.has(pkg)) await shell("pm","disable-user","--user","0",pkg).catch(()=>{});
+      for (const k of ["window_animation_scale","transition_animation_scale","animator_duration_scale"])
+        await shell("settings","put","global",k,"0");
+      await shell("settings","put","system","screen_off_timeout","1800000");
+      await shell("wm","size","720x1600");
+      await shell("wm","density","280");
+    },
+    async swipeAway() {
+      await shell("input","keyevent","KEYCODE_APP_SWITCH");
+      await sleep(1500);
+      await shell("input","swipe","360","800","360","60","200");
+      await sleep(1500);
+      await shell("input","keyevent","KEYCODE_HOME");
+    },
     async install(apk, messenger) {
       await target("install","-r",messenger);
       await target("install","-r",apk);
