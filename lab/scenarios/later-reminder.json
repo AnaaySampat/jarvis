@@ -1,0 +1,31 @@
+{
+  "id": "later-reminder",
+  "title": "A reminder for a far day is listed with its date and two taps on Cancel remove it everywhere",
+  "kind": "state",
+  "checks": ["app-reach-07"],
+  "needs": ["accessible-taps","webview-dump","debug-storage","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"set_reminder","args":{"text":"Call the coaching office","time":"09:00","date":"2027-12-25"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"The reminder is set.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Remind me on 25 December 2027 at 9am to call the coaching office"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"waitFor":{"ui":{"text":"Later reminders"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Call the coaching office\\s+Sat[^\\n]*(?:Dec 25|25 Dec)[^\\n]*9:00"}}},
+    {"tap":{"text":"Cancel"}},
+    {"tap":{"text":"Tap again to cancel"}},
+    {"waitFor":{"ui":{"text":"Cancelled the reminder"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"None set\\. Say"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"None set\\. Say"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*Tap again to cancel)"}},
+    {"log":{"tag":"LabStorage","matches":"^(?![^\\n]*schedule\\.v1=[^\\n]*coaching)(?![^]*\\njarvis\\.android\\.schedule\\.v1=[^\\n]*coaching)"}},
+    {"notification":{"title":"Call the coaching office","present":false}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}
