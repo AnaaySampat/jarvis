@@ -93,6 +93,6 @@ it("says what works here, and which actions it couldn't check", async () => {
   const said = words(view.toJSON());
   expect(said).toContain("What works here · 3/4 verified");
   expect(said).toContain("Clock: Worked 3 of 3 times, usually 23 s.");
-  expect(said).toContain("Open an app: Worked 0 of 1 time. 1 couldn't be checked.");
+  expect(said).toContain("Open an app: Ran 1 time. 1 couldn't be checked.");
   await act(async () => view.unmount());
 });

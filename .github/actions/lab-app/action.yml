@@ -1,5 +1,5 @@
 name: Build the lab app
-description: The debug JARVIS that talks to the lab's fake internet, kept in the build cache under one key
+description: The debug JARVIS that talks to the lab's fake internet (or the real one, for release.mjs), kept in the build cache under one key
 inputs:
   key:
     description: Cache key; the app is only built when nothing is stored under it
@@ -7,6 +7,9 @@ inputs:
   apk:
     description: Where the app is built to
     required: true
+  release:
+    description: Set to build what people get, signed with a key made up on the spot and thrown away
+    default: ""
 runs:
   using: composite
   steps:
@@ -34,8 +37,17 @@ runs:
       shell: bash
       working-directory: jarvis-studio-gui
       env:
-        JARVIS_LAB: 1
+        RELEASE: ${{ inputs.release }}
       run: |
         export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
         npm ci
-        npx tauri android build --debug --apk --target x86_64
+        if [ -z "$RELEASE" ]; then
+          JARVIS_LAB=1 npx tauri android build --debug --apk --target x86_64
+        else
+          word=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore src-tauri/gen/android/throwaway.keystore -alias throwaway -storepass "$word" \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Lab throwaway"
+          printf 'storeFile=../throwaway.keystore\nkeyAlias=throwaway\npassword=%s\n' "$word" > src-tauri/gen/android/keystore.properties
+          npx tauri android build --apk --target x86_64
+          rm src-tauri/gen/android/throwaway.keystore src-tauri/gen/android/keystore.properties
+        fi

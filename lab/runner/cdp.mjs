@@ -65,7 +65,7 @@ async function seed({settings, keys}) {
   const store = window.__TAURI_INTERNALS__;
   if (keys) {
     for (const [name,value] of Object.entries(keys)) {
-      if (!(await store.invoke("plugin:phone|config_secret_set",{name,value})).ok ||
+      if (!(await store.invoke("plugin:phone|" + (value ? "config_secret_set" : "config_secret_delete"),{name,value})).ok ||
           ((await store.invoke("plugin:phone|config_secret_get",{name})).value ?? "") !== value) return false;
     }
   }
@@ -193,8 +193,9 @@ export async function webview(device) {
       async tap(text) {
         const {why, ...at} = await js(look,{op:"tap",text});
         if (why) throw Error(why);
-        await client.touch("touchStart",[at]);
-        await client.touch("touchEnd",[]);
+        // Never pressed twice: one whose answer got lost may have landed, and what comes next will show.
+        await client.touch("touchStart",[at]).then(()=>client.touch("touchEnd",[]))
+          .catch(e=>console.error("Pressed " + text + " once: " + e.message));
         return true;
       },
       text: () => js(look,{op:"text"}),

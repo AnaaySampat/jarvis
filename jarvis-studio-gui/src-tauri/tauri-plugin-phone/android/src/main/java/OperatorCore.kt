@@ -1463,9 +1463,9 @@ class OperatorLoop(
 
     private fun journalRejected(steps: List<String>, phase: String) = OperatorOutcome(
         false,
-        "The durable task journal rejected the $phase; Aura stopped before any further input.",
+        "I stopped partway, sir: this task was closed before I finished. Please check the screen before asking again.",
         "task_journal_rejected",
-        steps = steps,
+        steps = steps + "(stopped: the task's record refused the $phase)",
     )
 }
 

@@ -25,6 +25,7 @@
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},
+    {"log":{"tag":"JarvisWW","matches":"^(?![^]*onDestroy)"}},
     {"log":{"tag":"JarvisOperator","matches":"finished ok=false error=unverified: [^\\n]*nothing was sent"}}
   ]
 }

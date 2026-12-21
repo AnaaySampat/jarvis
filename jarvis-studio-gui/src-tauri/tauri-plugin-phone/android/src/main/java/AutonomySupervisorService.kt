@@ -109,7 +109,7 @@ class AutonomySupervisorService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        suspendAll("JARVIS UI closed; re-observation required before resume.")
+        if (closesJarvis(this, rootIntent)) suspendAll("JARVIS UI closed; re-observation required before resume.")
         super.onTaskRemoved(rootIntent)
     }
 

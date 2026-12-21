@@ -250,9 +250,15 @@ export async function boot(keep, show) {
       for (const pkg of [app,"com.whatsapp"]) await shell("pm","grant",pkg,"android.permission.POST_NOTIFICATIONS");
       await shell("pm","grant","com.whatsapp","android.permission.WRITE_CONTACTS");
       for (const p of ["READ_CONTACTS","RECORD_AUDIO"]) await shell("pm","grant",app,"android.permission."+p);
-      await shell("settings","put","secure","enabled_accessibility_services",
-        app+"/com.jarvis.phone.JarvisAccessibilityService:com.whatsapp/com.whatsapp.Eyes");
-      await shell("settings","put","secure","accessibility_enabled","1");
+      // Straight after an install Android can miss the setting, and then nothing turns the services on.
+      const readers = [app+"/com.jarvis.phone.JarvisAccessibilityService","com.whatsapp/com.whatsapp.Eyes"];
+      await until("both accessibility services", async () => {
+        const on = (await shell("dumpsys","accessibility")).match(/Enabled services:\{([^\n]*)/)?.[1] ?? "";
+        if (readers.every(r => on.includes(r))) return true;
+        await shell("settings","delete","secure","enabled_accessibility_services");
+        await shell("settings","put","secure","enabled_accessibility_services",readers.join(":"));
+        await shell("settings","put","secure","accessibility_enabled","1");
+      }, 60000, 3000);
       for (const l of [app+"/com.jarvis.phone.JarvisNotificationListener","com.whatsapp/com.whatsapp.Quiet"])
         await shell("cmd","notification","allow_listener",l);
     },

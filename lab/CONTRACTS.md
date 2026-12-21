@@ -126,7 +126,7 @@ type Status = "verified" | "unconfirmed" | "failed" | "blocked";   // blocked = 
 interface Outcome { at: number; app: string; action: string; route: string; status: Status; ms: number;
   cause?: "model" | "network" | "screen" | "tool" | "" }           // app "" = none; action = tool name; route "provider/model" or ""
 interface Row { app: string; action: string; tried: number; verified: number; unconfirmed: number; failed: number;
-  median_ms: number | null; last_at: number; line: string }         // line: "Worked 9 of 10 times, usually 8 s."
+  median_ms: number | null; last_at: number; line: string }         // line: "Worked 9 of 10 times, usually 8 s.", or "Ran 5 times." when none could be checked
 ```
 
 | Operation | Answer |

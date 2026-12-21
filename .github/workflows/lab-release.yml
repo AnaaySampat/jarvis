@@ -1,0 +1,58 @@
+# The release build on an emulator: starts, and answers a direct command (lab/release.mjs). Signed with a
+# throwaway key, never uploaded: releases come from release.yml only.
+name: Lab, release build
+
+on:
+  push:
+    branches: [claude/proving-ground]
+    paths: [jarvis-studio-gui/**, lab/release.mjs, .github/workflows/lab-release.yml, .github/actions/**]
+  workflow_dispatch:
+
+concurrency:
+  group: lab-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APK: jarvis-studio-gui/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=lab-release-${{ hashFiles('jarvis-studio-gui/**') }}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/lab-app
+        with:
+          key: ${{ steps.key.outputs.key }}
+          release: "yes"
+          apk: |
+            ${{ env.APK }}
+            jarvis-studio-gui/dist
+
+  starts:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/lab-phone
+        with:
+          key: ${{ needs.build.outputs.key }}
+          apk: |
+            ${{ env.APK }}
+            jarvis-studio-gui/dist
+      - run: node lab/release.mjs "$APK" jarvis-studio-gui/dist | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+        shell: bash
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            lab/results/emulator.txt
+            lab/results/release/**

@@ -69,7 +69,7 @@ const lab = {
   LabNotifications: async d => active(await d.shell("dumpsys","notification","--noredact"))
     .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app") && !/title=\w+\s*\(JARVIS is listening\)/.test(r)).map(r=>{
       const words = ["title","text","bigText","subText"].map(k=>
-        r.match(new RegExp("android\\." + k + "=\\w+\\s*\\((.*)\\)"))?.[1]).filter(Boolean);
+        r.match(new RegExp("android\\." + k + "=\\w+\\s*\\(([^]*?)\\)\\r?\\n\\s*(?:[\\w.]+=|\\})"))?.[1]).filter(Boolean);
       const buttons = [...(r.match(/\n\s*actions=\{([^]*?)\n\s*\}/)?.[1] ?? "").matchAll(/"([^"]*)" ->/g)].map(m=>m[1]);
       return [...words,"actions=[" + buttons.join(", ") + "]",/RemoteInput/.test(r) ? "RemoteInput" : ""].join("\n");
     }).join("\n\n"),
@@ -104,7 +104,8 @@ async function notificationTap(d, label) {
   await d.shell("cmd","statusbar","expand-notifications");
   await until("notification action " + label,()=>d.press(label,shade));
   await sleep(400);
-  await d.shell("cmd","statusbar","collapse");
+  // Edit types into the notification itself.
+  if (label !== "Edit") await d.shell("cmd","statusbar","collapse");
 }
 
 /** A tap where the person is looking: JARVIS's own page, or whatever app is in front. */
@@ -139,7 +140,7 @@ export async function run(s,d,first) {
       else if (step.mark) evidence.push({mark:step.mark,at:Date.now()});
       else if (step.waitFor) {
         const e = step.waitFor;
-        await until(JSON.stringify(e),async()=>matches(e,await observe(e,d,view)),step.ms);
+        await until(JSON.stringify(e),async()=>matches(e,await observe(e,d,view),true),step.ms);
         evidence.push({waitFor:e,ok:true});
       } else throw Error("Unknown step");
     }

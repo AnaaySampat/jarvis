@@ -87,7 +87,8 @@ export function validate(s) {
   return s;
 }
 
-export function matches(e, actual) {
+/** `waiting`: model calls can come faster than anyone looks, so a wait for one is met by more. */
+export function matches(e, actual, waiting = false) {
   const [[k,want]] = Object.entries(e);
   if (k === "ui") return actual.includes(want.text);
   if (k === "reply") return actual.includes(want.contains);
@@ -95,7 +96,7 @@ export function matches(e, actual) {
   if (k === "notification") return actual.includes(want.title) === (want.present ?? true);
   if (k === "model") return Object.entries(want).every(([key,value]) => key === "routes"
     ? JSON.stringify(actual.filter(r=>r.kind === "chat").map(r=>r.provider + ":" + r.status)) === JSON.stringify(value)
-    : actual.filter(r=>r.kind === key).length === value);
+    : waiting && value ? actual.filter(r=>r.kind === key).length >= value : actual.filter(r=>r.kind === key).length === value);
   const {count, ...props} = want;
   const subset = row => Object.entries(props).every(([key,val]) => row[key] === val);
   if (k === "device") return subset(actual);

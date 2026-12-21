@@ -60,6 +60,10 @@ test("matching counts all rows, compares each field, and keeps provider order",(
   const e = {model:{chat:2,routes:["gemini:503","groq:200"]}};
   assert.ok(matches(e,calls));
   assert.ok(!matches(e,calls.reverse()));
+  const checks = [{kind:"check"},{kind:"check"}];
+  assert.ok(matches({model:{check:1}},checks,true));
+  assert.ok(!matches({model:{check:1}},checks));
+  assert.ok(!matches({model:{check:0}},checks,true));
 });
 
 test("parse Android speaker level and content query including punctuation",()=>{
