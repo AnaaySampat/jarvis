@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -94,6 +94,10 @@ async function already(adb, listed) {
   return null;
 }
 
+// What the emulator itself says, which is all there is to go on when it dies.
+let logFile;
+const log = () => logFile ??= openSync(resolve(home,"../emulator.txt"),"w");
+
 const quote = s => "'" + String(s).replaceAll("'", "'\\''") + "'";
 
 export async function boot(keep, show) {
@@ -116,14 +120,17 @@ export async function boot(keep, show) {
     "-avd",avd,"-port",String(port),...(show ? [] : ["-no-window"]),"-no-boot-anim","-no-snapshot-save",
     ...(saved ? ["-snapshot",saved] : ["-no-snapshot-load","-wipe-data"]),"-gpu",process.env.LAB_GPU || "host",
     "-memory",process.env.LAB_MEMORY || "2560",...(process.env.CI ? ["-no-audio"] : []),
-  ], {...opts,stdio:"ignore",detached:true});
+  ], {...opts,stdio:["ignore",log(),log()],detached:true});
   let ended;
   if (!running) {
     emu.on("error", e => ended = e.message);
     emu.on("exit", code => ended = "Emulator exited " + code);
     emu.unref();
   }
-  const target = (...args) => adb("-s",serial,...args);
+  const target = async (...args) => {
+    if (ended) throw Error(ended + " (see results/emulator.txt)");
+    return adb("-s",serial,...args);
+  };
   const shell = (...args) => target("shell",args.map(quote).join(" "));
   async function ready() {
     const found = await until("emulator boot", async () => ended || await shell("getprop","sys.boot_completed") === "1",300000,2000);

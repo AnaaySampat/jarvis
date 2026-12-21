@@ -86,6 +86,7 @@ async function main() {
       finally { await view.close().catch(()=>{}); }
     }
   } catch (err) {
+    await d?.keepTrace("setup",{"why.txt":String(err.stack ?? err)}).catch(()=>{});
     for (const s of selected.slice(report.scenarios.length)) note(result(s,[],[],err.message),started);
   } finally {
     server?.close();

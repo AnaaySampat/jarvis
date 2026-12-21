@@ -50,6 +50,8 @@ jobs:
       - name: Run this machine's share
         working-directory: jarvis-studio-gui
         run: npm run -s lab -- --shard ${{ matrix.shard }}/8
+      - if: failure()
+        run: free -m; sudo dmesg | grep -iE "oom|killed|segfault|kvm" | tail
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -57,6 +59,7 @@ jobs:
           path: |
             lab/results/latest.json
             lab/results/first-start.txt
+            lab/results/emulator.txt
             lab/results/*/*.txt
             lab/results/*/*.json
             lab/results/*/*.png
