@@ -1,0 +1,68 @@
+{
+  "id": "send-text-to-papa",
+  "title": "Send on the message card delivers hello to Papa exactly once",
+  "kind": "state",
+  "checks": ["assistant-sheet-12"],
+  "needs": ["messenger", "accessibility"],
+  "setup": {
+    "contacts": true
+  },
+  "model": [
+    {
+      "toolCalls": [
+        {
+          "name": "send_message",
+          "args": {
+            "to": "Papa",
+            "text": "hello",
+            "app": "whatsapp"
+          }
+        }
+      ]
+    },
+    {
+      "toolCalls": [
+        {
+          "name": "reply",
+          "args": {
+            "text": "Sent.",
+            "done": true
+          }
+        }
+      ]
+    },
+    {
+      "for": "other",
+      "when": "\"results\"",
+      "text": "{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}"
+    }
+  ],
+  "steps": [
+    { "say": "send hello to Papa" },
+    {
+      "waitFor": {
+        "ui": { "text": "Send to Papa" }
+      }
+    },
+    {
+      "tap": { "text": "Send" }
+    }
+  ],
+  "expect": [
+    {
+      "messenger": {
+        "chat": "Papa",
+        "direction": "out",
+        "text": "hello",
+        "attachments": 0,
+        "count": 1
+      }
+    },
+    {
+      "messenger": {
+        "direction": "out",
+        "count": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<resources>
+    <item name="search" type="id"/>
+    <item name="menu" type="id"/>
+    <item name="conversation_contact_name" type="id"/>
+    <item name="entry" type="id"/>
+    <item name="send" type="id"/>
+    <item name="delete" type="id"/>
+    <item name="attach" type="id"/>
+    <item name="search_input" type="id"/>
+    <item name="conversations_row_contact_name" type="id"/>
+    <item name="find" type="id"/>
+    <item name="options" type="id"/>
+    <item name="title" type="id"/>
+    <item name="compose" type="id"/>
+    <item name="post" type="id"/>
+    <item name="remove" type="id"/>
+    <item name="files" type="id"/>
+</resources>
