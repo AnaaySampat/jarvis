@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LLMReply } from "./providers";
 
-vi.mock("./core", async (original) => (await import("./proof.fake")).withFakeProof(original));
 const replies: LLMReply[] = [];
 vi.mock("./ask", async (original) => ({
   ...(await original<typeof import("./ask")>()),

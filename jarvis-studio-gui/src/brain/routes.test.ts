@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { BrainConfig } from "./config";
 import type { KV } from "./memory/store";
 import { recordDiscovered, setRankerStorage } from "./modelRanker";
@@ -7,8 +7,6 @@ import { GEMINI_DEFAULT } from "./resolveConfig";
 import * as quota from "./quota";
 import { restingFor, routesFor } from "./routes";
 import { noteTool, resetProof } from "./proof";
-
-vi.mock("./core", async (original) => (await import("./proof.fake")).withFakeProof(original));
 
 function memKV(): KV {
   const m = new Map<string, string>();

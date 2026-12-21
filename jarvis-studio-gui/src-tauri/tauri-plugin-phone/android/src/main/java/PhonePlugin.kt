@@ -213,6 +213,16 @@ internal class SelfTestNightlyArgs {
 }
 
 @InvokeArg
+internal class LessonsNightlyArgs {
+    /** "get" reads the switch, "on"/"off" sets it, "sync" hands over [failures] and [active],
+     *  "take" hands back what the night proposed, once (LessonsNight.kt). */
+    var action: String = "get"
+    /** JSON arrays as text (`proof.Failure`, `proof.Lesson`), for "sync" only. */
+    var failures: String = ""
+    var active: String = ""
+}
+
+@InvokeArg
 internal class ArtifactArgs {
     var action: String = ""
     /** open: the title over the page. share, save: the file name. */
@@ -1941,6 +1951,22 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result(true, if (on) "on" else "off").apply {
                 put("enabled", on)
                 put("nights", SelfTestNight.nights(activity.applicationContext))
+            })
+        }
+    }
+
+    /** The nightly look at what failed: its switch, the failures it reads and the lessons it
+     *  proposes (LessonsNight.kt). JS asks; nothing is pushed to it. */
+    @Command
+    fun lessonsNightly(invoke: Invoke) {
+        val a = invoke.parseArgs(LessonsNightlyArgs::class.java)
+        launchCommand(invoke) {
+            val ctx = activity.applicationContext
+            val proposed = LessonsNight.command(ctx, a.action.trim(), a.failures, a.active)
+            val on = LessonsNight.enabled(ctx)
+            invoke.resolve(result(true, if (on) "on" else "off").apply {
+                put("enabled", on)
+                put("proposed", proposed)
             })
         }
     }

@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "health_status",
     "health_export",
     "self_test_nightly",
+    "lessons_nightly",
     "alarm_clash_config",
     "artifact_action",
     "observe",

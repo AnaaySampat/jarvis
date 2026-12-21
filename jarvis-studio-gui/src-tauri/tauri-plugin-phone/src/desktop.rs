@@ -65,6 +65,9 @@ impl<R: Runtime> Phone<R> {
     pub fn self_test_nightly(&self, _p: SelfTestNightlyRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The overnight self-test is only on Android.", "enabled": false, "nights": [] }))
     }
+    pub fn lessons_nightly(&self, _p: LessonsNightlyRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Nightly lessons are only on Android.", "enabled": false, "proposed": [] }))
+    }
     pub fn alarm_clash_config(&self, _p: AlarmClashConfigRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The alarm clash warning is only on Android.", "enabled": false }))
     }

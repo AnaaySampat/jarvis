@@ -102,6 +102,8 @@ phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
 // The overnight self-test (SelfTestNight.kt, MASTERPLAN idea 11): get, on or off, and the kept nights.
 phone_command!(self_test_nightly(action: String) -> serde_json::Value, SelfTestNightlyRequest);
+// The nightly look at what failed (LessonsNight.kt): its switch, the failures handed over, the lessons it proposes.
+phone_command!(lessons_nightly(action: String, failures: String, active: String) -> serde_json::Value, LessonsNightlyRequest);
 phone_command!(alarm_clash_config(action: String) -> serde_json::Value, AlarmClashConfigRequest);
 phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);

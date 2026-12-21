@@ -37,6 +37,18 @@ export interface SelfTestNightly {
 }
 export const selfTestNightly = (action: "get" | "on" | "off") =>
   phoneJson<SelfTestNightly>("self_test_nightly", { action });
+/** The nightly look at what failed (LessonsNight.kt, off by default). "get", "on" and "off"
+ *  are its switch; "sync" hands over the failures and the lessons there are, as JSON text;
+ *  "take" hands back, once, what a night proposed. Null off-device. */
+export interface LessonsNightly {
+  enabled: boolean;
+  proposed: unknown[];
+}
+export const lessonsNightly = (
+  action: "get" | "on" | "off" | "sync" | "take",
+  failures = "",
+  active = "",
+) => phoneJson<LessonsNightly>("lessons_nightly", { action, failures, active });
 /** The alarm clash warning's switch (AlarmClash.kt, on by default): "get" reads it.
  *  Null off-device. */
 export const alarmClashConfig = (action: "get" | "on" | "off") =>

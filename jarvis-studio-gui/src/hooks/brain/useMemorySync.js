@@ -23,8 +23,10 @@ import { forgetApproval, usualApprovals } from "../../brain/memory/approvals";
 import { forgetContactChoice, listContactChoices } from "../../brain/memory/contactChoices";
 import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
 import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
+import { exchangeLessons } from "../../brain/lessonsNight";
 import { benchFromNative } from "../../brain/ask";
 import { LocationService } from "../../brain/tools/location";
+import { inTauri } from "../../brain/tools/httpClient";
 import { tempUnit, windUnit } from "../../brain/wmoCodes";
 import { configReady } from "../../brain/config";
 import { makeProvider } from "../../brain/providers";
@@ -238,6 +240,16 @@ export function useMemorySync({
       document.removeEventListener("visibilitychange", tick);
     };
   }, [secretsReady, listMemory, busyRef, listeningRef, storedRef, memoryRef, syncMemoryRef]);
+
+  // The nightly look at what failed (LessonsNight.kt): what it proposed is taken when JARVIS
+  // is looked at, and the failures it reads are handed over when JARVIS is left.
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const swap = () => void exchangeLessons(document.visibilityState === "visible").catch(() => {});
+    swap();
+    document.addEventListener("visibilitychange", swap);
+    return () => document.removeEventListener("visibilitychange", swap);
+  }, []);
 
   const rememberFact = useCallback(
     async (text) => {
