@@ -855,7 +855,7 @@ object NativeOperator {
                 openAiBody(r, system, if (images.isEmpty()) user else user + NO_IMAGE_NOTE)
             }
             val conn = try {
-                (URL(r.url).openConnection() as HttpURLConnection).apply {
+                (URL(LabNet.url(r.url)).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15_000
                     readTimeout = timeoutMs.toInt()

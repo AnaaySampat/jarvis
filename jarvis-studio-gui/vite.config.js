@@ -20,7 +20,22 @@ function katexWoff2Only() {
   };
 }
 
+/**
+ * Whether this is a lab build: one whose requests all go to the lab's stand-in server on the
+ * laptop, keys and all (LabNet.kt is the Kotlin half). Only a debug build may be one, so
+ * asking for it in any other stops the build instead of quietly leaving it out.
+ */
+export function labBuild(env) {
+  if (!env.JARVIS_LAB) return false;
+  // The Tauri CLI sets TAURI_ENV_DEBUG for `build --debug` and for nothing else.
+  if (env.TAURI_ENV_DEBUG !== "true") {
+    throw new Error("JARVIS_LAB is set, and only a debug build may use the lab. Unset it.");
+  }
+  return env.JARVIS_LAB === "1";
+}
+
 export default defineConfig({
+  define: { __JARVIS_LAB__: labBuild(process.env) },
   // jarvisCorePlugin builds the Rust core (core/) to WebAssembly first.
   plugins: [jarvisCorePlugin(), katexWoff2Only(), react()],
   clearScreen: false,
