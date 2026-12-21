@@ -50,7 +50,7 @@
     {"waitFor":{"notification":{"title":"Allow this step?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":1}}},
     {"notification":{"tap":"Cancel"}},
-    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Cc]ancel"}},"ms":30000},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false error=approval_denied"}},"ms":30000},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
   ],
@@ -59,6 +59,6 @@
     {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
     {"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},
     {"notification":{"title":"Allow this step?","present":false}},
-    {"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Cc]ancel"}}
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false error=approval_denied"}}
   ]
 }

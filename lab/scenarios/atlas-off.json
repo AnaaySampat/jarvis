@@ -164,7 +164,8 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Memory"}},
     {"tap":{"text":"Playbooks"}},
-    {"waitFor":{"ui":{"text":"Off"}}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.appAtlas\\.enabled=1)"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Ready\\. Say something like|I know \\d+ thing))[^]*send … to … on whatsapp\\s+Learning"}}},
     {"tap":{"text":"App Atlas"}},
     {"waitFor":{"ui":{"text":"Ready. Say something like"}}}
   ],

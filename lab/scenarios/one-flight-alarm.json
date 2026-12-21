@@ -2,7 +2,7 @@
   "id": "one-flight-alarm",
   "title": "The model sets exactly one 07:00 alarm for the flight",
   "kind": "state",
-  "checks": ["several-commands-04","second-pass-09"],
+  "checks": ["several-commands-04"],
   "needs": ["clock-state"],
   "model": [
     {"toolCalls":[{"name":"set_alarm","args":{"hour":7,"minute":0}}]},
@@ -17,7 +17,7 @@
   ],
   "expect": [
     {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
-    {"model":{"chat":1}},
+    {"model":{"chat":2}},
     {"ui":{"text":"Unconfirmed"}}
   ]
 }

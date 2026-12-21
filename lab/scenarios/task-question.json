@@ -13,7 +13,6 @@
     {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and find Priya","consequence":"look"}}]},
     {"for":"operator","operator":{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Mehta"]}},
-    {"toolCalls":[{"name":"reply","args":{"text":"Stopped.","done":false}}]},
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and find Priya","consequence":"look"}}]},
     {"for":"operator","operator":{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Mehta"]}},
     {"toolCalls":[{"name":"reply","args":{"text":"Stopped.","done":false}}]},

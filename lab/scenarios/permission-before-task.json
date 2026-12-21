@@ -14,7 +14,9 @@
     {"say":"Open Settings and tell me the Android version"},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.settings Accessibility"}}},
     {"app":"open"},
-    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Tools used 1"}},
+    {"waitFor":{"ui":{"text":"request_tool_access"}}}
   ],
   "expect": [
     {"model":{"operator":0,"check":0}},
