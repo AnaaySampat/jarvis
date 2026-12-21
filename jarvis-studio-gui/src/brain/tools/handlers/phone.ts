@@ -9,6 +9,7 @@ import { configReady } from "../../config";
 import { benchFromNative } from "../../ask";
 import { nativeRoutes } from "../../operator/nativeRoutes";
 import { atlasEnabled } from "../../memory/atlas";
+import { operatorNotes } from "../../proof";
 import * as quota from "../../quota";
 import type { DispatchDeps, Handler } from "./shared";
 import {
@@ -139,7 +140,7 @@ export async function runPhone(
     await deps.platform.openAccessibilitySettings().catch(() => {});
     return { ok: false, summary: A11Y_OFF_SUMMARY, error: "accessibility_disabled" };
   }
-  const routes = await nativeRoutes(deps.config);
+  const routes = await nativeRoutes(deps.config, g);
   if (!routes.length) {
     return { ok: false, summary: quota.exhaustedMessage(), error: "rate_limited" };
   }
@@ -194,6 +195,8 @@ export async function runPhone(
   // needs it (an external side effect — send, share, post, call); we ask now, while
   // the user is still looking at JARVIS and has just said what they want.
   const routesJson = JSON.stringify(routes);
+  const notes = operatorNotes();
+  const lessonsJson = notes.length ? JSON.stringify(notes) : "";
   let started = await phone.operatorStart({
     taskId,
     goal: g,
@@ -201,6 +204,7 @@ export async function runPhone(
     consequence: declared,
     routesJson,
     stayInApp,
+    lessonsJson,
   });
   if (started.needsConsent) {
     const decision = deps.authorizePhoneAction
@@ -235,6 +239,7 @@ export async function runPhone(
       consequence: declared,
       routesJson,
       stayInApp,
+      lessonsJson,
     });
   }
   // A lost start acknowledgement must not mark a potentially running task failed.
@@ -304,6 +309,7 @@ export async function runPhone(
       summary: r.summary,
       ...(r.error ? { error: r.error } : {}),
       ...(r.needsApproval ? { needsApproval: true } : {}),
+      proof: { app: r.app, route: r.route, cause: r.cause, code: r.code },
       data: {
         findings: r.findings,
         verificationReceipt: r.verificationReceipt,

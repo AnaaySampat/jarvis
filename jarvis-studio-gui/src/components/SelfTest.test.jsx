@@ -2,7 +2,11 @@ import { act, create } from "react-test-renderer";
 import { beforeEach, expect, it, vi } from "vitest";
 import { IntentLogGroup, SelfTestGroup } from "./SelfTest";
 
-const native = vi.hoisted(() => ({ selfTestNightly: vi.fn(), artifactAction: vi.fn() }));
+const native = vi.hoisted(() => ({
+  selfTestNightly: vi.fn(),
+  lessonsNightly: vi.fn(),
+  artifactAction: vi.fn(),
+}));
 vi.mock("../brain/platform", () => ({ ...native, readEcosystemHealth: vi.fn() }));
 
 /** A night as SelfTestNight.kt keeps it (the core's `setup.overnight_test` file). */
@@ -60,6 +64,7 @@ const button = (view, label) => view.root.find((n) => n.type === "button" && tex
 
 beforeEach(() => {
   native.selfTestNightly.mockReset();
+  native.lessonsNightly.mockReset().mockResolvedValue(null);
   native.artifactAction.mockReset();
 });
 
@@ -154,4 +159,22 @@ it("keeps every row inside the card's padding (device run 2026-12-17)", async ()
     log = create(<IntentLogGroup />);
   });
   expect(wellRows(log).filter((r) => !padded(r))).toEqual([]);
+});
+
+it("has a switch for learning from failed tasks, off until it's turned on", async () => {
+  native.selfTestNightly.mockResolvedValue(null);
+  native.lessonsNightly.mockResolvedValue({ enabled: false, proposed: [] });
+  const view = await render();
+  expect(toggle(view).props.checked).toBe(false);
+  expect(text(view.root)).toContain("Learn from failed tasks overnight");
+  expect(text(view.root)).toContain("Never what you asked");
+  native.lessonsNightly.mockResolvedValue({ enabled: true, proposed: [] });
+  await act(async () => toggle(view).props.onChange({ target: { checked: true } }));
+  // On, and handed the failures there are, for tonight.
+  expect(native.lessonsNightly.mock.calls.map(([action]) => action)).toEqual(["get", "on", "sync"]);
+  expect(toggle(view).props.checked).toBe(true);
+  // A switch the phone didn't answer for stays where it was.
+  native.lessonsNightly.mockResolvedValue(null);
+  await act(async () => toggle(view).props.onChange({ target: { checked: false } }));
+  expect(toggle(view).props.checked).toBe(true);
 });

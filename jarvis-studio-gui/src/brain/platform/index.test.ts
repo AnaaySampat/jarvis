@@ -13,6 +13,7 @@ import {
   formatNotifications,
   pollAudioRoute,
   redactCodes,
+  lessonsNightly,
   selfTestNightly,
   alarmClashConfig,
   decisionList,
@@ -322,6 +323,15 @@ describe("every native call sends every key Rust requires", () => {
     expect(cmd).toBe("plugin:phone|self_test_nightly");
     expect(requiredKeys().get("self_test_nightly")).toEqual(["action"]);
     expect(args).toEqual({ action: "get" });
+  });
+
+  it("covers the nightly lessons, every key sent whatever the action", async () => {
+    await lessonsNightly("take");
+    await lessonsNightly("sync", "[]", "[]");
+    const calls = invokeMock.mock.calls as [string, Record<string, unknown>][];
+    expect(calls.map(([c]) => c)).toEqual(Array(2).fill("plugin:phone|lessons_nightly"));
+    expect(requiredKeys().get("lessons_nightly")).toEqual(["action", "failures", "active"]);
+    expect(calls[0]![1]).toEqual({ action: "take", failures: "", active: "" });
   });
 
   it("covers the alarm clash switch and the two waiting lists", async () => {

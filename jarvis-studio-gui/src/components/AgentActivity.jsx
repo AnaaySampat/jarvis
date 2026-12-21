@@ -1,6 +1,8 @@
 import { useState } from "react";
 import StateMessage from "./StateMessage";
 import ModalPanel from "./ModalPanel";
+import SaveCase from "./SaveCase";
+import WhatWorks from "./WhatWorks";
 import { stepIcon } from "../hooks/agentActivity";
 import { ACTIVE_TASK_STATES, TERMINAL_TASK_STATES } from "../hooks/taskCenter";
 import { taskDisplayState, TASK_LABELS } from "../hooks/workflowTasks";
@@ -149,6 +151,7 @@ export default function AgentActivity({
             </p>
           </details>
         )}
+        <WhatWorks />
         {ordered.length === 0 ? (
           <StateMessage variant="empty" icon="inbox" title="No tasks yet">
             Conversations, PC and phone work appear here with live progress, recovery details and
@@ -267,6 +270,9 @@ export default function AgentActivity({
                     <button className="activity-clear" onClick={() => onReview(task)}>
                       Review saved work
                     </button>
+                  )}
+                  {["failed", "partial"].includes(displayState) && (
+                    <SaveCase id={task.workflowId} />
                   )}
                   {task.waitingReason && (
                     <div className="activity-notice activity-notice--waiting">

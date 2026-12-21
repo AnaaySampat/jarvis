@@ -144,6 +144,9 @@ export interface ToolResult {
   nativeOutcomeId?: string;
   /** In-memory composition for reconciling compound actions; never serialized to a model or journal. */
   reconcileOutcome?: () => Promise<ToolResult>;
+  /** What only the side that ran it knows, for the scorecard (proof.ts): codes and names,
+   *  never words off a screen. Set by a phone task. */
+  proof?: { app?: string; route?: string; cause?: string; code?: string };
   /** Native readback, or an explicit admission that only an intent was accepted. */
   verification?: {
     status: "verified" | "unverified";

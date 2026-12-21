@@ -165,6 +165,12 @@ export interface OperatorStatus {
     acted?: boolean;
     findings: string[];
     verificationReceipt: string;
+    /** The scorecard's facts (proof.ts): the last app it was in, the model that drove it
+     *  ("provider/model"), whose fault an early end was, and what went wrong as a code. */
+    app?: string;
+    route?: string;
+    cause?: string;
+    code?: string;
   };
 }
 
@@ -181,6 +187,8 @@ export interface PhoneController {
     routesJson: string;
     /** Leave the user in the driven app on success instead of returning to JARVIS. */
     stayInApp: boolean;
+    /** Notes from the lessons the user turned on, `[{app, notes}]`; "" = none (proof.ts). */
+    lessonsJson: string;
   }): Promise<OperatorStartResult>;
   /** Progress since `since` step lines, and the result once done. */
   operatorStatus(taskId: string, since: number): Promise<OperatorStatus>;

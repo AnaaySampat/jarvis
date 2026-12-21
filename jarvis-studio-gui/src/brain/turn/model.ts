@@ -29,6 +29,9 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
     onAttempt: (line: string) => {
       if (run.metrics) run.metrics.attempts = [...(run.metrics.attempts ?? []), line].slice(-12);
     },
+    onAnswered: (route: string) => {
+      turn.answeredBy = route;
+    },
   };
   try {
     const forced = tools.length > 0;
@@ -49,6 +52,10 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
       out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
     }
     noteIntentClass(turn, out);
+    turn.said.push({
+      text: out.text,
+      toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
+    });
     return asAnswer(out);
   } finally {
     count(run.metrics, "choosing_ms", Date.now() - started);

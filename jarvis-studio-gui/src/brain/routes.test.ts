@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { BrainConfig } from "./config";
 import type { KV } from "./memory/store";
-import { setRankerStorage } from "./modelRanker";
+import { recordDiscovered, setRankerStorage } from "./modelRanker";
 import { setCatalog, setCatalogStorage } from "./providers/catalog";
 import { GEMINI_DEFAULT } from "./resolveConfig";
 import * as quota from "./quota";
 import { restingFor, routesFor } from "./routes";
+import { noteTool, resetProof } from "./proof";
 
 function memKV(): KV {
   const m = new Map<string, string>();
@@ -127,5 +128,54 @@ describe("restingFor (Blip's resting badge)", () => {
     const left = restingFor(c);
     expect(left).toBeGreaterThan(100_000);
     expect(left).toBeLessThanOrEqual(120_000);
+  });
+});
+
+describe("models that kept getting it wrong on this phone", () => {
+  const all = () =>
+    cfg({
+      tier: "groq",
+      keys: { groq: ["g1", "g2"], openrouter: ["o"] },
+      autoSwitchModels: true,
+      providerScope: "auto",
+    });
+  const ids = (c: BrainConfig, goal?: string) => [
+    ...new Set(routesFor(c, "dumb", false, goal).map((r) => `${r.provider}/${r.model}`)),
+  ];
+
+  beforeEach(() => {
+    resetProof();
+    setRankerStorage(memKV());
+    setCatalogStorage(memKV());
+    setCatalog({ openrouter: ["qwen/qwen3.8-27b:free"] });
+    recordDiscovered({
+      groq: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+      openrouter: ["qwen/qwen3.8-27b:free"],
+    });
+  });
+
+  it("go behind the other ranked ones for phone tasks, with every key, and none is dropped", () => {
+    const before = ids(all(), "open Clock");
+    const worst = before[0]!;
+    const proof = { app: "Clock", route: worst, cause: "model", code: "gave_up" };
+    for (let i = 0; i < 5; i++)
+      noteTool("phone_task", "unverified", { error: "incomplete", proof }, 1);
+    const after = ids(all(), "open Clock");
+    expect(after[0]).not.toBe(worst);
+    expect([...after].sort()).toEqual([...before].sort());
+    // A chat turn asks the same models for something else, so its order stays.
+    expect(ids(all())).toEqual(before);
+    // Rule 13: a pooled provider is still only the tail.
+    expect(after.at(-1)).toBe("openrouter/qwen/qwen3.8-27b:free");
+    const keys = routesFor(all(), "dumb", false, "open Clock").map((r) => r.keyIndex);
+    expect(keys.slice(0, 2)).toEqual([0, 1]);
+  });
+
+  it("stay first when the user picked them", () => {
+    const pinned = cfg({ autoModel: false, model: "openai/gpt-oss-120b", autoSwitchModels: true });
+    const proof = { app: "", route: "groq/openai/gpt-oss-120b", cause: "model", code: "" };
+    for (let i = 0; i < 6; i++)
+      noteTool("phone_task", "unverified", { error: "incomplete", proof }, 1);
+    expect(ids(pinned, "open Clock")[0]).toBe("groq/openai/gpt-oss-120b");
   });
 });

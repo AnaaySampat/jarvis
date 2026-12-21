@@ -8,6 +8,7 @@ permissions = [
     "allow-health-status",
     "allow-health-export",
     "allow-self-test-nightly",
+    "allow-lessons-nightly",
     "allow-alarm-clash-config",
     "allow-artifact-action",
     "allow-observe",

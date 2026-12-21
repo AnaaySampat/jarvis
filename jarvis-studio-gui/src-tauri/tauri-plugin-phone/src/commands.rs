@@ -102,6 +102,8 @@ phone_command!(health_status() -> HealthStatusResponse);
 phone_command!(health_export(diagnostics_json: String) -> ActionResponse, HealthExportRequest);
 // The overnight self-test (SelfTestNight.kt, MASTERPLAN idea 11): get, on or off, and the kept nights.
 phone_command!(self_test_nightly(action: String) -> serde_json::Value, SelfTestNightlyRequest);
+// The nightly look at what failed (LessonsNight.kt): its switch, the failures handed over, the lessons it proposes.
+phone_command!(lessons_nightly(action: String, failures: String, active: String) -> serde_json::Value, LessonsNightlyRequest);
 phone_command!(alarm_clash_config(action: String) -> serde_json::Value, AlarmClashConfigRequest);
 phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
@@ -149,7 +151,7 @@ phone_command!(task_cancel(task_id: String) -> ActionResponse, TaskIdRequest);
 phone_command!(task_status(task_id: String) -> TaskStatusResponse, TaskIdRequest);
 // The native operator's replies are open-ended JSON (step lines, a result object),
 // passed through untouched rather than mirrored field-by-field here.
-phone_command!(operator_start(task_id: String, goal: String, consent: bool, consequence: String, routes_json: String, stay_in_app: bool) -> serde_json::Value, OperatorStartRequest);
+phone_command!(operator_start(task_id: String, goal: String, consent: bool, consequence: String, routes_json: String, stay_in_app: bool, lessons_json: String) -> serde_json::Value, OperatorStartRequest);
 phone_command!(operator_status(task_id: String, since: i32) -> serde_json::Value, OperatorStatusRequest);
 phone_command!(config_secret_set(name: String, value: String) -> ActionResponse, ConfigSecretSetRequest);
 phone_command!(config_secret_get(name: String) -> ConfigSecretResponse, ConfigSecretNameRequest);

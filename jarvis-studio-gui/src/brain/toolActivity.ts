@@ -138,7 +138,7 @@ export function finishToolActivity(
   result: ToolResult,
   started: number,
   ran = true,
-): void {
+): AgentResult {
   const receipt = agentResult(result, "", context.tool);
   const data = result.data as { acted?: boolean; decisionId?: unknown } | undefined;
   const acted = data?.acted === true;
@@ -160,6 +160,7 @@ export function finishToolActivity(
     elapsedMs: Math.max(0, Date.now() - started),
     ...(decisionId ? { decisionId } : {}),
   });
+  return receipt;
 }
 
 /** Only call with a receipt already normalized and committed by the workflow journal. */

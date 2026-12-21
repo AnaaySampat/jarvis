@@ -1,11 +1,12 @@
 // SelfTest.jsx — Settings ▸ Diagnostics: the self-test (MASTERPLAN F0), its overnight run
-// (idea 11, SelfTestNight.kt) and the typed-intent log (F5's first step). The button's
+// (idea 11, SelfTestNight.kt), the overnight look at failed tasks (LessonsNight.kt) and the typed-intent log (F5's first step). The button's
 // checks change nothing on the phone; the overnight run steps the media volume once and
 // puts it back; the log steers nothing. Their files leave the phone only through Share.
 import { useEffect, useState } from "react";
 import { artifactAction } from "../brain/platform";
 import { clearIntentLog, intentEntries, intentSummary } from "../brain/intentLog";
 import { nightlySelfTest } from "../brain/selfTest";
+import { lessonsSwitch } from "../brain/lessonsNight";
 import { Field, Group, More, Toggle } from "./Sheet";
 
 const MARK = { passed: "✓", failed: "✕", skipped: "–" };
@@ -134,6 +135,60 @@ function Overnight({ now = () => new Date(), onPhone = false }) {
   );
 }
 
+/** The nightly look at what failed (LessonsNight.kt). Null off the phone; on the phone, a
+ *  switch that can't be read says so instead of vanishing. */
+function FailedTasks({ onPhone = false }) {
+  const [on, setOn] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void lessonsSwitch("get").then((s) => live && setOn(s));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (on === null && onPhone)
+    return (
+      <div className="sp-field">
+        <p className="sp-desc" role="status">
+          Couldn&apos;t read the switch for learning from failed tasks. Close and reopen Settings to
+          try again.
+        </p>
+      </div>
+    );
+  if (on === undefined || on === null) return null;
+  const set = async (next) => {
+    setBusy(true);
+    const now = await lessonsSwitch(next ? "on" : "off");
+    if (now !== null) setOn(now);
+    setBusy(false);
+  };
+  return (
+    <>
+      <Toggle
+        label="Learn from failed tasks overnight"
+        hint={
+          on
+            ? "On. Once a night between 1 and 5 am, while the phone charges unused and is online, your AI model looks at what failed and may suggest a lesson. Suggestions wait in Memory ▸ Lessons and do nothing until you turn them on."
+            : "Off. When on, your AI model looks once a night (1–5 am) at what failed, while the phone charges unused, and may suggest a lesson for you to turn on in Memory ▸ Lessons."
+        }
+        checked={on}
+        onChange={(next) => {
+          if (!busy) void set(next);
+        }}
+      />
+      <div className="sp-field">
+        <More label="What the model is told">
+          One request a night, from the same free quota as your chats, and only when something
+          failed twice in the same place. It gets the app&apos;s name, the tool, the model and a
+          short code for what went wrong, from the last 30 days. Never what you asked, what was on
+          the screen, a message or a contact. It can only pick from a fixed list of lessons.
+        </More>
+      </div>
+    </>
+  );
+}
+
 /** `onRun(inputs)` runs the checks (useBrain selfTest); absent off the phone. `onPhone`:
  *  running in the phone app, where an unreadable overnight switch is an error to show.
  *  `now` is for tests. */
@@ -162,6 +217,7 @@ export function SelfTestGroup({ onRun, sysInfo, pcState, now, onPhone = false })
         </button>
       </Field>
       <Overnight now={now} onPhone={onPhone} />
+      <FailedTasks onPhone={onPhone} />
       {error && (
         <div className="sp-field">
           <p className="sp-desc">The self-test couldn&apos;t run: {error}</p>

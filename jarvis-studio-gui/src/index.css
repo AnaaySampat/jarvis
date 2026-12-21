@@ -740,6 +740,9 @@ html.app-mobile #root {
   font-size: 10.5px;
   word-break: break-all;
 }
+.activity-case code {
+  white-space: pre-wrap;
+}
 .activity-summary {
   margin: 7px 0 2px;
   font-size: 12px;

@@ -9,6 +9,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-health-status`
 - `allow-health-export`
 - `allow-self-test-nightly`
+- `allow-lessons-nightly`
 - `allow-alarm-clash-config`
 - `allow-artifact-action`
 - `allow-observe`
@@ -1510,6 +1511,32 @@ Enables the is_enabled command without any pre-configured scope.
 <td>
 
 Denies the is_enabled command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-lessons-nightly`
+
+</td>
+<td>
+
+Enables the lessons_nightly command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-lessons-nightly`
+
+</td>
+<td>
+
+Denies the lessons_nightly command without any pre-configured scope.
 
 </td>
 </tr>

@@ -195,6 +195,63 @@ fn classify(f: &ResultFacts, verified: bool) -> ResultStatus {
     }
 }
 
+/// What a finished tool or phone task goes into the scorecard as (`proof.Outcome`).
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Outcome {
+    pub status: &'static str,
+    /// Whose fault a failure was; "" for anything that didn't fail, or when nothing says.
+    pub cause: String,
+    /// The error as a code, or "": a raw message never goes in.
+    pub code: String,
+}
+
+/// Read off the receipt's `status` and the result's error code, never off its words. `cause`
+/// is the phone operator's own verdict (`EndedBy.cause`), when one ran. `None`: it hasn't
+/// finished, it is waiting for the user on a notification.
+pub fn outcome(status: &str, error: &str, cause: Option<&str>) -> Option<Outcome> {
+    let is = |pattern: &str| js::test(pattern, "i", error);
+    if is("^(approval|question)_parked$") {
+        return None;
+    }
+    let status = if status == "blocked"
+        || is("^(permission_required|capability_unavailable|accessibility_disabled|no_key|cancelled|declined|already_declined|question_unanswered|needs_confirmation|device_locked)$")
+    {
+        "blocked"
+    } else if error == "incomplete" {
+        // The operator gave up and says so. That it had tapped something first makes its
+        // receipt "unverified", which is about repeating it, not about whether it worked.
+        "failed"
+    } else {
+        match status {
+            "succeeded" => "verified",
+            "failed" => "failed",
+            _ => "unconfirmed",
+        }
+    };
+    let cause = match cause {
+        _ if status != "failed" => "",
+        Some(known @ ("model" | "network" | "screen" | "tool" | "")) => known,
+        // The call itself was wrong: names and values are the model's to get right.
+        _ if is("^(invalid_tool_call|invalid_args|bad_arguments|bad_plan)$") => "model",
+        _ if is(
+            "offline|timed? ?out|unreachable|link_lost|rate_limited|client_stalled|network",
+        ) =>
+        {
+            "network"
+        }
+        _ => "tool",
+    };
+    Some(Outcome {
+        status,
+        cause: cause.to_owned(),
+        code: if js::test("^[a-z][a-z0-9_]{0,39}$", "", error) {
+            error.to_owned()
+        } else {
+            String::new()
+        },
+    })
+}
+
 /// Findings: the declared ones, one line per source, then any readable content.
 fn findings(data: &DataFacts) -> Vec<String> {
     let mut out = strings(&data.findings);
@@ -323,6 +380,68 @@ mod tests {
             b.extend(extra);
         }
         serde_json::from_value(base).unwrap()
+    }
+
+    #[test]
+    fn an_outcome_comes_from_the_receipt_and_the_code() {
+        let told = |status: &str, error: &str, cause: Option<&str>| {
+            outcome(status, error, cause).map(|o| (o.status, o.cause))
+        };
+        let row = |status: &'static str, cause: &str| Some((status, cause.to_owned()));
+        assert_eq!(told("succeeded", "", None), row("verified", ""));
+        assert_eq!(told("unverified", "", None), row("unconfirmed", ""));
+        assert_eq!(told("partial", "", None), row("unconfirmed", ""));
+        assert_eq!(told("failed", "no_match", None), row("failed", "tool"));
+        // Waiting on a notification isn't an end.
+        assert_eq!(told("blocked", "approval_parked", None), None);
+        assert_eq!(told("failed", "question_parked", None), None);
+    }
+
+    #[test]
+    fn the_model_is_blamed_only_for_its_own_mistakes() {
+        let cause = |status: &str, error: &str, cause: Option<&str>| {
+            let o = outcome(status, error, cause).unwrap();
+            (o.status, o.cause)
+        };
+        for error in ["invalid_tool_call", "bad_arguments", "bad_plan"] {
+            assert_eq!(cause("failed", error, None), ("failed", "model".into()));
+        }
+        for error in [
+            "offline",
+            "timeout",
+            "tv_unreachable",
+            "rate_limited",
+            "timed out after 12s",
+        ] {
+            assert_eq!(cause("failed", error, None), ("failed", "network".into()));
+        }
+        // A no, a missing permission or key, and a stopped task, whatever ran before it.
+        for (status, error) in [
+            ("blocked", "approval_denied"),
+            ("failed", "permission_required"),
+            ("failed", "accessibility_disabled"),
+            ("failed", "no_key"),
+            ("unverified", "cancelled"),
+        ] {
+            assert_eq!(cause(status, error, Some("model")), ("blocked", "".into()));
+        }
+        // A phone task that gave up failed, though it had acted; the operator says why.
+        let gave_up = |why| cause("unverified", "incomplete", Some(why));
+        assert_eq!(gave_up("model"), ("failed", "model".into()));
+        assert_eq!(gave_up("screen"), ("failed", "screen".into()));
+        assert_eq!(gave_up(""), ("failed", "".into()));
+        assert_eq!(gave_up("the user"), ("failed", "tool".into()));
+        assert_eq!(
+            cause("unverified", "unverified", Some("model")),
+            ("unconfirmed", "".into())
+        );
+    }
+
+    #[test]
+    fn only_a_code_is_kept_of_an_error() {
+        let code = |error: &str| outcome("failed", error, None).unwrap().code;
+        assert_eq!(code("no_match"), "no_match");
+        assert_eq!(code("HTTP 500 for Papa"), "");
     }
 
     #[test]

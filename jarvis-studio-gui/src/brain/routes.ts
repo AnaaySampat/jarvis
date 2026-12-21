@@ -31,6 +31,7 @@ import { catalogModels, isDead } from "./providers/catalog";
 import { ladder as rankedLadder, type RankTier } from "./modelRanker";
 import { EXTRA_PROVIDERS, type ExtraProviderId } from "./providers/openaiCompat";
 import { coreCall } from "./core";
+import { orderRoutes } from "./proof";
 
 /** Credentials that can serve a provider, in the order the user entered them.
  *  Vertex authenticates with Service Account JSON rather than an API key, so it
@@ -99,11 +100,14 @@ function planFor(cfg: BrainConfig, requestedClass: ChatModelClass | undefined): 
  *   - Auto on Auto → the whole ranking. The fallback switch has nothing to pin here.
  * Tail is graceful degradation: same provider first (identical wire shape and tool
  * support, so the switch is invisible), then the others, then the pooled providers.
+ * Last, the ranked models at the front that kept getting this wrong on this phone go behind
+ * the other ranked ones (proof.ts). `goal` is a phone task's; without one it's a chat turn.
  */
 export function routesFor(
   cfg: BrainConfig,
   requestedClass?: ChatModelClass,
   needsTools = true,
+  goal?: string,
 ): quota.Route[] {
   const plan = planFor(cfg, requestedClass);
   const { google, scope } = plan;
@@ -123,9 +127,9 @@ export function routesFor(
   const ranked = rankedFor((p) => !isPooled(p));
   const scopedRanked = scope === "auto" ? ranked : rankedFor((p) => p === scope);
 
-  const chain: Array<{ provider: string; model: string }> = [];
+  const chain: Array<{ provider: string; model: string; ranked: boolean }> = [];
   const inChain = new Map<string, Set<string>>();
-  const push = (provider: string, rawModel: string) => {
+  const push = (provider: string, rawModel: string, isRanked = false) => {
     if (!rawModel) return;
     // Substitute any id Google has told us is retired (see modelRemap.ts). Doing
     // it HERE, at the one place every route model enters the chain, means the
@@ -138,12 +142,13 @@ export function routesFor(
     if (!models) inChain.set(provider, (models = new Set()));
     if (models.has(model)) return;
     models.add(model);
-    chain.push({ provider, model });
+    chain.push({ provider, model, ranked: isRanked && !isPooled(provider) });
   };
   const discovered = (provider: string) => catalogModels(provider as ExtraProviderId);
 
   let head: { provider: string; model: string };
-  if (plan.rankedHead && scopedRanked.length) {
+  const headRanked = plan.rankedHead && scopedRanked.length > 0;
+  if (headRanked) {
     // The ranking picks the model: the first one with a route that isn't benched
     // right now (so an Auto config doesn't pin a spent model).
     head =
@@ -157,18 +162,22 @@ export function routesFor(
     const { provider, model } = plan.head;
     head = { provider, model: model ?? discovered(provider)[0] ?? "" };
   }
-  push(head.provider, head.model);
+  push(head.provider, head.model, headRanked);
 
   for (const step of head.provider === "groq" ? plan.groqHeadSteps : plan.steps) {
-    if (step.kind === "scoped") scopedRanked.forEach((r) => push(r.provider, r.model));
-    else if (step.kind === "ranked") ranked.forEach((r) => push(r.provider, r.model));
+    if (step.kind === "scoped") scopedRanked.forEach((r) => push(r.provider, r.model, true));
+    else if (step.kind === "ranked") ranked.forEach((r) => push(r.provider, r.model, true));
     else if (step.kind === "models") step.models.forEach((m) => push(step.provider, m));
     // The pooled free providers' models discovered for them (providers/catalog.ts).
     else discovered(step.provider).forEach((m) => push(step.provider, m));
   }
 
+  const order = orderRoutes(
+    chain.map((r) => ({ id: `${r.provider}/${r.model}`, ranked: r.ranked })),
+    goal,
+  );
   const routes: quota.Route[] = [];
-  for (const { provider, model } of chain) {
+  for (const { provider, model } of order.map((i) => chain[i]!)) {
     for (let keyIndex = 0; keyIndex < keyCountFor(cfg, provider); keyIndex++) {
       routes.push({ provider, model, keyIndex });
     }
@@ -182,8 +191,9 @@ export function usableRoutes(
   cfg: BrainConfig,
   requestedClass?: ChatModelClass,
   needsTools = true,
+  goal?: string,
 ): quota.Route[] {
-  return routesFor(cfg, requestedClass, needsTools).filter((r) => quota.usable(r));
+  return routesFor(cfg, requestedClass, needsTools, goal).filter((r) => quota.usable(r));
 }
 
 /** Ms until a model can answer again, when EVERY route for `cfg` is resting; null while

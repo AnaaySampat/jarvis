@@ -23,8 +23,12 @@ import { forgetApproval, usualApprovals } from "../../brain/memory/approvals";
 import { forgetContactChoice, listContactChoices } from "../../brain/memory/contactChoices";
 import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
 import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
+import { exchangeLessons } from "../../brain/lessonsNight";
+import { forgetLesson, lessons } from "../../brain/proof";
+import { toolActivity } from "../../brain/toolActivity";
 import { benchFromNative } from "../../brain/ask";
 import { LocationService } from "../../brain/tools/location";
+import { inTauri } from "../../brain/tools/httpClient";
 import { tempUnit, windUnit } from "../../brain/wmoCodes";
 import { configReady } from "../../brain/config";
 import { makeProvider } from "../../brain/providers";
@@ -97,6 +101,16 @@ export function useMemorySync({
         said: c.key,
         name: c.name,
         ts: c.at,
+      })),
+      // Phone only: what the nightly look at failed tasks suggested (brain/proof.ts).
+      lessons: lessons().map((l) => ({
+        id: l.id,
+        where: l.app || toolActivity(l.action).title,
+        line: l.line,
+        model: l.route,
+        because: l.because,
+        state: l.state,
+        ts: l.made,
       })),
       // Phone only: the approval ledger (memory/approvals.ts), a record JARVIS never acts on.
       approvals: usualApprovals().map((a) => ({
@@ -239,6 +253,16 @@ export function useMemorySync({
     };
   }, [secretsReady, listMemory, busyRef, listeningRef, storedRef, memoryRef, syncMemoryRef]);
 
+  // The nightly look at what failed (LessonsNight.kt): what it proposed is taken when JARVIS
+  // is looked at, and the failures it reads are handed over when JARVIS is left.
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const swap = () => void exchangeLessons(document.visibilityState === "visible").catch(() => {});
+    swap();
+    document.addEventListener("visibilitychange", swap);
+    return () => document.removeEventListener("visibilitychange", swap);
+  }, []);
+
   const rememberFact = useCallback(
     async (text) => {
       const res = await memoryRef.current.remember(text, vertexSaJson);
@@ -260,6 +284,8 @@ export function useMemorySync({
         forgetContactChoice(id);
       } else if (kind === "approval") {
         forgetApproval(id);
+      } else if (kind === "lesson") {
+        if (!forgetLesson(id)) res = { ok: false, summary: "That lesson couldn't be removed." };
       } else if (kind === "conversation") {
         const turns = await memoryRef.current.loadRecent(id);
         await memoryRef.current.deleteRecent(id);
