@@ -5,17 +5,17 @@
   "checks": ["blip-status-07"],
   "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump"],
   "model": [
-    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat","consequence":"look"}}]},
     {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
-    {"for":"operator","stallMs":15000,"operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
-    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
-    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
-    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat","consequence":"look"}}]},
     {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
-    {"for":"operator","stallMs":15000,"operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
-    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
-    {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
-    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"toolCalls":[{"name":"reply","args":{"text":"Cancelled.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","times":"always"}
   ],
   "steps": [
     {"tap":{"text":"Open menu"}},
@@ -24,10 +24,11 @@
     {"tap":{"text":"Show Blip"}},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.pet\\.v1=[^\\n]*false"}}},
     {"tap":{"text":"Done"}},
-    {"say":"Open Papa's chat in Lab Messenger"},
-    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa"}}},
+    {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
+    {"waitFor":{"notification":{"title":"Allow this step?"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Blip, JARVIS's companion)[^]*com\\.jarvis\\.app STOP[^]*com\\.whatsapp "}}},
-    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=true"}},"ms":60000},
+    {"notification":{"tap":"Cancel"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"adb":["shell","am","start","-n","com.whatsapp/.MainActivity"]},
@@ -41,12 +42,15 @@
     {"tap":{"text":"Show Blip"}},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.pet\\.v1=[^\\n]*\"(?:on|enabled)\":false)"}}},
     {"tap":{"text":"Done"}},
-    {"say":"Open Papa's chat in Lab Messenger"},
-    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa"}}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app Blip, JARVIS's companion[^]*com\\.whatsapp |com\\.jarvis\\.app STOP[^]*com\\.jarvis\\.app Blip, JARVIS's companion"}}}
+    {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
+    {"waitFor":{"notification":{"title":"Allow this step?"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app Blip, JARVIS's companion[^]*com\\.whatsapp |com\\.jarvis\\.app STOP[^]*com\\.jarvis\\.app Blip, JARVIS's companion"}}},
+    {"notification":{"tap":"Cancel"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"^(?=(?:[^]*?finished ok=false){2})(?!(?:[^]*?finished ok=false){3})"}}}
   ],
   "expect": [
-    {"log":{"tag":"JarvisOperator","matches":"^(?=(?:[^]*?finished ok=true){2})(?!(?:[^]*?finished ok=true){3})"}},
+    {"log":{"tag":"JarvisOperator","matches":"^(?=(?:[^]*?finished ok=false){2})(?!(?:[^]*?finished ok=false){3})"}},
+    {"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.pet\\.v1=[^\\n]*\"enabled\":false)"}},
     {"messenger":{"direction":"out","count":0}}
   ]
 }
