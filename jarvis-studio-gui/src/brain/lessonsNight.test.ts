@@ -6,7 +6,10 @@ import { failures, lessons, noteTool, operatorNotes, resetProof, type Lesson } f
 const proof = { app: "Clock", route: "groq/a", cause: "screen", code: "screen_stuck" };
 const stuck = () => noteTool("phone_task", "unverified", { error: "incomplete", proof }, 1);
 
+// Two failures in the same millisecond are one to the core (a repeated receipt).
+let clock = 1_800_000_000_000;
 beforeEach(() => {
+  vi.spyOn(Date, "now").mockImplementation(() => ++clock);
   const stored = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => stored.get(k) ?? null,
