@@ -24,6 +24,18 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 /** Polite, identifying UA (Nominatim/Overpass policy). Only applied on-device. */
 const USER_AGENT = "JarvisAndroid/0.1 (personal voice assistant)";
 
+/** Set by vite.config.js, true in a lab build only. A release build can't have it on: the
+ *  config refuses, and with it off the minifier drops every branch below that tests it. */
+declare const __JARVIS_LAB__: boolean;
+const LAB = typeof __JARVIS_LAB__ !== "undefined" && __JARVIS_LAB__;
+
+/** Where a request really goes. In a lab build https goes to the laptop's stand-in server,
+ *  which plays the host named first in the path; http (LAN, MCP, the PC) is left alone. */
+function wireUrl(url: string): string {
+  if (LAB) return url.replace(/^https:\/\//i, "http://127.0.0.1:8787/");
+  return url;
+}
+
 /** True inside a Tauri WebView (the plugin's `fetch` only works there). */
 export function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -46,6 +58,13 @@ function hostOf(url: string): string {
 }
 
 function describeError(err: unknown): string {
+  const said = errorText(err);
+  // A transport's own words can quote the address it was given: say the real one.
+  if (LAB) return said.replaceAll("http://127.0.0.1:8787/", "https://");
+  return said;
+}
+
+function errorText(err: unknown): string {
   if (err instanceof Error) return err.message || err.name;
   if (typeof err === "string") return err;
   try {
@@ -158,6 +177,7 @@ export async function resilientFetch(
   if (external?.aborted) hangUp();
   else external?.addEventListener("abort", hangUp, { once: true });
   const opts: RequestInit = { ...init, signal: controller.signal };
+  const wire = wireUrl(url);
   // Our own timeout is said as one: the transports' word for it is "aborted", which the
   // model ladder reads as the user hanging up.
   const failure = (err: unknown, nativeErr?: unknown) =>
@@ -170,18 +190,18 @@ export async function resilientFetch(
     let res: Response;
     if (inTauri()) {
       try {
-        res = await (tauriFetch as typeof fetch)(url, opts);
+        res = await (tauriFetch as typeof fetch)(wire, opts);
       } catch (e) {
         if (controller.signal.aborted) throw failure(e);
         try {
-          res = await fetch(url, stripForbidden(opts));
+          res = await fetch(wire, stripForbidden(opts));
         } catch (fallbackErr) {
           throw failure(fallbackErr, e);
         }
       }
     } else {
       try {
-        res = await fetch(url, stripForbidden(opts));
+        res = await fetch(wire, stripForbidden(opts));
       } catch (e) {
         throw failure(e);
       }

@@ -497,7 +497,7 @@ object TelegramBot {
      *  listener's own call, which a restart cuts off. */
     private fun call(tok: String, method: String, body: JSONObject?, readMs: Int, gen: Int?): Pair<Int, String>? {
         val c = try {
-            (URL("$API$tok/$method").openConnection() as HttpURLConnection).apply {
+            (URL(LabNet.url("$API$tok/$method")).openConnection() as HttpURLConnection).apply {
                 requestMethod = if (body == null) "GET" else "POST"
                 connectTimeout = 15_000
                 readTimeout = readMs

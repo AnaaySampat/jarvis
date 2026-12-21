@@ -12,7 +12,16 @@ android {
         consumerProguardFiles("proguard-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
+        getByName("debug") {
+            // The lab's switch (LabNet.kt). Debug only: release has no such field, so nothing
+            // that reads it compiles there.
+            val lab = providers.environmentVariable("JARVIS_LAB").orNull == "1"
+            buildConfigField("boolean", "LAB", "$lab")
+        }
         getByName("release") {
             isMinifyEnabled = false
             proguardFiles(

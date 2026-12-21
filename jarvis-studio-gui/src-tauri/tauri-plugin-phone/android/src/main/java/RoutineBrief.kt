@@ -267,7 +267,7 @@ object RoutineBrief {
     }
 
     private fun weather(p: Place): Weather? = try {
-        val conn = (URL(weatherUrl(p)).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(LabNet.url(weatherUrl(p))).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 8_000
         }

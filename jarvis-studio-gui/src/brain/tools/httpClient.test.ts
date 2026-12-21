@@ -221,3 +221,54 @@ describe("on the phone, through the real HTTP plugin", () => {
     expect(calls.filter((c) => c.includes("cancel"))).toEqual([]);
   });
 });
+
+describe("the lab's address", () => {
+  const url = "https://api.groq.com/openai/v1/models?limit=5";
+
+  /** The client as a build with this flag has it, and every address it asks for. */
+  async function client(lab: boolean | undefined, answer: () => Promise<Response>) {
+    vi.resetModules();
+    if (lab !== undefined) vi.stubGlobal("__JARVIS_LAB__", lab);
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (to: string) => {
+      asked.push(to);
+      return answer();
+    });
+    return { asked, fetch: (await import("./httpClient")).resilientFetch };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("is never used outside a lab build", async () => {
+    for (const lab of [undefined, false]) {
+      const real = await client(lab, async () => new Response("ok"));
+      await real.fetch(url);
+      await real.fetch("http://192.168.0.9:8931/mcp");
+      expect(real.asked).toEqual([url, "http://192.168.0.9:8931/mcp"]);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("takes https in a lab build, and leaves http alone", async () => {
+    const lab = await client(true, async () => new Response("ok"));
+    await lab.fetch(url);
+    await lab.fetch("http://192.168.0.9:8931/mcp");
+    expect(lab.asked).toEqual([
+      "http://127.0.0.1:8787/api.groq.com/openai/v1/models?limit=5",
+      "http://192.168.0.9:8931/mcp",
+    ]);
+  });
+
+  it("still names the real host when a lab request fails", async () => {
+    const lab = await client(true, async () => {
+      throw new Error("error sending request for url (http://127.0.0.1:8787/api.groq.com/x)");
+    });
+    const err = await lab.fetch(url).catch((e: Error) => e.message);
+    expect(err).toBe(
+      "Network request to api.groq.com failed: error sending request for url (https://api.groq.com/x)",
+    );
+  });
+});
