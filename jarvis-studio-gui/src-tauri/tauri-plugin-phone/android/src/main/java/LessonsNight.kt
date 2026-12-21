@@ -104,7 +104,12 @@ object LessonsNight {
         // Before anything is asked: this night is taken, whatever happens next.
         if (!p.edit().putString(STARTED, night).commit()) return
         val failures = LessonsNightCore.list(p.getString(FAILURES, null))
-        val active = LessonsNightCore.list(p.getString(ACTIVE, null))
+        // With what an earlier night proposed and JARVIS hasn't been opened to take since:
+        // the core doesn't ask about a lesson that is already there.
+        val active = LessonsNightCore.merged(
+            LessonsNightCore.list(p.getString(ACTIVE, null)),
+            LessonsNightCore.list(p.getString(PROPOSED, null)),
+        )
         val prompt = LessonsNightCore.prompt(failures, active, now)
         if (prompt == null) {
             Log.i(TAG, "night $night: nothing to ask")
