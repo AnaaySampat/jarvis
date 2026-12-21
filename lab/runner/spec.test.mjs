@@ -41,6 +41,8 @@ test("no partial passes, unexpected calls fail unless allowed, a blocked step wi
   assert.equal(result(base,[entry],[{n:2}]).verdict,"failed");
   assert.equal(result({...base,allowUnexpected:true},[entry],[{n:2}]).verdict,"passed");
   assert.equal(result(base,[entry],[],"missing step").verdict,"blocked");
+  assert.equal(result(base,[{...entry,ok:false}],[],"missing step").verdict,"blocked");
+  assert.equal(result(base,[{...entry,ok:false,certain:true}],[],"missing step").verdict,"failed");
   assert.equal(result({...base,expect:[...base.expect,{model:{check:1}}]},[entry]).verdict,"blocked");
 });
 

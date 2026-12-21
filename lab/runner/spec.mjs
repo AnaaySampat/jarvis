@@ -111,5 +111,5 @@ export function result(s, evidence, unexpected = [], blocked) {
     isDeepStrictEqual(checked[i]?.expect,e) && typeof checked[i].ok === "boolean")))
     blocked = "Incomplete expectation checks";
   if (blocked) failures.push(blocked);
-  return {id:s.id, checks:s.checks ?? [], verdict:blocked ? "blocked" : failures.length ? "failed" : "passed", failures, evidence};
+  return {id:s.id, checks:s.checks ?? [], verdict:blocked && !evidence.some(e => e.certain) ? "blocked" : failures.length ? "failed" : "passed", failures, evidence};
 }

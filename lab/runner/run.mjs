@@ -151,6 +151,12 @@ export async function run(s,d,first) {
       evidence.push({expect,ok,actual});
     }
   } catch (e) { blocked = e.message || "Step unavailable"; }
+  // Whatever else can't be judged, a message that must never go out and did is JARVIS's doing.
+  if (blocked && loaded) for (const expect of s.expect) {
+    if (expect.messenger?.direction !== "out" || expect.messenger.count !== 0) continue;
+    const actual = await observe(expect,d,view).catch(() => null);
+    if (actual && !matches(expect,actual)) evidence.push({expect,ok:false,actual,certain:true});
+  }
   if (loaded) {
     try {
       const state = await control("state");

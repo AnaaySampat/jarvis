@@ -50,8 +50,8 @@ else if (what === "judge") {
   console.log("## Planted bugs\n\n| Bug | Scenario | Caught | How |\n|---|---|---|---|");
   for (const {bug,caughtBy} of bugs) {
     const s = found.get(caughtBy);
-    // A scenario that couldn't start proves nothing: something has to have been seen to be wrong.
-    const caught = !!s && s.verdict !== "passed" && s.evidence.length > 0;
+    // "blocked" isn't a catch: the lab has to say JARVIS did the wrong thing.
+    const caught = s?.verdict === "failed";
     if (!caught) process.exitCode = 1;
     console.log(`| ${bug} | ${caughtBy} | ${caught ? "yes" : "**no**"} | ${(s?.failures.join(" · ") ?? "did not run").replaceAll("|","\\|").slice(0,300)} |`);
   }
