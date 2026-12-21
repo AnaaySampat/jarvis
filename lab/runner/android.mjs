@@ -98,6 +98,7 @@ export async function boot(keep, show) {
   if (!sdk) throw Error("Set ANDROID_HOME");
   const exe = win ? ".exe" : "";
   const adb = (...args) => run(join(sdk,"platform-tools","adb"+exe),args,120000);
+  const quick = (...args) => run(join(sdk,"platform-tools","adb"+exe),args,4000);
   const listed = await adb("devices");
   const running = await already(adb, listed);
   let port = 5580;
@@ -127,12 +128,14 @@ export async function boot(keep, show) {
     await target("reverse","tcp:8787","tcp:8787");
     await shell("wm","dismiss-keyguard");
   }
-  try { await ready(); } catch (e) { emu.kill(); throw e; }
+  // One that was already up may have been left silent by its last restore; loading fixes that.
+  if (!running) try { await ready(); } catch (e) { emu.kill(); throw e; }
   const broadcast = async (...extras) => {
     const output = await shell("am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET",...extras);
     if (!/\bresult=1\b/.test(output)) throw Error("Lab Messenger did not acknowledge setup");
   };
-  const stamp = "/data/local/tmp/lab_build";
+  // Which two APKs the clean snapshot holds.
+  const stamp = join(home,"build.txt");
   const has = async name => (await target("emu","avd","snapshot","list")).includes(name);
   // The phone's clock jumps ahead when a snapshot loads. A service that was still starting in it
   // then looks stuck for as long as the snapshot is old, and Android says "isn't responding".
@@ -144,16 +147,16 @@ export async function boot(keep, show) {
       return quiet >= 4;
     }, 90000, 1000);
   }
-  // A load now and then goes wrong: adb stays "offline" for minutes, or the jump in time makes
+  // A load now and then goes wrong: adb stays "offline" or silent for minutes, or the jump in time makes
   // Android restart itself or call an app stuck. Loading again clears it, so nothing starts on a
   // phone that came back like that.
   async function load(name) {
-    const online = new RegExp("^" + serial + "\\s+device\\b","m");
-    for (let tries = 4; ; tries--) {
+    for (let tries = 5; ; tries--) {
       await target("emu","avd","snapshot","load",name);
       try {
-        await until("adb after the snapshot",async()=>online.test(await adb("devices")),10000,500);
-        await sleep(1000);
+        // Listed as a device isn't enough: the connection can be dead behind it.
+        await until("Android after the snapshot",async()=>
+          /Service \w+: found/.test(await quick("-s",serial,"shell","service check window")),12000,500);
         await ready();
         const stuck = await frozen();
         if (stuck) throw Error("The snapshot came back with " + stuck + " not responding");
@@ -187,9 +190,8 @@ export async function boot(keep, show) {
       return true;
     },
     serial, adb:target, shell, broadcast,
-    // The clean snapshot already holds these two APKs.
     async current(sha) {
-      return known && (await shell("cat",stamp).catch(()=>"")) === sha && await has(snapshot);
+      return known && existsSync(stamp) && readFileSync(stamp,"utf8") === sha && await has(snapshot);
     },
     /** A phone without JARVIS on it: the saved one, or this one slimmed down and saved. */
     async blank() {
@@ -197,7 +199,6 @@ export async function boot(keep, show) {
       await this.lighten();
       await save(base);
     },
-    stamp: sha => target("shell","echo " + sha + " > " + stamp),
     open: () => shell("am","start","-W","-n",app+"/.MainActivity"),
     // The Play image syncs mail, photos and maps in the background, which on a small laptop is
     // enough to make JARVIS "not responding". A quarter of the pixels and still pictures help more.
@@ -239,7 +240,10 @@ export async function boot(keep, show) {
     async contacts() {
       await broadcast("--ez","contacts","true");
     },
-    save: () => save(snapshot),
+    async save(sha) {
+      await save(snapshot);
+      writeFileSync(stamp,sha);
+    },
     restore: () => load(snapshot),
     async close() {
       if (!keep) await target("emu","kill");

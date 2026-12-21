@@ -160,11 +160,11 @@ export async function webview(device) {
   };
   try {
     const base = "127.0.0.1:"+port;
-    const page = await until("debug JARVIS WebView",async () => {
+    client = await until("debug JARVIS WebView",async () => {
       const list = await (await fetch("http://"+base+"/json/list",{signal:AbortSignal.timeout(2000)})).json();
-      return list.find(p=>p.type === "page" && /^https?:\/\/tauri\.localhost\/(?:index\.html)?(?:[?#]|$)/.test(p.url));
+      const page = list.find(p=>p.type === "page" && /^https?:\/\/tauri\.localhost\/(?:index\.html)?(?:[?#]|$)/.test(p.url));
+      return page && connect("ws://"+base+new URL(page.webSocketDebuggerUrl).pathname);
     },45000);
-    client = await connect("ws://"+base+new URL(page.webSocketDebuggerUrl).pathname);
     const js = client.evaluate;
     await until("JARVIS home",()=>js(ready),45000);
     await until("accessibility service",()=>js(async () =>

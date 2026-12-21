@@ -59,23 +59,26 @@ async function main() {
     else {
       await d.blank();
       await d.install(apk,messenger);
-      await d.stamp(sha);
       await d.open();
       const initial = await webview(d);
       try { await configured(initial,{providerMode:"gemini",model:"gemini-3.6-flash",autoSwitchModels:true},true); }
       finally { await initial.close(); }
-      await d.save();
+      await d.save(sha);
     }
     for (const [index,s] of selected.entries()) {
       const since = Date.now();
-      try {
-        if (index) await d.restore();
-        const view = await webview(d);
-        let entry;
-        try { entry = await run(s,d,view); }
-        finally { await view.close(); }
-        note(entry,since);
-      } catch (e) { note(result(s,[],[],e.message),since); }
+      let view, broken;
+      // Getting the phone ready may be tried again. The scenario itself never is.
+      for (let tries = 3; tries && !view; tries--) {
+        try {
+          if (index || broken) await d.restore();
+          view = await webview(d);
+        } catch (e) { broken = e; }
+      }
+      if (!view) { note(result(s,[],[],broken.message),since); continue; }
+      try { note(await run(s,d,view),since); }
+      catch (e) { note(result(s,[],[],e.message),since); }
+      finally { await view.close().catch(()=>{}); }
     }
   } catch (err) {
     for (const s of selected.slice(report.scenarios.length)) note(result(s,[],[],err.message),started);
