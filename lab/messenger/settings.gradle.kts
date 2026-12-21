@@ -6,3 +6,9 @@ pluginManagement {
     }
 }
 rootProject.name = "messenger"
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
