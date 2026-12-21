@@ -180,7 +180,7 @@ fn classify(f: &ResultFacts, verified: bool) -> ResultStatus {
     let error = f.error.as_deref().unwrap_or("");
     if f.verification.as_ref().is_some_and(|c| c.unverified) {
         ResultStatus::Unverified
-    } else if f.needs_approval || js::test("approval|blocked", "", error) {
+    } else if f.needs_approval || error == "question_parked" || js::test("approval|blocked", "", error) {
         ResultStatus::Blocked
     } else if f.data.acted
         || js::test(
@@ -496,6 +496,13 @@ mod tests {
         })));
         assert_eq!(remote.status, ResultStatus::Succeeded);
         assert_eq!(remote.evidence.first().map(|e| e.id.as_str()), Some("ev-1"));
+    }
+
+    #[test]
+    fn parked_contact_question_is_blocked_until_answered() {
+        let r = agent_result(facts(json!({"ok":false,"error":"question_parked"})));
+        assert_eq!(r.status, ResultStatus::Blocked);
+        assert!(!r.ok);
     }
 
     #[test]
