@@ -13,6 +13,22 @@ inputs:
 runs:
   using: composite
   steps:
+    # Built here once: eight machines each fetching Gradle's files got one of them refused (429).
+    - id: messenger
+      uses: actions/cache@v4
+      with:
+        path: lab/messenger/build/outputs/apk/debug/messenger-debug.apk
+        key: lab-messenger-${{ hashFiles('lab/messenger/src/**', 'lab/messenger/*.kts', 'lab/messenger/*.properties') }}
+    - if: steps.messenger.outputs.cache-hit != 'true'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    - name: Build the stand-in messenger
+      if: steps.messenger.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: jarvis-studio-gui
+      run: bash ./src-tauri/gen/android/gradlew -p ../lab/messenger assembleDebug -q
     - id: apk
       uses: actions/cache@v4
       with:

@@ -15,6 +15,11 @@ runs:
         path: ${{ inputs.apk }}
         key: ${{ inputs.key }}
         fail-on-cache-miss: true
+    - uses: actions/cache/restore@v4
+      with:
+        path: lab/messenger/build/outputs/apk/debug/messenger-debug.apk
+        key: lab-messenger-${{ hashFiles('lab/messenger/src/**', 'lab/messenger/*.kts', 'lab/messenger/*.properties') }}
+        fail-on-cache-miss: true
     - uses: actions/setup-node@v4
       with:
         node-version: 24
@@ -35,10 +40,6 @@ runs:
         (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools \
           "platforms;android-36" "system-images;android-36.1;google_apis_playstore;x86_64" > /dev/null
         df -h / | tail -1
-    - name: Build the stand-in messenger
-      shell: bash
-      working-directory: jarvis-studio-gui
-      run: bash ./src-tauri/gen/android/gradlew -p ../lab/messenger assembleDebug -q
     # The emulator's own software renderer (swiftshader) segfaults on these machines a few minutes
     # in, always; Mesa's on a made-up screen doesn't. Measured 2026-12-21, eight setups side by side.
     - name: Settings for a machine without a graphics card
