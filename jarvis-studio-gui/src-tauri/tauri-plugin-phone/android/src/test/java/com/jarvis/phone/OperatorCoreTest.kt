@@ -658,6 +658,7 @@ class OperatorCoreTest {
         assertFalse(out.ok)
         assertEquals("incomplete", out.error)
         assertEquals("", out.verificationReceipt)
+        assertEquals("screen", EndedBy.cause(out.endedBy))
     }
 
     @Test fun theCheckerSeesAFreshScreenAScreenshotAndTheNotedFacts() {
@@ -886,6 +887,7 @@ class OperatorCoreTest {
         assertTrue(out.steps.any { it.contains("3 scrolls and still looking") })
         assertTrue(m.prompts.any { it.contains("REPLAN") })
         assertTrue(out.summary, out.summary.contains("circles"))
+        assertEquals("model", EndedBy.cause(out.endedBy))
         assertEquals(8, m.prompts.size) // redirected once, stopped at the second cycle
     }
 
@@ -1474,5 +1476,40 @@ class OperatorCoreTest {
         assertFalse(asked)
         assertTrue(out.needsApproval)
         assertTrue(dev.actions.isEmpty())
+    }
+
+    // ── What the scorecard and the lessons read ──
+
+    @Test fun onlyTheModelsOwnChoicesAreItsFault() {
+        val dev = { FakeDevice(listOf(screen(node(0, "Go")))) }
+        val gaveUp = run("press go", dev(), ScriptedModel("""{"do":"fail","summary":"No such thing."}"""))
+        assertEquals("model", EndedBy.cause(gaveUp.endedBy))
+        val unclear = run("press go", dev(), ScriptedModel("hm", "hm", "hm"))
+        assertEquals("model", EndedBy.cause(unclear.endedBy))
+        val limited = run("press go", dev(), ScriptedModel().apply { error = ModelException("429", rateLimited = true) })
+        assertEquals("network", EndedBy.cause(limited.endedBy))
+        val stopped = run("press go", dev(), ScriptedModel(), FakeJournal().apply { stopped = true })
+        assertEquals("", EndedBy.cause(stopped.endedBy))
+        assertEquals("", EndedBy.cause(EndedBy.STEP_LIMIT))
+        assertEquals("", EndedBy.cause(EndedBy.TIME_LIMIT))
+    }
+
+    @Test fun lessonNotesReachThePromptOnlyInTheirOwnApp() {
+        val notes = lessonNotes("""[{"app":"Clock","notes":["Scroll down before you look for a control."]}]""")
+        val model = ScriptedModel("""{"do":"tap","target":0}""", """{"do":"done","summary":"Pressed."}""")
+        val dev = FakeDevice(listOf(screen(node(0, "Go")), screen(node(0, "Timer"), app = "com.clock", gen = 8)))
+        runBlocking {
+            OperatorLoop(
+                dev, model, FakeJournal(),
+                OperatorOptions(taskId = "t1", goal = "press go", plan = false, sleep = {},
+                    notes = { pkg -> if (pkg == "com.clock") notes["Clock"].orEmpty() else emptyList() }),
+                ScriptedModel(pass),
+            ).run()
+        }
+        assertFalse(model.prompts[0].contains("FROM EARLIER TASKS"))
+        assertTrue(model.prompts[1].contains("- Scroll down before you look for a control."))
+        assertTrue(lessonNotes("").isEmpty())
+        assertTrue(lessonNotes("""[{"app":"Clock"}]""").isEmpty())
+        assertEquals(5, lessonNotes("""[{"app":"A","notes":["1","2","3","4","5","6"]}]""")["A"]!!.size)
     }
 }

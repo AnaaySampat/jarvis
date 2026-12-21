@@ -311,6 +311,8 @@ internal class OperatorStartArgs {
     /** The user wants to end up in the driven app (media, an open chat) — don't
      *  bring JARVIS back on success. */
     var stayInApp: Boolean = false
+    /** Notes from the lessons the user turned on, `[{app, notes: []}]`; blank = none. */
+    var lessonsJson: String = ""
 }
 
 @InvokeArg
@@ -2299,6 +2301,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             }
             val error = NativeOperator.start(
                 activity, autonomyDao, taskId, goal, args.consent && risk == "R2", risk, routes, args.stayInApp,
+                args.lessonsJson,
             )
             invoke.resolve(
                 if (error == null) result(true, "Phone task started.")

@@ -115,6 +115,7 @@ export async function executeCall(
         ...deps,
         operationId: operation?.id,
         toolActivity: activity.context,
+        chosenBy: turn.answeredBy,
       }));
   } finally {
     if (!startedReads.has(callIndex)) count(run.metrics, "executing_ms", Date.now() - started);
@@ -231,6 +232,7 @@ function startReadBatch(
     const receipt: ToolResult = await dispatch(toSpec(next.name, next.args), {
       ...deps,
       toolActivity: nextActivity.context,
+      chosenBy: turn.answeredBy,
     }).catch(() => ({
       ok: false,
       error: "read_failed",

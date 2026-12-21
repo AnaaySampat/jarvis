@@ -56,16 +56,55 @@ fn brief(text: &str) -> String {
         .to_owned()
 }
 
+/// A length of time as it is said, or `None` when it's too short to be worth saying.
+fn about(ms: f64) -> Option<String> {
+    let seconds = ms / 1000.0;
+    if !seconds.is_finite() || seconds < 12.5 {
+        None
+    } else if seconds < 57.5 {
+        Some(format!("{} seconds", (seconds / 5.0).round() * 5.0))
+    } else if seconds < 90.0 {
+        Some("a minute".to_owned())
+    } else {
+        Some(format!("{} minutes", (seconds / 60.0).round()))
+    }
+}
+
+/// The one of `names` (apps) that `text` says as whole words, the longest when several do.
+pub fn app_named<'a>(text: &str, names: &'a [String]) -> Option<&'a str> {
+    let words = |s: &str| {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let said = format!(" {} ", words(text));
+    names
+        .iter()
+        .filter(|name| {
+            let name = words(name);
+            !name.is_empty() && said.contains(&format!(" {name} "))
+        })
+        .max_by_key(|name| name.len())
+        .map(String::as_str)
+}
+
 /// The line for a task that just started, or `None` for any other event: a phone task
-/// (its goal), a TV task, or work handed to the paired PC.
-pub fn start_line(ev: &AgentEvent) -> Option<String> {
+/// (its goal), a TV task, or work handed to the paired PC. `usual_ms` is how long phone
+/// tasks in that app have taken (`proof.usual_time`), when enough have been checked.
+pub fn start_line(ev: &AgentEvent, usual_ms: Option<f64>) -> Option<String> {
     match (ev.event.as_str(), ev.data.kind.as_str()) {
         ("agent_task", "phone") => {
             let goal = brief(&ev.data.goal);
-            Some(if goal.is_empty() {
+            let line = if goal.is_empty() {
                 "On it.".to_owned()
             } else {
                 format!("On it: {goal}.")
+            };
+            Some(match usual_ms.and_then(about) {
+                Some(time) => format!("{line} That usually takes about {time}."),
+                None => line,
             })
         }
         ("agent_task", "tv") => Some("On it, on the TV.".to_owned()),
@@ -82,7 +121,35 @@ mod tests {
     use serde_json::json;
 
     fn line(v: serde_json::Value) -> Option<String> {
-        start_line(&serde_json::from_value(v).unwrap())
+        start_line(&serde_json::from_value(v).unwrap(), None)
+    }
+
+    #[test]
+    fn a_phone_task_says_how_long_it_usually_takes() {
+        let said = |ms: f64| {
+            let ev =
+                json!({"event": "agent_task", "data": {"kind": "phone", "goal": "Open Clock"}});
+            start_line(&serde_json::from_value(ev).unwrap(), Some(ms)).unwrap()
+        };
+        assert_eq!(
+            said(41_000.0),
+            "On it: Open Clock. That usually takes about 40 seconds."
+        );
+        assert!(said(70_000.0).ends_with("about a minute."));
+        assert!(said(130_000.0).ends_with("about 2 minutes."));
+        // Over before the sentence would be.
+        assert_eq!(said(6_000.0), "On it: Open Clock.");
+    }
+
+    #[test]
+    fn an_app_is_named_only_by_its_whole_name() {
+        let names = ["YouTube", "YouTube Music", "Clock", "Settings"].map(str::to_owned);
+        let named = |text: &str| app_named(text, &names);
+        assert_eq!(named("play lofi on youtube music"), Some("YouTube Music"));
+        assert_eq!(named("Open YouTube, then stop."), Some("YouTube"));
+        assert_eq!(named("set it for six o'clock"), Some("Clock"));
+        assert_eq!(named("clockwork"), None);
+        assert_eq!(app_named("open it", &["".to_owned()]), None);
     }
 
     #[test]

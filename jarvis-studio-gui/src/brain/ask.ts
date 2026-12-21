@@ -148,6 +148,8 @@ export interface AskOpts {
   /** One line per model request as it settles ("gemini-2.5-flash ok 3.1s", "… HTTP 429 0.4s"):
    *  release builds keep the console from logcat, so the Tasks sheet shows these instead. */
   onAttempt?: (line: string) => void;
+  /** The model whose reply is being returned, as "provider/model". */
+  onAnswered?: (route: string) => void;
 }
 
 /** A failed request in a few words: the HTTP status, or the error's first words. */
@@ -366,6 +368,7 @@ export async function chatOverLadder(
         }
         if (!opts?.longWrite) noteLatency(route, Date.now() - started);
         reportAnswer(route, first, Date.now() - started);
+        opts?.onAnswered?.(`${route.provider}/${route.model}`);
         return settled.reply;
       }
       // The user cancelled — failing over would answer a question nobody asked.

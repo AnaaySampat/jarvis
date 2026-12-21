@@ -18,6 +18,7 @@ import { hasSideEffect, repeatableStep, repeatsUncertain } from "../tools/operat
 import type { LLMReply } from "../providers";
 import { modelToolResult } from "../results";
 import { count } from "../toolMetrics";
+import { noteTool } from "../proof";
 import { TOOL_CALL_LIMIT } from "../orchestration";
 import { fileRequestRefusal, partialReply } from "../replyChecks";
 import { FILE_NOT_BY_PHONE_TASK, wordsInsteadOfFile } from "../tools/attach";
@@ -139,6 +140,10 @@ export async function runToolCalls(
       verdict?.action === "block"
         ? { answer: repeatRefusal(turn, call, verdict.message) }
         : screenCall(turn, call, invalid);
+    // Never dispatched, so counted here: a call its model got wrong. `context.tool` and not
+    // `call.name`, which can be anything a model wrote.
+    if (invalid && call.name !== LOAD_TOOLS && verdict?.action !== "block")
+      noteTool(activity.context.tool, "failed", invalid, 0, turn.answeredBy);
     if (verdict?.action === "block") {
       refused++;
       lastRefused = call.name;

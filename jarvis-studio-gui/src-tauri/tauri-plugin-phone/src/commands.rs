@@ -149,7 +149,7 @@ phone_command!(task_cancel(task_id: String) -> ActionResponse, TaskIdRequest);
 phone_command!(task_status(task_id: String) -> TaskStatusResponse, TaskIdRequest);
 // The native operator's replies are open-ended JSON (step lines, a result object),
 // passed through untouched rather than mirrored field-by-field here.
-phone_command!(operator_start(task_id: String, goal: String, consent: bool, consequence: String, routes_json: String, stay_in_app: bool) -> serde_json::Value, OperatorStartRequest);
+phone_command!(operator_start(task_id: String, goal: String, consent: bool, consequence: String, routes_json: String, stay_in_app: bool, lessons_json: String) -> serde_json::Value, OperatorStartRequest);
 phone_command!(operator_status(task_id: String, since: i32) -> serde_json::Value, OperatorStatusRequest);
 phone_command!(config_secret_set(name: String, value: String) -> ActionResponse, ConfigSecretSetRequest);
 phone_command!(config_secret_get(name: String) -> ConfigSecretResponse, ConfigSecretNameRequest);

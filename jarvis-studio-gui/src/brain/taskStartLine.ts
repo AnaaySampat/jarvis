@@ -5,6 +5,7 @@
  */
 
 import { coreCall } from "./core";
+import { usualPhoneTime } from "./proof";
 
 /** The line for an `onAgentEvent` event that starts a phone, TV or PC task, else null. */
 export function taskStartLine(ev: {
@@ -13,5 +14,9 @@ export function taskStartLine(ev: {
 }): string | null {
   // Only these can start one; the rest (screenshots among them) never cross to the core.
   if (ev.event !== "agent_task" && ev.event !== "agent_message") return null;
-  return coreCall<string | null>("tools.task_start_line", ev);
+  const usual =
+    ev.data?.kind === "phone" && typeof ev.data.goal === "string"
+      ? usualPhoneTime(ev.data.goal)
+      : null;
+  return coreCall<string | null>("tools.task_start_line", ev, usual);
 }

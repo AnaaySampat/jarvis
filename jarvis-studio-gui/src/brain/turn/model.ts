@@ -29,6 +29,9 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
     onAttempt: (line: string) => {
       if (run.metrics) run.metrics.attempts = [...(run.metrics.attempts ?? []), line].slice(-12);
     },
+    onAnswered: (route: string) => {
+      turn.answeredBy = route;
+    },
   };
   try {
     const forced = tools.length > 0;

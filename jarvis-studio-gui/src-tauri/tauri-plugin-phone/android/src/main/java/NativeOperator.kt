@@ -80,6 +80,7 @@ object NativeOperator {
     private const val TAG = "JarvisOperator"
     private const val RESULT_NOTIFICATION_ID = 42022
     private const val ACTION_TIMEOUT_MS = 15_000L
+    private val NOT_IN_NAMES = Regex("[^\\p{L}\\p{M}0-9_.-]+")
     private const val SCREENSHOT_TIMEOUT_MS = 5_000L
     private const val LAUNCH_SETTLE_MS = 4_000L
     private const val LAUNCH_QUIET_MS = 400L
@@ -103,6 +104,12 @@ object NativeOperator {
         /** The model's latest plan, for the task card. */
         @Volatile var plan: List<String> = emptyList()
         @Volatile var outcome: OperatorOutcome? = null
+        /** The last app of the user's the task was in, by its name on the home screen. */
+        @Volatile var app = ""
+        /** The model that answered most of the task's steps ("provider/model"). */
+        @Volatile var route = ""
+        /** What went wrong most, as a code. */
+        @Volatile var code = ""
     }
 
     /** One model route, fully resolved by the TS brain (which owns endpoints and auth):
@@ -229,6 +236,7 @@ object NativeOperator {
         goalRisk: String,
         routes: List<RouteSpec>,
         stayInApp: Boolean = false,
+        lessonsJson: String = "",
     ): String? {
         // Checked and claimed under one lock: two operator_start calls close together
         // (IO threads) would otherwise both pass and run two loops on one screen.
@@ -263,7 +271,13 @@ object NativeOperator {
             // Learn from my phone tasks (MASTERPLAN F6): when the user turned it on, every
             // action that worked is traced as it happens; only a checker-passed run is kept.
             val trace = if (OperatorTraceStore.enabled(app)) OperatorTrace(goal, app.packageName) else null
-            val device: OperatorDevice = AccessibilityDevice(app).let { d -> trace?.let { TracingDevice(d, it) } ?: d }
+            val labels = AppLabels(app)
+            val phone = AccessibilityDevice(app)
+            val seen = object : OperatorDevice by phone {
+                override suspend fun observe() = phone.observe().also { o -> labels.of(o.app)?.let { run.app = it } }
+            }
+            val device: OperatorDevice = trace?.let { TracingDevice(seen, it) } ?: seen
+            val lessons = lessonNotes(lessonsJson)
             val loop = OperatorLoop(
                 device,
                 model,
@@ -286,6 +300,7 @@ object NativeOperator {
                     // JARVIS's own screen is behind the app the task drives.
                     ask = { question, options -> Decisions.askForTask(app, question, options) { journal.isStopped() } },
                     approve = { _, reason -> Decisions.approveForTask(app, reason) { journal.isStopped() } },
+                    notes = { pkg -> labels.of(pkg)?.let { lessons[it] }.orEmpty() },
                 ),
             )
             val outcome = try {
@@ -317,6 +332,8 @@ object NativeOperator {
                     dismissShadeIfOpen()
                 }
             }
+            run.route = model.mainRoute()
+            run.code = loop.failedCodes.maxByOrNull { it.value }?.key.orEmpty()
             // Publish completion only after cleanup so an immediate next run
             // cannot have its STOP hidden by this run's delayed main-thread work.
             run.outcome = final
@@ -367,8 +384,27 @@ object NativeOperator {
                 // The step feed, not o.steps: a crash outcome carries no steps but may have acted.
                 .put("acted", steps.any { isActuationStep(it.optString("kind"), it.optBoolean("ok")) })
                 .put("findings", JSONArray(o.findings))
-                .put("verificationReceipt", o.verificationReceipt),
+                .put("verificationReceipt", o.verificationReceipt)
+                // For the scorecard (brain/proof.ts): codes and names, nothing off the screen.
+                .put("app", run.app)
+                .put("route", run.route)
+                .put("cause", EndedBy.cause(o.endedBy))
+                .put("code", run.code.ifEmpty { o.endedBy }),
         )
+    }
+
+    /** Home-screen names by package, for the apps that have one: a launcher, the keyboard and
+     *  the notification shade don't, and JARVIS itself never counts. */
+    private class AppLabels(private val context: Context) {
+        private val byPackage by lazy {
+            // Letters, digits and spaces: the core keeps no other name ("Disney+" is "Disney").
+            LauncherApps.all(context).associate { it.packageName to it.label.replace(NOT_IN_NAMES, " ").trim().take(60) }
+        }
+
+        // The app list can take seconds to read, so not while JARVIS's own screen is up: by the
+        // next look the operator has read it anyway, to find the app the goal names.
+        fun of(pkg: String): String? =
+            if (pkg == context.packageName) null else byPackage[pkg]?.takeIf { it.isNotEmpty() }
     }
 
     /** Port of runPhoneTask's terminal bookkeeping: success must carry a well-formed
@@ -636,6 +672,16 @@ object NativeOperator {
         private val pacer = RoutePacer(routes.size) { SystemClock.elapsedRealtime() }.apply {
             heldMs.forEachIndexed { i, ms -> hold(i, ms) }
         }
+        /** Answers by route index. */
+        private val answered = IntArray(routes.size)
+
+        /** "provider/model" of the model that answered most, or "" when none did. */
+        fun mainRoute(): String {
+            val names = routes.indices.groupBy { "${routes[it].provider}/${routes[it].model}" }
+            return names.mapValues { (_, at) -> at.sumOf { answered[it] } }
+                .filterValues { it > 0 }.maxByOrNull { it.value }?.key.orEmpty()
+        }
+
         /** Hedged requests outlive the call that lost the race until they're cut off. */
         private val hedgeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -698,7 +744,8 @@ object NativeOperator {
                     // STOP cut the request off (hedged's watcher): no command, and the
                     // dropped connection says nothing about the route, so nothing is benched.
                     if (shouldStop()) return@withContext ""
-                    outcomes.firstNotNullOfOrNull { it.second.getOrNull() }?.let { answer ->
+                    outcomes.firstNotNullOfOrNull { (i, o) -> o.getOrNull()?.let { i to it } }?.let { (from, answer) ->
+                        answered[from]++
                         // A route that failed before the answer arrived still failed.
                         outcomes.forEach { (i, o) ->
                             (o.exceptionOrNull() as? HttpFail)?.takeIf { retryable(it.status) }?.let { bench(i, routes[i], it) }

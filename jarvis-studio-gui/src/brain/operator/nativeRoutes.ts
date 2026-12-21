@@ -11,10 +11,11 @@ import { providerFor } from "../providers";
 import type { NativeRoute } from "./controller";
 
 /** Same ladder as a chat turn, in the "dumb" class under Auto: one small JSON reply
- *  (an operator step, a digest's facts) is mechanical work. */
-export async function nativeRoutes(cfg: BrainConfig): Promise<NativeRoute[]> {
+ *  (an operator step, a digest's facts) is mechanical work. `goal` is the phone task's: the
+ *  models that kept getting tasks like it wrong go to the back (proof.ts). */
+export async function nativeRoutes(cfg: BrainConfig, goal = ""): Promise<NativeRoute[]> {
   const out: NativeRoute[] = [];
-  for (const r of usableRoutes(cfg, "dumb", false)) {
+  for (const r of usableRoutes(cfg, "dumb", false, goal)) {
     try {
       const w = await providerFor(cfg, r.provider).wire(r);
       out.push({ provider: r.provider, keyIndex: r.keyIndex, ...w });

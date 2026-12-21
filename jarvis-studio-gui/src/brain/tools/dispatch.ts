@@ -29,6 +29,7 @@ import {
 } from "../toolActivity";
 import { hasSideEffect, informationOnly } from "./operations";
 import { noteMade } from "../remote/cast";
+import { noteTool } from "../proof";
 import { type DispatchDeps, type Handler, notReady } from "./handlers/shared";
 import { approved } from "../operator/controller";
 import * as agents from "./handlers/agents";
@@ -59,6 +60,16 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
   const started = Date.now();
   let ran = false;
   let progressSequence = 0;
+  // Time spent waiting for the user's answer isn't time the action took.
+  let waited = 0;
+  const answered = async <T>(answer: Promise<T>): Promise<T> => {
+    const asked = Date.now();
+    try {
+      return await answer;
+    } finally {
+      waited += Date.now() - asked;
+    }
+  };
   emitToolActivity(deps.onToolActivity, activity, "queued");
   try {
     const access = deps.getToolAvailability
@@ -97,7 +108,7 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
           ? {
               authorizePhoneAction: async (request) => {
                 emitToolActivity(deps.onToolActivity, activity, "waiting_for_approval");
-                const decision = await deps.authorizePhoneAction!(request);
+                const decision = await answered(deps.authorizePhoneAction!(request));
                 if (approved(decision)) emitToolActivity(deps.onToolActivity, activity, "running");
                 return decision;
               },
@@ -107,7 +118,7 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
           ? {
               askPhoneChoice: async (request) => {
                 emitToolActivity(deps.onToolActivity, activity, "waiting_for_approval");
-                const answer = await deps.askPhoneChoice!(request);
+                const answer = await answered(deps.askPhoneChoice!(request));
                 emitToolActivity(deps.onToolActivity, activity, "running");
                 return answer;
               },
@@ -120,7 +131,9 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
       if (!checked.ok)
         result = { ...result, ok: false, error: "unverified_success", summary: checked.summary };
     }
-    finishToolActivity(deps.onToolActivity, activity, result, started, ran);
+    const receipt = finishToolActivity(deps.onToolActivity, activity, result, started, ran);
+    const ms = Date.now() - started - waited;
+    noteTool(activity.tool, receipt.status, result, ms, deps.chosenBy);
     try {
       // "Put this on the TV" can mean the picture or media JARVIS just made (remote/cast.ts).
       noteMade(spec, result);
@@ -138,6 +151,13 @@ export async function dispatch(spec: ActionSpec, deps: DispatchDeps): Promise<To
         summary: "Execution ended without a confirmed result.",
         elapsedMs: Math.max(0, Date.now() - started),
       },
+    );
+    noteTool(
+      activity.tool,
+      ran && hasSideEffect(spec) ? "unverified" : "failed",
+      { error: "crashed" },
+      Date.now() - started - waited,
+      deps.chosenBy,
     );
     throw error;
   }

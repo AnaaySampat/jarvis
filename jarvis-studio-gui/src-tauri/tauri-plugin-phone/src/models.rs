@@ -413,6 +413,9 @@ pub struct OperatorStartRequest {
     /// Stay in the driven app on success instead of bringing JARVIS back.
     #[serde(rename = "stayInApp", default)]
     pub stay_in_app: bool,
+    /// Notes from the lessons the user turned on, as JSON by app; "" = none.
+    #[serde(rename = "lessonsJson", default)]
+    pub lessons_json: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -25,8 +25,14 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         // validation.ts
         "validate_tool_call" => run(args, validation::validate_tool_call_args),
         // The line said when a long task starts (useBrain.js)
-        "task_start_line" => run(args, |(ev,): (announce::AgentEvent,)| {
-            announce::start_line(&ev)
+        "task_start_line" => run(
+            args,
+            |(ev, usual_ms): (announce::AgentEvent, Option<f64>)| {
+                announce::start_line(&ev, usual_ms)
+            },
+        ),
+        "app_named" => run(args, |(text, names): (String, Vec<String>)| {
+            announce::app_named(&text, &names).map(str::to_owned)
         }),
         // operations.ts
         "has_side_effect" => run(args, |(ty, text, nullish): (String, String, bool)| {
@@ -51,6 +57,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "agent_result" => run(args, |(facts,): (results::ResultFacts,)| {
             results::agent_result(facts)
         }),
+        "outcome" => run(
+            args,
+            |(status, error, cause): (String, String, Option<String>)| {
+                results::outcome(&status, &error, cause.as_deref())
+            },
+        ),
         // toolActivity.ts
         "activity_tool_name" => run(args, |(ty, text): (String, String)| {
             activity::activity_tool_name(&ty, &text)

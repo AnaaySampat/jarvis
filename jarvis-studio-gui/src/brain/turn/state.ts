@@ -135,6 +135,8 @@ export interface TurnState {
   attempted: number;
   /** The repeat guard's count of identical calls in a row (`repeatCheck`). */
   repeatStreak: RepeatStreak;
+  /** "provider/model" of the model whose reply this round runs (proof.ts). */
+  answeredBy?: string;
   /** The first `reply`'s `class` this turn (intentLog.ts): logged, never acted on. */
   intentClass?: string;
 }
