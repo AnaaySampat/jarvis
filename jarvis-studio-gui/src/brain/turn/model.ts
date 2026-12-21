@@ -52,6 +52,10 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
       out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
     }
     noteIntentClass(turn, out);
+    turn.said.push({
+      text: out.text,
+      toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
+    });
     return asAnswer(out);
   } finally {
     count(run.metrics, "choosing_ms", Date.now() - started);

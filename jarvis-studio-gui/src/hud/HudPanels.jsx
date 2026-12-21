@@ -16,6 +16,7 @@ import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
 import MissionsWidget from "./MissionsWidget";
 import LaterRemindersWidget from "./LaterRemindersWidget";
 import { LearnFromTasks } from "./LearnFromTasks";
+import { LessonCard } from "./LessonCard";
 import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
@@ -527,6 +528,13 @@ const MEM_KINDS = [
           color: "#c49bf0",
           note: "What you usually approve: every Send, Call, phone task and PC action you said yes or no to, kept on this phone. Only a record for now. JARVIS still asks every time. Forget a row to clear its count.",
         },
+        {
+          key: "lessons",
+          kind: "lesson",
+          label: "Lessons",
+          color: "#f09bb4",
+          note: "Suggestions from tasks that failed more than once. A lesson does nothing until you turn it on. After that JARVIS keeps it in mind for that app or tool. New ones come from the overnight look at failed tasks, which you turn on in Settings ▸ Diagnostics.",
+        },
       ]
     : []),
 ];
@@ -548,7 +556,9 @@ const memTitle = (key, x) =>
           ? x.label
           : key === "choices"
             ? `${x.said} ${x.name}`
-            : x.name;
+            : key === "lessons"
+              ? `${x.where}: ${x.line}`
+              : x.name;
 
 /** An approvals row's badge: "Always yes (14)", "12 yes in a row", or the plain counts. */
 function approvalBadge(a) {
@@ -596,6 +606,7 @@ export function MemoryOverlay({
     phrasings: m.phrasings || [],
     approvals: m.approvals || [],
     choices: m.choices || [],
+    lessons: m.lessons || [],
   };
 
   useEffect(() => {
@@ -853,6 +864,8 @@ export function MemoryOverlay({
                       "No picks yet. When a name matches two people and you choose one, JARVIS keeps that choice here.",
                     approvals:
                       "No answers yet. Each time you tap Send, Call, Approve or Deny on a JARVIS card, it's noted here.",
+                    lessons:
+                      "No lessons. When the overnight look at failed tasks suggests one, it waits here for you.",
                   }[tab]
                 }
               </p>
@@ -937,6 +950,17 @@ export function MemoryOverlay({
                       <span className="memx-meta">{memDate(c.ts)}</span>
                       {forgetBtn("contactChoice", c.id)}
                     </div>
+                  </li>
+                ))}
+
+              {tab === "lessons" &&
+                list.map((l) => (
+                  <li key={l.id} {...row(l.id)}>
+                    <LessonCard
+                      lesson={l}
+                      forget={forgetBtn("lesson", l.id)}
+                      onChanged={onMemoryChanged}
+                    />
                   </li>
                 ))}
 

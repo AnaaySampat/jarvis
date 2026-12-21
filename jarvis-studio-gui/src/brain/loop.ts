@@ -39,6 +39,7 @@ import {
 } from "./turn/finish";
 import { NOT_REVIEWED } from "./completion";
 import { groupOf } from "./tools/registry";
+import { keepTurn } from "./testCase";
 
 // The reply checks moved to replyChecks.ts (their logic is Rust); importers keep this path.
 export {
@@ -124,6 +125,9 @@ export async function runTurn(
       applyVerdict(output, run, objective, verdict, verificationStarted, turn);
     }
     settleTurn(output, run, objective, scopedDeps, turn);
+    // A continuation's words are JARVIS's own: the turn it continues is the one to keep.
+    if (run.state !== "succeeded" && !deps.resumeRun)
+      keepTurn(run.id, messages, fullTools ?? tools, turn.said, executionResults);
     output.intent = {
       ...(turn.intentClass ? { class: turn.intentClass } : {}),
       groups: [

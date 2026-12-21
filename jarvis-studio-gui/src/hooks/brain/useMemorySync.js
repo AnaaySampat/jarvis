@@ -24,6 +24,8 @@ import { forgetContactChoice, listContactChoices } from "../../brain/memory/cont
 import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
 import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
 import { exchangeLessons } from "../../brain/lessonsNight";
+import { forgetLesson, lessons } from "../../brain/proof";
+import { toolActivity } from "../../brain/toolActivity";
 import { benchFromNative } from "../../brain/ask";
 import { LocationService } from "../../brain/tools/location";
 import { inTauri } from "../../brain/tools/httpClient";
@@ -99,6 +101,16 @@ export function useMemorySync({
         said: c.key,
         name: c.name,
         ts: c.at,
+      })),
+      // Phone only: what the nightly look at failed tasks suggested (brain/proof.ts).
+      lessons: lessons().map((l) => ({
+        id: l.id,
+        where: l.app || toolActivity(l.action).title,
+        line: l.line,
+        model: l.route,
+        because: l.because,
+        state: l.state,
+        ts: l.made,
       })),
       // Phone only: the approval ledger (memory/approvals.ts), a record JARVIS never acts on.
       approvals: usualApprovals().map((a) => ({
@@ -272,6 +284,8 @@ export function useMemorySync({
         forgetContactChoice(id);
       } else if (kind === "approval") {
         forgetApproval(id);
+      } else if (kind === "lesson") {
+        if (!forgetLesson(id)) res = { ok: false, summary: "That lesson couldn't be removed." };
       } else if (kind === "conversation") {
         const turns = await memoryRef.current.loadRecent(id);
         await memoryRef.current.deleteRecent(id);

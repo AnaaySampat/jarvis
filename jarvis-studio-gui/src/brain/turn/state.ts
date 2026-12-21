@@ -13,6 +13,7 @@ import { coreCall } from "../core";
 import { LOAD_TOOLS } from "../tools/registry";
 import { pastResults } from "../replyChecks";
 import type { ToolActivityContext } from "../toolActivity";
+import type { Said } from "../testCase";
 
 const MAX_TOOL_ROUNDS = 3; // backstop against runaway tool loops (cf. cycle guard)
 
@@ -135,6 +136,8 @@ export interface TurnState {
   attempted: number;
   /** The repeat guard's count of identical calls in a row (`repeatCheck`). */
   repeatStreak: RepeatStreak;
+  /** Every reply of the model's this turn, as it came (testCase.ts). */
+  said: Said[];
   /** "provider/model" of the model whose reply this round runs (proof.ts). */
   answeredBy?: string;
   /** The first `reply`'s `class` this turn (intentLog.ts): logged, never acted on. */
@@ -204,6 +207,7 @@ export function newTurnState(
     progressSignatures: [],
     attempted: 0,
     repeatStreak: { key: "", count: 0 },
+    said: [],
   };
 }
 
