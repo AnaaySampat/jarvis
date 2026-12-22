@@ -24,6 +24,10 @@ import org.json.JSONObject
  * JS polls the log (`poll_intent_fires`, never the event bridge, ARCHITECTURE §5) and
  * counts the fire in its own list. Until it does, the copy here keeps its own count, so a
  * second arrival within the cooldown posts nothing.
+ *
+ * Android stops the notification listener with JARVIS's process (swiped from Recents, an
+ * update) and never replays what was posted until it's bound again, so the listener hands
+ * over what is already showing when it connects ([onConnected]).
  */
 object StandingIntents {
     private const val TAG = "StandingIntents"
@@ -42,7 +46,12 @@ object StandingIntents {
         val expires: Long,
         val cooldownMs: Long,
         val left: Int,
+        /** When the user asked for it. */
+        val created: Long = 0,
     )
+
+    /** A message showing in the shade: who it's from, and when it was sent. */
+    data class Heard(val who: String, val at: Long)
 
     data class Fire(val seq: Int, val id: String, val at: Long)
 
@@ -90,6 +99,7 @@ object StandingIntents {
             Watch(
                 id, on, o.optString("from"), o.optString("text"),
                 o.optLong("notBefore"), o.optLong("expires"), o.optLong("cooldownMs"), o.optInt("left"),
+                o.optLong("created"),
             )
         }
     }
@@ -97,7 +107,7 @@ object StandingIntents {
     fun toJson(list: List<Watch>): String = JSONArray(list.map { w ->
         JSONObject().put("id", w.id).put("on", w.on).put("from", w.from).put("text", w.text)
             .put("notBefore", w.notBefore).put("expires", w.expires)
-            .put("cooldownMs", w.cooldownMs).put("left", w.left)
+            .put("cooldownMs", w.cooldownMs).put("left", w.left).put("created", w.created)
     }).toString()
 
     /** The intents event [on] fires at [now]; for a message, the ones waiting for one of
@@ -107,6 +117,14 @@ object StandingIntents {
             w.on == on && w.left > 0 && now >= w.notBefore && now < w.expires &&
                 (on != "message" || senders.any { DirectMatch.titleMatches(it, w.from) })
         }
+
+    /** The intents that [messages], already showing when the listener came back, should
+     *  have fired. Each is judged at the time it was sent, so one from before the intent
+     *  was asked for doesn't count, nor one that already fired it (that began a cooldown
+     *  which ends after the message). */
+    fun missed(list: List<Watch>, messages: List<Heard>): List<Watch> = list.filter { w ->
+        messages.any { it.at >= w.created && due(listOf(w), "message", it.at, listOf(it.who)).isNotEmpty() }
+    }
 
     /** The list after [fired] fired at [now]: each waits out its cooldown, with one fewer
      *  fire; one with none left goes. */
@@ -149,7 +167,7 @@ object StandingIntents {
 
     /** The phone got home (ArrivalWatcher). */
     fun onArrival(ctx: Context, now: Long = System.currentTimeMillis()) {
-        fireDue(ctx, "home", now, emptyList(), "You're home")
+        fire(ctx, "home", now, "You're home") { due(it, "home", now) }
     }
 
     /** A notification was posted: a message from someone an intent waits for? */
@@ -157,14 +175,31 @@ object StandingIntents {
         val app = messageApp(sbn.packageName) ?: return
         if (sbn.isOngoing || !hasMessage(ctx)) return
         val now = System.currentTimeMillis()
-        val senders = senders(sbn.notification, now)
+        val senders = heard(sbn.notification, now).map { it.who }.distinct()
         if (senders.isEmpty()) return
-        fireDue(ctx, "message", now, senders, "${senders.first()} messaged you on $app")
+        fire(ctx, "message", now, "${senders.first()} messaged you on $app") { due(it, "message", now, senders) }
     }
 
-    /** Who a message notification is from: the chat's title for a one-to-one chat, each
-     *  fresh message's sender in a group, the title of a message or email otherwise. */
-    private fun senders(n: Notification, now: Long): List<String> {
+    /** The listener is connected again, with [showing] in the shade: did a message come
+     *  while it was away? */
+    fun onConnected(ctx: Context, showing: List<StatusBarNotification>) {
+        if (!hasMessage(ctx)) return
+        val now = System.currentTimeMillis()
+        for (sbn in showing) {
+            val app = messageApp(sbn.packageName) ?: continue
+            if (sbn.isOngoing) continue
+            val messages = heard(sbn.notification, now)
+            if (messages.isEmpty()) continue
+            fire(ctx, "message", now, "${messages.first().who} messaged you on $app", ", already showing") {
+                missed(it, messages)
+            }
+        }
+    }
+
+    /** The fresh messages a notification shows. Each is from the chat's title in a
+     *  one-to-one chat (the newest stands for them all), its own sender in a group, and the
+     *  title of a message or email otherwise. */
+    private fun heard(n: Notification, now: Long): List<Heard> {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return emptyList()
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
@@ -172,18 +207,22 @@ object StandingIntents {
             val fresh = style.messages.filter { now - it.timestamp <= FRESH_MS }
             if (fresh.isEmpty()) return emptyList()
             if (!style.isGroupConversation) {
-                return listOf((style.conversationTitle?.toString() ?: title).trim()).filter { it.isNotEmpty() }
+                val chat = (style.conversationTitle?.toString() ?: title).trim()
+                return if (chat.isEmpty()) emptyList() else listOf(Heard(chat, fresh.maxOf { it.timestamp }))
             }
-            return fresh.mapNotNull { it.person?.name?.toString()?.trim() }.filter { it.isNotEmpty() }.distinct()
+            return fresh.mapNotNull { m ->
+                m.person?.name?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { Heard(it, m.timestamp) }
+            }
         }
         val messageLike = n.category == Notification.CATEGORY_MESSAGE || n.category == Notification.CATEGORY_EMAIL
-        return if (messageLike && title.isNotEmpty() && now - n.`when` <= FRESH_MS) listOf(title) else emptyList()
+        return if (messageLike && title.isNotEmpty() && now - n.`when` <= FRESH_MS) listOf(Heard(title, n.`when`)) else emptyList()
     }
 
+    /** Post and log what [pick] takes from the list. [note] only goes in the log line. */
     @Synchronized
-    private fun fireDue(ctx: Context, on: String, now: Long, senders: List<String>, why: String) {
+    private fun fire(ctx: Context, on: String, now: Long, why: String, note: String = "", pick: (List<Watch>) -> List<Watch>) {
         val all = list(ctx)
-        val fired = due(all, on, now, senders)
+        val fired = pick(all)
         if (fired.isEmpty()) return
         val p = prefs(ctx)
         var seq = p.getInt("seq", 0)
@@ -200,7 +239,7 @@ object StandingIntents {
             .putString("fires", kept.toString())
             .putInt("seq", seq)
             .apply()
-        Log.i(TAG, "${fired.size} standing reminder(s) on $on")
+        Log.i(TAG, "${fired.size} standing reminder(s) on $on$note")
         fired.forEach { post(ctx, it, why) }
     }
 

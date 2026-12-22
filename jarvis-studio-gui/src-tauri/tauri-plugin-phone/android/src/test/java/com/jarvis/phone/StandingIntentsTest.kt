@@ -42,6 +42,44 @@ class StandingIntentsTest {
     }
 
     @Test
+    fun aMessageThatCameWhileTheListenerWasAwayStillFires() {
+        // Swiped from Recents, JARVIS's process ends; Android binds the listener again a
+        // second or more later and never replays what was posted in between.
+        val asked = mum.copy(created = day)
+        val came = StandingIntents.Heard("Mum", day + 7_000)
+        assertEquals(listOf("m"), StandingIntents.missed(listOf(home, asked), listOf(came)).map { it.id })
+        // Someone else's isn't Mum's.
+        assertTrue(StandingIntents.missed(listOf(asked), listOf(came.copy(who = "Mumbai Office"))).isEmpty())
+        // Already showing when the user asked: not the message being waited for.
+        assertTrue(StandingIntents.missed(listOf(asked), listOf(came.copy(at = day - 1))).isEmpty())
+        // In a group the names go with their own times: Mum's was the old one.
+        val group = listOf(StandingIntents.Heard("Mum", day - 1), StandingIntents.Heard("Priya", day + 7_000))
+        assertTrue(StandingIntents.missed(listOf(asked), group).isEmpty())
+    }
+
+    @Test
+    fun aMessageThatAlreadyFiredDoesNotFireAgainWhenTheListenerComesBack() {
+        val often = mum.copy(created = day, left = 3)
+        val came = listOf(StandingIntents.Heard("Mum", day + 7_000))
+        val fired = StandingIntents.due(listOf(often), "message", day + 7_500, listOf("Mum"))
+        val after = StandingIntents.afterFiring(listOf(often), fired, day + 7_500)
+        assertEquals(1, after.size)
+        assertTrue(StandingIntents.missed(after, came).isEmpty())
+        // Nor once its cooldown is over: the message came before that.
+        assertTrue(StandingIntents.missed(after, came + StandingIntents.Heard("Mum", day + 8_000)).isEmpty())
+        // The next one after the cooldown does.
+        assertEquals(1, StandingIntents.missed(after, listOf(StandingIntents.Heard("Mum", 2 * day + 8_000))).size)
+    }
+
+    @Test
+    fun whenItWasAskedSurvivesTheStoredList() {
+        val asked = mum.copy(created = day)
+        assertEquals(listOf(asked), StandingIntents.parse(StandingIntents.toJson(listOf(asked))))
+        // A list stored before this field was sent.
+        assertEquals(0L, StandingIntents.parse("""[{"id":"h2","on":"home","left":1}]""").single().created)
+    }
+
+    @Test
     fun onlyAMessagingAppCanStandForSomeoneMessaging() {
         assertEquals("WhatsApp", StandingIntents.messageApp("com.whatsapp"))
         assertEquals("Messages", StandingIntents.messageApp("com.google.android.apps.messaging"))

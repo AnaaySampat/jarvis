@@ -174,6 +174,8 @@ pub struct Watch {
     pub cooldown_ms: f64,
     /// Fires left.
     pub left: u32,
+    /// When the user asked: a message sent before that isn't the one waited for.
+    pub created: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -641,6 +643,7 @@ pub fn watch(list: &[Intent], now: f64) -> Vec<Watch> {
             expires: i.expires,
             cooldown_ms: i.cooldown_ms,
             left: i.max_fires.saturating_sub(i.fires),
+            created: i.created,
         })
         .collect()
 }
@@ -901,6 +904,9 @@ mod tests {
         let w = watch(&list, NOW);
         assert_eq!(w.len(), 2);
         assert_eq!(w.get(1).and_then(|x| x.from.clone()), Some("Mum".into()));
+        // The phone needs to know when it was asked: an older message isn't the one.
+        let sent = serde_json::to_value(&w).unwrap_or_default();
+        assert_eq!(sent.pointer("/1/created"), Some(&serde_json::json!(NOW)));
         // A home/message intent never fires from chat.
         assert!(chat(list.clone(), "I'm home, Mum", NOW).fired.is_empty());
 
