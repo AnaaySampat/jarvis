@@ -83,6 +83,11 @@ class JarvisNotificationListener : NotificationListenerService() {
         // Nor is a message that came while this was unbound ever posted here: Android
         // doesn't replay it.
         try {
+            activeNotifications?.let { WhatsAppInbox.onConnected(this, it.toList()) }
+        } catch (e: Exception) {
+            android.util.Log.w("JarvisNotifications", "WhatsApp check failed: ${e.message}")
+        }
+        try {
             activeNotifications?.let { StandingIntents.onConnected(this, it.toList()) }
         } catch (e: Exception) {
             android.util.Log.w("JarvisNotifications", "standing intent check failed: ${e.message}")

@@ -152,6 +152,15 @@ object WhatsAppInbox {
         route(context, synchronized(this) { queueOf(context).offer(chat, System.currentTimeMillis()) })
     }
 
+    /** The listener is connected, with [showing] in the shade: commands that came while it
+     *  was away, or that nothing had taken when JARVIS's process ended. */
+    fun onConnected(context: Context, showing: List<StatusBarNotification>) {
+        load(context)
+        if (enabled != true || allowed.isEmpty()) return
+        val chats = showing.mapNotNull { chat(context, it) }
+        route(context, synchronized(this) { queueOf(context).connected(chats, System.currentTimeMillis()) })
+    }
+
     /** A listed contact's chat, as [sbn] shows it; null when it's anything else, or this is
      *  off. */
     private fun chat(context: Context, sbn: StatusBarNotification): WhatsAppQueue.Chat? {

@@ -40,6 +40,8 @@ internal class WhatsAppQueue(private val disk: Disk, now: Long) {
     private var since = 0L
     /** Per chat: the newest command handed over. */
     private val marks = HashMap<String, Long>()
+    /** Nothing was stored: what an earlier version answered isn't known. */
+    private var first = true
     /** Per chat, this process: the newest message looked at, and the last command handed over. */
     private val seen = HashMap<String, Long>()
     private val last = HashMap<String, Int>()
@@ -49,14 +51,14 @@ internal class WhatsAppQueue(private val disk: Disk, now: Long) {
     private val claimed = HashMap<Int, Before>()
 
     init {
-        val kept = runCatching {
+        runCatching {
             val o = JSONObject(disk.marks)
             val chats = o.getJSONObject("chats")
             for (k in chats.keys()) marks[k] = chats.getLong(k)
             since = o.getLong("since")
-        }.isSuccess
-        // The first time, what an earlier version answered isn't known: none of it counts.
-        if (!kept) startFrom(now)
+            first = false
+        }
+        if (first) startFrom(now, known = false)
     }
 
     /** The commands in [chat] not looked at before, queued. */
@@ -77,10 +79,24 @@ internal class WhatsAppQueue(private val disk: Disk, now: Long) {
         return fresh
     }
 
+    /** The listener is connected, with these [chats] showing: the commands that came while
+     *  it was away, or that nothing had taken when the process ended. The first time there's
+     *  no telling which of them were answered, so none are run. */
+    fun connected(chats: List<Chat>, now: Long): List<Command> {
+        if (!first) return chats.flatMap { offer(it, now) }
+        first = false
+        for (c in chats) c.messages.maxOfOrNull { it.at }?.let { mark(id(c.key), it) }
+        save()
+        return emptyList()
+    }
+
     /** Only what is sent after [now] counts: WhatsApp was just switched on, or who may
      *  command JARVIS changed. */
-    fun startFrom(now: Long) {
+    fun startFrom(now: Long) = startFrom(now, known = true)
+
+    private fun startFrom(now: Long, known: Boolean) {
         since = maxOf(since, now)
+        if (known) first = false
         save()
     }
 

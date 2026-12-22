@@ -174,4 +174,50 @@ class WhatsAppQueueTest {
         val q = started(disk())
         assertTrue(q.offer(chat(Message(t, "Jarvis, torch on", mine = true)), t).isEmpty())
     }
+
+    // ── What is showing when the listener connects ──
+
+    @Test
+    fun aCommandNothingHadTakenComesBackOnce() {
+        val disk = disk()
+        started(disk).offer(chat(torch), t)
+
+        val again = started(disk, t + minute)
+        val back = again.connected(listOf(chat(torch)), t + minute)
+        assertEquals(listOf("torch on" to t), back.map { it.text to it.at })
+        assertTrue(again.connected(listOf(chat(torch)), t + minute).isEmpty()) // bound again, same process
+        assertEquals(back, again.poll(0))
+        assertTrue(started(disk, t + 2 * minute).connected(listOf(chat(torch)), t + 2 * minute).isEmpty())
+        // Too old by then: not run at all.
+        val late = disk()
+        started(late).offer(chat(torch), t)
+        assertTrue(started(late, t + 11 * minute).connected(listOf(chat(torch)), t + 11 * minute).isEmpty())
+    }
+
+    @Test
+    fun oneThatCameWhileTheListenerWasAwayRunsNextToOneAlreadyAnswered() {
+        val disk = disk()
+        val q = started(disk)
+        q.offer(chat(torch), t)
+        q.poll(0)
+        q.remove(1)
+        val showing = chat(torch, replied(t + 5_000), said("Jarvis, torch off", t + minute))
+        val back = started(disk, t + minute).connected(listOf(showing, chat(said("hi", t), who = "Mum")), t + minute)
+        assertEquals(listOf("torch off"), back.map { it.text })
+    }
+
+    @Test
+    fun whatIsShowingOnTheFirstStartNeverRunsEvenWithTheClockBehind() {
+        val disk = FakeDisk()
+        val q = started(disk, t)
+        // Answered by the version before this one, and sent a minute from now by this phone's clock.
+        val ahead = said("Jarvis, torch on", t + minute)
+        assertTrue(q.connected(listOf(chat(ahead)), t).isEmpty())
+        assertTrue(q.offer(chat(ahead, said("thanks", t + 2 * minute)), t + 2 * minute).isEmpty())
+        assertTrue(started(disk, t + 3 * minute).connected(listOf(chat(ahead)), t + 3 * minute).isEmpty())
+        // Only that once: from then on a waiting command is known to be waiting.
+        q.offer(chat(ahead, said("Jarvis, torch off", t + 3 * minute)), t + 3 * minute)
+        val again = started(disk, t + 4 * minute).connected(listOf(chat(ahead, said("Jarvis, torch off", t + 3 * minute))), t + 4 * minute)
+        assertEquals(listOf("torch off"), again.map { it.text })
+    }
 }
