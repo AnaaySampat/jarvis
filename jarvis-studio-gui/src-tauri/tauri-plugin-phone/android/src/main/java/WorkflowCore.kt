@@ -417,26 +417,43 @@ class WorkflowRun(
             OperatorAnswer.Declined -> return "declined" to " You said no, so “$label” wasn't pressed and nothing was sent."
             OperatorAnswer.NoAnswer -> return "no_answer" to " Nobody answered, so “$label” wasn't pressed and nothing was sent."
         }
-        // The screen may have moved while the user decided: find it again, now.
-        val now = device.observe()
-        val (again, obs2, _) = resolve(fix(b.selector), now)
-        if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
-        if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
-        // The OK was for this chat and these words. Unlocking and the decision screen can
-        // land the phone elsewhere, so press only if the same app and typed text are still
-        // showing (another chat's box won't hold this message).
-        if (!sameMoment(obs, obs2)) {
-            return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
-        }
-        val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
-        if (!r.ok) return "failed" to " I couldn't press “$label”: ${r.summary}. Nothing was sent."
-        onStep("Tap “$label”", true, "tap")
-        // Not cut short by STOP: it was pressed, and the user is owed what came of it.
-        val waited = await(b.postconditions, obs2, countChecked = false, stoppable = false)
-        return if (waited == null) {
-            "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
-        } else {
-            "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
+        var tries = 0
+        while (true) {
+            // The screen may have moved while the user decided: find it again, now.
+            val (again, obs2, _) = resolve(fix(b.selector), device.observe())
+            if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
+            if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+            // The OK was for this chat and these words. Unlocking and the decision screen can
+            // land the phone elsewhere, so press only if the same app and typed text are still
+            // showing (another chat's box won't hold this message).
+            if (!sameMoment(obs, obs2)) {
+                return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
+            }
+            checkStop()
+            val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
+            val why = r.summary.trimEnd('.')
+            if (r.ok) {
+                onStep("Tap “$label”", true, "tap")
+                // Not cut short by STOP: it was pressed, and the user is owed what came of it.
+                val waited = await(b.postconditions, obs2, countChecked = false, stoppable = false)
+                return if (waited == null) {
+                    "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
+                } else {
+                    "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
+                }
+            }
+            // The shade and the decision screen closing move the screen on for a second after
+            // the OK. That refusal comes before any press, so look again and ask every
+            // question above again, a few times.
+            if (r.code == "stale_observation" && tries < OperatorLoop.STALE_RETRIES) {
+                delay(OperatorLoop.STALE_SETTLE_MS * ++tries)
+                continue
+            }
+            if (r.code !in NOT_PRESSED) {
+                onStep("Tap “$label” — not confirmed: $why", false, "tap")
+                return "unverified" to " I tried to press “$label”, but the phone didn't confirm it ($why). It may have gone through, so please check before sending it again."
+            }
+            return "failed" to " I couldn't press “$label”: $why. Nothing was sent."
         }
     }
 
@@ -712,6 +729,11 @@ class WorkflowRun(
     companion object {
         /** Repairs by the operator in one run; past that the run ends as drift. */
         const val MAX_OPERATOR_REPAIRS = 2
+
+        /** Refusals from before the press. After any other failure (STOP just after Android
+         *  took the click, a gesture never reported) the message may have gone out. */
+        private val NOT_PRESSED =
+            setOf("stale_observation", "device_locked", "target_disabled", "action_failed", "service_off")
 
         fun selectorJson(s: WfSelector): JSONObject = JSONObject().put("packageName", s.packageName).apply {
             if (s.resourceId.isNotEmpty()) put("resourceId", s.resourceId)

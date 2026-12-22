@@ -27,6 +27,9 @@ class WorkflowAtlasTest {
         /** A name inside a message, below the header: a reply that quotes someone. */
         var quoted = ""
         val actions = mutableListOf<String>()
+        /** What the next presses of Send answer instead of pressing; [onRefusal] runs with each. */
+        val refusals = ArrayDeque<OpResult>()
+        var onRefusal: () -> Unit = {}
         private var gen = 0L
 
         override suspend fun observe(): OpObservation {
@@ -61,6 +64,11 @@ class WorkflowAtlasTest {
                 actions += "row:$header"
                 screen = "chat"
                 return OpResult(true, "tapped")
+            }
+            refusals.removeFirstOrNull()?.let {
+                actions += "refused:${it.code}"
+                onRefusal()
+                return it
             }
             actions += "tap:${target.index}"
             if (screen == "chat" && target.index == 1 && !inert) screen = "sent"
@@ -151,6 +159,79 @@ class WorkflowAtlasTest {
         assertFalse(out.ok)
         assertEquals("brink_unverified", out.kind)
         assertNull(out.receipt)
+    }
+
+    private val stale = OpResult(false, "The screen changed before the action.", "stale_observation")
+    private val yes: suspend (String) -> OperatorAnswer = { OperatorAnswer.Picked("yes") }
+
+    @Test
+    fun aScreenStillSettlingAfterYourYesIsLookedAtAgainAndSendIsPressedOnce() {
+        val chat = FakeChat().apply { refusals += listOf(stale, stale) }
+        val out = run(chat, approve = yes)
+        assertEquals(out.summary, "pressed", out.brink)
+        assertEquals(
+            listOf("open", "set:running late", "refused:stale_observation", "refused:stale_observation", "tap:1"),
+            chat.actions,
+        )
+    }
+
+    @Test
+    fun anotherChatOrDraftWhileTheScreenSettlesIsNeverSentTo() {
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        for (change in listOf("recipient", "draft", "app")) {
+            val chat = FakeChat(withList = true).apply {
+                refusals += stale
+                onRefusal = {
+                    when (change) {
+                        "recipient" -> header = "Mom"
+                        "draft" -> typed = "other words"
+                        else -> screen = "jarvis"
+                    }
+                }
+            }
+            val out = run(chat, Workflow.parse(contactJson()), approve = yes, params = params)
+            assertTrue("$change: ${out.brink}", out.brink == if (change == "app") "gone" else "changed")
+            assertFalse(change, chat.actions.contains("tap:1"))
+        }
+    }
+
+    @Test
+    fun aScreenThatNeverSettlesEndsTheTriesAndSaysNothingWasSent() {
+        val chat = FakeChat().apply { repeat(50) { refusals += stale } }
+        val out = run(chat, approve = yes)
+        assertEquals("brink_failed", out.kind)
+        assertEquals(4, chat.actions.count { it.startsWith("refused") })
+        assertTrue(out.summary, out.summary.endsWith("I couldn't press “Send”: The screen changed before the action. Nothing was sent."))
+    }
+
+    @Test
+    fun stopWhileTheScreenSettlesPressesNothing() {
+        val chat = FakeChat().apply { refusals += stale }
+        val out = run(chat, approve = yes, stop = { chat.actions.lastOrNull() == "refused:stale_observation" })
+        assertEquals("cancelled", out.kind)
+        assertFalse(chat.actions.contains("tap:1"))
+    }
+
+    @Test
+    fun onlyAStaleScreenIsTriedAgain() {
+        for (code in listOf("action_failed", "device_locked", "target_disabled", "service_off")) {
+            val chat = FakeChat().apply { refusals += OpResult(false, "No.", code) }
+            val out = run(chat, approve = yes)
+            assertEquals(code, "brink_failed", out.kind)
+            assertEquals(listOf("open", "set:running late", "refused:$code"), chat.actions)
+        }
+    }
+
+    @Test
+    fun aPressThatMayHaveLandedIsNeverRepeatedNorCalledUnsent() {
+        // STOP right after Android took the click, or no word back about the gesture.
+        for (code in listOf("cancelled", "gesture_timeout", "native_timeout", "something_new")) {
+            val chat = FakeChat().apply { refusals += OpResult(false, "Action cancelled by STOP.", code) }
+            val out = run(chat, approve = yes)
+            assertEquals(code, "brink_unverified", out.kind)
+            assertFalse(out.summary, out.summary.contains("Nothing was sent"))
+            assertEquals(listOf("open", "set:running late", "refused:$code"), chat.actions)
+        }
     }
 
     @Test
