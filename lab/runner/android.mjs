@@ -238,6 +238,7 @@ export async function boot(keep, show) {
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
     swipeAway: () => swipeAway({shell,screen}),
+    lock: () => lock({shell,screen}),
     unlock: () => unlock({shell,screen}),
     setClock: to => setClock({shell},to),
     async install(apk, messenger) {
@@ -338,6 +339,24 @@ export async function swipeAway({shell, screen}, pause = 1500) {
 
 /** The lab phone's PIN. */
 export const pin = "4826";
+
+/** Locks the phone and shows its lock screen. Woken a moment after it was put to sleep, Android can draw the
+ *  clock and nothing else, no status bar and no notifications (private-atlas, run 12). Then it's done again. */
+export async function lock({shell, screen}, pause = 1500, wait = 8000) {
+  const drawn = async () => {
+    const words = (await screen()).filter(n=>n.pkg === "com.android.systemui").map(n=>n.text);
+    return words.includes("Device locked") && words.some(w=>w.startsWith("Battery"));
+  };
+  for (let tries = 0; tries < 3; tries++) {
+    await shell("input","keyevent","KEYCODE_SLEEP");
+    // What the screen shows in the end decides, so a phone that never says it sleeps isn't an error here.
+    await until("the phone to sleep",async()=>/mWakefulness=(Asleep|Dozing)/.test(await shell("dumpsys","power")),wait,wait/25).catch(()=>{});
+    await sleep(pause);
+    await shell("input","keyevent","KEYCODE_WAKEUP");
+    if (await until("the lock screen",drawn,wait,wait/25).catch(()=>false)) return;
+  }
+  throw Error("The lock screen drew only its clock after three tries");
+}
 
 /** Unlocks the phone with its PIN. Android sometimes takes the swipe up for a short drag and shuts the
  *  PIN pad again, so the pad is asked for until it's there. */

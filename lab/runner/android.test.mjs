@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { overlays, setClock, swipeAway, unlock } from "./android.mjs";
+import { lock, overlays, setClock, swipeAway, unlock } from "./android.mjs";
 import { alarms, evening } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
@@ -72,6 +72,35 @@ test("a PIN pad Android shut again is opened again, and the PIN is typed only on
   const never = locked({opens:Infinity});
   await assert.rejects(unlock(never,0),/PIN pad didn't open/);
   assert.ok(!never.calls.some(c=>c.startsWith("input text")));
+});
+
+/** A phone that takes `slow` looks to fall asleep, and draws only its clock the first `bare` times it wakes. */
+function wakeful({slow = 2, bare = 0} = {}) {
+  let looks = 0, asleep = false, nights = 0, early = false;
+  const calls = [];
+  return {calls, early: () => early, nights: () => nights,
+    screen: async () => [{pkg:"com.whatsapp",text:"Battery"},{pkg:"com.android.systemui",text:"9:05"},
+      {pkg:"com.android.systemui",text:"Device locked"},
+      ...nights > bare ? [{pkg:"com.android.systemui",text:"Battery charging, 100 percent."}] : []],
+    shell: async (...args) => {
+      calls.push(args.join(" "));
+      if (args[2] === "KEYCODE_SLEEP") { asleep = false; looks = 0; }
+      if (args[0] === "dumpsys") { asleep = ++looks >= slow; return "  mWakefulness=" + (asleep ? "Dozing" : "Awake"); }
+      if (args[2] === "KEYCODE_WAKEUP") { nights++; early ||= !asleep; }
+      return "";
+    }};
+}
+
+test("a locked phone is woken once it sleeps, and again when it draws nothing but its clock", async () => {
+  const once = wakeful();
+  await lock(once,0,50);
+  assert.equal(once.nights(),1);
+  assert.equal(once.early(),false);
+  const bare = wakeful({bare:1});
+  await lock(bare,0,50);
+  assert.equal(bare.nights(),2);
+  const blank = wakeful({bare:Infinity});
+  await assert.rejects(lock(blank,0,50),/only its clock/);
 });
 
 test("evening is reached at any hour, though the phone once answers with nothing", async () => {
