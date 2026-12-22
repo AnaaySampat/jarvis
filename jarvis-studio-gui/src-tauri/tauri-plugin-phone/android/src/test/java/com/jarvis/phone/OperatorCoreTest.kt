@@ -1135,7 +1135,7 @@ class OperatorCoreTest {
         val dev = FakeDevice(listOf(screen(*bin)))
         val out = run(goal, dev, ScriptedModel("""{"do":"tap","target":10}"""))
         assertTrue(out.needsApproval)
-        assertTrue(out.summary, out.summary.startsWith("R2") && out.summary.contains("tap Delete"))
+        assertTrue(out.summary, out.summary.startsWith("R2") && out.summary.contains("to press “Delete”."))
         assertTrue(dev.actions.isEmpty())
         // Nor is it reached by pixels, on its padding beside the word.
         val xy = parseCommand("""{"do":"tap_xy","x":900,"y":1045,"label":"bin icon"}""")!!
@@ -1531,6 +1531,29 @@ class OperatorCoreTest {
             approve = { _, _ -> OperatorAnswer.NoAnswer })
         assertEquals("approval_required", parked.error)
         assertTrue(quiet.actions.isEmpty())
+    }
+
+    /** The messenger's box is called "Message": a tap on it asked for an OK, in the words
+     *  "JARVIS wants to external side effect: tap Message com.whatsapp:id/entry" (lab). */
+    @Test fun putTheCursorInTheBoxWithoutAskingButAskInWordsForTheRest() {
+        val box = node(0, "Message").copy(id = "com.whatsapp:id/entry", editable = true)
+        val send = node(1, "", desc = "Send").copy(id = "com.whatsapp:id/btn_send_message")
+        val goal = "prepare a draft of blue kite for Papa"
+        fun tap(i: Int, act: String = "tap", more: String = "") =
+            classifyAction(goal, parseCommand("""{"do":"$act","target":$i$more}""")!!, screen(box, send, node(2, "OK").copy(id = "a:id/send"),
+                node(3, "Papa"), node(4, "").copy(id = "a:id/share")))
+        assertEquals("R1", tap(0).risk)
+        assertEquals("R2", tap(0, "long_press").risk)
+        assertEquals("R2", tap(0, more = ""","commits":true""").risk)
+        assertEquals("press “Send”", tap(1).reason)
+        assertEquals("press “OK”, which may send or share something", tap(2).reason)
+        assertEquals("press “Papa”, which it expects to send, pay for or delete something", tap(3, more = ""","commits":true""").reason)
+        assertEquals("press the “share” button, which may send or share something", tap(4).reason)
+        assertEquals("press and hold “Send”", tap(1, "long_press").reason)
+        val enter = classifyAction("send blue kite to Papa", parseCommand("""{"do":"enter"}""")!!, screen(box))
+        assertEquals("R2 press Enter, which may send what's typed", "${enter.risk} ${enter.reason}")
+        val spot = classifyAction("send blue kite to Papa", parseCommand("""{"do":"tap_xy","x":5,"y":5,"label":"the arrow"}""")!!, screen(box))
+        assertEquals("R2 tap a spot it calls “the arrow”, which may send or share something", "${spot.risk} ${spot.reason}")
     }
 
     @Test fun aCriticalStepIsNeverOkdOnANotification() {

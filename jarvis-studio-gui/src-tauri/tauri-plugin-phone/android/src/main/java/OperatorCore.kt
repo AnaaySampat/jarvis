@@ -903,7 +903,7 @@ class OperatorLoop(
                     journal.checkpoint("suspended", step, "approval:${policy.risk}:$action")
                     return OperatorOutcome(
                         false,
-                        "${policy.risk} approval required before ${policy.reason}.",
+                        "${policy.risk} approval required ${if (policy.risk == "R3") "before" else "to"} ${policy.reason}.",
                         "approval_required",
                         needsApproval = true,
                         steps = steps,
@@ -2245,19 +2245,20 @@ private fun classifyPoint(goalRisk: String, cmd: JSONObject, obs: OpObservation)
     val label = cmd.optString("label").trim().take(120)
     val base = "${cmd.optString("do").lowercase()} ${label.ifEmpty { "an unnamed spot" }}"
     if (goalRisk == "R3") return PolicyDecision("R3", "critical ungrounded tap: $base")
-    if (goalRisk == "R2" || label.isEmpty()) return PolicyDecision("R2", "ungrounded coordinate action: $base")
+    val maySend = stepInWords(cmd, obs) + MAY_SEND
+    if (goalRisk == "R2" || label.isEmpty()) return PolicyDecision("R2", maySend)
     if (R3_RE.containsMatchIn(label)) return PolicyDecision("R3", "critical action: $base")
     if (R2_RE.containsMatchIn(label) || R2_FINAL_COMMIT_RE.containsMatchIn(label)) {
-        return PolicyDecision("R2", "external side effect: $base")
+        return PolicyDecision("R2", maySend)
     }
-    val pts = coordPoints(cmd, obs) ?: return PolicyDecision("R2", "ungrounded coordinate action: $base")
+    val pts = coordPoints(cmd, obs) ?: return PolicyDecision("R2", maySend)
     val nodesUnder = obs.nodes.filter { n -> pts.any { (x, y) -> n.bounds.contains(x, y) } }
     val under = nodesUnder.joinToString(" ") { "${it.text} ${it.description} ${it.id}" }
     if (R3_RE.containsMatchIn(under)) return PolicyDecision("R3", "critical action under the point: $base")
     if (R2_RE.containsMatchIn(under) || R2_FINAL_COMMIT_RE.containsMatchIn(under) ||
         nodesUnder.any { riskyInside(it, obs) }
     ) {
-        return PolicyDecision("R2", "external side effect under the point: $base")
+        return PolicyDecision("R2", maySend)
     }
     return PolicyDecision("R1", base)
 }
@@ -2273,15 +2274,46 @@ internal fun classifyAction(
 ): PolicyDecision {
     val decision = classifyByWords(goal, cmd, obs, goalRisk)
     return if (cmd.optBoolean("commits", false) && decision.risk in setOf("R0", "R1")) {
-        PolicyDecision("R2", "a step that commits: ${decision.reason}")
+        PolicyDecision("R2", "${stepInWords(cmd, obs)}, which it expects to send, pay for or delete something")
     } else {
         decision
+    }
+}
+
+/** A step as the approval says it ("JARVIS wants to …"): the control's own words, or its
+ *  id's when it has none. */
+private fun stepInWords(cmd: JSONObject, obs: OpObservation): String {
+    val node = asIndex(firstValue(cmd, "target", "index", "element"))?.let { i -> obs.nodes.firstOrNull { it.index == i } }
+    val action = cmd.optString("do").lowercase()
+    val label = when {
+        action in setOf("tap_point", "tap_xy", "drag") -> cmd.optString("label")
+        node == null -> cmd.optString("name")
+        else -> node.text.ifBlank { node.description }.ifBlank { wordsInside(node, obs) }
+    }.trim().take(80)
+    val id = node?.id.orEmpty().substringAfterLast('/').replace('_', ' ')
+    val it = when {
+        label.isNotEmpty() -> "“$label”"
+        id.isNotEmpty() -> "the “$id” button"
+        else -> "a button with no name"
+    }
+    return when (action) {
+        "tap" -> "press $it"
+        "long_press" -> "press and hold $it"
+        "double_tap" -> "double-tap $it"
+        "tap_point", "tap_xy" -> if (label.isEmpty()) "tap an unnamed spot" else "tap a spot it calls $it"
+        "drag" -> if (label.isEmpty()) "drag something unnamed" else "drag $it"
+        "type", "set_text" -> "type into ${if (label.isEmpty() && id.isEmpty()) "a box" else it}"
+        "enter" -> "press Enter"
+        "open_app" -> "open $it"
+        else -> action.replace('_', ' ')
     }
 }
 
 /** What the model was shown for a label-less container ([renderObs]'s "(inside)"), or "". */
 private fun wordsInside(n: OpNode, obs: OpObservation): String =
     if (n.clickable && n.text.isEmpty() && n.description.isEmpty()) innerLabel(n, obs) else ""
+
+private const val MAY_SEND = ", which may send or share something"
 
 /** Whether a label-less container says it sends or deletes: a tap on it asks first (R2) and
  *  is never refused for its children's words (R3), since a row's subtitle is among them.
@@ -2331,24 +2363,23 @@ private fun classifyByWords(goal: String, cmd: JSONObject, obs: OpObservation, g
         // included) needs the up-front consent before pressing it.
         action == "enter" -> when {
             goalRisk == "R3" || node?.password == true -> PolicyDecision("R3", "critical action: $base")
-            goalRisk == "R2" || R2_RE.containsMatchIn(goal) -> PolicyDecision("R2", "enter may send or submit: $base")
+            goalRisk == "R2" || R2_RE.containsMatchIn(goal) -> PolicyDecision("R2", "press Enter, which may send what's typed")
             else -> PolicyDecision("R1", base)
         }
         node?.password == true || R3_RE.containsMatchIn(critical) ||
             (goalRisk == "R3" && action in setOf("tap", "type", "set_text")) ->
             PolicyDecision("R3", "critical action: $base")
+        // A tap in a text box only puts the cursor there, whatever the box is called
+        // ("Message"). Typing into it never asked either.
+        action == "tap" && node?.editable == true -> PolicyDecision("R1", base)
         tapLike && (R2_RE.containsMatchIn(target) || (node != null && riskyInside(node, obs))) -> {
-            val label = listOfNotNull(node?.text, node?.description).filter { it.isNotBlank() }.distinct().singleOrNull()
-            val id = node?.id.orEmpty().substringAfterLast('/')
-            if (action == "tap" && label != null && R2_RE.containsMatchIn(label) &&
-                (id.isEmpty() || id.equals(label, ignoreCase = true))
-            ) PolicyDecision("R2", "press “$label”")
-            else PolicyDecision("R2", "external side effect: $base")
+            // "Send" or "Delete" says it all; "OK" with "send" only in its id needs the warning.
+            val words = listOf(node?.text, node?.description, inside, cmd.optString("name")).joinToString(" ")
+            PolicyDecision("R2", stepInWords(cmd, obs) + if (R2_RE.containsMatchIn(words) || inside.isNotEmpty()) "" else MAY_SEND)
         }
-        goalRisk == "R2" && tapLike && R2_FINAL_COMMIT_RE.containsMatchIn("$target $inside") ->
-            PolicyDecision("R2", "possible final external commit: $base")
-        // An unlabeled icon in an external-side-effect workflow could be Send.
-        goalRisk == "R2" && tapLike && target.isEmpty() -> PolicyDecision("R2", "ambiguous external commit control: $base")
+        // The second: an unlabeled icon in an external-side-effect workflow could be Send.
+        goalRisk == "R2" && tapLike && (R2_FINAL_COMMIT_RE.containsMatchIn("$target $inside") || target.isEmpty()) ->
+            PolicyDecision("R2", stepInWords(cmd, obs) + MAY_SEND)
         else -> PolicyDecision("R1", base)
     }
 }
