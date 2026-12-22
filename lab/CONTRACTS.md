@@ -55,6 +55,7 @@ never committed as an APK, never published.
 - Ids JARVIS already meets: `com.whatsapp:id/{search, menu, conversation_contact_name, entry, send, delete, attach}`.
 - Opens from `https://wa.me/<n>?text=`, `whatsapp://send?phone=&text=`, `ACTION_SEND` / `ACTION_SEND_MULTIPLE` with `jid`
   (a preview with its own Send). It never sends by itself.
+- A press changes the page only after Android has sent the click to accessibility services, as in a real app.
 - State: `content://com.jarvis.lab.messenger/messages` (`_id, chat, direction, text, attachments, at`) and `/screen`
   (`screen, chat, draft, attachments`); `delete` on `/messages` clears it.
 - `am broadcast -n com.whatsapp/.LabReceiver -a com.jarvis.lab.SET` with `--es drift none|moved|renamed|textonly`, or

@@ -113,7 +113,9 @@ public class MainActivity extends Activity {
         v.setId(id);
         v.setText(title);
         v.setAllCaps(false);
-        v.setOnClickListener(x -> click.run());
+        // Android sends a click's event after its listener, and sends none for a button the listener took off
+        // the screen. Changing the page right there hid every such press from accessibility services.
+        v.setOnClickListener(x -> v.post(click));
         parent.addView(v);
         return v;
     }
