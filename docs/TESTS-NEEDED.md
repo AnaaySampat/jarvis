@@ -918,7 +918,8 @@ Build: a release APK from `claude/wonderful-babbage-e1myq7`. **First, the build 
   Standing reminders card in the Ideas sheet. Leave home Wi-Fi with JARVIS closed (swiped from Recents, not force-stopped), come
   back: a "Reminder: take the prescription" notification. Come home again within a day: nothing.
 - [ ] **Standing reminder, message.** "When <a contact> messages, remind me to ask about Sunday." Have them message
-  you with JARVIS closed: the reminder posts within a few seconds. A message from anyone else: nothing.
+  you with JARVIS closed: the reminder posts within a few seconds. A message from anyone else: nothing. Again with a
+  message within a second or two of swiping JARVIS away: it still posts, once.
 - [ ] **Standing reminder, mention and cancel.** "Remind me about the passport whenever I mention travel", then ask
   "what's the weather for my travel on Friday": the answer brings the passport up. Cancel it from the card: gone.
 - [ ] **Typed reminder arguments on every provider.** The tool's `about` is the first list (array) parameter any

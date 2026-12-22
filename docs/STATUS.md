@@ -1220,7 +1220,9 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - "bedtime" starter never run.
 - Standing reminders (12-11): `manage_standing_reminder`, the HUD card, and native home and message triggers. Never
   run on a device; the Kotlin is uncompiled. Its arguments are typed (an event enum, an integer count, a keyword
-  list): no provider has yet been sent a list parameter live.
+  list): no provider has yet been sent a list parameter live. A message that came in the second or so after JARVIS was
+  swiped away was missed (lab, 12-22); the listener now checks what is showing when it's back, not yet seen on a device.
+  One opened or dismissed before then is still missed.
 - Overnight digest while charging (12-11): never run on a device; the Kotlin is uncompiled. A process Android killed
   between arming and the night loses the job (by design: the keys are memory-only), and the in-app digest takes over.
 - About you and personality (12-11): unit-tested; not checked against a live model.
