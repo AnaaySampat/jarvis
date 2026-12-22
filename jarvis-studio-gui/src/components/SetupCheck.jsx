@@ -2,7 +2,7 @@
  * runs the same thing Settings' own buttons do; after one, the check runs again so the
  * list shows what's really fixed, not what was tapped. */
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { androidPlatform, homeNetwork, requestNotificationAccess } from "../brain/platform";
 import { checkSetup } from "../brain/setupCheck";
 import { Group } from "./Sheet";
@@ -16,20 +16,39 @@ export default function SetupCheck({ sysInfo, pcState, onNavigate, onPair, onTes
   const [running, setRunning] = useState(false);
   const [note, setNote] = useState("");
 
-  const run = async () => {
+  const lastRun = useRef(0);
+  const run = useCallback(async () => {
+    const mine = ++lastRun.current;
     setRunning(true);
     try {
-      setReport(
-        await checkSetup({
-          sysInfo,
-          pcState: pcState || "",
-          online: typeof navigator === "undefined" || navigator.onLine !== false,
-        }),
-      );
+      const found = await checkSetup({
+        sysInfo,
+        pcState: pcState || "",
+        online: typeof navigator === "undefined" || navigator.onLine !== false,
+      });
+      if (mine === lastRun.current) setReport(found);
     } finally {
-      setRunning(false);
+      if (mine === lastRun.current) setRunning(false);
     }
-  };
+  }, [sysInfo, pcState]);
+
+  // A list on screen is about now: Android's settings change while JARVIS is behind them,
+  // and Wi-Fi takes a few seconds to come back after that.
+  const listed = Boolean(report);
+  useEffect(() => {
+    if (!listed) return undefined;
+    const again = () => {
+      if (document.visibilityState === "visible") void run();
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("online", again);
+    window.addEventListener("offline", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("online", again);
+      window.removeEventListener("offline", again);
+    };
+  }, [listed, run]);
 
   const fix = async (action) => {
     setNote("");
@@ -44,14 +63,7 @@ export default function SetupCheck({ sysInfo, pcState, onNavigate, onPair, onTes
     else if (action === "home_wifi") result = await homeNetwork("mark");
     else result = await androidPlatform.system.control(action);
     if (result?.summary) setNote(result.summary);
-    // Android settings screens return later; check again when JARVIS is back in front.
-    const again = () => {
-      if (document.visibilityState !== "visible") return;
-      document.removeEventListener("visibilitychange", again);
-      void run();
-    };
-    document.addEventListener("visibilitychange", again);
-    again();
+    void run(); // what was fixed right here; a settings screen's change shows on the way back
   };
 
   return (
