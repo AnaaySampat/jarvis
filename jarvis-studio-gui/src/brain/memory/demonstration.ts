@@ -322,6 +322,10 @@ export async function replayWorkflow(
     };
   }
 
+  // Nobody by that name in the app's list: nothing was picked and the app is as recorded,
+  // so the playbook stays on, and the operator can look the slow way (and ask who).
+  if (result.kind === "not_found") return { ok: false, fallback: true, summary: result.summary };
+
   if (result.kind === "drift") {
     const drift: WorkflowDrift = {
       runId,

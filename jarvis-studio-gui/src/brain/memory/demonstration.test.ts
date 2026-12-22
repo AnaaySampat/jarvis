@@ -312,6 +312,21 @@ describe("teaching by demonstration", () => {
     expect(agentResult(failed, "", "run_workflow").status).toBe("failed");
   });
 
+  it("a name that isn't in the app's list leaves the workflow on and lets the operator look", async () => {
+    const wf = save();
+    scriptNative(() => ({
+      ok: false,
+      kind: "not_found",
+      summary: "“Lin Sparrow” isn't on screen in Clock, so I picked nothing.",
+    }));
+    const out = await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    expect(out).toMatchObject({ ok: false, fallback: true });
+    expect(out.summary).toBe("“Lin Sparrow” isn't on screen in Clock, so I picked nothing.");
+    const kept = listPlaybooks().find((p) => p.workflowId === wf.workflowId)!;
+    expect(kept.status).toBe("candidate");
+    expect(kept.failureHistory).toHaveLength(0);
+  });
+
   it("drift turns the workflow off", async () => {
     const wf = save();
     scriptNative(() => ({

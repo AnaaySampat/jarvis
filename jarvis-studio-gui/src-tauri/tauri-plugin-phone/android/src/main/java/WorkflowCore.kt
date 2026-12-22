@@ -16,6 +16,8 @@ import org.json.JSONObject
  * The run ends at the first thing that doesn't hold:
  *   • a selector that matches nothing or several controls → `drift` (the app's UI moved;
  *     JS disables the workflow until it is re-recorded),
+ *   • a row picked by this run's words, and nothing on screen says them → `not_found`: the
+ *     person or thing isn't there, which says nothing about the app,
  *   • an action the device refused → `execution_failed`,
  *   • a postcondition still false after [postTimeoutMs] → `postcondition_failed`.
  * Only a run where every postcondition held produces a receipt, and the receipt says
@@ -249,7 +251,7 @@ internal data class ControlWords(
 data class WfOutcome(
     val ok: Boolean,
     /** `succeeded`, `repaired`, `cancelled`, `execution_failed`, `postcondition_failed`,
-     *  `drift`, or `brink_unverified` / `brink_failed` (Send pressed but not seen to work, or
+     *  `drift`, `not_found`, or `brink_unverified` / `brink_failed` (Send pressed but not seen to work, or
      *  the press failed: ok is false and there is no receipt). */
     val kind: String,
     val summary: String,
@@ -328,6 +330,7 @@ class WorkflowRun(
             val label = describe(step)
             val waited = await(step.postconditions, before)
             if (waited != null) {
+                rowMissingAfter(step, workflow.steps.getOrNull(i + 1), before)?.let { return it }
                 onStep("$label — didn't happen: $waited", false, step.action)
                 return WfOutcome(false, "postcondition_failed", "Step ${i + 1} ($label) didn't have the expected result: $waited.")
             }
@@ -590,6 +593,7 @@ class WorkflowRun(
         }
         val n = node
         if (n == null) {
+            if (drift == "selector_missing" && nothingSays(selector, obs)) return OpResult(false, "", "not_found") to notFound(selector)
             val (reason, why) = when (drift) {
                 "selector_ambiguous" -> drift to "several controls match it now"
                 "ui_drift" -> drift to "the screen changed: $appLabel isn't showing it"
@@ -621,6 +625,32 @@ class WorkflowRun(
             else -> OpResult(false, "Unsupported action ${step.action}.")
         }
         return r to if (r.ok) null else failed(step, "execution_failed", r.summary)
+    }
+
+    /** [obs] shows the app, and no control on it says the words [s] picks its row by. With
+     *  the words there under another id, it's the app that changed. */
+    private fun nothingSays(s: WfSelector, obs: OpObservation): Boolean {
+        val key = wordsKey(s.textValue)
+        return s.textParameter.isNotEmpty() && key.isNotEmpty() && obs.app == s.packageName && obs.nodes.none { textMatches(it, key) }
+    }
+
+    private fun notFound(s: WfSelector): WfOutcome {
+        val summary = "“${s.textValue.trim().take(60)}” isn't on screen in $appLabel, so I picked nothing."
+        onStep(summary, false, StepKind.WARN)
+        return WfOutcome(false, "not_found", summary)
+    }
+
+    /** [step] also waited for the row [next] picks by this run's words. When that is all
+     *  that's missing and nothing says those words, a search found nobody. */
+    private suspend fun rowMissingAfter(step: WfStep, next: WfStep?, before: OpObservation): WfOutcome? {
+        val row = next?.selector?.takeIf { it.textParameter.isNotEmpty() }?.let(::bound) ?: return null
+        val obs = device.observe()
+        val start = structureDigest(before)
+        val missing = step.postconditions.filterNot { holds(it, obs, start) }
+        val onlyTheRow = missing.isNotEmpty() && missing.all {
+            it is WfCondition.Present && it.selector == row.copy(textParameter = "", textValue = "")
+        }
+        return if (onlyTheRow && nothingSays(row, obs)) notFound(row) else null
     }
 
     /** [s] with this run's value for its text parameter, if it has one. */
