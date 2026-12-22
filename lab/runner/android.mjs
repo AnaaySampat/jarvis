@@ -189,10 +189,10 @@ export async function boot(keep, show) {
   }
   /** Every element with words on the phone's screen: any app's, and the system's. */
   const screen = async () => rows(await shell("content","query","--uri","content://com.jarvis.lab.messenger/eyes"));
+  /** The package whose window has the focus. */
+  const focus = async () => (await shell("dumpsys","window")).match(/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)/)?.[1] ?? "";
   return {
-    frozen, screen,
-    /** The package whose window has the focus. */
-    focus: async () => (await shell("dumpsys","window")).match(/mCurrentFocus=Window\{\S+ \S+ ([\w.]+)/)?.[1] ?? "",
+    frozen, screen, focus,
     /** Taps the middle of the first element with exactly these words, or matching them, once it has stopped moving. */
     async press(label, where = () => true) {
       const says = label instanceof RegExp ? t => label.test(t) : t => t.toLowerCase() === label.toLowerCase();
@@ -216,7 +216,7 @@ export async function boot(keep, show) {
       // Worth keeping only where there's a next run.
       if (!process.env.LAB_ONCE) await save(base);
     },
-    open: () => shell("am","start","-W","-n",app+"/.MainActivity"),
+    open: () => open({shell,focus}),
     // The Play image syncs mail, photos and maps in the background, which on a small laptop is
     // enough to make JARVIS "not responding". A quarter of the pixels and still pictures help more.
     async lighten() {
@@ -339,6 +339,17 @@ export async function swipeAway({shell, screen}, pause = 1500) {
 
 /** The lab phone's PIN. */
 export const pin = "4826";
+
+/** Opens JARVIS and sees it come to the front. A Home key pressed just before can be handled after JARVIS's
+ *  start and cover it before it has a screen (briefing-without-a-model, run 13), so it's asked for again. */
+export async function open({shell, focus}, wait = 5000) {
+  for (let tries = 0; tries < 3; tries++) {
+    await shell("am","start","-W","-n",app+"/.MainActivity");
+    // Anything else in front, a dialog or the shade, is for the scenario to deal with.
+    if (await until("JARVIS in front",async()=>!/^$|launcher/.test(await focus()),wait,wait/25).catch(()=>false)) return;
+  }
+  throw Error("JARVIS didn't come to the front; the screen has " + (await focus() || "no focus"));
+}
 
 /** Locks the phone and shows its lock screen. Woken a moment after it was put to sleep, Android can draw the
  *  clock and nothing else, no status bar and no notifications (private-atlas, run 12). Then it's done again. */
