@@ -93,6 +93,7 @@ internal object CompanionOverlay {
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT,
             ).apply {
+                title = "Blip" // `dumpsys window` names it by this; no screen reader lists it
                 gravity = Gravity.TOP or Gravity.END
                 x = endPx + (stopSizePx - sizePx) / 2
                 y = (stopTopPx - sizePx - sizePx / 10).coerceAtLeast(0)
