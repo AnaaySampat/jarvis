@@ -1182,8 +1182,8 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   to tap save (live 10-24).
 - `show_alarms` did not switch an already open Clock app to the Alarm tab (10-23).
 - Found by reading the code (12-01), not fixed: with no SIM a WhatsApp number's country comes from the phone's
-  language, so a number saved without a country code can reach a stranger (SECURITY N8). A phone call says "Calling"
-  once the intent is accepted, unmute doesn't read the mute state back, track skip with notification access off isn't
+  language, so a number saved without a country code can reach a stranger (SECURITY N8). An ordinary phone call
+  says "Calling" only once the phone has been in call mode for 1.5 s (12-22; both traces were from the emulator); unmute doesn't read the mute state back, track skip with notification access off isn't
   checked, and `speak` reports ok even when the TTS engine never started (JARVIS then stays mute until restarted).
 
 **Built 2026-12-11, never run on a device (unit tests, the Rust checks and a web build only; the Kotlin was

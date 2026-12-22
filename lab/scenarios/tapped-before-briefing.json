@@ -9,7 +9,7 @@
     {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Set volume to 20 percent","time":"20:02"}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
-    {"for":"other","stallMs":30000},
+    {"for":"other","when":"Weather in","stallMs":30000,"times":"always"},
     {"toolCalls":[{"name":"set_volume","args":{"level":20}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"The volume is down.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}

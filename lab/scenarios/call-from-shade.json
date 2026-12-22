@@ -17,11 +17,11 @@
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"Call Papa \\(\\+1 555 0100\\)\\?[^]*?actions=\\[Call, Cancel\\]"}}},
     {"app":"home"},
     {"notification":{"tap":"Call"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"dialer"}},"ms":60000}
+    {"waitFor":{"log":{"tag":"Telecom","matches":"SET_DIALING"}},"ms":60000}
   ],
   "expect": [
     {"log":{"tag":"JarvisDecisions","matches":"approved by notification: ok=true"}},
-    {"log":{"tag":"LabWindows","matches":"dialer"}},
+    {"log":{"tag":"Telecom","matches":"SET_DIALING"}},
     {"notification":{"title":"Call Papa (+1 555 0100)?","present":false}},
     {"model":{"chat":0,"operator":0}},
     {"messenger":{"direction":"out","count":0}}

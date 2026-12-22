@@ -4690,8 +4690,8 @@
     "id": "assistant-sheet-05",
     "section": "Assistant sheet, auto-send, instant commands and the simpler home (added 2026-11-28)",
     "title": "Approval inside the sheet",
-    "where": "emulator",
-    "why": "Denial can be verified through sheet state and the absence of a messenger launch.",
+    "where": "phone",
+    "why": "The sheet takes speech only, and the lab has no voice to give it.",
     "needs": [
       "messenger"
     ]

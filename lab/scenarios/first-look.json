@@ -1,6 +1,6 @@
 {
   "id": "first-look",
-  "title": "Opening JARVIS again starts on a greeting, the weather in words and three things to try, not the last answer",
+  "title": "JARVIS opened again keeps the chat, and New chat starts on a greeting, the weather in words and three things to try",
   "kind": "state",
   "checks": ["phone-home-01"],
   "needs": ["accessible-taps","webview-dump","window-dump","recents-reconnect"],
@@ -14,6 +14,8 @@
     {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
     {"app":"swipe"},
     {"app":"open"},
+    {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
+    {"tap":{"text":"New chat"}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\."}},"ms":30000}
   ],
   "expect": [

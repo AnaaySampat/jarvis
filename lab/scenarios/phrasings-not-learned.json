@@ -54,7 +54,7 @@
     {"say":"ring papa"},
     {"waitFor":{"notification":{"title":"Call Papa (+1 555 0100)?"}}},
     {"tap":{"text":"Call"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"dialer"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"Telecom","matches":"SET_DIALING"}},"ms":60000},
     {"adb":["shell","input","keyevent","KEYCODE_ENDCALL"]},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},

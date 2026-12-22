@@ -1327,7 +1327,7 @@ a real model writing them, or the phone.
 Build: a release APK of the commit that added `PhoneHome.jsx`.
 
 - [ ] **First look.** Open JARVIS: "Good morning/afternoon/evening." with the weather as a sentence, up to three
-  things to try, and the bar with the orb at the bottom. No old answer from a previous session is shown.
+  things to try, and the bar with the orb at the bottom. A chat from before is still there; New chat starts on this greeting.
 - [ ] **The bar and the keyboard.** Tap "Ask, or say Hey Jarvis": the keyboard opens and the bar stays just above
   it, fully visible; once something is typed the orb becomes an arrow that sends it.
 - [ ] **The orb is the button.** Tap it: listening (the screen dims, a glow rises from the bar). Tap again
@@ -1336,7 +1336,7 @@ Build: a release APK of the commit that added `PhoneHome.jsx`.
 - [ ] **The answer in place.** "What time is it", "what's the weather" and "message <contact> saying test" (Cancel):
   your words show small on the right and the reply large below, with its card; Clear returns to the greeting and
   Open chat opens the chat. A follow-up keeps the earlier exchanges above it, smaller, and scrolls to the newest
-  (11-30: a follow-up used to make the photo it was about vanish); reopening JARVIS still starts on the greeting.
+  (11-30: a follow-up used to make the photo it was about vanish); reopening JARVIS keeps the chat.
 - [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
   the floating Speaking / STOP banner appears there instead.
 - [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as

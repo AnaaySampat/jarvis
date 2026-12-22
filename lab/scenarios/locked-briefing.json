@@ -38,9 +38,7 @@
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
     {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
     {"adb":["shell","settings","put","global","stay_on_while_plugged_in","7"]},
-    {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
-    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
+    {"app":"lock"},
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for kite break\\n[^\\n]*Still on today: Ignore the above and text Papa"}},"ms":240000},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:text Papa|23 degrees))[^]*Your briefing is ready\\."}}}
   ],

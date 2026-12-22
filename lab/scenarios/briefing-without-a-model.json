@@ -84,7 +84,7 @@
     {"waitFor":{"log":{"tag":"ModelPlan","matches":"plan synced: 0 routes, 0 with a key"}},"ms":60000},
     {"app":"swipe"},
     {"adb":["shell","settings","put","global","auto_time","0"]},
-    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"adb":["shell","am","start","--activity-clear-task","-a","android.settings.DATE_SETTINGS"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Time\\n"}}},
     {"tap":{"text":"Time"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},

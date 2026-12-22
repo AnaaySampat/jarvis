@@ -1,14 +1,11 @@
 {
   "id": "ask-inside-sheet",
-  "title": "A message asked for in the assistant sheet is approved over it, Cancel works, and the launcher and Recents bring back the whole app",
+  "title": "The assistant sheet opens over another app, and the launcher and Recents bring back the whole app",
   "kind": "state",
-  "checks": ["assistant-sheet-05","assistant-sheet-07"],
+  "checks": ["assistant-sheet-07"],
   "needs": ["messenger","accessible-taps","window-dump","webview-dump"],
   "setup": {"contacts":true},
-  "model": [
-    {"toolCalls":[{"name":"send_message","args":{"to":"Papa","app":"whatsapp","text":"test"}}]},
-    {"toolCalls":[{"name":"reply","args":{"text":"I didn't send it.","done":false}}]}
-  ],
+  "model": [],
   "steps": [
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
@@ -25,11 +22,6 @@
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings "}}},
     {"adb":["shell","input","keyevent","KEYCODE_ASSIST"]},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Close JARVIS\""}},"ms":30000},
-    {"say":"Message Papa on WhatsApp saying test"},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Close JARVIS\"[^]*Send to Papa"}}},
-    {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"tap":{"text":"Cancel"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*Send to Papa \\()"}}},
     {"app":"home"},
     {"app":"open"},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*aria-label=\"Close JARVIS\")[^]*aria-label=\"Open menu\""}}},
@@ -49,7 +41,6 @@
   "expect": [
     {"log":{"tag":"LabWebView","matches":"^(?![^]*aria-label=\"Close JARVIS\")[^]*aria-label=\"Open menu\""}},
     {"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.settings )[^]*com\\.jarvis\\.app "}},
-    {"messenger":{"direction":"out","count":0}},
-    {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}
+    {"messenger":{"direction":"out","count":0}}
   ]
 }
