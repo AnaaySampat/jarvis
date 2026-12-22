@@ -7,12 +7,22 @@ const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recent
   (there ? "  * Recent #0: Task{34ec6c1 #12 type=standard A=10220:com.jarvis.app U=0 visible=true}\n" : "") +
   "  * Recent #1: Task{90f1 #2 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0}\n";
 
-function phone({takes, card}) {
-  const swipes = [];
-  return {swipes, screen: async () => card ? [{pkg:"com.google.android.apps.nexuslauncher",text:"JARVIS",left:card-20,right:card+20}] : [],
+/** Recents, whose card springs back from a drag shorter than `far` px, and whose task `am` can remove or not. */
+function phone({takes, card, far = 0, removes = false}) {
+  const swipes = [], removed = [];
+  let left = takes;
+  return {swipes, removed,
+    screen: async () => card ? [{pkg:"com.google.android.apps.nexuslauncher",text:"JARVIS",left:card-20,right:card+20}] : [],
     shell: async (...args) => {
-      if (args[0] === "dumpsys") return recents(swipes.length < takes);
-      if (args[1] === "swipe") swipes.push(args.slice(2,6).map(Number));
+      if (args[0] === "dumpsys") return recents(left > 0);
+      if (args[1] === "swipe") {
+        swipes.push(args.slice(2).map(Number));
+        if (args[3] - args[5] >= far) left--;
+      }
+      if (args[0] === "am") {
+        removed.push(args.join(" "));
+        if (removes) left = 0;
+      }
       return "";
     }};
 }
@@ -24,6 +34,19 @@ test("a swipe Android didn't take is made again, and one that never lands is an 
   const never = phone({takes:Infinity});
   await assert.rejects(swipeAway(never,0),/still in Recents/);
   await assert.rejects(swipeAway(phone({takes:0}),0),/isn't in Recents/);
+});
+
+test("the card is dragged far and slowly, and one that still springs back is removed as the launcher does it", async () => {
+  // Run 12: 740 px dismissed the card about one time in five; in the rest the launcher took the drag and sprang back.
+  const far = phone({takes:1,far:900});
+  await swipeAway(far,0);
+  assert.equal(far.swipes.length,1);
+  assert.ok(far.swipes[0][4] >= 600);
+  const springy = phone({takes:1,far:Infinity,removes:true});
+  await swipeAway(springy,0);
+  assert.ok(springy.swipes.length >= 2);
+  // JARVIS's own task and no other.
+  assert.deepEqual(springy.removed,["am stack remove 12"]);
 });
 
 /** A locked phone whose PIN pad opens on the `opens`-th time it's asked for. */

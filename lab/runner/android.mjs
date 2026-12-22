@@ -305,25 +305,35 @@ export async function setClock({shell}, to) {
 /** Swipes JARVIS out of Recents, which stops its page. A slow phone doesn't always take the
  *  flick, and then JARVIS would come back as it was: so it is checked, and made again. */
 export async function swipeAway({shell, screen}, pause = 1500) {
+  /** Recents' lines about JARVIS. */
   const kept = async () => {
     const dump = await shell("dumpsys","activity","recents");
     if (!/Recent #\d+: /.test(dump)) throw Error("Cannot read Recents");
-    return /Recent #\d+: [^\n]*\bcom\.jarvis\.app\b/.test(dump);
+    return dump.match(/Recent #\d+: [^\n]*\bcom\.jarvis\.app\b/g) ?? [];
   };
-  if (!await kept()) throw Error("JARVIS isn't in Recents");
-  for (let tries = 0; tries < 4; tries++) {
+  if (!(await kept()).length) throw Error("JARVIS isn't in Recents");
+  for (let tries = 0; tries < 3; tries++) {
     await shell("input","keyevent","KEYCODE_APP_SWITCH");
     await sleep(pause);
     // Not the middle card when another app was used since.
     const card = (await screen().catch(()=>[])).find(n=>/launcher/.test(n.pkg) && /^JARVIS\b/.test(n.text));
     const x = card ? Math.min(700,Math.max(20,(card.left + card.right) >> 1)) : 360;
-    await shell("input","swipe",x,800,x,60,200 + tries * 100);
+    // Far and slow: on a busy machine a short quick one reaches the launcher as a few jumps, and it lets the
+    // card spring back (run 12: 740 px in 0.2 to 0.5 s worked about one time in five).
+    await shell("input","swipe",x,1050,x,40,700 + tries * 300);
     await sleep(pause);
     await shell("input","keyevent","KEYCODE_HOME");
-    if (!await kept()) return;
+    if (!(await kept()).length) return;
     await sleep(pause);
   }
-  throw Error("JARVIS is still in Recents after four swipes");
+  // What the launcher itself asks Android for once a card is dismissed. Recents still has the last word.
+  for (const line of await kept()) {
+    const task = line.match(/ #(\d+) /)?.[1];
+    if (task) await shell("am","stack","remove",task);
+  }
+  await sleep(pause);
+  const left = await kept();
+  if (left.length) throw Error("JARVIS is still in Recents after three swipes and removing its task: " + left.join("; "));
 }
 
 /** The lab phone's PIN. */
