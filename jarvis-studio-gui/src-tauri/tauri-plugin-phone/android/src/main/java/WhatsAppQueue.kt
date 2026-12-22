@@ -100,18 +100,19 @@ internal class WhatsAppQueue(private val disk: Disk, now: Long) {
         save()
     }
 
-    /** What JS may answer after [after], each given to it once. One that can't be marked on
-     *  disk stays here, since a restart would run it a second time. */
+    /** What JS may answer next after [after], given to it once. One at a time: a command
+     *  handed over while another runs would be lost if JARVIS closed before its turn. One
+     *  that can't be marked on disk stays here, since a restart would run it a second time. */
     fun poll(after: Int): List<Command> {
-        val out = list.filter { it.seq > after && it.seq !in handed }
-        return if (out.isEmpty() || handOver(out)) out else emptyList()
+        val next = list.firstOrNull { it.seq > after && it.seq !in handed } ?: return emptyList()
+        return if (handOver(next)) listOf(next) else emptyList()
     }
 
     /** Take a command nothing has taken yet for a native answer. */
     fun claim(cmdSeq: Int): Boolean {
         val c = list.firstOrNull { it.seq == cmdSeq && it.seq !in handed } ?: return false
         val before = Before(marks[id(c.key)], last[id(c.key)])
-        if (!handOver(listOf(c))) return false
+        if (!handOver(c)) return false
         claimed[cmdSeq] = before
         return true
     }
@@ -155,20 +156,18 @@ internal class WhatsAppQueue(private val disk: Disk, now: Long) {
         claimed.clear()
     }
 
-    private fun handOver(commands: List<Command>): Boolean {
+    private fun handOver(c: Command): Boolean {
         val marksBefore = HashMap(marks)
         val sinceBefore = since
-        for (c in commands) mark(id(c.key), c.at)
+        mark(id(c.key), c.at)
         if (!save()) {
             marks.clear()
             marks.putAll(marksBefore)
             since = sinceBefore
             return false
         }
-        for (c in commands) {
-            handed.add(c.seq)
-            last[id(c.key)] = c.seq
-        }
+        handed.add(c.seq)
+        last[id(c.key)] = c.seq
         return true
     }
 

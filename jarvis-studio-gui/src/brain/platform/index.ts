@@ -722,7 +722,7 @@ export function whatsappConfig(
   return phoneJson("whatsapp_config", { enabled, allowed });
 }
 
-/** Commands queued after `since`. Null off-device. */
+/** The next command queued after `since`: one at a time, each given out once. Null off-device. */
 export function pollWhatsapp(since: number): Promise<WhatsAppPoll | null> {
   return phoneJson("poll_whatsapp", { since });
 }

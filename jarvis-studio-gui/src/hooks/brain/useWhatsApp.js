@@ -15,9 +15,13 @@ import { PC_COMMAND_WAIT_MS } from "./shared";
 
 // How often JS looks for commands.
 const WA_POLL_MS = 1_500;
+// A poll past every command: it only says JS is awake, so none is noticed or answered
+// natively meanwhile. The highest seq there is (a Kotlin Int).
+const TAKE_NONE = 0x7fffffff;
 
 export function useWhatsApp({
   stored,
+  secretsReady,
   pcState,
   busyRef,
   brainRef,
@@ -91,13 +95,21 @@ export function useWhatsApp({
   // Which commands are handled: the native queue restarts its seq with the process.
   const waCursorRef = useRef({ boot: 0, seq: 0 });
   useEffect(() => {
-    if (waMode === "off" || !inTauri()) return undefined;
+    // A command is given out once (WhatsAppQueue.kt), and a restart brings back only one
+    // that wasn't. So none is taken before it can be answered: not before the keys are
+    // read, when it would be spent on a missing-key error, and not while a turn is running,
+    // until that has gone on so long that its sender should hear of it.
+    if (waMode === "off" || !secretsReady || !inTauri()) return undefined;
     let running = false;
+    let busySince = 0;
     const tick = async () => {
-      if (running) return;
+      if (!busyRef.current) busySince = 0;
+      else busySince ||= Date.now();
+      if (running || !brainRef.current) return;
       running = true;
       try {
-        const res = await pollWhatsapp(0);
+        const wait = busySince > 0 && Date.now() - busySince < PC_COMMAND_WAIT_MS;
+        const res = await pollWhatsapp(wait ? TAKE_NONE : 0);
         if (!res) return;
         setWaAccess(Boolean(res.access));
         if (res.boot !== waCursorRef.current.boot) waCursorRef.current = { boot: res.boot, seq: 0 };
@@ -113,7 +125,7 @@ export function useWhatsApp({
     void tick();
     const id = setInterval(() => void tick(), WA_POLL_MS);
     return () => clearInterval(id);
-  }, [waMode, runWhatsApp]);
+  }, [waMode, secretsReady, runWhatsApp, busyRef, brainRef]);
 
   return { waAccess };
 }

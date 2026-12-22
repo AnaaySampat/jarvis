@@ -243,6 +243,7 @@ export function useBrain() {
   const { sendMessage } = chat;
   const { waAccess } = useWhatsApp({
     stored,
+    secretsReady,
     pcState: pc.pcState,
     busyRef,
     brainRef,
