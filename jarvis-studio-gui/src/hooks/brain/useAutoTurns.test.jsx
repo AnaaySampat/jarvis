@@ -19,7 +19,9 @@ vi.mock("../../brain/platform", () => ({
   pollRoutineTap: vi.fn(async () => null),
   pollShare: vi.fn(async () => null),
 }));
-vi.mock("../../brain/tools/httpClient", () => ({ isOffline: () => false }));
+vi.mock("../../brain/tools/httpClient", () => ({ isOffline: () => false, inTauri: () => true }));
+const plan = vi.hoisted(() => ({ handedOver: Promise.resolve() }));
+vi.mock("../../brain/operator/modelPlan", () => ({ planHandedOver: () => plan.handedOver }));
 vi.mock("../../brain/remote/tv", () => ({ linkUrl: vi.fn(), parseLink: vi.fn() }));
 vi.mock("./storage", () => ({ SHARE_KEY: "k", kv: { get: vi.fn(), set: vi.fn() } }));
 const c = vi.hoisted(() => ({
@@ -78,6 +80,18 @@ it("hands a run back that wasn't taken or ended in an error (it's due again)", a
   vi.clearAllMocks();
   await runOnce("error");
   expect(r.unmarkRoutineRan).toHaveBeenCalledWith("gym", "2026-12-09");
+});
+
+it("a routine waits for what the phone's own calls found, so it doesn't ask a spent model", async () => {
+  // Lab run 14: the tapped routine asked the model its briefing had used up for the day,
+  // a second before that news reached the page.
+  let arrive;
+  plan.handedOver = new Promise((done) => (arrive = done));
+  const run = runOnce(true);
+  await act(async () => new Promise((done) => setTimeout(done, 20)));
+  expect(r.markRoutineRan).not.toHaveBeenCalled();
+  arrive();
+  expect(await run).toHaveBeenCalledTimes(1);
 });
 
 it("counts a tapped notice's run for the notice's day, and one that already ran not at all", async () => {

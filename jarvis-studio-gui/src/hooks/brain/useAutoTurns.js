@@ -4,7 +4,8 @@
 
 import { useEffect, useRef } from "react";
 import { pollRoutineTap, pollShare } from "../../brain/platform";
-import { isOffline } from "../../brain/tools/httpClient";
+import { planHandedOver } from "../../brain/operator/modelPlan";
+import { inTauri, isOffline } from "../../brain/tools/httpClient";
 import {
   dueRoutines,
   markRoutineRan,
@@ -60,8 +61,13 @@ export function useAutoTurns({
       !busyRef.current &&
       !listeningRef.current &&
       brainRef.current;
+    let live = true;
     const tick = async () => {
       if (!idle()) return;
+      // A briefing may just have found a model spent for the day: the tap on it that opened
+      // JARVIS starts this turn, so what the phone learned has to be here first.
+      if (inTauri()) await planHandedOver();
+      if (!live || !idle()) return;
       const tap = await pollRoutineTap();
       if (!idle()) return;
       let due;
@@ -88,6 +94,7 @@ export function useAutoTurns({
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("online", tick);
     return () => {
+      live = false;
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("online", tick);
