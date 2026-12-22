@@ -84,6 +84,13 @@ data class OpObservation(
 
 data class OpResult(val ok: Boolean, val summary: String, val code: String = if (ok) "ok" else "action_failed")
 
+/** Refusals from before the press. After any other failure (STOP just after Android took the
+ *  click, a gesture never reported) the message may have gone out. */
+internal val NOT_PRESSED = setOf(
+    "stale_observation", "device_locked", "target_disabled", "action_failed", "service_off",
+    "policy_blocked", "unsupported", "no_such_control", "wrong_coordinates", "self_app",
+)
+
 /** Evidence binding an action to the exact observation that justified it. */
 data class OpTarget(
     val index: Int,
@@ -385,7 +392,28 @@ class OperatorLoop(
     /** R0/R1 always; R2 only on the up-front consent; R3 never without a human. */
     private fun allowed(risk: String) = risk == "R0" || risk == "R1" || (risk == "R2" && opts.preAuthorizedR2)
 
-    suspend fun run(): OperatorOutcome {
+    /** The last Send that didn't work, until one does. Neither model's word outweighs it: with
+     *  the OK given and the tap stale, "Sent" passed the checker and nothing had gone out
+     *  (lab, 2026-12-21). */
+    private var failedSend: FailedSend? = null
+
+    /** Something may have been sent that the phone never confirmed: never "nothing was done". */
+    val mayHaveSent get() = failedSend?.pressed == true
+
+    suspend fun run(): OperatorOutcome = withDoubt(drive())
+
+    /** [out], saying so when a Send may have gone out. */
+    internal fun withDoubt(out: OperatorOutcome): OperatorOutcome {
+        if (out.ok || !mayHaveSent) return out
+        return out.copy(
+            summary = "${out.summary} What I was sending may already have gone out, so please check before sending it again.",
+            // "Incomplete" or "needs your OK" would have the whole task run again, Send and all.
+            error = if (out.error in setOf("incomplete", "question_unanswered", "approval_required", "approval_denied")) "unverified" else out.error,
+            needsApproval = false,
+        )
+    }
+
+    private suspend fun drive(): OperatorOutcome {
         var stepBudget = opts.maxSteps
         val hardSteps = maxOf(HARD_MAX_STEPS, stepBudget)
         var deadline = opts.deadlineMs
@@ -416,10 +444,8 @@ class OperatorLoop(
         var doneRejected = false
         // The checker's verdict on that rejected done: which parts of the goal it saw met.
         var lastCheck: Verification? = null
-        // The last Send that failed, until one works. Neither model's word outweighs it: with the
-        // OK given and the tap stale, "Sent" passed the checker and nothing had gone out
-        // (lab, 2026-12-21).
-        var unsent: String? = null
+        // Every text put in a box this task, however short: what a Send was sending.
+        val entered = mutableSetOf<String>()
         var lookRequested = false
         var lastWasCoordinate = false
         val appsSeen = mutableSetOf<String>()
@@ -485,7 +511,7 @@ class OperatorLoop(
         // toggled play/pause into "nothing is changing". Only a checker PASS rescues it.
         // Otherwise the give-up says which parts of the goal the checker saw land.
         suspend fun giveUpUnlessMet(step: Int, fallback: OperatorOutcome): OperatorOutcome {
-            if (steps.none(::isActuation)) return fallback
+            if (steps.none(::isActuation) && !mayHaveSent) return fallback
             if (!journal.checkpoint("verifying", step, "claim:rescue-check")) return fallback
             val v = verifyDone(steps, findings, "", obs, changes, seen)
             if (v.unavailable || v.reason.isNotEmpty() || !VERIFICATION_RECEIPT_RE.matches(v.receipt)) {
@@ -547,6 +573,7 @@ class OperatorLoop(
             obs = cur
             if (cur.app.isNotEmpty() && cur.app != opts.selfPackage) leftJarvis = true
             remember(cur)
+            if (failedSend?.goneOut(cur) == true) failedSend = null
 
             // Commands that need no model round-trip: the app the goal names, opened
             // straight from JARVIS's own screen (that first call only ever said open_app),
@@ -744,15 +771,13 @@ class OperatorLoop(
                 val hardwareLookup = isLookupGoal(opts.goal) && cur.hardwareFacts.isNotEmpty() &&
                     Regex("\\b(model|manufacturer|android version)\\b", RegexOption.IGNORE_CASE).containsMatchIn(opts.goal) &&
                     !Regex("\\b(open|launch|navigate|tap|scroll|back|home)\\b", RegexOption.IGNORE_CASE).containsMatchIn(opts.goal)
-                if (steps.none(::isActuation) && !hardwareLookup) {
+                if (steps.none(::isActuation) && !mayHaveSent && !hardwareLookup) {
                     return partial(steps, "I didn't actually manage to do anything there, sir.", EndedBy.NOTHING_DONE)
                 }
                 // A summary that narrates NON-completion ("I will wait for it to load") is
                 // the model saying it isn't finished — send it back to work, don't end.
                 val rejection = if (summaryLooksIncomplete(summary)) {
                     "your own summary says it isn't finished"
-                } else if (unsent != null && (goalRisk == "R2" || CLAIMS_SENT_RE.containsMatchIn(summary))) {
-                    "nothing was sent: $unsent, and no send has worked since"
                 } else {
                     if (hardwareLookup && steps.none(::isActuation)) {
                         if (!journal.checkpoint("policy_check", step, "R0:hardware_lookup") ||
@@ -802,7 +827,8 @@ class OperatorLoop(
                         false,
                         (if (claim != null) "I think that's done, sir ($claim), but " else "I worked on that, sir, but ") +
                             "I couldn't confirm it on screen: $rejection." + (if (parts.isNotEmpty()) " $parts" else "") +
-                            " Please check before asking again.",
+                            // [run] says it for a Send that may have gone out.
+                            (if (mayHaveSent) "" else " Please check before asking again."),
                         "unverified",
                         steps = steps,
                         findings = findings,
@@ -811,9 +837,14 @@ class OperatorLoop(
                 doneRejected = true
                 // Live, the checker misread a rotation tile and the operator obligingly tapped it
                 // again — undoing the one thing it had got right.
-                steps += "(done REJECTED: $rejection — do the missing part now; if the goal really is " +
-                    "met, act so the screen shows it, or fail honestly. Never re-tap a switch you already " +
-                    "set unless the screen itself shows it in the wrong state)"
+                steps += if (mayHaveSent) {
+                    "(done REJECTED: $rejection — the send may already have gone out, so do NOT send it again: open " +
+                        "the place where it would show, finish any other part, or fail honestly)"
+                } else {
+                    "(done REJECTED: $rejection — do the missing part now; if the goal really is " +
+                        "met, act so the screen shows it, or fail honestly. Never re-tap a switch you already " +
+                        "set unless the screen itself shows it in the wrong state)"
+                }
                 emit("done rejected: $rejection", false, StepKind.CHECK)
                 continue
             }
@@ -872,7 +903,13 @@ class OperatorLoop(
 
             if (journal.isStopped()) return cancelled(steps, "Stopped before the next action, sir.")
 
-            val policy = classifyAction(opts.goal, cmd, cur, goalRisk)
+            // After a Send that may have gone out, anything that could send it a second time
+            // needs a new OK, whatever was agreed before.
+            val resend = failedSend?.takeIf { it.pressed }
+            val policy = classifyAction(opts.goal, cmd, cur, goalRisk).let { p ->
+                if (resend == null || p.risk != "R2" && !(p.risk == "R1" && resend.sameControl(cmd, cur))) p
+                else PolicyDecision("R2", "${p.reason} (its last try may already have gone out)")
+            }
             opts.onPolicy(policy.risk)
             // An OK given on the notification covers this one step only.
             var approvedNow = false
@@ -880,7 +917,8 @@ class OperatorLoop(
                 // JARVIS's UI is behind the driven app, so no in-app card can ask here. R2
                 // passes on the up-front consent, or on an OK for this one step given on a
                 // notification (unlock required); R3 always stops for a human.
-                if (!allowed(policy.risk) && policy.risk == "R2" && opts.approve != null && stepOks < MAX_STEP_OKS) {
+                val agreed = allowed(policy.risk) && resend == null
+                if (!agreed && policy.risk == "R2" && opts.approve != null && stepOks < MAX_STEP_OKS) {
                     stepOks++
                     emit("asking your OK to ${policy.reason}", kind = StepKind.ASK)
                     val t0 = now
@@ -904,7 +942,10 @@ class OperatorLoop(
                         OperatorAnswer.NoAnswer -> {}
                     }
                 }
-                if (!allowed(policy.risk) && !approvedNow) {
+                if (!agreed && !approvedNow && policy.risk == "R2" && resend != null) {
+                    return partial(steps, "The phone never confirmed my last try at that, and I won't send it twice without your OK, sir.")
+                }
+                if (!agreed && !approvedNow) {
                     journal.checkpoint("suspended", step, "approval:${policy.risk}:$action")
                     return OperatorOutcome(
                         false,
@@ -968,12 +1009,16 @@ class OperatorLoop(
                     .put("outcome", "ok")
                     .toString()
             } else ""
+            // Before the checkpoint: a STOP that lands with the press must not lose this.
+            if (!result.ok && policy.risk == "R2") {
+                failedSend = FailedSend.of(cmd, cur, label, result.code, entered, opts.goal, failedSend) ?: failedSend
+                if (mayHaveSent && result.code !in NOT_PRESSED) {
+                    steps[steps.lastIndex] = "$label (the phone never confirmed it, so it may have gone out: do NOT send it again)"
+                }
+            }
             val checkpointReceipt = "$action:${if (result.ok) "ok" else "failed:${result.code}"}"
             if (!journal.checkpoint("executing", step, checkpointReceipt, receiptJson)) {
                 return journalRejected(steps, "action checkpoint")
-            }
-            if (policy.risk == "R2") {
-                if (result.ok) unsent = null else if (sendsMessage(cmd, cur)) unsent = label
             }
             lastFailed = !result.ok
             lastWasCoordinate = result.ok && action in COORD_ACTIONS
@@ -986,6 +1031,7 @@ class OperatorLoop(
                 sigHistory += sig
                 if (action in setOf("type", "set_text")) {
                     val text = cmd.optString("text")
+                    if (text.isNotBlank()) entered += text.trim()
                     val t = normalizeText(text)
                     if (t.length >= 4) typed += TypedText(t, text.trim(), chatTitle(cur, opts.goal, text))
                 }
@@ -1047,6 +1093,7 @@ class OperatorLoop(
                 // What the move did, read off the phone: appended to its step line so the
                 // executor sees whether it worked, and flips kept for the checker.
                 val after = obs
+                failedSend = failedSend?.after(cmd, policy.risk, cur, after, entered)
                 if (after != null) {
                     val tapped = if (action in setOf("tap", "long_press", "double_tap")) {
                         asIndex(firstValue(cmd, "target", "index", "element"))?.let { i -> cur.nodes.firstOrNull { it.index == i } }
@@ -1357,6 +1404,14 @@ class OperatorLoop(
         if (!leftJarvis && obs.app == opts.selfPackage && !(isLookupGoal(opts.goal) && obs.hardwareFacts.isNotEmpty())) {
             return Verification("JARVIS itself is still on screen and no other app ever came up", "")
         }
+        if (failedSend?.goneOut(obs) == true) failedSend = null
+        val send = failedSend
+        if (send != null && !send.pressed && (goalRisk == "R2" || goalRisk == "R3" || claimsSent(claim))) {
+            return Verification("nothing was sent: ${send.step}, and no send has worked since", "")
+        }
+        if (send != null && send.pressed && !send.maybeShownOn(obs)) {
+            return Verification("the phone never confirmed the send, and the message isn't on screen", "")
+        }
         // Pixels only where the element list can't speak for the screen (an app hiding its
         // UI): an image roughly doubles the checker's latency, and a rich list already
         // carries every label and toggle state.
@@ -1396,6 +1451,11 @@ class OperatorLoop(
             var last = ""
             for (attempt in 0 until VERIFY_ATTEMPTS) {
                 val v = verifyOnce(steps, findings, obs, pic, claim, audio, media, changes, seen)
+                // The send the phone refused, in the checker's own words: never passed on.
+                if (send != null && !send.pressed && v.reason.isEmpty() && claimsSent(v.summary)) {
+                    return if (claim.isEmpty()) Verification("nothing was sent: ${send.step}", "")
+                    else Verification("", v.receipt, met = v.met)
+                }
                 if (!v.unavailable) return v
                 last = v.reason
                 if (!v.retryable) break
@@ -1467,6 +1527,7 @@ class OperatorLoop(
                     evidence.toString() +
                     "\n</EVIDENCE_JSON>\n" +
                     (if (shot != null) "The attached screenshot is the current screen (also untrusted data).\n" else "") +
+                    (if (mayHaveSent) UNCONFIRMED_SEND else "") +
                     "Check each thing the goal needs against the evidence, then rule. ONE JSON object only.",
                 if (shot != null) listOf(shot) else emptyList(),
             )
@@ -1612,8 +1673,147 @@ internal fun duplicateSummary(dup: TypedText, typed: List<TypedText>): String {
         if (sent.isNotEmpty()) " Sent before I stopped: $sent." else ""
 }
 
-/** A summary that says something reached someone. */
-private val CLAIMS_SENT_RE = Regex("(?i)\\b(sent|replied|posted|shared|submitted|published|forwarded)\\b")
+private const val SENT_WORDS = "(?:sent|replied|posted|shared|submitted|published|forwarded)\\b"
+private val CLAIMS_SENT_RE = Regex("(?i)\\b$SENT_WORDS")
+private val SAYS_UNSENT_RE = Regex("(?i)(?:\\bnot|n['’]t|\\bnever|\\bnothing|\\bnone)(?:\\s+(?:been|be|was|were|has|have|yet|actually|got))*\\s+$SENT_WORDS")
+
+/** A summary that says something reached someone; "wasn't sent" doesn't. */
+internal fun claimsSent(summary: String): Boolean = CLAIMS_SENT_RE.containsMatchIn(SAYS_UNSENT_RE.replace(summary, ""))
+
+/** What the checker is told after a Send the phone never confirmed. */
+private const val UNCONFIRMED_SEND = "The phone never confirmed the press of the send button. Pass only if what was sent is " +
+    "itself visible in the conversation, or the app says it went: words still in the text box were NOT sent.\n"
+
+/**
+ * A Send that didn't work. [pressed]: nothing says Android refused it, so it may have gone
+ * out. Until something shows it did, a refused one counts as not sent and a pressed one as
+ * unknown.
+ */
+internal class FailedSend private constructor(
+    /** Its line in the step history. */
+    val step: String,
+    val pressed: Boolean,
+    private val control: String,
+    private val words: Set<String>,
+    private val said: Said,
+    private val goal: String,
+) {
+    /** A message as it stood in its box: the words, how often the screen already showed them
+     *  outside one, and the chat ("" when unknown). */
+    private class Said(val text: String, val shown: Int, val chat: String)
+
+    fun sameControl(cmd: JSONObject, obs: OpObservation) = control.isNotEmpty() && control == controlOf(cmd, obs)
+
+    /** The message left the box and is in the conversation: some press sent it, whatever that
+     *  control is called and however late it showed. */
+    fun goneOut(o: OpObservation) = said.text.isNotEmpty() && boxes(o).isNotEmpty() && maybeShownOn(o)
+
+    /** False when the message is known and [o] doesn't show it: no checker outweighs that. */
+    fun maybeShownOn(o: OpObservation): Boolean {
+        if (said.text.isEmpty()) return true
+        val chat = chatTitle(o, goal, said.text)
+        // The same words in another chat are another message.
+        return !inBox(o, said.text) && timesShown(o, said.text) > said.shown &&
+            (said.chat.isEmpty() || chat.isEmpty() || said.chat == chat)
+    }
+
+    /** What's left of this after a later step worked ([risk]: its own): nothing when that step
+     *  was the send, by the control's own words, the same control, or what the screen shows.
+     *  When only the model says so, or the words just left the box, it may have gone out. An
+     *  "OK" changes nothing, and a different message sent doesn't settle one that may have
+     *  gone out. */
+    fun after(cmd: JSONObject, risk: String, before: OpObservation, now: OpObservation?, entered: Set<String>): FailedSend? {
+        if (now != null && goneOut(now)) return null
+        val action = cmd.optString("do").lowercase()
+        if (action in NEVER_SENDS || (pressed && said.text.isNotEmpty() && !inBox(before, said.text))) return this
+        val left = entered.lastOrNull { now != null && inBox(before, it) && boxes(now).isNotEmpty() && !inBox(now, it) }
+            ?.let { FailedSend(step, true, control, words, said(before, it, goal), goal) }
+        if (left != null && left.goneOut(now!!)) return null
+        if (risk != "R2") return this
+        // Enter in a chat's box may only have started a new line.
+        val newLine = action == "enter" && now != null && entered.any { inBox(now, it) }
+        if (!newLine && (saysSend(cmd, before) || sameControl(cmd, before) || sendWords(cmd, before).any { it in words })) return null
+        return left ?: if (pressed || modelSaysSend(cmd)) FailedSend(step, true, control, words, said, goal) else this
+    }
+
+    companion object {
+        /** The failed R2 step [cmd], when it was a send or may have been; null when it wasn't.
+         *  A send already in doubt ([prev]) stays in doubt. */
+        fun of(
+            cmd: JSONObject, obs: OpObservation, step: String, code: String, entered: Set<String>, goal: String, prev: FailedSend?,
+        ): FailedSend? {
+            if (cmd.optString("do").lowercase() in NEVER_SENDS) return null
+            val pressed = code !in NOT_PRESSED
+            val words = sendWords(cmd, obs)
+            val sends = saysSend(cmd, obs) || words.isNotEmpty() || modelSaysSend(cmd)
+            if (!sends && (!pressed || searches(cmd, obs))) return null
+            if (prev?.pressed == true) return prev
+            val text = entered.lastOrNull { inBox(obs, it) }.orEmpty()
+            return FailedSend(step, pressed, controlOf(cmd, obs), words, said(obs, text, goal), goal)
+        }
+
+        private val NEVER_SENDS = setOf("type", "set_text", "focus", "scroll", "back", "home", "open_app", "quick_settings")
+
+        private fun said(o: OpObservation, text: String, goal: String) = Said(text, timesShown(o, text), chatTitle(o, goal, text))
+        private fun boxes(o: OpObservation) = o.nodes.filter { it.editable && !it.password && !looksThingsUp(it) }
+
+        /** The tree holds the first 160 characters of a text. */
+        private fun key(text: String) = text.take(120)
+        private fun inBox(o: OpObservation, text: String) = boxes(o).any { it.text.contains(key(text)) }
+        private fun timesShown(o: OpObservation, text: String) =
+            if (text.isEmpty()) 0 else o.nodes.count { !it.editable && (it.text.contains(key(text)) || it.description.contains(key(text))) }
+        private fun controlOf(cmd: JSONObject, obs: OpObservation) =
+            if (isPoint(cmd)) "" else controlsUnder(cmd, obs).firstOrNull()?.selector.orEmpty()
+    }
+}
+
+/** The start of a final button's label ("Send", "Post to story"): not "Message", which opens a
+ *  chat, nor "Share", which opens a sheet. */
+private val SEND_LABEL_RE = Regex("(?i)^\\W*(send|post|publish|submit|upload|place order)\\b")
+private val SEND_ID_RE = Regex("(?i)\\b(send|post|publish|submit|upload)\\b")
+
+private fun isPoint(cmd: JSONObject) = cmd.optString("do").lowercase() in setOf("tap_point", "tap_xy", "drag")
+
+/** The control [cmd] names, or what lies under its spot; the focused field for a bare Enter. */
+private fun controlsUnder(cmd: JSONObject, obs: OpObservation): List<OpNode> {
+    if (isPoint(cmd)) {
+        val pts = coordPoints(cmd, obs).orEmpty()
+        return obs.nodes.filter { n -> pts.any { (x, y) -> n.bounds.contains(x, y) } }
+    }
+    val node = asIndex(firstValue(cmd, "target", "index", "element"))?.let { i -> obs.nodes.firstOrNull { it.index == i } }
+    if (cmd.optString("do").lowercase() != "enter") return listOfNotNull(node)
+    return listOfNotNull(node?.let { fieldFor(it, obs) }?.takeIf { it.editable } ?: obs.nodes.firstOrNull { it.focused && it.editable })
+}
+
+private fun idWords(n: OpNode) = n.id.substringAfter(":id/").replace('_', ' ')
+
+private val SEARCH_BOX_RE = Regex("(?i)\\b(search|find|query)")
+private fun looksThingsUp(n: OpNode) = SEARCH_BOX_RE.containsMatchIn("${n.description} ${idWords(n)}")
+
+/** Enter in a search box, which looks something up. */
+private fun searches(cmd: JSONObject, obs: OpObservation) =
+    cmd.optString("do").lowercase() == "enter" && controlsUnder(cmd, obs).any(::looksThingsUp)
+
+/** [cmd] sends what's on screen, by the phone's own words for the control. */
+private fun saysSend(cmd: JSONObject, obs: OpObservation): Boolean {
+    if (cmd.optString("do").lowercase() == "enter") return !searches(cmd, obs)
+    return controlsUnder(cmd, obs).filter { !it.editable }.any { n ->
+        val label = n.text.ifBlank { n.description }.ifBlank { wordsInside(n, obs) }
+        if (label.isNotBlank()) SEND_LABEL_RE.containsMatchIn(label) else n.clickable && SEND_ID_RE.containsMatchIn(idWords(n))
+    }
+}
+
+/** …and only by the model's: "commits", or what it calls a spot with nothing listed there. */
+private fun modelSaysSend(cmd: JSONObject) =
+    cmd.optBoolean("commits", false) || (isPoint(cmd) && SEND_LABEL_RE.containsMatchIn(cmd.optString("label")))
+
+/** The words that make [cmd]'s control an R2 one ("send", "call"). */
+private fun sendWords(cmd: JSONObject, obs: OpObservation): Set<String> {
+    if (cmd.optString("do").lowercase() == "enter") return emptySet()
+    return controlsUnder(cmd, obs).filter { !it.editable }
+        .flatMap { n -> R2_RE.findAll("${n.text} ${n.description} ${idWords(n)}").map { it.value.lowercase() }.toList() }
+        .toSet()
+}
 
 /** A view whose id says it's the conversation's title (WhatsApp's conversation_contact_name). */
 private val CHAT_TITLE_ID_RE = Regex("(?i)(contact|conversation|chat|thread|recipient|participant)_?(name|title)")

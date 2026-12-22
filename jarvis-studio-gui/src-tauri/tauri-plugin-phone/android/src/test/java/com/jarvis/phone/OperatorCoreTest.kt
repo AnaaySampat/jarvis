@@ -1494,7 +1494,7 @@ class OperatorCoreTest {
         val sent = """{"do":"done","summary":"Sent blue kite"}"""
         val ok: suspend (String, String) -> OperatorAnswer = { _, _ -> OperatorAnswer.Picked("allow") }
         fun device(failures: Int) = FakeDevice(listOf(screen(node(0, "Send"), node(1, "Papa")))).apply {
-            repeat(failures) { tapFailures += "node_gone" }
+            repeat(failures) { tapFailures += "action_failed" }
         }
         for (goal in listOf("prepare a draft of blue kite for Papa", "send blue kite to Papa")) {
             val out = run(goal, device(1), ScriptedModel(open, send, sent, sent), approve = ok)
@@ -1505,7 +1505,7 @@ class OperatorCoreTest {
         // A later send that works settles it.
         val again = device(1)
         assertTrue(run("send blue kite to Papa", again, ScriptedModel(open, send, sent, send, sent), approve = ok).ok)
-        assertEquals(listOf("back", "tapFailed:0:node_gone", "tap:0"), again.actions)
+        assertEquals(listOf("back", "tapFailed:0:action_failed", "tap:0"), again.actions)
         // A draft that says it's a draft never needed the send.
         assertTrue(run("prepare a draft of blue kite for Papa", device(1),
             ScriptedModel(open, send, """{"do":"done","summary":"The draft is ready."}"""), approve = ok).ok)
