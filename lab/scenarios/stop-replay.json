@@ -13,6 +13,7 @@
     {"tap":{"text":"App to record"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"Lab Messenger"}}},
     {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Lab Messenger)"}}},
     {"adb":["shell","input","text","Lab"]},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"App to record\" value=\"com\\.whatsapp\""}}},
     {"tap":{"text":"Start"}},
