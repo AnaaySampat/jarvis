@@ -74,6 +74,8 @@ export interface ReplayResult {
   /** It may have taken effect though nothing confirmed it: Send was pressed and its result
    *  not seen, or the replay was lost sight of. Never a plain failure: it isn't repeated. */
   acted?: boolean;
+  /** For a run that did it all: what native's word for it had to say, and what it said. */
+  proof?: { expected: Record<string, unknown>; observed: Record<string, unknown> };
   /** How long the steps took, in ms (App Atlas: "Done in 2 s"). */
   stepsMs?: number;
   /** Nothing the user asked for happened, and the slow way (the operator) may still do
@@ -157,6 +159,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface StatusReply extends NativeReply {
   done?: boolean;
+  runId?: string;
   steps?: { line: string; ok: boolean; kind?: string }[];
   result?: {
     ok: boolean;
@@ -249,14 +252,17 @@ export async function replayWorkflow(
   let seen = 0;
   const deadline = Date.now() + REPLAY_DEADLINE_MS;
   let result: StatusReply["result"];
+  let finishedRun: string | undefined;
   while (!result) {
     await sleep(POLL_MS);
     if (opts.shouldStop?.()) await workflowRunCommand("cancel");
     const status = await workflowRunCommand<StatusReply>("status", { runId, since: seen });
     for (const step of status?.steps ?? []) opts.onStep?.(step.line, step.ok);
     seen += status?.steps?.length ?? 0;
-    if (status?.done && status.result) result = status.result;
-    else if (Date.now() > deadline) {
+    if (status?.done && status.result) {
+      result = status.result;
+      finishedRun = status.runId;
+    } else if (Date.now() > deadline) {
       await workflowRunCommand("cancel");
       // Unknown, not failed: the app may have changed. Nothing is counted either way.
       return {
@@ -285,6 +291,17 @@ export async function replayWorkflow(
   // The skill ends on a step JARVIS asks about, and it wasn't pressed: the path still
   // counts (its receipt below), but the task isn't done and nothing was sent.
   const notSent = Boolean(workflow.brink) && brink !== "pressed";
+  // This run's own receipt, or a repaired run's result: native gives that one no receipt,
+  // and calls it repaired only once every step's result was checked (WorkflowCore.execute).
+  const proof = {
+    expected: { runId, everyStepChecked: true },
+    observed: result.receipt
+      ? {
+          runId: result.receipt.runId,
+          everyStepChecked: result.receipt.independentlyVerified === true,
+        }
+      : { runId: finishedRun, everyStepChecked: result.ok && result.kind === "repaired" },
+  };
   if (result.ok && result.kind === "repaired") {
     const healed = healWorkflow(workflowId, result.repairs ?? []);
     const kept = healed.ok
@@ -293,7 +310,7 @@ export async function replayWorkflow(
     if (!healed.ok) {
       recordWorkflowDrift(workflowId, { runId, reason: "ui_drift", detail: "repair not kept" });
     }
-    return { ok: !notSent, summary: `${result.summary}${kept}`, brink, stepsMs };
+    return { ok: !notSent, summary: `${result.summary}${kept}`, brink, stepsMs, proof };
   }
   if (result.ok && result.receipt) {
     const recorded = recordVerifiedWorkflowSuccess(workflowId, result.receipt);
@@ -310,6 +327,7 @@ export async function replayWorkflow(
       ok: true,
       brink,
       stepsMs,
+      proof,
       summary:
         (recorded.promoted && workflow.status !== "promoted"
           ? `Done — every step checked. “${workflow.name}” is verified: from now on just say “run ${workflow.name}” and I'll do it.`

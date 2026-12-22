@@ -56,7 +56,13 @@ export const runWorkflow: Handler = async (spec, deps) => {
     // Unknown, not failed: the turn must not send the same thing another way.
     ...(out.acted ? { data: { acted: true } } : {}),
     ...(out.ok
-      ? { verification: { status: "verified" as const, method: "workflow_postconditions" } }
+      ? {
+          verification: {
+            status: "verified" as const,
+            method: "workflow_postconditions",
+            ...out.proof,
+          },
+        }
       : {}),
   };
 };
