@@ -7,8 +7,14 @@ const store = vi.hoisted(() => ({
   approveFromShadow: vi.fn(() => ({ ok: true, summary: "“send … to …” is on." })),
 }));
 vi.mock("../brain/memory/proceduralLearning", () => store);
-vi.mock("../brain/memory/demonstration", () => ({ replayWorkflow: vi.fn() }));
-import { PlaybookDetails } from "./TeachByShowing";
+const demo = vi.hoisted(() => ({
+  replayWorkflow: vi.fn(),
+  recordingStatus: vi.fn(),
+  takeRecording: vi.fn(),
+  compileDemonstration: vi.fn(() => ({ ok: true, steps: ["Open Clock"], problems: [] })),
+}));
+vi.mock("../brain/memory/demonstration", () => demo);
+import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 import { setAtlasEnabled } from "../brain/memory/atlas";
 
 const text = (view) => JSON.stringify(view.toJSON());
@@ -123,5 +129,104 @@ it("shows a learned skill's request and match score, and turns it on only from y
     expect(button(view, "Turn on")).toBeUndefined();
     expect(text(view)).toContain("App Atlas is off");
     expect(text(view)).not.toMatch(/is on\.|turn it on now|Ready\./);
+  }
+});
+
+/** The native recorder: it hands a finished recording over once, and a slow page gets
+ *  each answer late. */
+const slowRecorder = ({ statusMs, takeMs }) => {
+  demo.takeRecording.mockClear();
+  let state = "recording";
+  const later = (value, ms) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+  demo.recordingStatus.mockImplementation(() =>
+    later({ recording: state === "recording", finished: state === "finished" }, statusMs),
+  );
+  demo.takeRecording.mockImplementation(() => {
+    const had = state === "finished";
+    if (had) state = "taken";
+    return later(had ? { appLabel: "Clock", package: "clock", events: [] } : null, takeMs);
+  });
+  return { finish: () => (state = "finished") };
+};
+/** Time on the page in short steps, so what React does between two answers happens too. */
+const pass = async (ms) => {
+  for (let t = 0; t < ms; t += 100) await act(() => vi.advanceTimersByTimeAsync(100));
+};
+/** A recording waits outside the component until it's saved or discarded: leave none. */
+const discardAny = async () => {
+  let view;
+  await act(async () => {
+    view = create(<RecordDemonstration />);
+  });
+  const discard = button(view, "Discard");
+  if (discard) await act(async () => discard.props.onClick());
+  await act(async () => view.unmount());
+};
+
+it("keeps a finished recording when two looks at the recorder overlap", async () => {
+  vi.useFakeTimers();
+  try {
+    const native = slowRecorder({ statusMs: 500, takeMs: 1200 });
+    let view;
+    await act(async () => {
+      view = create(<RecordDemonstration />);
+    });
+    await pass(600);
+    expect(text(view)).toContain("Recording. Do the task");
+    native.finish();
+    // The first look sees it finished and takes it; a second one, asked before the
+    // recording arrives, would find nothing there.
+    await pass(6000);
+    expect(text(view)).not.toContain("Recording stopped");
+    expect(view.root.findByProps({ "aria-label": "Name" }).props.value).toBe("Clock");
+    expect(demo.takeRecording).toHaveBeenCalledTimes(1);
+    await act(async () => view.unmount());
+  } finally {
+    vi.useRealTimers();
+    await discardAny();
+  }
+});
+
+it("keeps a recording that arrives after Memory was closed", async () => {
+  vi.useFakeTimers();
+  try {
+    const native = slowRecorder({ statusMs: 100, takeMs: 800 });
+    native.finish();
+    let view;
+    await act(async () => {
+      view = create(<RecordDemonstration />);
+    });
+    for (let i = 0; i < 20 && !demo.takeRecording.mock.calls.length; i++) await pass(100);
+    expect(demo.takeRecording).toHaveBeenCalledTimes(1);
+    await act(async () => view.unmount());
+    await pass(2000);
+    await act(async () => {
+      view = create(<RecordDemonstration />);
+    });
+    await pass(3000);
+    expect(view.root.findByProps({ "aria-label": "Name" }).props.value).toBe("Clock");
+    await act(async () => view.unmount());
+  } finally {
+    vi.useRealTimers();
+    await discardAny();
+  }
+});
+
+it("says so when a recording stopped without one to save", async () => {
+  vi.useFakeTimers();
+  try {
+    demo.recordingStatus.mockResolvedValue({ recording: true, finished: false });
+    let view;
+    await act(async () => {
+      view = create(<RecordDemonstration />);
+    });
+    await pass(1100);
+    expect(text(view)).toContain("Recording. Do the task");
+    demo.recordingStatus.mockResolvedValue({ recording: false, finished: false });
+    await pass(1100);
+    expect(text(view)).toContain("Recording stopped.");
+    await act(async () => view.unmount());
+  } finally {
+    vi.useRealTimers();
   }
 });
