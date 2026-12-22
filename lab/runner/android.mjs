@@ -238,6 +238,7 @@ export async function boot(keep, show) {
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
     swipeAway: () => swipeAway({shell,screen}),
+    unlock: () => unlock({shell,screen}),
     setClock: to => setClock({shell},to),
     async install(apk, messenger) {
       await target("install","-r",messenger);
@@ -323,6 +324,24 @@ export async function swipeAway({shell, screen}, pause = 1500) {
     await sleep(pause);
   }
   throw Error("JARVIS is still in Recents after four swipes");
+}
+
+/** The lab phone's PIN. */
+export const pin = "4826";
+
+/** Unlocks the phone with its PIN. Android sometimes takes the swipe up for a short drag and shuts the
+ *  PIN pad again, so the pad is asked for until it's there. */
+export async function unlock({shell, screen}, pause = 1500) {
+  const shows = async words => (await screen()).some(n=>n.pkg === "com.android.systemui" && words.test(n.text));
+  for (let tries = 0; !await shows(/\bPIN\b/); tries++) {
+    if (tries === 4) throw Error("The PIN pad didn't open after four tries");
+    if (tries % 2) await shell("input","swipe",360,1300,360,310,250);
+    else await shell("wm","dismiss-keyguard");
+    await sleep(pause);
+  }
+  await shell("input","text",pin);
+  await shell("input","keyevent","KEYCODE_ENTER");
+  await until("the phone to unlock",async()=>!await shows(/\bPIN\b|Device locked/));
 }
 
 /** JARVIS's windows that float over other apps, one name a line. Android tells no screen reader about one

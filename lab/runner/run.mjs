@@ -183,6 +183,7 @@ export async function run(s,d,first) {
         if (swiped) { view = await webview(d); swiped = false; }
       }
       else if (step.app === "swipe") { await d.swipeAway(); swiped = true; }
+      else if (step.app === "unlock") await d.unlock();
       else if (step.app === "home") {
         await d.shell("input","keyevent","KEYCODE_HOME");
         // Opened again at once, JARVIS would never have left. A page that can't answer isn't being looked at.

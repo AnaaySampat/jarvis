@@ -20,6 +20,9 @@ class WorkflowAtlasTest {
         val inert: Boolean = false,
         /** Open on a list of chats first; tapping one names it in the chat's header. */
         val withList: Boolean = false,
+        /** The list shows only the names that hold what's in its search box. */
+        val searchable: Boolean = false,
+        val rowId: String = id("row"),
     ) : OperatorDevice {
         var screen = "jarvis"
         var typed = ""
@@ -27,6 +30,9 @@ class WorkflowAtlasTest {
         /** A name inside a message, below the header: a reply that quotes someone. */
         var quoted = ""
         val actions = mutableListOf<String>()
+        /** What the next presses of Send answer instead of pressing; [onRefusal] runs with each. */
+        val refusals = ArrayDeque<OpResult>()
+        var onRefusal: () -> Unit = {}
         private var gen = 0L
 
         override suspend fun observe(): OpObservation {
@@ -39,11 +45,10 @@ class WorkflowAtlasTest {
                     OpNode(3, id = id("quoted_title"), text = quoted, bounds = OpBounds(0, 900, 200, 40)),
                     OpNode(2, id = id("header"), text = header, bounds = OpBounds(0, 40, 200, 40)),
                 ).filter { it.text.isNotEmpty() }
-                "list" -> listOf(
-                    OpNode(2, id = id("search_input"), editable = true, text = typed),
-                    OpNode(0, id = id("row"), text = "Dad", clickable = true),
-                    OpNode(1, id = id("row"), text = "Mom", clickable = true),
-                )
+                "list" -> listOf(OpNode(2, id = id("search_input"), editable = true, text = typed)) + listOf(
+                    OpNode(0, id = rowId, text = "Dad", clickable = true),
+                    OpNode(1, id = rowId, text = "Mom", clickable = true),
+                ).filter { !searchable || it.text.contains(typed, ignoreCase = true) }
                 "sent" -> listOf(OpNode(0, id = id("bubble"), description = "Sent message"))
                 else -> emptyList()
             }
@@ -61,6 +66,11 @@ class WorkflowAtlasTest {
                 actions += "row:$header"
                 screen = "chat"
                 return OpResult(true, "tapped")
+            }
+            refusals.removeFirstOrNull()?.let {
+                actions += "refused:${it.code}"
+                onRefusal()
+                return it
             }
             actions += "tap:${target.index}"
             if (screen == "chat" && target.index == 1 && !inert) screen = "sent"
@@ -153,6 +163,79 @@ class WorkflowAtlasTest {
         assertNull(out.receipt)
     }
 
+    private val stale = OpResult(false, "The screen changed before the action.", "stale_observation")
+    private val yes: suspend (String) -> OperatorAnswer = { OperatorAnswer.Picked("yes") }
+
+    @Test
+    fun aScreenStillSettlingAfterYourYesIsLookedAtAgainAndSendIsPressedOnce() {
+        val chat = FakeChat().apply { refusals += listOf(stale, stale) }
+        val out = run(chat, approve = yes)
+        assertEquals(out.summary, "pressed", out.brink)
+        assertEquals(
+            listOf("open", "set:running late", "refused:stale_observation", "refused:stale_observation", "tap:1"),
+            chat.actions,
+        )
+    }
+
+    @Test
+    fun anotherChatOrDraftWhileTheScreenSettlesIsNeverSentTo() {
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        for (change in listOf("recipient", "draft", "app")) {
+            val chat = FakeChat(withList = true).apply {
+                refusals += stale
+                onRefusal = {
+                    when (change) {
+                        "recipient" -> header = "Mom"
+                        "draft" -> typed = "other words"
+                        else -> screen = "jarvis"
+                    }
+                }
+            }
+            val out = run(chat, Workflow.parse(contactJson()), approve = yes, params = params)
+            assertTrue("$change: ${out.brink}", out.brink == if (change == "app") "gone" else "changed")
+            assertFalse(change, chat.actions.contains("tap:1"))
+        }
+    }
+
+    @Test
+    fun aScreenThatNeverSettlesEndsTheTriesAndSaysNothingWasSent() {
+        val chat = FakeChat().apply { repeat(50) { refusals += stale } }
+        val out = run(chat, approve = yes)
+        assertEquals("brink_failed", out.kind)
+        assertEquals(4, chat.actions.count { it.startsWith("refused") })
+        assertTrue(out.summary, out.summary.endsWith("I couldn't press “Send”: The screen changed before the action. Nothing was sent."))
+    }
+
+    @Test
+    fun stopWhileTheScreenSettlesPressesNothing() {
+        val chat = FakeChat().apply { refusals += stale }
+        val out = run(chat, approve = yes, stop = { chat.actions.lastOrNull() == "refused:stale_observation" })
+        assertEquals("cancelled", out.kind)
+        assertFalse(chat.actions.contains("tap:1"))
+    }
+
+    @Test
+    fun onlyAStaleScreenIsTriedAgain() {
+        for (code in listOf("action_failed", "device_locked", "target_disabled", "service_off")) {
+            val chat = FakeChat().apply { refusals += OpResult(false, "No.", code) }
+            val out = run(chat, approve = yes)
+            assertEquals(code, "brink_failed", out.kind)
+            assertEquals(listOf("open", "set:running late", "refused:$code"), chat.actions)
+        }
+    }
+
+    @Test
+    fun aPressThatMayHaveLandedIsNeverRepeatedNorCalledUnsent() {
+        // STOP right after Android took the click, or no word back about the gesture.
+        for (code in listOf("cancelled", "gesture_timeout", "native_timeout", "something_new")) {
+            val chat = FakeChat().apply { refusals += OpResult(false, "Action cancelled by STOP.", code) }
+            val out = run(chat, approve = yes)
+            assertEquals(code, "brink_unverified", out.kind)
+            assertFalse(out.summary, out.summary.contains("Nothing was sent"))
+            assertEquals(listOf("open", "set:running late", "refused:$code"), chat.actions)
+        }
+    }
+
     @Test
     fun nobodyToAskMeansSendIsNeverPressed() {
         val chat = FakeChat()
@@ -185,6 +268,49 @@ class WorkflowAtlasTest {
         val params = org.json.JSONArray().put(JSONObject("""{"name":"contact","type":"text","required":true}"""))
         if (typing) params.put(wf.getJSONArray("parameters").get(0))
         return wf.put("procedure", procedure).put("parameters", params)
+    }
+
+    /** Asking for someone who isn't in the list says nothing about the app: the playbook
+     *  must not be switched off for it (lab, missing-row). */
+    @Test
+    fun aNameThatIsntInTheListIsNotTheAppsFault() {
+        val params = mapOf("contact" to "Lin Sparrow", "message" to "running late")
+        val listed = FakeChat(withList = true)
+        val out = run(listed, Workflow.parse(contactJson()), approve = yes, params = params)
+        assertEquals(out.summary, "not_found", out.kind)
+        assertEquals("“Lin Sparrow” isn't on screen in Chat, so I picked nothing.", out.summary)
+        assertEquals("", out.driftReason)
+        assertEquals(listOf("open"), listed.actions)
+
+        // A search that found nobody: the step before waits for "a row", and there is none.
+        val searched = FakeChat(withList = true, searchable = true)
+        val none = run(searched, searchingWorkflow(), approve = yes, params = params)
+        assertEquals(none.summary, "not_found", none.kind)
+        assertEquals(listOf("open", "set:Lin Sparrow"), searched.actions)
+        // The same skill still finds Dad.
+        val dad = FakeChat(withList = true, searchable = true)
+        assertEquals("pressed", run(dad, searchingWorkflow(), approve = yes, params = params + ("contact" to "Dad")).brink)
+    }
+
+    @Test
+    fun aNameThatIsThereUnderAnotherIdIsStillTheAppChanging() {
+        val params = mapOf("contact" to "Dad", "message" to "running late")
+        val listed = run(FakeChat(withList = true, rowId = id("row_v2")), Workflow.parse(contactJson()), approve = yes, params = params)
+        assertEquals("drift", listed.kind)
+        val searched = run(FakeChat(withList = true, rowId = id("row_v2")), searchingWorkflow(), approve = yes, params = params)
+        assertEquals("postcondition_failed", searched.kind)
+    }
+
+    /** Type the name into the search box, press Enter, pick the row that says it. */
+    private fun searchingWorkflow(): Workflow {
+        val original = Workflow.parse(contactJson())
+        val search = WfSelector(pkg, id("search_input"))
+        val row = WfCondition.Present(WfSelector(pkg, id("row")))
+        return original.copy(steps = original.steps.toMutableList().apply {
+            add(1, WfStep("query", "set_text", selector = search, parameter = "contact",
+                postconditions = listOf(WfCondition.Value(search, "contact"))))
+            add(2, WfStep("go", "press_enter", selector = search, postconditions = listOf(row)))
+        })
     }
 
     @Test

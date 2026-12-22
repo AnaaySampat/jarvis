@@ -16,6 +16,8 @@ import org.json.JSONObject
  * The run ends at the first thing that doesn't hold:
  *   • a selector that matches nothing or several controls → `drift` (the app's UI moved;
  *     JS disables the workflow until it is re-recorded),
+ *   • a row picked by this run's words, and nothing on screen says them → `not_found`: the
+ *     person or thing isn't there, which says nothing about the app,
  *   • an action the device refused → `execution_failed`,
  *   • a postcondition still false after [postTimeoutMs] → `postcondition_failed`.
  * Only a run where every postcondition held produces a receipt, and the receipt says
@@ -249,7 +251,7 @@ internal data class ControlWords(
 data class WfOutcome(
     val ok: Boolean,
     /** `succeeded`, `repaired`, `cancelled`, `execution_failed`, `postcondition_failed`,
-     *  `drift`, or `brink_unverified` / `brink_failed` (Send pressed but not seen to work, or
+     *  `drift`, `not_found`, or `brink_unverified` / `brink_failed` (Send pressed but not seen to work, or
      *  the press failed: ok is false and there is no receipt). */
     val kind: String,
     val summary: String,
@@ -328,6 +330,7 @@ class WorkflowRun(
             val label = describe(step)
             val waited = await(step.postconditions, before)
             if (waited != null) {
+                rowMissingAfter(step, workflow.steps.getOrNull(i + 1), before)?.let { return it }
                 onStep("$label — didn't happen: $waited", false, step.action)
                 return WfOutcome(false, "postcondition_failed", "Step ${i + 1} ($label) didn't have the expected result: $waited.")
             }
@@ -417,26 +420,43 @@ class WorkflowRun(
             OperatorAnswer.Declined -> return "declined" to " You said no, so “$label” wasn't pressed and nothing was sent."
             OperatorAnswer.NoAnswer -> return "no_answer" to " Nobody answered, so “$label” wasn't pressed and nothing was sent."
         }
-        // The screen may have moved while the user decided: find it again, now.
-        val now = device.observe()
-        val (again, obs2, _) = resolve(fix(b.selector), now)
-        if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
-        if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
-        // The OK was for this chat and these words. Unlocking and the decision screen can
-        // land the phone elsewhere, so press only if the same app and typed text are still
-        // showing (another chat's box won't hold this message).
-        if (!sameMoment(obs, obs2)) {
-            return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
-        }
-        val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
-        if (!r.ok) return "failed" to " I couldn't press “$label”: ${r.summary}. Nothing was sent."
-        onStep("Tap “$label”", true, "tap")
-        // Not cut short by STOP: it was pressed, and the user is owed what came of it.
-        val waited = await(b.postconditions, obs2, countChecked = false, stoppable = false)
-        return if (waited == null) {
-            "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
-        } else {
-            "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
+        var tries = 0
+        while (true) {
+            // The screen may have moved while the user decided: find it again, now.
+            val (again, obs2, _) = resolve(fix(b.selector), device.observe())
+            if (again == null) return "gone" to " “$label” wasn't on screen any more, so I didn't press anything."
+            if (!sendsOnly(again, obs2)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
+            // The OK was for this chat and these words. Unlocking and the decision screen can
+            // land the phone elsewhere, so press only if the same app and typed text are still
+            // showing (another chat's box won't hold this message).
+            if (!sameMoment(obs, obs2)) {
+                return "changed" to " The screen changed while you decided, so I didn't press “$label”. Nothing was sent."
+            }
+            checkStop()
+            val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
+            val why = r.summary.trimEnd('.')
+            if (r.ok) {
+                onStep("Tap “$label”", true, "tap")
+                // Not cut short by STOP: it was pressed, and the user is owed what came of it.
+                val waited = await(b.postconditions, obs2, countChecked = false, stoppable = false)
+                return if (waited == null) {
+                    "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
+                } else {
+                    "unverified" to " I pressed “$label”, but couldn't confirm it went through ($waited). Please check the screen."
+                }
+            }
+            // The shade and the decision screen closing move the screen on for a second after
+            // the OK. That refusal comes before any press, so look again and ask every
+            // question above again, a few times.
+            if (r.code == "stale_observation" && tries < OperatorLoop.STALE_RETRIES) {
+                delay(OperatorLoop.STALE_SETTLE_MS * ++tries)
+                continue
+            }
+            if (r.code !in NOT_PRESSED) {
+                onStep("Tap “$label” — not confirmed: $why", false, "tap")
+                return "unverified" to " I tried to press “$label”, but the phone didn't confirm it ($why). It may have gone through, so please check before sending it again."
+            }
+            return "failed" to " I couldn't press “$label”: $why. Nothing was sent."
         }
     }
 
@@ -573,6 +593,7 @@ class WorkflowRun(
         }
         val n = node
         if (n == null) {
+            if (drift == "selector_missing" && nothingSays(selector, obs)) return OpResult(false, "", "not_found") to notFound(selector)
             val (reason, why) = when (drift) {
                 "selector_ambiguous" -> drift to "several controls match it now"
                 "ui_drift" -> drift to "the screen changed: $appLabel isn't showing it"
@@ -604,6 +625,32 @@ class WorkflowRun(
             else -> OpResult(false, "Unsupported action ${step.action}.")
         }
         return r to if (r.ok) null else failed(step, "execution_failed", r.summary)
+    }
+
+    /** [obs] shows the app, and no control on it says the words [s] picks its row by. With
+     *  the words there under another id, it's the app that changed. */
+    private fun nothingSays(s: WfSelector, obs: OpObservation): Boolean {
+        val key = wordsKey(s.textValue)
+        return s.textParameter.isNotEmpty() && key.isNotEmpty() && obs.app == s.packageName && obs.nodes.none { textMatches(it, key) }
+    }
+
+    private fun notFound(s: WfSelector): WfOutcome {
+        val summary = "“${s.textValue.trim().take(60)}” isn't on screen in $appLabel, so I picked nothing."
+        onStep(summary, false, StepKind.WARN)
+        return WfOutcome(false, "not_found", summary)
+    }
+
+    /** [step] also waited for the row [next] picks by this run's words. When that is all
+     *  that's missing and nothing says those words, a search found nobody. */
+    private suspend fun rowMissingAfter(step: WfStep, next: WfStep?, before: OpObservation): WfOutcome? {
+        val row = next?.selector?.takeIf { it.textParameter.isNotEmpty() }?.let(::bound) ?: return null
+        val obs = device.observe()
+        val start = structureDigest(before)
+        val missing = step.postconditions.filterNot { holds(it, obs, start) }
+        val onlyTheRow = missing.isNotEmpty() && missing.all {
+            it is WfCondition.Present && it.selector == row.copy(textParameter = "", textValue = "")
+        }
+        return if (onlyTheRow && nothingSays(row, obs)) notFound(row) else null
     }
 
     /** [s] with this run's value for its text parameter, if it has one. */
@@ -712,6 +759,11 @@ class WorkflowRun(
     companion object {
         /** Repairs by the operator in one run; past that the run ends as drift. */
         const val MAX_OPERATOR_REPAIRS = 2
+
+        /** Refusals from before the press. After any other failure (STOP just after Android
+         *  took the click, a gesture never reported) the message may have gone out. */
+        private val NOT_PRESSED =
+            setOf("stale_observation", "device_locked", "target_disabled", "action_failed", "service_off")
 
         fun selectorJson(s: WfSelector): JSONObject = JSONObject().put("packageName", s.packageName).apply {
             if (s.resourceId.isNotEmpty()) put("resourceId", s.resourceId)

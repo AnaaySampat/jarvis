@@ -307,6 +307,9 @@ class OperatorLoop(
         private val CHAINABLE = setOf("set_text", "type", "enter", "done")
         const val STALE_RETRIES = 3
         const val STALE_SETTLE_MS = 250L
+        /** How long an answered task waits for its app to be back in front. */
+        const val RETURN_POLLS = 12
+        const val RETURN_POLL_MS = 250L
         const val SEARCH_FIELD_POLLS = 4
         const val SEARCH_FIELD_WAIT_MS = 300L
         const val AUDIO_GRACE_POLLS = 3
@@ -703,6 +706,7 @@ class OperatorLoop(
                         emit("asking you: ${q.first} (${q.second.joinToString(" / ")})", kind = StepKind.ASK)
                         val t0 = now
                         val answer = opts.ask.invoke(q.first, q.second)
+                        if (answer is OperatorAnswer.Picked) awaitBackIn(cur.app)
                         started += now - t0
                         if (journal.isStopped()) return cancelled(steps, "Stopped, sir.")
                         when (answer) {
@@ -881,6 +885,7 @@ class OperatorLoop(
                     emit("asking your OK to ${policy.reason}", kind = StepKind.ASK)
                     val t0 = now
                     val answer = opts.approve.invoke(policy.risk, policy.reason)
+                    if (answer is OperatorAnswer.Picked) awaitBackIn(cur.app)
                     started += now - t0
                     if (journal.isStopped()) return cancelled(steps, "Stopped, sir.")
                     when (answer) {
@@ -936,7 +941,7 @@ class OperatorLoop(
                     // for a second after launch, and three instant retries all went stale (live,
                     // three runs on 2026-09-26), each costing a model call to recover.
                     opts.sleep(STALE_SETTLE_MS * tries)
-                    r = retryOnFreshObservation(cmd, cur, policy.risk)?.also { retried = true } ?: break
+                    r = retryOnFreshObservation(cmd, cur, policy.risk, approvedNow)?.also { retried = true } ?: break
                 }
                 r
             } catch (e: CancellationException) {
@@ -1176,7 +1181,8 @@ class OperatorLoop(
                 val fresh = device.observe()
                 val risk = classifyAction(opts.goal, cmd, fresh, goalRisk).risk
                 // The user's OK was for what was there when they were asked, nothing since.
-                val stillOkd = okd && risk == "R2" && riskyUnder(cmd, obs).containsAll(riskyUnder(cmd, fresh))
+                val stillOkd = okd && risk == "R2" && sameMoment(obs, fresh) &&
+                    riskyUnder(cmd, obs).containsAll(riskyUnder(cmd, fresh))
                 if (fresh.ready && !allowed(risk) && !stillOkd) {
                     return OpResult(false, "Something risky is under that spot now — not touching it.", "policy_blocked")
                 }
@@ -1256,7 +1262,7 @@ class OperatorLoop(
     /** Re-run a node-targeted action once against a fresh observation, only if the
      *  control is unambiguously the same one (its native selector) and the policy
      *  decision is unchanged. Null means "don't retry" — the original failure stands. */
-    private suspend fun retryOnFreshObservation(cmd: JSONObject, obs: OpObservation, risk: String): OpResult? {
+    private suspend fun retryOnFreshObservation(cmd: JSONObject, obs: OpObservation, risk: String, okd: Boolean): OpResult? {
         val action = cmd.optString("do").lowercase()
         if (action !in RETRYABLE_ON_STALE) return null
         // Untargeted Enter/type act on whatever field is focused NOW — just re-run them on a
@@ -1265,6 +1271,8 @@ class OperatorLoop(
         if (!targeted && action !in setOf("enter", "type")) return null
         val fresh = device.observe()
         if (!fresh.ready) return null
+        // Another chat has the very same Send: an OK is only for the one it was given on.
+        if (okd && !sameMoment(obs, fresh)) return null
         val moved = remapOnto(cmd, obs, fresh) ?: return null
         if (classifyAction(opts.goal, moved, fresh, goalRisk).risk != risk) return null
         // A screen that never stops changing (a running stopwatch redraws every 10ms) moves the
@@ -1277,7 +1285,32 @@ class OperatorLoop(
             asIndex(firstValue(c, "target", "index", "element"))?.let { i -> o.nodes.firstOrNull { it.index == i } }
                 ?.let { controlLabel(it, o) }.orEmpty()
         if (words(cmd, obs) != words(moved, fresh)) return null
-        return execute(moved, if (risk in setOf("R0", "R1")) fresh.copy(generation = -1L) else fresh)
+        return execute(moved, if (risk in setOf("R0", "R1")) fresh.copy(generation = -1L) else fresh, okd)
+    }
+
+    /** [now] still shows what the user said yes to on [asked]: the app, the conversation and
+     *  every typed word. */
+    private fun sameMoment(asked: OpObservation, now: OpObservation): Boolean {
+        fun typed(o: OpObservation) = o.nodes.filter { it.editable && !it.password }.map { it.id to it.text }
+        return now.app == asked.app && chatTitle(now, opts.goal) == chatTitle(asked, opts.goal) && typed(now) == typed(asked)
+    }
+
+    /** An answer on a notification lands on JARVIS's own see-through screen while the shade
+     *  closes, so for a moment the app being driven isn't in front, and a look then shows
+     *  JARVIS's empty page. Waits for [app], a few seconds at most; STOP ends the wait. */
+    private suspend fun awaitBackIn(app: String) {
+        repeat(RETURN_POLLS) {
+            if (journal.isStopped()) return
+            val front = try {
+                device.observe().app
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return
+            }
+            if (front == app) return
+            opts.sleep(RETURN_POLL_MS)
+        }
     }
 
     // ── Verification ────────────────────────────────────────────────────────
