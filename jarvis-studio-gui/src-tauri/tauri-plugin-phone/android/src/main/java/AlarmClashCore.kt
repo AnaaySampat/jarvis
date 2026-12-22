@@ -16,6 +16,8 @@ object AlarmClashCore {
      *  (an alarm set at 1 am is for the same night). */
     const val MORNING_ROLLOVER_HOUR = 4
 
+    fun offerTaken(offeredAt: Long, nextAlarmAt: Long) = offeredAt > 0 && nextAlarmAt == offeredAt
+
     data class Event(val title: String, val begin: Long, val allDay: Boolean = false, val declined: Boolean = false)
 
     data class Facts(val now: Long, val alarmAt: Long, val dayStart: Long, val dayEnd: Long, val events: List<Event>)

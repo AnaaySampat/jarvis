@@ -24,6 +24,7 @@ pub struct DataFacts {
     pub proof_evidence_ids: Value,
     /// `data.acted === true`.
     pub acted: bool,
+    pub sent: Option<bool>,
     pub artifacts: Value,
     pub findings: Value,
     pub sources: Value,
@@ -171,7 +172,7 @@ fn readback_matches(check: Option<&Check>) -> bool {
 
 fn classify(f: &ResultFacts, verified: bool) -> ResultStatus {
     if f.ok {
-        return if verified {
+        return if verified && !(f.tool == "send_message" && f.data.sent == Some(false)) {
             ResultStatus::Succeeded
         } else {
             ResultStatus::Unverified
@@ -180,7 +181,10 @@ fn classify(f: &ResultFacts, verified: bool) -> ResultStatus {
     let error = f.error.as_deref().unwrap_or("");
     if f.verification.as_ref().is_some_and(|c| c.unverified) {
         ResultStatus::Unverified
-    } else if f.needs_approval || error == "question_parked" || js::test("approval|blocked", "", error) {
+    } else if f.needs_approval
+        || error == "question_parked"
+        || js::test("approval|blocked", "", error)
+    {
         ResultStatus::Blocked
     } else if f.data.acted
         || js::test(
@@ -442,6 +446,18 @@ mod tests {
         let code = |error: &str| outcome("failed", error, None).unwrap().code;
         assert_eq!(code("no_match"), "no_match");
         assert_eq!(code("HTTP 500 for Papa"), "");
+    }
+
+    #[test]
+    fn attachment_is_not_a_delivery_receipt() {
+        let r = agent_result(facts(json!({
+            "tool": "send_message", "task": "Send file", "summary": "Attached. Tap Send.",
+            "data": {"attached":"a.html","sent":false}
+        })));
+        assert_eq!(r.status, ResultStatus::Unverified);
+        assert!(!r.ok);
+        assert!(r.completed.is_empty());
+        assert_eq!(r.summary.as_deref(), Some("Attached. Tap Send."));
     }
 
     #[test]

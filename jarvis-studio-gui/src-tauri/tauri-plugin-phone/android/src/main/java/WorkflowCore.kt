@@ -301,8 +301,18 @@ class WorkflowRun(
         execute()
     } catch (e: CancellationException) {
         throw e
+    } catch (_: Stopped) {
+        WfOutcome(false, "cancelled", "Stopped.")
     } catch (e: Exception) {
         WfOutcome(false, "execution_failed", "The replay stopped unexpectedly: ${e.message}")
+    }
+
+    /** STOP in the middle of a step. A wait it cuts short says nothing about the app, so it
+     *  may never end as drift or a failed step: those switch the playbook off. */
+    private class Stopped : Exception()
+
+    private fun checkStop() {
+        if (shouldStop()) throw Stopped()
     }
 
     private suspend fun execute(): WfOutcome {
@@ -311,7 +321,7 @@ class WorkflowRun(
             return WfOutcome(false, "execution_failed", "Missing values for: ${missing.joinToString()}.")
         }
         for ((i, step) in workflow.steps.withIndex()) {
-            if (shouldStop()) return WfOutcome(false, "cancelled", "Stopped.")
+            checkStop()
             val before = device.observe()
             val acted = act(step, before) ?: return failed(step, "execution_failed", "No result")
             if (!acted.first.ok) return acted.second!!
@@ -343,10 +353,11 @@ class WorkflowRun(
                 brink = asked.first, repairs = repairs, stepsMs = stepsMs,
             )
         }
+        val stopped = asked.first.isNotEmpty() && asked.first != "pressed"
         if (repairs.length() > 0) {
             return WfOutcome(
                 true, "repaired",
-                "$appLabel had changed, so I repaired ${repairs.length()} step${if (repairs.length() == 1) "" else "s"} and every result was checked.${asked.second}",
+                if (stopped) asked.second.trim() else "$appLabel had changed, so I repaired ${repairs.length()} step${if (repairs.length() == 1) "" else "s"} and every result was checked.${asked.second}",
                 brink = asked.first, repairs = repairs, stepsMs = stepsMs,
             )
         }
@@ -366,7 +377,7 @@ class WorkflowRun(
             .put("verifiedAt", now())
         val left = if (workflow.handoffLabel.isEmpty()) "" else " “${workflow.handoffLabel}” is left for you to press; nothing was sent."
         return WfOutcome(
-            true, "succeeded", "All ${workflow.steps.size} steps ran and every result was checked.$left${asked.second}",
+            true, "succeeded", if (stopped) asked.second.trim() else "All ${workflow.steps.size} steps ran and every result was checked.$left${asked.second}",
             receipt = receipt, brink = asked.first, stepsMs = stepsMs,
         )
     }
@@ -396,12 +407,16 @@ class WorkflowRun(
         }
         if (node == null) return "gone" to " “$label” wasn't on screen, so I didn't press anything."
         if (!sendsOnly(node, obs)) return "refused" to " “$label” looked like it could pay or change something, so I didn't press it."
-        when (ask(brinkReason(label))) {
+        if (!sameMoment(obs, obs)) {
+            return "unanchored" to " I couldn't confirm the chat and draft. Nothing was sent."
+        }
+        val answer = ask(brinkReason(label))
+        checkStop()
+        when (answer) {
             is OperatorAnswer.Picked -> {}
             OperatorAnswer.Declined -> return "declined" to " You said no, so “$label” wasn't pressed and nothing was sent."
             OperatorAnswer.NoAnswer -> return "no_answer" to " Nobody answered, so “$label” wasn't pressed and nothing was sent."
         }
-        if (shouldStop()) return "declined" to " Stopped before “$label”; nothing was sent."
         // The screen may have moved while the user decided: find it again, now.
         val now = device.observe()
         val (again, obs2, _) = resolve(fix(b.selector), now)
@@ -416,7 +431,8 @@ class WorkflowRun(
         val r = device.tap(OpTarget(again.index, obs2.generation, again.windowId, obs2.app, again.selector))
         if (!r.ok) return "failed" to " I couldn't press “$label”: ${r.summary}. Nothing was sent."
         onStep("Tap “$label”", true, "tap")
-        val waited = await(b.postconditions, obs2, countChecked = false)
+        // Not cut short by STOP: it was pressed, and the user is owed what came of it.
+        val waited = await(b.postconditions, obs2, countChecked = false, stoppable = false)
         return if (waited == null) {
             "pressed" to " You said yes, so I pressed “$label” and the screen changed as expected."
         } else {
@@ -434,12 +450,29 @@ class WorkflowRun(
         val typed = typedAnchors()
         val who = whoAnchors()
         if (typed.isEmpty() && who.isEmpty()) return false
-        return typed.all { holds(it, now, null) } && who.all { key -> now.nodes.any { textMatches(it, key) } }
+        return typed.all { holds(it, now, null) } && who.all { key ->
+            // The highest one is the chat's header: a message or a quote can say the name too,
+            // in this chat or in someone else's.
+            val header = asked.nodes.filter { textMatches(it, key) }.minByOrNull { it.bounds.y }
+            header != null && now.nodes.any {
+                textMatches(it, key) && it.id == header.id && (header.id.isNotEmpty() || it.bounds == header.bounds)
+            }
+        }
     }
 
     private fun typedAnchors(): List<WfCondition.Value> =
-        workflow.steps.filter { it.action == "set_text" && it.selector != null }
-            .map { WfCondition.Value(it.selector!!, it.parameter) }
+        workflow.steps.mapIndexedNotNull { i, step ->
+            val field = step.selector ?: return@mapIndexedNotNull null
+            if (step.action != "set_text") return@mapIndexedNotNull null
+            val picked = workflow.steps.drop(i + 1).any {
+                it.action == "tap" && step.parameter.isNotEmpty() && it.selector?.textParameter == step.parameter
+            }
+            val value = WfCondition.Value(field, step.parameter)
+            if (picked && value in step.postconditions && ControlWords.of("${field.resourceId} ${field.contentDescription} ${field.testTag}").searchField) {
+                return@mapIndexedNotNull null
+            }
+            value
+        }
 
     /** The words of each value a "row whose text equals" step picked (the contact). */
     private fun whoAnchors(): List<String> =
@@ -457,7 +490,7 @@ class WorkflowRun(
     private fun brinkReason(label: String): String {
         val who = workflow.steps.mapNotNull { it.selector?.textParameter?.takeIf(String::isNotEmpty) }
             .firstNotNullOfOrNull { params[it]?.trim()?.takeIf(String::isNotEmpty) }
-        val what = workflow.steps.filter { it.action == "set_text" }
+        val what = typedAnchors()
             .firstNotNullOfOrNull { params[it.parameter]?.trim()?.takeIf(String::isNotEmpty) }
         return buildString {
             append("press “$label” in $appLabel")
@@ -532,6 +565,7 @@ class WorkflowRun(
             operatorRepairs++
             onStep("$appLabel changed its layout; working out “${stored.label()}” again", true, StepKind.WAIT)
             val r = repair.invoke(step, intentFor(step))
+            checkStop()
             if (r != null && !ControlWords.of("${r.resourceId} ${r.contentDescription} ${r.testTag}").consequential) {
                 noteRepair(step.stepId, "operator", stored, r)
                 return OpResult(true, "repaired") to null
@@ -582,6 +616,7 @@ class WorkflowRun(
         val deadline = now() + resolveTimeoutMs
         var obs = first
         while (true) {
+            checkStop()
             val matches = if (obs.app == selector.packageName) obs.nodes.filter(selector::matches) else emptyList()
             if (matches.size == 1) return Triple(matches.single(), obs, "")
             if (now() >= deadline) {
@@ -599,7 +634,12 @@ class WorkflowRun(
 
     /** Polls until every condition holds; returns null, or a description of the first one
      *  still false at the deadline. [before] is the observation the step started from. */
-    private suspend fun await(conditions: List<WfCondition>, before: OpObservation?, countChecked: Boolean = true): String? {
+    private suspend fun await(
+        conditions: List<WfCondition>,
+        before: OpObservation?,
+        countChecked: Boolean = true,
+        stoppable: Boolean = true,
+    ): String? {
         val deadline = now() + postTimeoutMs
         val startDigest = before?.let(::structureDigest)
         while (true) {
@@ -610,6 +650,7 @@ class WorkflowRun(
                 proof.append(structureDigest(obs)).append(':').append(obs.generation).append('|')
                 return null
             }
+            if (stoppable) checkStop()
             if (now() >= deadline) {
                 // The control the next step needs, renamed: found again by one anchor.
                 val healed = (failing as? WfCondition.Present)?.selector

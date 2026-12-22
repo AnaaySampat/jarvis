@@ -29,7 +29,7 @@ export const needs = {
     await d.shell("locksettings","set-pin",pin);
   },
   "bluetooth-off": d => d.shell("cmd","bluetooth_manager","disable"),
-  "gemini-only": (d, view) => view.configure({},{geminiKey:"lab-gemini-1",groqKey:""}),
+  "gemini-only": (d, view, configured) => configured(view,{},{geminiKey:"lab-gemini-1",groqKey:""},["gemini"]),
   "no-keys": (d, view) => view.configure({},{geminiKey:"",groqKey:""}),
   /** One picture for the system photo picker, which names it by its date. A tap on "Kite.jpg" finds it. */
   async "photo-picker"(d) {

@@ -104,17 +104,24 @@ it("shows a learned skill's request and match score, and turns it on only from y
   await act(async () => button(view, "Turn on").props.onClick());
   expect(store.approveFromShadow).toHaveBeenCalledWith("wf_1");
   expect(onChanged).toHaveBeenCalled();
-
-  // App Atlas off: no Turn on.
-  setAtlasEnabled(false);
-  await act(async () =>
-    view.update(<PlaybookDetails playbook={{ ...good }} onChanged={onChanged} />),
-  );
-  expect(button(view, "Turn on")).toBeUndefined();
   await act(async () =>
     view.update(
       <PlaybookDetails playbook={{ ...good, status: "promoted" }} onChanged={onChanged} />,
     ),
   );
   expect(text(view)).toContain("Ready. Say something like “send … to …”");
+
+  // App Atlas off: no Turn on, and nothing on the card says it is on or could be.
+  setAtlasEnabled(false);
+  await act(async () =>
+    view.update(<PlaybookDetails playbook={{ ...good }} onChanged={onChanged} />),
+  );
+  for (const status of ["candidate", "promoted"]) {
+    await act(async () =>
+      view.update(<PlaybookDetails playbook={{ ...good, status }} onChanged={onChanged} />),
+    );
+    expect(button(view, "Turn on")).toBeUndefined();
+    expect(text(view)).toContain("App Atlas is off");
+    expect(text(view)).not.toMatch(/is on\.|turn it on now|Ready\./);
+  }
 });

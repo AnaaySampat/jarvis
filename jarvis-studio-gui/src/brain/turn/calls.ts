@@ -254,6 +254,20 @@ function refuseEffect(turn: TurnState, call: ToolCall, spec: ActionSpec): ToolRe
   const { run } = turn;
   const isPhoneTask = call.name === "phone_task";
   let result: ToolResult;
+  if (hasSideEffect(spec)) {
+    const declined = turn.toolResults.find(
+      (r) =>
+        r.error === "approval_denied" &&
+        r.call &&
+        (r.call.name === "send_message" || r.call.name === "call_contact") &&
+        repeatsUncertain([toSpec(r.call.name, r.call.args)], spec),
+    );
+    if (declined) {
+      count(run.metrics, "duplicates_prevented");
+      turn.lastRefusal = { ok: false, error: "approval_denied", summary: declined.summary };
+      return turn.lastRefusal;
+    }
+  }
   const fileRefusal = fileRequestRefusal(turn.userText, spec, fileWent(turn));
   if (isPhoneTask && turn.completedPhoneTask) {
     // phone_task owns the whole phone goal. A reworded handoff must not

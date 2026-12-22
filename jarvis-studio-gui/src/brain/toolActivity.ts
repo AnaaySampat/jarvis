@@ -43,6 +43,7 @@ export interface ToolActivityEvent extends ToolActivityContext {
   progress?: ToolProgress;
   /** A send parked on its notification (Decisions.kt): the row settles with it. */
   decisionId?: string;
+  attached?: boolean;
 }
 export type ToolActivityObserver = (event: ToolActivityEvent) => void;
 export function activityToolName(spec: ActionSpec): string {
@@ -73,7 +74,7 @@ export function emitToolActivity(
   observer: ToolActivityObserver | undefined,
   context: ToolActivityContext,
   state: ToolActivityState,
-  details: Pick<ToolActivityEvent, "summary" | "elapsedMs" | "decisionId"> = {},
+  details: Pick<ToolActivityEvent, "summary" | "elapsedMs" | "decisionId" | "attached"> = {},
 ): void {
   try {
     observer?.({ ...context, state, at: Date.now(), ...details });
@@ -140,7 +141,7 @@ export function finishToolActivity(
   ran = true,
 ): AgentResult {
   const receipt = agentResult(result, "", context.tool);
-  const data = result.data as { acted?: boolean; decisionId?: unknown } | undefined;
+  const data = result.data as { acted?: boolean; decisionId?: unknown; sent?: boolean; attached?: unknown } | undefined;
   const acted = data?.acted === true;
   // Parked on its notification: the row is settled when that decision is (decisions.ts).
   const decisionId =
@@ -159,6 +160,7 @@ export function finishToolActivity(
     summary,
     elapsedMs: Math.max(0, Date.now() - started),
     ...(decisionId ? { decisionId } : {}),
+    ...(data?.sent === false && data.attached && receipt.evidence.length ? { attached: true } : {}),
   });
   return receipt;
 }

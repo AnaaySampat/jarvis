@@ -12,6 +12,7 @@ import type { CompletionVerdict } from "../completion";
 import { isComplexTask } from "../modelPolicy";
 import { count } from "../toolMetrics";
 import { claimedWithoutActing, missedSteps, partialReply, unfenced } from "../replyChecks";
+import { attachedNotSent } from "../results";
 import type { TurnResult } from "../loop";
 import type { ToolResult } from "../types";
 import type { ScopedDeps } from "./setup";
@@ -137,6 +138,14 @@ export function applyVerdict(
     // A step that failed already says what didn't happen: "Failed: … nothing was sent."
     // followed by "Still unconfirmed: send it to Papa" said it twice (2026-12-14).
     const nothingLeft = !verdict.remaining.length;
+    if (
+      nothingLeft &&
+      !unfinished(output, ending) &&
+      run.results.length === 1 &&
+      attachedNotSent(run.results[0]) &&
+      run.results[0].summary === output.reply
+    )
+      return;
     const saidAlready = !ownWords && missedSteps(output.toolResults) >= verdict.remaining.length;
     output.reply =
       (ownWords
@@ -169,7 +178,9 @@ export function settleTurn(
   run.state =
     run.state === "suspended" ||
     run.pending ||
-    (run.completion ? run.completion.status !== "succeeded" : output.toolResults.some((r) => !r.ok))
+    (run.completion
+      ? run.completion.status !== "succeeded"
+      : output.toolResults.some((r) => !r.ok || attachedNotSent(r.result)))
       ? "suspended"
       : "succeeded";
   // A tool receipt proves its own action. Objective review proves the user's task.

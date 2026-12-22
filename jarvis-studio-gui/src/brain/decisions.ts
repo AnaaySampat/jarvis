@@ -27,7 +27,7 @@ export async function collectDecisions(
   const done = await take();
   for (const d of done) {
     const name = String(d.payload?.name ?? "");
-    if (d.state === "done" && d.ok && name) noteContactSent(name);
+    if (d.state === "done" && d.ok && name && !d.payload?.file) noteContactSent(name);
     // Native hands over only decisions no turn reported: answered on the notification or in
     // the Waiting list (the card's own answers are recorded where it was tapped), so nothing
     // is counted twice.

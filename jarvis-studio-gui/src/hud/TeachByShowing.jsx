@@ -216,6 +216,8 @@ const words = (name) => name.replace(/_/g, " ");
 function learnedStep(p) {
   const shape = `“${shapeOf(p.template)}”`;
   const asks = p.brink ? `, asking you before it presses “${p.brink}”` : "";
+  if (p.status !== "disabled" && !atlasEnabled())
+    return `App Atlas is off, so JARVIS doesn't use this for requests like ${shape}. Turn App Atlas on above to use it.`;
   if (p.status === "promoted")
     return `Ready. Say something like ${shape} and JARVIS does it${asks}.`;
   if (p.status === "candidate") {
@@ -269,7 +271,8 @@ export function PlaybookDetails({ playbook: p, justSaved, onChanged }) {
   // App Atlas: the one tap that turns a skill on from its shadow record. Only here.
   const turnOn = () => {
     const out = approveFromShadow(p.id);
-    setNote(out.summary);
+    // The card itself says it is on, for as long as it is.
+    setNote(out.ok ? "" : out.summary);
     if (out.ok) onChanged?.();
   };
 

@@ -92,6 +92,8 @@ It refuses any device that isn't an emulator, uses its own AVD `jarvis_lab`, and
 to, and a control that is covered, switched off or named twice is an error that says so. With
 any other app in front (the photo picker, Clock, Lab Messenger, Settings), it is the one
 element on the screen with exactly those words. `notification.tap` opens the shade first.
+A press JARVIS's page didn't take as a tap is made again; one that may have landed never is.
+A tap on a text field ends once that field has the focus, so what is typed next goes there.
 
 **`ui.text`** is only what is visible. A closed panel's words don't count.
 

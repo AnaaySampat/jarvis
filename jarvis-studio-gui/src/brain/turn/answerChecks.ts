@@ -5,6 +5,7 @@
  */
 
 import type { LLMReply } from "../providers";
+import { attachedNotSent } from "../results";
 import { count } from "../toolMetrics";
 import {
   answeredPhoneWithoutLooking,
@@ -99,9 +100,7 @@ function answerBlank(turn: TurnState): TurnResult | "recheck" {
 
 /** The attach steps this turn: send_message results that put a file in a chat. */
 function attachedFiles(results: ToolResult[]): ToolResult[] {
-  return results.filter(
-    (r) => r.ok && typeof (r.data as { attached?: unknown } | undefined)?.attached === "string",
-  );
+  return results.filter((r) => attachedNotSent(r.result));
 }
 
 /** Which recheck an unlooked-at device answer gets, if any. The model's own `about_device`

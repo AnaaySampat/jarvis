@@ -67,3 +67,11 @@ describe("decisions answered on the notification", () => {
     });
   });
 });
+
+it("does not learn a contact from a file attached after approval", async () => {
+  noted.mockClear();
+  const file = view("done", true);
+  file.payload.file = "/draft.html";
+  await collectDecisions(async () => [file]);
+  expect(noted).not.toHaveBeenCalled();
+});

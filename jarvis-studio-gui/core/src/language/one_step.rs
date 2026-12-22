@@ -84,6 +84,11 @@ const JOIN: &str = concat!(
 /// ("then off"). "Turn the torch off, it's too bright" is one request.
 const REQUEST: &str = r"\b(open|close|launch|start|stop|play|pause|resume|set|turn|switch|put|mute|unmute|search|find|look|read|check|go|send|email|share|forward|save|write|create|make|delete|move|copy|download|upload|install|summari[sz]e|translate|remind|schedule|call|text|message|tell|show|add|remove|what|what's|whats|how|when|where|who|which|why|on|off|up|down|karo|lagao|bhejo|chalao|jalao|bujhao|band|chalu)\b";
 
+/// Why the user asks, said first: "I have a flight, make sure an alarm wakes me at 7".
+/// Only this shape: a first part that merely isn't understood ("dim the lights, …") may
+/// be a request of its own.
+const REASON: &str = r"^i(['’]ve| have)( got)? (a|an|my)\b";
+
 /// Is there more to the request than one action? The call's own text (the message, the
 /// song, the place) comes out first, then a greeting or "please" at either end. A part
 /// joined on after that which asks for something may be a second request (for a message
@@ -119,9 +124,12 @@ fn asks_for_more(said: &str, tool: &str, args: &Args) -> bool {
         return true;
     }
     let anyone = contact_words(tool).is_some();
-    js::re(JOIN, "")
-        .split(&rest)
-        .skip(1)
+    let parts: Vec<&str> = js::re(JOIN, "").split(&rest).collect();
+    let first = parts.first().copied().unwrap_or("");
+    let reason = js::test(REASON, "", first) && !asks_something(first);
+    parts
+        .into_iter()
+        .skip(if reason { 2 } else { 1 })
         .map(|part| format!(" {} ", js::trim(part)))
         .filter(|part| !js::trim(part).is_empty())
         .any(|part| anyone || asks_something(&part))
@@ -336,6 +344,25 @@ mod tests {
             "send_message",
             json!({"to": "Priya", "text": "dinner is at 8"})
         ));
+    }
+
+    #[test]
+    fn the_reason_before_a_request_is_not_another_request() {
+        let seven = json!({"hour": 7, "minute": 0});
+        for one in [
+            "I have a flight, make sure an alarm wakes me at 7",
+            "I've got an exam so set an alarm for 7",
+        ] {
+            assert!(names(one, "set_alarm", seven.clone()), "{one}");
+        }
+        for more in [
+            "I have a flight, dim the lights and set an alarm for 7",
+            "dim the lights, set an alarm for 7",
+            "I have to call mum, set an alarm for 7",
+            "I have a flight, set an alarm for 7 and order a cab, turn dnd on",
+        ] {
+            assert!(!names(more, "set_alarm", seven.clone()), "{more}");
+        }
     }
 
     #[test]

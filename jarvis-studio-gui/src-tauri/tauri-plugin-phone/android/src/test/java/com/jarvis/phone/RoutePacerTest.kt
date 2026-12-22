@@ -8,6 +8,17 @@ class RoutePacerTest {
     private var clock = 1_000_000L
     private fun pacer(n: Int = 2) = RoutePacer(n) { clock }
 
+    @Test fun onlyReportRateLimitsWhenEveryRouteHasLimitEvidence() {
+        val p = pacer()
+        p.noteFailure(0, 500, "", null)
+        p.noteFailure(1, 429, "", null)
+        assertEquals(false, p.allRateLimited(100))
+        clock += RoutePacer.TRANSIENT_MS
+        p.noteHeaders(0, "20", "10s")
+        assertEquals(true, p.allRateLimited(100))
+        assertEquals(false, p.allRateLimited(10))
+    }
+
     private val groqTpm =
         "Rate limit reached for model `openai/gpt-oss-20b` in organization `org_x` on tokens per " +
             "minute (TPM): Limit 8000, Used 7600, Requested 1200. Please try again in 6.3s."

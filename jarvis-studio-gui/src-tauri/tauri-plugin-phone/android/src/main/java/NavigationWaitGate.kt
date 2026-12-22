@@ -8,7 +8,9 @@ internal enum class NavigationWaitDecision {
 }
 
 /** Pure decision gate so an accepted global navigation action cannot be confused
- * with a verified UI transition, and STOP always wins a concurrent completion. */
+ * with a verified UI transition, and STOP always wins a concurrent completion.
+ * [frontChanged]: another app or window is in front now, which proves the move even on a
+ * screen that never goes quiet. */
 internal fun navigationWaitDecision(
     expectedEpoch: Int,
     currentEpoch: Int,
@@ -17,6 +19,7 @@ internal fun navigationWaitDecision(
     lastEventAtMs: Long,
     beforeState: String,
     afterState: String,
+    frontChanged: Boolean,
     quietMs: Long,
     timeoutMs: Long,
 ): NavigationWaitDecision {
@@ -24,6 +27,8 @@ internal fun navigationWaitDecision(
     if (beforeState != afterState && nowMs - lastEventAtMs >= quietMs) {
         return NavigationWaitDecision.SUCCEEDED
     }
-    if (nowMs - startedAtMs >= timeoutMs) return NavigationWaitDecision.TIMED_OUT
+    if (nowMs - startedAtMs >= timeoutMs) {
+        return if (frontChanged) NavigationWaitDecision.SUCCEEDED else NavigationWaitDecision.TIMED_OUT
+    }
     return NavigationWaitDecision.WAIT
 }

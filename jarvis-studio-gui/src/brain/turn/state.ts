@@ -12,6 +12,7 @@ import { canonical } from "../tools/operations";
 import { coreCall } from "../core";
 import { LOAD_TOOLS } from "../tools/registry";
 import { pastResults } from "../replyChecks";
+import { attachedNotSent } from "../results";
 import type { ToolActivityContext } from "../toolActivity";
 import type { Said } from "../testCase";
 
@@ -161,13 +162,8 @@ export function newTurnState(
   const callHistory: CallRecord[] = [];
   const userText = run.objective;
   const past = pastResults(messages);
-  const uncertainEffect = Boolean(
-    run.operations?.some(
-      (op) =>
-        !op.resultId ||
-        run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
-    ),
-  );
+  const uncertainEffect =
+    unverifiedEffect(run) || Boolean(run.operations?.some((op) => !op.resultId));
   const observedForContinuation = !deps.resumeRun;
   const tvOffered = [...tools, ...(fullTools ?? [])].some((t) => t.name === "tv_control");
   const loaded = new Set<string>();
@@ -274,9 +270,11 @@ export function unverifiedEffect(run: Workflow): boolean {
   return unverifiedOperations(run).length > 0;
 }
 
-/** The effects this request already ran whose receipts are still unverified. */
+/** The effects this request already ran whose outcome isn't known. A file left for the user to
+ *  send isn't one: it is known not to have gone out. */
 export function unverifiedOperations(run: Workflow): NonNullable<Workflow["operations"]> {
-  return (run.operations ?? []).filter(
-    (op) => run.results.find((r) => r.result_id === op.resultId)?.status === "unverified",
-  );
+  return (run.operations ?? []).filter((op) => {
+    const receipt = run.results.find((r) => r.result_id === op.resultId);
+    return receipt?.status === "unverified" && !attachedNotSent(receipt);
+  });
 }

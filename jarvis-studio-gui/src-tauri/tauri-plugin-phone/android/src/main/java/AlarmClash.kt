@@ -42,6 +42,7 @@ object AlarmClash {
     private const val TAG = "AlarmClash"
     private const val PREFS = "jarvis_alarm_clash"
     private const val KEY_POSTED = "posted"
+    private const val KEY_OFFERED_AT = "offered_at"
     private const val KEY_NOT_NEEDED = "not_needed"
     /** The Settings switch (alarm_clash_config). On by default, as it shipped. */
     private const val KEY_ON = "on"
@@ -108,11 +109,14 @@ object AlarmClash {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val alarmAt = am.nextAlarmClock?.triggerTime ?: -1L
             if (alarmAt <= 0) return
+            if (AlarmClashCore.offerTaken(prefs(ctx).getLong(KEY_OFFERED_AT, 0L), alarmAt)) {
+                NotificationManagerCompat.from(ctx).cancel(NOTIFICATION_ID)
+                prefs(ctx).edit().remove(KEY_OFFERED_AT).apply()
+            }
             val events = events(ctx, dayStart, dayEnd) ?: return
             val clash = AlarmClashCore.clash(AlarmClashCore.Facts(now, alarmAt, dayStart, dayEnd, events)) ?: return
             if (prefs(ctx).getString(KEY_POSTED, "") == clash.key) return
             post(ctx, clash)
-            prefs(ctx).edit().putString(KEY_POSTED, clash.key).apply()
         } catch (e: Exception) {
             Log.w(TAG, "check failed: ${e.message}")
         }
@@ -198,13 +202,12 @@ object AlarmClash {
                     .setContentTitle("Earlier start tomorrow")
                     .build(),
             )
-            // The offer means nothing once the earlier time has passed. The Clock button
-            // opens another app, so the notification can't clear itself on that tap.
             .setTimeoutAfter((clash.suggestAt - System.currentTimeMillis()).coerceAtLeast(60_000L))
             .setAutoCancel(true)
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, n)
+            prefs(ctx).edit().putString(KEY_POSTED, clash.key).putLong(KEY_OFFERED_AT, clash.suggestAt).apply()
         } catch (e: SecurityException) {
             Log.w(TAG, "alarm clash notification not permitted: ${e.message}")
         }

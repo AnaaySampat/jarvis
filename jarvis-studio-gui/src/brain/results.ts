@@ -69,6 +69,7 @@ export function agentResult(r: ToolResult, task = "", tool = ""): AgentResult {
       proofPassed: proof.passed === true,
       proofEvidenceIds: proof.evidence_ids ?? null,
       acted: data.acted === true,
+      sent: typeof data.sent === "boolean" ? data.sent : null,
       artifacts: data.artifacts ?? null,
       findings: data.findings ?? null,
       sources: data.sources ?? null,
@@ -84,6 +85,12 @@ export function agentResult(r: ToolResult, task = "", tool = ""): AgentResult {
     resultId: resultId(),
     evidenceId: resultId(),
   });
+}
+
+/** A file that is in the chat and waits for the user's own Send. Its receipt is "unverified"
+ *  because nothing was sent, not because the outcome is unknown: the attaching has evidence. */
+export function attachedNotSent(r: AgentResult | undefined): boolean {
+  return r?.status === "unverified" && r.evidence.some((e) => e.source === "send_message");
 }
 
 export function modelToolResult(r: ToolResult, task: string, tool: string): AgentResult {

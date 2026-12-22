@@ -119,7 +119,8 @@ export function useBrain() {
   // useTaskStops so STOP cancels the model call in flight instead of waiting it out.
   const turnAbortRef = useRef(null);
 
-  const hud = useHud({ syncMemoryRef });
+  const panels = useDevicePanels({ stored, setStored, pushWarning });
+  const hud = useHud({ syncMemoryRef, sendManualLocation: panels.sendManualLocation });
   const { emitUiCommand, onDispatched } = hud;
   const {
     begin: beginChat,
@@ -230,6 +231,7 @@ export function useBrain() {
     phoneTaskStopRef,
     turnAbortRef,
     storedRef,
+    secretsReady,
     pcRef,
     pcCommandRef,
     setStatus,
@@ -331,7 +333,6 @@ export function useBrain() {
     status,
     handsFree,
   });
-  const panels = useDevicePanels({ stored, setStored, pushWarning });
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
     stored,
     secretsReady,

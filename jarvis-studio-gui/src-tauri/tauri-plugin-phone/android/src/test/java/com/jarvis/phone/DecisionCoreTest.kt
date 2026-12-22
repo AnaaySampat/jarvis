@@ -164,6 +164,17 @@ class DecisionCoreTest {
     }
 
     @Test
+    fun attachmentsHaveNoEditActionAndRejectLateEdits() {
+        for (path in listOf("/outbox/Jet.html", "/outbox/photos")) {
+            val file = payload(text = "").put("file", path)
+            val d = DecisionCore.open("file", "message", "Send?", "File", file, now)!!
+            assertNull(DecisionCore.editablePayload(d))
+            assertEquals(null to "not_editable", DecisionCore.edited(d, "caption", now + 1))
+        }
+        assertNotNull(DecisionCore.editablePayload(opened()))
+    }
+
+    @Test
     fun editChangesAnOpenMessagesWordsOnly() {
         val d = opened()
         val (row, why) = DecisionCore.edited(d, "  running 10 min late ", now + 1)

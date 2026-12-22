@@ -99,3 +99,13 @@ it("groups child tools and reported task steps under their parent with existing 
   expect(stopTask).toHaveBeenCalledExactlyOnceWith("pc-owned-task");
   await act(async () => view.unmount());
 });
+
+it("keeps the manual Send visible on a finished attachment", async () => {
+  let view;
+  const file = { ...row("a", "unconfirmed"), tool: "send_message", attached: true };
+  await act(async () => {
+    view = create(<ChatToolActivity rows={[file]} finished />);
+  });
+  expect(words(view.root.findByType("summary"))).toContain("Attached. Tap Send in WhatsApp.");
+  await act(async () => view.unmount());
+});

@@ -572,6 +572,8 @@ internal class CalendarArgs {
     var eventId: Long = 0
 }
 
+internal fun timerRequest(duration: String) = "Asked Clock to set a timer for $duration. Check Clock to confirm it started."
+
 @InvokeArg
 internal class ClockArgs {
     /** alarm | timer | show_alarms | show_timers | dismiss_timer */
@@ -3678,7 +3680,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                         mins > 0 -> "$mins minute" + if (mins == 1) "" else "s"
                         else -> "$secs second" + if (secs == 1) "" else "s"
                     }
-                    startClockIntent(intent, "Sent the $spoken timer request to your Clock app. Check there to confirm it started.").apply {
+                    startClockIntent(intent, timerRequest(spoken)).apply {
                         if (optBoolean("ok")) put("verification", JSONObject()
                             .put("status", "unverified").put("method", "android_clock_intent_accepted")
                             .put("expected", JSONObject().put("seconds", args.seconds).put("label", label)))

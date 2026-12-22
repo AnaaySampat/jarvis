@@ -19,6 +19,13 @@ class AlarmClashCoreTest {
     private fun facts(alarmAt: Long, vararg events: Event) =
         Facts(day - 3 * h, alarmAt, day, day + 24 * h, events.toList())
 
+    @Test fun onlyTheOfferedAlarmRetiresTheButton() {
+        val offered = day + 6 * h + 15 * m
+        assertEquals(false, AlarmClashCore.offerTaken(0L, 0L))
+        assertEquals(false, AlarmClashCore.offerTaken(offered, offered + h))
+        assertEquals(true, AlarmClashCore.offerTaken(offered, offered))
+    }
+
     @Test fun theMasterplanExample() {
         val c = AlarmClashCore.clash(facts(day + 7 * h + 15 * m, Event(" Mock test ", day + 7 * h)))!!
         assertEquals("Mock test", c.title)

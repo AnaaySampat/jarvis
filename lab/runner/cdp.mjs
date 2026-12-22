@@ -89,7 +89,7 @@ function submit(text) {
 
 // One function, since the page gets its source text. What a person can see or press: not what a
 // closed panel still holds, and not a button with something else on top of it.
-function look({op, text}) {
+export function look({op, text}) {
   const shown = el => el.checkVisibility({visibilityProperty:true,opacityProperty:true}) && !el.closest("[inert],[aria-hidden=true]");
   const flat = s => (s ?? "").replace(/\s+/g," ").trim();
   const words = el => {
@@ -127,6 +127,8 @@ function look({op, text}) {
     if (el.getAttribute("aria-label")) bits.push('aria-label="' + el.getAttribute("aria-label") + '"');
     for (const k of ["aria-checked","aria-selected","aria-expanded","aria-disabled"]) if (el.hasAttribute(k)) bits.push(k + "=" + el.getAttribute(k));
     if ("value" in el && el.type !== "password" && el.tagName !== "BUTTON") bits.push('value="' + el.value + '"');
+    if (el === document.activeElement) bits.push("focused");
+    if (el.type === "checkbox") bits.push("checked=" + el.checked);
     if (el.placeholder) bits.push('placeholder="' + el.placeholder + '"');
     if (el.disabled) bits.push("disabled");
     if (!at.inside) bits.push("clipped"); else if (!at.hit) bits.push("occluded");
@@ -135,20 +137,53 @@ function look({op, text}) {
   const free = controls.filter(el=>el.tagName !== "FORM");
   // Its name, all its words, one line of a row that has a title and a description, or the start of a
   // longer name ("Open menu, new reply").
-  const found = [el=>name(el) === text, el=>flat(el.textContent) === text,
+  text = flat(text);
+  const found = [el=>name(el) === text, el=>el.placeholder && flat(el.placeholder) === text, el=>flat(el.textContent) === text,
     el=>[...el.querySelectorAll("*")].some(x=>flat(x.textContent) === text),
     el=>name(el).startsWith(text + ", ") || name(el).startsWith(text + ": ")].map(is=>free.filter(is)).find(l=>l.length) ?? [];
+  if (op === "focused") return found.includes(document.activeElement);
   if (!found.length) return {why:"no such button"};
   const live = found.filter(el=>!el.disabled && el.getAttribute("aria-disabled") !== "true");
   if (!live.length) return {why:"it's switched off"};
-  for (const el of live) if (!spot(el).inside) el.scrollIntoView({block:"center",behavior:"instant"});
+  for (const el of live) {
+    const at = spot(el);
+    if (!at.inside || !at.hit) el.scrollIntoView({block:"center",behavior:"instant"});
+  }
   const open = live.map(el=>({el,...spot(el)})).filter(s=>s.hit);
   if (!open.length) return {why:"covered by <" + spot(live[0]).top?.tagName + " " + spot(live[0]).top?.className + ">"};
   // A label and its input are one control to a finger.
   const first = open[0];
   if (open.some(s=>s.el !== first.el && !s.el.contains(first.el) && !first.el.contains(s.el) && first.el.control !== s.el && s.el.control !== first.el))
     return {why:open.length + " buttons say that"};
-  return {x:first.x, y:first.y};
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const now = spot(first.el);
+    if (!now.hit || now.x !== first.x || now.y !== first.y || !shown(first.el) || first.el.disabled ||
+        first.el.getAttribute("aria-disabled") === "true") return resolve({why:"control still moving or covered"});
+    const field = first.el.tagName === "TEXTAREA" ||
+      first.el.tagName === "INPUT" && /^(text|email|password|search|tel|url|number)$/.test(first.el.type);
+    // press() asks whether this came. Chrome sends it only for a finished tap, and before the
+    // click, so before a list or a reload can take over.
+    globalThis.__labTaps = 0;
+    globalThis.addEventListener("mousedown",()=>{ globalThis.__labTaps++; },{capture:true,once:true});
+    resolve({x:first.x,y:first.y,...(field && {field:true})});
+  })));
+}
+
+function landed() {
+  const end = Date.now() + 1000;
+  return new Promise(resolve => {
+    const check = () => globalThis.__labTaps !== 0 ? resolve(true) : Date.now() > end ? resolve(false) : setTimeout(check,50);
+    check();
+  });
+}
+
+/** One finger, down and up. A press that may have landed is never repeated: what comes next
+ *  will show. One the page took for no tap pressed nothing (Chrome drops a tap made while the page
+ *  scrolls, or as the app comes back), so it is an error and the step tries again. */
+export async function press(client, at, text) {
+  await client.touch("touchStart",[at]).then(()=>client.touch("touchEnd",[]))
+    .catch(e=>console.error("Pressed " + text + " once: " + e.message));
+  if (!await client.evaluate(landed).catch(()=>true)) throw Error("the press on " + text + " did nothing");
 }
 
 export async function webview(device) {
@@ -189,14 +224,12 @@ export async function webview(device) {
           return qs.length > before && qs[qs.length-1].innerText.trim() === text;
         },{text,before}));
       },
-      /** One finger, down and up, on the control with this name. Throws the reason it can't. */
+      /** Presses the control with this name. Throws the reason it can't. */
       async tap(text) {
-        const {why, ...at} = await js(look,{op:"tap",text});
+        const {why, field, ...at} = await js(look,{op:"tap",text});
         if (why) throw Error(why);
-        // Never pressed twice: one whose answer got lost may have landed, and what comes next will show.
-        await client.touch("touchStart",[at]).then(()=>client.touch("touchEnd",[]))
-          .catch(e=>console.error("Pressed " + text + " once: " + e.message));
-        return true;
+        await press(client,at,text);
+        return field ? {focus:()=>js(look,{op:"focused",text})} : true;
       },
       text: () => js(look,{op:"text"}),
       dump: () => js(look,{op:"dump"}),

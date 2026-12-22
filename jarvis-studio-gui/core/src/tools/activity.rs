@@ -271,7 +271,15 @@ pub fn sanitize_activity(event: &Value) -> Option<Value> {
     out.insert("input".into(), json!(base.input));
     out.insert("state".into(), json!(state));
     out.insert("at".into(), Value::Number(at.clone()));
-    out.insert("summary".into(), json!(state_summary(state)));
+    if base.tool == "send_message"
+        && state == "unconfirmed"
+        && event.get("attached") == Some(&Value::Bool(true))
+    {
+        out.insert("attached".into(), json!(true));
+        out.insert("summary".into(), json!("Attached. Tap Send in WhatsApp."));
+    } else {
+        out.insert("summary".into(), json!(state_summary(state)));
+    }
     if let Some(parent) = safe_id(event.get("parentId")) {
         out.insert("parentId".into(), json!(parent));
     }
@@ -606,6 +614,15 @@ mod tests {
         let p = tool_activity(&json!("rm -rf"), &InputProbe::default());
         assert_eq!(p.tool, "unknown_tool");
         assert_eq!(p.title, "Unrecognized tool");
+    }
+
+    #[test]
+    fn sanitized_attachment_keeps_the_manual_step() {
+        let file = json!({"id":"f", "tool":"send_message", "state":"unconfirmed", "at":1,
+                          "attached":true, "summary":"private"});
+        let clean = sanitize_activity(&file).unwrap();
+        assert_eq!(clean["summary"], "Attached. Tap Send in WhatsApp.");
+        assert_eq!(clean["attached"], true);
     }
 
     #[test]

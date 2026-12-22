@@ -12,12 +12,12 @@ export async function control(path, data) {
   return response.json();
 }
 
-export async function configured(view, settings, keys = false) {
+export async function configured(view, settings, keys = false, providers = ["gemini","groq"]) {
   const before = (await control("requests")).length;
   await view.configure(settings,keys);
-  await until("Gemini and Groq discovery on port 8787", async () => {
+  await until(providers.join(" and ") + " discovery on port 8787", async () => {
     const lists = (await control("requests")).slice(before).filter(r=>r.kind === "list" && r.status === 200);
-    return ["gemini","groq"].every(p=>lists.some(r=>r.provider === p));
+    return providers.every(p=>lists.some(r=>r.provider === p));
   });
   await sleep(500);
 }
@@ -39,8 +39,8 @@ async function setup(s, d, view) {
   for (const need of s.needs ?? [])
     if (!Object.hasOwn(needs,need)) throw Error("Unsupported need " + need);
   if (contacts) await d.contacts();
-  for (const need of s.needs ?? []) if (need !== "contacts" || !contacts) await needs[need](d,view);
-  if (settings && Object.keys(settings).length) await configured(view,settings);
+  for (const need of s.needs ?? []) if (need !== "contacts" || !contacts) await needs[need](d,view,configured);
+  if (settings && Object.keys(settings).length) await configured(view,settings,false,s.needs?.includes("gemini-only") ? ["gemini"] : undefined);
   if ("volume.music" in device) {
     const {max} = music(await d.shell("dumpsys","audio"));
     // `cmd media_session volume --set` answers and changes nothing on API 36.
@@ -58,6 +58,16 @@ function active(dump) {
   return part;
 }
 
+async function notificationRows(d) {
+  return active(await d.shell("dumpsys","notification","--noredact"))
+    .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app") && !/title=\w+\s*\(JARVIS is listening\)/.test(r)).map(r=>{
+      const words = ["title","text","bigText","subText"].map(k=>
+        r.match(new RegExp("android\\." + k + "=\\w+\\s*\\(([^]*?)\\)\\r?\\n\\s*(?:[\\w.]+=|\\})"))?.[1]).filter(Boolean);
+      const buttons = [...(r.match(/\n\s*actions=\{([^]*?)\n\s*\}/)?.[1] ?? "").matchAll(/"([^"]*)" ->/g)].map(m=>m[1]);
+      return [...words,"actions=[" + buttons.join(", ") + "]",/RemoteInput/.test(r) ? "RemoteInput" : ""].join("\n");
+    });
+}
+
 // Evidence Android's log doesn't hold, read when asked and matched like a log.
 const lab = {
   /** The page as the person has it: visible controls, one a line, then the visible words. */
@@ -66,13 +76,7 @@ const lab = {
   LabWindows: async d => (await d.screen()).map(n=>n.pkg + " " + n.text).join("\n") + "\n" +
     ((await d.shell("dumpsys","input_method")).match(/mInputShown=\w+/)?.[0] ?? ""),
   /** JARVIS's notifications but the "listening" one: words, then buttons. */
-  LabNotifications: async d => active(await d.shell("dumpsys","notification","--noredact"))
-    .split(/(?=NotificationRecord\()/).filter(r=>r.includes("pkg=com.jarvis.app") && !/title=\w+\s*\(JARVIS is listening\)/.test(r)).map(r=>{
-      const words = ["title","text","bigText","subText"].map(k=>
-        r.match(new RegExp("android\\." + k + "=\\w+\\s*\\(([^]*?)\\)\\r?\\n\\s*(?:[\\w.]+=|\\})"))?.[1]).filter(Boolean);
-      const buttons = [...(r.match(/\n\s*actions=\{([^]*?)\n\s*\}/)?.[1] ?? "").matchAll(/"([^"]*)" ->/g)].map(m=>m[1]);
-      return [...words,"actions=[" + buttons.join(", ") + "]",/RemoteInput/.test(r) ? "RemoteInput" : ""].join("\n");
-    }).join("\n\n"),
+  LabNotifications: async d => (await notificationRows(d)).join("\n\n"),
   LabRequests: async () => (await control("requests")).map(r=>
     [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user)].join(" ")).join("\n"),
   /** The Clock app's alarms, "07:15 Kite practice" a line. */
@@ -100,6 +104,27 @@ async function observe(e, d, view) {
 }
 
 const shade = n => n.pkg === "com.android.systemui";
+async function expandNotification(d, label) {
+  const nodes = (await d.screen()).filter(shade);
+  const at = i => nodes[i]?.text.trim();
+  let button = nodes.find((n,i)=>n.text === "Expand" && /^\d+$/.test(at(i+1)) &&
+    nodes.slice(Math.max(0,i-3),i).some(x=>x.text === "JARVIS"));
+  if (!button && nodes.some(n=>n.text === "Expand")) {
+    const rows = await notificationRows(d);
+    const titles = rows.filter(row=>row.match(/^actions=\[(.*)\]$/m)?.[1].split(", ").includes(label))
+      .map(row=>row.split("\n")[0]);
+    if (titles.length !== 1) return false;
+    const start = nodes.findIndex(n=>n.text === titles[0]);
+    if (start < 0) return false;
+    for (const n of nodes.slice(start+1)) {
+      if (n.text === "Collapse" || n.text === "Silent" || n.text === "JARVIS is listening") break;
+      if (n.text === "Expand") { button = n; break; }
+    }
+  }
+  if (!button) return false;
+  return d.press("Expand", n=>shade(n) && n.top === button.top && n.left === button.left);
+}
+
 export async function notificationTap(d, label) {
   let expand = true;
   const result = await until("notification action " + label,async () => {
@@ -108,7 +133,8 @@ export async function notificationTap(d, label) {
       return await d.press(label,shade);
     } catch (e) {
       expand = e.message === "not on screen";
-      if (expand || e.message === "still moving") throw e;
+      if (expand && await expandNotification(d,label)) expand = false;
+      if (e.message === "not on screen" || e.message === "still moving") throw e;
       return {error:e};
     }
   });
@@ -136,7 +162,10 @@ export async function run(s,d,first) {
     loaded = true;
     for (const step of s.steps) {
       if (step.say) { await view.say(step.say); turn = true; }
-      else if (step.tap) await tap(d,view,step.tap.text);
+      else if (step.tap) {
+        const pressed = await tap(d,view,step.tap.text);
+        if (pressed.focus) await until("focus on " + step.tap.text,pressed.focus);
+      }
       else if (step.notification) await notificationTap(d,step.notification.tap);
       else if (step.app === "open") {
         await d.open();

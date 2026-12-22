@@ -90,3 +90,24 @@ it("settles a parked send's row by what its decision did", () => {
     expect(again.messages[0].toolActivity?.[0].state).toBe(shown);
   }
 });
+
+it("shows the manual send for both immediate and parked file approvals", () => {
+  const events: ToolActivityEvent[] = [];
+  const ctx = toolActivity("send_message", {}, "s1");
+  finishToolActivity((e) => events.push(e), ctx, {
+    ok: true, summary: "Attached.", data: { sent: false, attached: "private.html" },
+  }, 0);
+  const live = updateChatToolActivity([], "reply", events[0], true);
+  const parked = updateChatToolActivity([], "reply", {
+    ...ctx, at: 1, state: "not_run", decisionId: "d1",
+  }, true);
+  const late = settleParkedRows(parked, [
+    { id: "d1", state: "done", ok: true, payload: { file: "/private.html" } },
+  ]);
+  for (const rows of [late.messages, live]) {
+    expect(rows[0].toolActivity?.[0]).toMatchObject({
+      state: "unconfirmed", attached: true, summary: "Attached. Tap Send in WhatsApp.",
+    });
+    expect(JSON.stringify(rows)).not.toContain("private.html");
+  }
+});

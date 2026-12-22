@@ -608,7 +608,8 @@ describe("validated and deduplicated execution", () => {
       { text: "", toolCalls: [call("c", "set_alarm", { hour: 7, minute: 0, label: "flight" })] },
       answer,
     );
-    const out = await ask("I have a flight, make sure an alarm wakes me at 7");
+    // Not a request that names the alarm: that one ends on the alarm's own receipt.
+    const out = await ask("I have a flight, don't let me sleep past 7");
     expect(dispatched).toEqual(["clock"]);
     expect(seen[2]!.join(" ")).toContain("could repeat it");
     expect(seen[3]!.join(" ")).toContain("could repeat it");
@@ -705,7 +706,7 @@ describe("validated and deduplicated execution", () => {
       },
       { text: "Please check Clock.", toolCalls: [] },
     );
-    const out = await ask("Set an alarm for seven");
+    const out = await ask("Get me up at seven");
     expect(dispatched).toEqual(["clock", "time"]);
     expect(seen[2]!.join(" ")).toContain("Do not retry it through another tool");
     expect(out.status).toBe("unverified");
@@ -1092,6 +1093,20 @@ describe("workflow handover and completion", () => {
     },
   );
 
+  it("does not ask again for a declined message with different words in the same turn", async () => {
+    const deny = "You declined the message.";
+    results.push({ ok: false, summary: deny, error: "approval_denied" });
+    for (const text of ["see you soon", "blue kite"]) {
+      replies.push({
+        text: "",
+        toolCalls: [{ id: text, name: "send_message", args: { to: "Priya", text } }],
+      });
+    }
+    const out = await ask("Message Priya saying see you soon");
+    expect(dispatched).toEqual(["message"]);
+    expect(out.reply).toBe(deny);
+  });
+
   it("sends a message the model understood, in one model call, words untouched", async () => {
     // No grammar for "message X saying Y": the model reads the request, the tool sends.
     const sent: unknown[] = [];
@@ -1464,6 +1479,51 @@ describe("runTurn — said it did it but didn't", () => {
       const out = await ask("Make a document about fighter jets and send it to Dad on WhatsApp");
       expect(seen.at(-1)!.at(-1)).toMatch(/no file was\s+attached/);
       expect(out.reply).toBe("I texted Dad a summary; the document itself wasn't attached.");
+    });
+
+    it("keeps the manual Send visible despite Ready and a passing review", async () => {
+      results.push(
+        { ok: true, summary: "Made the page." },
+        { ok: true, summary: "Page attached. Tap Send.", data: { attached: "a.html", sent: false } },
+      );
+      replies.push(
+        { text: "", toolCalls: [{ id: "m", name: "make_artifact", args: {
+          kind: "page", title: "Jets", request: "Make a page about jets",
+        } }] },
+        send({ file: "Jets" }),
+        { text: "Ready.", toolCalls: [] },
+      );
+      const out = await ask(request);
+      expect(out.reply).toContain("Page attached. Tap Send.");
+      expect(out.status).toBe("unverified");
+    });
+
+    const photos = (args: Record<string, unknown> = {}) => send({ pick_photos: true, ...args });
+    const attachedPhotos = (): ToolResult => ({
+      ok: true,
+      summary: "I opened WhatsApp with 2 photos attached for Dad. It isn't sent yet: tap Send.",
+      data: { attached: "2 photos", sent: false },
+    });
+
+    it("answers a plain attach with its receipt, in one model call", async () => {
+      results.push(attachedPhotos());
+      replies.push(photos());
+      const out = await ask("send my photos to Dad on WhatsApp");
+      expect(seen).toHaveLength(1);
+      expect(out.reply).toBe(attachedPhotos().summary);
+      expect(out.status).toBe("unverified");
+    });
+
+    it("sends the words after the photos, but attaches the photos once", async () => {
+      results.push(attachedPhotos(), { ok: true, summary: "Sent to Dad on WhatsApp." });
+      replies.push(photos(), photos(), send({ text: "on my way" }), { text: "Done.", toolCalls: [] });
+      const out = await ask("send Dad the photos on WhatsApp and tell him I'm on my way");
+      expect(dispatched).toEqual(["message", "message"]);
+      expect(seen[2]!.at(-1)).toMatch(/Already attached once/);
+      expect(out.reply).toContain(attachedPhotos().summary);
+      // The attaching itself is proven: only the user's Send is left.
+      expect(out.reply).not.toMatch(/not confirmed|failed/i);
+      expect(out.status).toBe("unverified");
     });
 
     it("tells the model an attached file still waits on the user's Send", async () => {
@@ -2019,6 +2079,17 @@ describe("runTurn — several commands in one request", () => {
     verification: { status: "unverified", method: "android_clock_intent_accepted" },
   };
   const done = { text: "All done, sir.", toolCalls: [] };
+
+  it("answers a lone alarm in one model call, still unconfirmed", async () => {
+    // Android never confirms a Clock request, so a second call could only reword this.
+    results.push(alarmSent);
+    replies.push(step("a", "set_alarm", { hour: 6, minute: 0 }), done);
+    const out = await ask("I have a flight, make sure an alarm wakes me at 6");
+    expect(dispatched).toEqual(["clock"]);
+    expect(seen).toHaveLength(1);
+    expect(out.reply).toBe(alarmSent.summary);
+    expect(out.status).toBe("unverified");
+  });
 
   it("runs a relative step as often as it was asked", async () => {
     // "Already completed once", then "caught myself repeating" (2026-12-04).

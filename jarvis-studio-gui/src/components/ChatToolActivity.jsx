@@ -78,7 +78,9 @@ export default function ChatToolActivity({ rows = [], finished = false, onOpenTa
                     <span>{row.title}</span>
                     <code>{row.tool}</code>
                   </span>
-                  <span className="chat-tool-state">{LABELS[row.state] || "Unconfirmed"}</span>
+                  <span className="chat-tool-state">
+                    {row.attached && row.state === "unconfirmed" ? "Attached. Tap Send in WhatsApp." : LABELS[row.state] || "Unconfirmed"}
+                  </span>
                 </summary>
                 <dl className="chat-tool-details">
                   <dt>Input</dt>

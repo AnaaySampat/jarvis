@@ -9,6 +9,7 @@ import { namesAction } from "../oneStep";
 import { count } from "../toolMetrics";
 import { ADAPTIVE_ROUND_LIMIT, progressing } from "../orchestration";
 import { partialReply } from "../replyChecks";
+import { attachedNotSent } from "../results";
 import type { TurnResult } from "../loop";
 import { noAnswer } from "./answerChecks";
 import { askModel } from "./model";
@@ -19,6 +20,10 @@ const FINAL_ANSWER_NOTE =
   "(Automatic note, not from the user.) You have used every tool call this request allows. " +
   "Answer the user now, in plain words, from the tool results above: give whatever they found, " +
   "and say plainly what you couldn't do. Call no tool other than reply.";
+
+/** Clock took the request. Android never says more, so this receipt is as final as a
+ *  proven one: its words are the answer, and the turn stays unverified. */
+const CLOCK_ACCEPTED = "android_clock_intent_accepted";
 
 // The receipt proves the action (rule 3), and when the request names exactly that
 // action it is the answer. Another model round only reworded it and the completion
@@ -40,12 +45,12 @@ export function settledByReceipt(
   if (
     !deps.resumeRun &&
     acts.length === 1 &&
-    only?.ok &&
-    only.result?.status === "succeeded" &&
+    ((only?.ok && (only.result?.status === "succeeded" || attachedNotSent(only.result))) ||
+      only?.verification?.method === CLOCK_ACCEPTED) &&
     !isComplexTask(userText) &&
     namesAction(userText, first.name, first.args ?? {})
   )
-    return { reply: only.summary, toolResults, calledTools, settled: true };
+    return { reply: only!.summary, toolResults, calledTools, settled: true };
   return undefined;
 }
 
