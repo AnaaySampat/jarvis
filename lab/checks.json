@@ -1,5 +1,41 @@
 [
   {
+    "id": "whatsapp-pc-01",
+    "section": "WhatsApp commands and a real PC (added 2026-12-22)",
+    "title": "PC on: only the PC answers",
+    "where": "phone",
+    "why": "The lab has no paired PC, so only a real one can show who answers.",
+    "needs": [
+      "pc",
+      "real_whatsapp",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "whatsapp-pc-02",
+    "section": "WhatsApp commands and a real PC (added 2026-12-22)",
+    "title": "PC off, JARVIS open: the phone answers",
+    "where": "phone",
+    "why": "The lab has no PC link to lose.",
+    "needs": [
+      "pc",
+      "real_whatsapp",
+      "notification_access"
+    ]
+  },
+  {
+    "id": "whatsapp-pc-03",
+    "section": "WhatsApp commands and a real PC (added 2026-12-22)",
+    "title": "PC off, JARVIS closed: asks to send it again",
+    "where": "phone",
+    "why": "The 20-second wait for the link needs a real pairing.",
+    "needs": [
+      "pc",
+      "real_whatsapp",
+      "notification_access"
+    ]
+  },
+  {
     "id": "checks-itself-01",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "Answer from the home screen",
