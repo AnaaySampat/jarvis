@@ -1147,8 +1147,13 @@ internal object DirectActions {
             }
         }
         if (granted(act, android.Manifest.permission.CALL_PHONE)) {
-            return if (open(act, Intent(Intent.ACTION_CALL, tel))) res(true, "Calling $name.")
-            else res(false, "The phone app wouldn't start the call.")
+            val am = audio(act)
+            val before = am.mode
+            if (!open(act, Intent(Intent.ACTION_CALL, tel))) return res(false, "The phone app wouldn't start the call.")
+            // The intent is accepted with no SIM and in airplane mode too, where nothing rings.
+            val started = DirectMatch.callStarted(before, { am.mode }, SystemClock::elapsedRealtime) { Thread.sleep(50) }
+            return if (started) res(true, "Calling $name.")
+            else res(false, "I asked the phone to call $name, but couldn't confirm the call started. Check the phone's screen.", "unverified")
         }
         if (askOnce(act, android.Manifest.permission.CALL_PHONE, 112)) {
             return res(false, "I need permission to place calls. Allow Phone for JARVIS, then ask again.", "needs_permission")
