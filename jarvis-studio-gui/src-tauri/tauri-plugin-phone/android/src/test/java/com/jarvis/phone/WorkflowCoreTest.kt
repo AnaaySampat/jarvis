@@ -15,12 +15,23 @@ class WorkflowCoreTest {
     private fun id(name: String) = "$pkg:id/$name"
 
     /** A tiny Clock: list → (tap +) picker → (tap OK) label editor. */
-    private inner class FakeClock(private val okDuplicated: Boolean = false, private val inert: Boolean = false) : OperatorDevice {
+    private inner class FakeClock(private val okDuplicated: Boolean = false, var inert: Boolean = false) : OperatorDevice {
         var screen = "home"
         var label = ""
         val actions = mutableListOf<String>()
         /** Looks at the picker so far: a STOP can land in the middle of a wait. */
         var pickerLooks = 0
+        /** Times the screen moves on by itself between a look and the tap it leads to, each
+         *  running [onMove]; Android then refuses the tap before pressing anything. */
+        var moves = 0
+        var onMove: () -> Unit = {}
+        var refused = 0
+        /** What a tap that did reach Android answers, when that isn't "ok". */
+        var tapAnswer: OpResult? = null
+        /** The picker draws something more once it has settled. */
+        var pickerSettled = false
+        var okTwice = okDuplicated
+        var fabLabel = "Add alarm"
         private var gen = 0L
 
         override suspend fun observe(): OpObservation {
@@ -28,8 +39,9 @@ class WorkflowCoreTest {
             if (screen == "picker") pickerLooks++
             val nodes = when (screen) {
                 "jarvis" -> emptyList()
-                "list" -> listOf(OpNode(0, id = id("fab"), description = "Add alarm"), OpNode(1, id = id("tab_alarm"), description = "Alarm"))
-                "picker" -> listOf(OpNode(0, id = id("ok"))) + if (okDuplicated) listOf(OpNode(1, id = id("ok"))) else emptyList()
+                "list" -> listOf(OpNode(0, id = id("fab"), description = fabLabel), OpNode(1, id = id("tab_alarm"), description = "Alarm"))
+                "picker" -> listOf(OpNode(0, id = id("ok"))) + (if (okTwice) listOf(OpNode(1, id = id("ok"))) else emptyList()) +
+                    if (pickerSettled) listOf(OpNode(2, id = id("hours"))) else emptyList()
                 "editor" -> listOf(OpNode(0, id = id("edit_label"), description = "Alarm label", editable = true, text = label))
                 else -> emptyList()
             }
@@ -38,7 +50,17 @@ class WorkflowCoreTest {
         override suspend fun screenshot(): String? = null
         override suspend fun openApp(name: String): OpResult { actions += "open:$name"; screen = "list"; return OpResult(true, "opened") }
         override suspend fun tap(target: OpTarget): OpResult {
+            if (moves > 0) {
+                moves--
+                gen++
+                onMove()
+            }
+            if (target.generation != gen) {
+                refused++
+                return OpResult(false, "The screen changed before the action.", "stale_observation")
+            }
             actions += "tap:${target.index}"
+            tapAnswer?.let { return it }
             if (!inert) screen = when (screen) { "list" -> "picker"; "picker" -> "editor"; else -> screen }
             return OpResult(true, "tapped")
         }
@@ -173,6 +195,75 @@ class WorkflowCoreTest {
 
         val stuck = FakeClock(inert = true)
         assertEquals("cancelled", run(stuck, stop = { "tap:0" in stuck.actions }).kind)
+    }
+
+    /** A cloud run: the app was still drawing itself when the replay went to tap Search, and
+     *  one refusal ended the whole playbook. */
+    @Test
+    fun aTapRefusedBecauseTheScreenMovedLooksAgainAndPressesOnce() {
+        val clock = FakeClock().apply { moves = 2 }
+        val out = run(clock)
+        assertTrue(out.summary, out.ok)
+        assertEquals(2, clock.refused)
+        assertEquals(listOf("open:$pkg", "tap:0", "tap:0", "set:Gym"), clock.actions)
+        assertNotNullReceipt(out)
+    }
+
+    @Test
+    fun aScreenThatNeverSettlesEndsTheTries() {
+        val clock = FakeClock().apply { moves = 50 }
+        val out = run(clock)
+        assertEquals("execution_failed", out.kind)
+        assertTrue(out.summary, out.summary.contains("The screen changed before the action"))
+        assertEquals(1 + OperatorLoop.STALE_RETRIES, clock.refused)
+        assertEquals(listOf("open:$pkg"), clock.actions)
+    }
+
+    @Test
+    fun onlyARefusalFromBeforeThePressIsTriedAgain() {
+        for (code in listOf("native_timeout", "cancelled", "gesture_timeout", "action_failed", "device_locked", "something_new")) {
+            val clock = FakeClock().apply { tapAnswer = OpResult(false, "No answer.", code) }
+            assertEquals(code, "execution_failed", run(clock).kind)
+            assertEquals(code, listOf("open:$pkg", "tap:0"), clock.actions)
+        }
+    }
+
+    @Test
+    fun theSecondLookAsksEverythingAgain() {
+        // Two controls answer to the name once the screen has settled: neither is pressed.
+        val twice = FakeClock()
+        twice.onMove = { twice.okTwice = true }
+        val unclear = run(twice, stop = { if (twice.screen == "picker" && twice.refused == 0) twice.moves = 1; false })
+        assertEquals("selector_ambiguous", unclear.driftReason)
+        assertEquals(listOf("open:$pkg", "tap:0"), twice.actions)
+
+        // A renamed button, found by its id, that says something else by the second look.
+        val pays = FakeClock().apply { fabLabel = "New alarm"; moves = 1 }
+        pays.onMove = { pays.fabLabel = "Pay now" }
+        val refused = run(pays)
+        assertTrue(refused.summary, refused.summary.contains("could send, pay or change something"))
+        assertEquals(listOf("open:$pkg"), pays.actions)
+
+        val stopped = FakeClock().apply { moves = 1 }
+        assertEquals("cancelled", run(stopped, stop = { stopped.refused > 0 }).kind)
+        assertEquals(listOf("open:$pkg"), stopped.actions)
+    }
+
+    /** The screen finishing its own drawing isn't what the tap did. */
+    @Test
+    fun aTapIsJudgedFromTheScreenItWasPressedOn() {
+        val clock = FakeClock()
+        clock.onMove = { clock.pickerSettled = true }
+        val out = run(clock, stop = {
+            if (clock.screen == "picker" && clock.refused == 0) {
+                clock.moves = 1
+                clock.inert = true
+            }
+            false
+        })
+        assertEquals(1, clock.refused)
+        assertEquals(out.summary, "postcondition_failed", out.kind)
+        assertTrue(out.summary, out.summary.contains("the screen didn't change"))
     }
 
     @Test

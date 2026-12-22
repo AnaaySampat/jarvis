@@ -326,11 +326,11 @@ class WorkflowRun(
             checkStop()
             val before = device.observe()
             val acted = act(step, before) ?: return failed(step, "execution_failed", "No result")
-            if (!acted.first.ok) return acted.second!!
+            acted.end?.let { return it }
             val label = describe(step)
-            val waited = await(step.postconditions, before)
+            val waited = await(step.postconditions, acted.from)
             if (waited != null) {
-                rowMissingAfter(step, workflow.steps.getOrNull(i + 1), before)?.let { return it }
+                rowMissingAfter(step, workflow.steps.getOrNull(i + 1), acted.from)?.let { return it }
                 onStep("$label — didn't happen: $waited", false, step.action)
                 return WfOutcome(false, "postcondition_failed", "Step ${i + 1} ($label) didn't have the expected result: $waited.")
             }
@@ -557,24 +557,46 @@ class WorkflowRun(
         return WfOutcome(false, kind, "${describe(step)}: $why", drift)
     }
 
-    /** Runs one step's action. Returns the device result, plus the outcome to end with if it failed. */
-    private suspend fun act(step: WfStep, before: OpObservation): Pair<OpResult, WfOutcome?>? {
-        if (step.action == "open_app") {
-            val r = device.openApp(step.packageName)
-            return r to if (r.ok) null else failed(step, "execution_failed", r.summary)
+    /** How a step's action went: the outcome that ends the run (null = done), the screen it
+     *  acted on, which its result is judged against, and the phone's answer if it refused. */
+    private class Acted(val end: WfOutcome?, val from: OpObservation, val refused: OpResult? = null)
+
+    /** Runs one step's action. */
+    private suspend fun act(step: WfStep, before: OpObservation): Acted? {
+        val direct = when (step.action) {
+            "open_app" -> device.openApp(step.packageName)
+            "back" -> device.back()
+            "home" -> device.home()
+            else -> null
         }
-        if (step.action == "back") return device.back().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
-        if (step.action == "home") return device.home().let { it to if (it.ok) null else failed(step, "execution_failed", it.summary) }
+        if (direct != null) return Acted(if (direct.ok) null else failed(step, "execution_failed", direct.summary), before)
         val stored = step.selector ?: return null
+        var look = before
+        var tries = 0
+        while (true) {
+            val acted = actOn(step, stored, look)
+            val r = acted.refused ?: return acted
+            // An app still drawing itself after it opened moves on between the look and the
+            // press. Android refuses that before pressing anything, so look again and ask
+            // everything again, a few times. Any other failure may have landed: never twice.
+            if (r.code != "stale_observation" || tries >= OperatorLoop.STALE_RETRIES) {
+                return Acted(failed(step, "execution_failed", r.summary), acted.from)
+            }
+            delay(OperatorLoop.STALE_SETTLE_MS * ++tries)
+            checkStop()
+            look = device.observe()
+        }
+    }
+
+    /** One try at a step on a control, from [first]. */
+    private suspend fun actOn(step: WfStep, stored: WfSelector, first: OpObservation): Acted {
         var selector = fix(stored)
-        var (node, obs, drift) = resolve(selector, before)
-        var repaired = false
+        var (node, obs, drift) = resolve(selector, first)
         if (node == null && drift == "selector_missing") {
             relax(fixed[stored] ?: stored, obs)?.let { r ->
                 noteRepair(step.stepId, "relaxed", stored, r)
                 selector = bound(r)
                 node = obs.nodes.single(selector::matches)
-                repaired = true
                 onStep("$appLabel renamed “${stored.label()}”; found it again", true, StepKind.INFO)
             }
         }
@@ -588,30 +610,29 @@ class WorkflowRun(
             checkStop()
             if (r != null && !ControlWords.of("${r.resourceId} ${r.contentDescription} ${r.testTag}").consequential) {
                 noteRepair(step.stepId, "operator", stored, r)
-                return OpResult(true, "repaired") to null
+                return Acted(null, first)
             }
         }
         val n = node
         if (n == null) {
-            if (drift == "selector_missing" && nothingSays(selector, obs)) return OpResult(false, "", "not_found") to notFound(selector)
+            if (drift == "selector_missing" && nothingSays(selector, obs)) return Acted(notFound(selector), obs)
             val (reason, why) = when (drift) {
                 "selector_ambiguous" -> drift to "several controls match it now"
                 "ui_drift" -> drift to "the screen changed: $appLabel isn't showing it"
                 else -> "selector_missing" to "a button moved or was renamed, and I couldn't find it again"
             }
-            return OpResult(false, why, reason) to failed(step, "drift", why, reason)
+            return Acted(failed(step, "drift", why, reason), obs)
         }
-        node = n
-        if (step.action == "wait_for") return OpResult(true, "found") to null
+        if (step.action == "wait_for") return Acted(null, first)
         // A row picked by its words is only as safe as the words the run supplied, and a
         // repaired control is a new one: the operator's own policy judges either as it
         // would a tap the model asked for.
-        if (selector.textParameter.isNotEmpty() || repaired) {
+        if (selector.textParameter.isNotEmpty() || stored in fixed) {
             val cmd = JSONObject().put("do", step.action).put("target", n.index)
             val risk = classifyAction("", cmd, obs, "R1").risk
             if (risk !in setOf("R0", "R1")) {
                 val why = "the row it names could send, pay or change something, so a playbook won't touch it"
-                return OpResult(false, why, "policy_blocked") to failed(step, "execution_failed", why)
+                return Acted(failed(step, "execution_failed", why), obs)
             }
         }
         val target = OpTarget(n.index, obs.generation, n.windowId, obs.app, n.selector)
@@ -624,7 +645,7 @@ class WorkflowRun(
             "scroll" -> device.scroll(step.direction)
             else -> OpResult(false, "Unsupported action ${step.action}.")
         }
-        return r to if (r.ok) null else failed(step, "execution_failed", r.summary)
+        return Acted(null, obs, r.takeIf { !it.ok })
     }
 
     /** [obs] shows the app, and no control on it says the words [s] picks its row by. With
