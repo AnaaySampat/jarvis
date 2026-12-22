@@ -1511,6 +1511,68 @@ class OperatorCoreTest {
             ScriptedModel(open, send, """{"do":"done","summary":"The draft is ready."}"""), approve = ok).ok)
     }
 
+    // ── After an answer: the shade and JARVIS's own see-through screen are still closing ──
+
+    private val ownPage = OpObservation("com.jarvis.app", emptyList(), generation = 8)
+    private val allow: suspend (String, String) -> OperatorAnswer = { _, _ -> OperatorAnswer.Picked("allow") }
+
+    private fun chat(name: String, draft: String, gen: Long = 7) = screen(
+        node(0, name, role = "TextView", clickable = false, selector = "title").copy(id = "com.test:id/contact_name"),
+        node(1, draft, editable = true, selector = "entry"), node(2, "Send", selector = "send"), gen = gen)
+
+    @Test fun afterAnAnswerTheTaskLooksAgainOnceItsAppIsBack() {
+        val list = screen(node(0, "Priya Shah"), node(1, "Priya Rao"))
+        val dev = FakeDevice(listOf(list, ownPage, ownPage, list))
+        val m = ScriptedModel("""{"do":"ask","question":"Which Priya?","options":["Priya Shah","Priya Rao"]}""",
+            """{"do":"tap","target":1}""", """{"do":"done","summary":"Opened Priya Rao."}""")
+        val out = run("open the chat with Priya", dev, m, ask = { _, _ -> OperatorAnswer.Picked("Priya Rao") })
+        assertTrue(m.prompts[1], m.prompts[1].contains("CURRENT SCREEN (app: com.test"))
+        assertEquals(listOf("tap:1"), dev.actions)
+        assertTrue(out.summary, out.ok)
+    }
+
+    @Test fun anOkdTapIsNotLostWhileTheAppComesBack() {
+        // Lab: the tap you had allowed was dropped as stale (step-not-in-waiting, unsent-is-not-sent).
+        val dev = FakeDevice(listOf(chat("Papa", "blue kite"), ownPage, ownPage, chat("Papa", "blue kite", gen = 9)))
+            .apply { tapFailures += "stale_observation" }
+        run("send blue kite to Papa", dev, ScriptedModel("""{"do":"tap","target":2}"""), approve = allow)
+        assertEquals(listOf("tapFailed:2:stale_observation", "tap:2"), dev.actions)
+    }
+
+    @Test fun anOkForOneChatNeverPressesSendInAnother() {
+        for (now in listOf(chat("Priya", "blue kite", gen = 9), chat("Papa", "something else", gen = 9))) {
+            for (between in listOf(listOf(ownPage), emptyList())) {
+                val dev = FakeDevice(listOf(chat("Papa", "blue kite")) + between + now).apply { tapFailures += "stale_observation" }
+                val out = run("send blue kite to Papa", dev, ScriptedModel("""{"do":"tap","target":2}"""), approve = allow)
+                assertEquals(listOf("tapFailed:2:stale_observation"), dev.actions)
+                assertFalse(out.ok)
+            }
+            val spot = FakeDevice(listOf(chat("Papa", "blue kite"), now))
+            run("send blue kite to Papa", spot, ScriptedModel("""{"do":"tap_xy","x":5,"y":5,"label":"Send"}"""), approve = allow)
+            assertTrue("${spot.actions}", spot.actions.isEmpty())
+        }
+    }
+
+    @Test fun theWaitForTheAppEndsAndStopEndsItSooner() {
+        for (stopAt in listOf(null, 2)) {
+            val journal = FakeJournal()
+            val sleeps = mutableListOf<Long>()
+            val dev = FakeDevice(listOf(chat("Papa", "blue kite"), ownPage)).apply { tapFailures += "stale_observation" }
+            val out = runBlocking {
+                OperatorLoop(dev, ScriptedModel("""{"do":"tap","target":2}"""), journal,
+                    OperatorOptions(taskId = "t", goal = "send blue kite to Papa", plan = false, approve = allow,
+                        sleep = { sleeps += it; if (sleeps.size == stopAt) journal.stopped = true })).run()
+            }
+            assertFalse(out.ok)
+            if (stopAt == null) assertTrue("$sleeps", sleeps.sum() in 2_000L..5_000L)
+            else {
+                assertEquals("cancelled", out.error)
+                assertEquals(stopAt, sleeps.size)
+                assertTrue(dev.actions.isEmpty())
+            }
+        }
+    }
+
     @Test fun anOkOnTheNotificationCoversOneStepAndANoStops() {
         val reasons = mutableListOf<String>()
         val dev = FakeDevice(listOf(screen(node(0, "Send"))))
