@@ -1340,7 +1340,11 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
   notification. A command runs at most once: `WhatsAppQueue.kt` marks its chat on disk (a hash
   and a time, no words or names) before handing it over, to JS's poll or to a native turn. One
   handed over but never answered when the process ends stays unanswered; one nothing had taken
-  is read again from the notification when the listener is back.
+  is read again from the notification when the listener is back. JS is given one command per
+  poll, each once, and takes none until the keys are read and no turn is running (30 s at
+  most). With "when my PC is offline" it also waits for the PC link, 20 s at most (`PcWatch`);
+  a command sent while the PC was last known linked isn't run: its sender is asked to send it
+  again.
 
 `remote/pc.ts` + `remote/webrtcScreen.ts` are the only phone↔PC path.
 

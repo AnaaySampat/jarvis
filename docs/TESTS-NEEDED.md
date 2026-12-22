@@ -3,6 +3,16 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## WhatsApp commands and a real PC (added 2026-12-22)
+
+With a paired PC, WhatsApp set to "when my PC is offline", and a second number to send "Jarvis, …" from. The lab has no
+PC, so nothing here has run.
+
+- [ ] **PC on.** JARVIS closed. Send a command, then open JARVIS: only the PC answers.
+- [ ] **PC off, JARVIS open.** Switch the PC off, wait 30 seconds, send a command: the phone answers, once.
+- [ ] **PC off, JARVIS closed.** Switch the PC off with JARVIS closed, send a command and tap the notice: after about 20
+  seconds the reply asks to send it again, and the second one runs.
+
 ## JARVIS checks itself, and answering from the home screen (added 2026-12-21)
 
 Branch `claude/proving-ground`. Unit tests pass and the lab ran it on emulators; these are what an emulator can't settle.

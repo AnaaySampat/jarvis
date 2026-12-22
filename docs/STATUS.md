@@ -1225,7 +1225,10 @@ allowed accounts only). Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   One opened or dismissed before then is still missed.
 - WhatsApp commands over a restart (12-22): an answered one no longer runs again, one sent while JARVIS restarts is
   picked up, and a native step that breaks no longer makes the app run the whole request again. Your own reply no
-  longer sets off a "when Papa messages" reminder. Unit-tested; not yet run on a device.
+  longer sets off a "when Papa messages" reminder. No command is taken before the keys are read or, with "when my PC
+  is offline", before the PC link has had 20 s; Telegram commands are given out once. Unit-tested; not yet run on a
+  device. Known limits of "when my PC is offline": the link only stands in for the PC being on, so a PC that is on but
+  out of reach, one that came on while JARVIS was closed, or one started within 3 minutes of a command can answer too.
 - Overnight digest while charging (12-11): never run on a device; the Kotlin is uncompiled. A process Android killed
   between arming and the night loses the job (by design: the keys are memory-only), and the in-app digest takes over.
 - About you and personality (12-11): unit-tested; not checked against a live model.

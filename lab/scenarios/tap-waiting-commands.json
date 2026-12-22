@@ -1,0 +1,30 @@
+{
+  "id": "tap-waiting-commands",
+  "title": "Two WhatsApp commands that waited for JARVIS each run once when its notice is tapped",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage","notification-dump","recents-reconnect"],
+  "setup": {"settings":{"waMode":"always","waAllowed":"Papa","bgAnswer":false},"device":{"volume.music":60}},
+  "model": [
+    {"toolCalls":[{"name":"set_volume","args":{"level":20}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Changed.","done":false}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Why did the kite go to school? To reach higher.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"app":"swipe"},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis set the volume to 20 percent","--es","from","Papa"]},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"WhatsApp for JARVIS from Papa\\n“set the volume to 20 percent” — tap and JARVIS answers it\\."}},"ms":45000},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis tell me a joke about kites","--es","from","Papa"]},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"WhatsApp for JARVIS from Papa\\n“tell me a joke about kites” — tap and JARVIS answers it\\."}},"ms":45000},
+    {"notification":{"tap":"WhatsApp for JARVIS from Papa"}},
+    {"waitFor":{"device":{"volume.music":20}},"ms":60000},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","count":2}},"ms":60000}
+  ],
+  "expect": [
+    {"device":{"volume.music":20}},
+    {"messenger":{"direction":"out","count":2}},
+    {"messenger":{"direction":"out","chat":"Papa","attachments":0,"count":2}},
+    {"log":{"tag":"BackgroundTurn","matches":"^(?![^]*answered natively)"}}
+  ]
+}
