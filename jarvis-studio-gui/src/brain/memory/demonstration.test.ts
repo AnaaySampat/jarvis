@@ -178,6 +178,59 @@ describe("teaching by demonstration", () => {
     expect(out.summary).toContain("Nothing was sent: “Send” in WhatsApp is left for you to press.");
   });
 
+  it("needs no tap on a field before its typing: a tap that only focused it is never recorded", () => {
+    // Android sends no click for the tap that gives a field its focus (lab run 14), and a
+    // typing step focuses its own field (setTextIndex).
+    const W = "com.whatsapp";
+    const at = (id: string, contentDescription = "", count = 1) => ({
+      resourceId: `${W}:id/${id}`,
+      contentDescription,
+      count,
+    });
+    const find = at("search", "Search");
+    const search = at("search_input");
+    const row = at("conversations_row_contact_name", "", 4);
+    const entry = at("entry");
+    const send = at("send", "Send");
+    const record = (typed: boolean): Recording => ({
+      package: W,
+      appLabel: "Lab Messenger",
+      versionCode: 1,
+      truncated: false,
+      events: [
+        { kind: "tap", package: W, target: find, before: [find, row] },
+        { kind: "set_text", package: W, target: search, before: [search, row] },
+        {
+          kind: "tap",
+          package: W,
+          // Gone before it could be read; half a name ("Pap") matches no row's words.
+          target: null,
+          before: [search, row],
+          ...(typed && {
+            textRef: { source: "typed" as const, event: 1, resourceId: row.resourceId, count: 1 },
+          }),
+        },
+        { kind: "set_text", package: W, target: entry, before: [entry, send] },
+        { kind: "tap", package: W, target: send, before: [entry, send] },
+      ],
+      end: [entry, send],
+    });
+    const whole = compileDemonstration(record(true), "Lab Messenger", []);
+    expect(whole.problems).toEqual([]);
+    expect(whole.steps).toEqual([
+      "Open Lab Messenger",
+      "Tap “Search”",
+      "Type into “search input”",
+      "Tap the “conversations row contact name” row that says your search input",
+      "Type into “entry”",
+      "Leave “Send” for you to press",
+    ]);
+    const half = compileDemonstration(record(false), "Lab Messenger", []);
+    expect(half.ok).toBe(false);
+    expect(half.problems).toHaveLength(1);
+    expect(half.problems[0]).toMatch(/^Step 4: .*type its full name/);
+  });
+
   it("refuses an unlearnable recording with the reasons", () => {
     const r = recording();
     (r.events[1] as { password: boolean }).password = true;
