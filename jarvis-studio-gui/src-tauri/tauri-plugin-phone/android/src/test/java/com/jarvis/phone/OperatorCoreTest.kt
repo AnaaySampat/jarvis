@@ -942,6 +942,27 @@ class OperatorCoreTest {
         assertEquals("R0", classifyAction("turn on auto rotate", parseCommand("""{"do":"quick_settings"}""")!!, off).risk)
     }
 
+    /** Live in the lab (2026-12-21): the shade never came, a model said "Bluetooth on" and the
+     *  checker passed it, with JARVIS the only app on screen all along. */
+    @Test fun nothingIsDoneWhenJarvisWasTheOnlyThingOnScreen() {
+        val self = screen(app = "com.jarvis.app")
+        fun outcome(goal: String, vararg screens: OpObservation) = runBlocking {
+            OperatorLoop(
+                FakeDevice(screens.toList()),
+                ScriptedModel("""{"do":"quick_settings"}""", """{"do":"done","summary":"Bluetooth on"}""", """{"do":"fail","summary":"The panel didn't open."}"""),
+                FakeJournal(),
+                OperatorOptions(taskId = "t", goal = goal, plan = false, sleep = {}, selfPackage = "com.jarvis.app"),
+                ScriptedModel(pass),
+            ).run()
+        }
+        val out = outcome("turn on Bluetooth", self)
+        assertFalse(out.summary, out.ok)
+        assertTrue(out.steps.toString(), out.steps.any { it.contains("no other app") })
+        // Back in JARVIS after the panel was up is a different matter: the checker decides.
+        val shade = screen(node(0, "Bluetooth", role = "Switch", checked = true), app = "com.android.systemui")
+        assertTrue(outcome("turn on Bluetooth", self, shade, self).ok)
+    }
+
     // ── Vision ──
 
     @Test fun lookAttachesAScreenshotToTheNextStepOnly() {

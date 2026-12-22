@@ -357,6 +357,8 @@ class OperatorLoop(
     /** Whether the phone's audio system has reported playback at any point this task (null =
      *  never known). The evidence for a play part that a later part may have paused. */
     private var audioHeard: Boolean? = null
+    /** Another app was in front at some point in this task. */
+    private var leftJarvis = opts.selfPackage.isEmpty()
 
     private fun noteAudio(playing: Boolean?): Boolean? {
         if (playing != null) audioHeard = audioHeard == true || playing
@@ -540,6 +542,7 @@ class OperatorLoop(
                 fresh
             }
             obs = cur
+            if (cur.app.isNotEmpty() && cur.app != opts.selfPackage) leftJarvis = true
             remember(cur)
 
             // Commands that need no model round-trip: the app the goal names, opened
@@ -1316,6 +1319,11 @@ class OperatorLoop(
         } catch (_: Exception) {
             fallback
         } ?: return Verification("I lost my view of the screen", "", unavailable = true)
+        // Nothing a task is for can happen on JARVIS's own page, whatever the checker makes
+        // of the claim. Facts about the phone itself come with every look, so they may.
+        if (!leftJarvis && obs.app == opts.selfPackage && !(isLookupGoal(opts.goal) && obs.hardwareFacts.isNotEmpty())) {
+            return Verification("JARVIS itself is still on screen and no other app ever came up", "")
+        }
         // Pixels only where the element list can't speak for the screen (an app hiding its
         // UI): an image roughly doubles the checker's latency, and a rich list already
         // carries every label and toggle state.
