@@ -1,0 +1,28 @@
+{
+  "id": "answered-once",
+  "title": "An answered WhatsApp command isn't run again after JARVIS restarts",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage","recents-reconnect"],
+  "setup": {"settings":{"waMode":"always","waAllowed":"Papa","bgAnswer":true}},
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","history","on"]},
+    {"app":"swipe"},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis what time is it","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","count":1}},"ms":45000},
+    {"waitFor":{"log":{"tag":"BackgroundTurn","matches":"whatsapp: answered natively \\(done\\); sent=true"}}},
+    {"app":"open"},
+    {"app":"swipe"},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Thanks","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Thanks","count":1}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Jarvis what day is it","--es","from","Papa"]},
+    {"waitFor":{"log":{"tag":"BackgroundTurn","matches":"(?:[^]*?answered natively){2}"}},"ms":45000},
+    {"app":"open"}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":2}},
+    {"log":{"tag":"BackgroundTurn","matches":"^(?!(?:[^]*?answered natively){3})(?:[^]*?answered natively \\(done\\); sent=true){2}"}},
+    {"log":{"tag":"WhatsAppInbox","matches":"^(?!(?:[^]*?command\\(s\\)){3})(?:[^]*?1 command\\(s\\) from Papa){2}"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

@@ -60,6 +60,8 @@ never committed as an APK, never published.
   (`screen, chat, draft, attachments`); `delete` on `/messages` clears it.
 - `am broadcast -n com.whatsapp/.LabReceiver -a com.jarvis.lab.SET` with `--es drift none|moved|renamed|textonly`, or
   `--es incoming "<text>" --es from "<chat>"` (posts a real message notification, then opens nothing).
+  `--es history on` keeps a chat's last seven messages in its notification, replies included, each at its own time;
+  `--es replied "<text>" --es to "<chat>"` is the user answering from the shade.
 
 ## 4. Scenarios (LAB `scenarios/*.json`) and results
 

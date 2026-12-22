@@ -28,23 +28,23 @@ public class LabReceiver extends BroadcastReceiver {
         }
         String title = i.getStringExtra("dismiss");
         if (title != null && Quiet.dismiss(title)) setResultCode(1);
+        String history = i.getStringExtra("history");
+        if (Arrays.asList("on", "off").contains(history)) {
+            c.getSharedPreferences("lab", 0).edit().putString("history", history).apply();
+            setResultCode(1);
+        }
+        // The user answering from the shade.
+        String own = i.getStringExtra("replied"), to = i.getStringExtra("to");
+        if (own != null && Arrays.asList(State.CHATS).contains(to)) {
+            State.message(c, to, "out", own, 0);
+            Notices.post(c, to);
+            setResultCode(1);
+        }
         String text = i.getStringExtra("incoming"), from = i.getStringExtra("from");
         int index = Arrays.asList(State.CHATS).indexOf(from);
         if (text == null || index < 0) return;
         State.message(c, from, "in", text, 0);
-        NotificationManager manager = c.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("lab", "Lab messages", NotificationManager.IMPORTANCE_DEFAULT));
-        Notification.MessagingStyle style = new Notification.MessagingStyle("Lab")
-            .addMessage(text, System.currentTimeMillis(), from);
-        if (index == 3) style.setConversationTitle(from);
-        Intent reply = new Intent(c, ReplyReceiver.class).putExtra("chat", from);
-        PendingIntent pending = PendingIntent.getBroadcast(c, index, reply,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-        Notification.Action action = new Notification.Action.Builder(null, "Reply", pending)
-            .addRemoteInput(new RemoteInput.Builder("reply").setLabel("Reply").build()).build();
-        manager.notify(index, new Notification.Builder(c, "lab")
-            .setSmallIcon(android.R.drawable.ic_dialog_email).setCategory(Notification.CATEGORY_MESSAGE)
-            .setContentTitle(from).setContentText(text).setStyle(style).addAction(action).build());
+        Notices.post(c, from);
         setResultCode(1);
     }
 

@@ -1,0 +1,33 @@
+{
+  "id": "own-reply",
+  "title": "Answering Papa from the shade isn't Papa messaging",
+  "kind": "state",
+  "checks": ["openclaw-set-02"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage","notification-dump"],
+  "model": [
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","remind":"ask about Sunday","when":"message","from":"Papa","times":1}}]},
+    {"toolCalls":[{"name":"manage_standing_reminder","args":{"action":"add","remind":"bring the tickets","when":"message","from":"Priya Shah","times":1}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","history","on"]},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Are you home","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Are you home","count":1}}},
+    {"say":"When Papa messages, remind me to ask about Sunday, and when Priya Shah messages, remind me to bring the tickets"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"from\":\"Papa\".*\"from\":\"Priya Shah\""}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","replied","On my way","--es","to","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"On my way","count":1}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Hello","--es","from","Priya Shah"]},
+    {"waitFor":{"notification":{"title":"Reminder: bring the tickets","present":true}},"ms":9000},
+    {"waitFor":{"notification":{"title":"Reminder: ask about Sunday","present":false}},"ms":1000},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Kite practice","--es","from","Papa"]},
+    {"waitFor":{"notification":{"title":"Reminder: ask about Sunday","present":true}},"ms":9000}
+  ],
+  "expect": [
+    {"notification":{"title":"Reminder: ask about Sunday","present":true}},
+    {"notification":{"title":"Reminder: bring the tickets","present":true}},
+    {"log":{"tag":"StandingIntents","matches":"^(?!(?:[^]*?standing reminder){3})(?:[^]*?1 standing reminder\\(s\\) on message){2}"}}
+  ]
+}

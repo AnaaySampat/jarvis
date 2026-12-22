@@ -1103,7 +1103,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine itself; a tap does, as an ordinary turn, except a routine whose alarm carries a compiled plan, which goes to `PlanRunner.kt`, or a background turn (routine words that need the model, "Run with JARVIS closed" on), which goes to `BackgroundTurn.kt`. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
 | `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed, or from the Ideas sheet's Later reminders card (`reminder_list`, then the dispatcher's `reminder` with `do: "cancel"`); the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
-| `ShareInbox.kt` / `WhatsAppInbox.kt` | Shared text; WhatsApp commands (§6) |
+| `ShareInbox.kt` / `WhatsAppInbox.kt` / `WhatsAppQueue.kt` | Shared text; WhatsApp commands and how far each chat's were handed over (§6) |
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer, as up to five messages (so JS waits 60 s for it). `TelegramQueue.kt` (pure, JVM-tested) keeps the waiting commands, the offset and the bot's id in one write: after a restart, a command never handed over is queued again, and one that was is not run twice, its sender is told. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`; when the listener connects again it also checks the messages already showing, each judged at the time it was sent, since Android never replays what came while JARVIS was restarting): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
@@ -1335,8 +1335,12 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
 - **WhatsApp on the phone** is not a PC link. `JarvisNotificationListener` passes
   notifications to `WhatsAppInbox.kt`, which queues messages that start with JARVIS's name
   from listed contacts (never groups). JS polls, runs a limited turn and replies through
-  the notification (`whatsapp_reply`). If JS hasn't polled for 6s the inbox posts a "tap
-  to run" notification; native never answers by itself.
+  the notification (`whatsapp_reply`). If JS hasn't polled for 6s the phone answers by itself
+  (`BackgroundTurn`, when "Answer with JARVIS closed" is on) or posts a "tap to run"
+  notification. A command runs at most once: `WhatsAppQueue.kt` marks its chat on disk (a hash
+  and a time, no words or names) before handing it over, to JS's poll or to a native turn. One
+  handed over but never answered when the process ends stays unanswered; one nothing had taken
+  is read again from the notification when the listener is back.
 
 `remote/pc.ts` + `remote/webrtcScreen.ts` are the only phone↔PC path.
 
@@ -1762,7 +1766,8 @@ command palette, a gesture) passes `{ routine }` to `sendMessage`, which puts it
 request (`ChatRequestContext.routine`) and on the saved user turn, so neither the
 reminders nor the memory digest recognise a routine by its wording. Home and message triggers happen
 while JARVIS is closed, so `StandingIntents.kt` holds the armed copies and fires them
-natively; JS counts the fires it polls. The HUD lists them with a cancel button.
+natively; JS counts the fires it polls. The user's own replies, and messages a notification
+had already shown, don't count as someone messaging. The HUD lists them with a cancel button.
 
 ### Missions
 

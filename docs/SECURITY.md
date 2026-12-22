@@ -428,6 +428,9 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 - WhatsApp is off until turned on. A command must come from a one-to-one chat whose displayed
   title matches a listed name or number, and start with "Jarvis" (`WhatsAppInbox.kt`). A
   listed name is trusted only as far as the title WhatsApp shows.
+- A command runs at most once, over restarts too (`WhatsAppQueue.kt`). One gap, on the first start after the update
+  that added this: an answered command could run again if the phone's clock is behind and WhatsApp shows it again
+  within ten minutes.
 - These turns get no memory facts or earlier history, and cannot message, call, read
   notifications or files, or drive apps.
 - A listed contact can still set alarms, timers and reminders, change device switches (including
