@@ -159,7 +159,7 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             b.soonest_reset(now).map(JsNum)
         }),
         "quota_exhausted_message" => run(args, |(Book(b), what, now): (Book, String, f64)| {
-            quota::exhausted_message(&what, b.soonest_reset(now))
+            quota::exhausted_message(&b, &what, now)
         }),
         "quota_clear" => run(args, |(Book(mut b),): (Book,)| {
             b.clear();

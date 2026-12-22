@@ -780,13 +780,32 @@ pub fn format_eta(ms: Option<f64>) -> String {
     "tomorrow".into()
 }
 
-/// The only rate-limit sentence the user should ever see — and only once every
-/// route is genuinely spent, with a real time rather than "give me a moment".
-pub fn exhausted_message(what: &str, soonest: Option<f64>) -> String {
-    format!(
-        "I've used up the free quota on {what}, sir. It should free up {}.",
-        format_eta(soonest)
-    )
+const NOT_ANSWERING: &str = "The AI models aren't answering just now";
+
+/// What to say when no route is left to try, with a real time rather than "give me a
+/// moment". Quota is blamed only when no route is resting because it failed (a 5xx, a
+/// timeout): after a restart that isn't known any more, and quota is the usual reason.
+pub fn exhausted_message(book: &QuotaBook, what: &str, now: f64) -> String {
+    let eta = format_eta(book.soonest_reset(now));
+    let when = if eta.starts_with("about") || eta.starts_with("under") {
+        format!("in {eta}")
+    } else {
+        eta
+    };
+    let failing = book
+        .cooldowns
+        .iter()
+        .any(|(key, until)| until.0 > now && book.slow.get(key).is_some_and(|s| !s.is_empty()));
+    if failing {
+        format!("{NOT_ANSWERING}, sir. I can try one again {when}.")
+    } else {
+        format!("I've used up the free quota on {what}, sir. It should free up {when}.")
+    }
+}
+
+/// Whether [`exhausted_message`] blamed the models, which waiting fixes and a key doesn't.
+pub fn says_not_answering(message: &str) -> bool {
+    message.starts_with(NOT_ANSWERING)
 }
 
 #[cfg(test)]
@@ -1142,9 +1161,36 @@ mod tests {
         book.bench(&route(1.0), &hour, NOW);
         assert_eq!(book.soonest_reset(NOW + 5000.0), Some(115_000.0));
         assert_eq!(
-            exhausted_message("every model I can reach", book.soonest_reset(NOW)),
-            "I've used up the free quota on every model I can reach, sir. It should free up about 2 minutes."
+            exhausted_message(&book, "every model I can reach", NOW),
+            "I've used up the free quota on every model I can reach, sir. It should free up in about 2 minutes."
         );
+    }
+
+    /// Four HTTP 500s in a row were told as a spent quota (lab, 2026-12-21).
+    #[test]
+    fn models_that_failed_are_not_a_spent_quota() {
+        let mut book = QuotaBook::default();
+        let down = BenchOpts {
+            quota_signal: Some(false),
+            ..BenchOpts::default()
+        };
+        book.bench(&route(0.0), &down, NOW);
+        let said = exhausted_message(&book, "every model I can reach", NOW);
+        assert_eq!(
+            said,
+            "The AI models aren't answering just now, sir. I can try one again in under a minute."
+        );
+        // One spent and one failing isn't a spent quota on every model either.
+        book.bench(&route(1.0), &quota(), NOW);
+        let blames_models = |book: &QuotaBook, now: f64| {
+            says_not_answering(&exhausted_message(book, "every model", now))
+        };
+        assert!(blames_models(&book, NOW));
+        // Only what still holds a model back counts.
+        assert!(!blames_models(&book, NOW + MINUTE));
+        book.on_success(&route(0.0));
+        assert!(!blames_models(&book, NOW));
+        assert!(!blames_models(&QuotaBook::default(), NOW));
     }
 
     #[test]
