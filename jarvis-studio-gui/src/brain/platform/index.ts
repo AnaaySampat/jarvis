@@ -776,7 +776,8 @@ export function telegramConfig(
   return phoneJson("telegram_config", { enabled, allowed });
 }
 
-/** Commands queued after `since`, and who asked to be let in. Null off-device. */
+/** The next command queued after `since` (one at a time, each given out once), and who asked
+ *  to be let in. Null off-device. */
 export function pollTelegram(since: number): Promise<TelegramPoll | null> {
   return phoneJson("poll_telegram", { since });
 }
