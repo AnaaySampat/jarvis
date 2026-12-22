@@ -20,9 +20,8 @@ unhandled rejection. Models, voice and phone control weren't run there.
 
 **Emulator lab, 2026-12-21/22** (branch `claude/proving-ground`, unreleased; [lab/README.md](../lab/README.md)). JARVIS runs on
 cloud emulators against a fake internet and a stand-in messenger, and each scenario is judged from Android's own state.
-Last full run (12-22, `7460b3e`): 202 of 205 scenarios passed, none failed, three blocked (two by the lab's own timing and
-pretend phone network, one by the vanished message below); 158 of the 161 checks they cover. The release build check
-passed and all five planted bugs were caught. An emulator pass isn't "Live": models are scripted, and nothing here covers
+Last full run (12-22, `469d139`): all 205 scenarios passed, covering 161 checks. The release build check passed and all
+five planted bugs were caught on `27bf02c`, the same app code. An emulator pass isn't "Live": models are scripted, and nothing here covers
 voice, earbuds, a PC, a TV, the real WhatsApp or how good a real model's answers are. Checks that need a phone stay in
 [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - *Fixed, and seen working in the lab:* a failed Send told as sent; a frozen screen blamed on the model; a tap on a
@@ -34,7 +33,8 @@ voice, earbuds, a PC, a TV, the real WhatsApp or how good a real model's answers
 - *Fixed after an independent code review (12-22):* a failed Send that a give-up could still turn into done; a Send that
   may have gone out told as "nothing was sent"; a call or message approved on the notification and never confirmed told
   as failed.
-- *Fixed after that run:* why a playbook's run failed vanished from its card as soon as the run switched it off.
+- *Found by the last scenarios and fixed:* why a playbook's run failed vanished from its card as soon as the run switched
+  it off.
 - *Fixed, in unit tests only:* Telegram commands given to the app once; "when my PC is offline" waiting for the PC link.
 - *Open:* starting the wake word holds the main thread for about 0.6 s on the cloud emulators. Reloading the page while
   a Telegram command is being answered leaves its sender without an answer until the next start. A WhatsApp command cut off by swiping JARVIS away is dropped with no notice (it never runs
