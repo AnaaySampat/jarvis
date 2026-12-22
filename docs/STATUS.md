@@ -492,7 +492,7 @@ views beyond the one tool (calls, calendar, arrivals, "This" and "forget" were a
 tests; the Kotlin compiled in the Build APK workflow; `EventLogPolicyTest` not run here.
 
 **Built 2026-12-13, never run on a device: native model calls, and a routine that briefs you.** (MASTERPLAN F1 and its
-first win.) Native code now makes model calls on its own with JARVIS closed. Each time JARVIS steps back, it hands the
+first win.) Native code now makes model calls on its own with JARVIS closed. At launch, when Settings change and each time JARVIS steps back, it hands the
 phone a keyless plan (`operator/modelPlan.ts` → `model_plan_sync` → `ModelPlan.kt`): the routes in the usual order,
 each with its URL and headers and `{key}` where the key goes, the Keystore secret that holds it and a fingerprint of
 which key. At call time the phone reads the key from the Keystore and puts it into that one header for that one
