@@ -53,6 +53,32 @@ class BackgroundCoreTest {
         assertNull(BackgroundCore.replyOf("""{"ok":{"text":"  ","done":true,"code":"done"}}"""))
     }
 
+    /** A turn that throws goes to the app, which runs the request from the start: once a
+     *  step has run, that would do it twice. */
+    @Test fun aStepThatBreaksIsAFailedStepNotAFailedTurn() {
+        val torch = BackgroundCore.Step.Device("torch_on", "Turning on the torch")
+        val alarm = BackgroundCore.Step.Alarm(7, 0, "Setting an alarm")
+        val time = BackgroundCore.Step.Time("Telling the time")
+        val acts = { s: BackgroundCore.Step -> s !is BackgroundCore.Step.Time }
+        val ran = mutableListOf<BackgroundCore.Step>()
+        val broke = BackgroundCore.runSteps(
+            listOf(torch, alarm, torch, time), acts,
+            { s -> ran += s; if (s === alarm) throw IllegalStateException("clock") else BackgroundCore.result("ok") },
+            { _, _, _ -> true },
+        )
+        assertEquals(listOf("ok", "failed", "skipped", "ok"), (0 until 4).map { broke.getJSONObject(it).getString("status") })
+        assertEquals(listOf(torch, alarm, time), ran)
+        // What the alarm did before it broke isn't known, so its answer doesn't say nothing happened.
+        assertEquals("it stopped partway, so check before asking again", broke.getJSONObject(1).getString("detail"))
+        assertFalse(broke.toString().contains("clock"))
+
+        // The journal breaking stops what's left, and keeps what was done.
+        val unkept = BackgroundCore.runSteps(
+            listOf(torch, alarm), acts, { BackgroundCore.result("ok") }, { _, _, _ -> throw IllegalStateException("disk full") },
+        )
+        assertEquals(listOf("ok", "skipped"), (0 until 2).map { unkept.getJSONObject(it).getString("status") })
+    }
+
     @Test fun stepsAreReadWholeOrNotAtAll() {
         val steps = BackgroundCore.steps(
             turn(

@@ -246,28 +246,39 @@ object BackgroundTurn {
             return Outcome(null, "interrupted")
         }
 
-        val results = JSONArray()
+        // From here on the turn always has a reply: without one the app would run it again.
         val reminders = mutableListOf<Triple<String, String, String>>()
-        var stopped = false
-        for ((i, step) in steps.withIndex()) {
-            val r = if (stopped && acts(step)) BackgroundCore.result("skipped") else perform(ctx, step, now, tz, h24, routine, taskId, reminders)
-            results.put(r)
-            val status = r.optString("status")
-            if (status == "failed" && acts(step)) stopped = true
-            if (dao.checkpoint(taskId, "executing", i + 1, PlanCore.safeCode(BackgroundCore.kindOf(step) + "_" + status), System.currentTimeMillis()) != 1) {
-                stopped = true
-            }
-        }
-        val (reply, code) = BackgroundCore.replyOf(core("reply", turn, results))
-            ?: return Outcome(null, "no_core").also { dao.finishWithoutSuccess(taskId, "failed", "no_reply", System.currentTimeMillis()) }
+        val results = BackgroundCore.runSteps(
+            steps,
+            { acts(it) },
+            {
+                try {
+                    perform(ctx, it, now, tz, h24, routine, taskId, reminders)
+                } catch (e: Exception) {
+                    Log.w(TAG, "a ${BackgroundCore.kindOf(it)} step broke: ${e.javaClass.simpleName}")
+                    throw e
+                }
+            },
+            { i, step, status ->
+                val what = PlanCore.safeCode(BackgroundCore.kindOf(step) + "_" + status)
+                dao.checkpoint(taskId, "executing", i + 1, what, System.currentTimeMillis()) == 1
+            },
+        )
+        val (reply, code) = BackgroundCore.replyOf(core("reply", turn, results)) ?: (BackgroundCore.NO_WORDS to "failed")
         val t = System.currentTimeMillis()
-        if (code == "done") {
-            val receipt = BackgroundCore.receipt(taskId, code)
-            if (dao.checkpoint(taskId, "verifying", steps.size, "replied", t) != 1 ||
-                dao.finishSucceeded(taskId, "done", receipt, BackgroundCore.sha256(receipt), t) != 1
-            ) Log.i(TAG, "$taskId: the journal refused the finish; the reply is still sent")
-        } else {
-            dao.finishWithoutSuccess(taskId, if (code == "waiting") "suspended" else "failed", PlanCore.safeCode(code), t)
+        try {
+            if (code == "done") {
+                val receipt = BackgroundCore.receipt(taskId, code)
+                if (dao.checkpoint(taskId, "verifying", steps.size, "replied", t) != 1 ||
+                    dao.finishSucceeded(taskId, "done", receipt, BackgroundCore.sha256(receipt), t) != 1
+                ) Log.i(TAG, "$taskId: the journal refused the finish; the reply is still sent")
+            } else {
+                dao.finishWithoutSuccess(taskId, if (code == "waiting") "suspended" else "failed", PlanCore.safeCode(code), t)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "$taskId: the journal didn't take the finish (${e.javaClass.simpleName}); the reply is still sent")
         }
         return Outcome(reply, code, reminders)
     }
