@@ -1,0 +1,29 @@
+{
+  "id": "pick-assistant",
+  "title": "Settings opens the phone's default apps, where JARVIS can be made the assistant, and the assistant key then opens its sheet",
+  "kind": "state",
+  "checks": ["assistant-sheet-01"],
+  "needs": ["accessible-taps","window-dump","webview-dump"],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Voice"}},
+    {"tap":{"text":"Make JARVIS your phone's assistant"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.permissioncontroller Default apps"}}},
+    {"tap":{"text":"Digital assistant app"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"Default digital assistant app"}}},
+    {"tap":{"text":"Default digital assistant app"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" JARVIS\\n"}}},
+    {"tap":{"text":"JARVIS"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"Default digital assistant app[^]*JARVIS"}}},
+    {"adb":["shell","am","start","-a","android.settings.SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings "}}},
+    {"adb":["shell","input","keyevent","KEYCODE_ASSIST"]},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Close JARVIS\""}},"ms":30000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"aria-label=\"Close JARVIS\""}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

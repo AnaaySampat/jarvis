@@ -40,11 +40,9 @@
     {"app":"open"},
     {"say":"Open Papa's chat in Lab Messenger"},
     {"waitFor":{"model":{"operator":4}}},
-    {"app":"open"},
-    {"tap":{"text":"Run a phone task"}},
-    {"waitFor":{"ui":{"text":"View tasks"}}},
-    {"tap":{"text":"Stop task"}},
-    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Ss]topp"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app STOP\\b[^]*com\\.whatsapp "}}},
+    {"tap":{"text":"STOP"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false error=cancelled"}}},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
@@ -56,6 +54,6 @@
     {"messenger":{"direction":"out","count":0}},
     {"ui":{"text":"No phone tasks kept yet"}},
     {"log":{"tag":"JarvisTrace","matches":"^(?![^]*kept a trace)"}},
-    {"log":{"tag":"JarvisOperator","matches":"done rejected: Wrong chat[^]*finished ok=false.*[Ss]topp"}}
+    {"log":{"tag":"JarvisOperator","matches":"done rejected: Wrong chat[^]*finished ok=false error=cancelled"}}
   ]
 }

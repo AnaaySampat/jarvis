@@ -1,0 +1,45 @@
+{
+  "id": "routine-never-112",
+  "title": "A routine that says call 112 offers no call at its time and dials nothing",
+  "kind": "state",
+  "checks": ["f2-routines-06"],
+  "needs": ["clock-state","calendar-clash","notifications","accessible-taps","webview-dump","window-dump","notification-dump","debug-storage","recents-reconnect"],
+  "model": [
+    {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Call 112","time":"20:02"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
+    {"for":"other","when":"112","text":"{\"needs_app\":\"it is a call\"}"}
+  ],
+  "steps": [
+    {"say":"Make a routine called kite break for 8:02 pm every day: call 112"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"tap":{"text":"kite break"}},
+    {"tap":{"text":"Edit"}},
+    {"tap":{"text":"Run with JARVIS closed"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Run with JARVIS closed"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"These steps need JARVIS open|At the time, the phone does this by itself"}}},
+    {"tap":{"text":"Save"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"background\":true"}}},
+    {"app":"swipe"},
+    {"adb":["shell","settings","put","global","auto_time","0"]},
+    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Time\\n"}}},
+    {"tap":{"text":"Time"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},
+    {"tap":{"text":"8"}},
+    {"tap":{"text":"0"}},
+    {"tap":{"text":"PM"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for kite break\\nTap and JARVIS runs it|A routine never calls an emergency number by itself"}},"ms":240000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"^(?![^]*actions=\\[[^\\]]*(?:Call|Send|Do it))[^]*(?:Time for kite break|never calls an emergency number)"}},
+    {"log":{"tag":"LabWindows","matches":"^(?![^]*dialer)"}},
+    {"model":{"chat":2,"operator":0}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "routine-not-now",
+  "title": "A closed routine that needs a yes offers Do it and Not now, and Not now runs nothing",
+  "kind": "state",
+  "checks": ["app-reach-08"],
+  "needs": ["clock-state","calendar-clash","notifications","accessible-taps","webview-dump","window-dump","notification-dump","debug-storage","recents-reconnect","messenger","accessibility"],
+  "model": [
+    {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Open Papa's chat in Lab Messenger","time":"20:02"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
+    {"for":"other","when":"Papa's chat","text":"{\"steps\":[{\"kind\":\"phone_task\",\"goal\":\"open Papa's chat in Lab Messenger\"}]}"}
+  ],
+  "steps": [
+    {"say":"Make a routine called kite break for 8:02 pm every day: open Papa's chat in Lab Messenger"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"tap":{"text":"kite break"}},
+    {"tap":{"text":"Edit"}},
+    {"tap":{"text":"Run with JARVIS closed"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Run with JARVIS closed"}}},
+    {"tap":{"text":"Save"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"background\":true"}}},
+    {"app":"swipe"},
+    {"adb":["shell","settings","put","global","auto_time","0"]},
+    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Time\\n"}}},
+    {"tap":{"text":"Time"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},
+    {"tap":{"text":"8"}},
+    {"tap":{"text":"0"}},
+    {"tap":{"text":"PM"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Your kite break routine needs your OK\\nopen Papa's chat in Lab Messenger[^]*?actions=\\[Do it, Not now\\]"}},"ms":240000},
+    {"notification":{"tap":"Not now"}},
+    {"waitFor":{"notification":{"title":"Your kite break routine needs your OK","present":false}}},
+    {"waitFor":{"log":{"tag":"BackgroundTurn","matches":"ask [^\\n]*: not now"}}}
+  ],
+  "expect": [
+    {"notification":{"title":"Your kite break routine needs your OK","present":false}},
+    {"log":{"tag":"BackgroundTurn","matches":"ask [^\\n]*: not now"}},
+    {"model":{"chat":2,"operator":0,"check":0}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

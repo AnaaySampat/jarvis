@@ -15,9 +15,9 @@
     {"waitFor":{"ui":{"text":"Rahul Shah"}}},
     {"waitFor":{"ui":{"text":"Rahul Das"}}},
     {"waitFor":{"ui":{"text":"Rahul Roy"}}},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Which Rahul\\?\\n(?:[^\\n]+\\n)*?actions=\\[\\]"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Which Rahul\\?\\n(?:[^\\n]*\\n)*?actions=\\[\\]"}}},
     {"adb":["shell","cmd","statusbar","expand-notifications"]},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*Open JARVIS to choose"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Rahul [^]*?\\nOpen JARVIS to choose"}}},
     {"adb":["shell","cmd","statusbar","collapse"]},
     {"tap":{"text":"Cancel"}}
   ],

@@ -1,0 +1,42 @@
+{
+  "id": "alarm-chains",
+  "title": "An alarm with something else runs both parts and never calls the unconfirmed alarm failed",
+  "kind": "state",
+  "checks": ["several-commands-01"],
+  "needs": ["clock-state","webview-dump"],
+  "setup": {"device":{"dnd":"off"}},
+  "model": [
+    {"toolCalls":[{"name":"set_reminder","args":{"text":"Call Mum","time":"18:00"}},{"name":"set_reminder","args":{"text":"Call Dad","time":"19:00"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I asked for both reminders.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"Set an alarm for 7am and turn on do not disturb"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"reply":{"contains":"Here's where that stands"}}},
+    {"waitFor":{"reply":{"contains":"Not confirmed: Sent the 07:00 alarm request"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*\\b[Ff]ailed\\b)"}}},
+    {"say":"Set a timer for 10 minutes and an alarm for 6am"},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"06:00"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"reply":{"contains":"Here's where that stands"}}},
+    {"waitFor":{"reply":{"contains":"06:00"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*\\b[Ff]ailed\\b)"}}},
+    {"waitFor":{"model":{"chat":0,"operator":0,"other":0,"check":0}}},
+    {"say":"Remind me to call Mum at 6pm and Dad at 7pm"},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"19:00"}},"ms":40000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"^(?=[^]*06:00)(?=[^]*07:00)(?=[^]*18:00)(?=[^]*19:00)"}},
+    {"device":{"dnd":"priority"}},
+    {"reply":{"contains":"Here's where that stands"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*\\b[Ff]ailed\\b)"}},
+    {"model":{"operator":0,"check":0}}
+  ]
+}

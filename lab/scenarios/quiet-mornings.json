@@ -1,0 +1,39 @@
+{
+  "id": "quiet-mornings",
+  "title": "No earlier-start notice for an all-day event, a declined invite, an event after the alarm or a morning with no alarm",
+  "kind": "state",
+  "checks": ["alarm-rule-04"],
+  "needs": ["clock-state","calendar-clash","notifications"],
+  "steps": [
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
+    {"notification":{"tap":"Not needed"}},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/attendees","--bind","event_id:i:1","--bind","attendeeName:s:lab","--bind","attendeeEmail:s:lab","--bind","attendeeStatus:i:2","--bind","attendeeRelationship:i:1","--bind","attendeeType:i:1"]},
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/events","--bind","calendar_id:i:1","--bind","title:s:Founders day","--bind","allDay:i:1","--bind","dtstart:l:1767225600000","--bind","duration:s:P1D","--bind","rrule:s:FREQ=DAILY","--bind","eventTimezone:s:UTC"]},
+    {"say":"Set an alarm for 7:10 AM"},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"07:10"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","content","update","--uri","content://com.android.calendar/attendees","--bind","attendeeStatus:i:1","--where","event_id=1"]},
+    {"say":"Set an alarm for 6:45 AM"},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"06:45"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"adb":["shell","am","start","-a","android.intent.action.DISMISS_ALARM","--es","android.intent.extra.alarm.SEARCH_MODE","android.all"]},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:45|07:10|07:15)[^\\n]* on)"}},"ms":40000},
+    {"app":"open"},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
+    {"say":"Set an alarm for 7:20 AM"},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"07:20"}}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":60000}
+  ],
+  "expect": [
+    {"notification":{"title":"Earlier start tomorrow"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*06:15)[^]*07:20"}},
+    {"model":{"chat":0,"operator":0,"other":0,"check":0}}
+  ]
+}

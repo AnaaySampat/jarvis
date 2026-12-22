@@ -1,0 +1,53 @@
+{
+  "id": "missed-log-expires",
+  "title": "A month later the messages kept for What did I miss are gone from the answer",
+  "kind": "state",
+  "checks": ["f3-f4-notifications-06"],
+  "needs": ["messenger","notifications","accessible-taps","debug-storage","window-dump"],
+  "model": [
+    {"toolCalls":[{"name":"what_did_i_miss","args":{"hours":168}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Listed.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
+    {"toolCalls":[{"name":"what_did_i_miss","args":{"hours":168}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Checked.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
+    {"tap":{"text":"Keep a week of notifications"}},
+    {"waitFor":{"ui":{"text":"On. 0 kept on this phone"}}},
+    {"tap":{"text":"Close settings"}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","incoming","Kite practice","--es","from","Papa"]},
+    {"waitFor":{"messenger":{"chat":"Papa","direction":"in","text":"Kite practice","count":1}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"waitFor":{"ui":{"text":"On. 1 kept on this phone"}}},
+    {"tap":{"text":"Close settings"}},
+    {"say":"What did I miss this week?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Logged in the last 168 h[^\\\"\\n]*Papa[^\\\"\\n]*Kite practice"}}},
+    {"adb":["shell","settings","put","global","auto_time","0"]},
+    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Date\\n"}}},
+    {"tap":{"text":"Date"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},
+    {"tap":{"text":"Next month"}},
+    {"tap":{"text":"28"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings [^\\n]*28[^\\n]*20\\d\\d"}}},
+    {"app":"open"},
+    {"say":"What did I miss in the last seven days?"},
+    {"waitFor":{"model":{"chat":4}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Nothing was logged in the last 168 h"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Nothing was logged in the last 168 h"}},
+    {"log":{"tag":"LabRequests","matches":"^(?=(?:[^]*?chat [^\\n]*What did I miss in the last seven days){2})(?!(?:[^]*?chat [^\\n]*What did I miss in the last seven days){3})"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

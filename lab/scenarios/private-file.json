@@ -21,8 +21,9 @@
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
-    {"notification":{"tap":"Send"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com.android.systemui[^]*PIN"}}}
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*(?:Papa|Calculator))[^]*JARVIS needs your OK to send a message"}}},
+    {"notification":{"tap":"JARVIS needs your OK to send a message"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*PIN"}}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

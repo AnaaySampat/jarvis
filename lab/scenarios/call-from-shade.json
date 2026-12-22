@@ -1,0 +1,29 @@
+{
+  "id": "call-from-shade",
+  "title": "A call is asked about by name in a notification, and Call there places it",
+  "kind": "state",
+  "checks": ["f3-f4-notifications-12"],
+  "needs": ["messenger","notifications","native-controls","window-dump"],
+  "setup": {"contacts":true},
+  "steps": [
+    {"say":"Call Papa"},
+    {"waitFor":{"notification":{"title":"Call Papa (+1 555 0100)?"}}},
+    {"tap":{"text":"Call"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"permissioncontroller"}}},
+    {"tap":{"text":"Allow"}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Call Papa"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Call Papa \\(\\+1 555 0100\\)\\?[^]*?actions=\\[Call, Cancel\\]"}}},
+    {"app":"home"},
+    {"notification":{"tap":"Call"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"dialer"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisDecisions","matches":"approved by notification: ok=true"}},
+    {"log":{"tag":"LabWindows","matches":"dialer"}},
+    {"notification":{"title":"Call Papa (+1 555 0100)?","present":false}},
+    {"model":{"chat":0,"operator":0}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

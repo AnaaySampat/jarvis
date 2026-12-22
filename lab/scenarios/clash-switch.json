@@ -6,7 +6,7 @@
   "needs": ["calendar-clash","clock-state","notifications","notification-dump","accessible-taps"],
   "steps": [
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]+\\n)*?actions=\\[Add 6:15 AM alarm, Not needed\\]"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]*\\n)*?actions=\\[Add 6:15 AM alarm, Not needed\\]"}}},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Advanced"}},

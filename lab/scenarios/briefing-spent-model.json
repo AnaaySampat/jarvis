@@ -1,0 +1,51 @@
+{
+  "id": "briefing-spent-model",
+  "title": "A model that runs out of its daily quota writing a briefing is skipped by the next chat without being asked first",
+  "kind": "state",
+  "checks": ["f1-briefings-10"],
+  "needs": ["calendar-clash","notifications","accessible-taps","webview-dump","window-dump","notification-dump","debug-storage","recents-reconnect","request-details"],
+  "model": [
+    {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Set volume to 20 percent","time":"20:02"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
+    {"for":"other","status":429,"body":{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You exceeded your current quota. Quota exceeded for metric: generate_content_free_tier_requests, limit: 20. GenerateRequestsPerDayPerProjectPerModel-FreeTier"}}},
+    {"for":"other","text":"It is 23 degrees and clear in Lab City."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}
+  ],
+  "steps": [
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"clear in Lab City"}},"ms":30000},
+    {"say":"Make a routine called kite break for 8:02 pm every day: set volume to 20 percent"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Ideas"}},
+    {"tap":{"text":"kite break"}},
+    {"tap":{"text":"Edit"}},
+    {"tap":{"text":"Brief me"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Brief me"}}},
+    {"tap":{"text":"Save"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=(?:[^\\n]*?\"brief\":true){1}"}}},
+    {"app":"back"},
+    {"app":"swipe"},
+    {"adb":["shell","settings","put","global","auto_time","0"]},
+    {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Time\\n"}}},
+    {"tap":{"text":"Time"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":" OK\\n"}}},
+    {"tap":{"text":"8"}},
+    {"tap":{"text":"0"}},
+    {"tap":{"text":"PM"}},
+    {"tap":{"text":"OK"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for kite break\\nIt is 23 degrees and clear in Lab City\\."}},"ms":240000},
+    {"app":"open"},
+    {"say":"What is the capital of Peru?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Lima."}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabRequests","matches":"\\nother (\\S+ \\S+) 429 [^\\n]*Weather in [^]*\\nother \\S+ \\S+ 200 [^\\n]*Weather in (?![^]*\\nchat \\1 )[^]*\\nchat \\S+ \\S+ 200 [^\\n]*capital of Peru"}},
+    {"log":{"tag":"RoutineBrief","matches":"briefing posted for kite break"}},
+    {"model":{"chat":3}}
+  ]
+}

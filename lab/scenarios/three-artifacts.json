@@ -1,0 +1,52 @@
+{
+  "id": "three-artifacts",
+  "title": "The artifact list is newest first, Back returns to it, Delete asks twice, and the chat's cards still open after a restart",
+  "kind": "state",
+  "checks": ["artifacts-06"],
+  "needs": ["accessible-taps","webview-dump","recents-reconnect"],
+  "model": [
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Kite notes","request":"Write a document about Kite notes"}}]},
+    {"for":"other","text":"# Kite notes\nPaper kites fly high."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Tide notes","request":"Write a document about Tide notes"}}]},
+    {"for":"other","text":"# Tide notes\nThe tide turns at noon."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Star notes","request":"Write a document about Star notes"}}]},
+    {"for":"other","text":"# Star notes\nThe brightest star is Sirius."},
+    {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Write a document titled Kite notes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Write a document titled Tide notes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Write a document titled Star notes"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Artifacts"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nStar notes[^]*\\nTide notes[^]*\\nKite notes"}}},
+    {"tap":{"text":"Tide notes"}},
+    {"waitFor":{"ui":{"text":"The tide turns at noon."}}},
+    {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Pages, documents and code JARVIS made[^]*Star notes[^]*Tide notes[^]*Kite notes"}}},
+    {"tap":{"text":"Star notes"}},
+    {"waitFor":{"ui":{"text":"The brightest star is Sirius."}}},
+    {"tap":{"text":"Delete"}},
+    {"waitFor":{"ui":{"text":"Tap again to delete"}}},
+    {"tap":{"text":"Tap again to delete"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Pages, documents and code JARVIS made(?![^]*Star notes)[^]*Tide notes[^]*Kite notes"}}},
+    {"app":"back"},
+    {"app":"swipe"},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Chat"}},
+    {"waitFor":{"ui":{"text":"Conversation"}}},
+    {"tap":{"text":"Kite notes"}},
+    {"waitFor":{"ui":{"text":"Paper kites fly high."}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"Paper kites fly high\\."}},
+    {"model":{"chat":6,"operator":0}}
+  ]
+}

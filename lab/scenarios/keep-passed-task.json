@@ -10,8 +10,8 @@
     {"for":"operator","operator":{"do":"set_text","target":{"id":"search_input"},"text":"Papa"}},
     {"for":"operator","operator":{"do":"enter","target":{"id":"search_input"}}},
     {"for":"operator","operator":{"do":"tap","target":{"text":"Papa","id":"conversations_row_contact_name"}}},
-    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*Papa"},
-    {"for":"check","when":"current_screen[^]*Papa","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
+    {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"},"when":"CURRENT SCREEN .*com\\.whatsapp[^]*#entry"},
+    {"for":"check","when":"current_screen[^]*entry","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"Papa\"}],\"verdict\":\"pass\"}"},
     {"toolCalls":[{"name":"reply","args":{"text":"Opened Papa's chat.","done":false}}]},
     {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"message\"],\"remaining\":[]}","when":"\"results\""}
   ],

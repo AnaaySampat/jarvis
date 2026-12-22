@@ -1,0 +1,28 @@
+{
+  "id": "save-failed-case",
+  "title": "A failed request is saved as a test case with every private word taken out, and Share opens the phone's share sheet",
+  "kind": "state",
+  "checks": ["checks-itself-05"],
+  "needs": ["messenger","accessible-taps","window-dump"],
+  "setup": {"contacts":true},
+  "model": [
+    {"toolCalls":[{"name":"send_message","args":{"to":"Zelda Moon","app":"sms","text":"the meeting moved, see https://example.com/kites or call 5550199"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"I couldn't find Zelda Moon in your contacts.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Text Zelda Moon that the meeting moved, see https://example.com/kites or call 5550199"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Tasks"}},
+    {"tap":{"text":"Save as a test case"}},
+    {"waitFor":{"ui":{"text":"This is all that would be shared"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Taken out: names \\([1-9]\\d*\\), numbers \\([1-9]\\d*\\), links \\([1-9]\\d*\\), your words and JARVIS's \\([1-9]\\d*\\)\\."}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"This is all that would be shared(?:(?!Zelda|Moon|555|kites|example\\.com|meeting|\\nShare)[^])*\\nShare"}}},
+    {"tap":{"text":"Share"}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWindows","matches":"jarvis-test-case\\.json"}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

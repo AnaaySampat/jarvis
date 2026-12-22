@@ -1,0 +1,30 @@
+{
+  "id": "calendar-in-the-log",
+  "title": "With the calendar switched on, What did I miss lists the events that have started with their place, and not tomorrow's",
+  "kind": "state",
+  "checks": ["f3-f4-sources-02"],
+  "needs": ["calendar-clash","accessible-taps","webview-dump","debug-storage","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"what_did_i_miss","args":{"hours":24}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Listed.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/events","--bind","calendar_id:i:1","--bind","title:s:Kite club 0","--bind","eventLocation:s:Lab Hall","--bind","dtstart:l:1767225600000","--bind","duration:s:PT30M","--bind","rrule:s:FREQ=DAILY","--bind","eventTimezone:s:UTC"]},
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/events","--bind","calendar_id:i:1","--bind","title:s:Kite club 8","--bind","eventLocation:s:Lab Hall","--bind","dtstart:l:1767254400000","--bind","duration:s:PT30M","--bind","rrule:s:FREQ=DAILY","--bind","eventTimezone:s:UTC"]},
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/events","--bind","calendar_id:i:1","--bind","title:s:Kite club 16","--bind","eventLocation:s:Lab Hall","--bind","dtstart:l:1767283200000","--bind","duration:s:PT30M","--bind","rrule:s:FREQ=DAILY","--bind","eventTimezone:s:UTC"]},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Devices"}},
+    {"tap":{"text":"Include calendar events"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Include calendar events\"[^\\n]*aria-checked=true|aria-checked=true[^\\n]*Include calendar events"}}},
+    {"tap":{"text":"Close settings"}},
+    {"say":"What did I miss today?"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Logged in the last 24 h \\(3;[^\\\"\\n]*Calendar: Kite club \\d+ \\(Lab Hall\\)[^\\\"\\n]*Calendar: Kite club \\d+ \\(Lab Hall\\)[^\\\"\\n]*Calendar: Kite club \\d+ \\(Lab Hall\\)"}},
+    {"log":{"tag":"LabStorage","matches":"^(?![^]*Calendar: Kite practice)"}},
+    {"model":{"chat":2,"operator":0}}
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "look-commands",
+  "title": "Each spoken look command changes only that setting, and an unknown colour is refused before it is corrected",
+  "kind": "state",
+  "checks": ["typed-arguments-03"],
+  "needs": ["debug-storage","webview-dump"],
+  "model": [
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"set_theme","colour":"red"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"set_style","style":"ironman"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"set_density","density":"compact"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"move_panel","panel":"weather","direction":"left"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"reset"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"set_theme","colour":"mauve"}}]},
+    {"toolCalls":[{"name":"customize_screen","args":{"action":"set_theme","hex":"#E0B0FF"}}],"when":"colour must be one of: cyan"},
+    {"toolCalls":[{"name":"reply","args":{"text":"Finished.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Make the HUD red"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"accent\":\"#ff4d57\")(?=[^\\n]*\"accent2\":\"#ff9197\")(?![^\\n]*\"density\")(?![^\\n]*\"order\")(?![^\\n]*\"core\")"}}},
+    {"say":"Use the Iron Man style"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"core\":\"reactor\")(?=[^\\n]*\"font\":\"hud\")(?=[^\\n]*\"accent\":\"#ff4d57\")(?![^\\n]*\"density\")(?![^\\n]*\"order\")"}}},
+    {"say":"Compact layout"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"density\":\"compact\")(?=[^\\n]*\"core\":\"reactor\")(?=[^\\n]*\"accent\":\"#ff4d57\")(?![^\\n]*\"order\")"}}},
+    {"say":"Move the weather panel left"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"left\":\\[\"system\",\"power\",\"agenda\",\"weather\"\\])(?=[^\\n]*\"right\":\\[\"network\",\"terminal\"\\])(?=[^\\n]*\"density\":\"compact\")(?=[^\\n]*\"core\":\"reactor\")(?=[^\\n]*\"accent\":\"#ff4d57\")"}}},
+    {"say":"Reset the screen"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.android\\.screen\\.v1=)"}}},
+    {"say":"Make the HUD mauve"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"accent\":\"#e0b0ff\")"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.screen\\.v1=(?=[^\\n]*\"accent\":\"#e0b0ff\")(?![^\\n]*\"density\")(?![^\\n]*\"order\")(?![^\\n]*\"core\")"}},
+    {"model":{"operator":0}}
+  ]
+}

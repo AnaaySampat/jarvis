@@ -9,6 +9,7 @@
     {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
     {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
     {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"entry"}}},
     {"for":"operator","operator":{"do":"done","summary":"Sent blue kite"}},
     {"for":"check","text":"{\"checks\":[{\"need\":\"Open the requested chat\",\"met\":true,\"evidence\":\"blue kite\"}],\"verdict\":\"pass\"}"},
     {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},

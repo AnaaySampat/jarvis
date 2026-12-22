@@ -5,6 +5,9 @@
   "checks": ["background-brain-06"],
   "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump","debug-storage","request-details","lockscreen","notification-dump","recents-reconnect"],
   "setup": {"settings":{"waMode":"always","waAllowed":"Papa","bgAnswer":true}},
+  "model": [
+    {"for":"other","when":"message Priya hello","text":"{\"needs_app\":\"it sends a message\"}"}
+  ],
   "steps": [
     {"app":"swipe"},
     {"adb":["shell","settings","put","global","stay_on_while_plugged_in","7"]},
@@ -23,7 +26,7 @@
     {"log":{"tag":"WhatsAppInbox","matches":"1 command\\(s\\) from Papa"}},
     {"log":{"tag":"BackgroundTurn","matches":"^(?![^]*answered natively)"}},
     {"messenger":{"direction":"out","count":0}},
-    {"model":{"chat":0,"operator":0,"other":0,"check":0}},
+    {"model":{"chat":0,"operator":0,"other":1,"check":0}},
     {"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}
   ]
 }
