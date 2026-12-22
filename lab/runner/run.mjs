@@ -52,10 +52,11 @@ async function setup(s, d, view) {
   await control("load",{model:s.model,web:s.web});
 }
 
-function active(dump) {
+export function active(dump) {
   const part = dump.split("Notification List:")[1]?.split(/\n\s*(?:Enqueued Notification List|Snoozed notifications|Ranking Config|Notification Archive|Historical notifications|Zen Mode|mUseAttentionLight)/i)[0];
-  if (part == null) throw Error("Cannot read active notifications");
-  return part;
+  // Android leaves the whole list out when nothing is up.
+  if (part == null && !/Current Notification Manager state/.test(dump)) throw Error("Cannot read active notifications");
+  return part ?? "";
 }
 
 async function notificationRows(d) {

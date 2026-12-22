@@ -20,7 +20,7 @@
   ],
   "expect": [
     {"log":{"tag":"LabWebView","matches":"^(?![^]*An aircraft without an engine)[^]*Good (?:morning|afternoon|evening)\\.\\s+It's 23° and clear in Lab City\\."}},
-    {"log":{"tag":"LabWebView","matches":"Turn on the flashlight[^]*Set a timer for 5 minutes[^]*Open YouTube[^]*More: photo or file"}},
+    {"log":{"tag":"LabWebView","matches":"Movie night[^]*Bedtime[^]*Turn on the flashlight[^]*More: photo or file"}},
     {"model":{"chat":1,"operator":0}}
   ]
 }

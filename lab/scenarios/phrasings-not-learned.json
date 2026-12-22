@@ -56,6 +56,7 @@
     {"tap":{"text":"Call"}},
     {"waitFor":{"log":{"tag":"Telecom","matches":"SET_DIALING"}},"ms":60000},
     {"adb":["shell","input","keyevent","KEYCODE_ENDCALL"]},
+    {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},

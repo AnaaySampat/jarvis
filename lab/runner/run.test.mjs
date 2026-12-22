@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { notificationTap, run } from "./run.mjs";
+import { active, notificationTap, run } from "./run.mjs";
 
 test("Home can close the shade before Allow appears", async () => {
   const commands = [];
@@ -114,4 +114,11 @@ test("waits for text focus after the only tap, before sending keys", async t => 
   await run({id:"focus",steps,expect:[{model:{chat:0}}],kind:"state"},d,view);
   assert.equal(typed,2);
   assert.equal(taps,1);
+});
+
+test("a phone with no notifications up reads as none, and an unreadable dump is still an error", () => {
+  const head = "Current Notification Manager state:\n";
+  assert.equal(active(head + "  mUseAttentionLight=false\n"),"");
+  assert.match(active(head + "  Notification List:\n    NotificationRecord(1)\n  mUseAttentionLight=false\n"),/NotificationRecord\(1\)/);
+  assert.throws(()=>active("cmd: Can't find service"),/Cannot read active/);
 });

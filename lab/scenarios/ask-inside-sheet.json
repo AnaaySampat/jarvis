@@ -26,6 +26,7 @@
     {"app":"open"},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*aria-label=\"Close JARVIS\")[^]*aria-label=\"Open menu\""}}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.settings )[^]*com\\.jarvis\\.app "}}},
+    {"tap":{"text":"Close settings"}},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"waitFor":{"ui":{"text":"Search settings"}}},
