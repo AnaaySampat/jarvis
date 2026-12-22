@@ -269,12 +269,13 @@ object EventLogPolicy {
         )
     }
 
-    /** Does [e] answer a query for [app] and [from] ("" = any)? The app by its label or
-     *  package; the person by the chat or the sender, exactly (DirectMatch.titleMatches). */
+    /** Does [e] answer a query for [app] and [from] ("" = any)? The app by its package, its
+     *  label, or the name the package is known by (a clone or another language has its own
+     *  label); the person by the chat or the sender, exactly (DirectMatch.titleMatches). */
     fun matches(e: LifeEventEntity, app: String, from: String): Boolean {
         val a = app.trim()
-        if (a.isNotEmpty() && !e.app.equals(a, ignoreCase = true) && !e.pkg.equals(a, ignoreCase = true) &&
-            !e.app.contains(a, ignoreCase = true)
+        if (a.isNotEmpty() && !e.pkg.equals(a, ignoreCase = true) &&
+            listOfNotNull(e.app, StandingIntents.messageApp(e.pkg)).none { it.contains(a, ignoreCase = true) }
         ) return false
         val f = from.trim()
         if (f.isNotEmpty() && !DirectMatch.titleMatches(e.conversation, f) && !DirectMatch.titleMatches(e.sender, f)) {
