@@ -104,6 +104,18 @@ object PlanCore {
         }
     }.ifBlank { "Nothing ran." }.take(600)
 
+    /** How a routine's approved call ended: its code for the journal, the notice's title and
+     *  its words. */
+    data class CallEnd(val code: String, val title: String, val says: String)
+
+    /** From the decision's end state. "unverified": the phone was asked to call and never
+     *  showed one, which is not a call that failed (it may be ringing). */
+    fun callEnd(state: String, name: String, who: String, summary: String): CallEnd = when (state) {
+        "done" -> CallEnd("ok", "$name ran", "Called $who.")
+        "unverified" -> CallEnd("unverified", "$name ran, but check the call", summary.ifBlank { "I couldn't confirm the call to $who." })
+        else -> CallEnd("action_failed", "$name stopped", "The call to $who didn't go through: $summary")
+    }
+
     /** Whether a run that starts [lateMs] after its time should still go ahead by itself. */
     fun onTime(lateMs: Long, limitMs: Long): Boolean = lateMs in 0..limitMs
 }

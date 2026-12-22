@@ -82,8 +82,9 @@ data class DecisionEntity(
     val body: String,
     /** The comm_action arguments the user approves, exactly (CommActionArgs). */
     val payloadJson: String,
-    /** open → approved → done | failed; open → declined | expired; a question: open →
-     *  answered (the name picked is [resultSummary]) | declined | expired. */
+    /** open → approved → done | failed | unverified (it ran, and may have worked);
+     *  open → declined | expired; a question: open → answered (the name picked is
+     *  [resultSummary]) | declined | expired. */
     val state: String,
     /** "app" (the in-app card, via the WebView), "list" (the app's Waiting list) or
      *  "notification" (native, unlocked). */
@@ -147,7 +148,7 @@ abstract class DecisionDao {
     @Query("SELECT * FROM decisions WHERE state = 'open' AND expiresAtMs <= :now")
     abstract suspend fun expiring(now: Long): List<DecisionEntity>
 
-    @Query("SELECT * FROM decisions WHERE reported = 0 AND state IN ('done','failed','declined','expired') AND answeredBy != 'app'")
+    @Query("SELECT * FROM decisions WHERE reported = 0 AND state IN (${DecisionCore.ENDED_SQL}) AND answeredBy != 'app'")
     abstract suspend fun unreported(): List<DecisionEntity>
 
     @Query("UPDATE decisions SET reported = 1 WHERE id IN (:ids)")
@@ -176,7 +177,9 @@ object DecisionCore {
     const val DEVICE_MS = 5L * 60 * 1000
     val DEVICE_TARGETS = setOf("pc", "tv", "phone", "mcp")
     val ANSWERS = mapOf("send" to "approved", "cancel" to "declined")
-    val TERMINAL = setOf("done", "failed", "declined", "expired", "answered")
+    val TERMINAL = setOf("done", "failed", "unverified", "declined", "expired", "answered")
+    /** The ends JS is handed (`decision_take`): all of [TERMINAL] but a question's pick. */
+    const val ENDED_SQL = "'done','failed','unverified','declined','expired'"
     /** The most people one question offers (Rust `contacts::MAX_OPTIONS`). */
     const val MAX_OPTIONS = 5
     /** Android shows at most three buttons on a notification. */
@@ -398,15 +401,33 @@ object DecisionCore {
         file = payload.optString("file")
     }
 
+    /** How an approved send or call ended, from the action's own result. "unverified" is
+     *  DirectActions' word for one the phone was asked to do and never showed: a call while
+     *  another is on, a text the radio didn't answer for. */
+    fun endState(ok: Boolean, code: String): String = when {
+        ok -> "done"
+        code == "unverified" -> "unverified"
+        else -> "failed"
+    }
+
     /** The result notification's title for an answer given away from the app; [attached] is
-     *  [attachedLabel], "" for words. */
-    fun resultTitle(kind: String, attached: String, ok: Boolean): String = when {
-        ok && kind == "call" -> "JARVIS placed the call"
-        ok && attached.isNotEmpty() -> "JARVIS attached $attached: tap Send in WhatsApp"
-        ok -> "JARVIS sent it"
-        kind == "call" -> "JARVIS couldn't place the call"
-        attached.isNotEmpty() -> "JARVIS couldn't attach $attached"
-        else -> "JARVIS couldn't send it"
+     *  [attachedLabel], "" for words, and [state] is [endState]'s. */
+    fun resultTitle(kind: String, attached: String, state: String): String = when (state) {
+        "done" -> when {
+            kind == "call" -> "JARVIS placed the call"
+            attached.isNotEmpty() -> "JARVIS attached $attached: tap Send in WhatsApp"
+            else -> "JARVIS sent it"
+        }
+        "unverified" -> when {
+            kind == "call" -> "JARVIS couldn't confirm the call"
+            attached.isNotEmpty() -> "JARVIS couldn't confirm it attached $attached"
+            else -> "JARVIS couldn't confirm it was sent"
+        }
+        else -> when {
+            kind == "call" -> "JARVIS couldn't place the call"
+            attached.isNotEmpty() -> "JARVIS couldn't attach $attached"
+            else -> "JARVIS couldn't send it"
+        }
     }
 }
 
@@ -494,7 +515,7 @@ object Decisions {
         }
         if (next == "declined") {
             Log.i(TAG, "decision $id declined by $by")
-            planAnswered(ctx, id, "declined", false, "")
+            planAnswered(ctx, id, "declined", "")
             return JSONObject().put("ok", true).put("summary", "Cancelled.").put("decision", DecisionCore.toJson(row, now))
         }
         val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
@@ -503,7 +524,7 @@ object Decisions {
             // what the other device answered. Only the yes is recorded (devices-v1).
             dao.finish(id, "done", true, "Approved")
             Log.i(TAG, "device decision $id approved by $by")
-            planAnswered(ctx, id, "done", true, "Approved")
+            planAnswered(ctx, id, "done", "Approved")
             return JSONObject().put("ok", true).put("summary", "Approved.")
                 .put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
         }
@@ -514,9 +535,10 @@ object Decisions {
         }
         val ok = result.optBoolean("ok")
         val summary = result.optString("summary")
-        dao.finish(id, if (ok) "done" else "failed", ok, summary)
-        Log.i(TAG, "decision $id approved by $by: ok=$ok")
-        planAnswered(ctx, id, if (ok) "done" else "failed", ok, summary)
+        val state = DecisionCore.endState(ok, result.optString("code"))
+        dao.finish(id, state, ok, summary)
+        Log.i(TAG, "decision $id approved by $by: ok=$ok state=$state")
+        planAnswered(ctx, id, state, summary)
         // F3's log: JARVIS's own effect, verified only on the action's own word.
         // A file is only attached: the user's tap on WhatsApp's Send is not seen, so it is
         // never logged as verified.
@@ -535,7 +557,7 @@ object Decisions {
             ok && !attaches,
         )
         // The app's card and Waiting list show the result themselves; a notification says so here.
-        if (by == "notification") postResult(ctx, row, ok, summary)
+        if (by == "notification") postResult(ctx, row, state, summary)
         return JSONObject(result.toString()).put("decision", dao.get(id)?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
     }
 
@@ -681,9 +703,9 @@ object Decisions {
 
     /** A routine's plan waiting on this decision (PlanRunner, F2) is told how it ended.
      *  Never lets the plan's bookkeeping change the decision's own answer. */
-    private suspend fun planAnswered(ctx: Context, id: String, state: String, ok: Boolean, summary: String) {
+    private suspend fun planAnswered(ctx: Context, id: String, state: String, summary: String) {
         try {
-            PlanRunner.onDecision(ctx, id, state, ok, summary)
+            PlanRunner.onDecision(ctx, id, state, summary)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "plan update for $id failed: ${e.message}")
@@ -699,7 +721,7 @@ object Decisions {
         expiring.forEach { cancelNotification(ctx, it.id) }
         dao.expire(now)
         // Only the ones this sweep really expired: an answer may have landed in between.
-        expiring.filter { dao.get(it.id)?.state == "expired" }.forEach { planAnswered(ctx, it.id, "expired", false, "") }
+        expiring.filter { dao.get(it.id)?.state == "expired" }.forEach { planAnswered(ctx, it.id, "expired", "") }
     }
 
     /** The approvals channel, made first if it isn't there. Android drops a notification
@@ -893,10 +915,10 @@ object Decisions {
         NotificationManagerCompat.from(ctx).cancel(notificationId(id))
     }
 
-    private fun postResult(ctx: Context, row: DecisionEntity, ok: Boolean, summary: String) {
+    private fun postResult(ctx: Context, row: DecisionEntity, state: String, summary: String) {
         try {
             val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
-            val title = DecisionCore.resultTitle(row.kind, DecisionCore.attachedLabel(payload), ok)
+            val title = DecisionCore.resultTitle(row.kind, DecisionCore.attachedLabel(payload), state)
             val n = NotificationCompat.Builder(ctx, PhonePlugin.REMINDER_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)

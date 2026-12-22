@@ -250,16 +250,17 @@ export interface DecisionView {
   kind: "message" | "call" | "question" | "step" | "device";
   title: string;
   body: string;
-  /** open → approved → done | failed; open → declined | expired; a question: open →
-   *  answered | declined | expired. */
-  state: "open" | "approved" | "done" | "failed" | "declined" | "expired" | "answered";
+  /** open → approved → done | failed | unverified (it ran, and may have worked); open →
+   *  declined | expired; a question: open → answered | declined | expired. */
+  state:
+    "open" | "approved" | "done" | "failed" | "unverified" | "declined" | "expired" | "answered";
   /** A question's pick, by name, once answered ("" otherwise). */
   choice?: string;
   /** "app" (the in-app card), "list" (the Waiting list) or "notification" (tapped on an
    *  unlocked phone). */
   answeredBy: string;
   expiresAt: number;
-  /** done/failed: what the action itself reported. */
+  /** done/failed/unverified: what the action itself reported. */
   ok: boolean;
   summary: string;
   payload: Record<string, unknown>;

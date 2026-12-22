@@ -684,6 +684,29 @@ describe("one-step messages and calls", () => {
       );
     });
 
+    // DirectActions.call can't see a call start while another is on, nor behind a SIM chooser.
+    it("an approved send or call the phone couldn't confirm is unknown, not failed", async () => {
+      const view = { state: "unverified", ok: false, summary: "Check the phone.", payload: {} };
+      for (const args of [
+        { type: "call", to: "mom" },
+        { type: "message", to: "mom", text: "hi" },
+      ] as const) {
+        for (const made of [
+          routed("elsewhere", {}, view),
+          routed("allow", { ok: false, error: "already_unverified", decision: view }),
+        ]) {
+          const res = await dispatch({ ...args }, made.deps);
+          expect(res).toEqual({
+            ok: false,
+            summary: "Check the phone.",
+            error: "native_outcome_unknown",
+          });
+          // What stops the turn from doing it a second time (calls.ts).
+          expect(agentResult(res).status).toBe("unverified");
+        }
+      }
+    });
+
     it("a card answered second takes the first answer's outcome", async () => {
       const { deps } = routed("allow", {
         ok: false,

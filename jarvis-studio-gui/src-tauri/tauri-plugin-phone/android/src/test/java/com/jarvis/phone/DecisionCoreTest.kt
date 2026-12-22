@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DecisionCoreTest {
@@ -61,10 +62,10 @@ class DecisionCoreTest {
         // The user taps WhatsApp's Send: a notification never says "sent" for a file.
         assertEquals("Jet.html", DecisionCore.attachedLabel(file))
         assertEquals("", DecisionCore.attachedLabel(payload()))
-        assertEquals("JARVIS attached Jet.html: tap Send in WhatsApp", DecisionCore.resultTitle("message", "Jet.html", true))
-        assertEquals("JARVIS couldn't attach Jet.html", DecisionCore.resultTitle("message", "Jet.html", false))
-        assertEquals("JARVIS sent it", DecisionCore.resultTitle("message", "", true))
-        assertEquals("JARVIS placed the call", DecisionCore.resultTitle("call", "", true))
+        assertEquals("JARVIS attached Jet.html: tap Send in WhatsApp", DecisionCore.resultTitle("message", "Jet.html", "done"))
+        assertEquals("JARVIS couldn't attach Jet.html", DecisionCore.resultTitle("message", "Jet.html", "failed"))
+        assertEquals("JARVIS sent it", DecisionCore.resultTitle("message", "", "done"))
+        assertEquals("JARVIS placed the call", DecisionCore.resultTitle("call", "", "done"))
         // A row from before fileName was kept still says what it is.
         assertEquals("the file", DecisionCore.attachedLabel(payload(text = "").put("file", "/x/a.html")))
     }
@@ -74,7 +75,24 @@ class DecisionCoreTest {
         val photos = payload(text = "").put("file", "/cache/artifacts/outbox/7f3a").put("fileName", "3 photos")
         assertNotNull(DecisionCore.open("p1", "message", "Send 3 photos to Dad?", "3 photos (4.2 MB)", photos, now))
         assertEquals("/cache/artifacts/outbox/7f3a", DecisionCore.commArgs(photos).file)
-        assertEquals("JARVIS attached 3 photos: tap Send in WhatsApp", DecisionCore.resultTitle("message", DecisionCore.attachedLabel(photos), true))
+        assertEquals("JARVIS attached 3 photos: tap Send in WhatsApp", DecisionCore.resultTitle("message", DecisionCore.attachedLabel(photos), "done"))
+    }
+
+    /** DirectActions' "unverified": the call or message may have gone, so a "couldn't" would
+     *  have the user do it twice. */
+    @Test
+    fun anUnconfirmedCallOrSendIsNeverToldAsFailed() {
+        assertEquals("done", DecisionCore.endState(true, "ok"))
+        assertEquals("unverified", DecisionCore.endState(false, "unverified"))
+        for (code in listOf("", "action_failed", "not_sent", "typed_not_sent")) assertEquals(code, "failed", DecisionCore.endState(false, code))
+        assertEquals("JARVIS couldn't confirm the call", DecisionCore.resultTitle("call", "", "unverified"))
+        assertEquals("JARVIS couldn't confirm it was sent", DecisionCore.resultTitle("message", "", "unverified"))
+        assertEquals("JARVIS couldn't confirm it attached Jet.html", DecisionCore.resultTitle("message", "Jet.html", "unverified"))
+        assertEquals("JARVIS couldn't place the call", DecisionCore.resultTitle("call", "", "failed"))
+        assertEquals("JARVIS couldn't send it", DecisionCore.resultTitle("message", "", "failed"))
+        // It's an end like the others: never answered again, and handed to JS once.
+        assertTrue("unverified" in DecisionCore.TERMINAL)
+        for (state in DecisionCore.TERMINAL - "answered") assertTrue(state, DecisionCore.ENDED_SQL.contains("'$state'"))
     }
 
     @Test
