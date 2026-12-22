@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { overlays, setClock, swipeAway } from "./android.mjs";
-import { alarms } from "./needs.mjs";
+import { overlays, setClock, swipeAway, unlock } from "./android.mjs";
+import { alarms, evening } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
   (there ? "  * Recent #0: Task{34ec6c1 #12 type=standard A=10220:com.jarvis.app U=0 visible=true}\n" : "") +
@@ -24,6 +24,49 @@ test("a swipe Android didn't take is made again, and one that never lands is an 
   const never = phone({takes:Infinity});
   await assert.rejects(swipeAway(never,0),/still in Recents/);
   await assert.rejects(swipeAway(phone({takes:0}),0),/isn't in Recents/);
+});
+
+/** A locked phone whose PIN pad opens on the `opens`-th time it's asked for. */
+function locked({opens = 1, right = "4826"} = {}) {
+  let asked = 0, typed = "", open = false, state = "Device locked";
+  const calls = [];
+  return {calls, screen: async () => [{pkg:"com.whatsapp",text:"PIN 1234"},{pkg:"com.android.systemui",text:open ? "Enter PIN" : state}],
+    shell: async (...args) => {
+      calls.push(args.join(" "));
+      if (args[0] === "wm" || args[1] === "swipe") open = ++asked >= opens;
+      if (args[1] === "text") typed = args[2];
+      if (args[2] === "KEYCODE_ENTER" && typed === right) { open = false; state = "Wifi signal full."; }
+      return "";
+    }};
+}
+
+test("a PIN pad Android shut again is opened again, and the PIN is typed only once it's there", async () => {
+  const flaky = locked({opens:3});
+  await unlock(flaky,0);
+  const typing = flaky.calls.findIndex(c=>c === "input text 4826");
+  assert.equal(typing,3);
+  assert.equal(flaky.calls.filter(c=>c.startsWith("input text")).length,1);
+  const never = locked({opens:Infinity});
+  await assert.rejects(unlock(never,0),/PIN pad didn't open/);
+  assert.ok(!never.calls.some(c=>c.startsWith("input text")));
+});
+
+test("evening is reached at any hour, though the phone once answers with nothing", async () => {
+  // 08:26 as in run 11, whose one empty answer was read as midnight; then the hour's second half and the date line.
+  for (const [utc,want] of [["08:26","19:26"],["07:59","18:59"],["19:00","19:00"],["23:45","18:45"],["00:10","19:10"],["04:31","18:31"]]) {
+    let zone = 0, blanks = 1;
+    const [h,m] = utc.split(":").map(Number);
+    const local = () => String((h + zone + 48) % 24).padStart(2,"0");
+    const d = {shell: async (...args) => {
+      if (args[0] === "date") return blanks-- > 0 ? "" : args[1] === "-u" ? utc : local();
+      const [,sign,n] = args[3].match(/^Etc\/GMT([+-])(\d+)$/);
+      assert.ok(Number(n) <= (sign === "-" ? 14 : 12),args[3]);
+      zone = sign === "-" ? Number(n) : -Number(n);
+      return "";
+    }};
+    await evening(d);
+    assert.equal(local() + ":" + String(m).padStart(2,"0"),want);
+  }
 });
 
 test("the clock goes forward to the time asked for, and says so when Android refuses", async () => {

@@ -101,7 +101,8 @@ A tap on a text field ends once that field has the focus, so what is typed next 
 
 **`needs`** (`runner/needs.mjs`; each is undone when the next scenario loads the snapshot):
 `contacts`, `four-rahuls`, `lockscreen` (PIN 4826), `bluetooth-off`, `gemini-only`, `no-keys`,
-`photo-picker`, `calendar-clash` (Kite practice 07:00 tomorrow, first alarm 07:15), and names
+`photo-picker`, `evening` (a time zone where it's 18:30 to 19:29 now, whenever the run starts),
+`calendar-clash` (that evening, with Kite practice 07:00 tomorrow and the first alarm 07:15), and names
 that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-taps`,
 `webview-dump`, `window-dump`, `notification-dump`, `native-controls`, `request-details`,
 `debug-storage`, `clock-state`, `decision-timing`, `recents-reconnect`.
@@ -119,7 +120,9 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 | `LabOverlays` | JARVIS's windows floating over other apps, one name a line. `Blip` is one that takes no touches, so `LabWindows` can't have it |
 
 `{"app": "swipe"}` takes JARVIS out of Recents, checks that it went and tries again if not. `{"app": "open"}` then
-reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"notification":
+reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"app": "unlock"}`
+opens the PIN pad on a locked phone (again, if Android shuts it), types the PIN and waits for the unlock.
+`{"notification":
 {"dismiss": "JARVIS finished"}}` swipes away JARVIS's notifications with that title: on the lock screen Android folds
 two or more into "JARVIS • now", so clear the old ones before reading the one that matters.
 

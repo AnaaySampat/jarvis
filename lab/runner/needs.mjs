@@ -1,15 +1,28 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { until } from "./android.mjs";
+import { pin, until } from "./android.mjs";
 
 // What a scenario's `needs` puts on the phone before it starts. Loading the snapshot undoes all of it.
 const nothing = async () => {};
-const pin = "4826";
 const day = 86_400_000;
 
 /** Tomorrow at this hour, by the phone's clock and time zone. */
 async function tomorrow(d, hour) {
-  const [now,h,m,s] = (await d.shell("date","+%s %H %M %S")).split(" ").map(Number);
+  const [,now,h,m,s] = await until("the phone's clock",async()=>
+    (await d.shell("date","+%s %H %M %S")).match(/^(\d+) (\d\d) (\d\d) (\d\d)$/));
   return (now - h*3600 - m*60 - s) * 1000 + day + hour*3600_000;
+}
+
+/** Gives the phone the time zone where it's between 18:30 and 19:29 now: evening whenever the run starts,
+ *  with half an hour left before 8. */
+export async function evening(d) {
+  await until("evening",async()=>{
+    // `date` once came back empty, which read as midnight and set a zone where it was 3 in the morning.
+    const [,h,m] = (await d.shell("date","-u","+%H:%M")).match(/^(\d\d):(\d\d)$/) ?? [];
+    if (!h) return false;
+    const want = m < 30 ? 19 : 18, hours = want - h, ahead = hours > 14 ? hours - 24 : hours;
+    await d.shell("cmd","alarm","set-timezone","Etc/GMT" + (ahead > 0 ? "-" : "+") + Math.abs(ahead));
+    return await d.shell("date","+%H") === String(want);
+  });
 }
 
 const insert = (d, uri, row) => d.shell("content","insert","--uri",uri,
@@ -38,12 +51,10 @@ export const needs = {
     await d.shell("screencap","-p","/sdcard/Pictures/Kite.png");
     await d.shell("content","call","--uri","content://media","--method","scan_volume","--arg","external_primary");
   },
+  evening,
   /** Kite practice at 07:00 tomorrow, and a first alarm at 07:15, set in the evening: JARVIS only looks then. */
   async "calendar-clash"(d) {
-    const hours = 19 - Number(await d.shell("date","-u","+%H")), ahead = hours > 14 ? hours - 24 : hours;
-    const zone = "Etc/GMT" + (ahead > 0 ? "-" : "+") + Math.abs(ahead);
-    await d.shell("cmd","alarm","set-timezone",zone);
-    await until("evening",async()=>await d.shell("date","+%H") === "19");
+    await evening(d);
     for (const p of ["READ_CALENDAR","WRITE_CALENDAR"]) await d.shell("pm","grant","com.jarvis.app","android.permission."+p).catch(()=>{});
     const sync = "?caller_is_syncadapter=true&account_name=lab&account_type=LOCAL";
     await insert(d,"content://com.android.calendar/calendars"+sync,{account_name:"lab",account_type:"LOCAL",name:"lab",
