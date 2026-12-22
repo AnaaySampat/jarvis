@@ -11,6 +11,7 @@ vi.mock("../platform", () => ({
 }));
 
 import {
+  BRIEFING_SAVED,
   addRoutine,
   claimRoutine,
   describeRoutines,
@@ -101,6 +102,14 @@ describe("native routine alarms", () => {
     // A spoken edit doesn't know the switch and keeps it.
     addRoutine({ name: "morning", prompt: "z", time: "07:45" });
     expect(listRoutines().find((r) => r.name === "morning")?.brief).toBe(true);
+    // Saving one says so at once, for the place it needs (useMemorySync).
+    const said = vi.fn();
+    vi.stubGlobal("dispatchEvent", said);
+    addRoutine({ name: "plain", prompt: "x again", time: "08:00" });
+    expect(said).not.toHaveBeenCalled();
+    saveRoutine({ name: "morning", prompt: "y", time: "08:30", brief: true }, "morning");
+    expect(said.mock.calls.map(([e]) => e.type)).toEqual([BRIEFING_SAVED]);
+    vi.unstubAllGlobals();
     addRoutine({ name: "morning", prompt: "z", time: "07:45", brief: false });
     expect(wantsBriefing()).toBe(false);
   });

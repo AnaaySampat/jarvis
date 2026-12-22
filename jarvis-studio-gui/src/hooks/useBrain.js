@@ -288,6 +288,7 @@ export function useBrain() {
     syncMemoryRef,
     memorySyncedRef,
     vertexSaJson: stored.vertexSaJson,
+    stored,
     storedRef,
     secretsReady,
     busyRef,

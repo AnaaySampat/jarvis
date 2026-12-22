@@ -196,6 +196,10 @@ export function listRoutines(): Routine[] {
   return load();
 }
 
+/** Fired on `globalThis` when a routine with a briefing is saved: the phone needs the place
+ *  its weather is for before JARVIS can be swiped away (useMemorySync). */
+export const BRIEFING_SAVED = "jarvis-briefing-saved";
+
 export function addRoutine(input: {
   name: string;
   prompt: string;
@@ -220,6 +224,7 @@ export function addRoutine(input: {
   if (!res.ok || !res.routine || !res.list) return { ok: false, summary: res.summary };
   save(res.list);
   markRoutineGone([routineKey(res.routine.name)], 0);
+  if (res.routine.brief) globalThis.dispatchEvent?.(new Event(BRIEFING_SAVED));
   return { ok: true, routine: res.routine, summary: res.summary };
 }
 
