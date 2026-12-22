@@ -71,7 +71,7 @@ export function validate(s) {
     requireThat(keys.length === 1 && (!("ms" in step) || (k === "waitFor" && count(step.ms) && step.ms > 0)), "step");
     if (k === "waitFor") expectation(v);
     else if (k === "tap" || k === "notification") {
-      const prop = k === "tap" ? "text" : "tap";
+      const prop = k === "tap" ? "text" : record(v) && "dismiss" in v ? "dismiss" : "tap";
       fields(v, [prop], k);
       requireThat(string(v[prop]), k);
     } else if (k === "app") requireThat(["home","back","swipe","open"].includes(v), k);

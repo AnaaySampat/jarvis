@@ -237,13 +237,7 @@ export async function boot(keep, show) {
       await shell("screencap","-p",png).then(()=>target("pull",png,join(dir,"screen.png"))).catch(()=>{});
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
-    async swipeAway() {
-      await shell("input","keyevent","KEYCODE_APP_SWITCH");
-      await sleep(1500);
-      await shell("input","swipe","360","800","360","60","200");
-      await sleep(1500);
-      await shell("input","keyevent","KEYCODE_HOME");
-    },
+    swipeAway: () => swipeAway({shell,screen}),
     async install(apk, messenger) {
       await target("install","-r",messenger);
       await target("install","-r",apk);
@@ -274,6 +268,39 @@ export async function boot(keep, show) {
       if (!keep) await target("emu","kill");
     },
   };
+}
+
+/** Swipes JARVIS out of Recents, which stops its page. A slow phone doesn't always take the
+ *  flick, and then JARVIS would come back as it was: so it is checked, and made again. */
+export async function swipeAway({shell, screen}, pause = 1500) {
+  const kept = async () => {
+    const dump = await shell("dumpsys","activity","recents");
+    if (!/Recent #\d+: /.test(dump)) throw Error("Cannot read Recents");
+    return /Recent #\d+: [^\n]*\bcom\.jarvis\.app\b/.test(dump);
+  };
+  if (!await kept()) throw Error("JARVIS isn't in Recents");
+  for (let tries = 0; tries < 4; tries++) {
+    await shell("input","keyevent","KEYCODE_APP_SWITCH");
+    await sleep(pause);
+    // Not the middle card when another app was used since.
+    const card = (await screen().catch(()=>[])).find(n=>/launcher/.test(n.pkg) && /^JARVIS\b/.test(n.text));
+    const x = card ? Math.min(700,Math.max(20,(card.left + card.right) >> 1)) : 360;
+    await shell("input","swipe",x,800,x,60,200 + tries * 100);
+    await sleep(pause);
+    await shell("input","keyevent","KEYCODE_HOME");
+    if (!await kept()) return;
+    await sleep(pause);
+  }
+  throw Error("JARVIS is still in Recents after four swipes");
+}
+
+/** JARVIS's windows that float over other apps, one name a line. Android tells no screen reader about one
+ *  that takes no touches (Blip). */
+export function overlays(dump) {
+  const windows = dump.split(/\n\s*Window #\d+ /).slice(1);
+  if (!windows.length) throw Error("Cannot read the windows");
+  return windows.filter(w=>/\bpackage=com\.jarvis\.app\b/.test(w) && /\bty=\w*OVERLAY\b/.test(w) && /\bisVisible=true\b/.test(w))
+    .map(w=>w.match(/^Window\{\S+ u\d+ ([^\n]*)\}:/)?.[1] ?? "").join("\n");
 }
 
 export function music(dump) {

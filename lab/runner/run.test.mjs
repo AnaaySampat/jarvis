@@ -73,6 +73,37 @@ test("opens only the JARVIS bundle and matching row before one approval", async 
   assert.deepEqual(taps,[3,4,"Allow"]);
 });
 
+const quiet = t => t.mock.method(globalThis,"fetch",async url => Response.json(url.endsWith("/requests") ? [] : {loaded:true,unexpected:[]}));
+
+test("home ends once JARVIS's page knows it has been left", async t => {
+  quiet(t);
+  let looks = 0, opened;
+  const d = {adb:async()=>{}, frozen:async()=>"", shell:async()=>{}, focus:async()=>"com.google.android.apps.nexuslauncher",
+    open:async()=>{ opened = looks; }};
+  const view = {hidden:async()=>++looks === 2};
+  await run({id:"home",steps:[{app:"home"},{app:"open"}],expect:[{model:{chat:0}}],kind:"state"},d,view);
+  assert.equal(opened,2);
+});
+
+test("a page that was swiped away isn't asked whether its turn is over", async t => {
+  quiet(t);
+  const d = {adb:async()=>{}, frozen:async()=>"", swipeAway:async()=>{}};
+  const view = {say:async()=>{}, idle:async()=>{ throw Error("CDP timeout"); }};
+  const entry = await run({id:"swiped",steps:[{say:"hello"},{app:"swipe"}],expect:[{model:{chat:0}}],kind:"state"},d,view);
+  assert.equal(entry.verdict,"passed");
+});
+
+test("a notification can be swiped away like a person would", async t => {
+  quiet(t);
+  let there = true, asked;
+  const d = {adb:async()=>{}, frozen:async()=>"", broadcast:async(...extras)=>{ asked = extras; there = false; },
+    shell:async()=>"Notification List:\n" + (there ? "NotificationRecord(pkg=com.jarvis.app\n android.title=String (JARVIS finished)\n" : "")};
+  const entry = await run({id:"dismiss",steps:[{notification:{dismiss:"JARVIS finished"}}],
+    expect:[{notification:{title:"JARVIS finished",present:false}}],kind:"state"},d,{});
+  assert.deepEqual(asked,["--es","dismiss","JARVIS finished"]);
+  assert.equal(entry.verdict,"passed");
+});
+
 test("waits for text focus after the only tap, before sending keys", async t => {
   t.mock.method(globalThis,"fetch",async url => Response.json(url.endsWith("/requests") ? [] : {loaded:true,unexpected:[]}));
   let taps = 0, polls = 0, typed;

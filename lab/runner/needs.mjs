@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { until } from "./android.mjs";
 
 // What a scenario's `needs` puts on the phone before it starts. Loading the snapshot undoes all of it.
@@ -58,20 +59,45 @@ export const needs = {
   },
 };
 
+/** The alarms on the Clock app's screen now, each as its time and then its other words. */
+async function alarmsShown(d) {
+  const words = await until("the Clock app's alarms", async () => {
+    const seen = (await d.screen()).filter(n=>n.pkg.endsWith(".deskclock")).map(n=>n.text.replace(/\s+/g," "));
+    return seen.length && seen;
+  });
+  const rows = [];
+  for (const w of words) {
+    const at = w.match(/^(\d{1,2}):(\d\d) ?([ap])m$/i) ?? w.match(/^(\d\d):(\d\d)$/);
+    if (at) rows.push([String(at[3] ? at[1]%12 + (/p/i.test(at[3]) ? 12 : 0) : at[1]).padStart(2,"0") + ":" + at[2]]);
+    else rows.at(-1)?.push(w);
+  }
+  // The app's own buttons come after the last alarm.
+  while (/^(Add alarm|Alarm|Clock|Timer|Stopwatch|Bedtime)$/.test(rows.at(-1)?.at(-1) ?? "")) rows.at(-1).pop();
+  return rows;
+}
+
 /** The Clock app's alarms, "07:15 Kite practice on", one a line. Leaves the phone where it was. */
-export async function alarms(d) {
+export async function alarms(d, pause = 700) {
   await d.shell("am","start","-W","-a","android.intent.action.SHOW_ALARMS");
+  let scrolled = 0;
   try {
-    const words = await until("the Clock app's alarms", async () => {
-      const seen = (await d.screen()).filter(n=>n.pkg.endsWith(".deskclock")).map(n=>n.text.replace(/\s+/g," "));
-      return seen.length && seen;
-    });
-    const rows = [];
-    for (const w of words) {
-      const at = w.match(/^(\d{1,2}):(\d\d) ?([ap])m$/i) ?? w.match(/^(\d\d):(\d\d)$/);
-      if (at) rows.push([String(at[3] ? at[1]%12 + (/p/i.test(at[3]) ? 12 : 0) : at[1]).padStart(2,"0") + ":" + at[2]]);
-      else rows.at(-1)?.push(w);
+    let rows = await alarmsShown(d);
+    // Three fit on the screen; later ones have to be scrolled to.
+    while (rows.length > 2 && scrolled < 8) {
+      await d.shell("input","swipe",360,1200,360,700,800);
+      scrolled++;
+      await sleep(pause);
+      const more = await alarmsShown(d);
+      // The rows both pages show: the end of what is known is the start of this page.
+      let same = Math.min(rows.length,more.length);
+      while (same && !more.slice(0,same).every((r,i)=>r[0] === rows[rows.length-same+i][0])) same--;
+      if (same === more.length) break;
+      rows = [...rows,...more.slice(same)];
     }
     return rows.map(r=>r.join(" ")).join("\n");
-  } finally { await d.shell("input","keyevent","KEYCODE_BACK"); }
+  } finally {
+    // The app keeps its place, and the next look starts from the top.
+    for (; scrolled > 0; scrolled--) await d.shell("input","swipe",360,600,360,1300,150);
+    await d.shell("input","keyevent","KEYCODE_BACK");
+  }
 }

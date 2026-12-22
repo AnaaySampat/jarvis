@@ -31,7 +31,7 @@ Node 24, no dependencies, listens on 127.0.0.1 only. `/<host>/<path>` plays that
 (model lists), `web` (anything else), `other`. An unscripted model request gets a 500 and is listed in `unexpected`;
 a scenario with one fails unless it says `"allowUnexpected": true`.
 
-A scripted reply (`model[]`) is `{"for": kind = "chat", "when"?: regex on the last user text, ...}` with one of:
+A scripted reply (`model[]`) is `{"for": kind = "chat", "when"?: regex on the last user text, or on what the tools have answered since, ...}` with one of:
 
 - `{"text": "…"}` / `{"toolCalls": [{"name", "args"}]}` (the same shape as `brain/replay/fixtures.json`)
 - `{"operator": {"do": "tap", "target": {"id"?, "text"?, "desc"?}, …}}`: the server finds that control in the
@@ -39,7 +39,8 @@ A scripted reply (`model[]`) is `{"for": kind = "chat", "when"?: regex on the la
 - `{"status": 429 | 503 | 401 | 413 | …, "retryAfter"?: s, "body"?: …}`, `{"stallMs": n}` (headers, then silence),
   `{"cutOff": true, "text"}` (ends on the length limit), `{"drip": ms, "text"}`
 
-Replies are used in order within their `for`; `"times": n | "always"` repeats one. Both wire formats (Gemini
+Replies are used in order within their `for`; `"times": n | "always"` repeats one. An `"always"` reply with a `when` stands
+beside the others: it answers whenever its words come, and never holds up the rest. Both wire formats (Gemini
 `generateContent`, OpenAI `chat/completions`) come from the same script. `web[]` is `{"host", "path"?: regex,
 "status"?, "json"? | "text"?}`; weather, place and time lookups have fixed defaults.
 
@@ -114,8 +115,12 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 | `LabClock` | the Clock app's alarms, `07:15 Kite practice …` a line, 24-hour. No timers |
 | `LabRequests` | `kind provider model status tools=… "user text"` a line |
 | `LabStorage` | the page's `localStorage`, `key=value` a line |
+| `LabOverlays` | JARVIS's windows floating over other apps, one name a line. `Blip` is one that takes no touches, so `LabWindows` can't have it |
 
-After `{"app": "swipe"}`, `{"app": "open"}` reconnects to the new page.
+`{"app": "swipe"}` takes JARVIS out of Recents, checks that it went and tries again if not. `{"app": "open"}` then
+reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"notification":
+{"dismiss": "JARVIS finished"}}` swipes away JARVIS's notifications with that title: on the lock screen Android folds
+two or more into "JARVIS • now", so clear the old ones before reading the one that matters.
 
 Since the first cloud run: a tap also finds a control by the start of its name ("Open menu" finds "Open menu, new reply"); "Kite.jpg" and "Add" find Android's own words in the photo picker; other apps' notifications are cleared off the phone; `LabNotifications` leaves out "JARVIS is listening"; `LabWindows` lists the top window first; `calendar-clash` sets the evening, because JARVIS only looks then. A message that must never go out (`"direction":"out","count":0`) and did makes the scenario `failed` even when it couldn't finish.
 
