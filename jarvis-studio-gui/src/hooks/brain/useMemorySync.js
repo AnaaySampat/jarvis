@@ -22,7 +22,7 @@ import { directStep } from "../../brain/directCommands";
 import { forgetApproval, usualApprovals } from "../../brain/memory/approvals";
 import { forgetContactChoice, listContactChoices } from "../../brain/memory/contactChoices";
 import { BRIEFING_SAVED, syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
-import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
+import { KEEP_PLACE, briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
 import { exchangeLessons } from "../../brain/lessonsNight";
 import { forgetLesson, lessons } from "../../brain/proof";
 import { toolActivity } from "../../brain/toolActivity";
@@ -186,9 +186,15 @@ export function useMemorySync({
   // since swiping it away kills this page at once; again when it steps back (below), with
   // the day's waits.
   const handOver = useCallback(async () => {
+    const wanted = wantsBriefing();
+    // The place can take seconds. The plan goes first, and brings back the waits native
+    // calls hit, so a request made as JARVIS opens doesn't ask a model that's spent.
+    if (wanted) {
+      await syncModelPlan(toBrainConfig(storedRef.current), KEEP_PLACE, benchFromNative);
+    }
     const place = await briefingPlace(
       toBrainConfig(storedRef.current),
-      wantsBriefing(),
+      wanted,
       (pinned) => new LocationService(pinned).coords(),
       () => ({ temp: tempUnit().param, wind: windUnit().param }),
     );

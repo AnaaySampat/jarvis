@@ -1,5 +1,7 @@
 package com.jarvis.phone
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +12,26 @@ import java.util.TimeZone
 
 /** The read-only routine briefing's pure parts (MASTERPLAN F1). */
 class RoutineBriefTest {
+    @Test
+    fun aBriefingNobodyWaitsForStopsAskingModels() = runBlocking {
+        // Lab run 12: the notice was tapped 7 s in, and models were asked for 105 s more.
+        var asked = 0
+        val gone = RoutineBrief.whileWanted({ asked < 3 }, pollMs = 5) {
+            while (asked < 40) {
+                asked++
+                delay(20)
+            }
+            "Clear today."
+        }
+        assertNull(gone)
+        assertTrue("asked $asked times", asked <= 5)
+        assertEquals("Clear today.", RoutineBrief.whileWanted({ true }, pollMs = 5) { delay(20); "Clear today." })
+        // Nothing to say, and a failure, come through as they are.
+        assertNull(RoutineBrief.whileWanted({ true }, pollMs = 5) { null })
+        val failed = runCatching { RoutineBrief.whileWanted({ true }, pollMs = 5) { error("offline") } }
+        assertEquals("offline", failed.exceptionOrNull()?.message)
+    }
+
     private val ist = TimeZone.getTimeZone("Asia/Kolkata")
     private fun at(h: Int, m: Int): Long = Calendar.getInstance(ist).apply {
         set(2026, Calendar.DECEMBER, 13, h, m, 0); set(Calendar.MILLISECOND, 0)

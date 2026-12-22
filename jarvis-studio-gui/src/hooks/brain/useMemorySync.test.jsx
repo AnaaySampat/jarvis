@@ -4,14 +4,15 @@
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ brief: false, synced: [] }));
+const env = vi.hoisted(() => ({ brief: false, synced: [], place: "home" }));
 vi.mock("../../brain/schedule/routines", () => ({
   BRIEFING_SAVED: "jarvis-briefing-saved",
   syncRoutineAlarms: vi.fn(),
   wantsBriefing: () => env.brief,
 }));
 vi.mock("../../brain/operator/modelPlan", () => ({
-  briefingPlace: vi.fn(async (_cfg, wanted) => (wanted ? "home" : "")),
+  KEEP_PLACE: "keep",
+  briefingPlace: vi.fn(async (_cfg, wanted) => (wanted ? await env.place : "")),
   syncModelPlan: vi.fn(async (cfg, place) => {
     env.synced.push([cfg.key, place]);
     return { usable: 1 };
@@ -64,6 +65,7 @@ const show = (props) =>
 
 beforeEach(() => {
   env.brief = false;
+  env.place = "home";
   env.synced.length = 0;
   vi.stubGlobal("document", {
     visibilityState: "visible",
@@ -90,6 +92,21 @@ it("hands the phone its model plan while JARVIS is open, and again when a key ch
   expect(env.synced).toHaveLength(1);
   await show({ stored: { key: "two" }, secretsReady: true });
   expect(env.synced.at(-1)).toEqual(["two", ""]);
+});
+
+it("doesn't hold the plan, or the waits native calls hit, behind a slow place lookup", async () => {
+  // Lab run 12: a briefing had spent a model's day, and the routine that ran as JARVIS
+  // opened asked that model again while the place was still being looked up.
+  let found;
+  env.brief = true;
+  env.place = new Promise((done) => (found = done));
+  await show({ stored: { key: "one" }, secretsReady: true });
+  expect(env.synced).toEqual([["one", "keep"]]);
+  await act(async () => found("home"));
+  expect(env.synced).toEqual([
+    ["one", "keep"],
+    ["one", "home"],
+  ]);
 });
 
 it("hands over the place as soon as a briefing is saved", async () => {

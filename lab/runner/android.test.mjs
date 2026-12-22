@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { overlays, setClock, swipeAway, unlock } from "./android.mjs";
+import { lock, overlays, setClock, swipeAway, unlock } from "./android.mjs";
 import { alarms, evening } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
   (there ? "  * Recent #0: Task{34ec6c1 #12 type=standard A=10220:com.jarvis.app U=0 visible=true}\n" : "") +
   "  * Recent #1: Task{90f1 #2 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0}\n";
 
-function phone({takes, card}) {
-  const swipes = [];
-  return {swipes, screen: async () => card ? [{pkg:"com.google.android.apps.nexuslauncher",text:"JARVIS",left:card-20,right:card+20}] : [],
+/** Recents, whose card springs back from a drag shorter than `far` px, and whose task `am` can remove or not. */
+function phone({takes, card, far = 0, removes = false}) {
+  const swipes = [], removed = [];
+  let left = takes;
+  return {swipes, removed,
+    screen: async () => card ? [{pkg:"com.google.android.apps.nexuslauncher",text:"JARVIS",left:card-20,right:card+20}] : [],
     shell: async (...args) => {
-      if (args[0] === "dumpsys") return recents(swipes.length < takes);
-      if (args[1] === "swipe") swipes.push(args.slice(2,6).map(Number));
+      if (args[0] === "dumpsys") return recents(left > 0);
+      if (args[1] === "swipe") {
+        swipes.push(args.slice(2).map(Number));
+        if (args[3] - args[5] >= far) left--;
+      }
+      if (args[0] === "am") {
+        removed.push(args.join(" "));
+        if (removes) left = 0;
+      }
       return "";
     }};
 }
@@ -24,6 +34,19 @@ test("a swipe Android didn't take is made again, and one that never lands is an 
   const never = phone({takes:Infinity});
   await assert.rejects(swipeAway(never,0),/still in Recents/);
   await assert.rejects(swipeAway(phone({takes:0}),0),/isn't in Recents/);
+});
+
+test("the card is dragged far and slowly, and one that still springs back is removed as the launcher does it", async () => {
+  // Run 12: 740 px dismissed the card about one time in five; in the rest the launcher took the drag and sprang back.
+  const far = phone({takes:1,far:900});
+  await swipeAway(far,0);
+  assert.equal(far.swipes.length,1);
+  assert.ok(far.swipes[0][4] >= 600);
+  const springy = phone({takes:1,far:Infinity,removes:true});
+  await swipeAway(springy,0);
+  assert.ok(springy.swipes.length >= 2);
+  // JARVIS's own task and no other.
+  assert.deepEqual(springy.removed,["am stack remove 12"]);
 });
 
 /** A locked phone whose PIN pad opens on the `opens`-th time it's asked for. */
@@ -49,6 +72,35 @@ test("a PIN pad Android shut again is opened again, and the PIN is typed only on
   const never = locked({opens:Infinity});
   await assert.rejects(unlock(never,0),/PIN pad didn't open/);
   assert.ok(!never.calls.some(c=>c.startsWith("input text")));
+});
+
+/** A phone that takes `slow` looks to fall asleep, and draws only its clock the first `bare` times it wakes. */
+function wakeful({slow = 2, bare = 0} = {}) {
+  let looks = 0, asleep = false, nights = 0, early = false;
+  const calls = [];
+  return {calls, early: () => early, nights: () => nights,
+    screen: async () => [{pkg:"com.whatsapp",text:"Battery"},{pkg:"com.android.systemui",text:"9:05"},
+      {pkg:"com.android.systemui",text:"Device locked"},
+      ...nights > bare ? [{pkg:"com.android.systemui",text:"Battery charging, 100 percent."}] : []],
+    shell: async (...args) => {
+      calls.push(args.join(" "));
+      if (args[2] === "KEYCODE_SLEEP") { asleep = false; looks = 0; }
+      if (args[0] === "dumpsys") { asleep = ++looks >= slow; return "  mWakefulness=" + (asleep ? "Dozing" : "Awake"); }
+      if (args[2] === "KEYCODE_WAKEUP") { nights++; early ||= !asleep; }
+      return "";
+    }};
+}
+
+test("a locked phone is woken once it sleeps, and again when it draws nothing but its clock", async () => {
+  const once = wakeful();
+  await lock(once,0,50);
+  assert.equal(once.nights(),1);
+  assert.equal(once.early(),false);
+  const bare = wakeful({bare:1});
+  await lock(bare,0,50);
+  assert.equal(bare.nights(),2);
+  const blank = wakeful({bare:Infinity});
+  await assert.rejects(lock(blank,0,50),/only its clock/);
 });
 
 test("evening is reached at any hour, though the phone once answers with nothing", async () => {

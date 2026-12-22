@@ -77,6 +77,7 @@ function scriptNative(result: (runId: string, revision: number) => object) {
       return {
         ok: true,
         done: true,
+        runId,
         steps: [{ line: "Open Clock", ok: true }],
         result: result(runId, revision),
       };
@@ -310,6 +311,39 @@ describe("teaching by demonstration", () => {
     const failed = await runWorkflow(spec, deps);
     expect(failed.data).toBeUndefined();
     expect(agentResult(failed, "", "run_workflow").status).toBe("failed");
+  });
+
+  it("reports a replay whose every step was checked as done, not as unconfirmed", async () => {
+    const wf = save();
+    const good = (runId: string, revision: number) => ({
+      ok: true,
+      kind: "succeeded",
+      summary: "ok",
+      receipt: receipt(runId, revision),
+    });
+    scriptNative(good);
+    for (let i = 0; i < 3; i++)
+      await replayWorkflow(wf.workflowId, { alarm_label: "Gym" }, { mode: "trial" });
+    const run = async () =>
+      agentResult(
+        await runWorkflow(
+          {
+            type: "run_workflow",
+            workflow_id: wf.workflowId,
+            parameters: '{"alarm_label":"Gym"}',
+          },
+          { config: {} } as unknown as DispatchDeps,
+        ),
+        "",
+        "run_workflow",
+      );
+    // Lab run 12: the Send went through, and the chat said "Completion could not be verified".
+    const done = await run();
+    expect(done).toMatchObject({ ok: true, status: "succeeded" });
+    expect(done.summary).toMatch(/^Done/);
+    // Another run's receipt proves nothing about this one.
+    scriptNative((_runId, revision) => good("run_of_another_day", revision));
+    expect((await run()).status).not.toBe("succeeded");
   });
 
   it("a name that isn't in the app's list leaves the workflow on and lets the operator look", async () => {

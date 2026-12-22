@@ -129,4 +129,31 @@ class DirectMatchTest {
         assertFalse(DirectMatch.titleMatches("Alice", "Al"))
         assertFalse(DirectMatch.titleMatches("Mom", ""))
     }
+
+    /** The phone's audio mode over time: in call mode from [from] until [until]. */
+    private fun called(from: Long, until: Long, before: Int = 0): Pair<Boolean, Long> {
+        var t = 0L
+        val started = DirectMatch.callStarted(
+            before,
+            mode = { if (t in from until until) DirectMatch.IN_CALL else 0 },
+            now = { t },
+            pause = { t += 50 },
+        )
+        return started to t
+    }
+
+    @Test
+    fun aCallStartedOnlyWhenThePhoneWentIntoItAndStayed() {
+        // The lab's phone, 2026-12-22: call mode 1.1 s after the intent, for 7.6 s.
+        assertTrue(called(1_100, 8_700).first)
+        // Accepted, and nothing rang.
+        assertFalse(called(Long.MAX_VALUE, Long.MAX_VALUE).first)
+        // No SIM or airplane mode: in and straight out again.
+        assertFalse(called(900, 1_400).first)
+        // Already on a call: nothing here shows a second one.
+        assertFalse(called(0, Long.MAX_VALUE, before = DirectMatch.IN_CALL).first)
+        // JS gives up on the phone after 15 s, so every answer comes well before.
+        assertTrue(called(Long.MAX_VALUE, Long.MAX_VALUE).second < 10_000)
+        assertTrue(called(7_900, Long.MAX_VALUE).second < 10_000)
+    }
 }

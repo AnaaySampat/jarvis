@@ -75,7 +75,7 @@ export function validate(s) {
       const prop = k === "tap" ? "text" : record(v) && "dismiss" in v ? "dismiss" : "tap";
       fields(v, [prop], k);
       requireThat(string(v[prop]), k);
-    } else if (k === "app") requireThat(["home","back","swipe","open","unlock"].includes(v), k);
+    } else if (k === "app") requireThat(["home","back","swipe","open","lock","unlock"].includes(v), k);
     else if (k === "clock") requireThat(string(v) && clockStep.test(v), k);
     else if (k === "drift") requireThat(["none","moved","renamed","textonly"].includes(v), k);
     else if (k === "adb") {

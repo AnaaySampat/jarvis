@@ -17,6 +17,11 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -321,11 +326,30 @@ object RoutineBrief {
         if (System.currentTimeMillis() - at > STALE_MS) return
         // Tapped (the routine is running in JARVIS now) or swiped away: nothing to fill in.
         if (!RoutineAlarms.showing(ctx, name)) return
-        val text = compose(ctx) ?: return
+        val text = whileWanted({ RoutineAlarms.showing(ctx, name) }) { compose(ctx) } ?: return
         if (!RoutineAlarms.showing(ctx, name)) return
         RoutineAlarms.post(ctx, name, date, "Time for $name", text)
         Log.i(TAG, "briefing posted for $name")
     }
+
+    /** [work]'s answer, or null once it's no longer [wanted]: then it's dropped, since a
+     *  ladder of failing models goes on asking for a minute and a half, on quota chat shares. */
+    internal suspend fun <T> whileWanted(wanted: () -> Boolean, pollMs: Long = 500L, work: suspend () -> T?): T? =
+        coroutineScope {
+            val job = async { work() }
+            val watch = launch {
+                while (wanted()) delay(pollMs)
+                job.cancel()
+            }
+            try {
+                job.await()
+            } catch (e: CancellationException) {
+                ensureActive()   // the worker itself was stopped
+                null
+            } finally {
+                watch.cancel()
+            }
+        }
 
     /** The briefing text as of now: one model call over the weather and the rest of
      *  today's calendar, or the plain facts without a model. Null when there are no facts

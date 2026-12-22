@@ -55,6 +55,7 @@ never committed as an APK, never published.
 - Ids JARVIS already meets: `com.whatsapp:id/{search, menu, conversation_contact_name, entry, send, delete, attach}`.
 - Opens from `https://wa.me/<n>?text=`, `whatsapp://send?phone=&text=`, `ACTION_SEND` / `ACTION_SEND_MULTIPLE` with `jid`
   (a preview with its own Send). It never sends by itself.
+- A press changes the page only after Android has sent the click to accessibility services, as in a real app.
 - State: `content://com.jarvis.lab.messenger/messages` (`_id, chat, direction, text, attachments, at`) and `/screen`
   (`screen, chat, draft, attachments`); `delete` on `/messages` clears it.
 - `am broadcast -n com.whatsapp/.LabReceiver -a com.jarvis.lab.SET` with `--es drift none|moved|renamed|textonly`, or
@@ -119,9 +120,12 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 | `LabStorage` | the page's `localStorage`, `key=value` a line |
 | `LabOverlays` | JARVIS's windows floating over other apps, one name a line. `Blip` is one that takes no touches, so `LabWindows` can't have it |
 
-`{"app": "swipe"}` takes JARVIS out of Recents, checks that it went and tries again if not. `{"app": "open"}` then
-reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"app": "unlock"}`
-opens the PIN pad on a locked phone (again, if Android shuts it), types the PIN and waits for the unlock.
+`{"app": "swipe"}` takes JARVIS out of Recents and checks that it went. If three swipes don't move the card, it asks
+Android to remove JARVIS's task, which is what the launcher does with a dismissed card. `{"app": "open"}` then
+reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"app": "lock"}` puts
+the phone to sleep, wakes it once it sleeps and waits for the whole lock screen: woken at once, Android sometimes draws
+the clock and no notifications. `{"app": "unlock"}` opens the PIN pad on a locked phone (again, if Android shuts it),
+types the PIN and waits for the unlock.
 `{"notification":
 {"dismiss": "JARVIS finished"}}` swipes away JARVIS's notifications with that title: on the lock screen Android folds
 two or more into "JARVIS • now", so clear the old ones before reading the one that matters.

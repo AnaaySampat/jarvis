@@ -228,4 +228,30 @@ internal object DirectMatch {
             .trim()
         return t == p
     }
+
+    /**
+     * Whether an ordinary phone call began, judged by the phone's audio [mode] and not by the
+     * intent having been accepted: with no SIM, or in airplane mode, Android takes the intent,
+     * shows its own error and rings nobody. Such a refusal can touch call mode for a moment, so
+     * it counts only once it has held for [HOLD_MS]. A phone already on a call ([before]) can't
+     * show a second one starting. [now] and [pause] are the clock.
+     */
+    fun callStarted(before: Int, mode: () -> Int, now: () -> Long, pause: () -> Unit): Boolean {
+        if (before == IN_CALL) return false
+        val start = now()
+        var since: Long? = null
+        while (true) {
+            val at = now()
+            since = if (mode() == IN_CALL) since ?: at else null
+            if (since != null && at - since >= HOLD_MS) return true
+            if (since == null && at - start >= START_MS) return false
+            // In and out of call mode over and over is no call either.
+            if (at - start >= START_MS + HOLD_MS) return false
+            pause()
+        }
+    }
+
+    const val IN_CALL = 2 // AudioManager.MODE_IN_CALL
+    const val START_MS = 8_000L
+    const val HOLD_MS = 1_500L
 }
