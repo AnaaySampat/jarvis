@@ -40,10 +40,11 @@ describe("decisions answered on the notification", () => {
     const got = await collectDecisions(async () => [
       view("done", true),
       view("failed", false),
+      view("unverified", false),
       view("declined", false),
       view("expired", false),
     ]);
-    expect(got).toHaveLength(4);
+    expect(got).toHaveLength(5);
     expect(noted).toHaveBeenCalledTimes(1);
     expect(noted).toHaveBeenCalledWith("Priya Shah");
   });
@@ -53,11 +54,12 @@ describe("decisions answered on the notification", () => {
     await collectDecisions(async () => [
       view("done", true),
       view("failed", false),
+      view("unverified", false),
       view("declined", false),
       view("expired", false),
       { ...view("declined", false), kind: "question" },
     ]);
-    expect(approval.mock.calls.map(([e]) => e.yes)).toEqual([true, true, false]);
+    expect(approval.mock.calls.map(([e]) => e.yes)).toEqual([true, true, true, false]);
     expect(approval).toHaveBeenCalledWith({
       kind: "message",
       contact: "Priya Shah",

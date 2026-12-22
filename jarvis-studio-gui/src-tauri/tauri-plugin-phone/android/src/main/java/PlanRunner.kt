@@ -213,10 +213,10 @@ object PlanRunner {
 
     /**
      * From Decisions: decision [id] was answered or expired. [state] is the decision's
-     * end: done | failed (approved and run) | declined | expired. Only a decision this
-     * runner opened has a wait; any other returns at once.
+     * end: done | failed | unverified (approved and run) | declined | expired. Only a
+     * decision this runner opened has a wait; any other returns at once.
      */
-    suspend fun onDecision(ctx: Context, id: String, state: String, ok: Boolean, summary: String) {
+    suspend fun onDecision(ctx: Context, id: String, state: String, summary: String) {
         val wait = synchronized(this) {
             val all = waits(ctx)
             val w = all.optJSONObject(id) ?: return
@@ -234,14 +234,15 @@ object PlanRunner {
         val who = wait.optString("who")
         val now = System.currentTimeMillis()
         when (state) {
-            "done", "failed" -> {
-                val code = if (ok) "ok" else "action_failed"
+            "done", "failed", "unverified" -> {
+                val ok = state == "done"
+                val end = PlanCore.callEnd(state, name, who, summary)
+                val code = end.code
                 // From policy_check (or suspended, if the app's recovery ran meanwhile).
                 dao.checkpoint(taskId, "policy_check", index, "approved", now)
                 dao.checkpoint(taskId, "executing", index + 1, code, now, PlanCore.stepCheckpoint(index, ok, code))
                 if (ok) succeed(dao, taskId, codes + code) else dao.finishWithoutSuccess(taskId, "failed", code, now)
-                val call = if (ok) "Called $who." else "The call to $who didn't go through: $summary"
-                finish(ctx, name, date, ok, PlanCore.summary(done, call), false)
+                finish(ctx, name, date, ok, PlanCore.summary(done, end.says), false, end.title)
             }
             else -> {
                 dao.cancel(taskId, now)
@@ -258,7 +259,10 @@ object PlanRunner {
         record(ctx, name, date, false, PlanCore.summary(done, why))
     }
 
-    private suspend fun finish(ctx: Context, name: String, date: String, ok: Boolean, text: String, brief: Boolean) {
+    private suspend fun finish(
+        ctx: Context, name: String, date: String, ok: Boolean, text: String, brief: Boolean,
+        title: String = if (ok) "$name ran" else "$name stopped",
+    ) {
         val briefing = if (brief) {
             try {
                 RoutineBrief.compose(ctx)
@@ -267,7 +271,7 @@ object PlanRunner {
                 null
             }
         } else null
-        notify(ctx, name, if (ok) "$name ran" else "$name stopped", text, briefing)
+        notify(ctx, name, title, text, briefing)
         record(ctx, name, date, ok, text)
     }
 

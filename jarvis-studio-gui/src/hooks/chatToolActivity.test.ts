@@ -79,6 +79,7 @@ it("settles a parked send's row by what its decision did", () => {
   messages = settled.messages;
   for (const [state, ok, shown] of [
     ["failed", false, "failed"],
+    ["unverified", false, "unconfirmed"],
     ["declined", false, "not_run"],
     ["expired", false, "not_run"],
   ] as const) {

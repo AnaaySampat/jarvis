@@ -1197,7 +1197,7 @@ internal object DirectActions {
             // refused start falls through to the chat's own call button below.
             if (open(act, intent)) {
                 return if (inCall(8_000)) res(true, "WhatsApp $kind to $name started.")
-                else res(false, "I asked WhatsApp to start a $kind to $name, but the call didn't start.", "unverified")
+                else res(false, "I asked WhatsApp to start a $kind to $name, but couldn't confirm it started. Check the phone's screen.", "unverified")
             }
         }
         // Open the chat by the official link and press its call button.
@@ -1243,7 +1243,7 @@ internal object DirectActions {
         }
         runBlocking { NativeOperator.bringToFront(act) }
         return if (pressed) {
-            res(false, "I pressed WhatsApp's $kind button, but the call didn't start.", "unverified")
+            res(false, "I pressed WhatsApp's $kind button for $name, but couldn't confirm the call started. Check the phone's screen.", "unverified")
         } else {
             res(false, "WhatsApp didn't show a $kind button for $name — they may not be on WhatsApp. No call was made.", "not_on_whatsapp")
         }

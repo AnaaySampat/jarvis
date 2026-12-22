@@ -110,6 +110,7 @@ object NativeOperator {
         @Volatile var route = ""
         /** What went wrong most, as a code. */
         @Volatile var code = ""
+        @Volatile var mayHaveSent = false
     }
 
     /** One model route, fully resolved by the TS brain (which owns endpoints and auth):
@@ -306,7 +307,7 @@ object NativeOperator {
             val outcome = try {
                 loop.run()
             } catch (e: Exception) {
-                OperatorOutcome(false, "The phone task stopped unexpectedly: ${e.message}", "phone_task_crashed")
+                loop.withDoubt(OperatorOutcome(false, "The phone task stopped unexpectedly: ${e.message}", "phone_task_crashed"))
             }
             // A journal write that throws must still end the run: with no outcome,
             // isRunning() stays true and every later phone task is refused.
@@ -332,6 +333,7 @@ object NativeOperator {
                     dismissShadeIfOpen()
                 }
             }
+            run.mayHaveSent = loop.mayHaveSent
             run.route = model.mainRoute()
             run.code = loop.failedCodes.maxByOrNull { it.value }?.key.orEmpty()
             // Publish completion only after cleanup so an immediate next run
@@ -382,7 +384,8 @@ object NativeOperator {
                 .put("error", o.error ?: JSONObject.NULL)
                 .put("needsApproval", o.needsApproval)
                 // The step feed, not o.steps: a crash outcome carries no steps but may have acted.
-                .put("acted", steps.any { isActuationStep(it.optString("kind"), it.optBoolean("ok")) })
+                // An unconfirmed Send counts: with acted false the brain may start the task again.
+                .put("acted", run.mayHaveSent || steps.any { isActuationStep(it.optString("kind"), it.optBoolean("ok")) })
                 .put("findings", JSONArray(o.findings))
                 .put("verificationReceipt", o.verificationReceipt)
                 // For the scorecard (brain/proof.ts): codes and names, nothing off the screen.

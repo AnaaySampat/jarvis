@@ -65,6 +65,7 @@ export function updateChatToolActivity<T extends ToolChatMessage>(
 function settledState(d: { state: string; ok?: boolean }): ToolActivityEvent["state"] | null {
   if (d.state === "done") return d.ok ? "completed" : "failed";
   if (d.state === "failed") return "failed";
+  if (d.state === "unverified") return "unconfirmed";
   if (d.state === "declined" || d.state === "expired") return "not_run";
   return null;
 }

@@ -547,7 +547,7 @@ async function settledDecision(
   timeoutMs = 60_000,
 ): Promise<DecisionView | null> {
   const done = (v: DecisionView | null) =>
-    !!v && ["done", "failed", "declined", "expired"].includes(v.state);
+    !!v && ["done", "failed", "unverified", "declined", "expired"].includes(v.state);
   let view = seen;
   const until = Date.now() + timeoutMs;
   while (!done(view) && Date.now() < until) {
@@ -579,7 +579,10 @@ function decisionResult(
   return {
     ok: view.ok,
     summary: view.summary || (view.ok ? "Done." : `The ${verb} didn't go through.`),
-    ...(view.ok ? {} : { error: "native_action_failed" }),
+    // "unverified": it may have gone out, so the turn mustn't do it again.
+    ...(view.ok
+      ? {}
+      : { error: view.state === "unverified" ? "native_outcome_unknown" : "native_action_failed" }),
   };
 }
 

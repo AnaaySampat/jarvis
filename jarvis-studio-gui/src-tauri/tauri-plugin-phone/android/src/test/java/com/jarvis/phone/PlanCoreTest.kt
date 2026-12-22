@@ -84,6 +84,17 @@ class PlanCoreTest {
         assertTrue(Regex("^aura\\.verify\\.v1:(model|deterministic):[a-f0-9]{64}$").matches(PlanCore.receipt(id, listOf("ok", "ok"))))
     }
 
+    @Test fun aCallThePhoneCouldNotConfirmIsNotToldAsOneThatFailed() {
+        val asked = "I asked the phone to call Mum, but couldn't confirm the call started. Check the phone's screen."
+        assertEquals(PlanCore.CallEnd("ok", "Bedtime ran", "Called Mum."), PlanCore.callEnd("done", "Bedtime", "Mum", "Calling Mum."))
+        assertEquals(PlanCore.CallEnd("unverified", "Bedtime ran, but check the call", asked), PlanCore.callEnd("unverified", "Bedtime", "Mum", asked))
+        assertEquals("I couldn't confirm the call to Mum.", PlanCore.callEnd("unverified", "Bedtime", "Mum", "").says)
+        assertEquals(
+            PlanCore.CallEnd("action_failed", "Bedtime stopped", "The call to Mum didn't go through: No signal."),
+            PlanCore.callEnd("failed", "Bedtime", "Mum", "No signal."),
+        )
+    }
+
     @Test fun wordsAndTiming() {
         assertEquals("Do Not Disturb is on. Media volume is 10%.", PlanCore.summary(listOf("Do Not Disturb is on.", "Media volume is 10%."), null))
         assertEquals("Do Not Disturb is on. Stopped: no access.", PlanCore.summary(listOf("Do Not Disturb is on."), "Stopped: no access."))

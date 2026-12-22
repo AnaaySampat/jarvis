@@ -781,10 +781,6 @@ class WorkflowRun(
         /** Repairs by the operator in one run; past that the run ends as drift. */
         const val MAX_OPERATOR_REPAIRS = 2
 
-        /** Refusals from before the press. After any other failure (STOP just after Android
-         *  took the click, a gesture never reported) the message may have gone out. */
-        private val NOT_PRESSED =
-            setOf("stale_observation", "device_locked", "target_disabled", "action_failed", "service_off")
 
         fun selectorJson(s: WfSelector): JSONObject = JSONObject().put("packageName", s.packageName).apply {
             if (s.resourceId.isNotEmpty()) put("resourceId", s.resourceId)
