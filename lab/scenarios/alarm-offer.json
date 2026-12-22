@@ -11,10 +11,7 @@
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.systemui [^\\n]*(?:Kite practice|7:00 AM|7:15 AM|6:15 AM))[^]*Earlier start tomorrow"}}},
-    {"adb":["shell","input","swipe","360","1300","360","310","250"]},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui [^\\n]*PIN"}}},
-    {"adb":["shell","input","text","4826"]},
-    {"adb":["shell","input","keyevent","KEYCODE_ENTER"]},
+    {"app":"unlock"},
     {"app":"open"}
   ],
   "expect": [

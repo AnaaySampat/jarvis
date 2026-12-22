@@ -1508,7 +1508,8 @@ Check which one a feature reads. (A fourth store keeps what worked, not what was
    `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model: each
    selector must match exactly one node, every postcondition is polled, and only then is a
    receipt issued, which the store re-validates in the core. Test runs from the Memory view
-   count toward promotion; drift or a failed postcondition disables the workflow, and its
+   count toward promotion; drift or a failed postcondition disables the workflow (a name that
+   isn't in the app's list ends as `not_found`, which doesn't), and its
    card's **Test again** (`retestWorkflow`) puts it back to Learning as a new revision, so
    the old runs stop counting and it needs three fresh ones. **Rename / phrases**
    (`updatePlaybookDetails`) changes only the name and triggers, under the same schema

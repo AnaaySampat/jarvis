@@ -51,14 +51,13 @@
     {"app":"back"},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
     {"tap":{"text":"Run"}},
-    {"waitFor":{"log":{"tag":"JarvisWorkflow","matches":"replay .* drift: .*couldn.t find it again"}},"ms":45000},
+    {"waitFor":{"log":{"tag":"JarvisWorkflow","matches":"replay .* not_found: .*isn.t on screen"}},"ms":45000},
     {"app":"open"}
   ],
   "expect": [
     {"messenger":{"screen":"search","draft":""}},
     {"messenger":{"direction":"out","count":0}},
-    {"log":{"tag":"JarvisWorkflow","matches":"replay .* drift: .*couldn.t find it again"}},
-    {"ui":{"text":"couldn't find it again"}},
-    {"log":{"tag":"JarvisWorkflow","matches":"Press Enter in"}}
+    {"log":{"tag":"JarvisWorkflow","matches":"replay .* not_found: .*isn.t on screen"}},
+    {"ui":{"text":"isn't on screen in Lab Messenger"}}
   ]
 }
