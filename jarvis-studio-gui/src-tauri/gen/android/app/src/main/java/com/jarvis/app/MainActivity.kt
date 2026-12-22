@@ -3,6 +3,7 @@ package com.jarvis.app
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Process
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -51,6 +52,19 @@ class MainActivity : TauriActivity() {
   @Suppress("OVERRIDE_DEPRECATION") // the callers above still use onBackPressed()
   override fun onBackPressed() {
     if (onBackPressedDispatcher.hasEnabledCallbacks()) super.onBackPressed() else moveTaskToBack(true)
+  }
+
+  // Once this activity is gone, Tauri ends the process (lib.rs `_exit`), normally within half
+  // a second. But the page's last polls wait in wry's queue to this activity, which holds 8 and
+  // is no longer read: full, it blocks Tauri's loop before it gets to that exit. The exit then
+  // came when JARVIS was next opened, and closed it a second later (lab run 14: seven seconds
+  // after the swipe). Off the main thread, which can block on the same queue.
+  override fun onDestroy() {
+    Thread {
+      Thread.sleep(500)
+      Process.killProcess(Process.myPid()) // like `_exit`, runs no native destructors
+    }.start()
+    super.onDestroy()
   }
 
   // Left for another app, Home or the lock screen: come back as the full app. A return
