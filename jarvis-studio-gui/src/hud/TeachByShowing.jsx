@@ -33,6 +33,23 @@ const splitTriggers = (text) =>
 // during review unmounts the component and would lose it.
 let pending = null;
 
+// One look at the native recorder at a time, whoever asks. On a slow page two overlapped:
+// the first took the recording, the second found nothing there and said "Recording stopped."
+let looking = null;
+const look = () => {
+  looking ??= lookOnce().finally(() => {
+    looking = null;
+  });
+  return looking;
+};
+async function lookOnce() {
+  if (pending) return { finished: true };
+  const status = await recordingStatus();
+  // Into `pending` before anything asks whether the component is still there.
+  if (status?.finished) pending = await takeRecording();
+  return status;
+}
+
 export function RecordDemonstration({ onSaved }) {
   // idle → picking → recording → review
   const [phase, setPhase] = useState(pending ? "review" : "idle");
@@ -47,13 +64,27 @@ export function RecordDemonstration({ onSaved }) {
   const [triggers, setTriggers] = useState("");
   const [note, setNote] = useState("");
 
+  /** What a look found: the recording to review, or why there's none. */
+  const show = (status) => {
+    if (pending) {
+      setRecordingState(pending);
+      setName(pending.appLabel);
+      setPhase("review");
+    } else if (status.recording) {
+      setPhase("recording");
+    } else {
+      setNote(status.finished ? "The recording was lost; try again." : "Recording stopped.");
+      setPhase("idle");
+    }
+  };
+
   // A WebView reload or closing Memory mid-recording loses this state, not the
-  // native recording: pick it back up (finished ones go to review via the poll).
+  // native recording: pick it back up.
   // ponytail: found only when Memory ▸ Playbooks is opened again; a home-screen nudge if that bites.
   useEffect(() => {
     let alive = true;
     if (pending) return undefined;
-    recordingStatus().then((s) => alive && (s?.recording || s?.finished) && setPhase("recording"));
+    look().then((s) => alive && (s?.recording || s?.finished) && show(s));
     return () => {
       alive = false;
     };
@@ -65,23 +96,8 @@ export function RecordDemonstration({ onSaved }) {
     if (phase !== "recording") return undefined;
     let alive = true;
     const tick = async () => {
-      const status = await recordingStatus();
-      if (!alive || !status) return;
-      if (status.finished) {
-        const rec = await takeRecording();
-        if (!alive) return;
-        if (!rec) {
-          setNote("The recording was lost; try again.");
-          setPhase("idle");
-          return;
-        }
-        setRecording(rec);
-        setName(rec.appLabel);
-        setPhase("review");
-      } else if (!status.recording) {
-        setNote("Recording stopped.");
-        setPhase("idle");
-      }
+      const status = await look();
+      if (alive && status) show(status);
     };
     const timer = setInterval(tick, 1000);
     return () => {
