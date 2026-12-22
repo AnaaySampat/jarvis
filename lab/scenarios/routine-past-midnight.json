@@ -6,6 +6,7 @@
   "needs": ["calendar-clash","notifications","accessible-taps","webview-dump","window-dump","notification-dump","debug-storage","recents-reconnect"],
   "setup": {"device":{"volume.music":60}},
   "model": [
+    {"for":"other","when":"ALREADY REMEMBERED","text":"[]","times":"always"},
     {"toolCalls":[{"name":"manage_routine","args":{"action":"add","name":"kite break","prompt":"Set volume to 20 percent","time":"23:30"}}]},
     {"toolCalls":[{"name":"reply","args":{"text":"Saved.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},

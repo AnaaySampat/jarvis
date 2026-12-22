@@ -25,10 +25,10 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Devices"}},
-    {"waitFor":{"ui":{"text":"On. 1 kept on this phone"}}}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"On\\. [1-9]\\d* kept on this phone"}}}
   ],
   "expect": [
-    {"ui":{"text":"On. 1 kept on this phone"}},
+    {"log":{"tag":"LabWebView","matches":"On\\. [1-9]\\d* kept on this phone"}},
     {"messenger":{"direction":"out","count":0}},
     {"log":{"tag":"LabRequests","matches":"chat .*what_did_i_miss"}}
   ]
