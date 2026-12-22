@@ -386,32 +386,47 @@ internal object DemoRecorder {
 
     // ── The always-visible recording pill ──
 
+    /** It sits in the status bar's strip, over the clock: just below, it covered the
+     *  toolbar button the task needed (the messenger's Search, in the lab 2026-12-21). */
     private fun showPill(service: JarvisAccessibilityService) {
         if (pill != null) return
         try {
             val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), service.resources.displayMetrics).toInt() }
+            val barId = service.resources.getIdentifier("status_bar_height", "dimen", "android")
+            val bar = maxOf(dp(24), if (barId == 0) 0 else service.resources.getDimensionPixelSize(barId))
             val view = TextView(service).apply {
                 text = "● Recording · Finish"
                 setTextColor(Color.WHITE)
-                textSize = 13f
-                setPadding(dp(14), dp(8), dp(14), dp(8))
+                textSize = 12f
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(20).toFloat()
+                    cornerRadius = bar / 2f
                     setColor(Color.parseColor("#E5384D"))
                 }
-                elevation = dp(6).toFloat()
                 contentDescription = "Finish recording"
                 setOnClickListener { finish() }
             }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                bar,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
             ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = dp(36)
+                // The start side: a camera hole is usually in the middle, the battery at the end.
+                gravity = Gravity.TOP or Gravity.START
+                x = dp(20)
+                // Without these Android moves the window below the bar and the camera hole.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    fitInsetsTypes = 0
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
             }
             (service.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(view, params)
             pill = view

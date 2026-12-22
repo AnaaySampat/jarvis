@@ -12,6 +12,7 @@
 use super::errors::{
     is_fatal_for_route, is_model_gone, is_rate_limit_signal, is_retryable, ErrorFacts,
 };
+use super::quota::says_not_answering;
 use serde::{Deserialize, Serialize};
 
 /// A request's error, as `chatFailure.ts` reads it.
@@ -117,8 +118,10 @@ fn exhausted(f: &Failure) -> (String, Option<Fix>) {
             Some(Fix::Keys),
         ),
         // Spent, or every route was already resting: the ladder's own sentence, which
-        // says when one frees up. Another provider's key is what helps now.
+        // says when one frees up. Another provider's key is what helps now, unless they
+        // were resting because they failed.
         Some(last) if is_rate_limit_signal(last) => (f.message.clone(), Some(Fix::Keys)),
+        None if says_not_answering(&f.message) => (f.message.clone(), Some(Fix::Retry)),
         None => (f.message.clone(), Some(Fix::Keys)),
         Some(last) if is_retryable(last) => (
             "The AI models didn't answer just now. Try again in a moment.".to_owned(),
@@ -190,6 +193,14 @@ mod tests {
         assert_eq!(
             chat_failure(&failure("exhausted", None)),
             reply(QUOTA, Some(Fix::Keys))
+        );
+        // Every model was resting after failing: more keys aren't the fix.
+        let mut resting = failure("exhausted", None);
+        resting.message =
+            "The AI models aren't answering just now, sir. I can try one again shortly.".into();
+        assert_eq!(
+            chat_failure(&resting),
+            reply(&resting.message, Some(Fix::Retry))
         );
         assert_eq!(
             chat_failure(&failure("exhausted", last(401.0, "gemini 401"))).fix,

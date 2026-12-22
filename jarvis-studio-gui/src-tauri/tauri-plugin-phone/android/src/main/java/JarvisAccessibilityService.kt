@@ -49,6 +49,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         private const val SCREENSHOT_JPEG_QUALITY = 60
         private const val QUIET_MS = 220L
         private const val QUIESCENCE_TIMEOUT_MS = 1_800L
+        private const val SYSTEM_UI = "com.android.systemui"
 
         // Android does not guarantee a GestureResultCallback: if the service loses
         // window focus or a system dialog steals input, NEITHER onCompleted nor
@@ -671,16 +672,18 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun goBack(done: (ActionReceipt) -> Unit) =
         performGlobalNavigation(GLOBAL_ACTION_BACK, "Back", done)
 
+    // JARVIS's own page changes by itself while a task runs, so it still being in front is
+    // never Home or the shade.
     fun goHome(done: (ActionReceipt) -> Unit) =
-        performGlobalNavigation(GLOBAL_ACTION_HOME, "Home", done)
+        performGlobalNavigation(GLOBAL_ACTION_HOME, "Home", done) { it.isNotEmpty() && it != packageName }
 
     fun openQuickSettings(done: (ActionReceipt) -> Unit) =
-        performGlobalNavigation(GLOBAL_ACTION_QUICK_SETTINGS, "Quick settings", done)
+        performGlobalNavigation(GLOBAL_ACTION_QUICK_SETTINGS, "Quick settings", done) { it == SYSTEM_UI }
 
     /** A task that ended in the quick-settings panel left it drawn over JARVIS (live) — close it. */
     fun dismissShadeIfOpen() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        if (rootInActiveWindow?.packageName?.toString() != "com.android.systemui") return
+        if (rootInActiveWindow?.packageName?.toString() != SYSTEM_UI) return
         performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
     }
 
@@ -793,6 +796,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         globalAction: Int,
         label: String,
         done: (ActionReceipt) -> Unit,
+        /** Whether the app in front now can be where [globalAction] leads. */
+        arrived: (app: String) -> Boolean = { true },
     ) {
         if (isDeviceLocked()) {
             return done(ActionReceipt(false, "The phone is locked; task suspended until unlock.", "device_locked", screenGeneration.get()))
@@ -802,7 +807,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         if (!performGlobalAction(globalAction)) {
             return done(ActionReceipt(false, "Android rejected the $label action.", "action_failed", screenGeneration.get()))
         }
-        awaitNavigationPostcondition(before, epoch, label, done)
+        awaitNavigationPostcondition(before, epoch, label, arrived, done)
     }
 
     fun isDeviceLocked(): Boolean =
@@ -890,6 +895,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         before: Snapshot,
         epoch: Int,
         label: String,
+        arrived: (app: String) -> Boolean,
         done: (ActionReceipt) -> Unit,
     ) {
         val beforeState = navigationStateDigest(before)
@@ -908,6 +914,7 @@ class JarvisAccessibilityService : AccessibilityService() {
                     afterState = navigationStateDigest(after),
                     frontChanged = after.app.isNotEmpty() &&
                         (after.app != before.app || after.windowId != before.windowId),
+                    arrived = arrived(after.app),
                     quietMs = QUIET_MS,
                     timeoutMs = QUIESCENCE_TIMEOUT_MS,
                 )

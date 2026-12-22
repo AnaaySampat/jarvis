@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { music, rows, until } from "./android.mjs";
+import { music, overlays, rows, until } from "./android.mjs";
 import { webview } from "./cdp.mjs";
 import { alarms, needs } from "./needs.mjs";
 import { matches, result } from "./spec.mjs";
@@ -77,12 +77,23 @@ const lab = {
     ((await d.shell("dumpsys","input_method")).match(/mInputShown=\w+/)?.[0] ?? ""),
   /** JARVIS's notifications but the "listening" one: words, then buttons. */
   LabNotifications: async d => (await notificationRows(d)).join("\n\n"),
+  /** JARVIS's windows floating over other apps, one name a line: "Blip" is one no screen reader sees. */
+  LabOverlays: async d => overlays(await d.shell("dumpsys","window","windows")),
   LabRequests: async () => (await control("requests")).map(r=>
-    [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user)].join(" ")).join("\n"),
+    [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user),
+      ...(r.kind === "web" ? [r.host + r.path,r.sent] : [])].join(" ")).join("\n"),
   /** The Clock app's alarms, "07:15 Kite practice" a line. */
   LabClock: alarms,
   LabStorage: (d, view) => view.storage(),
 };
+
+async function notificationTitles(d) {
+  const dump = active(await d.shell("dumpsys","notification","--noredact"));
+  const titles = [...dump.matchAll(/android\.title=(?:String|SpannableString|SpannedString)\s*\((.*)\)/g)].map(m=>m[1]);
+  if (titles.length !== (dump.match(/android\.title=(?!null)/g) ?? []).length)
+    throw Error("Unrecognized notification title format");
+  return titles;
+}
 
 async function observe(e, d, view) {
   if (e.messenger) {
@@ -91,13 +102,7 @@ async function observe(e, d, view) {
   }
   if (e.device) return readDevice(d,e.device);
   if (e.model) return (await control("requests")).map(({kind,provider,model,status,matched,n})=>({n,kind,provider,model,status,matched}));
-  if (e.notification) {
-    const dump = await d.shell("dumpsys","notification","--noredact");
-    const titles = [...active(dump).matchAll(/android\.title=(?:String|SpannableString|SpannedString)\s*\((.*)\)/g)].map(m=>m[1]);
-    if (titles.length !== (active(dump).match(/android\.title=(?!null)/g) ?? []).length)
-      throw Error("Unrecognized notification title format");
-    return titles;
-  }
+  if (e.notification) return notificationTitles(d);
   if (e.log && lab[e.log.tag]) return lab[e.log.tag](d,view);
   if (e.log) return d.adb("logcat","-d","-v","raw","-s",e.log.tag+":V");
   return e.reply ? view.reply() : view.text();
@@ -166,6 +171,11 @@ export async function run(s,d,first) {
         const pressed = await tap(d,view,step.tap.text);
         if (pressed.focus) await until("focus on " + step.tap.text,pressed.focus);
       }
+      else if (step.notification?.dismiss) {
+        const title = step.notification.dismiss;
+        await d.broadcast("--es","dismiss",title);
+        await until(title + " to go",async()=>!(await notificationTitles(d)).includes(title));
+      }
       else if (step.notification) await notificationTap(d,step.notification.tap);
       else if (step.app === "open") {
         await d.open();
@@ -173,7 +183,13 @@ export async function run(s,d,first) {
         if (swiped) { view = await webview(d); swiped = false; }
       }
       else if (step.app === "swipe") { await d.swipeAway(); swiped = true; }
+      else if (step.app === "home") {
+        await d.shell("input","keyevent","KEYCODE_HOME");
+        // Opened again at once, JARVIS would never have left. A page that can't answer isn't being looked at.
+        if (!swiped) await until("JARVIS to leave the screen",()=>view.hidden().catch(()=>true));
+      }
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
+      else if (step.clock) await d.setClock(step.clock);
       else if (step.drift) await d.broadcast("--es","drift",step.drift);
       else if (step.adb) await d.shell(...step.adb.slice(1));
       else if (step.mark) evidence.push({mark:step.mark,at:Date.now()});
@@ -183,8 +199,9 @@ export async function run(s,d,first) {
         evidence.push({waitFor:e,ok:true});
       } else throw Error("Unknown step");
     }
-    // A negative assertion must wait for the turn that could still send a message.
-    if (turn && s.kind === "state") await until("end of turn",view.idle,60000);
+    // A negative assertion must wait for the turn that could still send a message. One in a page
+    // that was swiped away ended with it.
+    if (turn && !swiped && s.kind === "state") await until("end of turn",view.idle,60000);
     await sleep(500);
     for (const expect of s.expect) {
       const got = await observe(expect,d,view);

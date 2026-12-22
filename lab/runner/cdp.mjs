@@ -234,6 +234,7 @@ export async function webview(device) {
       text: () => js(look,{op:"text"}),
       dump: () => js(look,{op:"dump"}),
       storage: () => js(()=>Object.entries(localStorage).map(([k,v])=>k + "=" + v).join("\n")),
+      hidden: () => js(()=>document.visibilityState !== "visible"),
       reply: () => js(()=>document.querySelector(".ph-a[aria-live]")?.innerText ?? ""),
       idle: () => js(()=>!document.querySelector(".ph-wait,.perm-dialog") && 
         (!!document.querySelector(".ph--answer") || !document.querySelector(".ph-q"))),

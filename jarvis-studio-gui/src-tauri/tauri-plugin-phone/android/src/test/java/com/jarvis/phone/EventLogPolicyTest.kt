@@ -74,6 +74,11 @@ class EventLogPolicyTest {
         assertTrue(EventLogPolicy.matches(r, "whatsapp", "mum"))
         assertTrue(EventLogPolicy.matches(r, "com.whatsapp", ""))
         assertFalse(EventLogPolicy.matches(r, "Telegram", ""))
+        // A clone, or a phone in another language, names the same app otherwise.
+        val renamed = r.copy(app = "Work chat")
+        assertTrue(EventLogPolicy.matches(renamed, "WhatsApp", "Mum"))
+        assertFalse(EventLogPolicy.matches(renamed, "Telegram", ""))
+        assertFalse(EventLogPolicy.matches(renamed.copy(pkg = "com.example.chat"), "WhatsApp", ""))
         // "Mumbai Office" is not Mum.
         assertFalse(EventLogPolicy.matches(r.copy(conversation = "Mumbai Office", sender = "Mumbai Office"), "", "Mum"))
     }

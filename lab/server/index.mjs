@@ -39,10 +39,12 @@ export function script({model = [], web = []}) {
     queues[k].push({...r, remaining: r.times === "always" ? Infinity : r.times ?? 1, re: new RegExp(r.when ?? "")});
   }
   const routes = web.map(w => {
-    if (Object.keys(w).some(f=>!["host","path","status","json","text"].includes(f)) ||
-        !string(w.host) || ("path" in w && !string(w.path)) || ("status" in w && !status(w.status)) ||
+    if (Object.keys(w).some(f=>!["host","path","body","times","status","json","text","stallMs"].includes(f)) ||
+        !string(w.host) || ("path" in w && !string(w.path)) || ("body" in w && !string(w.body)) ||
+        ("times" in w && !positive(w.times)) || ("stallMs" in w && !positive(w.stallMs)) || ("status" in w && !status(w.status)) ||
         ("text" in w && (typeof w.text !== "string" || "json" in w))) throw Error("Invalid web route");
-    return {...w, re: new RegExp(w.path ?? "")};
+    const {host, times = Infinity, path = "", body = "", ...reply} = w;
+    return {host, left: times, re: new RegExp(path), sent: new RegExp(body), reply};
   });
   return {queues, routes, requests: [], unexpected: []};
 }
@@ -57,15 +59,22 @@ function state({queues, unexpected, loaded}) {
   return {loaded: !!loaded, repliesLeft, unexpected};
 }
 
-function play(s, row) {
+function play(s, row, url, raw) {
   if (["web","list"].includes(row.kind)) {
-    const route = s.routes.find(w => row.host === w.host && w.re.test(row.path)) ?? defaults(row);
-    return route ?? {status: 404, matched: false};
+    const route = s.routes.find(w => w.left > 0 && row.host === w.host && w.sent.test(raw) &&
+      (w.re.test(row.path) || w.re.test(row.path + url.search)));
+    if (route) route.left--;
+    return route?.reply ?? defaults(row) ?? {status: 404, matched: false};
   }
   const queue = s.queues[row.kind];
-  const r = queue[0];
-  if (!r?.re.test(row.user)) return;
-  if (--r.remaining === 0) queue.shift();
+  const fits = r => r.re.test(row.user) || (row.answered && r.re.test(row.answered));
+  // One-time replies keep their order. A standing one ("always") with a `when` waits beside
+  // them for its own words, since the call it is for can come at any moment.
+  const standing = r => r.remaining === Infinity;
+  let r = queue.find(r => !standing(r) || fits(r));
+  if (r && !fits(r)) r = queue.find(r => standing(r) && r.when && fits(r));
+  if (!r) return;
+  if (--r.remaining === 0) queue.splice(queue.indexOf(r), 1);
   if (r.status || r.stallMs) return r;
   const op = r.operator && command(r.operator, row.user);
   if (op === null) return;
@@ -119,7 +128,8 @@ export function start(port = 8787) {
       let body = {};
       try { body = JSON.parse(raw); } catch { /* web forms */ }
       const row = {n: s.requests.length + 1, at: Date.now(), host, path, ...read(host, path, body ?? {})};
-      const reply = play(s, row);
+      const reply = play(s, row, url, raw);
+      if (row.kind === "web") row.sent = raw.slice(0, 2000);
       row.matched = !!reply && reply.matched !== false;
       row.status = reply ? reply.status ?? 200 : 500;
       // Keep just the public fields. Strip credentials echoed in prompts or paths too.
@@ -131,7 +141,7 @@ export function start(port = 8787) {
       }
       const clean = v => secrets.filter(Boolean).reduce((t,key) => t.replaceAll(key,"[redacted]"), String(v))
         .replace(/lab-(?:gemini|groq)-\d+/gi, "[redacted]");
-      for (const field of ["user","model","path","host"]) row[field] = clean(row[field]);
+      for (const field of ["user","answered","sent","model","path","host"]) if (field in row) row[field] = clean(row[field]);
       row.tools = row.tools.map(clean);
       s.requests.push(row);
       if (!reply) s.unexpected.push(row);

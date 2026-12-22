@@ -237,13 +237,8 @@ export async function boot(keep, show) {
       await shell("screencap","-p",png).then(()=>target("pull",png,join(dir,"screen.png"))).catch(()=>{});
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
-    async swipeAway() {
-      await shell("input","keyevent","KEYCODE_APP_SWITCH");
-      await sleep(1500);
-      await shell("input","swipe","360","800","360","60","200");
-      await sleep(1500);
-      await shell("input","keyevent","KEYCODE_HOME");
-    },
+    swipeAway: () => swipeAway({shell,screen}),
+    setClock: to => setClock({shell},to),
     async install(apk, messenger) {
       await target("install","-r",messenger);
       await target("install","-r",apk);
@@ -274,6 +269,69 @@ export async function boot(keep, show) {
       if (!keep) await target("emu","kill");
     },
   };
+}
+
+export const clockStep = /^(?=.)(?:\+(\d{1,3})([dhm]))?(?:^| |$)(?:([01]\d|2[0-3]):([0-5]\d))?$/;
+
+/** Moves the phone's clock forward: "23:25" is the next 23:25 there, "+2h" two hours on, "+38d 08:00" the
+ *  first 08:00 after 38 days. Alarms that fall due on the way go off, as they would. */
+export async function setClock({shell}, to) {
+  const [, n, unit, h, m] = to.match(clockStep) ?? [];
+  const [seconds, zone] = (await shell("date","+%s %z")).split(" ");
+  const offset = Number(zone[0] + "1") * (Number(zone.slice(1,3)) * 60 + Number(zone.slice(3,5))) * 60_000;
+  let at = Number(seconds) * 1000 + Number(n ?? 0) * ({d:1440,h:60,m:1}[unit] ?? 0) * 60_000;
+  if (h) {
+    const day = 86_400_000, midnight = Math.floor((at + offset) / day) * day - offset;
+    const next = midnight + (Number(h) * 60 + Number(m)) * 60_000;
+    at = next > at ? next : next + day;
+  }
+  if (!Number.isFinite(at)) throw Error("Cannot read the phone's clock");
+  await shell("settings","put","global","auto_time","0");
+  const there = async () => Math.abs(Number(await shell("date","+%s")) * 1000 - at) < 60_000;
+  let refused = "";
+  // Neither needs root. Which one a shell may use depends on the Android image.
+  for (const set of [
+    () => shell("cmd","alarm","set-time",at),
+    async () => shell("cmd","time_detector","suggest_manual_time","--elapsed_realtime",
+      Math.round(Number((await shell("cat","/proc/uptime")).split(" ")[0]) * 1000),"--unix_epoch_time",at),
+  ]) {
+    try { await set(); } catch (e) { refused ||= e.message; }
+    if (await there()) return;
+  }
+  throw Error("This Android won't let the lab set its clock" + (refused && ": " + refused));
+}
+
+/** Swipes JARVIS out of Recents, which stops its page. A slow phone doesn't always take the
+ *  flick, and then JARVIS would come back as it was: so it is checked, and made again. */
+export async function swipeAway({shell, screen}, pause = 1500) {
+  const kept = async () => {
+    const dump = await shell("dumpsys","activity","recents");
+    if (!/Recent #\d+: /.test(dump)) throw Error("Cannot read Recents");
+    return /Recent #\d+: [^\n]*\bcom\.jarvis\.app\b/.test(dump);
+  };
+  if (!await kept()) throw Error("JARVIS isn't in Recents");
+  for (let tries = 0; tries < 4; tries++) {
+    await shell("input","keyevent","KEYCODE_APP_SWITCH");
+    await sleep(pause);
+    // Not the middle card when another app was used since.
+    const card = (await screen().catch(()=>[])).find(n=>/launcher/.test(n.pkg) && /^JARVIS\b/.test(n.text));
+    const x = card ? Math.min(700,Math.max(20,(card.left + card.right) >> 1)) : 360;
+    await shell("input","swipe",x,800,x,60,200 + tries * 100);
+    await sleep(pause);
+    await shell("input","keyevent","KEYCODE_HOME");
+    if (!await kept()) return;
+    await sleep(pause);
+  }
+  throw Error("JARVIS is still in Recents after four swipes");
+}
+
+/** JARVIS's windows that float over other apps, one name a line. Android tells no screen reader about one
+ *  that takes no touches (Blip). */
+export function overlays(dump) {
+  const windows = dump.split(/\n\s*Window #\d+ /).slice(1);
+  if (!windows.length) throw Error("Cannot read the windows");
+  return windows.filter(w=>/\bpackage=com\.jarvis\.app\b/.test(w) && /\bty=\w*OVERLAY\b/.test(w) && /\bisVisible=true\b/.test(w))
+    .map(w=>w.match(/^Window\{\S+ u\d+ ([^\n]*)\}:/)?.[1] ?? "").join("\n");
 }
 
 export function music(dump) {

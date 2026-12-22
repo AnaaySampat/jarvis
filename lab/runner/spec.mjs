@@ -1,4 +1,5 @@
 import { script } from "../server/index.mjs";
+import { clockStep } from "./android.mjs";
 import { isDeepStrictEqual } from "node:util";
 
 const states = ["messenger","device","notification","model","log"];
@@ -65,16 +66,17 @@ export function validate(s) {
   s.expect.forEach(expectation);
   if (s.kind === "state" && !s.expect.some(e => states.includes(Object.keys(e)[0]))) throw Error("Missing state expectation");
   for (const step of s.steps) {
-    fields(step, ["say","tap","notification","waitFor","adb","app","drift","mark","ms"], "step");
+    fields(step, ["say","tap","notification","waitFor","adb","app","clock","drift","mark","ms"], "step");
     const keys = Object.keys(step).filter(k => k !== "ms");
     const [k] = keys, v = step[k];
     requireThat(keys.length === 1 && (!("ms" in step) || (k === "waitFor" && count(step.ms) && step.ms > 0)), "step");
     if (k === "waitFor") expectation(v);
     else if (k === "tap" || k === "notification") {
-      const prop = k === "tap" ? "text" : "tap";
+      const prop = k === "tap" ? "text" : record(v) && "dismiss" in v ? "dismiss" : "tap";
       fields(v, [prop], k);
       requireThat(string(v[prop]), k);
     } else if (k === "app") requireThat(["home","back","swipe","open"].includes(v), k);
+    else if (k === "clock") requireThat(string(v) && clockStep.test(v), k);
     else if (k === "drift") requireThat(["none","moved","renamed","textonly"].includes(v), k);
     else if (k === "adb") {
       // No transport switches, shell programs, command chaining or lifecycle resets.

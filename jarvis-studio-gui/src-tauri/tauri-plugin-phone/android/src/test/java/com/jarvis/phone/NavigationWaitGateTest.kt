@@ -59,6 +59,19 @@ class NavigationWaitGateTest {
         )
     }
 
+    /** JARVIS's own page changes by itself while it works. Quick settings "opened" that way
+     *  with JARVIS still in front, and "Bluetooth on" passed on it (lab, 2026-12-21). */
+    @Test
+    fun aChangeInTheAppBehindIsNotTheShadeOpening() {
+        fun at(nowMs: Long) = decide(nowMs = nowMs, lastEventAtMs = 0, before = "chat", after = "chat, one line more", arrived = false)
+        assertEquals(NavigationWaitDecision.WAIT, at(500))
+        assertEquals(NavigationWaitDecision.TIMED_OUT, at(1_800))
+        assertEquals(
+            NavigationWaitDecision.TIMED_OUT,
+            decide(nowMs = 1_800, before = "chat", after = "a dialog", frontChanged = true, arrived = false),
+        )
+    }
+
     private fun decide(
         nowMs: Long,
         lastEventAtMs: Long = 0,
@@ -66,6 +79,7 @@ class NavigationWaitGateTest {
         after: String,
         currentEpoch: Int = 1,
         frontChanged: Boolean = false,
+        arrived: Boolean = true,
     ) = navigationWaitDecision(
         expectedEpoch = 1,
         currentEpoch = currentEpoch,
@@ -75,6 +89,7 @@ class NavigationWaitGateTest {
         beforeState = before,
         afterState = after,
         frontChanged = frontChanged,
+        arrived = arrived,
         quietMs = 220,
         timeoutMs = 1_800,
     )

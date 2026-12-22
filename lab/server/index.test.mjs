@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start } from "./index.mjs";
+import { script, start } from "./index.mjs";
 import { readFileSync } from "node:fs";
 
 async function lab(t, model, web) {
@@ -99,6 +99,51 @@ test("ordered repeats, web override, defaults and reload", async t => {
   assert.equal((await (await l.call("ipwho.is/")).json()).city,"Lab City");
   assert.equal((await l.get("load",{})).loaded,true);
   assert.deepEqual(await l.get("requests"),[]);
+});
+
+test("a web reply can hang on what was sent, and give way to the next one", async t => {
+  const l = await lab(t,[],[
+    {host:"api.telegram.org",path:"getUpdates",json:{result:["hello"]},times:1},
+    {host:"api.telegram.org",path:"getUpdates",json:{result:[]}},
+    {host:"api.telegram.org",path:"sendMessage",body:"kite",json:{ok:true}},
+    {host:"search.test",path:"q=glider$",text:"found"},
+    {host:"slow.test",stallMs:30,text:"late"},
+  ]);
+  const at = async (path, body) => { const r = await l.call(path,body); return r.status === 200 ? r.text() : r.status; };
+  assert.deepEqual([await at("api.telegram.org/bot1/getUpdates"),await at("api.telegram.org/bot1/getUpdates"),await at("api.telegram.org/bot1/getUpdates")],
+    ['{"result":["hello"]}','{"result":[]}','{"result":[]}']);
+  assert.equal(await at("api.telegram.org/bot1/sendMessage",{text:"a kite"}),'{"ok":true}');
+  assert.equal(await at("api.telegram.org/bot1/sendMessage",{text:"a boat"}),404);
+  assert.equal(await at("search.test/find?q=glider"),"found");
+  assert.equal(await at("slow.test/"),"late");
+  assert.match((await l.get("requests"))[3].sent,/a kite/);
+  assert.throws(()=>script({web:[{host:"a",times:0}]}),/Invalid web route/);
+  assert.throws(()=>script({web:[{host:"a",body:"["}]}));
+});
+
+test("a standing reply waits for its own words while the others keep their order", async t => {
+  const l = await lab(t, [
+    {when:"REMEMBERED",text:"digest",times:"always"},
+    {when:"first",text:"one"},{when:"second",text:"two"},
+  ]);
+  const ask = async q => (await l.gem(q)).status;
+  assert.deepEqual([await ask("second"),await ask("first"),await ask("ALREADY REMEMBERED"),await ask("second"),await ask("REMEMBERED")],
+    [500,200,200,200,200]);
+  // Listed last it stands too.
+  await l.get("load",{model:[{when:"first",text:"one"},{when:"REMEMBERED",text:"digest",times:"always"}]});
+  assert.deepEqual([await ask("REMEMBERED"),await ask("first")],[200,200]);
+});
+
+test("`when` also sees what the tools just answered, and only since the last thing said", async t => {
+  const l = await lab(t, [{when:"flashlight is on",text:"a"},{when:"flashlight is on",text:"b"},{when:"flashlight is on",text:"c"}]);
+  const gemini = contents => l.call("generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent",
+    {contents,tools:[{functionDeclarations:[{name:"reply"}]}]});
+  const user = text => ({role:"user",parts:[{text}]});
+  const result = {role:"user",parts:[{functionResponse:{name:"device_control",response:{summary:"The flashlight is on."}}}]};
+  assert.equal((await gemini([user("turn it on"),result])).status,200);
+  assert.equal((await l.call("api.groq.com/openai/v1/chat/completions",{model:"test",tools:[{type:"function",function:{name:"reply"}}],
+    messages:[{role:"user",content:"turn it on"},{role:"tool",content:"The flashlight is on."}]})).status,200);
+  assert.equal((await gemini([user("turn it on"),result,user("thanks")])).status,500);
 });
 
 test("model discovery, place, weather and time are local and do not consume chat replies", async t=>{

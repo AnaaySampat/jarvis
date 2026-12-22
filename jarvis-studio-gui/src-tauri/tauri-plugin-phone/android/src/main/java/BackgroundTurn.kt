@@ -315,7 +315,7 @@ object BackgroundTurn {
                 ?: BackgroundCore.result("failed", "JARVIS has no saved place yet, or the weather service didn't answer")
             is BackgroundCore.Step.Answer -> BackgroundCore.result("ok")
             is BackgroundCore.Step.PhoneTask ->
-                if (routine != null && ask(ctx, routine, step.goal, taskId)) BackgroundCore.result("waiting")
+                if (routine != null && Decisions.canAsk(ctx) && ask(ctx, routine, step.goal, taskId)) BackgroundCore.result("waiting")
                 else BackgroundCore.result("failed", "JARVIS couldn't ask for your OK on the phone")
         }
     }
@@ -402,7 +402,7 @@ object BackgroundTurn {
 
     private fun postAsk(ctx: Context, id: String, routine: String, goal: String): Boolean = try {
         val nid = notificationId(id)
-        val public = NotificationCompat.Builder(ctx, Decisions.CHANNEL_ID)
+        val public = NotificationCompat.Builder(ctx, Decisions.channel(ctx))
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("JARVIS needs your OK")
             .build()
@@ -415,7 +415,7 @@ object BackgroundTurn {
             Intent(ctx, BackgroundAskReceiver::class.java).setAction(ACTION_NOT_NOW).putExtra(EXTRA_ID, id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(ctx, Decisions.CHANNEL_ID)
+        val n = NotificationCompat.Builder(ctx, Decisions.channel(ctx))
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Your $routine routine needs your OK")
             .setContentText(goal)

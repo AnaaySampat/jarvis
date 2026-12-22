@@ -412,7 +412,7 @@ object DecisionCore {
 
 object Decisions {
     private const val TAG = "JarvisDecisions"
-    const val CHANNEL_ID = "jarvis_approvals"
+    private const val CHANNEL_ID = "jarvis_approvals"
     const val EXTRA_ID = "com.jarvis.phone.DECISION_ID"
     const val EXTRA_ANSWER = "com.jarvis.phone.DECISION_ANSWER"
     const val EDIT_KEY = "com.jarvis.phone.DECISION_EDIT"
@@ -625,7 +625,7 @@ object Decisions {
 
     private suspend fun waitForTask(ctx: Context, row: DecisionEntity, stopped: suspend () -> Boolean): OperatorAnswer {
         // No notifications, no way to ask: the task goes on as if nobody answered.
-        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return OperatorAnswer.NoAnswer
+        if (!canAsk(ctx)) return OperatorAnswer.NoAnswer
         val dao = dao(ctx)
         sweep(ctx, System.currentTimeMillis())
         dao.insert(row)
@@ -702,16 +702,29 @@ object Decisions {
         expiring.filter { dao.get(it.id)?.state == "expired" }.forEach { planAnswered(ctx, it.id, "expired", false, "") }
     }
 
-    fun ensureChannel(ctx: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    /** The approvals channel, made first if it isn't there. Android drops a notification
+     *  whose channel doesn't exist and says nothing, so this is the only way to name it. */
+    fun channel(ctx: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return CHANNEL_ID
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "JARVIS approvals", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "A message or call JARVIS is waiting for your OK to send."
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
-            },
-        )
+        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "JARVIS approvals", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "A message or call JARVIS is waiting for your OK to send."
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                },
+            )
+        }
+        return CHANNEL_ID
+    }
+
+    /** Whether an approval would be seen at all: not with JARVIS's notifications off, nor
+     *  with this channel switched off in Android's settings. */
+    fun canAsk(ctx: Context): Boolean {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.getNotificationChannel(channel(ctx))?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun answerIntent(ctx: Context, id: String, answer: String, code: Int): PendingIntent =
@@ -730,13 +743,12 @@ object Decisions {
     private fun post(ctx: Context, row: DecisionEntity) {
         if (row.kind == "question") return postQuestion(ctx, row)
         try {
-            ensureChannel(ctx)
             val nid = notificationId(row.id)
             val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
                 PendingIntent.getActivity(ctx, nid, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
             val locked = DecisionCore.lockedText(row.kind)
-            val public = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            val public = NotificationCompat.Builder(ctx, channel(ctx))
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("JARVIS")
                 .setContentText(locked)
@@ -748,7 +760,7 @@ object Decisions {
             val cancel = NotificationCompat.Action.Builder(0, "Cancel", answerIntent(ctx, row.id, "cancel", nid + 2))
                 .setAuthenticationRequired(true)
                 .build()
-            val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            val n = NotificationCompat.Builder(ctx, channel(ctx))
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle(row.title)
                 .setContentText(row.body)
@@ -819,12 +831,11 @@ object Decisions {
      *  [DecisionActivity] like Send does; locked, only that JARVIS has a question. */
     private fun postQuestion(ctx: Context, row: DecisionEntity) {
         try {
-            ensureChannel(ctx)
             val nid = notificationId(row.id)
             val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
                 PendingIntent.getActivity(ctx, nid, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
-            val public = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            val public = NotificationCompat.Builder(ctx, channel(ctx))
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("JARVIS")
                 .setContentText(DecisionCore.LOCKED_QUESTION)
@@ -832,7 +843,7 @@ object Decisions {
             val options = DecisionCore.options(runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject()))
             val buttons = DecisionCore.questionButtons(options)
             val body = if (buttons.isEmpty()) "${row.body}\nOpen JARVIS to choose." else row.body
-            val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            val n = NotificationCompat.Builder(ctx, channel(ctx))
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(row.title)
                 .setContentText(body)

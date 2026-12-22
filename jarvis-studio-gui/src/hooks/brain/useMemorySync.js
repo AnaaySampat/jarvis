@@ -21,7 +21,7 @@ import { CONFIRMATIONS, forgetPhrasing, listPhrasings } from "../../brain/learne
 import { directStep } from "../../brain/directCommands";
 import { forgetApproval, usualApprovals } from "../../brain/memory/approvals";
 import { forgetContactChoice, listContactChoices } from "../../brain/memory/contactChoices";
-import { syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
+import { BRIEFING_SAVED, syncRoutineAlarms, wantsBriefing } from "../../brain/schedule/routines";
 import { briefingPlace, syncModelPlan } from "../../brain/operator/modelPlan";
 import { exchangeLessons } from "../../brain/lessonsNight";
 import { forgetLesson, lessons } from "../../brain/proof";
@@ -42,6 +42,7 @@ export function useMemorySync({
   syncMemoryRef,
   memorySyncedRef,
   vertexSaJson,
+  stored,
   storedRef,
   secretsReady,
   busyRef,
@@ -180,6 +181,30 @@ export function useMemorySync({
     return () => clearInterval(id);
   }, [syncMemoryRef]);
 
+  // What the phone's own calls need with JARVIS closed: the keyless model plan (MASTERPLAN
+  // F1) and the place a briefing takes its weather for. Handed over while JARVIS is open,
+  // since swiping it away kills this page at once; again when it steps back (below), with
+  // the day's waits.
+  const handOver = useCallback(async () => {
+    const place = await briefingPlace(
+      toBrainConfig(storedRef.current),
+      wantsBriefing(),
+      (pinned) => new LocationService(pinned).coords(),
+      () => ({ temp: tempUnit().param, wind: windUnit().param }),
+    );
+    // Read again: the place can take seconds, and a key may have changed meanwhile.
+    return syncModelPlan(toBrainConfig(storedRef.current), place, benchFromNative);
+  }, [storedRef]);
+  useEffect(() => {
+    // Before the keys are read the plan would be empty, and replace a good one.
+    if (!secretsReady || !inTauri()) return undefined;
+    const give = () =>
+      void handOver().catch((err) => console.error("[Model plan] not handed over:", err));
+    give();
+    globalThis.addEventListener(BRIEFING_SAVED, give);
+    return () => globalThis.removeEventListener(BRIEFING_SAVED, give);
+  }, [secretsReady, stored, handOver]);
+
   // The nightly memory digest (brain/memory/digest.ts). On the phone it runs overnight
   // while charging (brain/memory/overnight.ts): each time JARVIS steps back, tonight's
   // call is handed to native code, and its reply is applied the next time JARVIS opens.
@@ -202,17 +227,10 @@ export function useMemorySync({
         const night = await collectOvernight(memoryRef.current, cfg.vertexServiceAccountJson);
         await learned(night.result);
         if (document.visibilityState !== "visible") {
-          // About a minute before Android pauses this WebView: hand the phone the
-          // keyless model plan its background calls use (MASTERPLAN F1), then arm
-          // tonight's job on it.
+          // About a minute before Android pauses this WebView: hand the plan over, then
+          // arm tonight's job on it.
           if (night.native) {
-            const place = await briefingPlace(
-              cfg,
-              wantsBriefing(),
-              (pinned) => new LocationService(pinned).coords(),
-              () => ({ temp: tempUnit().param, wind: windUnit().param }),
-            );
-            const plan = await syncModelPlan(cfg, place, benchFromNative);
+            const plan = await handOver();
             await armOvernight(memoryRef.current, plan?.usable ?? 0, night.armed);
           }
           return;
@@ -251,7 +269,16 @@ export function useMemorySync({
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [secretsReady, listMemory, busyRef, listeningRef, storedRef, memoryRef, syncMemoryRef]);
+  }, [
+    secretsReady,
+    handOver,
+    listMemory,
+    busyRef,
+    listeningRef,
+    storedRef,
+    memoryRef,
+    syncMemoryRef,
+  ]);
 
   // The nightly look at what failed (LessonsNight.kt): what it proposed is taken when JARVIS
   // is looked at, and the failures it reads are handed over when JARVIS is left.

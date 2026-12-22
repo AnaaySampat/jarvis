@@ -26,6 +26,8 @@ public class LabReceiver extends BroadcastReceiver {
             if (active != null) active.render();
             setResultCode(1);
         }
+        String title = i.getStringExtra("dismiss");
+        if (title != null && Quiet.dismiss(title)) setResultCode(1);
         String text = i.getStringExtra("incoming"), from = i.getStringExtra("from");
         int index = Arrays.asList(State.CHATS).indexOf(from);
         if (text == null || index < 0) return;
