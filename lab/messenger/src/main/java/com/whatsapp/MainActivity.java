@@ -145,6 +145,12 @@ public class MainActivity extends Activity {
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16), dp(44), dp(16), dp(40));
+        // Android 15 and later draw an app behind the keyboard; a chat app keeps its text box above it.
+        page.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30)
+                v.setPadding(dp(16), dp(44), dp(16), Math.max(dp(40), insets.getInsets(WindowInsets.Type.ime()).bottom));
+            return insets;
+        });
         page.setBackgroundColor(0xfff1efff);
         TextView banner = label("LAB   /   MESSENGER", 18);
         banner.setBackgroundColor(0xff342679);
