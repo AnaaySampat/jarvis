@@ -30,7 +30,7 @@
     {"app":"open"},
     {"say":"Send the calculator to Papa on WhatsApp again"},
     {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}},
-    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"reply":{"contains":"within 2 hours"}},"ms":120000},
     {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}},
     {"adb":["shell","am","start","-a","android.settings.APPLICATION_DETAILS_SETTINGS","-d","package:com.jarvis.app"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Storage"}}},

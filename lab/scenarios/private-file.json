@@ -17,7 +17,7 @@
     {"waitFor":{"ui":{"text":"Calculator.html"}}},
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
+    {"waitFor":{"reply":{"contains":"within 2 hours"}},"ms":120000},
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},

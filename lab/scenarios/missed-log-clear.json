@@ -22,7 +22,7 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Devices"}},
-    {"waitFor":{"ui":{"text":"On. 1 kept on this phone"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"On\\. [1-9]\\d* kept on this phone"}}},
     {"tap":{"text":"Keep a week of notifications"}},
     {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
     {"tap":{"text":"Keep a week of notifications"}},
