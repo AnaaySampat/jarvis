@@ -88,6 +88,7 @@ export default function SetupCheck({ sysInfo, pcState, onNavigate, onPair, onTes
             <button
               type="button"
               className={`sp-btn${it.status === "fix" ? " sp-btn--primary" : " sp-btn--quiet"}`}
+              aria-label={`${it.fix.label}: ${it.title}`}
               onClick={() => void fix(it.fix.action)}
             >
               {it.fix.label}
