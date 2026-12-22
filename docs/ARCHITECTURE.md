@@ -769,7 +769,9 @@ visible (`brain/decisions.ts`, which remembers the contact choice and records a 
 answer in the approval ledger). `decision_take` leaves out rows answered by "app", which the
 card's turn reports; the home's Waiting card passes `by: "list"`, since no turn waits on it,
 and takes them right after its answer. Without a native
-side (browser, desktop) the card alone asks, as before.
+side (browser, desktop) the card alone asks, as before. An approved call or message the phone
+never confirmed ends `unverified`, not `failed`: the notice and a routine's say so, and the
+turn gets `native_outcome_unknown`, so it isn't proposed again.
 
 A name that matches several people is a **question decision** (kind `question`, same table,
 same commands; no new bridge command). `runComm`'s `askWhichOne` asks core
@@ -897,7 +899,8 @@ or add a mid-task step that needs the WebView awake.
   container is rated by its children's button-length labels (three words at most, so not a
   message's preview), R2 at most. An R2 step without consent asks on a notification, and the
   OK covers that step only (a coordinate tap goes ahead only if nothing else risky is under
-  it by then); with no answer, or at R3, the task suspends. `enter` is R2 in any messaging goal. A lookup
+  it by then); with no answer, or at R3, the task suspends. After a Send that may have gone out,
+  every R2 step needs a new OK, whatever was agreed before. `enter` is R2 in any messaging goal. A lookup
   goal may walk through sensitive areas (security, permissions) without becoming R3. That
   is judged per part of a chained goal (`goalClauses`): "turn on Bluetooth and tell me my
   security patch level" stays R1, but a part that changes something in a sensitive area
@@ -921,7 +924,11 @@ or add a mid-task step that needs the WebView awake.
   may already be met. The checker makes one check per part of the goal; give-up and
   `unverified` endings name the parts it saw met ("Done: …; not done: …"). It sees the last
   20 steps plus a one-line digest of earlier moves, so a long chain's first app isn't lost.
-  Running out of quota after acting says what was last done.
+  Running out of quota after acting says what was last done. A failed Send (`FailedSend`) is
+  checked before the checker on every ending, `done` or a give-up: one Android refused before
+  the press (`NOT_PRESSED`, shared with `WorkflowCore.kt`) can't end as sent, and one it never
+  confirmed ends `unverified`, saying it may have gone out, unless the message shows in the
+  chat. Only a send that worked settles it.
 - **Evidence the system records.** A goal that ends on playback uses
   `AudioManager.isMusicActive` as ground truth: silence rejects a `done` without asking the
   checker. When another part follows the play part ("play lofi, then message Priya"), the

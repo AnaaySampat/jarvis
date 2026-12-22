@@ -2,7 +2,7 @@
   "id": "one-flight-alarm",
   "title": "The model sets exactly one 07:00 alarm for the flight",
   "kind": "state",
-  "checks": ["several-commands-04"],
+  "checks": ["several-commands-04","second-pass-09"],
   "needs": ["clock-state"],
   "model": [
     {"toolCalls":[{"name":"set_alarm","args":{"hour":7,"minute":0}}]},

@@ -105,16 +105,16 @@
     {"waitFor":{"log":{"tag":"LabWebView","matches":"Find chat\\s+Verified[^]*When you say\\s+find a chat[^]*Ready\\. Say “run Find chat” or “find a chat”"}}},
     {"drift":"textonly"},
     {"tap":{"text":"Run"}},
-    {"waitFor":{"log":{"tag":"JarvisWorkflow","matches":"replay .* drift: "}},"ms":60000},
+    {"waitFor":{"log":{"tag":"JarvisWorkflow","matches":"replay .* (?:drift|postcondition_failed): "}},"ms":60000},
     {"app":"open"},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"Find chat\\s+Disabled[^]*Off after a run that didn't go as recorded"}}},
-    {"waitFor":{"ui":{"text":"so “Find chat” is off until you record it again"}}},
+    {"waitFor":{"ui":{"text":"“Find chat” is off until you record it again"}}},
     {"tap":{"text":"Test again"}},
     {"waitFor":{"ui":{"text":"“Find chat” is back to learning: test-run it 3 times."}}}
   ],
   "expect": [
     {"log":{"tag":"LabWebView","matches":"Find chat\\s+Learning[^]*Learning: 0/3 verified test runs"}},
-    {"log":{"tag":"JarvisWorkflow","matches":"replay [^\\n]* drift: "}},
+    {"log":{"tag":"JarvisWorkflow","matches":"replay [^\\n]* (?:drift|postcondition_failed): "}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?=[^\\n]*\"name\":\"Find chat\")(?=[^\\n]*\"status\":\"candidate\")"}},
     {"messenger":{"direction":"out","count":0}},
     {"model":{"chat":0,"operator":0,"other":0,"check":0}}

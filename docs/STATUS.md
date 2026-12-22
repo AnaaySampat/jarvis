@@ -18,6 +18,26 @@ home; the startup screen, Blip and the 3D home drew; "what's the weather" and "w
 dead Gemini key Google's 401 became "An API key was refused… Check your keys" with Open API keys; no crash and no
 unhandled rejection. Models, voice and phone control weren't run there.
 
+**Emulator lab, 2026-12-21/22** (branch `claude/proving-ground`, unreleased; [lab/README.md](../lab/README.md)). JARVIS runs on
+cloud emulators against a fake internet and a stand-in messenger, and each scenario is judged from Android's own state.
+Last full run (12-22, `c041a9f`, before the review fixes below): 202 of 203 scenarios passed, none failed, one blocked by its own
+wrong expectation; 157 of the 159 checks they cover. All five planted bugs were caught. An emulator pass isn't "Live": models are scripted, and nothing here covers voice, earbuds, a PC,
+a TV, the real WhatsApp or how good a real model's answers are. Checks that need a phone stay in
+[TESTS-NEEDED.md](TESTS-NEEDED.md).
+- *Fixed, and seen working in the lab:* a failed Send told as sent; a frozen screen blamed on the model; a tap on a
+  notification stopping the wake word and an approved task; "Calling" said before the call connected; a phone task
+  ending well with only JARVIS on screen; a playbook's Send called unsent when it may have gone; a playbook ended by one
+  refused tap; the recording pill covering the button being recorded; a finished recording lost; model failures told as
+  a spent quota; standing reminders missing a message that came while JARVIS restarted, or firing on your own reply; a
+  WhatsApp command run again after a restart, or lost during one.
+- *Fixed after an independent code review (12-22):* a failed Send that a give-up could still turn into done; a Send that
+  may have gone out told as "nothing was sent"; a call or message approved on the notification and never confirmed told
+  as failed.
+- *Fixed, in unit tests only:* Telegram commands given to the app once; "when my PC is offline" waiting for the PC link.
+- *Open:* starting the wake word holds the main thread for about 0.6 s on the cloud emulators. Reloading the page while
+  a Telegram command is being answered leaves its sender without an answer until the next start. A WhatsApp command cut off by swiping JARVIS away is dropped with no notice (it never runs
+  twice).
+
 **Published before it: v3.1.0 (2026-12-04)**, built and signed by the release workflow from its tag. The v3.0.0 GitHub release
 is no longer up, so 2.5.6-RC3 installs update straight to 3.1.0. 3.1.0 was tagged at the developer's call with nothing
 added since 3.0.0 run on a device (chained commands, direct commands from words, learned phrasings, the editor, the

@@ -13,6 +13,15 @@ PC, so nothing here has run.
 - [ ] **PC off, JARVIS closed.** Switch the PC off with JARVIS closed, send a command and tap the notice: after about 20
   seconds the reply asks to send it again, and the second one runs.
 
+## Real calls (added 2026-12-22)
+
+On a phone with a SIM; the test phone has none.
+
+- [ ] **One real call.** "Call <contact>", tap Call: JARVIS says "Calling" only once the phone is calling.
+- [ ] **During another call.** While on a call, approve a second one on the notification: it says JARVIS couldn't confirm the
+  call, not that it couldn't place it.
+- [ ] **Two SIMs.** Leave Android's SIM chooser open for over 8 seconds, then pick one: the same, and the call goes through.
+
 ## JARVIS checks itself, and answering from the home screen (added 2026-12-21)
 
 Branch `claude/proving-ground`. Unit tests pass and the lab ran it on emulators; these are what an emulator can't settle.
@@ -150,8 +159,8 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
   next clash warns.
   *(2026-12-17 run, see STATUS: on by default confirmed; turning it off and the clash itself not run.)*
 - [ ] **Waiting list.** Ask JARVIS to message someone and leave the card until it times out. Back on the home screen,
-  "Waiting for you" lists the message with Send and Cancel and the minutes left. Send sends it once; the same send on
-  the notification then says it was already answered. Nothing waiting: the card isn't there.
+  "Waiting for you" lists the message with Send and Cancel and the minutes left. Send sends it once, and the
+  notification goes away. Nothing waiting: the card isn't there.
   In the chat, that send's row changes from "Not run" to what happened without leaving the app.
 - [ ] **A phone task's step isn't in the list.** While a phone task waits on "Allow this step?", open JARVIS: the
   Waiting card doesn't show it. Go back to the app and tap Allow on the notification: the step runs.
@@ -165,8 +174,8 @@ Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; 
   reminders lists it with the date. Cancel, then Cancel again: it leaves the list and the agenda, and nothing rings.
 - [ ] **Routine ask "Not now".** Let a routine that needs a yes ask with JARVIS closed: the notification has Do it
   and Not now. Not now clears it and nothing runs.
-- [ ] **Phone approvals in Memory.** Send a message and tap "Always allow". Memory ▸ Approvals lists it with Forget;
-  Forget removes it and the next send asks again. After picking one of several Priyas, Memory ▸ Contact picks lists
+- [ ] **Phone approvals in Memory.** Memory ▸ Approvals lists saved approvals with Forget, and Forget removes one (nothing
+  offers "Always allow" for a message any more, so every send asks). After picking one of several Priyas, Memory ▸ Contact picks lists
   the pick; Forget there makes "message Priya" ask which one again.
   *(2026-12-17 run, see STATUS: Forget (with Confirm) cleared WhatsApp, SMS and MCP rows; "Always allow" and Contact
   picks not run.)*
@@ -520,7 +529,8 @@ version.
   *(2026-12-17 run, see STATUS: Send on the notification opened WhatsApp with the file attached and the result said
   "attached", not "sent"; the phone stayed unlocked, so the lock and unlock part not run.)*
 - [ ] **Cancel.** Tap Cancel on the card or the notification: WhatsApp doesn't open and nothing is attached.
-- [ ] **Locked.** Tap Send on the notification while the phone is locked: it says to unlock; nothing opens.
+- [ ] **Locked.** While the phone is locked the notification says only "JARVIS needs your OK to send a message" and
+  has no Send. Tapping it asks for the unlock; nothing opens before that.
 - [ ] **Not WhatsApp.** "send that page to Dad by SMS": JARVIS says it can only attach files on WhatsApp; nothing
   opens.
   *(2026-12-17 run, see STATUS: FAILS: JARVIS offered a words-only SMS card instead of refusing.)*
@@ -691,7 +701,8 @@ the task journal (a new database, `jarvis_log.db`, is created beside it).
   *(2026-12-17 run, see STATUS: Send on the card and Cancel on the notification confirmed; Send on the notification
   with the card still open, and Cancel on the card, not run.)*
 - [ ] **Unlock first.** With a parked approval, lock the phone: the lock screen shows only "JARVIS needs your OK to send
-  a message", never the person or the words. Tap Send: Android asks for the unlock, and only then it sends.
+  a message", never the person or the words, and no Send. Tap it: Android asks for the unlock. Nothing goes out until you then
+  tap Send.
 - [ ] **Parked, then sent later.** Ask for a message and leave the card for 90 s: the reply says it's waiting on a
   notification for 2 hours. Swipe JARVIS away from Recents, wait a few minutes, tap Send on the notification (phone
   unlocked): WhatsApp opens and sends, then "JARVIS sent it" is posted; with no internet or WhatsApp missing, "JARVIS
@@ -763,8 +774,8 @@ Unit tests and Rust checks only, plus the Build APK workflow compiling the Kotli
   reading goes on. Say "Hey Jarvis, torch on" just as a slow turn is finishing: its reply is read only after you
   stop speaking, and isn't sent as a request.
 - [ ] **An unanswered approval.** "Message Mum I'm on my way", and leave the approval card alone for 90 s: it
-  closes, nothing is sent, the reply says you didn't answer in time (not that you declined), and Tasks lists the
-  request under Needs you. Do the same with "open WhatsApp and send Mum hi": the phone task never starts.
+  closes, nothing is sent, and the reply says you can still tap Send on the notification in the next 2 hours (not that
+  you declined). Do the same with "open WhatsApp and send Mum hi": the phone task never starts.
 - [ ] **Failures in plain words.** With airplane mode on, ask "what's the capital of Peru?": "You're offline…" with
   **Try again**; turn the network back on and tap it: the question is asked again and answered. Put a wrong Groq
   key as the only key and ask anything: "An API key was refused…" with **Open API keys**, which opens Settings ▸ API
@@ -915,8 +926,8 @@ screens), `NativeOperator.kt`, `WorkflowRunner.kt`, `GestureCameraService.kt` an
   a British English voice on an English phone. "Open speech settings" opens Android's text-to-speech screen.
 - [ ] **Power sheet and settings rows.** ⏻ ▸ Mute media mutes (it used to open Settings). Wi-Fi, Bluetooth, Sound,
   Battery and Settings rows, and every Check my setup fix button, open their screens.
-- [ ] **Stop messages.** With no key set, a request shows "Set up an AI provider before continuing." in the chat, not
-  the generic line.
+- [ ] **Stop messages.** With no key set, a request shows "Set up an AI provider in Settings → API Keys, then resend your
+  request." in the chat, not the generic line.
 
 ## The OpenClaw-inspired set (added 2026-12-11)
 
@@ -1066,7 +1077,7 @@ Build: a release APK of the commit that narrowed `uncertain_previous_effect`. Ch
 alarm list, the torch, `adb shell settings get global zen_mode`), not JARVIS's reply.
 
 - [ ] **Alarm, then something else.** "Set an alarm for 7am and turn on do not disturb": both happen. The reply opens
-  "Here's where that stands", marks the alarm "(unconfirmed)" and doesn't say "failed". Same for "set a timer for 10
+  "Here's where that stands", says "Not confirmed: Sent the 07:00 alarm request" and doesn't say "failed". Same for "set a timer for 10
   minutes and an alarm for 6am" and "remind me to call mum at 6pm and dad at 7pm". (Since the second pass the first
   two run as a direct chain with no model call; the reminder pair still goes to the model.)
 - [ ] **Two switches, one per round.** "Turn on the torch, check the weather and turn on do not disturb" (not a
@@ -1382,8 +1393,8 @@ Build: a release APK of the commit that added `oneStep.ts`. Check each action ag
   disturb", "turn it off". Check each against Android (the torch, `settings get global zen_mode`). Since 11-30 a
   Groq reply in words is taken as the answer instead of handing the request to another model, so a fake "done"
   here would mean that change made actions less safe on Groq.
-- [ ] **One step, one model call.** "Set a timer for 5 minutes", "message <contact> saying I'm not coming": the
-  reply is the receipt (or the Send/Cancel prompt), and Tool performance shows 1 model call.
+- [ ] **One step, one model call.** "Message <contact> saying I'm not coming": the reply is the Send/Cancel
+  prompt, and Tool performance shows 1 model call. ("Set a timer for 5 minutes" runs directly, with none.)
 - [ ] **A mismatch still gets reviewed.** Ask for Do Not Disturb off: if the model touches anything else, the reply
   says Do Not Disturb is still unconfirmed.
 
@@ -1436,8 +1447,8 @@ home cards. Still open below.
   the Device, Battery, Network and Action log cards are off unless switched on; the Status card only
   appears while something needs fixing (turn Accessibility off to see it).
 - [ ] **Shorter Settings.** Settings shows Voice, API Keys, Intelligence, Devices, Interface and a closed
-  Advanced row. Tap Advanced, open Location, press Back: Advanced is still open. The weather card's Set
-  location button and the command palette's "Routing" both land on their pages.
+  Advanced row. Tap Advanced, open Location, press Back: Advanced is still open. The command
+  palette's "Routing" lands on its page. (The phone home no longer shows the weather card with Set location.)
   *(2026-12-17 run, see STATUS: the list and Back from Advanced ▸ Calendar confirmed; Location, Set location and
   "Routing" not run.)*
 

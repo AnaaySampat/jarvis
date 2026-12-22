@@ -8,7 +8,7 @@ const places = new Set(['emulator', 'phone', 'person']);
 const needs = new Set([
   'messenger', 'accessibility', 'notification_access', 'calendar', 'dnd_access',
   'clock_app', 'mcp_server', 'web', 'lockscreen', 'overnight', 'camera', 'pc',
-  'tv', 'cast', 'bluetooth', 'real_whatsapp', 'telegram', 'voice', 'eyes',
+  'tv', 'cast', 'bluetooth', 'real_whatsapp', 'telegram', 'voice', 'eyes', 'sim_card',
 ]);
 
 test('open items match the backlog in section order', () => {

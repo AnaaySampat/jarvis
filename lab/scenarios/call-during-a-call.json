@@ -1,0 +1,36 @@
+{
+  "id": "call-during-a-call",
+  "title": "A second call approved while the first is on is said to be unconfirmed, not failed",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","notifications","native-controls","window-dump"],
+  "setup": {"contacts":true},
+  "steps": [
+    {"say":"Call Papa"},
+    {"waitFor":{"notification":{"title":"Call Papa (+1 555 0100)?"}}},
+    {"tap":{"text":"Call"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"permissioncontroller"}}},
+    {"tap":{"text":"Allow"}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Call Papa"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Call Papa \\(\\+1 555 0100\\)\\?[^]*?actions=\\[Call, Cancel\\]"}}},
+    {"app":"home"},
+    {"notification":{"tap":"Call"}},
+    {"waitFor":{"log":{"tag":"JarvisDecisions","matches":"approved by notification: ok=true"}},"ms":60000},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"say":"Call Papa"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Call Papa \\(\\+1 555 0100\\)\\?[^]*?actions=\\[Call, Cancel\\]"}}},
+    {"app":"home"},
+    {"notification":{"tap":"Call"}},
+    {"waitFor":{"notification":{"title":"JARVIS couldn't confirm the call"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"JarvisDecisions","matches":"approved by notification: ok=false state=unverified"}},
+    {"notification":{"title":"JARVIS couldn't place the call","present":false}},
+    {"notification":{"title":"Call Papa (+1 555 0100)?","present":false}},
+    {"model":{"chat":0,"operator":0}},
+    {"messenger":{"direction":"out","count":0}}
+  ]
+}

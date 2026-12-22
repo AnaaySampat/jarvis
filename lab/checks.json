@@ -36,6 +36,36 @@
     ]
   },
   {
+    "id": "real-calls-01",
+    "section": "Real calls (added 2026-12-22)",
+    "title": "One real call",
+    "where": "phone",
+    "why": "The emulator has a pretend network, so only a real SIM can show how a real call is seen.",
+    "needs": [
+      "sim_card"
+    ]
+  },
+  {
+    "id": "real-calls-02",
+    "section": "Real calls (added 2026-12-22)",
+    "title": "During another call",
+    "where": "phone",
+    "why": "The lab runs it on a pretend network; a real one may report the second call differently.",
+    "needs": [
+      "sim_card"
+    ]
+  },
+  {
+    "id": "real-calls-03",
+    "section": "Real calls (added 2026-12-22)",
+    "title": "Two SIMs",
+    "where": "phone",
+    "why": "The emulator has one SIM, so Android never asks which to use.",
+    "needs": [
+      "sim_card"
+    ]
+  },
+  {
     "id": "checks-itself-01",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "Answer from the home screen",

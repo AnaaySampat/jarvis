@@ -1,0 +1,31 @@
+{
+  "id": "failed-send-give-up",
+  "title": "Giving up after a Send that failed is not turned into done by a checker that says it was sent",
+  "kind": "state",
+  "checks": [],
+  "needs": ["messenger","accessibility","notifications"],
+  "model": [
+    {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat","consequence":"look"}}]},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Papa"}}},
+    {"for":"operator","operator":{"do":"set_text","target":{"id":"entry"},"text":"blue kite"}},
+    {"for":"operator","operator":{"do":"tap","target":{"id":"send"},"commits":true}},
+    {"for":"operator","operator":{"do":"done","summary":"Sent blue kite"}},
+    {"for":"operator","operator":{"do":"fail","summary":"I couldn't send it."}},
+    {"for":"check","text":"{\"checks\":[{\"need\":\"Send blue kite\",\"met\":true,\"evidence\":\"blue kite\"}],\"verdict\":\"pass\",\"summary\":\"Sent blue kite to Papa\"}"},
+    {"toolCalls":[{"name":"reply","args":{"text":"It wasn't sent.","done":false}}]},
+    {"for":"other","text":"{\"status\":\"failed\",\"completed\":[],\"remaining\":[\"message\"]}","when":"\"results\""}
+  ],
+  "steps": [
+    {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
+    {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
+    {"waitFor":{"notification":{"title":"Allow this step?"}}},
+    {"app":"home"},
+    {"notification":{"tap":"Allow"}},
+    {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok="}},"ms":60000}
+  ],
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"log":{"tag":"JarvisWW","matches":"^(?![^]*onDestroy)"}},
+    {"log":{"tag":"JarvisOperator","matches":"finished ok=false error=incomplete: [^\\n]*couldn't send it"}}
+  ]
+}
