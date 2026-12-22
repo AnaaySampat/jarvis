@@ -138,7 +138,8 @@ Turn on Memory ▸ Playbooks ▸ Learn from my phone tasks ▸ App Atlas first (
 - [ ] **Switch off.** Turn App Atlas off: the request goes through the usual operator again, and the shadow-on skill shows
   as off. Turn it on: it's ready again.
 - [ ] **Forget.** "Forget the messages from Dad": kept phone tasks that mention Dad go, JARVIS says how many, and a
-  playbook you recorded yourself stays. "Forget WhatsApp" also removes the "send … to …" skill.
+  playbook you recorded yourself stays (with App Atlas off: a task that became a skill leaves the kept list, and the
+  skill has no name in it). "Forget WhatsApp" also removes the "send … to …" skill.
 
 ## Reaching new features from the app (added 2026-12-17)
 

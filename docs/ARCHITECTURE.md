@@ -1514,7 +1514,9 @@ Check which one a feature reads. (A fourth store keeps what worked, not what was
    **last** tap is consequential (Send) compiles with that tap left to the user
    (`handoff: {label}`): no selector is kept, the replay stops before it, leaves the app in
    front, and the result says nothing was sent.
-   `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model: each
+   `WorkflowRunner.kt` (`WorkflowCore.kt`, JVM-tested) replays it with no model (a tap Android refused
+   before pressing anything, `stale_observation`, is looked at again up to three times;
+   no other failure is retried): each
    selector must match exactly one node, every postcondition is polled, and only then is a
    receipt issued, which the store re-validates in the core. Test runs from the Memory view
    count toward promotion; drift or a failed postcondition disables the workflow (a name that
