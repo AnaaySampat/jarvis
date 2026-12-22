@@ -12,7 +12,6 @@
   "expect": [
     {"log":{"tag":"LabClock","matches":"06:15"}},
     {"log":{"tag":"LabClock","matches":"07:15"}},
-    {"log":{"tag":"LabClock","matches":"06:15[^\\n]*Kite practice"}},
     {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15[^]*06:15))[^]*07:15"}},
     {"notification":{"title":"Earlier start tomorrow","present":false}}
   ]

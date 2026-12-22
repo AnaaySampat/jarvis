@@ -17,7 +17,7 @@
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Devices"}},
     {"tap":{"text":"Include calendar events"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Include calendar events\"[^\\n]*aria-checked=true|aria-checked=true[^\\n]*Include calendar events"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Include calendar eventsOn\\."}}},
     {"tap":{"text":"Close settings"}},
     {"say":"What did I miss today?"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000}

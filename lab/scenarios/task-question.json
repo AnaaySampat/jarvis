@@ -56,6 +56,6 @@
     {"notification":{"title":"Which Priya?","present":false}},
     {"log":{"tag":"JarvisOperator","matches":"finished ok=false error=question_unanswered: .*got no answer"}},
     {"log":{"tag":"JarvisOperator","matches":"the user chose \"Priya Mehta\""}},
-    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*got no answer"}}
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=[^\\n]*got no answer"}}
   ]
 }

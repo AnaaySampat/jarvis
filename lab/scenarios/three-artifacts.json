@@ -8,13 +8,15 @@
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Kite notes","request":"Write a document about Kite notes"}}]},
     {"for":"other","text":"# Kite notes\nPaper kites fly high."},
     {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}"},
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Tide notes","request":"Write a document about Tide notes"}}]},
     {"for":"other","text":"# Tide notes\nThe tide turns at noon."},
     {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}"},
     {"toolCalls":[{"name":"make_artifact","args":{"kind":"doc","title":"Star notes","request":"Write a document about Star notes"}}]},
     {"for":"other","text":"# Star notes\nThe brightest star is Sirius."},
     {"toolCalls":[{"name":"reply","args":{"text":"Ready.","done":false}}]},
-    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}","times":"always"}
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"document\"],\"remaining\":[]}"}
   ],
   "steps": [
     {"say":"Write a document titled Kite notes"},

@@ -12,6 +12,7 @@
   ],
   "steps": [
     {"adb":["shell","cmd","notification","disallow_dnd","com.jarvis.app"]},
+    {"adb":["shell","cmd","notification","disallow_listener","com.jarvis.app/com.jarvis.phone.JarvisNotificationListener"]},
     {"say":"Make a routine called kite break for 8:02 pm every day: turn on do not disturb and set volume to 20 percent"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},

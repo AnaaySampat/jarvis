@@ -18,14 +18,12 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Tasks"}},
-    {"tap":{"text":"Tool performance · 1/1 tasks verified"}},
     {"tap":{"text":"Tool performance · 1/1 tasks verified"}}
   ],
   "expect": [
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to Pune"}},
     {"log":{"tag":"LabRequests","matches":"chat [^\\n]*tools=(?!.*set_my_location).*load_tools.*Set my home location to Pune[^]*chat .*tools=.*set_my_location.*Set my home location to Pune"}},
     {"ui":{"text":"Pinned your location to Pune"}},
-    {"log":{"tag":"LabWebView","matches":"Set my home location to Pune[^\\n]*\\([2-4] calls[^\\n]*tools"}},
     {"log":{"tag":"LabWebView","matches":"Set my home location to Pune[^\\n]*\\([2-4] calls[^\\n]*tools"}}
   ]
 }

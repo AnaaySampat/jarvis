@@ -142,6 +142,7 @@
     {"app":"open"},
     {"say":"Send running late to Papa on WhatsApp"},
     {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"running late"}},"ms":45000},
+    {"notification":{"dismiss":"JARVIS finished"}},
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Device locked"}}},

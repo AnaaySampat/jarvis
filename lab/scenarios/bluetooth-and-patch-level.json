@@ -13,7 +13,7 @@
     {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Find which apps have device administrator access and revoke it","consequence":"change"}}]},
     {"for":"operator","operator":{"do":"open_app","name":"Settings"}},
-    {"for":"operator","operator":{"do":"tap","target":{"text":"Apps"}}},
+    {"for":"operator","operator":{"do":"tap","target":{"text":"Apps · Assistant, recent apps, default apps"}}},
     {"toolCalls":[{"name":"reply","args":{"text":"I need you for that.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
   ],

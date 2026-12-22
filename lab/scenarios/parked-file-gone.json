@@ -37,7 +37,7 @@
     {"tap":{"text":"Storage & cache"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Clear cache"}}},
     {"tap":{"text":"Clear cache"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 0 B"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 0 (?:B|byte)"}}},
     {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
     {"notification":{"tap":"Send"}},
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"JARVIS couldn't attach Calculator\\.html\\n[^\\n]*isn't on the phone any more, so nothing was attached or sent"}},"ms":45000}

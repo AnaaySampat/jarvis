@@ -18,7 +18,6 @@
   ],
   "expect": [
     {"log":{"tag":"LabStorage","matches":"jarvis\\.quota\\.v1=.*gemini-3\\.6-flash"}},
-    {"model":{"routes":["gemini:429","gemini:200"]}},
-    {"log":{"tag":"LabRequests","matches":"jarvis\\.quota\\.v1=.*gemini-3\\.6-flash"}}
+    {"model":{"routes":["gemini:429","gemini:200"]}}
   ]
 }

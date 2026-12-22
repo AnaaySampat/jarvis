@@ -36,6 +36,7 @@
     {"tap":{"text":"OK"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
     {"adb":["shell","input","keyevent","KEYCODE_HOME"]},
+    {"notification":{"dismiss":"Earlier start tomorrow"}},
     {"adb":["shell","settings","put","global","stay_on_while_plugged_in","7"]},
     {"adb":["shell","input","keyevent","KEYCODE_SLEEP"]},
     {"adb":["shell","input","keyevent","KEYCODE_WAKEUP"]},

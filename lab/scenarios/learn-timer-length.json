@@ -6,21 +6,19 @@
   "needs": ["window-dump","request-details","debug-storage"],
   "model": [
     {"toolCalls":[{"name":"set_timer","args":{"seconds":300}}]},
-    {"toolCalls":[{"name":"reply","args":{"text":"Check Clock.","done":false}}]},
     {"toolCalls":[{"name":"set_timer","args":{"seconds":300}}]},
-    {"toolCalls":[{"name":"reply","args":{"text":"Check Clock.","done":false}}]},
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
   ],
   "steps": [
     {"say":"Pop a 5 min timer on"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"waitFor":{"model":{"chat":2}}},
+    {"waitFor":{"model":{"chat":1}}},
     {"adb":["shell","am","start","-W","-a","android.intent.action.SHOW_TIMERS"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"deskclock [^\\n]*(?:4:5[0-9]|4 minutes?,? (?:and )?5[0-9] seconds?)"}}},
     {"app":"open"},
     {"say":"Pop a 5 min timer on"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"waitFor":{"model":{"chat":4}}},
+    {"waitFor":{"model":{"chat":2}}},
     {"adb":["shell","am","start","-W","-a","android.intent.action.SHOW_TIMERS"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"deskclock [^\\n]*(?:4:5[0-9]|4 minutes?,? (?:and )?5[0-9] seconds?)"}}},
     {"app":"open"},
@@ -30,9 +28,9 @@
     {"app":"open"}
   ],
   "expect": [
-    {"model":{"chat":4}},
+    {"model":{"chat":2}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.learned-phrasings\\.v1=.*pop # min timer on.*\"seen\":2"}},
     {"log":{"tag":"LabRequests","matches":"^(?![^]*chat .*Pop a 3 min timer on)[^]*Pop a 5 min timer on"}},
-    {"log":{"tag":"LabWebView","matches":"Pop a 3 min timer on[^]*3 minutes timer request"}}
+    {"log":{"tag":"LabWebView","matches":"Pop a 3 min timer on[^]*Asked Clock to set a timer for 3 minutes"}}
   ]
 }

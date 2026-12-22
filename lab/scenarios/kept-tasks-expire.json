@@ -5,6 +5,7 @@
   "checks": ["f6-playbooks-11"],
   "needs": ["messenger","accessibility","notifications","accessible-taps","window-dump"],
   "model": [
+    {"for":"other","when":"ALREADY REMEMBERED","text":"[]","times":"always"},
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},
     {"for":"operator","operator":{"do":"tap","target":{"text":"Papa","id":"conversations_row_contact_name"}}},
     {"for":"operator","operator":{"do":"done","summary":"Opened Papa's chat"}},

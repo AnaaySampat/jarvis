@@ -10,6 +10,9 @@
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
     {"for":"other","status":429,"body":{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You exceeded your current quota. Quota exceeded for metric: generate_content_free_tier_requests, limit: 20. GenerateRequestsPerDayPerProjectPerModel-FreeTier"}}},
     {"for":"other","text":"It is 23 degrees and clear in Lab City."},
+    {"toolCalls":[{"name":"set_volume","args":{"level":20}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Done.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}"},
     {"toolCalls":[{"name":"reply","args":{"text":"Lima.","done":false}}]}
   ],
   "steps": [
@@ -39,6 +42,8 @@
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:00\\s?PM"}}},
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for kite break\\nIt is 23 degrees and clear in Lab City\\."}},"ms":240000},
     {"app":"open"},
+    {"waitFor":{"device":{"volume.music":20}},"ms":90000},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"What is the capital of Peru?"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"ui":{"text":"Lima."}}}
@@ -46,6 +51,6 @@
   "expect": [
     {"log":{"tag":"LabRequests","matches":"\\nother (\\S+ \\S+) 429 [^\\n]*Weather in [^]*\\nother \\S+ \\S+ 200 [^\\n]*Weather in (?![^]*\\nchat \\1 )[^]*\\nchat \\S+ \\S+ 200 [^\\n]*capital of Peru"}},
     {"log":{"tag":"RoutineBrief","matches":"briefing posted for kite break"}},
-    {"model":{"chat":3}}
+    {"model":{"chat":5}}
   ]
 }

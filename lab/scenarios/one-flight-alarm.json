@@ -6,7 +6,6 @@
   "needs": ["clock-state"],
   "model": [
     {"toolCalls":[{"name":"set_alarm","args":{"hour":7,"minute":0}}]},
-    {"toolCalls":[{"name":"reply","args":{"text":"Check the Clock app.","done":false}}]},
     {"for":"other","text":"{\"status\":\"succeeded\",\"completed\":[\"alarm\"],\"remaining\":[]}","when":"\"results\""}
   ],
   "steps": [
@@ -17,7 +16,7 @@
   ],
   "expect": [
     {"log":{"tag":"LabClock","matches":"^(?:(?:08:30|09:00)[^\\n]*\\n)*07:00[^\\n]*(?:\\n(?:08:30|09:00)[^\\n]*)*$"}},
-    {"model":{"chat":2}},
+    {"model":{"chat":1}},
     {"ui":{"text":"Unconfirmed"}}
   ]
 }

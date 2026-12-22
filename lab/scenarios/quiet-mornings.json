@@ -15,7 +15,7 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}},
-    {"adb":["shell","content","update","--uri","content://com.android.calendar/attendees","--bind","attendeeStatus:i:1","--where","event_id=1"]},
+    {"adb":["shell","content","insert","--uri","content://com.android.calendar/attendees","--bind","event_id:i:1","--bind","attendeeName:s:lab","--bind","attendeeEmail:s:lab","--bind","attendeeStatus:i:1","--bind","attendeeRelationship:i:1","--bind","attendeeType:i:1"]},
     {"say":"Set an alarm for 6:45 AM"},
     {"waitFor":{"log":{"tag":"LabClock","matches":"06:45"}}},
     {"app":"open"},

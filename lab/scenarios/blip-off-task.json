@@ -26,7 +26,8 @@
     {"tap":{"text":"Done"}},
     {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
     {"waitFor":{"notification":{"title":"Allow this step?"}},"ms":60000},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Blip, JARVIS's companion)[^]*com\\.jarvis\\.app STOP[^]*com\\.whatsapp "}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app STOP[^]*com\\.whatsapp "}}},
+    {"waitFor":{"log":{"tag":"LabOverlays","matches":"^(?![^]*Blip)[^]*\\S"}}},
     {"notification":{"tap":"Cancel"}},
     {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}},
     {"app":"open"},
@@ -44,7 +45,7 @@
     {"tap":{"text":"Done"}},
     {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
     {"waitFor":{"notification":{"title":"Allow this step?"}},"ms":60000},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.jarvis\\.app Blip, JARVIS's companion[^]*com\\.whatsapp |com\\.jarvis\\.app STOP[^]*com\\.jarvis\\.app Blip, JARVIS's companion"}}},
+    {"waitFor":{"log":{"tag":"LabOverlays","matches":"(?:^|\\n)Blip(?:\\n|$)"}}},
     {"notification":{"tap":"Cancel"}},
     {"waitFor":{"log":{"tag":"JarvisOperator","matches":"^(?=(?:[^]*?finished ok=false){2})(?!(?:[^]*?finished ok=false){3})"}}}
   ],
