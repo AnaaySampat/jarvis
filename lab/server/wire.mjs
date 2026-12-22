@@ -14,16 +14,21 @@ export function read(host, path, body) {
   const openai = path.endsWith("/chat/completions");
   if (!gemini && !openai) {
     const kind = /\/models\/?$/.test(path) ? "list" : provider && /:(predict|embedContent)$|\/embeddings$/.test(path) ? "other" : "web";
-    return { kind, provider, model: "", user: "", tools: [] };
+    return { kind, provider, model: "", user: "", answered: "", tools: [] };
   }
   const messages = body.contents ?? body.messages ?? [];
-  const user = messages.filter(m => !m.role || m.role === "user").map(m => words(m.parts ?? m.content)).filter(Boolean).at(-1) ?? "";
+  const said = m => !m.role || m.role === "user" ? words(m.parts ?? m.content) : "";
+  const last = messages.findLastIndex(said);
+  const user = last < 0 ? "" : said(messages[last]);
+  // What the tools answered since: a later round's prompt has no new words of the person's.
+  const answered = messages.slice(last + 1).flatMap(m => m.role === "tool" ? [words(m.content)]
+    : (m.parts ?? []).filter(p => p.functionResponse).map(p => JSON.stringify(p.functionResponse.response ?? ""))).join("\n");
   const system = words(body.systemInstruction?.parts ?? messages.find(m => m.role === "system")?.content);
   const tools = (body.tools ?? []).flatMap(t => t.functionDeclarations ?? [t.function]).map(t => t?.name).filter(Boolean);
   const kind = tools.includes("reply") ? "chat"
     : system.includes("independent completion checker") ? "check"
     : /^CURRENT SCREEN \(app:/m.test(user) ? "operator" : "other";
-  return { kind, provider: provider || (gemini ? "gemini" : "openai"), model: gemini?.[1] ?? body.model ?? "", user, tools };
+  return { kind, provider: provider || (gemini ? "gemini" : "openai"), model: gemini?.[1] ?? body.model ?? "", user, answered, tools };
 }
 
 // renderObs ranks controls before printing them. Only the bracketed index is a target.

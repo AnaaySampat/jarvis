@@ -63,9 +63,14 @@ function play(s, row) {
     return route ?? {status: 404, matched: false};
   }
   const queue = s.queues[row.kind];
-  const r = queue[0];
-  if (!r?.re.test(row.user)) return;
-  if (--r.remaining === 0) queue.shift();
+  const fits = r => r.re.test(row.user) || (row.answered && r.re.test(row.answered));
+  // One-time replies keep their order. A standing one ("always") with a `when` waits beside
+  // them for its own words, since the call it is for can come at any moment.
+  const standing = r => r.remaining === Infinity;
+  let r = queue.find(r => !standing(r) || fits(r));
+  if (r && !fits(r)) r = queue.find(r => standing(r) && r.when && fits(r));
+  if (!r) return;
+  if (--r.remaining === 0) queue.splice(queue.indexOf(r), 1);
   if (r.status || r.stallMs) return r;
   const op = r.operator && command(r.operator, row.user);
   if (op === null) return;
@@ -131,7 +136,7 @@ export function start(port = 8787) {
       }
       const clean = v => secrets.filter(Boolean).reduce((t,key) => t.replaceAll(key,"[redacted]"), String(v))
         .replace(/lab-(?:gemini|groq)-\d+/gi, "[redacted]");
-      for (const field of ["user","model","path","host"]) row[field] = clean(row[field]);
+      for (const field of ["user","answered","model","path","host"]) row[field] = clean(row[field]);
       row.tools = row.tools.map(clean);
       s.requests.push(row);
       if (!reply) s.unexpected.push(row);

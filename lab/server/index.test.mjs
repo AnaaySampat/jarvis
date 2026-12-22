@@ -101,6 +101,31 @@ test("ordered repeats, web override, defaults and reload", async t => {
   assert.deepEqual(await l.get("requests"),[]);
 });
 
+test("a standing reply waits for its own words while the others keep their order", async t => {
+  const l = await lab(t, [
+    {when:"REMEMBERED",text:"digest",times:"always"},
+    {when:"first",text:"one"},{when:"second",text:"two"},
+  ]);
+  const ask = async q => (await l.gem(q)).status;
+  assert.deepEqual([await ask("second"),await ask("first"),await ask("ALREADY REMEMBERED"),await ask("second"),await ask("REMEMBERED")],
+    [500,200,200,200,200]);
+  // Listed last it stands too.
+  await l.get("load",{model:[{when:"first",text:"one"},{when:"REMEMBERED",text:"digest",times:"always"}]});
+  assert.deepEqual([await ask("REMEMBERED"),await ask("first")],[200,200]);
+});
+
+test("`when` also sees what the tools just answered, and only since the last thing said", async t => {
+  const l = await lab(t, [{when:"flashlight is on",text:"a"},{when:"flashlight is on",text:"b"},{when:"flashlight is on",text:"c"}]);
+  const gemini = contents => l.call("generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent",
+    {contents,tools:[{functionDeclarations:[{name:"reply"}]}]});
+  const user = text => ({role:"user",parts:[{text}]});
+  const result = {role:"user",parts:[{functionResponse:{name:"device_control",response:{summary:"The flashlight is on."}}}]};
+  assert.equal((await gemini([user("turn it on"),result])).status,200);
+  assert.equal((await l.call("api.groq.com/openai/v1/chat/completions",{model:"test",tools:[{type:"function",function:{name:"reply"}}],
+    messages:[{role:"user",content:"turn it on"},{role:"tool",content:"The flashlight is on."}]})).status,200);
+  assert.equal((await gemini([user("turn it on"),result,user("thanks")])).status,500);
+});
+
 test("model discovery, place, weather and time are local and do not consume chat replies", async t=>{
   const l = await lab(t,[{text:"one"}]);
   const json = async path => (await l.call(path)).json();
