@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { overlays, swipeAway } from "./android.mjs";
+import { overlays, setClock, swipeAway } from "./android.mjs";
 import { alarms } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
@@ -24,6 +24,35 @@ test("a swipe Android didn't take is made again, and one that never lands is an 
   const never = phone({takes:Infinity});
   await assert.rejects(swipeAway(never,0),/still in Recents/);
   await assert.rejects(swipeAway(phone({takes:0}),0),/isn't in Recents/);
+});
+
+test("the clock goes forward to the time asked for, and says so when Android refuses", async () => {
+  // 21 December 2026, 16:30:10 at UTC-5.
+  const start = Date.UTC(2026,11,21,21,30,10);
+  const phone = allowed => {
+    let now = start;
+    const calls = [];
+    return {calls, now:()=>new Date(now - 5*3600_000).toISOString().slice(0,16), async shell(...args) {
+      if (args[0] === "date") return Math.floor(now/1000) + (args[1].includes("%z") ? " -0500" : "");
+      if (args[0] === "cat") return "812.34 100.00";
+      calls.push(args.slice(0,3).join(" "));
+      if (args[0] !== "cmd") return "";
+      if (args[1] !== allowed) throw Error("SecurityException: SET_TIME");
+      now = Number(args.at(-1));
+      return "";
+    }};
+  };
+  for (const [to,want] of [["23:25","2026-12-21T23:25"],["08:00","2026-12-22T08:00"],["+2h","2026-12-21T18:30"],
+    ["+38d 08:00","2027-01-29T08:00"],["+15d","2027-01-05T16:30"]]) {
+    const d = phone("alarm");
+    await setClock(d,to);
+    assert.equal(d.now(),want,to);
+    assert.equal(d.calls[0],"settings put global");
+  }
+  const other = phone("time_detector");
+  await setClock(other,"23:25");
+  assert.equal(other.now(),"2026-12-21T23:25");
+  await assert.rejects(setClock(phone("neither"),"23:25"),/won't let the lab set its clock.*SET_TIME/);
 });
 
 test("the card that is swiped is JARVIS's, wherever it is", async () => {

@@ -238,6 +238,7 @@ export async function boot(keep, show) {
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
     swipeAway: () => swipeAway({shell,screen}),
+    setClock: to => setClock({shell},to),
     async install(apk, messenger) {
       await target("install","-r",messenger);
       await target("install","-r",apk);
@@ -268,6 +269,36 @@ export async function boot(keep, show) {
       if (!keep) await target("emu","kill");
     },
   };
+}
+
+export const clockStep = /^(?=.)(?:\+(\d{1,3})([dhm]))?(?:^| |$)(?:([01]\d|2[0-3]):([0-5]\d))?$/;
+
+/** Moves the phone's clock forward: "23:25" is the next 23:25 there, "+2h" two hours on, "+38d 08:00" the
+ *  first 08:00 after 38 days. Alarms that fall due on the way go off, as they would. */
+export async function setClock({shell}, to) {
+  const [, n, unit, h, m] = to.match(clockStep) ?? [];
+  const [seconds, zone] = (await shell("date","+%s %z")).split(" ");
+  const offset = Number(zone[0] + "1") * (Number(zone.slice(1,3)) * 60 + Number(zone.slice(3,5))) * 60_000;
+  let at = Number(seconds) * 1000 + Number(n ?? 0) * ({d:1440,h:60,m:1}[unit] ?? 0) * 60_000;
+  if (h) {
+    const day = 86_400_000, midnight = Math.floor((at + offset) / day) * day - offset;
+    const next = midnight + (Number(h) * 60 + Number(m)) * 60_000;
+    at = next > at ? next : next + day;
+  }
+  if (!Number.isFinite(at)) throw Error("Cannot read the phone's clock");
+  await shell("settings","put","global","auto_time","0");
+  const there = async () => Math.abs(Number(await shell("date","+%s")) * 1000 - at) < 60_000;
+  let refused = "";
+  // Neither needs root. Which one a shell may use depends on the Android image.
+  for (const set of [
+    () => shell("cmd","alarm","set-time",at),
+    async () => shell("cmd","time_detector","suggest_manual_time","--elapsed_realtime",
+      Math.round(Number((await shell("cat","/proc/uptime")).split(" ")[0]) * 1000),"--unix_epoch_time",at),
+  ]) {
+    try { await set(); } catch (e) { refused ||= e.message; }
+    if (await there()) return;
+  }
+  throw Error("This Android won't let the lab set its clock" + (refused && ": " + refused));
 }
 
 /** Swipes JARVIS out of Recents, which stops its page. A slow phone doesn't always take the

@@ -80,7 +80,8 @@ const lab = {
   /** JARVIS's windows floating over other apps, one name a line: "Blip" is one no screen reader sees. */
   LabOverlays: async d => overlays(await d.shell("dumpsys","window","windows")),
   LabRequests: async () => (await control("requests")).map(r=>
-    [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user)].join(" ")).join("\n"),
+    [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user),
+      ...(r.kind === "web" ? [r.host + r.path,r.sent] : [])].join(" ")).join("\n"),
   /** The Clock app's alarms, "07:15 Kite practice" a line. */
   LabClock: alarms,
   LabStorage: (d, view) => view.storage(),
@@ -188,6 +189,7 @@ export async function run(s,d,first) {
         if (!swiped) await until("JARVIS to leave the screen",()=>view.hidden().catch(()=>true));
       }
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
+      else if (step.clock) await d.setClock(step.clock);
       else if (step.drift) await d.broadcast("--es","drift",step.drift);
       else if (step.adb) await d.shell(...step.adb.slice(1));
       else if (step.mark) evidence.push({mark:step.mark,at:Date.now()});

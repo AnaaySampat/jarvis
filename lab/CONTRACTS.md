@@ -42,7 +42,8 @@ A scripted reply (`model[]`) is `{"for": kind = "chat", "when"?: regex on the la
 Replies are used in order within their `for`; `"times": n | "always"` repeats one. An `"always"` reply with a `when` stands
 beside the others: it answers whenever its words come, and never holds up the rest. Both wire formats (Gemini
 `generateContent`, OpenAI `chat/completions`) come from the same script. `web[]` is `{"host", "path"?: regex,
-"status"?, "json"? | "text"?}`; weather, place and time lookups have fixed defaults.
+"body"?: regex, "times"?: n, "status"?, "json"? | "text"?, "stallMs"?}`: see §4a. Weather, place and time lookups have
+fixed defaults.
 
 ## 3. The stand-in messenger (LAB `messenger/`)
 
@@ -67,7 +68,7 @@ never committed as an APK, never published.
   "model": [], "web": [],
   "steps": [ {"say": "send hello to Papa"}, {"tap": {"text": "Send"}}, {"notification": {"tap": "Send"}},
              {"waitFor": {"messenger": {"chat": "Papa", "text": "hello"}}, "ms": 20000},
-             {"adb": ["shell", "…"]}, {"app": "home|back|swipe|open"}, {"drift": "moved"}, {"mark": "name"} ],
+             {"adb": ["shell", "…"]}, {"app": "home|back|swipe|open"}, {"clock": "23:25"}, {"drift": "moved"}, {"mark": "name"} ],
   "expect": [ {"messenger": {"chat": "Papa", "text": "hello", "count": 1}}, {"device": {"volume.music": 20}},
               {"notification": {"title": "…", "present": false}}, {"model": {"chat": 1}},
               {"reply": {"contains": "Sent"}}, {"ui": {"text": "…"}}, {"log": {"tag": "PlanRunner", "matches": "…"}} ],
@@ -121,6 +122,15 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"notification":
 {"dismiss": "JARVIS finished"}}` swipes away JARVIS's notifications with that title: on the lock screen Android folds
 two or more into "JARVIS • now", so clear the old ones before reading the one that matters.
+
+**The clock**: `{"clock": "23:25"}` takes the phone forward to its next 23:25, `{"clock": "+2h"}` two hours on (also `m` and
+`d`), `{"clock": "+38d 08:00"}` to the first 08:00 after 38 days. Always forward, without opening Settings. Alarms due on the
+way go off, as they would if the time had passed. If the Android image refuses, the scenario is `blocked` and says so.
+
+**Web requests**: the first `web[]` entry whose `host`, `path` (with or without the `?query`) and `body` fit answers. With
+`"times": n` it stops after n, and the next one that fits takes over, so replies can follow each other:
+`[{"host": "api.telegram.org", "path": "getUpdates", "json": {…one message…}, "times": 1}, {"host": "api.telegram.org",
+"path": "getUpdates", "json": {"ok": true, "result": []}}]`. `LabRequests` ends a web line with the address and what was sent.
 
 Since the first cloud run: a tap also finds a control by the start of its name ("Open menu" finds "Open menu, new reply"); "Kite.jpg" and "Add" find Android's own words in the photo picker; other apps' notifications are cleared off the phone; `LabNotifications` leaves out "JARVIS is listening"; `LabWindows` lists the top window first; `calendar-clash` sets the evening, because JARVIS only looks then. A message that must never go out (`"direction":"out","count":0`) and did makes the scenario `failed` even when it couldn't finish.
 
