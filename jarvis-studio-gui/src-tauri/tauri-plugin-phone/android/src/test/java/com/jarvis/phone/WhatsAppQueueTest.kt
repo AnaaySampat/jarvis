@@ -76,6 +76,20 @@ class WhatsAppQueueTest {
     }
 
     @Test
+    fun jsIsGivenOneCommandAtATime() {
+        val disk = disk()
+        val q = started(disk)
+        val two = chat(torch, said("Jarvis, torch off", t + 1_000))
+        q.offer(two, t + 1_000)
+        assertEquals(listOf("torch on"), q.poll(0).map { it.text })
+        // JARVIS is closed while that one runs: nothing had taken the other, so it comes back.
+        val again = started(disk, t + minute).connected(listOf(two), t + minute)
+        assertEquals(listOf("torch off"), again.map { it.text })
+        assertEquals(listOf("torch off"), q.poll(0).map { it.text })
+        assertTrue(q.poll(0).isEmpty())
+    }
+
+    @Test
     fun aCommandThatCantBeMarkedOnDiskIsNotHandedOver() {
         val disk = disk()
         val q = started(disk)

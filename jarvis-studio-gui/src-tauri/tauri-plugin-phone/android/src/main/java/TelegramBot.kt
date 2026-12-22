@@ -429,8 +429,8 @@ object TelegramBot {
     /** The phone couldn't answer it: back to JS. Null when it's gone. */
     private fun unclaim(cmdSeq: Int): Command? = synchronized(this) { queue?.unclaim(cmdSeq) }
 
-    /** Commands after [since], and who asked to be let in (`poll_telegram`). Polling is
-     *  also how JS says it's awake. */
+    /** The next command after [since], given to JS once, and who asked to be let in
+     *  (`poll_telegram`). Polling is also how JS says it's awake. */
     fun poll(since: Int): Pair<List<Command>, List<Stranger>> {
         lastPoll = SystemClock.elapsedRealtime()
         return synchronized(this) { queue?.poll(since).orEmpty() to strangers.toList() }

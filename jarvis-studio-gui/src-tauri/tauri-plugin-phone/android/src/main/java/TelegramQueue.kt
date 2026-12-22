@@ -38,6 +38,8 @@ internal class TelegramQueue(private val disk: Disk) {
     private var opened = false
     private val list = ArrayDeque<Command>()
     private val handed = HashSet<Int>()
+    /** Given to JS's poll, this process. */
+    private val given = HashSet<Int>()
     /** Being answered natively (BackgroundTurn): not for JS's poll. */
     private val claimed = HashSet<Int>()
 
@@ -74,21 +76,25 @@ internal class TelegramQueue(private val disk: Disk) {
         return fresh
     }
 
-    /** What JS may answer after [since]. Handed over with this: one that can't be marked so
-     *  on disk stays here, since a restart would run it a second time. */
+    /** What JS may answer next after [since], given to it once in this process: a page that
+     *  loaded again must not run what the one before it did. One at a time, so that nothing
+     *  is taken before its turn. One that can't be marked as handed over on disk stays here,
+     *  since a restart would run it a second time. */
     fun poll(since: Int): List<Command> {
-        val out = list.filter { it.seq > since && it.seq !in claimed }
-        return if (handOver(out.map { it.seq })) out else out.filter { it.seq in handed }
+        val next = list.firstOrNull { it.seq > since && it.seq !in given && it.seq !in claimed } ?: return emptyList()
+        if (!handOver(next.seq)) return emptyList()
+        given.add(next.seq)
+        return listOf(next)
     }
 
     /** Nothing has been given this command yet. */
     fun waiting(cmdSeq: Int): Boolean = cmdSeq !in handed && list.any { it.seq == cmdSeq }
 
     /** Take a waiting command for a native answer. */
-    fun claim(cmdSeq: Int): Boolean = waiting(cmdSeq) && handOver(listOf(cmdSeq)) && claimed.add(cmdSeq)
+    fun claim(cmdSeq: Int): Boolean = waiting(cmdSeq) && handOver(cmdSeq) && claimed.add(cmdSeq)
 
-    /** The phone couldn't answer it: back to JS under a new `seq` (JS may have moved its
-     *  cursor past the old one meanwhile), still counted as handed over. Null when it's gone. */
+    /** The phone couldn't answer it: JS's under a new `seq` (it may have moved its cursor
+     *  past the old one meanwhile), still counted as handed over. Null when it's gone. */
     fun unclaim(cmdSeq: Int): Command? {
         val c = remove(cmdSeq)?.copy(seq = ++seq) ?: return null
         handed.add(c.seq)
@@ -100,6 +106,7 @@ internal class TelegramQueue(private val disk: Disk) {
     fun remove(cmdSeq: Int): Command? {
         claimed.remove(cmdSeq)
         handed.remove(cmdSeq)
+        given.remove(cmdSeq)
         return list.firstOrNull { it.seq == cmdSeq }?.also { list.remove(it) }
     }
 
@@ -131,16 +138,14 @@ internal class TelegramQueue(private val disk: Disk) {
     private fun empty() {
         list.clear()
         handed.clear()
+        given.clear()
         claimed.clear()
         interrupted = emptyList()
     }
 
-    private fun handOver(seqs: List<Int>): Boolean {
-        val new = seqs.filter { it !in handed }
-        if (new.isEmpty()) return true
-        handed.addAll(new)
-        if (save()) return true
-        handed.removeAll(new.toSet())
+    private fun handOver(cmdSeq: Int): Boolean {
+        if (!handed.add(cmdSeq) || save()) return true
+        handed.remove(cmdSeq)
         return false
     }
 

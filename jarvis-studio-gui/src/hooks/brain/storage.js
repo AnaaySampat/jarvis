@@ -20,6 +20,8 @@ export const TV_KEY = "jarvis.android.tv.v1";
 // The PC's network adapters for Wake-on-LAN, from its signed auth.ready. Kept apart
 // from PC_KEY: rewriting the pairing record would rebuild (and reconnect) the link.
 export const PC_WAKE_KEY = "jarvis.android.pcwake.v1";
+// "1" when the link to the PC was up as JARVIS last knew (useWhatsApp).
+export const PC_UP_KEY = "jarvis.android.pcup.v1";
 // The chosen Google Cast device (brain/remote/cast.ts): its id, name and last address.
 export const CAST_KEY = "jarvis.android.cast.v1";
 // The last share from another app this WebView handled (ShareInbox.kt boot:seq).

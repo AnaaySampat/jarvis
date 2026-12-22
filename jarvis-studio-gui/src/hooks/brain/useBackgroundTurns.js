@@ -1,7 +1,7 @@
 /* ── Answering with JARVIS closed (BackgroundTurn.kt, MASTERPLAN idea 1) ────────
  * Keeps the phone's copy of the settings it decides with while the WebView is paused
  * (Settings ▸ "Answer with JARVIS closed", off by default; the WhatsApp mode; whether
- * the PC is online), and when JARVIS is back on screen brings in what the phone
+ * the PC is online, useWhatsApp), and when JARVIS is back on screen brings in what the phone
  * answered by itself: the turn in the chat, a reminder's agenda row, a routine's run.
  * Polled (§5), never the event bridge. */
 
@@ -17,14 +17,13 @@ import { PC_COMMAND_WAIT_MS } from "./shared";
 // How often JS looks while it's on screen (the phone only answers while it's paused).
 const TAKE_MS = 10_000;
 
-export function useBackgroundTurns({ stored, pcState, busyRef, beginChat }) {
+export function useBackgroundTurns({ stored, pcUp, busyRef, beginChat }) {
   const answerClosed = stored.bgAnswer === true;
   const waMode = WA_MODES.has(stored.waMode) ? stored.waMode : "off";
-  const pcOnline = pcState === "online";
   useEffect(() => {
     if (!inTauri()) return;
-    void backgroundConfig(answerClosed, waMode, pcOnline);
-  }, [answerClosed, waMode, pcOnline]);
+    void backgroundConfig(answerClosed, waMode, pcUp);
+  }, [answerClosed, waMode, pcUp]);
 
   const beginRef = useRef(beginChat);
   useEffect(() => {

@@ -138,7 +138,7 @@ object WhatsAppInbox {
         enabled = on
     }
 
-    /** Commands after [since] (`poll_whatsapp`), each given to JS once. Polling is also how
+    /** The next command after [since] (`poll_whatsapp`), given to JS once. Polling is also how
      *  JS says it's awake. */
     fun poll(since: Int): List<Command> {
         lastPoll = SystemClock.elapsedRealtime()

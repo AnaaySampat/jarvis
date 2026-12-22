@@ -50,12 +50,29 @@ class TelegramQueueTest {
             ),
             back,
         )
-        assertEquals(back, q.poll(0))
         assertEquals(2, q.seq)
         assertTrue(q.interrupted.isEmpty())
         // Opened once a process: a settings change doesn't queue them twice.
         assertTrue(q.open("111", everyone).isEmpty())
-        assertEquals(2, q.poll(0).size)
+        assertEquals(back, q.poll(0) + q.poll(0))
+        assertTrue(q.poll(0).isEmpty())
+    }
+
+    @Test
+    fun jsIsGivenOneCommandAtATimeAndEachOnce() {
+        val disk = FakeDisk()
+        val q = started(disk)
+        q.add(listOf(message(10, "send Mom hello"), message(11, "weather")), 12)
+        assertEquals(listOf(1), q.poll(0).map { it.seq })
+        // JARVIS is closed while that one runs: nothing had taken the other.
+        val after = FakeDisk(disk.botId, disk.offset, disk.queue)
+        assertEquals(listOf("weather"), started(after).poll(0).map { it.text })
+        // The page loaded again, so its cursor is back at the start.
+        assertEquals(listOf(2), q.poll(0).map { it.seq })
+        assertTrue(q.poll(0).isEmpty())
+        // Both are still there to be answered.
+        assertEquals("send Mom hello", q.remove(1)?.text)
+        assertEquals("weather", q.remove(2)?.text)
     }
 
     @Test
@@ -65,9 +82,8 @@ class TelegramQueueTest {
         first.add(listOf(message(10, "send Mom hello")), 11)
         assertEquals(1, first.poll(0).size)
         assertFalse("its words stay on disk: ${disk.queue}", disk.queue.contains("hello"))
-        // Still JS's to see in this process (its own cursor skips it), and one more arrives.
         first.add(listOf(message(12, "what time is it")), 13)
-        assertEquals(listOf(1, 2), first.poll(0).map { it.seq })
+        assertEquals(listOf(2), first.poll(0).map { it.seq })
         first.add(listOf(message(13, "later")), 14)
 
         val second = started(disk)
@@ -96,6 +112,7 @@ class TelegramQueueTest {
         val back = q.unclaim(1)!!
         assertEquals(3, back.seq)
         assertEquals(listOf(3), q.poll(2).map { it.seq })
+        assertTrue(q.poll(0).isEmpty()) // once, that one too
         assertNull(q.unclaim(1))
 
         val restarted = started(disk)
@@ -128,7 +145,7 @@ class TelegramQueueTest {
         assertEquals(11L, disk.offset)
         // The queue is bounded, and switching Telegram off empties it but keeps the place.
         q.add((1L..30L).map { message(10 + it, "command $it") }, 41)
-        assertEquals(TelegramQueue.KEPT, q.poll(0).size)
+        assertEquals(TelegramQueue.KEPT, (1..30).sumOf { q.poll(0).size })
         q.add((1L..5L).map { message(40 + it, "new $it") }, 46)
         q.clear()
         assertEquals("", disk.queue)

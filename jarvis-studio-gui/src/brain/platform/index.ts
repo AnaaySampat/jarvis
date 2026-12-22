@@ -722,7 +722,7 @@ export function whatsappConfig(
   return phoneJson("whatsapp_config", { enabled, allowed });
 }
 
-/** Commands queued after `since`. Null off-device. */
+/** The next command queued after `since`: one at a time, each given out once. Null off-device. */
 export function pollWhatsapp(since: number): Promise<WhatsAppPoll | null> {
   return phoneJson("poll_whatsapp", { since });
 }
@@ -776,7 +776,8 @@ export function telegramConfig(
   return phoneJson("telegram_config", { enabled, allowed });
 }
 
-/** Commands queued after `since`, and who asked to be let in. Null off-device. */
+/** The next command queued after `since` (one at a time, each given out once), and who asked
+ *  to be let in. Null off-device. */
 export function pollTelegram(since: number): Promise<TelegramPoll | null> {
   return phoneJson("poll_telegram", { since });
 }

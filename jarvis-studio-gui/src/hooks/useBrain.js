@@ -241,8 +241,10 @@ export function useBrain() {
     handsFreeRef,
   });
   const { sendMessage } = chat;
-  const { waAccess } = useWhatsApp({
+  const { waAccess, pcUp } = useWhatsApp({
     stored,
+    secretsReady,
+    pcPaired: Boolean(pc.pcConfig?.host),
     pcState: pc.pcState,
     busyRef,
     brainRef,
@@ -260,7 +262,7 @@ export function useBrain() {
     beginChat,
     pushWarning,
   });
-  useBackgroundTurns({ stored, pcState: pc.pcState, busyRef, beginChat });
+  useBackgroundTurns({ stored, pcUp, busyRef, beginChat });
   useAutoTurns({
     secretsReady,
     busyRef,
