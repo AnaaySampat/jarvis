@@ -71,7 +71,7 @@ never committed as an APK, never published.
   "model": [], "web": [],
   "steps": [ {"say": "send hello to Papa"}, {"tap": {"text": "Send"}}, {"notification": {"tap": "Send"}},
              {"waitFor": {"messenger": {"chat": "Papa", "text": "hello"}}, "ms": 20000},
-             {"adb": ["shell", "…"]}, {"app": "home|back|swipe|open"}, {"clock": "23:25"}, {"drift": "moved"}, {"mark": "name"} ],
+             {"adb": ["shell", "…"]}, {"adb": ["emu", "gsm", "call|cancel", "5550199"]}, {"app": "home|back|swipe|open"}, {"clock": "23:25"}, {"drift": "moved"}, {"mark": "name"} ],
   "expect": [ {"messenger": {"chat": "Papa", "text": "hello", "count": 1}}, {"device": {"volume.music": 20}},
               {"notification": {"title": "…", "present": false}}, {"model": {"chat": 1}},
               {"reply": {"contains": "Sent"}}, {"ui": {"text": "…"}}, {"log": {"tag": "PlanRunner", "matches": "…"}} ],

@@ -194,7 +194,7 @@ export async function run(s,d,first) {
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
       else if (step.clock) await d.setClock(step.clock);
       else if (step.drift) await d.broadcast("--es","drift",step.drift);
-      else if (step.adb) await d.shell(...step.adb.slice(1));
+      else if (step.adb) await (step.adb[0] === "emu" ? d.adb(...step.adb) : d.shell(...step.adb.slice(1)));
       else if (step.mark) evidence.push({mark:step.mark,at:Date.now()});
       else if (step.waitFor) {
         const e = step.waitFor;

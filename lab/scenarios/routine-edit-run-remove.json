@@ -24,6 +24,7 @@
     {"app":"back"},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
     {"tap":{"text":"Steps"}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=true"}}},
     {"adb":["shell","input","text","Set%svolume%sto%s20"]},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Steps\" value=\"Set volume to 20\""}}},
     {"app":"back"},

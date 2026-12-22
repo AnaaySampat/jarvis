@@ -80,7 +80,10 @@ export function validate(s) {
     else if (k === "drift") requireThat(["none","moved","renamed","textonly"].includes(v), k);
     else if (k === "adb") {
       // No transport switches, shell programs, command chaining or lifecycle resets.
-      requireThat(Array.isArray(v) && v[0] === "shell" && v.every(a => string(a) && !/[;&|<>$'"\x60\\\r\n]/.test(a)) &&
+      // "emu gsm" is the emulator's pretend phone network: someone rings, or hangs up.
+      const network = Array.isArray(v) && v.length === 4 && v[0] === "emu" && v[1] === "gsm" &&
+        ["call","cancel"].includes(v[2]) && /^555\d{4}$/.test(v[3]);
+      requireThat(network || Array.isArray(v) && v[0] === "shell" && v.every(a => string(a) && !/[;&|<>$'"\x60\\\r\n]/.test(a)) &&
         (["input","dumpsys","content","settings","getprop"].includes(v[1]) ||
          (v[1] === "cmd" && ["media_session","notification","statusbar"].includes(v[2])) ||
          (v[1] === "am" && ["broadcast","start"].includes(v[2]) && !v.includes("-S"))), "adb step");
