@@ -255,7 +255,8 @@ describe("files to the PC", () => {
     expect(manifest.sha256).toBe(await sha256Hex(data));
     expect(String(manifest.artifact_id)).not.toMatch(/[/\\]/);
     const id = String(manifest.artifact_id);
-    expect(pc.received[id]).toEqual(data);
+    // By hash: comparing 600,000 bytes one by one took seconds on a busy machine.
+    expect(await sha256Hex(pc.received[id])).toBe(manifest.sha256);
     expect(pc.types().filter((t) => t === "artifact.chunk")).toHaveLength(3);
     expect(pc.invalid).toEqual([]);
   });
