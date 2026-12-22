@@ -358,33 +358,39 @@ export function PlaybookDetails({ playbook: p, justSaved, onChanged }) {
         </button>
       )}
       {(p.status === "candidate" || p.status === "promoted") && (
-        <TestRun playbook={p} onDone={onChanged} initiallyOpen={Boolean(justSaved)} />
+        <TestRun
+          playbook={p}
+          onNote={setNote}
+          onDone={onChanged}
+          initiallyOpen={Boolean(justSaved)}
+        />
       )}
       {note && <p className="memx-steps">{note}</p>}
     </>
   );
 }
 
-/** A candidate's (or verified workflow's) test run, with values for its parameters. */
-export function TestRun({ playbook, onDone, initiallyOpen = false }) {
+/** A candidate's (or verified workflow's) test run, with values for its parameters. How it
+ *  ended goes to the card ([onNote]): a failed run can switch the playbook off, which takes
+ *  this away. */
+function TestRun({ playbook, onNote, onDone, initiallyOpen = false }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [values, setValues] = useState({});
   const [running, setRunning] = useState(false);
   const [lines, setLines] = useState([]);
-  const [note, setNote] = useState("");
   const params = playbook.parameters || [];
   const ready = params.every((p) => !p.required || (values[p.name] || "").trim());
 
   const run = async () => {
     setRunning(true);
     setLines([]);
-    setNote("");
+    onNote("");
     const out = await replayWorkflow(playbook.id, values, {
       mode: "trial",
       onStep: (line, ok) => setLines((l) => [...l, `${ok ? "✓" : "✗"} ${line}`]),
     });
     setRunning(false);
-    setNote(out.summary);
+    onNote(out.summary);
     onDone?.();
   };
 
@@ -428,7 +434,6 @@ export function TestRun({ playbook, onDone, initiallyOpen = false }) {
           ))}
         </ol>
       )}
-      {note && <p className="memx-steps">{note}</p>}
     </div>
   );
 }

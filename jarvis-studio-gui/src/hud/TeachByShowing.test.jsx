@@ -230,3 +230,17 @@ it("says so when a recording stopped without one to save", async () => {
     vi.useRealTimers();
   }
 });
+
+it("still says why a run failed once that run has switched the playbook off", async () => {
+  const why = "Step 2 (Tap “Search”) didn't have the expected result. “Gym alarm” is off until you record it again.";
+  demo.replayWorkflow.mockResolvedValueOnce({ ok: false, summary: why });
+  let view;
+  const ready = { status: "promoted", parameters: [] };
+  const off = () => view.update(<PlaybookDetails playbook={card({ status: "disabled" })} onChanged={off} />);
+  await act(async () => {
+    view = create(<PlaybookDetails playbook={card(ready)} justSaved onChanged={() => off()} />);
+  });
+  await act(async () => button(view, "Run").props.onClick());
+  expect(text(view)).toContain("Test again");
+  expect(text(view)).toContain(why);
+});
