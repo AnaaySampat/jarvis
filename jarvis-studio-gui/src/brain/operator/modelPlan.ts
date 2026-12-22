@@ -157,6 +157,16 @@ export async function briefingPlace(
   });
 }
 
+let handedOver: () => void = () => {};
+const firstHandover = new Promise<void>((done) => (handedOver = done));
+
+/** Resolves once the first sync since JARVIS opened is over, so the waits the phone's own
+ *  calls hit are known, or after [ms]. For a request that starts by itself as JARVIS opens:
+ *  it goes out about a second before the sync is done (lab run 14). */
+export function planHandedOver(ms = 3000): Promise<void> {
+  return Promise.race([firstHandover, new Promise<void>((done) => setTimeout(done, ms))]);
+}
+
 /** Hand the phone the plan (and the briefing place), and feed the benches its own
  *  calls hit back into the quota table. Null off-device or on no reply. */
 export async function syncModelPlan(
@@ -164,14 +174,18 @@ export async function syncModelPlan(
   place: string,
   bench: (b: ModelBench) => void,
 ): Promise<ModelPlanState | null> {
-  const plan = await buildModelPlan(cfg).catch(() => []);
-  const state = await modelPlanSync(plan, place);
-  for (const b of state?.benches ?? []) {
-    try {
-      bench(b);
-    } catch {
-      // A malformed bench never stops the sync.
+  try {
+    const plan = await buildModelPlan(cfg).catch(() => []);
+    const state = await modelPlanSync(plan, place);
+    for (const b of state?.benches ?? []) {
+      try {
+        bench(b);
+      } catch {
+        // A malformed bench never stops the sync.
+      }
     }
+    return state;
+  } finally {
+    handedOver();
   }
-  return state;
 }

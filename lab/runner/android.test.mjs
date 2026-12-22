@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lock, overlays, setClock, swipeAway, unlock } from "./android.mjs";
+import { lock, open, overlays, setClock, swipeAway, unlock } from "./android.mjs";
 import { alarms, evening } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
@@ -47,6 +47,21 @@ test("the card is dragged far and slowly, and one that still springs back is rem
   assert.ok(springy.swipes.length >= 2);
   // JARVIS's own task and no other.
   assert.deepEqual(springy.removed,["am stack remove 12"]);
+});
+
+test("JARVIS is opened again when a Home that came late covered it", async () => {
+  // Run 13: the launcher's start was folded into JARVIS's, whose screen was then never created.
+  const phone = late => {
+    let starts = 0;
+    return {starts:()=>starts, focus:async()=>starts > late ? "com.jarvis.app" : "com.google.android.apps.nexuslauncher",
+      shell:async(...args)=>{ if (args[0] === "am") starts++; return ""; }};
+  };
+  for (const [late,want] of [[0,1],[1,2]]) {
+    const d = phone(late);
+    await open(d,30);
+    assert.equal(d.starts(),want);
+  }
+  await assert.rejects(open(phone(Infinity),30),/didn't come to the front.*nexuslauncher/);
 });
 
 /** A locked phone whose PIN pad opens on the `opens`-th time it's asked for. */

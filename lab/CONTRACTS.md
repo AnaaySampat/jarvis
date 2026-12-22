@@ -121,7 +121,8 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 | `LabOverlays` | JARVIS's windows floating over other apps, one name a line. `Blip` is one that takes no touches, so `LabWindows` can't have it |
 
 `{"app": "swipe"}` takes JARVIS out of Recents and checks that it went. If three swipes don't move the card, it asks
-Android to remove JARVIS's task, which is what the launcher does with a dismissed card. `{"app": "open"}` then
+Android to remove JARVIS's task, which is what the launcher does with a dismissed card. `{"app": "open"}` opens JARVIS
+again if the launcher is still in front (a Home key handled late covers it), says so when it can't, and then
 reconnects to the new page. `{"app": "home"}` ends once JARVIS's page knows it has been left. `{"app": "lock"}` puts
 the phone to sleep, wakes it once it sleeps and waits for the whole lock screen: woken at once, Android sometimes draws
 the clock and no notifications. `{"app": "unlock"}` opens the PIN pad on a locked phone (again, if Android shuts it),

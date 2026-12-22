@@ -171,6 +171,22 @@ describe("model plan", () => {
     expect(await briefingPlace(cfg(), true, async () => null, units)).toBe(KEEP_PLACE);
   });
 
+  it("says when the phone's waits are in the quota table, and doesn't wait for ever", async () => {
+    vi.resetModules();
+    const fresh = await import("./modelPlan");
+    env.routes = [{ provider: "groq", model: "q", keyIndex: 0 }];
+    env.benches = [
+      { provider: "groq", model: "q", keyIndex: 0, status: 429, detail: "", retryAfterMs: 2000 },
+    ];
+    const order: string[] = [];
+    const capped = fresh.planHandedOver(20).then(() => order.push("gave up"));
+    await capped;
+    const known = fresh.planHandedOver(5000).then(() => order.push("known"));
+    await fresh.syncModelPlan(cfg(), "", () => void order.push("benched"));
+    await known;
+    expect(order).toEqual(["gave up", "benched", "known"]);
+  });
+
   it("syncs the plan and hands the phone's benches to the quota table", async () => {
     env.routes = [{ provider: "groq", model: "q", keyIndex: 0 }];
     env.benches = [
