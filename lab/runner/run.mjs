@@ -83,7 +83,7 @@ const lab = {
     [r.kind,r.provider,r.model,r.status,"tools=" + r.tools,JSON.stringify(r.user),
       ...(r.kind === "web" ? [r.host + r.path,r.sent] : [])].join(" ")).join("\n"),
   /** The Clock app's alarms, "07:15 Kite practice" a line. */
-  LabClock: alarms,
+  LabClock: d => alarms(d),
   LabStorage: (d, view) => view.storage(),
 };
 
