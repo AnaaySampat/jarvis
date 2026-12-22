@@ -164,7 +164,10 @@ export function look({op, text}) {
     // press() asks whether this came. Chrome sends it only for a finished tap, and before the
     // click, so before a list or a reload can take over.
     globalThis.__labTaps = 0;
-    globalThis.addEventListener("mousedown",()=>{ globalThis.__labTaps++; },{capture:true,once:true});
+    // -1: the page moved under the finger and the tap came down on nothing that can be pressed.
+    globalThis.addEventListener("mousedown",e=>{
+      globalThis.__labTaps = first.el.contains(e.target) || e.target.closest?.("button,a,summary,label,input,textarea,select,[role]") ? 1 : -1;
+    },{capture:true,once:true});
     resolve({x:first.x,y:first.y,...(field && {field:true})});
   })));
 }
@@ -172,7 +175,7 @@ export function look({op, text}) {
 function landed() {
   const end = Date.now() + 1000;
   return new Promise(resolve => {
-    const check = () => globalThis.__labTaps !== 0 ? resolve(true) : Date.now() > end ? resolve(false) : setTimeout(check,50);
+    const check = () => globalThis.__labTaps !== 0 ? resolve(globalThis.__labTaps !== -1) : Date.now() > end ? resolve(false) : setTimeout(check,50);
     check();
   });
 }

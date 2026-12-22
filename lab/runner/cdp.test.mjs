@@ -41,7 +41,15 @@ test("scrolls a covered row clear of a fixed header and checks the hit again", a
   try {
     assert.deepEqual(await look({op:"tap",text:"New chat"}),{x:50,y:320});
     assert.equal(globalThis.__labTaps,0);
-    heard();
+    heard({target:button});
+    assert.equal(globalThis.__labTaps,1);
+    // The page moved and the tap came down beside it: no press, so the step tries again.
+    await look({op:"tap",text:"New chat"});
+    heard({target:{tagName:"P",closest:()=>null}});
+    assert.equal(globalThis.__labTaps,-1);
+    // On another button it did press something, so it isn't repeated.
+    await look({op:"tap",text:"New chat"});
+    heard({target:{tagName:"SPAN",closest:()=>({})}});
     assert.equal(globalThis.__labTaps,1);
     globalThis.requestAnimationFrame = fn => { y += 30; fn(); };
     assert.match((await look({op:"tap",text:"New chat"})).why ?? "",/moving/);
