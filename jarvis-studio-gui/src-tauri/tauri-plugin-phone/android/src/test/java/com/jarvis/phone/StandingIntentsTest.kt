@@ -71,6 +71,45 @@ class StandingIntentsTest {
         assertEquals(1, StandingIntents.missed(after, listOf(StandingIntents.Heard("Mum", 2 * day + 8_000))).size)
     }
 
+    private val me = WhatsAppInbox.Who(null, "You")
+    private val fromMum = WhatsAppInbox.Who("mum-key", "Mum")
+
+    @Test
+    fun theUsersOwnMessageIsNotTheOtherPersonMessaging() {
+        val now = day + 60_000
+        val hers = StandingIntents.Shown(fromMum, day)
+        // Replied from the shade: the newest is the user's, with no person or as themselves.
+        for (own in listOf(null, me)) {
+            val chat = listOf(hers, StandingIntents.Shown(own, day + 5_000))
+            assertEquals(listOf(StandingIntents.Heard("Mum", day)), StandingIntents.heardIn("Mum", false, me, chat, now))
+        }
+        assertTrue(StandingIntents.heardIn("Mum", false, me, listOf(StandingIntents.Shown(null, day)), now).isEmpty())
+        // In a group too, by the account's key when the app gives one.
+        val self = WhatsAppInbox.Who("my-key", "Mum") // the user, on Mum's phone
+        val group = listOf(StandingIntents.Shown(WhatsAppInbox.Who("my-key", "Me"), day), StandingIntents.Shown(WhatsAppInbox.Who("p", "Priya"), day))
+        assertEquals(listOf("Priya"), StandingIntents.heardIn("Family", true, self, group, now).map { it.who })
+        // Someone else's still counts, and an old one doesn't.
+        assertEquals(1, StandingIntents.heardIn("Mum", false, me, listOf(hers), now).size)
+        assertTrue(StandingIntents.heardIn("Mum", false, me, listOf(hers), now + 10 * 60_000).isEmpty())
+    }
+
+    @Test
+    fun aMessageShownAgainIsNotSomeoneMessagingAgain() {
+        val looked = StandingIntents.Looked(cap = 2)
+        val first = StandingIntents.Heard("Mum", day)
+        assertEquals(listOf(first), looked.unseen("a", listOf(first)))
+        // The user replied, or another chat had news: the app posts Mum's again.
+        assertTrue(looked.unseen("a", listOf(first)).isEmpty())
+        val next = StandingIntents.Heard("Mum", day + 1)
+        assertEquals(listOf(next), looked.unseen("a", listOf(first, next)))
+        assertTrue(looked.unseen("a", emptyList()).isEmpty())
+        assertTrue(looked.unseen("a", listOf(next)).isEmpty())
+        // Each notification by itself, and only so many kept.
+        assertEquals(1, looked.unseen("b", listOf(first)).size)
+        assertEquals(1, looked.unseen("c", listOf(first)).size)
+        assertEquals(1, looked.unseen("a", listOf(next)).size)
+    }
+
     @Test
     fun whenItWasAskedSurvivesTheStoredList() {
         val asked = mum.copy(created = day)

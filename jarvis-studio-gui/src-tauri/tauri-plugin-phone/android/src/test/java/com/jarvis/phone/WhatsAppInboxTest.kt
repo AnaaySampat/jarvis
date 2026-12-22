@@ -19,6 +19,18 @@ class WhatsAppInboxTest {
     }
 
     @Test
+    fun theUsersOwnMessagesAreToldByTheirPerson() {
+        val me = WhatsAppInbox.Who(null, "You")
+        assertTrue(WhatsAppInbox.byUser(null, me))
+        assertTrue(WhatsAppInbox.byUser(me, me))
+        assertFalse(WhatsAppInbox.byUser(WhatsAppInbox.Who(null, "Asha"), me))
+        // A key settles it, whatever the names.
+        val keyed = WhatsAppInbox.Who("me", "Asha")
+        assertTrue(WhatsAppInbox.byUser(WhatsAppInbox.Who("me", "You"), keyed))
+        assertFalse(WhatsAppInbox.byUser(WhatsAppInbox.Who("asha", "Asha"), keyed))
+    }
+
+    @Test
     fun aListedNameMatchesExactlyAndANumberByItsDigits() {
         val allowed = WhatsAppInbox.parseAllowed("Asha, +91 98765 43210;\nDad")
         assertEquals(listOf("Asha", "+91 98765 43210", "Dad"), allowed)

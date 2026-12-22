@@ -118,6 +118,35 @@ object StandingIntents {
                 (on != "message" || senders.any { DirectMatch.titleMatches(it, w.from) })
         }
 
+    /** One message of a chat's notification: [from] null when it's the user's own. */
+    data class Shown(val from: WhatsAppInbox.Who?, val at: Long)
+
+    /** The fresh messages in the notification of the chat titled [chat], but the user's own
+     *  ([me]). In a one-to-one chat they're all from its title, and the newest stands for
+     *  them; in a group each is from its own sender. */
+    fun heardIn(chat: String, group: Boolean, me: WhatsAppInbox.Who, messages: List<Shown>, now: Long): List<Heard> {
+        val fresh = messages.filter { !WhatsAppInbox.byUser(it.from, me) && now - it.at <= FRESH_MS }
+        if (group) return fresh.mapNotNull { m -> m.from?.name?.trim()?.takeIf { it.isNotEmpty() }?.let { Heard(it, m.at) } }
+        val newest = fresh.maxOfOrNull { it.at } ?: return emptyList()
+        return if (chat.isEmpty()) emptyList() else listOf(Heard(chat, newest))
+    }
+
+    /** Per notification, the newest message looked at. An app shows a chat's earlier
+     *  messages again with each new one, and when the user replies from the shade: those
+     *  aren't someone messaging again. */
+    internal class Looked(private val cap: Int = 200) {
+        private val upTo = LinkedHashMap<String, Long>()
+
+        /** The [messages] that notification [key] didn't show before. */
+        fun unseen(key: String, messages: List<Heard>): List<Heard> {
+            val newest = messages.maxOfOrNull { it.at } ?: return emptyList()
+            val before = upTo.remove(key)
+            upTo[key] = maxOf(before ?: newest, newest)
+            while (upTo.size > cap) upTo.remove(upTo.keys.first())
+            return if (before == null) messages else messages.filter { it.at > before }
+        }
+    }
+
     /** The intents that [messages], already showing when the listener came back, should
      *  have fired. Each is judged at the time it was sent, so one from before the intent
      *  was asked for doesn't count, nor one that already fired it (that began a cooldown
@@ -165,6 +194,9 @@ object StandingIntents {
 
     // ── Events ──
 
+    /** The listener's thread only. */
+    private val looked = Looked()
+
     /** The phone got home (ArrivalWatcher). */
     fun onArrival(ctx: Context, now: Long = System.currentTimeMillis()) {
         fire(ctx, "home", now, "You're home") { due(it, "home", now) }
@@ -173,46 +205,44 @@ object StandingIntents {
     /** A notification was posted: a message from someone an intent waits for? */
     fun onNotification(ctx: Context, sbn: StatusBarNotification) {
         val app = messageApp(sbn.packageName) ?: return
-        if (sbn.isOngoing || !hasMessage(ctx)) return
+        if (sbn.isOngoing) return
         val now = System.currentTimeMillis()
-        val senders = heard(sbn.notification, now).map { it.who }.distinct()
-        if (senders.isEmpty()) return
+        // Looked at even with nothing waiting: it isn't new to a reminder made later.
+        val senders = looked.unseen(sbn.key, heard(sbn.notification, now)).map { it.who }.distinct()
+        if (senders.isEmpty() || !hasMessage(ctx)) return
         fire(ctx, "message", now, "${senders.first()} messaged you on $app") { due(it, "message", now, senders) }
     }
 
     /** The listener is connected again, with [showing] in the shade: did a message come
      *  while it was away? */
     fun onConnected(ctx: Context, showing: List<StatusBarNotification>) {
-        if (!hasMessage(ctx)) return
+        val waiting = hasMessage(ctx)
         val now = System.currentTimeMillis()
         for (sbn in showing) {
             val app = messageApp(sbn.packageName) ?: continue
             if (sbn.isOngoing) continue
-            val messages = heard(sbn.notification, now)
-            if (messages.isEmpty()) continue
+            val messages = looked.unseen(sbn.key, heard(sbn.notification, now))
+            if (messages.isEmpty() || !waiting) continue
             fire(ctx, "message", now, "${messages.first().who} messaged you on $app", ", already showing") {
                 missed(it, messages)
             }
         }
     }
 
-    /** The fresh messages a notification shows. Each is from the chat's title in a
-     *  one-to-one chat (the newest stands for them all), its own sender in a group, and the
-     *  title of a message or email otherwise. */
+    /** The fresh messages a notification shows, by [heardIn], or the message or email it is
+     *  about, from its title. */
     private fun heard(n: Notification, now: Long): List<Heard> {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return emptyList()
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         if (style != null) {
-            val fresh = style.messages.filter { now - it.timestamp <= FRESH_MS }
-            if (fresh.isEmpty()) return emptyList()
-            if (!style.isGroupConversation) {
-                val chat = (style.conversationTitle?.toString() ?: title).trim()
-                return if (chat.isEmpty()) emptyList() else listOf(Heard(chat, fresh.maxOf { it.timestamp }))
-            }
-            return fresh.mapNotNull { m ->
-                m.person?.name?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { Heard(it, m.timestamp) }
-            }
+            return heardIn(
+                (style.conversationTitle?.toString() ?: title).trim(),
+                style.isGroupConversation,
+                WhatsAppInbox.who(style.user),
+                style.messages.map { m -> Shown(m.person?.let(WhatsAppInbox::who), m.timestamp) },
+                now,
+            )
         }
         val messageLike = n.category == Notification.CATEGORY_MESSAGE || n.category == Notification.CATEGORY_EMAIL
         return if (messageLike && title.isNotEmpty() && now - n.`when` <= FRESH_MS) listOf(Heard(title, n.`when`)) else emptyList()

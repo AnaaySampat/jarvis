@@ -4,11 +4,13 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import org.json.JSONArray
 
 /**
@@ -31,12 +33,15 @@ import org.json.JSONArray
  * decides whether and what), or, when it can't, posts a "tap to run" notification:
  * opening JARVIS runs it. A command the phone is answering is hidden from JS's poll, so
  * it is never answered twice.
+ *
+ * WhatsAppQueue keeps, on disk, how far each chat's commands were handed over, so none runs
+ * twice over a restart. One nothing had taken yet is read again from the notification when
+ * the listener is back ([onConnected]), as is one that came while it was away.
  */
 object WhatsAppInbox {
     private const val TAG = "WhatsAppInbox"
     private const val PREFS = "jarvis_whatsapp"
     private const val NOTIFICATION_ID = 7230
-    private const val KEPT = 20
     /** A message older than this when it's noticed (sent while the phone was off). */
     const val STALE_MS = 10 * 60_000L
     /** JS polls every ~1.5 s while it runs; longer than this and it's paused. */
@@ -82,22 +87,37 @@ object WhatsAppInbox {
     fun parseAllowed(raw: String): List<String> =
         raw.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(20)
 
+    /** A person in a chat's notification. */
+    data class Who(val key: String?, val name: String?)
+
+    /** Is a message [from] the user's own ([me] in the chat's notification; JARVIS's replies
+     *  too)? It has no person, or the user as its person. */
+    fun byUser(from: Who?, me: Who): Boolean =
+        from == null || if (from.key != null) from.key == me.key else from.name == me.name
+
+    fun who(p: Person) = Who(p.key, p.name?.toString())
+
     // ── State ──
 
     @Volatile private var enabled: Boolean? = null
     @Volatile private var allowed: List<String> = emptyList()
-    @Volatile var seq = 0
-        private set
+    /** The commands waiting, under this object's lock; made with the first Context. */
+    private var queue: WhatsAppQueue? = null
+    val seq: Int get() = synchronized(this) { queue?.seq ?: 0 }
     /** When this process started: `seq` restarts with it (like ShareInbox). */
     val boot: Long = System.currentTimeMillis()
-    private val queue = ArrayDeque<Command>()
-    /** Commands the phone is answering natively (BackgroundTurn): not for JS's poll. */
-    private val claimed = HashSet<Int>()
-    /** Per notification: the newest message time already looked at. */
-    private val seenUpTo = HashMap<String, Long>()
     @Volatile private var lastPoll = 0L
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private class Prefs(private val p: SharedPreferences) : WhatsAppQueue.Disk {
+        override val marks get() = p.getString("marks", "").orEmpty()
+        // commit, not apply: a command is run on the strength of it being on disk.
+        override fun save(marks: String): Boolean = p.edit().putString("marks", marks).commit()
+    }
+
+    private fun queueOf(context: Context): WhatsAppQueue =
+        queue ?: WhatsAppQueue(Prefs(prefs(context.applicationContext)), System.currentTimeMillis()).also { queue = it }
 
     private fun load(context: Context) {
         if (enabled != null) return
@@ -108,59 +128,62 @@ object WhatsAppInbox {
 
     /** `whatsapp_config`: JS keeps this in step with Settings ▸ PC & WhatsApp. */
     fun configure(context: Context, on: Boolean, allowedRaw: String) {
-        prefs(context).edit().putBoolean("enabled", on).putString("allowed", allowedRaw).apply()
+        val p = prefs(context)
+        val changed = !p.getBoolean("enabled", false) || p.getString("allowed", "") != allowedRaw
+        p.edit().putBoolean("enabled", on).putString("allowed", allowedRaw).apply()
+        // Sent while it was off, a command was the PC's, or nobody's.
+        if (!on) synchronized(this) { queue?.clear() }
+        else if (changed) synchronized(this) { queueOf(context).startFrom(System.currentTimeMillis()) }
         allowed = parseAllowed(allowedRaw)
         enabled = on
-        if (!on) synchronized(this) {
-            queue.clear()
-            claimed.clear()
-        }
     }
 
-    /** Commands after [since] (`poll_whatsapp`). Polling is also how JS says it's awake. */
+    /** Commands after [since] (`poll_whatsapp`), each given to JS once. Polling is also how
+     *  JS says it's awake. */
     fun poll(since: Int): List<Command> {
         lastPoll = SystemClock.elapsedRealtime()
-        return synchronized(this) { queue.filter { it.seq > since && it.seq !in claimed } }
+        return synchronized(this) { queue?.poll(since).orEmpty() }
     }
 
     // ── From the notification listener ──
 
     fun offer(context: Context, sbn: StatusBarNotification) {
-        if (sbn.packageName !in PACKAGES) return
+        val chat = chat(context, sbn) ?: return
+        route(context, synchronized(this) { queueOf(context).offer(chat, System.currentTimeMillis()) })
+    }
+
+    /** The listener is connected, with [showing] in the shade: commands that came while it
+     *  was away, or that nothing had taken when JARVIS's process ended. */
+    fun onConnected(context: Context, showing: List<StatusBarNotification>) {
         load(context)
         if (enabled != true || allowed.isEmpty()) return
+        val chats = showing.mapNotNull { chat(context, it) }
+        route(context, synchronized(this) { queueOf(context).connected(chats, System.currentTimeMillis()) })
+    }
+
+    /** A listed contact's chat, as [sbn] shows it; null when it's anything else, or this is
+     *  off. */
+    private fun chat(context: Context, sbn: StatusBarNotification): WhatsAppQueue.Chat? {
+        if (sbn.packageName !in PACKAGES) return null
+        load(context)
+        if (enabled != true || allowed.isEmpty()) return null
         val n = sbn.notification
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) ?: return
-        if (style.isGroupConversation) return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) ?: return null
+        if (style.isGroupConversation) return null
         val title = (style.conversationTitle ?: n.extras.getCharSequence(Notification.EXTRA_TITLE))
             ?.toString()?.trim().orEmpty()
-        if (!senderAllowed(title, allowed)) return
-        val now = System.currentTimeMillis()
-        val fresh = synchronized(this) {
-            val upTo = seenUpTo[sbn.key] ?: 0L
-            val me = style.user
-            val news = style.messages.filter { m ->
-                // The user's own messages (JARVIS's replies too) have no person, or the
-                // style's user as theirs.
-                val who = m.person
-                val mine = who == null || (who.key != null && who.key == me.key) ||
-                    (who.key == null && who.name?.toString() == me.name?.toString())
-                m.timestamp > upTo && !mine && now - m.timestamp <= STALE_MS
-            }
-            style.messages.maxOfOrNull { it.timestamp }?.let { seenUpTo[sbn.key] = maxOf(upTo, it) }
-            news.mapNotNull { m ->
-                val cmd = addressed(m.text?.toString().orEmpty()) ?: return@mapNotNull null
-                if (cmd.isEmpty()) return@mapNotNull null
-                seq += 1
-                Command(seq, sbn.key, sbn.packageName, title, cmd.take(1_000), m.timestamp)
-            }.onEach { c ->
-                queue.addLast(c)
-                while (queue.size > KEPT) claimed.remove(queue.removeFirst().seq)
-            }
-        }
+        if (!senderAllowed(title, allowed)) return null
+        val me = who(style.user)
+        return WhatsAppQueue.Chat(sbn.key, sbn.packageName, title, style.messages.map {
+            WhatsAppQueue.Message(it.timestamp, it.text?.toString().orEmpty(), byUser(it.person?.let(::who), me))
+        })
+    }
+
+    /** Commands just queued: JS's while it's awake, else the phone's own or a notice's. */
+    private fun route(context: Context, fresh: List<Command>) {
         if (fresh.isEmpty()) return
-        Log.i(TAG, "${fresh.size} command(s) from $title")
+        for ((title, some) in fresh.groupBy { it.sender }) Log.i(TAG, "${some.size} command(s) from $title")
         if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return
         var noticed: Command? = null
         for (c in fresh) {
@@ -175,6 +198,7 @@ object WhatsAppInbox {
                     fallback = { unclaim(c.seq)?.let { notice(app, it) } },
                 )
             } else if (action != "stale") {
+                if (action == "leave") synchronized(this) { queue?.leave(c.seq) }
                 noticed = c
             }
         }
@@ -185,19 +209,11 @@ object WhatsAppInbox {
      *  same lock as its poll's view of the queue), so JS and the phone never both answer. */
     private fun claim(cmdSeq: Int): Boolean = synchronized(this) {
         if (SystemClock.elapsedRealtime() - lastPoll <= JS_ASLEEP_MS) return false
-        if (queue.none { it.seq == cmdSeq }) return false
-        claimed.add(cmdSeq)
+        queue?.claim(cmdSeq) == true
     }
 
-    /** The phone couldn't answer it: back to JS, queued again under a new `seq` (JS may
-     *  have moved its cursor past the old one meanwhile). Null when it's gone. */
-    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) {
-        claimed.remove(cmdSeq)
-        val c = queue.firstOrNull { it.seq == cmdSeq } ?: return null
-        queue.removeAll { it.seq == cmdSeq }
-        seq += 1
-        c.copy(seq = seq).also { queue.addLast(it) }
-    }
+    /** The phone couldn't answer it, and did nothing of it: back to JS. Null when it's gone. */
+    private fun unclaim(cmdSeq: Int): Command? = synchronized(this) { queue?.unclaim(cmdSeq) }
 
     /** JARVIS isn't running its brain right now: say a command is waiting. */
     private fun notice(context: Context, c: Command) {
@@ -231,13 +247,10 @@ object WhatsAppInbox {
      *  WhatsApp to take it (JarvisNotificationListener.reply). A blank [text] drops the
      *  command unanswered: it's the PC's to answer. */
     fun reply(cmdSeq: Int, text: String): Pair<Boolean, String> {
-        val c = synchronized(this) { queue.firstOrNull { it.seq == cmdSeq } }
+        val c = synchronized(this) { queue?.find(cmdSeq) }
             ?: return false to "That WhatsApp message isn't waiting any more."
         if (text.isBlank()) {
-            synchronized(this) {
-                queue.removeAll { it.seq == cmdSeq }
-                claimed.remove(cmdSeq)
-            }
+            synchronized(this) { queue?.remove(cmdSeq) }
             return true to "Left for the PC."
         }
         val listener = JarvisNotificationListener.instance
@@ -246,10 +259,7 @@ object WhatsAppInbox {
             ?: listener.findReplyable(setOf(c.pkg), "", c.sender)
             ?: return false to "${c.sender}'s WhatsApp notification is gone (it was opened), so I couldn't answer there."
         val sent = listener.reply(sbn, "🤖 ${text.trim()}".take(4_000))
-        synchronized(this) {
-            queue.removeAll { it.seq == cmdSeq }
-            claimed.remove(cmdSeq)
-        }
+        synchronized(this) { queue?.remove(cmdSeq) }
         return if (sent) true to "Answered ${c.sender} on WhatsApp."
         else false to "WhatsApp didn't take the answer to ${c.sender}."
     }

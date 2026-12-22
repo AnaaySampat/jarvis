@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.CancellationException
 
 /**
  * The background turn's pure half (MASTERPLAN idea 1; the Android half is
@@ -152,6 +153,47 @@ object BackgroundCore {
     }
 
     // ── 5. Results and the reply ──
+
+    /** The answer when a turn did something and there are no words for how it went. */
+    const val NO_WORDS = "I tried that, but I can't say how it went. Check on the phone before you ask again."
+    const val BROKE_OFF = "it stopped partway, so check before asking again"
+
+    /**
+     * Run [steps] in turn: each one's result. After one that changes something fails, the
+     * rest of those don't run. A turn that throws is left for the app, which runs the
+     * request from the start; from the first step on that would do things twice, so a step
+     * that breaks is a failed step, and a journal that breaks only stops what's left.
+     */
+    inline fun runSteps(
+        steps: List<Step>,
+        acts: (Step) -> Boolean,
+        perform: (Step) -> JSONObject,
+        journal: (Int, Step, String) -> Boolean,
+    ): JSONArray {
+        val results = JSONArray()
+        var stopped = false
+        for ((i, step) in steps.withIndex()) {
+            val r = try {
+                if (stopped && acts(step)) result("skipped") else perform(step)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                result("failed", BROKE_OFF)
+            }
+            results.put(r)
+            val status = r.optString("status")
+            if (status == "failed" && acts(step)) stopped = true
+            val kept = try {
+                journal(i, step, status)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!kept) stopped = true
+        }
+        return results
+    }
 
     /** One step's result for `reply`: "ok", "sent", "notify", "waiting", "failed", "skipped". */
     fun result(status: String, detail: String = ""): JSONObject =
