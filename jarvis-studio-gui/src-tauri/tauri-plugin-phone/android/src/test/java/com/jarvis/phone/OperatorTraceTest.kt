@@ -296,10 +296,10 @@ class OperatorTraceTest {
     }
 
     @Test
-    fun noRowOrTwoRowsSayingTheValueIsDriftAndNothingIsTapped() {
+    fun noRowSayingTheValueIsNotFoundAndTwoAreDriftAndNothingIsTapped() {
         val missing = FakeChat(app).apply { rows = listOf("Dad") }
         val out = replay(missing, "Mom")
-        assertEquals("drift", out.kind)
+        assertEquals("not_found", out.kind)
         assertFalse(missing.actions.any { it.startsWith("tap") })
 
         val twice = FakeChat(app).apply { rows = listOf("Mom", "Mom") }
