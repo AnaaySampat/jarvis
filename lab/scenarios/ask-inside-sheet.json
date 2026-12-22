@@ -29,7 +29,7 @@
     {"tap":{"text":"Close settings"}},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
-    {"waitFor":{"ui":{"text":"Search settings"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"Search settings\""}}},
     {"adb":["shell","am","start","-a","android.settings.SETTINGS"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings "}}},
     {"adb":["shell","input","keyevent","KEYCODE_ASSIST"]},

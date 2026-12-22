@@ -22,7 +22,7 @@ public class Eyes extends AccessibilityService {
     static MatrixCursor look() {
         Eyes eyes = on;
         if (eyes == null) return null;
-        MatrixCursor out = new MatrixCursor(new String[]{"pkg", "window", "text", "left", "top", "right", "bottom", "enabled"});
+        MatrixCursor out = new MatrixCursor(new String[]{"pkg", "window", "text", "left", "top", "right", "bottom", "enabled", "field"});
         for (AccessibilityWindowInfo w : eyes.getWindows()) add(out, w.getType(), w.getRoot(), 0);
         return out;
     }
@@ -34,7 +34,7 @@ public class Eyes extends AccessibilityService {
         if (words != null && words.length() > 0) {
             Rect r = new Rect();
             n.getBoundsInScreen(r);
-            out.addRow(new Object[]{n.getPackageName(), window, hex(words.toString()), r.left, r.top, r.right, r.bottom, n.isEnabled() ? 1 : 0});
+            out.addRow(new Object[]{n.getPackageName(), window, hex(words.toString()), r.left, r.top, r.right, r.bottom, n.isEnabled() ? 1 : 0, n.isEditable() ? 1 : 0});
         }
         for (int i = 0; i < n.getChildCount(); i++) add(out, window, n.getChild(i), depth + 1);
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lock, open, overlays, setClock, swipeAway, unlock } from "./android.mjs";
+import { closeStuck, lock, open, overlays, pressable, setClock, swipeAway, unlock } from "./android.mjs";
 import { alarms, evening } from "./needs.mjs";
 
 const recents = there => "ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n  Recent tasks:\n" +
@@ -200,4 +200,25 @@ test("JARVIS's floating windows are listed by name, only while they show", () =>
     w(4,"StatusBar","STATUS_BAR",true,"com.android.systemui");
   assert.equal(overlays(dump),"Blip");
   assert.throws(()=>overlays("nothing like it"),/Cannot read/);
+});
+
+test("the row is pressed, not the text box with the same words or the keyboard's suggestion", () => {
+  const found = [{id:"suggestion",window:2,field:0},{id:"box",window:1,field:1},{id:"row",window:1,field:0}];
+  assert.deepEqual(pressable(found).map(n=>n.id),["row","box","suggestion"]);
+});
+
+test("a stuck launcher is closed with its dialog's own button, and one that stays stuck is left to the caller", async () => {
+  const dialog = works => {
+    let up = true;
+    const taps = [];
+    return {taps, frozen: async () => up ? "com.google.android.apps.nexuslauncher" : "",
+      screen: async () => up ? [{text:"Close app",left:200,right:300,top:800,bottom:900}] : [],
+      shell: async (...args) => { taps.push(args.slice(2)); if (works) up = false; return ""; }};
+  };
+  const goes = dialog(true), stays = dialog(false);
+  await closeStuck(goes,200);
+  assert.deepEqual(goes.taps,[[250,850]]);
+  assert.equal(await goes.frozen(),"");
+  await closeStuck(stays,200);
+  assert.notEqual(await stays.frozen(),"");
 });

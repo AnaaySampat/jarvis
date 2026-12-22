@@ -173,6 +173,8 @@ export async function boot(keep, show) {
         await until("Android after the snapshot",async()=>
           /Service \w+: found/.test(await quick("-s",serial,"shell","service check window")),12000,500);
         await ready();
+        // Saved with a launcher about to be called stuck, every load brings it back the same.
+        if (/launcher/.test(await frozen())) await closeStuck({screen,shell,frozen});
         const stuck = await frozen();
         if (stuck) throw Error("The snapshot came back with " + stuck + " not responding");
         return;
@@ -196,8 +198,8 @@ export async function boot(keep, show) {
     /** Taps the middle of the first element with exactly these words, or matching them, once it has stopped moving. */
     async press(label, where = () => true) {
       const says = label instanceof RegExp ? t => label.test(t) : t => t.toLowerCase() === label.toLowerCase();
-      const find = async () => (await screen()).filter(n => n.enabled && where(n) &&
-        says(n.text.trim()) && n.right > n.left && n.bottom > n.top);
+      const find = async () => pressable((await screen()).filter(n => n.enabled && where(n) &&
+        says(n.text.trim()) && n.right > n.left && n.bottom > n.top));
       const [n] = await find();
       if (!n) throw Error("not on screen");
       const [same] = await find();
@@ -337,6 +339,23 @@ export async function swipeAway({shell, screen}, pause = 1500) {
   if (left.length) throw Error("JARVIS is still in Recents after three swipes and removing its task: " + left.join("; "));
 }
 
+/** Closes an app Android calls stuck, as a person would. The launcher starts again by itself. */
+export async function closeStuck({screen, shell, frozen}, wait = 8000) {
+  await until("Close app",async () => {
+    const n = (await screen()).find(n=>n.text === "Close app");
+    if (!n) return !await frozen();
+    await shell("input","tap",(n.left+n.right)>>1,(n.top+n.bottom)>>1);
+    return until("the dialog to go",async()=>!await frozen(),wait/4,wait/25).catch(()=>false);
+  },wait,wait/25).catch(()=>{}); // The caller looks again and says what's still stuck.
+}
+
+/** Which of several elements with the same words a person means: a button or row before the text box that holds
+ *  the words, and anything before the keyboard, whose suggestions repeat what was typed. */
+export function pressable(found) {
+  const last = n => (n.window === 2 ? 2 : 0) + (n.field ? 1 : 0); // 2 is Android's TYPE_INPUT_METHOD
+  return [...found].sort((a,b)=>last(a)-last(b));
+}
+
 /** The lab phone's PIN. */
 export const pin = "4826";
 
@@ -412,7 +431,7 @@ export function rows(output) {
     for (const pair of line.replace(/^Row: \d+ /,"").split(", ")) {
       const [k,v] = pair.split("=");
       row[k] = ["text","chat","draft"].includes(k) ? Buffer.from(v,"hex").toString()
-        : ["attachments","at","_id","window","left","top","right","bottom","enabled"].includes(k) ? Number(v) : v;
+        : ["attachments","at","_id","window","left","top","right","bottom","enabled","field"].includes(k) ? Number(v) : v;
     }
     return row;
   });
