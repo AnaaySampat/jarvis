@@ -320,7 +320,8 @@ describe("files from the PC", () => {
     const r = await client.pull("art_1");
     expect(r.ok).toBe(true);
     expect(r.summary).toMatch(/Saved circular\.pdf from your PC in Download\/JARVIS/);
-    expect(nat.saved).toEqual([{ name: "circular.pdf", bytes: pdf.bytes }]);
+    expect(nat.saved.map((f) => f.name)).toEqual(["circular.pdf"]);
+    expect(await sha256Hex(nat.saved[0].bytes)).toBe(await sha256Hex(pdf.bytes)); // by hash, as above
     expect(nat.ops).toEqual(["begin", "append", "append", "finish"]);
     expect(pc.sent.at(-1)).toEqual({
       type: "artifact.done",
