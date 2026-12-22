@@ -237,7 +237,7 @@ the switch is on, each slow run of a request a candidate fits is compared with t
 at least 4 in 5 of the last 10, Memory ▸ Playbooks shows "Matched what you did 3 of 3 times" and a Turn on button, the
 only way a shadow record turns a skill on (3 verified test runs still work too). A mismatch lowers the score; turning
 the switch off stops skills that were turned on that way. *Running.* An instant request that fits exactly one ready
-skill runs it with no model call ("Done in 2 s, every step checked. I've done this 4 times."); if the skill is missing,
+skill runs it with no model call ("Done in 2 s, every step checked. I've done this 4 times.", the count from its second run); if the skill is missing,
 not ready or the screen drifted, the request goes to the usual operator. Memory ▸ Playbooks lists how many skills each
 app has ("In WhatsApp, I know 2 things"). *Forget.* "Forget the messages from Priya" or "forget WhatsApp" also drops
 the App Atlas skills and traces that name that person or app (playbooks you recorded yourself stay). Not built: the

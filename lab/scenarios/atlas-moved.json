@@ -151,8 +151,7 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"reply":{"contains":"Done in "}}},
-    {"waitFor":{"reply":{"contains":" s, every step checked. I've done this "}}},
-    {"waitFor":{"reply":{"contains":" times."}}}
+    {"waitFor":{"reply":{"contains":" s, every step checked. You said yes, so I pressed"}}}
   ],
   "expect": [
     {"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},

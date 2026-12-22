@@ -117,7 +117,7 @@ Turn on Memory ▸ Playbooks ▸ Learn from my phone tasks ▸ App Atlas first (
   on. Turn it on.
 - [ ] **Fast path.** "Send running late to Dad on WhatsApp": WhatsApp opens on Dad's chat with the words typed, an Allow
   notification asks, and only Allow presses Send. JARVIS says "Done in N s, every step checked. I've done this K
-  times." Cancel instead: nothing is sent, and JARVIS says so.
+  times." (the count from the skill's second run) Cancel instead: nothing is sent, and JARVIS says so.
 - [ ] **Locked.** Lock the phone before the ask appears: the notification shows no message words, and Allow needs unlock.
 - [ ] **Wrong chat.** While the ask is waiting, open Mom's chat yourself and type the same words, then tap Allow: Send is
   not pressed and JARVIS says the screen changed.
