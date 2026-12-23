@@ -88,7 +88,7 @@
     ]
   },
   {
-    "id": "checks-itself-04",
+    "id": "checks-itself-03",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "What works here",
     "where": "emulator",
@@ -99,7 +99,7 @@
     ]
   },
   {
-    "id": "checks-itself-05",
+    "id": "checks-itself-04",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "Save as a test case",
     "where": "emulator",
@@ -107,7 +107,7 @@
     "needs": []
   },
   {
-    "id": "checks-itself-06",
+    "id": "checks-itself-05",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "Lessons at night",
     "where": "phone",

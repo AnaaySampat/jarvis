@@ -2,7 +2,7 @@
   "id": "what-works-here",
   "title": "Three finished phone tasks are counted, with a usual time only after the third",
   "kind": "state",
-  "checks": ["checks-itself-04"],
+  "checks": ["checks-itself-03"],
   "needs": ["messenger","accessibility","notifications","accessible-taps","clock-state"],
   "model": [
     {"toolCalls":[{"name":"phone_task","args":{"goal":"Open Papa's chat in Lab Messenger","consequence":"look"}}]},

@@ -2,7 +2,7 @@
   "id": "save-failed-case",
   "title": "A failed request is saved as a test case with every private word taken out, and Share opens the phone's share sheet",
   "kind": "state",
-  "checks": ["checks-itself-05"],
+  "checks": ["checks-itself-04"],
   "needs": ["messenger","accessible-taps","window-dump"],
   "setup": {"contacts":true},
   "model": [
