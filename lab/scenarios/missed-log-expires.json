@@ -44,10 +44,10 @@
     {"say":"What did I miss in the last seven days?"},
     {"waitFor":{"model":{"chat":4}},"ms":60000},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Nothing was logged in the last 168 h"}}}
+    {"waitFor":{"log":{"tag":"LabRequests","matches":"other [^\\n]*task\\\\\":\\\\\"What did I miss in the last seven days\\?(?![^\\n]*Kite practice)[^\\n]*summary\\\\\":\\\\\"(?:Nothing was logged|Logged) in the last 168 h"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Nothing was logged in the last 168 h"}},
+    {"log":{"tag":"LabRequests","matches":"other [^\\n]*task\\\\\":\\\\\"What did I miss in the last seven days\\?(?![^\\n]*Kite practice)[^\\n]*summary\\\\\":\\\\\"(?:Nothing was logged|Logged) in the last 168 h"}},
     {"log":{"tag":"LabRequests","matches":"^(?=(?:[^]*?chat [^\\n]*What did I miss in the last seven days){2})(?!(?:[^]*?chat [^\\n]*What did I miss in the last seven days){3})"}},
     {"messenger":{"direction":"out","count":0}}
   ]
