@@ -1351,21 +1351,30 @@ a real model writing them, or the phone.
 - [ ] **Edit after a restart.** Make a page, close JARVIS from Recents, reopen, "make its button blue": the same
   card updates (Version 2), not a new artifact (fixed 12-01 in tests: the tools now follow the saved history).
 
-## The redesigned phone home (added 2026-11-30)
+## The new phone home (added 2026-12-23, replaces the 2026-11-30 look)
 
-Build: a release APK of the commit that added `PhoneHome.jsx`.
+Build: an APK of branch `claude/new-home`. Seen only in desktop Chrome so far.
 
-- [ ] **First look.** Open JARVIS: "Good morning/afternoon/evening." with the weather as a sentence, up to three
-  things to try, and the bar with the orb at the bottom. A chat from before is still there; New chat starts on this greeting.
-- [ ] **The bar and the keyboard.** Tap "Ask, or say Hey Jarvis": the keyboard opens and the bar stays just above
-  it, fully visible; once something is typed the orb becomes an arrow that sends it.
-- [ ] **The orb is the button.** Tap it: listening (the screen dims, a glow rises from the bar). Tap again
-  mid-sentence: it sends at once. While JARVIS thinks, works or speaks it shows Stop with a turning arc, and Stop
-  works, during a phone task too (it ends the task). Try the Reactor centrepiece in Customize as well.
-- [ ] **The answer in place.** "What time is it", "what's the weather" and "message <contact> saying test" (Cancel):
-  your words show small on the right and the reply large below, with its card; Clear returns to the greeting and
-  Open chat opens the chat. A follow-up keeps the earlier exchanges above it, smaller, and scrolls to the newest
-  (11-30: a follow-up used to make the photo it was about vanish); reopening JARVIS keeps the chat.
+- [ ] **First look.** Open JARVIS: the orb in the middle, a greeting under it, the weather and the next thing due as
+  sentences. Set a reminder for later today: it appears on the ring at the right hour.
+- [ ] **Smooth and cool.** Watch the orb for a minute, then start and stop listening a few times: no stutter, no flash
+  when it moves, the strands don't shimmer. The phone isn't warm after ten minutes on the home. Leave the app and
+  come back: the orb is there at once or within a second.
+- [ ] **The keyboard.** Tap "Ask, or say Hey Jarvis": the bar stays just above the keyboard with things to say above
+  it. Back closes the keyboard and the greeting returns.
+- [ ] **Talk.** Tap the orb: it becomes a wave. Tap again: it sends at once. Cancel sends nothing. After an answer the
+  orb sits in the bar and tapping it talks too.
+- [ ] **A phone task.** "Add an alarm for 7 called swim bag": the steps appear one by one as they really happen, with
+  no made-up total. Stop ends it.
+- [ ] **The answer in place.** A question, then a follow-up: the earlier exchange stays above, smaller, and the newest
+  is in view. New chat returns to the greeting. Copy, Open chat and Recent chats work.
+- [ ] **Coming back.** Leave JARVIS for over 30 minutes with a chat open: the greeting shows with "Back to “…”", which
+  brings the chat back.
+- [ ] **Something waiting.** Ask from WhatsApp or a mission for something that needs your OK: one card shows over the
+  bar; its sheet shows the exact words; Send and Cancel each do that once.
+- [ ] **Large text and TalkBack.** Android font size at its largest: nothing is cut off. With TalkBack: the greeting is
+  read, the orb is "Talk to JARVIS", the ring is skipped.
+- [ ] **Iron Man look and own background.** Appearance: both still look right and the reactor still talks and stops.
 - [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
   the floating Speaking / STOP banner appears there instead.
 - [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as

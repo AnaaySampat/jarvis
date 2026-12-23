@@ -73,7 +73,9 @@ export function createHomeOrb({
     style(dial, "transform", `${at} scale(${(now.r / 100).toFixed(4)})`);
     style(ball, "transform", `${at} scale(${(now.r / 100).toFixed(4)})`);
     style(glow, "transform", `${at} scale(${(Math.max(now.r, 58) / 26).toFixed(4)})`);
-    style(glow, "opacity", Math.min(1, 0.55 + now.r / 220).toFixed(3));
+    // An orb that goes away takes its light with it.
+    const lit = Math.min(1, now.r / 19) * Math.min(1, 0.55 + now.r / 220);
+    style(glow, "opacity", lit.toFixed(3));
   }
 
   // ── WebGL ─────────────────────────────────────────────────────────────────

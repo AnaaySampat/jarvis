@@ -36,6 +36,18 @@ const BUSY_LINE = {
 /** Steps shown while a task runs: enough to see it move, never a wall of forty. */
 const STEPS_SHOWN = 4;
 
+/** A step as homeFeed says it, with what was tapped drawn as a key and what was typed
+ *  underlined, instead of both in quote marks. */
+function StepWords({ text }) {
+  const [, verb, what] = /^(Tap|Hold|Double-tap|Select|Type) “(.+)”$/s.exec(text) || [];
+  if (!verb) return text;
+  return (
+    <>
+      {verb} <b className={verb === "Type" ? "ph-typed" : "ph-key"}>{what}</b>
+    </>
+  );
+}
+
 /** The task's steps on a thread; only the newest when there are many. */
 function Steps({ task }) {
   const from = Math.max(0, task.steps.length - STEPS_SHOWN);
@@ -55,7 +67,9 @@ function Steps({ task }) {
               from + i + 1
             ) : null}
           </i>
-          <span>{s.text}</span>
+          <span>
+            <StepWords text={s.text} />
+          </span>
         </li>
       ))}
     </ol>
@@ -241,10 +255,18 @@ export default function PhoneHome({
   if (chat) {
     // The tools a reply used (running, done or failed), the same list the chat shows, so
     // what JARVIS is doing is on the home screen too, not only behind Open chat (2026-12-14).
+    // The running phone or PC task isn't in it while its steps show: they say more.
+    const stepped = status !== "idle" && task?.steps.length > 0;
     const tools = (m) => (
       <>
         <ChatToolActivity
-          rows={m.toolActivity}
+          rows={
+            stepped && m === latest.a
+              ? m.toolActivity?.filter(
+                  (r) => !(r.state === "running" && /^(phone|pc)_task$/.test(r.tool)),
+                )
+              : m.toolActivity
+          }
           finished={m.finalized === true}
           onOpenTasks={onOpenTasks}
           onStopTask={onStopTask}

@@ -880,6 +880,13 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   The top bar shows no status or Stop; the floating Stop banner shows only over other screens. Routines (run, add,
   edit) moved into Ideas. A restored chat isn't shown on home. The bar's + holds a photo, a one-request web search
   (asked in words, so web_search is offered) and a Routines page.
+- New phone home (12-23, branch `claude/new-home`, tests and desktop Chrome only): replaces the 11-30 look above. One
+  orb that moves between the greeting, a task and the bar; a ring with the next twelve hours or the task's steps; the
+  greeting names the next thing due; what waits for an answer is one card over the bar with its own sheet; Stop,
+  Cancel and New chat are words. After 30 minutes away the greeting is back and the chat waits behind "Back to “…”".
+  The menu, Settings and the other pages still have the old look. *Open:* calendar events and the Clock app's alarms
+  and timers aren't on the ring (each needs a native command); after coming back to the app the weather can be up to
+  15 minutes late. Links in a reply show as raw `[text](url)` on the home and in the chat (`ResponseRenderer.jsx`).
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

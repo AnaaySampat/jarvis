@@ -1154,7 +1154,7 @@ export default function App() {
             activeAgent={activeAgent}
             onPickAgent={pickAgent}
             onToggleAgents={toggleAgents}
-            covered={homeCovered || setupShowing}
+            covered={homeCovered || setupShowing || Boolean(assistCompact)}
           />
         </div>
 

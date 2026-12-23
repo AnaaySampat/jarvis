@@ -285,6 +285,52 @@ it("shows the tools a reply uses on the home, running and then failed", async ()
   await act(async () => view.unmount());
 });
 
+// The steps say what the running task is doing; its tool row would say it again.
+it("shows a running task as its steps, and its tool row once it's over", async () => {
+  const ask = { role: "user", text: "Add an alarm for 7" };
+  const row = { id: "t1", title: "Phone task", input: "", at: 1, startedAt: 1 };
+  const other = { ...row, id: "t0", tool: "get_weather", title: "Weather", state: "completed" };
+  const reply = (state, more) => ({
+    role: "jarvis",
+    text: "",
+    toolActivity: [other, { ...row, tool: "phone_task", state }],
+    ...more,
+  });
+  const task = {
+    goal: "add an alarm for 7",
+    app: "Clock",
+    steps: [
+      { text: "Open Clock", state: "done" },
+      { text: "Tap “Add alarm”", state: "done" },
+      { text: "Type “7”", state: "done" },
+    ],
+  };
+  let view;
+  await act(async () => {
+    view = create(<Home status="working" messages={[ask, reply("running")]} feed={{ task }} />);
+  });
+  const named = (c) => view.root.findAll((n) => n.type === "b" && n.props.className === c);
+  expect(named("ph-key").map((n) => n.children.join(""))).toEqual(["Add alarm"]);
+  expect(named("ph-typed").map((n) => n.children.join(""))).toEqual(["7"]);
+  expect(text(view)).toContain("Working in Clock…");
+  expect(text(view)).toContain("get_weather");
+  expect(text(view)).not.toContain("phone_task");
+
+  // Between steps, or before the first one, the row is all there is to see.
+  const first = { ...task, steps: [] };
+  await act(async () =>
+    view.update(
+      <Home status="working" messages={[ask, reply("running")]} feed={{ task: first }} />,
+    ),
+  );
+  expect(text(view)).toContain("phone_task");
+  await act(async () =>
+    view.update(<Home messages={[ask, reply("failed", { finalized: true })]} />),
+  );
+  expect(text(view)).toContain("phone_task");
+  await act(async () => view.unmount());
+});
+
 it("cancels while listening, from the bar", async () => {
   const onCancelListen = vi.fn();
   let view;

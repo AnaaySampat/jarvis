@@ -1841,6 +1841,26 @@ buttons after 8 s and the "needs attention" text after 40 s, as before. A launch
 ready on its first frame (the browser preview) never shows it. The ring's styles live in
 both `index.html` and `boot.css`; change one, change the other.
 
+**The phone home** shows one thing at a time, and one function says which:
+`homeView()` (`hud/homeView.js`) turns the status, the conversation, whether it is at rest and
+whether the keyboard is up into `hello`, `listening`, `typing`, `working` or `chat`.
+`PhoneHome.jsx` draws that view and `Composer` the bar; neither decides again.
+- **One orb.** A place the orb can be is an element with `data-orb`; exactly one exists in
+  every state (`PhoneHome.test.jsx` checks it). `HomeStage.jsx` measures the one on screen and
+  sends the single `homeOrb/HomeOrb` there, so moving it is a CSS change. It is drawn under
+  the words and takes no touches: the button is the place itself. Below a radius of 34 px it
+  is docked and holds still. With no change on screen, `paused` or hidden, it asks for no
+  frames; `pace.js` lowers the detail once a phone can't keep up. The Iron Man look keeps its
+  own reactor and the 3D background, which nothing else on the phone's home draws now.
+- **The ring** (`homeOrb/ring.js`) is the next twelve hours on a clock face, or a task's
+  steps. A step count is only ever shown against a total when the plan was a known list
+  (`homeFeed.js` `plannedSteps`); a phone task has none.
+- **What it says** comes from `homeFeed.js`, pure and tested, fed by `useHomeFeed.js`. No data
+  means no sentence. What waits for an answer is `useWaiting.js`, shared by the phone's
+  `WaitingSheet` and the desktop's `WaitingWidget`.
+- **Rest.** Thirty minutes after JARVIS was last looked at, the conversation steps back behind
+  the greeting ("Back to “…”"); it isn't closed (`useHomeRest.js`).
+
 **Blip** (`src/pet/`) is the companion on the phone home's bar: a small drone, its own look
 per install (shell, antenna, accessory, personality, a rare shiny one, seasonal hats).
 Every decision is the core's `pet` domain: the look from a stored seed, the mood from
