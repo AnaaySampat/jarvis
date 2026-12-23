@@ -43,6 +43,7 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-start-wake-word`
 - `allow-stop-wake-word`
 - `allow-poll-wake-word`
+- `allow-wake-listen-on`
 - `allow-show-stop-overlay`
 - `allow-hide-stop-overlay`
 - `allow-poll-stop-overlay`
@@ -3227,6 +3228,32 @@ Enables the type_text command without any pre-configured scope.
 <td>
 
 Denies the type_text command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-wake-listen-on`
+
+</td>
+<td>
+
+Enables the wake_listen_on command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-wake-listen-on`
+
+</td>
+<td>
+
+Denies the wake_listen_on command without any pre-configured scope.
 
 </td>
 </tr>

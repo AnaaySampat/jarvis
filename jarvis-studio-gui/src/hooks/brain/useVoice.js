@@ -517,8 +517,8 @@ export function useVoice({
   // through a ref that always holds the current ones.
   const wakeHandlersRef = useRef(null);
   useEffect(() => {
-    wakeHandlersRef.current = { sendHeard, freeToListen, startListen };
-  }, [sendHeard, freeToListen, startListen]);
+    wakeHandlersRef.current = { sendHeard, freeToListen, startListen, speak };
+  }, [sendHeard, freeToListen, startListen, speak]);
   // Read at each wake, so changing Languages I speak doesn't restart the engine.
   const speechLanguagesRef = useRef(stored.speechLanguages);
   useEffect(() => {
@@ -588,7 +588,11 @@ export function useVoice({
                 "“Hey Jarvis” needs the microphone. Allow it in JARVIS's permissions.",
                 OPEN_PERMISSIONS,
               ),
-            // "Hey Jarvis" and a pause: open the mic for the command, as a tap would.
+            onNotHeard: () => {
+              pushWarning(NOT_HEARD);
+              void wakeHandlersRef.current?.speak?.(NOT_HEARD);
+            },
+            // "Hey Jarvis" and a pause, and the engine can't record on: the mic, as a tap would.
             onWakeOnly: () =>
               void wakeHandlersRef.current?.startListen({ autoSend: true, afterWake: true }),
           }

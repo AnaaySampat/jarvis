@@ -322,6 +322,64 @@ describe("the one-clip command", () => {
     expect(chat.onWakeOnly).not.toHaveBeenCalled();
   });
 
+  /** The engine records on after a bare wake: its clips, and what the recogniser hears. */
+  function listenOn(texts: string[], speech = true) {
+    let asked = 0;
+    let given = 0;
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === "plugin:phone|wake_listen_on") return { ok: Boolean(++asked) };
+      if (cmd === "plugin:phone|poll_wake_word")
+        return given < asked
+          ? { seq: 1 + ++given, listening: true, preRoll: WAV, speech }
+          : { seq: 1, listening: true };
+      return undefined;
+    });
+    const onCommand = vi.fn();
+    const onWakeOnly = vi.fn();
+    const onNotHeard = vi.fn();
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand,
+      onWakeOnly,
+      onNotHeard,
+      transcribe: async () => texts.shift() ?? "",
+    });
+    const priv = l as unknown as { on: boolean; lastSeq: number; onWake: OnWake };
+    priv.on = true;
+    priv.lastSeq = 1;
+    return {
+      priv,
+      onWake: priv.onWake.bind(l),
+      onCommand,
+      onWakeOnly,
+      onNotHeard,
+      asks: () => asked,
+    };
+  }
+
+  it("listens on, on the same mic, when 'Hey Jarvis' comes again and then the command", async () => {
+    // Live 2026-12-23: the second "Hey Jarvis" was dropped as busy, and nothing was heard.
+    const h = listenOn(["Hey Jarvis.", "Hey Jarvis!", "Hey Jarvis, what's the time?"]);
+    await run(h.onWake, { wav: WAV, speech: true });
+    expect(h.onCommand).toHaveBeenCalledExactlyOnceWith("what's the time?", whenHeard);
+    expect(h.asks()).toBe(2);
+    expect(h.onWakeOnly).not.toHaveBeenCalled();
+    expect(h.onNotHeard).not.toHaveBeenCalled();
+    // The wake counted meanwhile is this same request, not a new one.
+    expect(h.priv.lastSeq).toBe(3);
+  });
+
+  it("says it heard nothing when no command follows, and doesn't listen for ever", async () => {
+    const quiet = listenOn(["Hey Jarvis."], false);
+    await run(quiet.onWake, { wav: WAV, speech: true });
+    expect(quiet.onNotHeard).toHaveBeenCalledOnce();
+    const again = listenOn(Array(9).fill("Hey Jarvis."));
+    await run(again.onWake, { wav: WAV, speech: true });
+    expect(again.asks()).toBe(3);
+    expect(again.onNotHeard).toHaveBeenCalledOnce();
+    expect(again.onCommand).not.toHaveBeenCalled();
+  });
+
   it("offline, says so once per spell instead of failing a transcription every wake", async () => {
     net.offline = true;
     try {

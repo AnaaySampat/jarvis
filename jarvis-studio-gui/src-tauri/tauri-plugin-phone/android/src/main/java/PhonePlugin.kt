@@ -1226,6 +1226,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(res)
     }
 
+    /** "Hey Jarvis" came with no command: the same microphone goes on recording for it, and the
+     *  clip comes with a later [pollWakeWord], under the same detection. */
+    @Command
+    fun wakeListenOn(invoke: Invoke) {
+        val ok = WakeWordService.listenOn()
+        invoke.resolve(result(ok, if (ok) "Listening for the command." else "The wake word isn't running."))
+    }
+
     // ── Cross-app floating STOP overlay ──────────────────────────────────────────
     // JS shows/hides this whenever a phone_task is running or JARVIS is speaking
     // (mirrors the in-app banner's own condition) so there's an escape hatch even

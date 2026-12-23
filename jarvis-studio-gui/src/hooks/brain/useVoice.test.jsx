@@ -249,6 +249,12 @@ describe("when the mic hears nothing, or can't open", () => {
     expect(props.listeningRef.current).toBe(true);
   });
 
+  it("says so when a wake listened on and no command came", async () => {
+    await act(async () => wake.onNotHeard());
+    expect(props.pushWarning).toHaveBeenCalledWith(NOT_HEARD);
+    expect(props.speak).toHaveBeenCalledWith(NOT_HEARD);
+  });
+
   it("keeps listening when all it hears is 'Hey Jarvis' again, and sends only the command", async () => {
     await act(async () => wake.onWakeOnly());
     heard = "Hello Jarvis!";

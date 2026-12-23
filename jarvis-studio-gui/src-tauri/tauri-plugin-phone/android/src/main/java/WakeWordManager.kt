@@ -75,6 +75,9 @@ class WakeWordManager(
         /** 3 s of history: "Hey Jarvis" plus room for a slow speaker. */
         private const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 3
 
+        /** 8 s of [since]: longer than a transcription takes. */
+        private const val SINCE_CHUNKS = 100
+
         /** Outlives any one manager: release() cancels [scope] right after stop(). */
         private val reaper = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
@@ -99,13 +102,40 @@ class WakeWordManager(
         noise.hold()
     }
 
+    /** The chunks since the last capture ended, and which were loud (see [listenOn]). */
+    private val since = ArrayDeque<Pair<ShortArray, Boolean>>()
+
+    /** The wake came with no command: record on for it, with no second cue. What was said while
+     *  the wake's own clip was being transcribed is in it too. The microphone never changes
+     *  hands: opening the WebView's instead took 2 s and lost the words said meanwhile (live
+     *  2026-12-23). A capture already running (another "Hey Jarvis") is left to finish. */
+    fun listenOn() {
+        val done = synchronized(this) {
+            if (capture != null) return
+            noise.hold()
+            val (c, over) = CommandCapture.after(since, SAMPLE_RATE)
+            since.clear()
+            capture = c
+            if (over) advanceCapture(null, loud = false, force = true) else null
+        }
+        if (done != null) scope.launch(Dispatchers.Main) { onClip(done.audio(), done.speech) }
+    }
+
     /** Feed the capture; the finished one once its command is over (or [force]d by stop). */
     @Synchronized
     private fun advanceCapture(chunk: ShortArray?, loud: Boolean, force: Boolean): CommandCapture? {
-        val c = capture ?: return null
+        val c = capture
+        if (c == null) {
+            if (chunk != null) {
+                since.addLast(chunk to loud)
+                if (since.size > SINCE_CHUNKS) since.removeFirst()
+            }
+            return null
+        }
         val done = (chunk != null && c.add(chunk, loud)) || force
         if (!done) return null
         capture = null
+        since.clear()
         noise.release()
         android.util.Log.i(
             TAG,

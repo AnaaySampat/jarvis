@@ -1059,7 +1059,11 @@ openWakeWord (ONNX) runs in a foreground service on our own mic loop
 (`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. After a
 detection `CommandCapture` (`WakePreRoll.kt`, energy VAD) records the command from the
 same stream: ends after 1.4 s of silence (2 s once the speaker has gone on after a pause of
-400 ms or more, so the parts of a chain stay together), 4 s with no speech, or 15 s. A
+400 ms or more, so the parts of a chain stay together), 2.5 s after sound in the first
+0.8 s only (JARVIS's own beep is in there), 4 s with no speech, or 15 s. A bare "Hey Jarvis"
+listens on: `wake_listen_on` records again on the same mic, from where the last clip ended,
+up to 8 s for a first word (`listenOn` in `wakeword.ts`; a repeated "Hey Jarvis" is not the
+command). The WebView mic opens instead only when the engine isn't running. A
 later poll returns one WAV of pre-roll plus command (up to ~18 s) and a `speech` flag, so
 "Hey Jarvis, open X" in one breath keeps its first words. JS transcribes it once, hinting
 only the name (a full wake phrase as prompt can be echoed back), and that transcript is

@@ -132,6 +132,7 @@ phone_command!(poll_audio_route() -> serde_json::Value);
 phone_command!(list_voices() -> serde_json::Value);
 phone_command!(start_wake_word() -> ActionResponse);
 phone_command!(stop_wake_word() -> ActionResponse);
+phone_command!(wake_listen_on() -> ActionResponse);
 phone_command!(poll_wake_word() -> crate::models::WakeStateResponse);
 phone_command!(show_stop_overlay() -> ActionResponse);
 phone_command!(hide_stop_overlay() -> ActionResponse);

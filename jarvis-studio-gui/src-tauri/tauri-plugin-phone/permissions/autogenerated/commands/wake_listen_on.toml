@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-wake-listen-on"
+description = "Enables the wake_listen_on command without any pre-configured scope."
+commands.allow = ["wake_listen_on"]
+
+[[permission]]
+identifier = "deny-wake-listen-on"
+description = "Denies the wake_listen_on command without any pre-configured scope."
+commands.deny = ["wake_listen_on"]

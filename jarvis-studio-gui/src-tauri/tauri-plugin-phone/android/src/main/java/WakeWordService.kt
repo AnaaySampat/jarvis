@@ -96,6 +96,15 @@ class WakeWordService : Service() {
         fun takePreRoll(seq: Int): PreRoll? =
             lastPreRoll?.takeIf { it.seq == seq }?.also { lastPreRoll = null }
 
+        /** Go on recording for the command a wake came without. A clip not collected yet (the
+         *  user said "Hey Jarvis" again meanwhile) is that command already. */
+        fun listenOn(): Boolean {
+            val m = instance?.manager ?: return false
+            if (synchronized(this) { lastPreRoll != null }) return true
+            m.listenOn()
+            return true
+        }
+
         /** One-shot: fired from onStartCommand once we KNOW whether listening
          *  actually started. PhonePlugin sets this instead of blocking its own
          *  thread waiting for the service — Service lifecycle callbacks (onCreate/

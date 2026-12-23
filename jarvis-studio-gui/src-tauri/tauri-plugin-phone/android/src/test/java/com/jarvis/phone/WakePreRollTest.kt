@@ -106,6 +106,38 @@ class WakePreRollTest {
         assertEquals(7 + 32, end) // 2.5 s
     }
 
+    private fun heard(pattern: String) =
+        pattern.mapIndexed { i, ch -> ShortArray(1280) { i.toShort() } to (ch == 'L') }
+
+    /** Live 2026-12-23: the command was said while the bare "Hey Jarvis" was transcribed. */
+    @Test
+    fun `listening on keeps what was already said, then ends on a pause as usual`() {
+        val (c, over) = CommandCapture.after(heard("....LLLL"), 16_000)
+        assertFalse(over)
+        var more = 0
+        while (!c.add(ShortArray(1280), more < 4)) more++
+        assertEquals(3 + 18, more) // four more loud chunks, then 1.4 s
+        assertTrue(c.speech)
+        assertEquals(4, c.audio()[4 * 1280].toInt()) // the first words are in it
+    }
+
+    @Test
+    fun `listening on - a command already over is handed over at once`() {
+        val (c, over) = CommandCapture.after(heard("LLL" + ".".repeat(18)), 16_000)
+        assertTrue(over)
+        assertTrue(c.speech)
+    }
+
+    @Test
+    fun `listening on waits 8 s for the first word`() {
+        val (c, over) = CommandCapture.after(heard("."), 16_000)
+        assertFalse(over)
+        var more = 1
+        while (!c.add(ShortArray(1280), false)) more++
+        assertEquals(99, more) // 100 chunks = 8 s
+        assertFalse(c.speech)
+    }
+
     @Test
     fun `scattered room blips are not speech - a silent wake ends at 4 s`() {
         val (end, c) = run("L" + ".L..".repeat(20))

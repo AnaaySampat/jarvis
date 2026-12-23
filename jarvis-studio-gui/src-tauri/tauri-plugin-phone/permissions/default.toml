@@ -42,6 +42,7 @@ permissions = [
     "allow-start-wake-word",
     "allow-stop-wake-word",
     "allow-poll-wake-word",
+    "allow-wake-listen-on",
     "allow-show-stop-overlay",
     "allow-hide-stop-overlay",
     "allow-poll-stop-overlay",

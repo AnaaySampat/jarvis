@@ -38,7 +38,12 @@ class PreRollRing(private val capacity: Int) {
  * pre-roll, so one clip holds "Hey Jarvis" and the command (one transcription, which also
  * serves as the wake check). Ends on a pause after speech, no speech at all, or a ceiling.
  */
-class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
+class CommandCapture(
+    seed: ShortArray,
+    private val sampleRate: Int,
+    /** False when listening on ([after]): no "Jarvis" tail and no beep to leave out. */
+    private val cued: Boolean = true,
+) {
     companion object {
         /** The model fires before "Jarvis" has ended; loud audio this soon is its tail. */
         const val GRACE_MS = 300L
@@ -63,8 +68,17 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
          *  may stop to pick the next part again (2026-12-04). */
         const val LONG_SILENCE_MS = 2_000L
         const val NO_SPEECH_MS = 4_000L
+        /** Listening on after a bare "Hey Jarvis": tap-to-talk's wait (stt.ts). */
+        const val LISTEN_ON_MS = 8_000L
         /** 10 s cut a 12 s chain (2026-12-04); the pre-roll adds up to 3 s to the clip. */
         const val MAX_MS = 15_000L
+
+        /** A capture for the command a wake came without, starting with the chunks [heard]
+         *  since the wake's own ended; true when the command is already over in them. */
+        fun after(heard: Iterable<Pair<ShortArray, Boolean>>, sampleRate: Int): Pair<CommandCapture, Boolean> {
+            val c = CommandCapture(ShortArray(0), sampleRate, cued = false)
+            return c to heard.any { (chunk, loud) -> c.add(chunk, loud) }
+        }
     }
 
     private val buf = ShortArray(seed.size + (sampleRate * MAX_MS / 1000).toInt()).also { seed.copyInto(it) }
@@ -90,16 +104,16 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
         val ms = afterWake * 1000 / sampleRate
         if (loud && run == 0) runStartMs = startMs
         run = if (loud) run + 1 else 0
-        if (run >= MIN_RUN_CHUNKS && ms > GRACE_MS) {
+        if (run >= MIN_RUN_CHUNKS && (!cued || ms > GRACE_MS)) {
             // The quiet before this run, measured from the last speech to its first chunk.
             if (said && runStartMs - lastLoudMs >= RESUME_GAP_MS) resumed = true
             lastLoudMs = ms
             speech = true
-            if (ms > CUE_MS) said = true
+            if (!cued || ms > CUE_MS) said = true
         }
         val silence = if (resumed) LONG_SILENCE_MS else if (said) SILENCE_MS else EARLY_SILENCE_MS
         return ms >= MAX_MS || size == buf.size ||
-            if (speech) ms - lastLoudMs >= silence else ms >= NO_SPEECH_MS
+            if (speech) ms - lastLoudMs >= silence else ms >= (if (cued) NO_SPEECH_MS else LISTEN_ON_MS)
     }
 
     fun audio(): ShortArray = buf.copyOf(size)
@@ -125,7 +139,7 @@ class NoiseFloor(
     private val recent = FloatArray(window)
     private var count = 0
     private var pos = 0
-    private var held = -1f // the level frozen for a command (-1 = idle)
+    @Volatile private var held = -1f // the level frozen for a command (-1 = idle)
 
     var lastRms = 0f
         private set

@@ -105,9 +105,11 @@ export interface WakeWordOpts {
   onFatal?: (msg: string) => void;
   /** Android refused the microphone: told once; the engine stops asking until it's granted. */
   onMicDenied?: () => void;
-  /** "Hey Jarvis" and then a pause: the wake was heard but no command came with it, so
-   *  the caller opens the mic for it (native has already cued and buzzed). */
+  /** "Hey Jarvis" came with no command and the engine can't go on recording for it: the
+   *  caller opens its own mic instead. */
   onWakeOnly?: () => void;
+  /** JARVIS listened on for the command, and none came. */
+  onNotHeard?: () => void;
 }
 
 // ── Stuck-listener recovery ───────────────────────────────────────────────────
@@ -126,6 +128,8 @@ export interface WakeWordOpts {
 //      nothing was reported.
 // So rather than guess at the trigger, bound every wait and supervise the state:
 // whatever wedges it, it un-wedges itself within HANDLING_MAX_MS and says so.
+/** How often "Hey Jarvis" said again, and nothing else, keeps JARVIS listening for a command. */
+const LISTEN_ON_TRIES = 3;
 const HANDLING_MAX_MS = 45000; // ceiling on one wake→command→resume cycle
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
@@ -372,9 +376,9 @@ export class WakeWordListener {
       this.offlineSaid = false;
       // "Hey Jarvis" and a pause: nothing said after the wake, so nothing to transcribe
       // (the recogniser would only invent a phantom command). Native has already cued
-      // and buzzed: open the mic for the command rather than drop it.
+      // and buzzed: listen on for the command rather than drop it.
       if (!c.speech) {
-        this.opts.onWakeOnly?.();
+        await this.listenOn();
         return;
       }
 
@@ -400,10 +404,10 @@ export class WakeWordListener {
       }
       // Drop Whisper's stock silence hallucinations ("thank you", "thanks for watching", …)
       // so a wake with no real command doesn't fire a phantom turn. "Hey Jarvis" with
-      // nothing after it was a real wake: open the mic for the command (as above).
+      // nothing after it was a real wake: listen on for the command (as above).
       if (!this.on) return;
       if (!clean || isNoiseTranscript(clean)) {
-        this.opts.onWakeOnly?.();
+        await this.listenOn();
         return;
       }
       this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
@@ -431,6 +435,48 @@ export class WakeWordListener {
     }
   }
 
+  /** The wake came with no command: the engine goes on recording, on the same microphone, and
+   *  its next clip is the command. The WebView's mic used to open instead: it took 2 s, and a
+   *  second "Hey Jarvis" in that gap was heard by the engine and thrown away as busy (live
+   *  2026-12-23). "Hey Jarvis" said again is not the command: listen on for it. */
+  private async listenOn(): Promise<void> {
+    for (let i = 0; i < LISTEN_ON_TRIES; i += 1) {
+      this.handlingSince = Date.now(); // each round is bounded by itself
+      const r = await withTimeout(
+        invoke("plugin:phone|wake_listen_on"),
+        POLL_STUCK_MS,
+        "listen on",
+      ).catch(() => null);
+      if (!this.on) return;
+      if ((r as { ok?: boolean } | null)?.ok !== true) {
+        this.opts.onWakeOnly?.();
+        return;
+      }
+      this.opts.onStatus?.("listening");
+      const c = await this.fetchClip();
+      const heardAt = Date.now();
+      this.opts.onStatus?.("idle");
+      if (!this.on) return;
+      if (!c?.speech) break;
+      let text = "";
+      try {
+        const wav = new Blob([base64ToBytes(c.wav)], { type: "audio/wav" });
+        text = await this.transcribeBlob(wav);
+      } catch (e) {
+        this.opts.onError?.(sttErrorText(e));
+        return;
+      }
+      if (!this.on) return;
+      const clean = withoutRepeatedWake(text);
+      if (text.trim() && !clean) continue;
+      if (isNoiseTranscript(clean)) break;
+      this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
+      await this.settle();
+      return;
+    }
+    this.opts.onNotHeard?.();
+  }
+
   private transcribeBlob(blob: Blob, o?: { wake?: boolean }): Promise<string> {
     if (this.opts.transcribe) return this.opts.transcribe(blob, o);
     const key = (this.opts.groqKey || "").trim();
@@ -452,7 +498,9 @@ export class WakeWordListener {
           invoke("plugin:phone|poll_wake_word"),
           POLL_STUCK_MS,
           "wake poll",
-        )) as { preRoll?: string; speech?: boolean } | null;
+        )) as { seq?: number; preRoll?: string; speech?: boolean } | null;
+        // "Hey Jarvis" again while the last one was being handled: this clip is that one's.
+        if (typeof st?.seq === "number") this.lastSeq = Math.max(this.lastSeq, st.seq);
         if (st?.preRoll) return { wav: st.preRoll, speech: st.speech !== false };
       } catch {
         // try again
