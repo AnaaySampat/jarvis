@@ -27,6 +27,7 @@
     "check:foundation-gate": "node ../scripts/foundation-gate.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/orbitron": "^5.2.8",
     "@fontsource/share-tech-mono": "^5.2.7",

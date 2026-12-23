@@ -1,0 +1,404 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  AHEAD_MS,
+  WEATHER_OLD_MS,
+  clip,
+  clockTime,
+  homeEvents,
+  homeLines,
+  homeNeeds,
+  homeTask,
+  shareLeft,
+} from "./homeFeed";
+
+// Wednesday 23 December 2026. Local time throughout, whatever zone the machine is in.
+const at = (h, m = 0, day = 23, month = 11) => new Date(2026, month, day, h, m).getTime();
+const NOW = at(17, 40);
+const GB = "en-GB";
+
+beforeAll(() => vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+afterEach(() => vi.setSystemTime(NOW));
+afterAll(() => vi.useRealTimers());
+
+const row = (time, task, date = "2026-12-23") => ({ time, task, date });
+const routine = (name, time, more = {}) => ({ name, prompt: "x", time, days: "daily", ...more });
+const mission = (more = {}) => ({
+  id: "ms-1",
+  objective: "Check the timetable",
+  success: "",
+  time: "20:15",
+  days: [0, 1, 2, 3, 4, 5, 6],
+  sources: [{ kind: "calendar" }],
+  until: "2026-12-31",
+  callsPerTick: 1,
+  created: at(9, 0, 20),
+  state: "active",
+  lastRun: "",
+  log: [],
+  ...more,
+});
+const list = (sources, now = NOW) =>
+  homeEvents(sources, now, GB).map((e) => `${e.time} ${e.label}`);
+
+describe("the next twelve hours", () => {
+  it("puts every source on one ring, soonest first", () => {
+    const events = homeEvents(
+      {
+        agenda: { wednesday: [row("18:00", "Call Nina")] },
+        routines: [routine("bedtime", "22:30")],
+        missions: [mission()],
+        reminders: [{ id: "r", text: "Take the bins out", at: at(6, 0, 24) - 3_600_000 }],
+        timers: [
+          { id: "t", label: "Step 2: Boil", deadline: at(17, 50), state: "running" },
+          { id: "u", label: "Over", deadline: at(17, 55), state: "cancelled" },
+        ],
+      },
+      NOW,
+      GB,
+    );
+    expect(events.map((e) => [e.time, e.label, e.source])).toEqual([
+      ["17:50", "Step 2: Boil", "timer"],
+      ["18:00", "Call Nina", "agenda"],
+      ["20:15", "Check the timetable", "mission"],
+      ["22:30", "bedtime", "routine"],
+      ["5:00", "Take the bins out", "reminder"],
+    ]);
+    expect(events[1].at).toBe(at(18));
+  });
+
+  it("leaves out what has passed, what is due this very minute, and what is further off", () => {
+    const agenda = {
+      wednesday: [row("09:00", "Past"), row("17:40", "Now"), row("17:41", "Next")],
+      thursday: [row("05:40", "Edge", "2026-12-24"), row("05:41", "Beyond", "2026-12-24")],
+    };
+    expect(list({ agenda })).toEqual(["17:41 Next", "5:40 Edge"]);
+  });
+
+  it("leaves out rows with no time on a clock", () => {
+    const agenda = { wednesday: [row("", "Milk"), row("after lunch", "Walk"), row("6pm", "Old")] };
+    expect(list({ agenda })).toEqual(["18:00 Old"]);
+  });
+
+  it("goes by the date a row is for, not only by its weekday", () => {
+    // Filed under Wednesday, for the next one.
+    expect(list({ agenda: { wednesday: [row("18:00", "Dentist", "2026-12-30")] } })).toEqual([]);
+    // From before rows had dates: its next weekday.
+    expect(list({ agenda: { wednesday: [{ time: "18:00", task: "Gym" }] } })).toEqual([
+      "18:00 Gym",
+    ]);
+  });
+
+  it("goes past midnight", () => {
+    const now = at(23, 50);
+    vi.setSystemTime(now);
+    const sources = {
+      agenda: { thursday: [row("07:30", "Train", "2026-12-24")] },
+      routines: [routine("late", "00:10"), routine("bedtime", "22:30")],
+    };
+    expect(list(sources, now)).toEqual(["0:10 late", "7:30 Train"]);
+  });
+
+  it("asks the core which days a routine is due", () => {
+    const routines = [
+      routine("ran today", "19:00", { lastRun: "2026-12-23" }),
+      routine("ran yesterday", "19:05", { lastRun: "2026-12-22" }),
+      routine("weekends only", "19:10", { days: "weekends" }),
+      routine("mid week", "19:15", { days: "wed,fri" }),
+      routine("the PC's", "19:20", { origin: "pc" }),
+      routine("when asked", undefined),
+      routine("on getting home", undefined, { trigger: "home" }),
+      // Its Thursday run is past midnight, and today's run doesn't stand for it.
+      routine("night", "00:30", { lastRun: "2026-12-23" }),
+    ];
+    expect(list({ routines })).toEqual(["19:05 ran yesterday", "19:15 mid week", "0:30 night"]);
+  });
+
+  it("asks the core which days a mission checks", () => {
+    const quiet = [
+      mission({ state: "stopped" }),
+      mission({ lastRun: "2026-12-23" }),
+      mission({ days: [0] }),
+      mission({ until: "2026-12-22" }),
+      { time: "20:15", objective: 4 },
+    ];
+    expect(list({ missions: quiet })).toEqual([]);
+    expect(list({ missions: [mission()] })).toEqual(["20:15 Check the timetable"]);
+  });
+
+  it("shows a thing kept in two places once", () => {
+    const sources = {
+      // A later-day reminder is on the agenda too, with JARVIS's own prefix.
+      reminders: [{ id: "r", text: "Call  Nina", at: at(18) }],
+      agenda: { wednesday: [row("18:00", "Reminder: call Nina"), row("18:00", "Dentist")] },
+    };
+    const events = homeEvents(sources, NOW, GB);
+    expect(events.map((e) => [e.label, e.source])).toEqual([
+      ["Call Nina", "reminder"],
+      ["Dentist", "agenda"],
+    ]);
+  });
+
+  it("keeps the wall-clock time when the clocks change", () => {
+    // In whichever zone this runs: every day of the year, 02:30 the next morning.
+    for (let d = 0; d < 365; d++) {
+      const eve = new Date(2026, 0, 1 + d, 20, 0);
+      vi.setSystemTime(eve);
+      const [e] = homeEvents({ routines: [routine("early", "02:30")] }, eve.getTime(), GB);
+      expect(e.at).toBe(new Date(2026, 0, 2 + d, 2, 30).getTime());
+      expect(e.at - eve.getTime()).toBeLessThanOrEqual(AHEAD_MS);
+    }
+  });
+
+  it("writes the time the phone's way, without AM or PM on the ring", () => {
+    expect(clockTime(at(18), GB)).toBe("18:00");
+    expect(clockTime(at(18), "en-US")).toBe("6:00");
+    expect(clockTime(at(18), "ko-KR")).toBe("6:00");
+    expect(clockTime(at(18), "en-US", true)).toMatch(/^6:00\sPM$/);
+  });
+});
+
+describe("the sentences", () => {
+  const weather = { temp: 12.4, condition: "overcast", code: 3, location: "Mumbai, Maharashtra" };
+  const say = (more = {}, now = NOW) =>
+    homeLines({ now, weather, sources: {}, locale: GB, ...more });
+  const next = (task) => say({ sources: { agenda: { wednesday: [row("18:00", task)] } } })[2];
+
+  it("greets, gives the weather and the next thing", () => {
+    expect(say({ sources: { agenda: { wednesday: [row("18:00", "Call Nina")] } } })).toEqual([
+      "Good evening.",
+      "It's 12° and overcast in Mumbai.",
+      "Next at 18:00: Call Nina.",
+    ]);
+  });
+
+  it("asks what it can do when it has nothing to say", () => {
+    expect(say({ weather: null })).toEqual(["Good evening.", "What can I do for you?"]);
+    expect(say()).toHaveLength(2);
+  });
+
+  it("never bends the user's words", () => {
+    expect(next("I need to call Nina about Sunday.")).toBe(
+      "Next at 18:00: I need to call Nina about Sunday.",
+    );
+    expect(next("Did you take your pills?")).toBe("Next at 18:00: Did you take your pills?");
+    expect(next("दवाई लेना")).toBe("Next at 18:00: दवाई लेना.");
+    expect(next("歯医者に行く。")).toBe("Next at 18:00: 歯医者に行く。");
+    expect(next("Party 🎉")).toBe("Next at 18:00: Party 🎉");
+    expect(next("  gym\n legs ")).toBe("Next at 18:00: gym legs.");
+    // Right-to-left words stay on their own side of the time and the full stop.
+    expect(next("موعد الطبيب")).toBe("Next at 18:00: \u2068موعد الطبيب\u2069.");
+  });
+
+  it("cuts a long task at a word, never inside an emoji", () => {
+    const line = next(
+      "Pick up the parcel from the post office before it closes and bring the blue card",
+    );
+    expect(line).toBe("Next at 18:00: Pick up the parcel from the post office…");
+    expect(line.length).toBeLessThanOrEqual(60);
+    expect(clip("👩‍👩‍👧‍👦👩‍👩‍👧‍👦👩‍👩‍👧‍👦", 2)).toBe("👩‍👩‍👧‍👦…");
+  });
+
+  it("knows the rest of today beyond the ring, and says which half of the day", () => {
+    const now = at(8);
+    vi.setSystemTime(now);
+    const sources = { agenda: { wednesday: [row("21:00", "Cinema")] } };
+    expect(homeEvents(sources, now, GB)).toEqual([]);
+    expect(homeLines({ now, sources, locale: "en-US" })[1]).toMatch(/^Next at 9:00\sPM: Cinema\.$/);
+  });
+
+  it("falls back on today's list when nothing has a time", () => {
+    const agenda = { wednesday: [row("", "Buy milk"), row("", "Post"), row("08:00", "Run")] };
+    expect(say({ weather: null, sources: { agenda } })[1]).toBe(
+      "On your list today: Buy milk, and 1 more.",
+    );
+    const other = { friday: [row("", "Gym")], wednesday: [row("", "Later", "2026-12-30")] };
+    expect(say({ weather: null, sources: { agenda: other } })[1]).toBe("What can I do for you?");
+  });
+
+  it("doesn't pass old weather off as now, or let a long place name fill the screen", () => {
+    expect(say({ weatherAge: WEATHER_OLD_MS + 1 })[1]).toBe("What can I do for you?");
+    const long = {
+      ...weather,
+      location: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch",
+    };
+    expect(say({ weather: long })[1]).toBe("It's 12° and overcast.");
+  });
+
+  it("says plainly that it can't answer, instead of the weather", () => {
+    expect(say({ problem: "offline" })).toEqual([
+      "Good evening.",
+      "I'm offline, so I can't answer you.",
+      "Timers, apps and the flashlight still work.",
+    ]);
+    expect(say({ problem: "nokey" })[1]).toMatch(/need an AI key/);
+    const sources = { agenda: { wednesday: [row("18:00", "Call Nina")] } };
+    expect(say({ problem: "offline", sources })[2]).toBe("Next at 18:00: Call Nina.");
+  });
+
+  it("never has more than three lines, each short enough to read large", () => {
+    for (const problem of [undefined, "nokey", "offline"])
+      for (const task of ["", "a ".repeat(200), "x".repeat(200)]) {
+        const lines = say({ problem, sources: { agenda: { wednesday: [row("18:00", task)] } } });
+        expect(lines.length).toBeLessThanOrEqual(3);
+        for (const l of lines) expect(l.length).toBeLessThanOrEqual(61);
+      }
+  });
+});
+
+describe("what waits for the user", () => {
+  const d = (id, mins, more = {}) => ({
+    id,
+    kind: "message",
+    title: `Send to ${id}?`,
+    expiresAt: NOW + mins * 60_000,
+    createdAt: NOW + (mins - 120) * 60_000,
+    ...more,
+  });
+  const fix = {
+    label: "PC",
+    value: "Pairing rejected",
+    need: "Pair",
+    why: "Again",
+    onClick: vi.fn(),
+  };
+
+  it("lists the soonest to run out first and setup after it", () => {
+    const onOpenWaiting = vi.fn();
+    const needs = homeNeeds({
+      rows: [d("Ann", 90), d("Bo", 30, { kind: "question", title: "Which Bo?" }), d("Gone", 0)],
+      toFix: [fix],
+      now: NOW,
+      onOpenWaiting,
+    });
+    expect(needs.map(({ kind, title, detail, left }) => [kind, title, detail, left])).toEqual([
+      ["waiting", "Which Bo?", "Pick one, 30 min left", 0.25],
+      ["waiting", "Send to Ann?", "Waiting for your OK, 1 h 30 min left", 0.75],
+      ["setup", "Pair", "Again", null],
+    ]);
+    needs[0].open();
+    expect(onOpenWaiting).toHaveBeenCalledOnce();
+    needs[2].open();
+    expect(fix.onClick).toHaveBeenCalledOnce();
+  });
+
+  it("gives no share when the phone didn't say when it began", () => {
+    expect(shareLeft({ expiresAt: NOW + 1000 }, NOW)).toBeNull();
+    expect(shareLeft({ createdAt: NOW, expiresAt: NOW + 10 }, NOW + 99)).toBe(0);
+  });
+});
+
+describe("the running task", () => {
+  const step = (code, line, ok = true) => ({ kind: "step", step: code, line, ok });
+  const phone = (items, more = {}) => ({
+    kind: "phone",
+    goal: "Add an alarm",
+    status: "executing",
+    items,
+    ...more,
+  });
+  const ms = " [obs:120ms llm:900ms exec:80ms total:1100ms]";
+
+  it("says the operator's moves in plain words, and only its moves", () => {
+    const task = homeTask(
+      phone([
+        step("plan", "plan: 1. Open Clock → 2. Add"),
+        step("info", "(diagnostics) llm call 900ms"),
+        step("open_app", `open_app Clock — ok${ms}`),
+        { kind: "shot", image: "x" },
+        step("look", "looked at phone screenshot"),
+        step("tap", `tap[3] "Add alarm" — ok (re-observed)${ms}`),
+        step("scroll", `scroll down — ok${ms}`),
+        step(
+          "tap",
+          `tap[9] — failed: The control is gone — look again [code:stale obs:1ms]`,
+          false,
+        ),
+        step("set_text", `set_text[5] "Alarm name" ← "swim bag" — ok${ms}`),
+        step("tap_point", `tap_point "Save" (500,900) — ok${ms}`),
+        step("info", "  → Save went away"),
+        // The journal's own receipts, which reach the row beside the feed.
+        { kind: "step", line: "tap:ok", ok: true, receiptKey: "native:7:tap:ok" },
+      ]),
+    );
+    expect(task).toEqual({
+      goal: "Add an alarm",
+      app: "Clock",
+      steps: [
+        { text: "Open Clock", state: "done" },
+        { text: "Tap “Add alarm”", state: "done" },
+        { text: "Scroll down", state: "done" },
+        { text: "Tap something with no name", state: "failed" },
+        { text: "Type “swim bag”", state: "done" },
+        { text: "Tap “Save”", state: "done" },
+      ],
+      done: 5,
+      total: null, // the operator doesn't know how many it will take
+    });
+  });
+
+  it("shows names the operator cut as cut, and typed words without a field", () => {
+    const [name, words] = ["a".repeat(30), "b".repeat(24)];
+    const { steps } = homeTask(
+      phone([step("tap", `tap[1] "${name}" — ok${ms}`), step("type", `type "${words}" — ok${ms}`)]),
+    );
+    expect(steps.map((s) => s.text)).toEqual([`Tap “${name}…”`, `Type “${words}…”`]);
+  });
+
+  it("forgets the app after going to the Home screen", () => {
+    const items = [step("open_app", `open_app Clock — ok${ms}`), step("home", `home — ok${ms}`)];
+    expect(homeTask(phone(items)).app).toBeNull();
+  });
+
+  it("says what is going on now only when the task says so", () => {
+    const now = (items, more) =>
+      homeTask(phone(items, more)).steps.filter((s) => s.state === "now");
+    expect(now([])).toEqual([]);
+    expect(now([], { status: "verifying" })[0].text).toBe("Checking that it worked");
+    expect(now([step("ask", "asking your OK to send a message")])[0].text).toBe(
+      "Waiting for your OK to send a message",
+    );
+    // Answered: the next line follows it.
+    expect(
+      now([
+        step("ask", "asking you: Which one? (A / B)"),
+        step("ask", 'asked "Which" → the user chose "A"'),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("uses the TV's, the PC's and a chat turn's own lines", () => {
+    const pc = homeTask({
+      kind: "computer",
+      goal: "Open the report",
+      status: "running",
+      items: [
+        { kind: "step", line: "Opened Word.", ok: true },
+        { kind: "step", line: "⏳ rate limited — waiting 5s", ok: true },
+        { kind: "step", line: "✗ no such file", ok: false },
+      ],
+    });
+    expect(pc.steps).toEqual([
+      { text: "Opened Word.", state: "done" },
+      { text: "No such file", state: "failed" },
+    ]);
+    expect(pc.total).toBeNull();
+    const tv = [step("keys", "pressed down, ok"), step("wait", "waited")];
+    expect(homeTask({ kind: "tv", goal: "Netflix", items: tv }).steps).toHaveLength(1);
+    const turn = homeTask({
+      kind: "workflow",
+      goal: "Plan",
+      items: [step(undefined, "Saved it.\nMore")],
+    });
+    expect(turn.steps[0].text).toBe("Saved it.");
+  });
+
+  it("has a total only for a list that came with the task", () => {
+    const plan = ["Open it", { description: "Change it" }, "Save it"];
+    const task = homeTask({ kind: "computer", goal: "x", status: "running", plan, currentStep: 2 });
+    expect(task.steps.map((s) => s.state)).toEqual(["done", "now", "todo"]);
+    expect([task.done, task.total]).toEqual([1, 3]);
+    // The operator's outline is a guess it changes on the way.
+    expect(homeTask(phone([], { outline: ["a", "b"] })).total).toBeNull();
+    expect(homeTask(undefined)).toBeNull();
+  });
+});

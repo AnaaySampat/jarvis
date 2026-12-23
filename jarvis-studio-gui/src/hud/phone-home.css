@@ -1,25 +1,62 @@
-/* The phone home (PhoneHome.jsx). One quiet column of type, weighted to the bottom where
-   the thumb is; one bar below it. Cyan (--ac) is reserved for JARVIS itself: the orb and
-   the glow behind the bar. Type scale: 14 / 16 / 22 / 30 / 34, Inter. */
+/* The phone's home (PhoneHome.jsx, HomeStage.jsx). The ground is plain and the only light on
+   it comes from the orb; a box means it's live or about to leave the phone; amber means only
+   "this waits for you", red only stop or failed. One family, Archivo, in two widths: normal
+   for words, wide for what a machine measures. Sizes 14 / 16.5 / 21 / 27. */
 
-/* The theme's glow sits behind the bar, where JARVIS is, not mid-screen where the big
-   orb used to be. */
-.home--phone:not(.home--bg-aurora) .home-bg::after {
-  background: radial-gradient(
-    75% 30% at 50% 100%,
-    color-mix(in oklab, var(--ac) calc(var(--glow) * 16%), transparent),
-    transparent 75%
-  );
+.home--phone {
+  --j-accent: var(--ac);
+  --j-light: var(--ac2); /* the orb's second colour, once it is drawn */
+  --j-on-accent: #04171c;
+  --j-bg: #060a10;
+  --j-field: #141d28;
+  --j-pressed: #1f2b39;
+  --j-line: #2d3b4b;
+  --j-text: #edf2f5;
+  --j-text-1: #c9d4dc;
+  --j-text-2: #9dadba;
+  --j-needs: #ffbd66;
+  --j-stop: #ff8d86;
+  --j-font: "Archivo Variable", "Archivo", Roboto, system-ui, sans-serif;
+  --j-wide: 118%;
+  --j-fs-s: 14px;
+  --j-fs-m: 16.5px;
+  --j-fs-l: 21px;
+  --j-fs-xl: 27px;
+  --j-edge: 22px;
+
+  --h-bg: var(--j-bg);
+  --h-t1: var(--j-text);
+  --h-t2: var(--j-text-2);
+  font: 400 var(--j-fs-m) / 1.4 var(--j-font);
+  letter-spacing: 0.002em;
+}
+/* Customize's HUD font still sets the words, not only the cards. */
+.home--phone.home--font-hud {
+  --j-font: var(--mono);
+}
+/* The orb brings the light; the theme's own glow would be a second source. */
+.home--orb:not(.home--bg-aurora, .home--bg-image) .home-bg::after {
+  display: none;
 }
 
 .home--phone .home-top {
+  height: auto;
+  min-height: 56px;
+  padding-block: 0;
   border-bottom-color: transparent;
+  background: none;
+  backdrop-filter: none;
 }
 .home--phone .home-main {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 0 24px;
+  padding: 0 var(--j-edge);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.home--phone .home-main::-webkit-scrollbar {
+  display: none;
 }
 
 .ph {
@@ -27,186 +64,270 @@
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 28px 0 18px;
-  transition: opacity 0.4s ease;
 }
-/* While JARVIS listens, the screen steps back and the bar's glow is the only thing lit. */
-.ph--hushed {
-  opacity: 0.32;
-}
-
-.ph-hello {
-  margin: 0 0 var(--space-6);
-  font: 300 40px/1.08 var(--body);
-  letter-spacing: -0.035em;
-  color: var(--h-t1);
-  text-wrap: balance;
-}
-/* A short luminous rule under the greeting: the HUD's one accent on this screen. */
-.ph-hello::before {
-  content: "";
-  display: block;
-  width: 28px;
-  height: 2px;
-  margin-bottom: var(--space-4);
-  border-radius: 2px;
-  background: var(--ac, var(--accent));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ac, var(--accent)) 60%, transparent);
-}
-.ph-brief {
-  display: block;
-  margin-top: 8px;
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1.36;
-  letter-spacing: -0.01em;
-  color: var(--h-t2);
-}
-
-.ph-notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-}
-.ph-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 var(--space-4) 0 var(--space-3);
-  border: 1px solid var(--line-1);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--h-t2);
-  font: 400 14.5px/1.4 var(--body);
-  text-align: left;
-}
-.ph-note .icon {
-  flex-shrink: 0;
-  color: var(--h-t3);
-}
-/* Needs attention: an amber status chip row, tappable. */
-.ph-note--fix {
-  color: var(--h-t1);
-  cursor: pointer;
-  background: rgba(255, 182, 72, 0.07);
-  border-color: rgba(255, 182, 72, 0.28);
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    background var(--dur-fast);
-}
-.ph-note--fix:active {
-  transform: scale(0.985);
-  background: rgba(255, 182, 72, 0.13);
-}
-.ph-note-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  margin: 0 2px;
-  border-radius: 50%;
-  background: var(--color-warn);
-  box-shadow: 0 0 8px rgba(255, 182, 72, 0.6);
-}
-.ph-note-text {
-  flex: 1;
-  min-width: 0;
-}
-.ph-note-go {
-  flex-shrink: 0;
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 182, 72, 0.16);
-  color: #ffc873;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* Suggestions: a small card list. Icon tile, one line, a quiet chevron. */
-.ph-try {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+:where(.ph) :where(h1, p, ul, ol) {
   margin: 0;
   padding: 0;
+  font: inherit;
   list-style: none;
 }
-.ph-try button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 56px;
-  padding: 0 var(--space-4) 0 var(--space-2);
-  border: 1px solid var(--line-1);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
-  color: var(--h-t1);
-  font: 400 16px/1.3 var(--body);
-  text-align: left;
-  cursor: pointer;
+:where(.ph) :where(button) {
+  font: inherit;
+  letter-spacing: inherit;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    background var(--dur-fast),
-    border-color var(--dur-fast);
 }
-.ph-try button::after {
-  content: "";
-  flex-shrink: 0;
-  margin-left: auto;
-  width: 7px;
-  height: 7px;
-  border-top: 1.5px solid var(--h-t3);
-  border-right: 1.5px solid var(--h-t3);
-  transform: rotate(45deg);
-  opacity: 0.7;
-}
-.ph-try .icon {
-  flex-shrink: 0;
-  box-sizing: content-box;
-  width: 18px;
-  height: 18px;
-  padding: 9px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--ac, var(--accent)) 10%, transparent);
-  color: var(--ac, var(--accent));
-}
-.ph-try button:active {
-  transform: scale(0.985);
-  background: color-mix(in srgb, var(--ac, var(--accent)) 9%, transparent);
-  border-color: color-mix(in srgb, var(--ac, var(--accent)) 35%, transparent);
-}
-.ph-try button:focus-visible,
-.ph-note--fix:focus-visible,
-.ph-after button:focus-visible {
-  outline: 2px solid var(--ac);
+.home--phone :is(.ph, .ph-bar, .ph-needs) button:focus-visible {
+  outline: 2px solid var(--j-accent);
   outline-offset: 2px;
 }
 
-/* ── the answer, in place ── */
-/* The request and the answer are a pair: close in size, told apart by the bubble. */
-.ph-q {
-  align-self: flex-end;
-  max-width: 85%;
-  margin: 0 0 20px;
-  padding: 11px 16px;
-  border-radius: 20px 20px 6px 20px;
-  background: rgba(255, 255, 255, 0.075);
-  color: var(--h-t1);
-  font: 400 17px/1.45 var(--body);
+/* ── the orb's places ── */
+.ph-orb {
+  position: relative;
+  align-self: center;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+/* What you tap is the orb, not the empty corners of its box. */
+.ph-orb-tap {
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.ph-orb.has-ring .ph-orb-tap {
+  height: 78%;
+}
+/* The middle of the screen: the orb takes what the words and the card leave free. */
+.ph--middle::before,
+.ph--middle::after {
+  content: "";
+  flex: 2 1 0;
+}
+.ph--middle::after {
+  order: 1;
+  flex-grow: 3;
+}
+.ph--middle > .ph-low {
+  order: 2;
+}
+.ph--middle > .ph-orb {
+  flex: 100 1 120px;
+  min-height: 120px;
+  max-height: 256px;
+}
+.ph--middle > .ph-orb.has-ring {
+  max-height: 308px;
+}
+/* The keyboard is up: the sayings keep their room and the orb takes what is left. */
+.ph.ph--typing {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.ph--typing > .ph-orb {
+  max-height: 140px;
+  min-height: 0;
+}
+.ph--typing > .ph-say {
+  flex: none;
+}
+.ph-orb--own {
+  --reactor: min(256px, 34vh);
+}
+
+/* ── what JARVIS says ── */
+.ph-hello {
+  padding: 14px 0 20px;
+  text-align: center;
+}
+.ph-hello h1 {
+  max-width: 14.5em;
+  margin: 0 auto;
+  font-size: var(--j-fs-l);
+  line-height: 1.36;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
+.ph-hello h1 > span {
+  display: block;
+}
+.ph-hello .ph-heard {
+  font-size: var(--j-fs-xl);
+  line-height: 1.24;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.ph-hint {
+  color: var(--j-text-2);
+  text-align: center;
+}
+.ph-hello .ph-hint {
+  margin-top: 12px;
+}
+
+/* ── over the bar: what waits for you, then a quiet way back ── */
+.ph-low {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 -8px;
+  padding-bottom: 6px;
+}
+.ph-low--chat {
+  position: sticky;
+  bottom: 0;
+  padding-top: 24px;
+  background: linear-gradient(transparent, var(--j-bg) 24px);
+}
+.ph-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: calc(var(--h-r) + 4px);
+  background: var(--j-field, #141d28);
+  color: var(--j-text, #edf2f5);
+  text-align: left;
+  cursor: pointer;
+}
+.ph-card:active {
+  background: var(--j-pressed, #1f2b39);
+}
+.ph-card-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ph-card-text > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ph-card-text small {
+  display: block;
+  margin-top: 1px;
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--j-text-2, #9dadba);
+}
+.ph-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--j-needs, #ffbd66);
+}
+/* How long it still waits. */
+.ph-left {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: conic-gradient(var(--j-needs, #ffbd66) var(--p), var(--j-line, #2d3b4b) 0);
+  -webkit-mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 4px),
+    #000 calc(100% - 3.5px)
+  );
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+}
+.ph-link {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--j-accent, var(--accent));
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.ph-link:active {
+  opacity: 0.6;
+}
+.ph-back {
+  gap: 0.3em;
+  color: var(--j-text-2);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.ph-back .ph-quote {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--j-text);
+}
+/* In quotes: words you can say, or said. */
+.ph-quote::before,
+.ph-q::before {
+  content: "“";
+}
+.ph-quote::after,
+.ph-q::after {
+  content: "”";
+}
+.ph-say .ph-quote::before,
+.ph-say .ph-quote::after,
+.ph-q::before,
+.ph-q::after {
+  color: var(--j-accent);
+}
+.ph-say {
+  padding: 8px 0 10px;
+}
+.ph-say li button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 10px;
+  border: 0;
+  background: none;
+  color: var(--j-text);
+  font-size: 18.5px;
+  line-height: 1.36;
+  text-align: left;
+  cursor: pointer;
+}
+.ph-say li button:active {
+  color: var(--j-accent);
+}
+
+/* ── the conversation ── */
+.ph--answer,
+.ph--task {
+  padding: 8px 0 18px;
+}
+.ph--answer {
+  padding: 16px 0 0;
+}
+.ph-q {
+  position: relative;
+  color: var(--j-text-2);
+  overflow-wrap: anywhere;
+}
+/* The opening quote hangs in the margin, so the lines stay level. */
+.ph .ph-q::before {
+  position: absolute;
+  margin-left: -0.48em;
+}
 .ph-a {
-  max-height: 56vh;
-  overflow-y: auto;
-  color: var(--h-t1);
-  scrollbar-width: none;
+  margin-top: 8px;
+  color: var(--j-text);
+}
+.ph-earlier {
+  margin-bottom: 36px;
 }
 /* ResponseRenderer's paragraphs take this scale, not the chat's. */
 .ph-a .chat-text {
@@ -216,31 +337,73 @@
   color: inherit;
 }
 .ph-a--short {
-  font: 400 22px/1.4 var(--body);
-  letter-spacing: -0.012em;
+  font-size: var(--j-fs-xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
-.ph-a--medium {
-  font: 400 19px/1.5 var(--body);
-  letter-spacing: -0.006em;
-}
-.ph-a--long {
-  font: 400 16px/1.6 var(--body);
-}
-/* Earlier requests of this conversation, above the latest: smaller and quieter, and part
-   of the page's own scroll rather than a box of their own. */
-.ph-earlier {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 28px;
-}
-.ph-earlier .ph-q {
-  font-size: 15px;
+.ph-a--long,
+.ph-a--earlier {
+  font-size: 18.5px;
+  line-height: 1.46;
 }
 .ph-a--earlier {
-  max-height: none;
-  overflow: visible;
-  color: var(--h-t2);
-  font: 400 16px/1.55 var(--body);
+  color: var(--j-text-1);
+}
+.ph-a .chat-tools {
+  font: 400 var(--j-fs-s) / 1.45 var(--j-font);
+  letter-spacing: 0;
+}
+/* What it ran, tables and code: the chat's own pieces at this screen's smallest size. */
+.ph-a .chat-tools {
+  margin-bottom: 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-field);
+}
+.ph-a .chat-tools :is(summary, code, dt, dd, li, button, .chat-tools-overview, .chat-tool-state) {
+  font-size: var(--j-fs-s);
+}
+.ph-a :is(.chat-tools-overview, .chat-tool-name code) {
+  color: var(--j-text-2);
+}
+.ph-a .chat-tool-icon {
+  border: 0;
+  background: none;
+  font-size: 15px;
+}
+.ph-a .chat-tool-state {
+  padding-inline: 0;
+  background: none;
+}
+.ph-a :is(.table-block, .code-block) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-field);
+}
+.ph-a .jarvis-table :is(th, td) {
+  font: 400 15px/1.4 var(--j-font);
+  font-stretch: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ph-a .jarvis-table th {
+  background: none;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.ph-a .code-block__bar {
+  background: none;
+  border: 0;
+}
+.ph-a :is(.code-block__lang, .code-block__btn) {
+  font: 400 var(--j-fs-s) / 1.4 var(--j-font);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--j-text-2);
+}
+.ph-a :is(pre, pre code) {
+  font-size: var(--j-fs-s);
 }
 /* What was done, as a quiet receipt: the chat's card without its accent stripe and emoji. */
 .ph-a .action-cards {
@@ -249,60 +412,167 @@
 }
 .ph-a .action-card {
   padding: 13px 14px 13px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--h-line);
-  border-radius: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-field);
 }
 .ph-a .action-ico {
   display: none;
 }
 .ph-a .action-msg {
-  font: 400 15px/1.45 var(--body);
+  font: 400 var(--j-fs-m) / 1.4 var(--j-font);
   letter-spacing: 0;
-  color: var(--h-t2);
+  color: var(--j-text-1);
 }
 .ph-a .action-state {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  background: rgba(61, 220, 151, 0.14);
-  color: #3ddc97;
-  font: 600 12px/1 var(--body);
-}
-.ph-a .action-card--fail {
-  background: rgba(255, 84, 104, 0.05);
-  border-color: rgba(255, 84, 104, 0.22);
+  background: none;
+  color: var(--j-accent);
+  font: 600 15px/1 var(--j-font);
 }
 .ph-a .action-card--fail .action-state {
-  background: rgba(255, 84, 104, 0.14);
-  color: #ff5468;
+  color: var(--j-stop);
 }
-.ph-wait {
-  margin: 0;
-  font: 400 22px/1.4 var(--body);
-  letter-spacing: -0.012em;
-  color: var(--h-t2);
-  animation: ph-breathe 1.8s ease-in-out infinite;
-}
-@keyframes ph-breathe {
-  50% {
-    opacity: 0.45;
-  }
+.ph .ph-wait {
+  margin-top: 8px;
+  font-size: var(--j-fs-xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 .ph-after {
   display: flex;
-  gap: 24px;
-  margin-top: 22px;
+  align-items: center;
+  gap: 20px;
+  margin-top: 8px;
+  padding-bottom: 20px;
 }
 .ph-after button {
-  padding: 6px 0;
+  min-height: 48px;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--h-t2);
-  font: 500 14px/1 var(--body);
+  color: var(--j-text-2);
+  font-weight: 500;
   cursor: pointer;
+}
+.ph-copy {
+  display: flex;
+  align-items: center;
+  min-width: 48px;
+  margin: 0 -20px 0 -2px;
+}
+.ph-copy span:not(:empty) {
+  margin-left: 8px;
+}
+
+/* A task's steps, on the thread: done above, now pulsing. */
+.ph .ph-steps {
+  margin-top: 18px;
+}
+.ph-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 0 14px;
+  min-height: 42px;
+  padding-bottom: 12px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.ph-steps .ph-steps-more {
+  display: block;
+  min-height: 0;
+  padding: 0 0 10px 38px;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.ph-steps i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-style: normal;
+  font-size: var(--j-fs-s);
+  font-stretch: var(--j-wide);
+  color: var(--j-text-2);
+}
+.ph-steps li:not(.ph-steps-more, :last-child)::after {
+  content: "";
+  position: absolute;
+  left: 11.2px;
+  top: 27px;
+  bottom: 3px;
+  width: 1.5px;
+  background: var(--j-line);
+}
+.ph-steps .is-done i {
+  color: var(--j-accent);
+}
+.ph-steps li.is-done:not(:last-child)::after {
+  background: color-mix(in srgb, var(--j-accent) 55%, var(--j-bg));
+}
+.ph-steps .is-failed i {
+  color: var(--j-stop);
+}
+.ph-steps .is-todo {
+  color: var(--j-text-2);
+}
+.ph-steps .is-now i::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--j-accent);
+  animation: ph-breathe 1.5s ease-in-out infinite;
+}
+@keyframes ph-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* The orb over a conversation (Rise): a row of its own between the words and the bar. */
+.ph-rise {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0 14px;
+}
+.ph-rise .ph-orb {
+  height: min(184px, 26vh);
+}
+.ph-rise .ph-orb--own {
+  --reactor: min(170px, 24vh);
+}
+/* The words run out softly under the top bar and above the orb instead of being cut. */
+.home--on-chat .home-main {
+  --end: 0px;
+  -webkit-mask-image: linear-gradient(transparent, #000 16px calc(100% - var(--end)), transparent);
+  mask-image: linear-gradient(transparent, #000 16px calc(100% - var(--end)), transparent);
+}
+.home--on-chat .home-main:has(+ .ph-rise) {
+  --end: 28px;
+}
+.ph--task > .ph-orb {
+  flex: 1 0 190px;
+}
+/* Over the user's own picture the words need a darker ground than cards do. */
+.home.home--phone.home--bg-image .home-bg::after {
+  background: linear-gradient(rgb(6 10 16 / 0.78), rgb(6 10 16 / 0.86));
+}
+.home--phone .agent-chip {
+  font-size: var(--j-fs-s);
+  min-height: 44px;
+}
+.home--bg-image .ph-low--chat {
+  background: none;
 }
 
 /* Cards the user switched on in Customize, below the fold. */
@@ -310,184 +580,162 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 0 24px;
+  padding: 24px 0;
+}
+.home--phone .home-main:has(> .ph-cards) > .ph {
+  min-height: calc(100% - 36px);
 }
 
 /* ── the bar ── */
 .ph-bar {
   position: relative;
   z-index: 3;
-  padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-}
-.ph-glow {
-  position: absolute;
-  left: -30%;
-  right: -30%;
-  bottom: 0;
-  height: 300px;
-  pointer-events: none;
-  background: radial-gradient(
-    50% 80% at 50% 100%,
-    color-mix(in oklab, var(--ac) 42%, transparent),
-    color-mix(in oklab, var(--ac) 8%, transparent) 55%,
-    transparent 75%
-  );
-  opacity: 0;
-  transform: translateY(40px);
-  transition:
-    opacity 0.5s ease,
-    transform 0.5s ease;
-}
-.ph-bar--listening .ph-glow {
-  opacity: 1;
-  transform: none;
-}
-.ph-bar--thinking .ph-glow,
-.ph-bar--working .ph-glow {
-  opacity: 0.35;
-  transform: translateY(20px);
-}
-.ph-bar--speaking .ph-glow {
-  opacity: 0.55;
-  transform: translateY(10px);
+  padding: 4px 14px max(18px, env(safe-area-inset-bottom, 0px));
 }
 .ph-field {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 64px;
-  padding: 0 8px 0 22px;
-  border-radius: 32px;
-  background: color-mix(in oklab, var(--h-card) 88%, transparent);
-  border: 1px solid var(--h-line-2);
-  backdrop-filter: blur(16px);
-  transition: border-color 0.3s ease;
+  min-height: 60px;
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--j-field);
 }
-.ph-field:focus-within,
-.ph-bar--listening .ph-field {
-  border-color: color-mix(in oklab, var(--ac) 45%, transparent);
+.ph-field input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--j-text);
+  font: 400 var(--j-fs-m) / 1.2 var(--j-font); /* under 16px Android zooms the page on focus */
 }
-/* The + (and the Web chip while a search is on) at the bar's left. */
-.ph-field:has(.ph-more) {
-  padding-left: 8px;
+.home.home--phone .ph-field input:focus-visible {
+  outline: none; /* the bar around it shows it */
+}
+.ph-field:focus-within {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--j-accent) 50%, transparent);
+}
+.ph-field input::placeholder {
+  color: var(--j-text-2);
+  opacity: 1;
+}
+.home--font-hud .ph-field input {
+  letter-spacing: -0.04em;
 }
 .ph-more {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--h-t2);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ph-more:active {
-  background: rgba(255, 255, 255, 0.06);
-}
-.ph-more:focus-visible,
-.ph-chip:focus-visible {
-  outline: 2px solid var(--ac);
-  outline-offset: 2px;
-}
-.ph-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--h-line-2);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--h-t1);
-  font: 500 13px/1 var(--body);
-  cursor: pointer;
-}
-.ph-chip .icon:last-child {
-  color: var(--h-t3);
-}
-.mobile-tools-item:disabled {
-  opacity: 0.45;
-}
-
-.ph-field input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--h-t1);
-  font: 400 16px/1 var(--body); /* under 16px Android zooms the page on focus */
-}
-.ph-field input::placeholder {
-  color: var(--h-t3);
-}
-.ph-bar--listening .ph-field input::placeholder {
-  color: var(--h-t1);
-}
-
-.ph-go {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  flex: none;
   width: 48px;
   height: 48px;
   padding: 0;
   border: 0;
   border-radius: 50%;
+  background: none;
+  color: var(--j-text);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
-.ph-go--orb .orb {
-  --orb: 46px;
+.ph-more:active,
+.ph-go--talk:active {
+  background: var(--j-pressed);
+}
+.ph-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--j-pressed);
+  color: var(--j-text);
+  font: 400 var(--j-fs-s) / 1 var(--j-font);
+  cursor: pointer;
+}
+.mobile-tools-item:disabled {
+  opacity: 0.45;
+}
+.ph-go,
+.ph-dock {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.ph-go {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--j-text);
+  cursor: pointer;
+}
+/* The orb's seat at the end of the bar is a hole: the orb is drawn under the home's words. */
+.ph-field:has([data-orb]) {
+  background: radial-gradient(
+    circle at calc(100% - 30px) 50%,
+    transparent 23.5px,
+    var(--j-field) 24px
+  );
 }
 .ph-go--orb .reactor {
   --reactor: 48px;
 }
 .ph-go--send {
-  background: var(--h-t1);
-  color: var(--h-bg);
+  background: var(--j-accent);
+  color: var(--j-on-accent);
 }
-.ph-go--stop {
-  position: relative;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--h-t1);
+.ph-cancel,
+.ph-go.ph-go--stop {
+  flex: none;
+  width: auto;
+  height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--j-text);
+  font: 600 var(--j-fs-m) / 1 var(--j-font);
+  cursor: pointer;
 }
-/* A turning arc says it's still working; the square says what a tap does. */
-.ph-go--stop::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 62%, var(--ac) 100%);
-  -webkit-mask: radial-gradient(circle, transparent 0 calc(50% - 2px), #000 calc(50% - 1.5px));
-  mask: radial-gradient(circle, transparent 0 calc(50% - 2px), #000 calc(50% - 1.5px));
-  animation: ph-turn 1.1s linear infinite;
+.ph-go.ph-go--stop {
+  color: var(--j-stop);
 }
-@keyframes ph-turn {
-  to {
-    transform: rotate(1turn);
-  }
+:is(.ph-cancel, .ph-go--stop):active {
+  background: var(--j-pressed);
 }
-.ph-go:focus-visible {
-  outline: 2px solid var(--h-t1);
-  outline-offset: 3px;
+
+/* ── the top bar over it (MobileQuickControls) ── */
+.home--phone .mobile-app-bar button {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 24px;
+  color: var(--j-text);
+}
+.home--phone .mobile-app-bar .mobile-app-bar__new {
+  margin-left: auto;
+  padding: 0 12px;
+  color: var(--j-accent);
+  font: 500 var(--j-fs-m) / 1 var(--j-font);
+}
+.home--phone .mobile-app-bar__new + .mobile-app-bar__actions {
+  margin-left: 0;
+}
+
+.sp.ph-needs .sp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ph,
-  .ph-glow,
-  .ph-field {
-    transition: none;
-  }
-  .ph-wait,
-  .ph-go--stop::before {
+  .ph-steps .is-now i::before {
     animation: none;
   }
 }
@@ -506,23 +754,12 @@
   margin-bottom: 8px;
 }
 
-/* On a wide screen the cards stay a readable column instead of stretching edge to edge. */
+/* On a wide screen the words stay a readable column instead of stretching edge to edge. */
 @media (min-width: 760px) {
-  .ph-notes,
-  .ph-try {
-    max-width: 520px;
+  .ph,
+  .ph-field {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
   }
-}
-/* "Check everything else too": the way from the needs-you rows to Check my setup. */
-.ph-note--check {
-  color: var(--h-t2);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ph-note--check:active {
-  transform: scale(0.985);
-}
-.ph-note--check .ph-note-go {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--h-t2);
 }

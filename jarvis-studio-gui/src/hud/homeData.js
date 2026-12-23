@@ -26,8 +26,9 @@ export function wakeActive(sysInfo = {}) {
   );
 }
 
-/** What a request depends on, one row each; `need`/`go` word the ones that can need the user
- *  (the phone home shows those as a line: "App control is off" … "Allow"). */
+/** What a request depends on, one row each; `need`/`why`/`go` word the ones that can need the
+ *  user (the phone home's card: "App control is off", and what allowing it is for).
+ *  `problem` ("nokey", "offline") is there when JARVIS can't answer at all. */
 export function readinessRows({
   sysInfo = {},
   appControlOn,
@@ -61,6 +62,7 @@ export function readinessRows({
       tone: appControlOn ? "on" : appControlOn === false ? "warn" : "off",
       onClick: onOpenAppControl,
       need: "App control is off",
+      why: "Allow it so I can tap and type in other apps",
       go: "Allow",
     },
     {
@@ -77,7 +79,9 @@ export function readinessRows({
         offline && !noProvider && onOpenNetwork
           ? onOpenNetwork
           : () => onOpenSettings(noProvider ? "keys" : "models"),
+      ...(noProvider ? { problem: "nokey" } : offline ? { problem: "offline" } : {}),
       need: noProvider ? "No AI provider is set up" : "You're offline, so I can't answer",
+      why: noProvider ? "Add a key" : "Open Wi-Fi settings",
       go: noProvider ? "Add a key" : "Wi-Fi",
     },
     {
@@ -87,6 +91,7 @@ export function readinessRows({
       tone: pcTone,
       onClick: onOpenRemote,
       need: "Your PC rejected the pairing",
+      why: "Pair it again",
       go: "Pair again",
     },
     {

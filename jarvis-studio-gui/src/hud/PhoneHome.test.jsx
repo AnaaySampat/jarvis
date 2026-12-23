@@ -1,17 +1,32 @@
 import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
+vi.mock("../hooks/useAndroidBack", () => ({ useAndroidBack: () => {} }));
 vi.mock("../hooks/useAssistant", () => ({ IS_MOBILE: true }));
 vi.mock("../components/ResponseRenderer", () => ({ default: ({ text }) => <span>{text}</span> }));
 vi.mock("../components/Sheet", () => ({
   default: ({ open, children }) => (open ? <section>{children}</section> : null),
 }));
-import PhoneHome, { Composer } from "./PhoneHome";
+import PhoneHome, { Composer, Rise } from "./PhoneHome";
 import { weatherLine } from "./homeData";
+import { chatThread, homeView } from "./homeView";
 import { wmo } from "../brain/wmoCodes";
 
 const text = (view) => JSON.stringify(view.toJSON());
-function FakeOrb({ onClick, label }) {
-  return <button type="button" className="orb" onClick={onClick} aria-label={label} />;
+const NO_FEED = { lines: ["Good evening."], needs: [], task: null };
+/** The home as HudApp hands it over: what shows is homeView's answer. */
+function Home({ status = "idle", messages = [], feed, resting, typing, ...props }) {
+  const thread = chatThread(messages);
+  return (
+    <PhoneHome
+      status={status}
+      thread={thread}
+      view={homeView({ status, thread, resting, typing })}
+      feed={{ ...NO_FEED, ...feed }}
+      onAsk={vi.fn()}
+      runAction={vi.fn()}
+      {...props}
+    />
+  );
 }
 
 it("says the weather as a sentence that reads right for every kind of condition", () => {
@@ -34,9 +49,7 @@ it("asks the brain to warm up when the ask box is focused", async () => {
   const onWarm = vi.fn();
   let view;
   await act(async () => {
-    view = create(
-      <Composer Core={FakeOrb} status="idle" onSend={vi.fn()} onListen={vi.fn()} onWarm={onWarm} />,
-    );
+    view = create(<Composer status="idle" onSend={vi.fn()} onListen={vi.fn()} onWarm={onWarm} />);
   });
   await act(async () => view.root.findByProps({ "aria-label": "Ask JARVIS" }).props.onFocus());
   expect(onWarm).toHaveBeenCalledOnce();
@@ -45,13 +58,13 @@ it("asks the brain to warm up when the ask box is focused", async () => {
 // The bar's one button replaced the orb, the ask-bar mic and the tab-bar mic.
 it("talks with the orb, sends what's typed, and stops while busy", async () => {
   const fns = { onSend: vi.fn(), onListen: vi.fn(), onStop: vi.fn() };
-  const bar = (props) => <Composer Core={FakeOrb} status="idle" {...fns} {...props} />;
+  const bar = (props) => <Composer status="idle" {...fns} {...props} />;
   let view;
   await act(async () => {
     view = create(bar());
   });
   const go = () =>
-    view.root.find((n) => n.type === "button" && /orb|ph-go/.test(n.props.className || ""));
+    view.root.find((n) => n.type === "button" && /ph-go/.test(n.props.className || ""));
   expect(go().props["aria-label"]).toBe("Talk");
   await act(async () => go().props.onClick());
   expect(fns.onListen).toHaveBeenCalledOnce();
@@ -81,7 +94,7 @@ it("gives the words back when the request wasn't sent, and only then", async () 
   const onSend = vi.fn(async () => false);
   let view;
   await act(async () => {
-    view = create(<Composer Core={FakeOrb} status="thinking" busy onSend={onSend} />);
+    view = create(<Composer status="thinking" busy onSend={onSend} />);
   });
   const input = () => view.root.findByType("input");
   const submit = () => view.root.findByType("form").props.onSubmit({ preventDefault() {} });
@@ -100,17 +113,8 @@ it("gives the words back when the request wasn't sent, and only then", async () 
 // The home shows the same chat as the Conversation screen, saved requests included: it
 // used to keep only what was asked since it opened, so older ones were missing (2026-12-14).
 it("shows the whole chat, saved requests included, and the greeting for a new one", async () => {
-  const fns = { onOpenChat: vi.fn(), onNewChat: vi.fn(), onOpenHistory: vi.fn() };
-  const home = (props) => (
-    <PhoneHome
-      status="idle"
-      messages={[]}
-      onAsk={vi.fn()}
-      runAction={vi.fn()}
-      {...fns}
-      {...props}
-    />
-  );
+  const fns = { onOpenChat: vi.fn(), onOpenHistory: vi.fn() };
+  const home = (props) => <Home {...fns} {...props} />;
   const restored = [
     { role: "user", text: "yesterday's question", finalized: true },
     { role: "jarvis", text: "Yesterday's answer.", finalized: true },
@@ -142,9 +146,6 @@ it("shows the whole chat, saved requests included, and the greeting for a new on
   expect(text(view)).toContain("It's 8:20 AM.");
   expect(text(view)).toContain("yesterday's question");
 
-  // New chat saves this one to Recent chats (the brain does that) and starts empty
-  await act(async () => button("New chat").props.onClick());
-  expect(fns.onNewChat).toHaveBeenCalledOnce();
   await act(async () => button("Recent chats").props.onClick());
   expect(fns.onOpenHistory).toHaveBeenCalledTimes(2);
   await act(async () => button("Open chat").props.onClick());
@@ -168,9 +169,7 @@ it("the + holds a photo, a web search for the next request, and the routines on 
     onSearchNext: vi.fn(),
     onOpenIdeas: vi.fn(),
   };
-  const bar = (m = more) => (
-    <Composer Core={FakeOrb} status="idle" onSend={vi.fn()} onListen={vi.fn()} more={m} />
-  );
+  const bar = (m = more) => <Composer status="idle" onSend={vi.fn()} onListen={vi.fn()} more={m} />;
   let view;
   await act(async () => {
     view = create(bar());
@@ -200,7 +199,7 @@ it("the + holds a photo, a web search for the next request, and the routines on 
   // while it's on, a chip in the bar says so and turns it off
   await act(async () => view.update(bar({ ...more, searchNext: true })));
   expect(view.root.findByProps({ "aria-label": "Ask JARVIS" }).props.placeholder).toBe(
-    "Search the web for…",
+    "Search for…",
   );
   await act(async () => button(/Turn it off/).props.onClick());
   expect(more.onSearchNext).toHaveBeenLastCalledWith(false);
@@ -209,9 +208,7 @@ it("the + holds a photo, a web search for the next request, and the routines on 
 
 // Only a table, or only code, has no words to say aloud, and the home showed nothing at all.
 it("shows an answer that is only a visual", async () => {
-  const home = (props) => (
-    <PhoneHome status="idle" messages={[]} onAsk={vi.fn()} runAction={vi.fn()} {...props} />
-  );
+  const home = (props) => <Home {...props} />;
   const ask = { role: "user", text: "make a table of fruit" };
   const table = '[TABLE]{"columns":["Fruit"],"rows":[["Apples"]]}[/TABLE]';
   let view;
@@ -232,16 +229,7 @@ it("shows an answer that is only a visual", async () => {
 // make_artifact ran and send_message failed (2026-12-14).
 it("shows the tools a reply uses on the home, running and then failed", async () => {
   const onStopTask = vi.fn();
-  const home = (props) => (
-    <PhoneHome
-      status="working"
-      messages={[]}
-      onAsk={vi.fn()}
-      runAction={vi.fn()}
-      onStopTask={onStopTask}
-      {...props}
-    />
-  );
+  const home = (props) => <Home status="working" onStopTask={onStopTask} {...props} />;
   const ask = { role: "user", text: "make a calculator and send it to Papa" };
   const row = (state, extra = {}) => ({
     id: "t1",
@@ -294,5 +282,150 @@ it("shows the tools a reply uses on the home, running and then failed", async ()
   await act(async () => view.update(home({ status: "idle", messages: [ask, toolsOnly] })));
   expect(text(view)).toContain("send_message");
   expect(text(view)).not.toContain("Thinking…");
+  await act(async () => view.unmount());
+});
+
+it("cancels while listening, from the bar", async () => {
+  const onCancelListen = vi.fn();
+  let view;
+  await act(async () => {
+    view = create(<Composer status="listening" onCancelListen={onCancelListen} orbHere={false} />);
+  });
+  const cancel = view.root.findAll((n) => n.type === "button" && n.children.includes("Cancel"));
+  await act(async () => cancel[0].props.onClick());
+  expect(onCancelListen).toHaveBeenCalledOnce();
+  await act(async () => view.unmount());
+});
+
+// The orb is one drawing: it may have one place at a time, in the home or in the bar.
+it("gives the orb exactly one place in every state", async () => {
+  const ask = { role: "user", text: "what time is it" };
+  const reply = { role: "jarvis", text: "It's 8:20 AM.", finalized: true };
+  const states = [
+    { status: "idle" },
+    { status: "idle", typing: true },
+    { status: "listening" },
+    { status: "working" },
+    { status: "thinking", messages: [ask] },
+    { status: "speaking", messages: [ask, reply] },
+    { status: "idle", messages: [ask, reply] },
+    { status: "listening", messages: [ask, reply] },
+    { status: "idle", messages: [ask, reply], resting: true },
+  ];
+  for (const s of states) {
+    const at = homeView({ ...s, thread: chatThread(s.messages) });
+    let view;
+    await act(async () => {
+      view = create(
+        <>
+          <Home {...s} />
+          {at.rise && <Rise listening={s.status === "listening"} />}
+          <Composer
+            status={s.status}
+            busy={!["idle", "listening"].includes(s.status)}
+            orbHere={at.name === "chat" && !at.rise}
+          />
+        </>,
+      );
+    });
+    const places = view.root.findAll((n) => typeof n.type === "string" && n.props["data-orb"]);
+    expect(
+      places.map((n) => n.props["data-orb"]),
+      JSON.stringify(s),
+    ).toHaveLength(1);
+    await act(async () => view.unmount());
+  }
+});
+
+it("puts what needs you on one card, and a list behind it when there's more", async () => {
+  const wait = {
+    id: "d1",
+    kind: "waiting",
+    title: "Message to Nina",
+    detail: "9 min left",
+    left: 0.6,
+    open: vi.fn(),
+  };
+  const fix = {
+    id: "s1",
+    kind: "setup",
+    title: "App control is off",
+    detail: "Allow",
+    left: null,
+    open: vi.fn(),
+  };
+  const onCheckSetup = vi.fn();
+  let view;
+  const cards = () =>
+    view.root.findAll((n) => n.type === "button" && n.props.className === "ph-card");
+  await act(async () => {
+    view = create(<Home feed={{ needs: [fix] }} onCheckSetup={onCheckSetup} />);
+  });
+  await act(async () => cards()[0].props.onClick());
+  expect(fix.open).toHaveBeenCalledOnce();
+  const check = view.root.findAll(
+    (n) => n.type === "button" && n.children.includes("Check everything else too"),
+  );
+  await act(async () => check[0].props.onClick());
+  expect(onCheckSetup).toHaveBeenCalledOnce();
+
+  await act(async () => view.update(<Home feed={{ needs: [wait, fix] }} />));
+  expect(text(view)).toContain("And one other thing needs you");
+  await act(async () => cards()[0].props.onClick());
+  expect(wait.open).not.toHaveBeenCalled(); // the list opened
+  await act(async () => cards()[1].props.onClick());
+  expect(wait.open).toHaveBeenCalledOnce();
+
+  // Over a conversation only what waits for an answer, not the setup.
+  const messages = [
+    { role: "user", text: "hi" },
+    { role: "jarvis", text: "Hi.", finalized: true },
+  ];
+  await act(async () => view.update(<Home feed={{ needs: [wait, fix] }} messages={messages} />));
+  expect(text(view)).toContain("Message to Nina");
+  expect(text(view)).not.toContain("App control is off");
+  await act(async () => view.unmount());
+});
+
+it("offers things to say when the ask box opens, and the way back to an old chat", async () => {
+  const fns = { onAsk: vi.fn(), onCloseTyping: vi.fn(), onShowChat: vi.fn(), onOpenIdeas: vi.fn() };
+  const messages = [
+    { role: "user", text: "yesterday's question" },
+    { role: "jarvis", text: "Yesterday's answer.", finalized: true },
+  ];
+  let view;
+  const button = (re) =>
+    view.root.findAll((n) => n.type === "button" && re.test(JSON.stringify(words(n))))[0];
+  const words = (n) => (typeof n === "string" ? n : n.children.map(words).join(""));
+  await act(async () => {
+    view = create(<Home typing routines={[{ name: "movie night" }]} {...fns} />);
+  });
+  expect(text(view)).toContain("Movie night");
+  await act(async () => button(/flashlight/).props.onClick());
+  expect(fns.onAsk).toHaveBeenCalledWith("Turn on the flashlight");
+  expect(fns.onCloseTyping).toHaveBeenCalledOnce();
+  await act(async () => button(/More things/).props.onClick());
+  expect(fns.onOpenIdeas).toHaveBeenCalledOnce();
+
+  await act(async () => view.update(<Home resting messages={messages} {...fns} />));
+  expect(text(view)).not.toContain("Yesterday's answer.");
+  await act(async () => button(/Back to/).props.onClick());
+  expect(fns.onShowChat).toHaveBeenCalledOnce();
+  await act(async () => view.unmount());
+});
+
+it("shows a task's newest steps, and says how many came before", async () => {
+  const steps = Array.from({ length: 9 }, (_, i) => ({
+    text: `Step ${i + 1}`,
+    state: i < 8 ? "done" : "now",
+  }));
+  let view;
+  await act(async () => {
+    view = create(<Home status="working" feed={{ task: { goal: "Tidy the photos", steps } }} />);
+  });
+  expect(text(view)).toContain("Tidy the photos");
+  expect(text(view)).toContain("5 before this");
+  expect(text(view)).not.toContain('"Step 5"');
+  expect(text(view)).toContain('"Step 9"');
   await act(async () => view.unmount());
 });

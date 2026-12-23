@@ -26,6 +26,7 @@ export default function MobileQuickControls({
   unread,
   taskActive,
   cameraActive,
+  onNewChat, // while the home shows a conversation
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
@@ -102,6 +103,11 @@ export default function MobileQuickControls({
           <Icon name="menu" size={22} strokeWidth={1.8} />
           {unread && <span className="mobile-app-bar__dot" aria-hidden="true" />}
         </button>
+        {onNewChat && (
+          <button type="button" className="mobile-app-bar__new" onClick={onNewChat}>
+            New chat
+          </button>
+        )}
         <div
           className={`mobile-app-bar__actions${config.showLabels ? " has-labels" : ""}`}
           role="group"

@@ -1146,6 +1146,7 @@ export default function App() {
             onOpenSettings={openSettings}
             onOpenRemote={openRemote}
             onListen={triggerListen}
+            onCancelListen={cancelListen}
             conversationMode={conversationMode}
             onConversationMode={setConversationModeOn}
             searchNext={searchNext}

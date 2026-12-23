@@ -9,7 +9,7 @@ import HeaderTools from "./HeaderTools";
    holds the look (colours, font, corners, glow, card style, centrepiece, gauges,
    background) and the layout (density, which cards show, and in what order). */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { cloneElement, isValidElement, useState, useEffect, useCallback, useRef } from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import "./hud.css";
 import "./home.css";
@@ -31,8 +31,12 @@ import {
 import { greeting, lowBattery, readinessRows, runRoutine, wakeActive } from "./homeData";
 import { isOffline } from "../brain/tools/httpClient";
 import { androidPlatform } from "../brain/platform";
-import PhoneHome, { Composer } from "./PhoneHome";
-import WaitingWidget from "./WaitingWidget";
+import PhoneHome, { Composer, Rise } from "./PhoneHome";
+import HomeStage from "./HomeStage";
+import WaitingSheet from "./WaitingSheet";
+import { chatThread, homeView } from "./homeView";
+import { useHomeFeed } from "./useHomeFeed";
+import { useHomeRest } from "./useHomeRest";
 import HomePet from "../pet/HomePet";
 import { useCompanionSync, usePetEnabled } from "../pet/usePet";
 import { listRoutines } from "../brain/schedule/routines";
@@ -211,6 +215,7 @@ export function JarvisHUD({
   onOpenSettings,
   onOpenRemote,
   onListen,
+  onCancelListen,
   conversationMode,
   onConversationMode,
   searchNext,
@@ -368,6 +373,56 @@ export function JarvisHUD({
     mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     return sent;
   };
+  /* ── the phone's home ── */
+  const homeRef = useRef(null);
+  const [typing, setTyping] = useState(false);
+  const [waitingOpen, setWaitingOpen] = useState(false);
+  const [light, setLight] = useState(null); // the orb's second colour, for its glow
+  const thread = chatThread(messages);
+  const [resting, showChat] = useHomeRest(thread, shownStatus);
+  const feed = useHomeFeed({
+    enabled: IS_MOBILE,
+    weather,
+    activeTask,
+    toFix: IS_MOBILE
+      ? readinessRows({
+          sysInfo,
+          appControlOn,
+          pcConfig,
+          pcState,
+          tvConfig,
+          onOpenSettings,
+          onOpenRemote,
+          onOpenAppControl: () => setGuideOpen(true),
+          offline: isOffline(),
+          onOpenNetwork: () => void androidPlatform.system.control("wifi"),
+        }).filter((r) => r.tone === "warn")
+      : [],
+    onOpenWaiting: () => setWaitingOpen(true),
+  });
+  const view = homeView({ status: shownStatus, thread, resting, typing });
+  // The orb stands in the bar unless the home has a bigger place for it.
+  const orbInBar = view.name === "chat" && !view.rise;
+  const orbRings = {
+    hello: feed.events?.length ? { kind: "day", now: feed.now, events: feed.events } : null,
+    working: feed.task && {
+      kind: "steps",
+      done: feed.task.done,
+      total: feed.task.total,
+      running: true,
+    },
+  };
+
+  const bigCore = reactor && (
+    <Reactor
+      status={shownStatus}
+      rgb={c.rgb}
+      paused={covered}
+      onClick={busy ? onStop : onListen}
+      label={busy ? "Stop" : shownStatus === "listening" ? "Send now" : "Talk to JARVIS"}
+    />
+  );
+
   const agentPlaceholder =
     agentMode && activeAgent !== "auto" ? `Ask the ${agentById(activeAgent).name} agent…` : "";
   const agentRow = agentMode && (
@@ -376,11 +431,13 @@ export function JarvisHUD({
 
   return (
     <div
-      className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? " home--phone" : ""}`}
-      style={lookStyle}
+      className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? ` home--phone home--on-${view.name}${reactor ? "" : " home--orb"}` : ""}`}
+      style={light ? { ...lookStyle, "--j-light": light } : lookStyle}
+      ref={homeRef}
     >
       <div className="home-bg" aria-hidden="true">
-        {background === "3d" && (
+        {/* The phone's own orb is its 3D: the old background only stays behind the reactor. */}
+        {background === "3d" && (!IS_MOBILE || reactor) && (
           <Depth
             status={shownStatus}
             rgb={c.rgb}
@@ -389,6 +446,16 @@ export function JarvisHUD({
           />
         )}
       </div>
+      {/* Under everything that is read or tapped: its light must not tint the words. */}
+      {IS_MOBILE && !reactor && (
+        <HomeStage
+          rootRef={homeRef}
+          rings={orbRings}
+          accent={c.accent}
+          paused={covered}
+          onLight={setLight}
+        />
+      )}
       {hudCards && <div className="im-frame" aria-hidden="true" />}
 
       <header className="home-top">
@@ -432,46 +499,41 @@ export function JarvisHUD({
             ))}
           </nav>
         )}
-        <HeaderTools direct={IS_MOBILE}>{toolbar}</HeaderTools>
+        <HeaderTools direct={IS_MOBILE}>
+          {/* Saves this chat to Recent chats and starts an empty one, on both screens. */}
+          {IS_MOBILE && view.name === "chat" && isValidElement(toolbar)
+            ? cloneElement(toolbar, { onNewChat: shownStatus === "idle" ? onNewChat : undefined })
+            : toolbar}
+        </HeaderTools>
       </header>
 
       <main className="home-main" ref={mainRef}>
         {IS_MOBILE ? (
           <>
-            {/* Parked approvals and "which one?" questions, answerable here (nothing when none). */}
-            <WaitingWidget />
             <PhoneHome
               status={shownStatus}
-              messages={messages}
-              weather={weather}
-              schedule={schedule}
-              toFix={readinessRows({
-                sysInfo,
-                appControlOn,
-                pcConfig,
-                pcState,
-                tvConfig,
-                onOpenSettings,
-                onOpenRemote,
-                onOpenAppControl: () => setGuideOpen(true),
-                offline: isOffline(),
-                onOpenNetwork: () => void androidPlatform.system.control("wifi"),
-              }).filter((r) => r.tone === "warn")}
+              view={view}
+              thread={thread}
+              feed={feed}
+              ring={Boolean(orbRings.hello)}
+              bigCore={bigCore}
               onCheckSetup={() => onOpenSettings("doctor")}
               routines={listRoutines()}
               onAsk={ask}
               onSend={onSend}
               runAction={runAction}
               onOpenChat={() => setChatOpen(true)}
+              onShowChat={showChat}
               agentRow={agentRow}
-              activeGoal={activeTask?.goal}
               onOpenTasks={onOpenTasks}
               onStopTask={onStopTask}
-              onNewChat={onNewChat}
               onOpenHistory={openHistory}
+              onOpenIdeas={() => setCapsOpen(true)}
+              onCloseTyping={() => document.activeElement?.blur?.()}
+              onListen={onListen}
               hasHistory={conversations.length > 0}
             />
-            {(column("left").length > 0 || column("right").length > 0) && (
+            {view.name === "hello" && (column("left").length > 0 || column("right").length > 0) && (
               <div className="ph-cards">
                 {column("left")}
                 {column("right")}
@@ -556,9 +618,15 @@ export function JarvisHUD({
         )}
       </main>
 
+      {IS_MOBILE && view.rise && (
+        <Rise listening={shownStatus === "listening"} own={bigCore} onListen={onListen} />
+      )}
       {IS_MOBILE && (
         <Composer
-          Core={Core}
+          Core={reactor ? Reactor : null}
+          orbHere={orbInBar}
+          onTyping={setTyping}
+          onCancelListen={onCancelListen}
           rgb={c.rgb}
           paused={covered}
           status={shownStatus}
@@ -604,6 +672,14 @@ export function JarvisHUD({
             onSearchNext,
             onOpenIdeas: () => setCapsOpen(true),
           }}
+        />
+      )}
+
+      {IS_MOBILE && (
+        <WaitingSheet
+          open={waitingOpen}
+          onClose={() => setWaitingOpen(false)}
+          waiting={feed.waiting}
         />
       )}
 

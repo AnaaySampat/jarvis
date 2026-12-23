@@ -63,3 +63,11 @@ it("calls the battery low only when it's known, under 20% and not charging", () 
   expect(lowBattery({ batteryPct: null, charging: false })).toBe(false);
   expect(lowBattery(undefined)).toBe(false);
 });
+
+it("says when JARVIS can't answer at all, and what each fix is for", () => {
+  expect(rows({ needs_setup: false }).Model.problem).toBeUndefined();
+  expect(rows({ needs_setup: false }, { offline: true }).Model.problem).toBe("offline");
+  // No key is the one to fix first: with Wi-Fi back it still couldn't answer.
+  expect(rows({ needs_setup: true }, { offline: true }).Model.problem).toBe("nokey");
+  expect(rows({}, { appControlOn: false })["App control"].why).toMatch(/tap and type/);
+});

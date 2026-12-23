@@ -1,0 +1,170 @@
+/* The orb's layer on the home (HomeOrb.jsx). Everything in it is moved by engine.js with
+   transforms from the layer's top left corner. */
+.ho {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* The light comes from the orb, wherever the orb is, in its second colour. */
+.ho-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  --l: var(--j-light, var(--ho-light, #3f86ff));
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--l) 21%, transparent),
+    color-mix(in srgb, var(--l) 10%, transparent) 40%,
+    color-mix(in srgb, var(--l) 3%, transparent) 72%,
+    transparent
+  );
+}
+.ho-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.02;
+}
+
+.ho-gl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+.ho-canvas {
+  position: absolute; /* two are there for a moment when the engine changes over */
+  left: 0;
+  top: 0;
+}
+.ho[data-live] .ho-gl {
+  opacity: 1;
+}
+
+/* Without WebGL, before it is ready, or while Android has taken it away: the talk button is
+   still something you can see. The wait keeps it from flashing on a normal start. */
+.ho-ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  border-radius: 50%;
+  --a: var(--j-accent, var(--ho-accent, #00e5ff));
+  --b: var(--j-light, var(--ho-light, #3f86ff));
+  background:
+    radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.28), transparent 34%),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--b) 14%, var(--j-bg, #060a10)),
+      color-mix(in srgb, var(--b) 34%, var(--j-bg, #060a10)) 66%,
+      color-mix(in srgb, var(--a) 62%, var(--j-bg, #060a10)) 94%,
+      var(--a) 99%,
+      transparent
+    );
+  animation: ho-ball 200ms linear 500ms both;
+}
+.ho[data-live] .ho-ball {
+  display: none;
+}
+@keyframes ho-ball {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The ring. */
+.ho-dial {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 320px;
+  margin: -160px;
+  overflow: visible;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms linear,
+    visibility 0s 120ms;
+}
+.ho-dial[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 260ms linear;
+}
+.ho-dial path {
+  fill: none;
+  stroke-linecap: round;
+}
+.ho-tick {
+  stroke: var(--j-line, #2d3b4b);
+  stroke-width: 1.2;
+}
+.ho-tick--hour {
+  stroke: #6b7d8e;
+  stroke-width: 1.5;
+}
+.ho-tick--lit {
+  stroke: var(--j-accent, var(--ho-accent, #00e5ff));
+  stroke-width: 1.8;
+}
+.ho-tick--now {
+  stroke: var(--j-text, #edf2f5);
+  stroke-width: 2.6;
+}
+.ho-dial circle {
+  fill: var(--j-bg, #060a10);
+  stroke: var(--j-accent, var(--ho-accent, #00e5ff));
+  stroke-width: 2.2;
+}
+.ho-dial text {
+  fill: var(--j-text-2, #9dadba);
+  font-stretch: 118%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.ho-steps {
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ho-step {
+  stroke: var(--j-line, #2d3b4b);
+  stroke-width: 3;
+}
+.ho-step--done,
+.ho-step--now {
+  stroke: var(--j-accent, var(--ho-accent, #00e5ff));
+}
+.ho-step--thin {
+  stroke-width: 2;
+}
+.ho-step--now {
+  animation: ho-pulse 1.5s ease-in-out infinite;
+}
+.ho[data-paused] .ho-step--now {
+  animation-play-state: paused;
+}
+@keyframes ho-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ho-gl,
+  .ho-dial,
+  .ho-dial[data-on],
+  .ho-steps {
+    transition: none;
+  }
+  .ho-step--now {
+    animation: none;
+  }
+}

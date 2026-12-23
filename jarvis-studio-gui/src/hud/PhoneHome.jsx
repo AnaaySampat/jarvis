@@ -1,8 +1,7 @@
-/* PhoneHome.jsx — the phone's home screen. JARVIS speaks in sentences (a greeting and the
-   weather) instead of showing widgets, offers a few things to try, and answers what you
-   just asked right here, in large type. The orb is the talk button, in the bar at the
-   bottom (Composer), under your thumb. Cyan only ever means JARVIS: the orb, and the glow
-   that rises from the bar while it listens. */
+/* PhoneHome.jsx — the phone's home. One orb, one bar, and what JARVIS has to say: a greeting
+   and what comes next when nothing is going on, the conversation once there is one. Which of
+   these shows is homeView.js's answer; the orb itself is drawn by HomeStage, which goes
+   wherever a data-orb box is in here or in the bar (Composer, below). */
 import { useEffect, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import Sheet from "../components/Sheet";
@@ -11,7 +10,9 @@ import ChatToolActivity from "../components/ChatToolActivity";
 import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
 import RouteChip from "../components/RouteChip";
 import { stripMarkdownForSpeech } from "../brain/formatting";
-import { greeting, runRoutine, weatherLine } from "./homeData";
+import { useAndroidBack } from "../hooks/useAndroidBack";
+import { answered } from "./homeView";
+import { runRoutine } from "./homeData";
 import "../components/mobile-app-bar.css";
 import "./phone-home.css";
 
@@ -19,14 +20,11 @@ const plain = (text) =>
   stripMarkdownForSpeech(text || "")
     .replace(/\s+/g, " ")
     .trim();
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Ones that run at once with no AI model, no key and no app control (directCommands.ts),
 // so a first tap works on a fresh install.
-const STARTERS = [
-  { text: "Turn on the flashlight", icon: "sun" },
-  { text: "Set a timer for 5 minutes", icon: "hourglass" },
-  { text: "Open YouTube", icon: "video" },
-];
+const STARTERS = ["Turn on the flashlight", "Set a timer for 5 minutes", "Open YouTube"];
 
 const BUSY_LINE = {
   listening: "Listening…",
@@ -35,71 +33,233 @@ const BUSY_LINE = {
   speaking: "Speaking…",
 };
 
-/** The whole chat, each request with its answer once there is one: the same chat the
- *  Conversation screen shows, saved requests from before a restart included. It used to
- *  hold only what was asked since the screen opened, so older requests were missing from
- *  the home (2026-12-14). A chat with no request yet (empty, or only the greeting) shows
- *  the greeting instead; so does a new chat. */
-function chatThread(messages) {
-  const thread = [];
-  for (const m of messages) {
-    if (m.role === "user") thread.push({ q: m, a: null });
-    else if (m.role === "jarvis" && thread.length) thread[thread.length - 1].a = m;
-  }
-  return thread;
+/** Steps shown while a task runs: enough to see it move, never a wall of forty. */
+const STEPS_SHOWN = 4;
+
+/** The task's steps on a thread; only the newest when there are many. */
+function Steps({ task }) {
+  const from = Math.max(0, task.steps.length - STEPS_SHOWN);
+  const steps = task.steps.slice(from);
+  if (!steps.length) return null;
+  return (
+    <ol className="ph-steps" aria-label="Steps">
+      {from > 0 && <li className="ph-steps-more">{`${from} before this`}</li>}
+      {steps.map((s, i) => (
+        <li key={from + i} className={`is-${s.state}`}>
+          <i aria-hidden="true">
+            {s.state === "done" ? (
+              <Icon name="check" size={18} />
+            ) : s.state === "failed" ? (
+              <Icon name="close" size={18} />
+            ) : s.state === "todo" ? (
+              from + i + 1
+            ) : null}
+          </i>
+          <span>{s.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What is being done, where the request above it doesn't already say so. */
+function taskLine(task, asked) {
+  if (!task) return "";
+  const same = task.goal?.toLowerCase() === plain(asked).toLowerCase();
+  return same ? task.app && `Working in ${task.app}…` : task.goal;
+}
+
+/** How long something still waits (a share of its time), or only that it does. */
+function Left({ share }) {
+  return share == null ? (
+    <span className="ph-dot" aria-hidden="true" />
+  ) : (
+    <span className="ph-left" style={{ "--p": `${Math.round(share * 100)}%` }} aria-hidden="true" />
+  );
+}
+
+function Card({ title, detail, left, onClick }) {
+  return (
+    <button type="button" className="ph-card" onClick={onClick}>
+      <Left share={left} />
+      <span className="ph-card-text">
+        <span>{title}</span>
+        {detail && <small>{detail}</small>}
+      </span>
+    </button>
+  );
+}
+
+/** What needs the user, as one card over the bar. More than one: a list behind it. */
+function Needs({ needs, onCheckSetup }) {
+  const [open, setOpen] = useState(false);
+  if (!needs.length) return null;
+  const [first] = needs;
+  const others = needs.length - 1;
+  const setup = needs.some((n) => n.kind === "setup");
+  return (
+    <>
+      <Card
+        title={first.title}
+        detail={
+          others
+            ? `And ${others === 1 ? "one other thing needs" : `${others} other things need`} you`
+            : first.detail
+        }
+        left={first.left}
+        onClick={others ? () => setOpen(true) : first.open}
+      />
+      {setup && !others && onCheckSetup && (
+        <button type="button" className="ph-link" onClick={onCheckSetup}>
+          Check everything else too
+        </button>
+      )}
+      <Sheet
+        open={open && others > 0}
+        title="Needs you"
+        onClose={() => setOpen(false)}
+        className="mobile-tools-sheet ph-needs"
+      >
+        {needs.map((n) => (
+          <Card
+            key={n.id}
+            title={n.title}
+            detail={n.detail}
+            left={n.left}
+            onClick={() => {
+              setOpen(false);
+              n.open?.();
+            }}
+          />
+        ))}
+        {setup && onCheckSetup && (
+          <button
+            type="button"
+            className="ph-link"
+            onClick={() => {
+              setOpen(false);
+              onCheckSetup();
+            }}
+          >
+            Check everything else too
+          </button>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/** Copies the answer's words; says so where it was tapped. */
+function CopyAnswer({ text }) {
+  const [copied, setCopied] = useState(null);
+  const copy = async () => {
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      ok = false;
+    }
+    setCopied(ok ? "Copied" : "Couldn't copy it");
+  };
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button type="button" className="ph-copy" onClick={copy} aria-label="Copy the answer">
+      <Icon name={copied === "Copied" ? "check" : "copy"} size={20} />
+      <span role="status">{copied}</span>
+    </button>
+  );
+}
+
+/** Where the orb stands: HomeStage draws it on this box, and the box is what you tap. The
+ *  Iron Man reactor (`own`) is its own drawing and button, so it goes inside. */
+function OrbPlace({ mood, ring = false, own, onTap }) {
+  if (own) return <div className={`ph-orb ph-orb--${mood} ph-orb--own`}>{own}</div>;
+  return (
+    <div className={`ph-orb ph-orb--${mood}${ring ? " has-ring" : ""}`} data-orb={mood}>
+      {mood !== "working" && (
+        <button
+          type="button"
+          className="ph-orb-tap"
+          onClick={onTap}
+          aria-label={mood === "listening" ? "Send now" : "Talk to JARVIS"}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The orb over a conversation, while JARVIS listens or hasn't answered: it stands on the
+ *  bar, in a space of its own, so the words above stay readable. */
+export function Rise({ listening, own, onListen }) {
+  return (
+    <div className="ph-rise">
+      <OrbPlace mood={listening ? "listening" : "working"} own={own} onTap={onListen} />
+      {listening && <p className="ph-hint">Tap me when you’re done</p>}
+    </div>
+  );
 }
 
 export default function PhoneHome({
   status,
-  messages = [],
-  weather,
-  schedule,
-  toFix = [],
+  view,
+  thread = [],
+  feed,
+  ring = false,
+  bigCore = null,
   onCheckSetup,
   routines = [],
   onAsk,
   onSend,
   runAction,
   onOpenChat,
+  onShowChat,
   agentRow,
-  activeGoal,
   onOpenTasks,
   onStopTask,
-  onNewChat,
   onOpenHistory,
+  onOpenIdeas,
+  onCloseTyping,
+  onListen,
   hasHistory = false,
 }) {
-  const thread = chatThread(messages);
-  const listening = status === "listening";
   const end = useRef(null);
   const latest = thread[thread.length - 1];
+  const chat = view.name === "chat";
+  const { task, needs = [], lines = [] } = feed;
   // The newest request (and then its answer) scrolls into view as it arrives.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
-  }, [thread.length, latest?.a]);
+    if (chat) end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  }, [chat, view.rise, thread.length, latest?.a]);
+  useAndroidBack(view.name === "typing", onCloseTyping);
 
-  // The tools a reply used (running, done or failed), the same list the chat shows, so
-  // what JARVIS is doing is on the home screen too, not only behind Open chat (2026-12-14).
-  const tools = (m) => (
-    <>
-      <ChatToolActivity
-        rows={m.toolActivity}
-        finished={m.finalized === true}
-        onOpenTasks={onOpenTasks}
-        onStopTask={onStopTask}
-      />
-      {m.activityUnavailable && (
-        <p className="chat-tools-overview">Saved tool activity is no longer available.</p>
-      )}
-    </>
-  );
+  const orb = (mood) => <OrbPlace mood={mood} ring={ring} own={bigCore} onTap={onListen} />;
 
-  if (latest) {
+  if (chat) {
+    // The tools a reply used (running, done or failed), the same list the chat shows, so
+    // what JARVIS is doing is on the home screen too, not only behind Open chat (2026-12-14).
+    const tools = (m) => (
+      <>
+        <ChatToolActivity
+          rows={m.toolActivity}
+          finished={m.finalized === true}
+          onOpenTasks={onOpenTasks}
+          onStopTask={onStopTask}
+        />
+        {m.activityUnavailable && (
+          <p className="chat-tools-overview">Saved tool activity is no longer available.</p>
+        )}
+      </>
+    );
     const answer = latest.a;
     const said = answer ? plain(answer.text) : "";
     // Not `said`: an answer that is only a table or code has no words and still shows.
     const shown = Boolean(answer?.text?.trim());
-    const size = said.length <= 80 ? "short" : said.length <= 220 ? "medium" : "long";
+    const size = said.length <= 70 ? "short" : "long";
+    const waiting = needs.filter((n) => n.kind === "waiting");
     return (
       <section className="ph ph--answer" aria-label="JARVIS">
         {thread.slice(0, -1).map(({ q, a }, i) => (
@@ -122,9 +282,9 @@ export default function PhoneHome({
         ) : null}
         {/* Until the reply's words come: under its tools while they run. A reply that
             ended with tools only (all failed, say) has no words to wait for. */}
-        {!(answer && (shown || answer.actions?.length || answer.finalized)) && (
+        {!answered(answer) && (
           <p className="ph-wait" role="status">
-            {(status === "working" && activeGoal) ||
+            {(status === "working" && taskLine(task, latest.q.text)) ||
               // A tool row running above: it is working, not thinking (device run 2026-12-17).
               (status === "thinking" &&
                 answer?.toolActivity?.some((row) => LIVE_TOOL_STATES.has(row.state)) &&
@@ -133,8 +293,10 @@ export default function PhoneHome({
               "Thinking…"}
           </p>
         )}
+        {task && status !== "idle" && <Steps task={task} />}
         {answer && status === "idle" && (
           <div className="ph-after">
+            {said && <CopyAnswer key={latest.q.id} text={answer.text} />}
             <button type="button" onClick={onOpenChat}>
               Open chat
             </button>
@@ -143,91 +305,123 @@ export default function PhoneHome({
                 Recent chats
               </button>
             )}
-            {/* Saves this chat to Recent chats and starts an empty one, on both screens. */}
-            {onNewChat && (
-              <button type="button" onClick={onNewChat}>
-                New chat
-              </button>
-            )}
           </div>
         )}
         <span ref={end} aria-hidden="true" />
+        {waiting.length > 0 && (
+          <div className="ph-low ph-low--chat">
+            <Needs needs={waiting} />
+          </div>
+        )}
       </section>
     );
   }
 
-  const next = (schedule || []).find((it) => it.now) || (schedule || []).find((it) => !it.done);
-  const tries = [
-    ...routines.slice(0, 2).map((r) => ({
-      text: r.name.charAt(0).toUpperCase() + r.name.slice(1),
-      icon: "play",
-      run: () => runRoutine(runAction, onSend, r.name),
-    })),
-    ...STARTERS.map((s) => ({ ...s, run: () => onAsk(s.text) })),
-  ].slice(0, 3);
-
-  return (
-    <section className={`ph${listening ? " ph--hushed" : ""}`} aria-label="JARVIS">
-      <h1 className="ph-hello">
-        {greeting(new Date().getHours())}.
-        <span className="ph-brief">{weatherLine(weather) || "What can I do for you?"}</span>
-      </h1>
-      {(toFix.length > 0 || next) && (
-        <div className="ph-notes">
-          {toFix.map((r) => (
-            <button
-              key={r.label}
-              type="button"
-              className="ph-note ph-note--fix"
-              onClick={r.onClick}
-            >
-              <span className="ph-note-dot" aria-hidden="true" />
-              <span className="ph-note-text">{r.need || `${r.label}: ${r.value}`}</span>
-              <span className="ph-note-go">{r.go || "Fix"}</span>
-            </button>
-          ))}
-          {toFix.length > 0 && onCheckSetup && (
-            <button type="button" className="ph-note ph-note--check" onClick={onCheckSetup}>
-              <Icon name="check" size={16} />
-              <span className="ph-note-text">Check everything else too</span>
-              <span className="ph-note-go">Check</span>
-            </button>
-          )}
-          {next && (
-            <p className="ph-note">
-              <Icon name="calendar" size={16} />
-              <span className="ph-note-text">
-                {next.task}
-                {next.time ? `, ${next.time}` : ""}
-              </span>
-            </p>
-          )}
+  if (view.name === "listening")
+    return (
+      <section className="ph ph--middle" aria-label="JARVIS">
+        {orb("listening")}
+        <div className="ph-hello" role="status">
+          <h1 className="ph-heard">I’m listening</h1>
+          <p className="ph-hint">Tap me when you’re done</p>
         </div>
-      )}
-      {agentRow}
-      <ul className="ph-try" aria-label="Things to try">
-        {tries.map((t) => (
-          <li key={t.text}>
-            <button type="button" onClick={t.run}>
-              <Icon name={t.icon} size={18} />
-              {t.text}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {hasHistory && onOpenHistory && (
-        <div className="ph-after">
-          <button type="button" onClick={onOpenHistory}>
-            Recent chats
+      </section>
+    );
+
+  if (view.name === "working")
+    return (
+      <section className="ph ph--task" aria-label="JARVIS">
+        <p className="ph-wait" role="status">
+          {task?.goal || BUSY_LINE[status] || BUSY_LINE.working}
+        </p>
+        {task && <Steps task={task} />}
+        {orb("working")}
+      </section>
+    );
+
+  if (view.name === "typing") {
+    const sayings = [
+      ...routines.slice(0, 2).map((r) => ({
+        text: capital(r.name),
+        run: () => runRoutine(runAction, onSend, r.name),
+      })),
+      ...STARTERS.map((text) => ({ text, run: () => onAsk(text) })),
+    ].slice(0, 3);
+    return (
+      <section className="ph ph--middle ph--typing" aria-label="JARVIS">
+        {orb("typing")}
+        {/* A tap here must not close the keyboard first: that would take the list away
+            before the tap lands. */}
+        <div
+          className="ph-say"
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <ul aria-label="Things to say">
+            {sayings.map((t) => (
+              <li key={t.text}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseTyping();
+                    t.run();
+                  }}
+                >
+                  <span className="ph-quote">{t.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="ph-link"
+            onClick={() => {
+              onCloseTyping();
+              onOpenIdeas();
+            }}
+          >
+            More things to say
           </button>
         </div>
-      )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="ph ph--middle" aria-label="JARVIS">
+      {orb("hello")}
+      <div className="ph-hello">
+        <h1>
+          {lines.map((line) => (
+            <span key={line}>{line.replace(/'/g, "’")} </span>
+          ))}
+        </h1>
+      </div>
+      <div className="ph-low">
+        {agentRow}
+        <Needs needs={needs} onCheckSetup={onCheckSetup} />
+        {latest ? (
+          <button type="button" className="ph-link ph-back" onClick={onShowChat}>
+            <span>Back to </span>
+            <span className="ph-quote">{plain(latest.q.text)}</span>
+          </button>
+        ) : (
+          hasHistory &&
+          onOpenHistory && (
+            <button type="button" className="ph-link" onClick={onOpenHistory}>
+              Recent chats
+            </button>
+          )
+        )}
+      </div>
     </section>
   );
 }
 
-/* The one bar to type or talk. The orb is the talk button (tap again to send now); it
-   becomes Send once something is typed, and Stop while JARVIS is busy. The + holds what
+/* The one bar to type or talk. Its right end is the talk button: the orb itself when it
+   isn't standing somewhere bigger (`orbHere`; HomeStage draws it on the data-orb box), a
+   microphone when it is. It becomes Send once something is typed, and Stop is beside it
+   while JARVIS is busy. `Core` is the Iron Man reactor, which draws itself. The + holds what
    goes with a request (a photo, a web search) and the routines, one tap to run. `pet` is
    Blip (src/pet/HomePet.jsx), sitting on the bar's edge when it's switched on. */
 export function Composer({
@@ -241,9 +435,12 @@ export function Composer({
   onSend,
   onWarm,
   onListen,
+  onCancelListen,
   onStop,
   more,
   pet = null,
+  orbHere = true,
+  onTyping,
 }) {
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
@@ -259,6 +456,7 @@ export function Composer({
     if (!typed) return;
     const t = text.trim();
     setText("");
+    onTyping?.(false);
     // Sent: the keyboard goes, so the answer and the bar aren't left behind it (Samsung
     // kept it open after Enter, device run 2026-12-17).
     if (e.currentTarget?.querySelector) e.currentTarget.querySelector("input:focus")?.blur();
@@ -283,15 +481,14 @@ export function Composer({
     closeMenu();
     fileRef.current?.click();
   };
-  // The bar names the state only where nothing else on screen does: the answer area says
-  // Thinking… for a request asked here; a phone task started elsewhere has no such line.
+  // While JARVIS is busy the bar says so: it can't take the next request yet.
   const hint =
     status === "listening"
       ? BUSY_LINE.listening
-      : busy && status === "idle"
-        ? BUSY_LINE.working
+      : busy
+        ? BUSY_LINE[status] || BUSY_LINE.working
         : more?.searchNext
-          ? "Search the web for…"
+          ? "Search for…"
           : placeholder || (wakeOn ? "Ask, or say “Hey Jarvis”" : "Ask JARVIS");
   return (
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
@@ -328,7 +525,11 @@ export function Composer({
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onFocus={onWarm}
+          onFocus={() => {
+            onWarm?.();
+            onTyping?.(true);
+          }}
+          onBlur={() => onTyping?.(false)}
           placeholder={hint}
           aria-label="Ask JARVIS"
           enterKeyHint="send"
@@ -338,19 +539,48 @@ export function Composer({
             <Icon name="arrowUp" size={22} strokeWidth={2} />
           </button>
         ) : busy ? (
-          <button type="button" className="ph-go ph-go--stop" onClick={onStop} aria-label="Stop">
-            <Icon name="stop" size={18} strokeWidth={2} />
-          </button>
+          <>
+            <button type="button" className="ph-go ph-go--stop" onClick={onStop} aria-label="Stop">
+              Stop
+            </button>
+            {/* It has answered and is still speaking: the orb is back in the bar. */}
+            {orbHere && !Core && <span className="ph-dock" data-orb="dock" aria-hidden="true" />}
+          </>
         ) : (
-          <span className="ph-go ph-go--orb">
-            <Core
-              status={status}
-              rgb={rgb}
-              paused={paused}
-              onClick={onListen}
-              label={status === "listening" ? "Send now" : "Talk"}
-            />
-          </span>
+          <>
+            {status === "listening" && onCancelListen && (
+              <button type="button" className="ph-cancel" onClick={onCancelListen}>
+                Cancel
+              </button>
+            )}
+            {Core ? (
+              <span className="ph-go ph-go--orb">
+                <Core
+                  status={status}
+                  rgb={rgb}
+                  paused={paused}
+                  onClick={onListen}
+                  label={status === "listening" ? "Send now" : "Talk"}
+                />
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="ph-go ph-go--talk"
+                data-orb={orbHere ? "dock" : undefined}
+                onClick={onListen}
+                aria-label={status === "listening" ? "Send now" : "Talk"}
+              >
+                {!orbHere && (
+                  <Icon
+                    name={status === "listening" ? "arrowUp" : "mic"}
+                    size={22}
+                    strokeWidth={1.8}
+                  />
+                )}
+              </button>
+            )}
+          </>
         )}
       </form>
       {more && (

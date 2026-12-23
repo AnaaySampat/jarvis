@@ -1,0 +1,99 @@
+/* What waits for your OK (WaitingSheet.jsx), on Sheet.jsx's bottom sheet. It is drawn in
+   <body>, outside the home, so every colour has a fallback. */
+.ws-sheet .sp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.ws-sheet .sp-title {
+  color: var(--j-text-2, #9dadba);
+  font-size: 14px;
+  font-weight: 500;
+}
+.ws-sheet .sp-close {
+  min-width: 48px;
+  min-height: 48px;
+}
+.ws-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ws-row + .ws-row {
+  margin-top: 20px;
+}
+.ws-title {
+  margin: 0;
+  color: var(--j-text, #edf2f5);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ws-words {
+  margin: 4px 0 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--j-field, #141d28);
+  color: var(--j-text, #edf2f5);
+  font-size: 16.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ws-note,
+.ws-left {
+  margin: 0;
+  color: var(--j-text-2, #9dadba);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ws-said {
+  margin: 0;
+  color: var(--j-text, #edf2f5);
+  font-size: 16.5px;
+  line-height: 1.45;
+}
+.ws-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ws-go,
+.ws-pick,
+.ws-cancel {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  color: var(--j-text, #edf2f5);
+  font: inherit;
+  font-size: 16.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ws-go {
+  background: var(--j-accent, #48e5ff);
+  color: var(--j-on-accent, #04171c);
+  font-weight: 600;
+}
+.ws-pick {
+  background: var(--j-field, #141d28);
+}
+.ws-go:disabled,
+.ws-pick:disabled,
+.ws-cancel:disabled {
+  opacity: 0.5;
+}
+.ws-sheet button:focus-visible {
+  outline: 2px solid var(--j-accent, #48e5ff);
+  outline-offset: 2px;
+}

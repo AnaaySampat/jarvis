@@ -15,6 +15,8 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource/share-tech-mono/400.css";
+// The phone's home: one family in two widths (phone-home.css).
+import "@fontsource-variable/archivo/wdth.css";
 
 import App from "./App";
 import Overlay from "./Overlay";
