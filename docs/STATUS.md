@@ -1209,6 +1209,10 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   second one was dropped while the WebView mic opened. The wake mic now records on itself (`wake_listen_on`):
   **live 2026-12-23**, one wake, one recording, answered. Same session: swiped out of Recents it stays silent, and it
   opens and scrolls without a freeze. The first report also had the app on "Thinking…" after a reply in the sheet: cause not found.
+- **Recording a playbook in Samsung's Clock was refused** (phone, 2026-12-23), for three faults of the recorder's: its first
+  look came 2 s after opening (the user tapped at 1.7 s), a label sharing the alarm name's id counted as a second field, and
+  the keyboard pushing the page up was recorded as a scroll. Fixed in `DemoRecorder.kt` and `WorkflowCore.kt`; not yet
+  checked on the phone.
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.
 - Calendar provider write/read/delete has never run with permission granted. Without it a draft opens and the reply says

@@ -47,6 +47,16 @@ class DemoMatchingTest {
     }
 
     @Test
+    fun typingCountsOnlyTextFieldsWhereThereIsOne() {
+        val field = DemoNode(id("alarm_name"), "", "", editable = true, password = false)
+        val label = DemoNode(id("alarm_name"), "", "Alarm name", editable = false, password = false)
+        assertEquals(1, DemoMatching.count(listOf(field, label), id("alarm_name"), "", typing = true))
+        assertEquals(2, DemoMatching.count(listOf(field, label), id("alarm_name"), "")) // a tap could mean either
+        assertEquals(2, DemoMatching.count(listOf(field, field), id("alarm_name"), "", typing = true))
+        assertEquals(1, DemoMatching.count(listOf(label), id("alarm_name"), "", typing = true))
+    }
+
+    @Test
     fun withoutTheClicksWordsOnlyOneMatchingViewCounts() {
         assertEquals(
             id("conversations_row_contact_name"),

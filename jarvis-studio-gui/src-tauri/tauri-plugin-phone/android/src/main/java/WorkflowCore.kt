@@ -593,7 +593,8 @@ class WorkflowRun(
     /** One try at a step on a control, from [first]. */
     private suspend fun actOn(step: WfStep, stored: WfSelector, first: OpObservation): Acted {
         var selector = fix(stored)
-        var (node, obs, drift) = resolve(selector, first)
+        val typing = step.action in TYPING
+        var (node, obs, drift) = resolve(selector, first, typing)
         if (node == null && drift == "selector_missing") {
             relax(fixed[stored] ?: stored, obs)?.let { r ->
                 noteRepair(step.stepId, "relaxed", stored, r)
@@ -682,12 +683,13 @@ class WorkflowRun(
 
     /** The one control [selector] names, waiting [resolveTimeoutMs] for a loading screen.
      *  Returns (node, its observation, drift reason when none). */
-    private suspend fun resolve(selector: WfSelector, first: OpObservation): Triple<OpNode?, OpObservation, String> {
+    private suspend fun resolve(selector: WfSelector, first: OpObservation, typing: Boolean = false): Triple<OpNode?, OpObservation, String> {
         val deadline = now() + resolveTimeoutMs
         var obs = first
         while (true) {
             checkStop()
-            val matches = if (obs.app == selector.packageName) obs.nodes.filter(selector::matches) else emptyList()
+            val named = if (obs.app == selector.packageName) obs.nodes.filter(selector::matches) else emptyList()
+            val matches = if (typing) DemoMatching.typable(named, OpNode::editable) else named
             if (matches.size == 1) return Triple(matches.single(), obs, "")
             if (now() >= deadline) {
                 val reason = when {
@@ -735,8 +737,11 @@ class WorkflowRun(
         }
     }
 
-    private fun unique(selector: WfSelector, obs: OpObservation): OpNode? =
-        if (obs.app != selector.packageName) null else obs.nodes.filter(selector::matches).singleOrNull()
+    private fun unique(selector: WfSelector, obs: OpObservation, typing: Boolean = false): OpNode? {
+        if (obs.app != selector.packageName) return null
+        val named = obs.nodes.filter(selector::matches)
+        return (if (typing) DemoMatching.typable(named, OpNode::editable) else named).singleOrNull()
+    }
 
     internal fun holds(c: WfCondition, obs: OpObservation, startDigest: String?): Boolean = when (c) {
         is WfCondition.AppForeground -> obs.app == c.packageName
@@ -753,7 +758,7 @@ class WorkflowRun(
             } == c.equals
         } ?: false
         // The tree holds at most 160 characters of a field's text.
-        is WfCondition.Value -> unique(fix(c.selector), obs)?.text == params[c.parameter].orEmpty().trim().take(160)
+        is WfCondition.Value -> unique(fix(c.selector), obs, typing = true)?.text == params[c.parameter].orEmpty().trim().take(160)
         WfCondition.StructureChanged -> startDigest != null && structureDigest(obs) != startDigest
     }
 
@@ -782,6 +787,9 @@ class WorkflowRun(
     companion object {
         /** Repairs by the operator in one run; past that the run ends as drift. */
         const val MAX_OPERATOR_REPAIRS = 2
+
+        /** Steps that act on a text field ([DemoMatching.typable]). */
+        private val TYPING = setOf("set_text", "clear_text", "press_enter")
 
 
         fun selectorJson(s: WfSelector): JSONObject = JSONObject().put("packageName", s.packageName).apply {

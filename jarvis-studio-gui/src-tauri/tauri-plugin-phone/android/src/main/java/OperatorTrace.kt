@@ -169,7 +169,7 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
                 .put("direction", e.direction)
                 .put("risk", e.risk)
                 .put("before", before)
-            e.node?.let { n -> e.obs?.let { obs -> anchorOf(n, obs, typedKeys)?.let { o.put("target", it) } } }
+            e.node?.let { n -> e.obs?.let { obs -> anchorOf(n, obs, typedKeys, typing = e.kind == "set_text")?.let { o.put("target", it) } } }
             e.textRef?.let { o.put("textRef", it) }
             out.put(o)
         }
@@ -228,16 +228,18 @@ class OperatorTrace(goal: String, private val selfPackage: String = "") {
     }
 
     /** The replay's rule: every named field must match ([WfSelector.matches]). */
-    private fun count(obs: OpObservation, a: Pair<String, String>): Int =
-        obs.nodes.count { (a.first.isEmpty() || it.id == a.first) && (a.second.isEmpty() || it.description == a.second) }
+    private fun count(obs: OpObservation, a: Pair<String, String>, typing: Boolean): Int {
+        val named = obs.nodes.filter { (a.first.isEmpty() || it.id == a.first) && (a.second.isEmpty() || it.description == a.second) }
+        return (if (typing) DemoMatching.typable(named, OpNode::editable) else named).size
+    }
 
-    private fun json(a: Pair<String, String>, obs: OpObservation) =
-        JSONObject().put("resourceId", a.first).put("contentDescription", a.second).put("count", count(obs, a))
+    private fun json(a: Pair<String, String>, obs: OpObservation, typing: Boolean = false) =
+        JSONObject().put("resourceId", a.first).put("contentDescription", a.second).put("count", count(obs, a, typing))
 
     /** The node's own anchor, or (an icon button whose label is on a child) the first
      *  descendant's within two levels, like DemoRecorder. Text is never an anchor. */
-    internal fun anchorOf(n: OpNode, obs: OpObservation, typedKeys: Set<String> = emptySet()): JSONObject? {
-        anchor(n, obs, typedKeys)?.let { return json(it, obs) }
+    internal fun anchorOf(n: OpNode, obs: OpObservation, typedKeys: Set<String> = emptySet(), typing: Boolean = false): JSONObject? {
+        anchor(n, obs, typedKeys)?.let { return json(it, obs, typing) }
         if (n.path.isEmpty()) return null
         val depth = n.path.count { it == '.' }
         return obs.nodes.asSequence()

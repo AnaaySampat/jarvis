@@ -28,6 +28,12 @@ data class DemoNode(
  * Android-free, so it is unit-tested on the JVM (DemoMatchingTest).
  */
 internal object DemoMatching {
+    /** [matches] for a step that types into one: the text fields among them, if any. A label can
+     *  share its field's id (Samsung Clock's alarm name, live 2026-12-23), and nothing can be
+     *  typed into a label. */
+    fun <T> typable(matches: List<T>, editable: (T) -> Boolean): List<T> =
+        matches.filter(editable).ifEmpty { matches }
+
     const val MAX_DESCRIPTION = 40
     const val MAX_DESCRIPTION_WORDS = 5
 
@@ -52,9 +58,12 @@ internal object DemoMatching {
         return ids.singleOrNull().orEmpty() to desc
     }
 
-    /** How many controls on [screen] a selector with these fields would match (the replay's rule). */
-    fun count(screen: List<DemoNode>, id: String, desc: String): Int =
-        screen.count { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description.trim() == desc) }
+    /** How many controls on [screen] a selector with these fields would match (the replay's
+     *  rule). [typing]: for a step that types, only text fields count, if there is one. */
+    fun count(screen: List<DemoNode>, id: String, desc: String, typing: Boolean = false): Int {
+        val matches = screen.filter { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description.trim() == desc) }
+        return (if (typing) typable(matches, DemoNode::editable) else matches).size
+    }
 
     /**
      * The tapped row's words equal a value the user typed earlier in the recording: which

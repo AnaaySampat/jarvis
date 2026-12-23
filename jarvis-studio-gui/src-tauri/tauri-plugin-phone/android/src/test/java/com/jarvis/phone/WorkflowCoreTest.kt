@@ -32,6 +32,8 @@ class WorkflowCoreTest {
         var pickerSettled = false
         var okTwice = okDuplicated
         var fabLabel = "Add alarm"
+        /** A label beside the text field with the same id, once something is typed (Samsung Clock). */
+        var fieldLabel = false
         private var gen = 0L
 
         override suspend fun observe(): OpObservation {
@@ -42,7 +44,8 @@ class WorkflowCoreTest {
                 "list" -> listOf(OpNode(0, id = id("fab"), description = fabLabel), OpNode(1, id = id("tab_alarm"), description = "Alarm"))
                 "picker" -> listOf(OpNode(0, id = id("ok"))) + (if (okTwice) listOf(OpNode(1, id = id("ok"))) else emptyList()) +
                     if (pickerSettled) listOf(OpNode(2, id = id("hours"))) else emptyList()
-                "editor" -> listOf(OpNode(0, id = id("edit_label"), description = "Alarm label", editable = true, text = label))
+                "editor" -> listOf(OpNode(0, id = id("edit_label"), description = "Alarm label", editable = true, text = label)) +
+                    if (fieldLabel) listOf(OpNode(1, id = id("edit_label"), text = "Alarm name")) else emptyList()
                 else -> emptyList()
             }
             return OpObservation(if (screen == "jarvis") "com.jarvis.app" else pkg, nodes, generation = gen)
@@ -159,6 +162,16 @@ class WorkflowCoreTest {
         assertEquals("selector_ambiguous", out.driftReason)
         assertNull(out.receipt)
         assertEquals(listOf("open:$pkg", "tap:0"), clock.actions) // the OK tap never happened
+    }
+
+    /** Live 2026-12-23: Samsung Clock's alarm name has a label with the field's own id. */
+    @Test
+    fun aLabelSharingTheFieldsIdDoesNotMakeTypingAmbiguous() {
+        val clock = FakeClock()
+        clock.fieldLabel = true
+        val out = run(clock)
+        assertTrue(out.summary, out.ok)
+        assertEquals("set:Gym", clock.actions.last())
     }
 
     @Test

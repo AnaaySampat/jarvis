@@ -74,25 +74,39 @@ internal object DemoRecorder {
     // settled. An event's own moment is too late: TYPE_VIEW_CLICKED arrives after the
     // click has run, so Stopwatch's "Start" was once recorded as Timer's result.
     private const val SETTLE_MS = 1000L
-    private var settled = JSONArray()
-    /** The same screen with its words, for [DemoMatching]. Memory only, never recorded. */
-    private var settledNodes: List<DemoNode> = emptyList()
+    /** A first look, for someone who does the next step before the screen has settled. */
+    private const val QUICK_LOOK_MS = 400L
+
+    /** The screen as it was at [at]: its anchors, and its words for [DemoMatching] (memory
+     *  only, never recorded). */
+    private class Look(val at: Long, val anchors: JSONArray, val nodes: List<DemoNode>)
+    private val nothing = Look(0L, JSONArray(), emptyList())
+    private var look = nothing
+    private var lookBefore = nothing
     /** What each typing step left in its field, by key, with its event index. Memory only. */
     private val typed = ArrayList<Pair<String, Int>>()
-    private val settle = Runnable {
-        JarvisAccessibilityService.instance?.let {
-            if (active) {
-                settledNodes = screenNodes(it)
-                settled = anchors(it)
+    private val settle = object : Runnable {
+        override fun run() {
+            val service = JarvisAccessibilityService.instance ?: return
+            if (!active) return
+            val nodes = appNodes(service)
+            if (nodes.isNotEmpty()) {
+                lookBefore = look
+                look = Look(SystemClock.uptimeMillis(), anchors(nodes), nodes.map(::demoNode))
             }
+            // Until the first step the app is still opening, for as long as that takes. One look
+            // at 2 s missed the screen a user tapped at 1.7 s (Clock, live 2026-12-23).
+            if (events.isEmpty()) main.postDelayed(this, QUICK_LOOK_MS)
         }
     }
+    private val quickLook = Runnable { settle.run() }
 
     private fun typedKeys(): Set<String> = typed.map { it.first }.toSet()
 
     private fun forgetWords() {
         typed.clear()
-        settledNodes = emptyList()
+        look = nothing
+        lookBefore = nothing
     }
 
     /** Starts recording [packageName], opened fresh. Returns null, or why it can't start. */
@@ -122,7 +136,6 @@ internal object DemoRecorder {
         truncated = false
         startedAt = SystemClock.elapsedRealtime()
         lastActionAt = 0L
-        settled = JSONArray()
         forgetWords()
         active = true
         main.post {
@@ -134,7 +147,7 @@ internal object DemoRecorder {
             }
             showPill(service)
             main.postDelayed(timeLimit, MAX_MS)
-            main.postDelayed(settle, SETTLE_MS * 2)   // the freshly opened app's first screen
+            main.postDelayed(settle, QUICK_LOOK_MS)   // the freshly opened app's first screen
         }
         Log.i(TAG, "recording $packageName")
         return null
@@ -146,8 +159,9 @@ internal object DemoRecorder {
         active = false
         main.removeCallbacks(timeLimit)
         main.removeCallbacks(settle)
+        main.removeCallbacks(quickLook)
         val service = JarvisAccessibilityService.instance
-        val end = service?.let { anchors(it) } ?: JSONArray()
+        val end = service?.let { anchors(appNodes(it)) } ?: JSONArray()
         // A screen taken before the user typed a name may show it as a description.
         val keys = typedKeys()
         for (e in events) {
@@ -178,6 +192,7 @@ internal object DemoRecorder {
         active = false
         main.removeCallbacks(timeLimit)
         main.removeCallbacks(settle)
+        main.removeCallbacks(quickLook)
         events.clear()
         forgetWords()
         finished = null
@@ -203,6 +218,13 @@ internal object DemoRecorder {
         if (!active) return
         val eventPkg = event.packageName?.toString().orEmpty()
         if (eventPkg.isEmpty() || eventPkg == service.packageName || eventPkg in imePackages || eventPkg == "com.android.systemui") return
+        // A first tap in a text field only focuses it: no click arrives. The keyboard then
+        // scrolls the page to keep the field in view, which was recorded as the user's own
+        // scroll (Clock, live 2026-12-23).
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
+            if (event.source?.isEditable == true) lastActionAt = event.eventTime
+            return
+        }
         val kind = when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> "tap"
             AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> "long_press"
@@ -228,11 +250,13 @@ internal object DemoRecorder {
         val password = source?.isPassword == true || event.isPassword
         val keys = typedKeys()
         val tap = kind == "tap" || kind == "long_press"
+        // A look taken after the step ran already shows its result: use the one before it.
+        val seenScreen = if (look.at <= now) look else lookBefore
         // The control's own anchor; or, when it was gone before its click arrived (a row that
         // opened another screen, Send swapping back to the mic), the click's description.
         val target = source?.let { anchorOf(it, keys) }
             ?: if (tap) {
-                DemoMatching.anchorFromEvent(event.contentDescription?.toString().orEmpty(), settledNodes, keys)
+                DemoMatching.anchorFromEvent(event.contentDescription?.toString().orEmpty(), seenScreen.nodes, keys)
                     ?.let { JSONObject().put("resourceId", it.first).put("contentDescription", it.second) }
             } else null
         val value = if (kind == "set_text" && !password) wordsKey(event.text.joinToString(" ")) else ""
@@ -252,12 +276,23 @@ internal object DemoRecorder {
             finish()
             return
         }
-        // A step taken before the last one settled keeps the last settled screen: older,
-        // so less looks new, but never the effect of this step.
+        // A step taken before the last one settled keeps the last look: older, so less looks
+        // new, but never the effect of this step.
         main.removeCallbacks(settle)
-        val before = settled
+        main.removeCallbacks(quickLook)
+        val before = seenScreen.anchors
+        main.postDelayed(quickLook, QUICK_LOOK_MS)
         main.postDelayed(settle, SETTLE_MS)
-        if (target != null) {
+        if (target != null && kind == "set_text") {
+            // Only what can be typed into counts, as in the replay.
+            val id = target.optString("resourceId")
+            val desc = target.optString("contentDescription")
+            target.put(
+                "count",
+                DemoMatching.count(seenScreen.nodes, id, desc, typing = true).takeIf { it > 0 }
+                    ?: DemoMatching.count(screenNodes(service), id, desc, typing = true),
+            )
+        } else if (target != null) {
             val seen = (0 until before.length()).map { before.getJSONObject(it) }.firstOrNull {
                 it.optString("resourceId") == target.optString("resourceId") &&
                     it.optString("contentDescription") == target.optString("contentDescription")
@@ -270,7 +305,7 @@ internal object DemoRecorder {
             val clicked = event.text.map { it.toString() } +
                 listOfNotNull(event.contentDescription?.toString()) +
                 (source?.let(::wordsInside) ?: emptyList())
-            DemoMatching.textRef(clicked, typed, listOf(settledNodes, screenNodes(service)), pkg)
+            DemoMatching.textRef(clicked, typed, listOf(seenScreen.nodes, screenNodes(service)), pkg)
         } else null
         val at = events.size
         events += JSONObject()
@@ -327,7 +362,9 @@ internal object DemoRecorder {
 
     /** The recorded app's controls with their words, for [DemoMatching]. Memory only. */
     private fun screenNodes(service: JarvisAccessibilityService): List<DemoNode> =
-        appNodes(service).map { DemoNode(it.id, it.description, it.text, it.editable, it.password) }
+        appNodes(service).map(::demoNode)
+
+    private fun demoNode(n: JarvisAccessibilityService.NodeRef) = DemoNode(n.id, n.description, n.text, n.editable, n.password)
 
     /** The node's own stable anchor, or (for an icon button whose label sits on a child
      *  image) the first descendant's within two levels. Text is never an anchor. */
@@ -366,8 +403,7 @@ internal object DemoRecorder {
         return appNodes(service).count { (id.isEmpty() || it.id == id) && (desc.isEmpty() || it.description.trim() == desc) }
     }
 
-    private fun anchors(service: JarvisAccessibilityService): JSONArray {
-        val nodes = appNodes(service)
+    private fun anchors(nodes: List<JarvisAccessibilityService.NodeRef>): JSONArray {
         val out = JSONArray()
         val seen = HashSet<Pair<String, String>>()
         val keys = typedKeys()
