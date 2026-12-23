@@ -1199,7 +1199,9 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
 
 **Open / limits**
 - **DND came back on after every restart** (reported on the phone 2026-12-23). JARVIS's rule, turned off by hand, was
-  only snoozed, and Android drops snoozes at a restart. Fixed in `DndRule.kt`; not yet checked on the phone.
+  only snoozed, and Android drops snoozes at a restart. Fixed in `DndRule.kt`.
+  **Live 2026-12-23** (SM-E156B, Android 16): turned on by JARVIS, off with Samsung's Quick Settings button, restarted: off.
+  The lab restarts an emulator for the same check (`dnd-off-by-hand-restart`, `dnd-on-restart`).
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.
 - Calendar provider write/read/delete has never run with permission granted. Without it a draft opens and the reply says

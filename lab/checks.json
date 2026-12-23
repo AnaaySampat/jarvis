@@ -1,15 +1,5 @@
 [
   {
-    "id": "dnd-restart-01",
-    "section": "Do Not Disturb after a restart (added 2026-12-23)",
-    "title": "Do Not Disturb turned off in Quick Settings stays off after a restart",
-    "where": "phone",
-    "why": "The lab restarts too, but only the phone has Samsung's own Quick Settings button.",
-    "needs": [
-      "dnd_access"
-    ]
-  },
-  {
     "id": "whatsapp-pc-01",
     "section": "WhatsApp commands and a real PC (added 2026-12-22)",
     "title": "PC on: only the PC answers",
