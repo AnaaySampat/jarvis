@@ -1039,8 +1039,7 @@ Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use C
 - [ ] **Record.** Memory ▸ Playbooks ▸ Record a demonstration ▸ Clock ▸ Start: Clock opens fresh with a red
   "Recording · Finish" pill. Add an alarm, type a label, tap Finish: JARVIS comes back with the steps listed, the
   typed label shown as a parameter, no problems. Save.
-  *(2026-12-23 run over adb, see STATUS: passed on Samsung's Clock; whether the pill is easy to tap by hand is still to
-  check.)*
+  *(2026-12-23, see STATUS: passed on Samsung's Clock over adb; the user found the pill well placed.)*
 - [ ] **Refusals.** Record a tap on a plain-text control (no id/description), and a password field anywhere: the
   review names each problem and Save stays off.
 - [ ] **Test runs.** Test run (0/3) with a label: Clock opens, the steps run under the STOP overlay, JARVIS returns
@@ -1412,7 +1411,7 @@ home cards. Still open below.
   JARVIS can be picked as Digital assistant app.
 - [ ] **Gestures.** From the home screen and from another app, try the corner swipe, long-press Home
   and (Samsung: Advanced features ▸ Side button ▸ Press and hold) the side key. Note which ones open
-  JARVIS listening. Nobody has checked that Samsung's side key reaches a third-party assistant.
+  JARVIS listening. *(2026-12-23, see STATUS: the side key opens JARVIS on the Samsung; the others not run.)*
 - [ ] **Sheet over the app.** From Chrome or the home screen, use the gesture: a card rises at the
   bottom with the app still visible behind it (Android 11+), already listening. If the screen goes
   dark or shows the full JARVIS instead, note the Android version: `setTranslucent` was refused.

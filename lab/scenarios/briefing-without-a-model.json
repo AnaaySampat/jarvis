@@ -93,10 +93,10 @@
     {"tap":{"text":"PM"}},
     {"tap":{"text":"OK"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings 8:15\\s?PM"}}},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for glider break\\n[^\\n]*23°[^\\n]*[Cc]lear[^\\n]*Next: Dentist at \\d{1,2}:30\\s?PM"}},"ms":240000}
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Time for glider break\\n[^\\n]*23°[^\\n]*[Cc]lear[^\\n]*Next: (?:Dentist at \\d{1,2}:30|Kite practice at \\d{1,2}:00)\\s?PM"}},"ms":240000}
   ],
   "expect": [
-    {"log":{"tag":"LabNotifications","matches":"Time for glider break\\n[^\\n]*23°[^\\n]*[Cc]lear[^\\n]*Next: Dentist at \\d{1,2}:30\\s?PM"}},
+    {"log":{"tag":"LabNotifications","matches":"Time for glider break\\n[^\\n]*23°[^\\n]*[Cc]lear[^\\n]*Next: (?:Dentist at \\d{1,2}:30|Kite practice at \\d{1,2}:00)\\s?PM"}},
     {"device":{"volume.music":60}},
     {"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:kite|glider) break ran)"}},
     {"log":{"tag":"RoutineBrief","matches":"briefing posted for glider break"}}

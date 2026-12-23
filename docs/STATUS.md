@@ -1216,7 +1216,11 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   ignores scrolls around the keyboard opening or closing and between focusing a field and typing in it. **Live
   2026-12-23** (driven over adb): four recordings in a row without it, one replayed 3 of 3 to Verified, the three alarms
   seen in Clock. Which of the new rules catches it wasn't isolated.
-- **A WhatsApp message approved from the notification** reached its contact (user, phone, 2026-12-23).
+- **A WhatsApp message approved from the notification** reached its contact (user, phone, 2026-12-23). Same day: the red
+  recording pill is in nobody's way, a 5-minute reminder's Clock timer rang, and holding the side button opens JARVIS.
+- The phone's assistant setting was found empty (2026-12-23), so the side button did nothing until JARVIS was set again.
+  What cleared it isn't known: reinstalling the app over itself kept it.
+- A briefing with no model calls an event that has already started "Next" (`RoutineBrief.fallback`; lab, 2026-12-23).
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.
 - Calendar provider write/read/delete has never run with permission granted. Without it a draft opens and the reply says
