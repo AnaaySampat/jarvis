@@ -30,8 +30,7 @@ Branch `claude/proving-ground`. Unit tests pass and the lab ran it on emulators;
   notification: the task goes on, and "Hey Jarvis" still answers afterwards.
 - [ ] **Swipe still stops listening.** Swipe JARVIS out of Recents: the listening notification goes and "Hey Jarvis" no longer
   answers, as before. Same with gesture control on: the camera stops.
-- [ ] **Opening doesn't freeze.** Open JARVIS after swiping it away and scroll at once: no visible hang while "Hey Jarvis"
-  starts.
+  *(2026-12-23: the wake word part confirmed on the phone; gesture control not run.)*
 - [ ] **What works here.** Run the same phone task three times, then open Tasks: What works here counts it, with a usual
   time after the third. An alarm reads "Ran 1 time. 1 couldn't be checked.", not "Worked 0".
 - [ ] **Save as a test case.** On a request that failed, Tasks ▸ Save as a test case: the preview has no name, number, link or

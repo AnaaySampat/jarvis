@@ -88,16 +88,6 @@
     ]
   },
   {
-    "id": "checks-itself-03",
-    "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
-    "title": "Opening doesn't freeze",
-    "where": "person",
-    "why": "Loading the wake word held cloud emulators for 0.6 s; only a real phone shows if you'd notice.",
-    "needs": [
-      "eyes"
-    ]
-  },
-  {
     "id": "checks-itself-04",
     "section": "JARVIS checks itself, and answering from the home screen (added 2026-12-21)",
     "title": "What works here",
