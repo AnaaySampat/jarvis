@@ -569,6 +569,7 @@ class WorkflowRun(
             "home" -> device.home()
             else -> null
         }
+        if (direct?.ok == false) checkStop()
         if (direct != null) return Acted(if (direct.ok) null else failed(step, "execution_failed", direct.summary), before)
         val stored = step.selector ?: return null
         var look = before
@@ -576,6 +577,7 @@ class WorkflowRun(
         while (true) {
             val acted = actOn(step, stored, look)
             val r = acted.refused ?: return acted
+            checkStop() // STOP cuts an action short too, and that's no fault of the app's
             // An app still drawing itself after it opened moves on between the look and the
             // press. Android refuses that before pressing anything, so look again and ask
             // everything again, a few times. Any other failure may have landed: never twice.

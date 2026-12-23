@@ -197,6 +197,15 @@ class WorkflowCoreTest {
         assertEquals("cancelled", run(stuck, stop = { "tap:0" in stuck.actions }).kind)
     }
 
+    /** A cloud run: STOP landed while a tap was under way, and the run was kept as a failure. */
+    @Test
+    fun stopDuringATapIsNotAFailedStep() {
+        val clock = FakeClock().apply { tapAnswer = OpResult(false, "Action cancelled by STOP.", "cancelled") }
+        val out = run(clock, stop = { "tap:0" in clock.actions })
+        assertEquals("cancelled", out.kind)
+        assertEquals(listOf("open:$pkg", "tap:0"), clock.actions)
+    }
+
     /** A cloud run: the app was still drawing itself when the replay went to tap Search, and
      *  one refusal ended the whole playbook. */
     @Test
