@@ -24,7 +24,7 @@ const bugs = [
     from:"        val reached = synchronized(DndRule.lock) {", to:'        if (!on) return res(true, "Do Not Disturb is off.")\n        val reached = synchronized(DndRule.lock) {',
   },
   {
-    bug:"Do Not Disturb turned off by hand comes back after a restart",
+    bug:"Do Not Disturb turned off outside JARVIS comes back after a restart",
     caughtBy:"dnd-off-by-hand-restart", file:kotlin + "DndRule.kt",
     from:"if (status != NotificationManager.AUTOMATIC_RULE_STATUS_DEACTIVATED) return", to:"if (status != -2) return",
   },

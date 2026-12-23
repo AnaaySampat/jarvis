@@ -62,6 +62,8 @@ never committed as an APK, never published.
   `--es incoming "<text>" --es from "<chat>"` (posts a real message notification, then opens nothing).
   `--es history on` keeps a chat's last seven messages in its notification, replies included, each at its own time;
   `--es replied "<text>" --es to "<chat>"` is the user answering from the shade.
+  `--es ringer normal` puts the ringer back to normal, which has Android switch off every app's Do Not Disturb
+  (`cmd notification set_dnd all` only ends the shell's own).
 
 ## 4. Scenarios (LAB `scenarios/*.json`) and results
 

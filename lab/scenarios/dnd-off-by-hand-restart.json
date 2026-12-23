@@ -1,6 +1,6 @@
 {
   "id": "dnd-off-by-hand-restart",
-  "title": "Do Not Disturb turned off by hand stays off after a restart",
+  "title": "Do Not Disturb turned off outside JARVIS stays off after a restart",
   "kind": "state",
   "checks": [],
   "setup": {"device":{"dnd":"off"}},
@@ -9,7 +9,8 @@
     {"say":"turn on dnd"},
     {"waitFor":{"device":{"dnd":"priority"}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
-    {"adb":["shell","cmd","notification","set_dnd","all"]},
+    {"adb":["shell","cmd","notification","allow_dnd","com.whatsapp"]},
+    {"adb":["shell","am","broadcast","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","ringer","normal"]},
     {"waitFor":{"device":{"dnd":"off"}}},
     {"app":"restart"}
   ],

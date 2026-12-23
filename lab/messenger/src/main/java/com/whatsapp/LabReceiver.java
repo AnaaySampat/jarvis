@@ -26,6 +26,12 @@ public class LabReceiver extends BroadcastReceiver {
             if (active != null) active.render();
             setResultCode(1);
         }
+        // The ringer put back to normal, which has Android switch off every app's Do Not Disturb.
+        if ("normal".equals(i.getStringExtra("ringer"))) {
+            c.getSystemService(android.media.AudioManager.class)
+                .setRingerMode(android.media.AudioManager.RINGER_MODE_NORMAL);
+            setResultCode(1);
+        }
         String title = i.getStringExtra("dismiss");
         if (title != null && Quiet.dismiss(title)) setResultCode(1);
         String history = i.getStringExtra("history");
