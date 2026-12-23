@@ -894,7 +894,12 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   (Automations), the task list and the day another (Today). Questions JARVIS stops for are sheets with the exact words.
   Removing a chat, a TV, a Cast device or a routine asks first. "Hey Jarvis" said twice goes on listening, and the orb
   follows the voice. *Open:* "This phone" can't read the volume, brightness or switches, so it shows none until you set
-  them; the TV is drawn as off. Where things moved: the table on top of [TESTS-NEEDED.md](TESTS-NEEDED.md).
+  them; the TV is drawn as off. On the phone since 12-23 19:37 (menu and Settings opened there, the rest not yet).
+  Where things moved: the table on top of [TESTS-NEEDED.md](TESTS-NEEDED.md).
+- Speed on the phone (12-23, `/proc` CPU over 20-40 s, 100% = one core): the home doing nothing 353% before the new
+  pages and 386% with them, no janky frames either time; away with "Hey Jarvis" on, 157% and 156%. Two causes, both
+  older than the redesign: Blip's floating redrew every frame, and the wake word library copied 10 s of sound 12
+  times a second. Both fixed the same evening (*not measured on the phone yet*).
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

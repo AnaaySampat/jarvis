@@ -694,7 +694,7 @@ export function JarvisHUD({
                 className="ph-pet"
                 status={shownStatus}
                 messages={messages}
-                paused={covered}
+                paused={hidden}
                 facts={{
                   wakeWord: sysInfo?.wake_word !== false,
                   camera: cameraOn,

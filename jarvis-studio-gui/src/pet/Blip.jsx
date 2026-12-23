@@ -329,6 +329,7 @@ export default function Blip({
   mood = "idle",
   act = null,
   signals = null,
+  still = false,
   size,
   onTap,
   onHold,
@@ -346,6 +347,7 @@ export default function Blip({
     `blip--mood-${mood}`,
     act ? `blip--act-${act}` : "",
     identity.shiny ? "blip--shiny" : "",
+    still ? "blip--still" : "",
     signals && signals.mic !== "off" ? `blip--mic-${signals.mic}` : "",
     className,
   ]

@@ -189,6 +189,7 @@ class WakeWordManager(
             runner = r
             val p = AudioProcessor(context.applicationContext.assets, r)
             processor = p
+            val history = WakeHistory.of(p)
             job = scope.launch {
                 var lastFire = 0L
                 // A mic hiccup must not end detection for good: pause briefly and
@@ -209,6 +210,7 @@ class WakeWordManager(
                                 android.util.Log.w(TAG, "inference failed: ${e.message}")
                                 return@collect
                             }
+                            WakeHistory.trim(history)
                             if (score > threshold(context) && now - lastFire >= COOLDOWN_MS && !capturing) {
                                 lastFire = now
                                 android.util.Log.i(TAG, "DETECTION score=${"%.3f".format(score)}")

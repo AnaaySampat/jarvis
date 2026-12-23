@@ -44,6 +44,7 @@ export default function HomePet({ status, messages, paused, facts, onAction, cla
         identity={pet.identity}
         mood={pet.mood}
         act={pet.act}
+        still={pet.still}
         signals={pet.signals}
         onTap={pet.onTap}
         onHold={pet.onHold}

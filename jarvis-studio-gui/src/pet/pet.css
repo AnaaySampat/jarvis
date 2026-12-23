@@ -780,6 +780,16 @@ text.blip-fx {
   }
 }
 
+/* Left alone (usePet.js): it stops where it is and goes on from there. The extras (a sleeper's
+   z's) show whole instead of being caught half faded. */
+.blip--still * {
+  animation-play-state: paused !important;
+}
+.blip--still .blip-fx,
+.blip--still .blip-fx * {
+  animation: none !important;
+}
+
 /* Still for anyone who asked for less motion: the pose and the extras stay, the
    movement goes. */
 @media (prefers-reduced-motion: reduce) {

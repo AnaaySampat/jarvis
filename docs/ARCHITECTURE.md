@@ -1056,7 +1056,9 @@ sheet over the chat close the chat too. The updater's `app-update` listener is o
 ### The wake word
 
 openWakeWord (ONNX) runs in a foreground service on our own mic loop
-(`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. After a
+(`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. The library
+copies its whole 10 s history for every chunk, so `WakeHistory.kt` keeps that to the 480
+samples it reads. After a
 detection `CommandCapture` (`WakePreRoll.kt`, energy VAD) records the command from the
 same stream: ends after 1.4 s of silence (2 s once the speaker has gone on after a pause of
 400 ms or more, so the parts of a chain stay together), 2.5 s after sound in the first
@@ -1910,7 +1912,9 @@ or a long press. It follows rule 3: a reply is celebrated only when a tool row s
 `completed` (or a card says `ok: true`) and nothing `failed` or went `unconfirmed`; a
 failure gets sympathy, an unconfirmed result a question mark. `usePet.js` keeps the
 clocks; its timers stop while the home is covered and under reduced motion, where the CSS
-drops all movement too. Appearance ▸ Blip switches it off (`jarvis.pet.v1`, local only);
+drops all movement too. Any endless animation on the home makes the phone draw every frame,
+so Blip holds still 10 s after the last thing that happened and under a page (`still` in
+`usePet.js`). Appearance ▸ Blip switches it off (`jarvis.pet.v1`, local only);
 it also appears on the boot screen and in onboarding, its mood following the step.
 
 It is also a **status light and privacy indicator** (`pet.signals`). The facts are the ones

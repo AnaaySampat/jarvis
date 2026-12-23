@@ -19,6 +19,10 @@ const TICK_MS = 2000;
 const TAP_WINDOW_MS = 3000;
 // How long the words a tap shows stay up, unless a button in them is used first.
 const SAY_MS = 9000;
+// Floating redraws the screen on every frame: about two of the phone's cores for a home that
+// is otherwise still (measured 2026-12-23). So with nothing going on Blip holds still after this.
+const REST_AFTER_MS = 10_000;
+const BUSY_MOODS = new Set(["booting", "listening", "thinking", "working", "speaking"]);
 
 /** Whether Blip is switched on (Appearance ▸ Blip). */
 export function usePetEnabled() {
@@ -118,13 +122,14 @@ export function usePet({
     return () => clearInterval(timer);
   }, [paused]);
 
+  const idleMs = clock.now - clock.activeAt;
   const mood = petMood({
     status,
     booting,
     online,
     outcome: outcome?.outcome ?? null,
     outcomeAgeMs: outcome ? Math.max(0, clock.now - outcome.at) : 0,
-    idleMs: clock.now - clock.activeAt,
+    idleMs,
     hour: new Date(clock.now).getHours(),
   });
 
@@ -199,10 +204,13 @@ export function usePet({
     [mood, personality, facts],
   );
 
+  const act = reaction ?? idleAct;
   return {
     identity,
     mood,
-    act: reaction ?? idleAct,
+    act,
+    // Covered, or left alone: no movement at all until something happens.
+    still: paused || (!act && !BUSY_MOODS.has(mood) && idleMs >= REST_AFTER_MS),
     signals,
     // Covered (a sheet over the home): the words aren't shown under it.
     saying: saying && !paused && Boolean(signals),
