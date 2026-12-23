@@ -12,6 +12,7 @@ class AutonomyBootReceiver : BroadcastReceiver() {
             ReminderAlarms.onAlarm(context) // …later-day reminders too, posting any that came due while off
             ArrivalWatcher.rearm(context) // …and network callbacks
             Missions.onAlarm(context) // …and mission checks (a late one is skipped and logged)
+            DndRule.settle(context) // …a Do Not Disturb rule an older build left behind
             AlarmClash.arm(context) // …and the chief of staff's evening look
         }
     }

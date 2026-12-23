@@ -26,7 +26,7 @@ and after JARVIS is installed; every scenario starts from the second copy. Resul
 
 It needs about 5 GB of free memory. **Without that, let GitHub do it:** a push to
 `claude/proving-ground` runs `.github/workflows/lab.yml` on eight machines at once and puts the
-table on the run's page. `lab-planted.yml` builds a copy with five bugs in it
+table on the run's page. `lab-planted.yml` builds a copy with six bugs in it
 (`lab/planted.mjs`) and fails unless the lab catches all five.
 
 **Never install the messenger on a phone or publish it.** It uses WhatsApp's package name.

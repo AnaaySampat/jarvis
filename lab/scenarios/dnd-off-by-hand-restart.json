@@ -1,0 +1,17 @@
+{
+  "id": "dnd-off-by-hand-restart",
+  "title": "Do Not Disturb turned off by hand stays off after a restart",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"turn on dnd"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"adb":["shell","cmd","notification","set_dnd","all"]},
+    {"waitFor":{"device":{"dnd":"off"}}},
+    {"app":"restart"}
+  ],
+  "expect": [{"device":{"dnd":"off"}}]
+}

@@ -1103,6 +1103,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AutonomyTaskStore.kt` | Room task journal: goals, receipts, screenshots, results |
 | `AutonomySupervisorService.kt` / `ActiveTaskRegistry.kt` / `NavigationWaitGate.kt` | Task lifecycle; which task may act; an accepted navigation is not a verified one (STOP wins). A dead WebView leaves the task *suspended*, never auto-repeated |
 | `AutonomyBootReceiver.kt` / `AutonomyRecoveryWorker.kt` | Reconcile tasks after reboot or upgrade |
+| `DndRule.kt` | On Android 15+ JARVIS's Do Not Disturb is a rule Android keeps on disk. Turned off outside JARVIS it can stay on there, only snoozed, and come back at the next restart. Its receiver hears Android's "rule deactivated" broadcast and ends the rule; `load()`, a boot and an app update end one left over from an older build, only while Do Not Disturb is off |
 | `DirectActions.kt` / `DirectMatch.kt` | One-step actions (§3); pure contact and title matching |
 | `Outbox.kt` / `MediaPick.kt` | Files a WhatsApp message attaches (§3 One-step phone actions): a file JARVIS made, or the photos the user picked (`pick_media`), each send in a folder of its own, deleted after 24 h; `MediaPick` names a pick ("3 photos"), orders it and decides the share (`ACTION_SEND` or `ACTION_SEND_MULTIPLE`, the common type, the `jid`), JVM-tested |
 | `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |

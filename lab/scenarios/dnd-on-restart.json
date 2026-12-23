@@ -1,0 +1,15 @@
+{
+  "id": "dnd-on-restart",
+  "title": "Do Not Disturb left on is still on after a restart",
+  "kind": "state",
+  "checks": [],
+  "setup": {"device":{"dnd":"off"}},
+  "steps": [
+    {"adb":["shell","cmd","notification","allow_dnd","com.jarvis.app"]},
+    {"say":"turn on dnd"},
+    {"waitFor":{"device":{"dnd":"priority"}}},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"app":"restart"}
+  ],
+  "expect": [{"device":{"dnd":"priority"}}]
+}

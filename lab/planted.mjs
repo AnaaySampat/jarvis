@@ -1,4 +1,4 @@
-// Five bugs put into a copy of the app on purpose, to check that the lab notices.
+// Six bugs put into a copy of the app on purpose, to check that the lab notices.
 //   node lab/planted.mjs plant            edits the working copy; only the cloud job runs this
 //   node lab/planted.mjs names            the scenarios that must catch them
 //   node lab/planted.mjs judge <folder>   exit 0 only when every one was caught
@@ -21,7 +21,12 @@ const bugs = [
   {
     bug:"Do Not Disturb is reported off while it's still on",
     caughtBy:"dnd-off", file:kotlin + "DirectActions.kt",
-    from:'        nm.setInterruptionFilter(\n            if (on)', to:'        if (!on) return res(true, "Do Not Disturb is off.")\n        nm.setInterruptionFilter(\n            if (on)',
+    from:"        val reached = synchronized(DndRule.lock) {", to:'        if (!on) return res(true, "Do Not Disturb is off.")\n        val reached = synchronized(DndRule.lock) {',
+  },
+  {
+    bug:"Do Not Disturb turned off by hand comes back after a restart",
+    caughtBy:"dnd-off-by-hand-restart", file:kotlin + "DndRule.kt",
+    from:"if (status != NotificationManager.AUTOMATIC_RULE_STATUS_DEACTIVATED) return", to:"if (status != -2) return",
   },
   {
     bug:"The volume is set to half of what was asked, and reported as done",

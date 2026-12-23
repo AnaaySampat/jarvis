@@ -3,6 +3,11 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## Do Not Disturb after a restart (added 2026-12-23)
+
+- [ ] Ask JARVIS to turn on Do Not Disturb, turn it off with the phone's own Quick Settings button, wait 5 seconds and
+  restart: it's still off.
+
 ## WhatsApp commands and a real PC (added 2026-12-22)
 
 With a paired PC, WhatsApp set to "when my PC is offline", and a second number to send "Jarvis, …" from. The lab has no

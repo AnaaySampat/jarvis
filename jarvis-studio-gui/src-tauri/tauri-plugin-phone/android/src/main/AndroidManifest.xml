@@ -216,6 +216,15 @@
             android:name="com.jarvis.phone.ArrivalReceiver"
             android:exported="false" />
 
+        <!-- JARVIS's Do Not Disturb rule was switched off by hand (DndRule.kt). Only the system sends it. -->
+        <receiver
+            android:name="com.jarvis.phone.DndRuleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.AUTOMATIC_ZEN_RULE_STATUS_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name="com.jarvis.phone.AutonomyBootReceiver"
             android:enabled="true"

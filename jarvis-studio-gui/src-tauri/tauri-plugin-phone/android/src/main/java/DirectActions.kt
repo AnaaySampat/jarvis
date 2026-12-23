@@ -396,13 +396,15 @@ internal object DirectActions {
     private fun dnd(ctx: Context, on: Boolean): JSObject {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.isNotificationPolicyAccessGranted) return needsPolicyAccess(ctx)
-        nm.setInterruptionFilter(
-            if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL,
-        )
-        val reached = waitFor(1_500) {
-            val f = nm.currentInterruptionFilter
-            if (on) f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-            else f == NotificationManager.INTERRUPTION_FILTER_ALL
+        val reached = synchronized(DndRule.lock) {
+            nm.setInterruptionFilter(
+                if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL,
+            )
+            waitFor(1_500) {
+                val f = nm.currentInterruptionFilter
+                if (on) f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+                else f == NotificationManager.INTERRUPTION_FILTER_ALL
+            }
         }
         val word = if (on) "on" else "off"
         if (reached) return res(true, "Do Not Disturb is $word.")

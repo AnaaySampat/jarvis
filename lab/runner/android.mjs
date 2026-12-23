@@ -239,6 +239,15 @@ export async function boot(keep, show) {
       await shell("screencap","-p",png).then(()=>target("pull",png,join(dir,"screen.png"))).catch(()=>{});
       await target("logcat","-d","-v","time").then(log=>writeFileSync(join(dir,"logcat.txt"),log)).catch(()=>{});
     },
+    /** The phone switched off and on. Android saves its settings a moment after they change. */
+    async restart() {
+      const id = () => shell("cat","/proc/sys/kernel/random/boot_id");
+      await sleep(5000);
+      const before = await id();
+      await target("reboot");
+      await until("the phone to restart",async()=>{ const now = await id(); return now && now !== before; },180000,2000);
+      await ready();
+    },
     swipeAway: () => swipeAway({shell,screen}),
     lock: () => lock({shell,screen}),
     unlock: () => unlock({shell,screen}),

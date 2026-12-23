@@ -1,4 +1,4 @@
-# Does the lab notice a broken JARVIS? Five bugs go into a copy of the app (lab/planted.mjs),
+# Does the lab notice a broken JARVIS? Six bugs go into a copy of the app (lab/planted.mjs),
 # and the scenario named for each must not pass. Runs when that list changes, or by hand.
 name: Lab, planted bugs
 
