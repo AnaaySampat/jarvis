@@ -38,7 +38,9 @@ voice, earbuds, a PC, a TV, the real WhatsApp or how good a real model's answers
 - *Fixed, in unit tests only:* Telegram commands given to the app once; "when my PC is offline" waiting for the PC link.
 - *Open:* starting the wake word holds the main thread for about 0.6 s on the cloud emulators. Reloading the page while
   a Telegram command is being answered leaves its sender without an answer until the next start. A WhatsApp command cut off by swiping JARVIS away is dropped with no notice (it never runs
-  twice).
+  twice). A second Clock request sent while Clock is still busy with the first can be lost (seen once in the lab,
+  12-23, after four runs that passed): "set a timer for 10 minutes and an alarm for 6am" set the timer and no alarm.
+  JARVIS said "Not confirmed" for both, but nothing spaces or re-checks requests to Clock.
 
 **Published before it: v3.1.0 (2026-12-04)**, built and signed by the release workflow from its tag. The v3.0.0 GitHub release
 is no longer up, so 2.5.6-RC3 installs update straight to 3.1.0. 3.1.0 was tagged at the developer's call with nothing

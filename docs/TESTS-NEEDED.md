@@ -3,6 +3,11 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## A timer and an alarm in one sentence (added 2026-12-23)
+
+- [ ] **With Clock not running.** Swipe Clock away, then say "Set a timer for 10 minutes and an alarm for 6am": Clock has
+  both. In the lab the alarm was lost once.
+
 ## WhatsApp commands and a real PC (added 2026-12-22)
 
 With a paired PC, WhatsApp set to "when my PC is offline", and a second number to send "Jarvis, …" from. The lab has no
