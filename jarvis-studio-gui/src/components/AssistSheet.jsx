@@ -2,11 +2,12 @@
 // assistant gesture (AssistInbox.kt makes the window see-through). App hides the full UI
 // while it shows (html.assist-compact); approval and question prompts still show over it,
 // so a request that needs a tap is never stranded behind the sheet.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Icon from "./Icon";
 import RouteChip from "./RouteChip";
 import { onScreenChange, screenState, setScreenOn } from "../brain/assistScreen";
 import { onlyVisual, stripMarkdownForSpeech } from "../brain/formatting";
+import { voiceLevel } from "../brain/platform/voiceLevel";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import "./assist-sheet.css";
 
@@ -43,6 +44,33 @@ function screenSnapshot() {
   const next = screenState();
   if (next?.label !== lastScreen?.label || next?.on !== lastScreen?.on) lastScreen = next;
   return lastScreen;
+}
+
+/** Five bars as high as the user's voice is loud: the sheet's orb. Drawn outside React. */
+function VoiceBars({ live }) {
+  const box = useRef(null);
+  useEffect(() => {
+    if (!live || typeof requestAnimationFrame === "undefined") return undefined;
+    let shown = 0;
+    let raf = 0;
+    const draw = () => {
+      const heard = voiceLevel() ?? 0.2;
+      shown += (heard - shown) * (heard > shown ? 0.5 : 0.12);
+      box.current?.style.setProperty("--loud", shown.toFixed(3));
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [live]);
+  return (
+    <span ref={box} className="as-bars" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+  );
 }
 
 /**
@@ -110,20 +138,29 @@ export default function AssistSheet({
         aria-label="JARVIS"
         onPointerDown={() => setTouched(true)}
       >
+        <button
+          type="button"
+          className="as-close"
+          aria-label="Close"
+          onClick={() => onClose(false)}
+        >
+          <Icon name="close" size={20} />
+        </button>
+        {ask && (
+          <p className="as-ask">
+            <span className="pg-q">{plain(ask.text)}</span>
+          </p>
+        )}
         {title && (
           <div className="as-title" role="status">
-            <span className="as-bars" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
+            <VoiceBars live={status === "listening"} />
             {title}
           </div>
         )}
         <RouteChip />
-        {ask && <p className="as-ask">{plain(ask.text)}</p>}
-        {replyText && <p className="as-reply">{replyText}</p>}
+        {replyText && (
+          <p className={`as-reply ${replyText.length > 90 ? "is-long" : ""}`}>{replyText}</p>
+        )}
         {warning && <p className="as-warn">{warning.text}</p>}
         {screen && (
           <button
@@ -152,14 +189,6 @@ export default function AssistSheet({
             aria-label={status === "listening" ? "Send now" : busy ? "Stop" : "Talk"}
           >
             <Icon name={busy ? "stop" : status === "listening" ? "send" : "mic"} size={24} />
-          </button>
-          <button
-            type="button"
-            className="as-close"
-            aria-label="Close"
-            onClick={() => onClose(false)}
-          >
-            <Icon name="close" size={20} />
           </button>
         </div>
       </section>

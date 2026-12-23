@@ -7,6 +7,7 @@
 import { platformFetch, withRetry } from "../tools/httpClient";
 import { bytesToBase64 } from "../tools/base64";
 import { splitKeys } from "../resolveConfig";
+import { noteVoice } from "./voiceLevel";
 
 const GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 // Full v3, not turbo: Groq lists 10.3% vs 12% WER, and both return a few-second
@@ -74,6 +75,8 @@ function pickRecordMime(): string {
 }
 
 const TICK_MS = 100;
+/** The room, for the orb: the quietest of the last few seconds, between two words. */
+const ROOM_TICKS = 40;
 const SILENT_TICKS = 14; // 1.4 s of quiet after speech
 // Speech again after this much quiet (400 ms) means the speaker went on to another part
 // ("turn on the torch … and set an alarm"), and from then on it takes LONG_SILENT_TICKS
@@ -224,6 +227,7 @@ export class MicRecorder {
       if (!over) {
         analyser.getFloatTimeDomainData(samples);
         levels.push(Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length));
+        noteVoice(levels[levels.length - 1], Math.min(...levels.slice(-ROOM_TICKS)));
         if (fn(levels) !== true) return;
       }
       clearInterval(timer);

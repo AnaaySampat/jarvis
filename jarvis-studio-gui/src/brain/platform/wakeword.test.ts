@@ -364,11 +364,13 @@ describe("the one-clip command", () => {
     const onCommand = vi.fn();
     const onWakeOnly = vi.fn();
     const onNotHeard = vi.fn();
+    const shown: string[] = [];
     const l = new WakeWordListener({
       isBusy: () => false,
       onCommand,
       onWakeOnly,
       onNotHeard,
+      onStatus: (s) => shown.push(s),
       transcribe: async () => texts.shift() ?? "",
     });
     const priv = l as unknown as { on: boolean; lastSeq: number; onWake: OnWake };
@@ -380,6 +382,7 @@ describe("the one-clip command", () => {
       onCommand,
       onWakeOnly,
       onNotHeard,
+      shown,
       asks: () => asked,
     };
   }
@@ -394,6 +397,8 @@ describe("the one-clip command", () => {
     expect(h.onNotHeard).not.toHaveBeenCalled();
     // The wake counted meanwhile is this same request, not a new one.
     expect(h.priv.lastSeq).toBe(3);
+    // And on the screen it never stopped listening and started again.
+    expect(h.shown).toEqual(["listening", "idle"]);
   });
 
   it("says it heard nothing when no command follows, and doesn't listen for ever", async () => {

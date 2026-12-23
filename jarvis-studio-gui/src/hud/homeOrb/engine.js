@@ -6,6 +6,7 @@
    something changes: docked, paused, hidden or under prefers-reduced-motion it holds still.
    Until WebGL is there, and whenever it isn't, the CSS ball stands in (data-live). */
 
+import { voiceLevel } from "../../brain/platform/voiceLevel";
 import { compileLater, mountGL } from "../gl";
 import { orbColours } from "./colour";
 import { makeDust, makeLines } from "./geometry";
@@ -25,6 +26,11 @@ const REACH = 1.5; // the outermost dust, in radii
 const DESIGN_DENSITY = 2;
 const THIN_LINES = 1.2; // without antialiasing a slanted strand covers less
 const NEAR = { x: 0.2, y: 0.2, r: 0.2, listen: 0.004, spin: 0.01, gain: 0.004 };
+/** The wave when no microphone says how loud it is. */
+const SOME_VOICE = 0.22;
+/** It rises with a word almost at once, and sinks slower than the word ends. */
+const RISE = 24,
+  SINK = 6;
 const HIDDEN = { x: 0, y: 0, r: 0, listen: 0, spin: 1, gain: 1 };
 
 // How fast this device turned out to be. Kept while the app runs, not longer: a phone that
@@ -50,6 +56,7 @@ export function createHomeOrb({
     colours = orbColours(accent),
     clock = 3,
     angle = 0.28,
+    voice = SOME_VOICE,
     raf = 0,
     last = 0,
     side = 0, // of the canvas, in CSS pixels
@@ -216,12 +223,13 @@ export function createHomeOrb({
       gl.uniform1f(u.uR, now.r);
       gl.uniform1f(u.uT, clock);
       gl.uniform1f(u.uListen, now.listen);
+      gl.uniform1f(u.uVoice, voice);
       gl.uniform1f(u.uAngle, angle);
       gl.uniform1f(u.uDpr, density);
       gl.uniform1f(u.uFine, fine);
       gl.uniform3fv(u.uA, colours[0]);
       gl.uniform3fv(u.uB, colours[1]);
-      const gain = now.gain * (0.2 + 0.8 * fine);
+      const gain = now.gain * (0.2 + 0.8 * fine) * (1 + 0.3 * now.listen * voice);
       if (i === 0) {
         // Fewer or thinner strands, each brighter: the silk keeps its light.
         const makeUp = (half ? lines.thin : 1) * (kit.smooth ? 1 : THIN_LINES);
@@ -289,6 +297,8 @@ export function createHomeOrb({
     if (!isStill()) {
       clock = (clock + dt * now.spin) % LOOP_SECONDS;
       angle += dt * 0.05 * now.spin * (now.spin > 1.5 ? 6 : 1);
+      const heard = now.listen > 0 ? (voiceLevel() ?? SOME_VOICE) : SOME_VOICE;
+      voice += (heard - voice) * (1 - Math.exp(-dt * (heard > voice ? RISE : SINK)));
     }
     // Listening turns the orb upright. Without this it would first unwind every turn it ever made.
     if (now.listen === 0 || now.listen === 1) angle = Math.atan2(Math.sin(angle), Math.cos(angle));

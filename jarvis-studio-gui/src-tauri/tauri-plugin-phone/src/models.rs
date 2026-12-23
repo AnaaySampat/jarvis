@@ -228,6 +228,11 @@ pub struct WakeStateResponse {
     pub pre_roll: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speech: Option<bool>,
+    /// While a command is recorded: how loud it is, and the room (WakeWordManager.voice).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rms: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<f64>,
 }
 
 /// Polled TTS state so JS can hold "speaking" (and anything gated on it, like the

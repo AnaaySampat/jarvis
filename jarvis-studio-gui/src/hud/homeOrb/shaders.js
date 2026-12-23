@@ -1,5 +1,6 @@
 /* shaders.js — how the orb moves. The strands and the dust are bent in the vertex shader, so
-   nothing is uploaded per frame. uListen goes from 0 (a turning ball of silk) to 1 (a wave). */
+   nothing is uploaded per frame. uListen goes from 0 (a turning ball of silk) to 1 (a wave), and uVoice is how
+   high the wave stands: the loudness of whoever is speaking. */
 
 /** Every speed below is a whole number of hundredths, so the motion repeats exactly here. The
  *  clock wraps at this point; left to grow, the shader's sines would get coarse after hours. */
@@ -7,7 +8,7 @@ export const LOOP_SECONDS = 200 * Math.PI;
 
 const HEAD = `precision highp float;
 uniform vec2 uRes, uC;
-uniform float uR, uT, uListen, uAngle, uDpr, uGain, uFine;
+uniform float uR, uT, uListen, uVoice, uAngle, uDpr, uGain, uFine;
 uniform vec3 uA, uB;
 varying vec4 vC;
 const float TAU = 6.2831853;
@@ -18,7 +19,7 @@ vec3 strand(float a, float t, float L) {
     : .28*t + .54*sin(2.*a + .67 + 2.5*t - uT*.36) + .08*cos(3.*a) - .1;
   if (uListen > 0.) {
     float s = sin(a);
-    float loud = .42*t*(.06 + .94*s*s) + (.12 + .05*sin(uT*3.1 + L)) * sin(12.*a + L + 3.*t + uT*5.) * s*s;
+    float loud = .42*t*(.06 + .94*s*s) + (.03 + .42*uVoice)*(1. + .4*sin(uT*3.1 + L)) * sin(12.*a + L + 3.*t + uT*5.) * s*s;
     h = mix(h, loud, uListen);
   }
   h = clamp(h, -.9994, .9994);
@@ -29,8 +30,9 @@ vec3 current(float u, float t, float b) {
   float f = sqrt(max(0., 1. - u*u));
   float w = 0.;
   if (uListen < 1.) w = .28*sin(4.3*u + 1.9*b + .2 + uT*.55) - .09*cos(6.*u - 3.*t + uT*.3);
-  if (uListen > 0.) w = mix(w, .2*sin(14.*u + 5.*t + b + uT*6.)*(.7 + .3*sin(uT*4.3 + u*3.)), uListen);
+  if (uListen > 0.) w = mix(w, (.05 + .62*uVoice)*sin(14.*u + 5.*t + b + uT*6.)*(.7 + .3*sin(uT*4.3 + u*3.)), uListen);
   float y = f*(w + (b > .5 ? .21 : -.08) + t*(.4 + .27*sin(5.*u + 2.*t + b)));
+  y = clamp(y, -.97*f, .97*f); // a shout stays inside the ball
   return vec3(u, y, sqrt(max(0., 1. - u*u - y*y)));
 }
 vec2 place(vec3 p, float turn) {
@@ -101,6 +103,7 @@ export const UNIFORMS = [
   "uR",
   "uT",
   "uListen",
+  "uVoice",
   "uAngle",
   "uDpr",
   "uGain",

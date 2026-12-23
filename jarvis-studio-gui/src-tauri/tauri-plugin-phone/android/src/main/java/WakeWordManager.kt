@@ -41,7 +41,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class WakeWordManager(
     private val context: Context,
-    private val onDetected: (score: Float) -> Unit,
+    /** `again`: said while JARVIS was already on the last one (see AGAIN_MS): no cue. */
+    private val onDetected: (again: Boolean) -> Unit,
     /** The latest detection's clip: up to 3 s before it plus the command that followed,
      *  until [CommandCapture] heard it end or [stop]. `speech` is false when nothing past
      *  the wake word sounded like speech. */
@@ -75,6 +76,11 @@ class WakeWordManager(
         /** 3 s of history: "Hey Jarvis" plus room for a slow speaker. */
         private const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 3
 
+        /** A wake this soon after the last clip ended is "Hey Jarvis" said twice, while that clip
+         *  is still being written out: record it, but a second beep sounds like starting over
+         *  (2026-12-23). */
+        private const val AGAIN_MS = 3_000L
+
         /** 8 s of [since]: longer than a transcription takes. */
         private const val SINCE_CHUNKS = 100
 
@@ -101,6 +107,19 @@ class WakeWordManager(
         capture = CommandCapture(ring.snapshot(), SAMPLE_RATE)
         noise.hold()
     }
+
+    /** When the last capture ended. */
+    @Volatile private var endedAt = 0L
+
+    /** The loudest chunk since the last look, and the room's level: what the orb moves with.
+     *  Null while nothing is being recorded. */
+    fun voice(): Pair<Float, Float>? {
+        if (!capturing) return null
+        val loudest = maxOf(peak, noise.lastRms)
+        peak = 0f
+        return loudest to noise.floor
+    }
+    @Volatile private var peak = 0f
 
     /** The chunks since the last capture ended, and which were loud (see [listenOn]). */
     private val since = ArrayDeque<Pair<ShortArray, Boolean>>()
@@ -135,6 +154,7 @@ class WakeWordManager(
         val done = (chunk != null && c.add(chunk, loud)) || force
         if (!done) return null
         capture = null
+        endedAt = System.currentTimeMillis()
         since.clear()
         noise.release()
         android.util.Log.i(
@@ -179,6 +199,7 @@ class WakeWordManager(
                             ring.write(chunk)
                             val now = System.currentTimeMillis()
                             val loud = noise.loud(chunk)
+                            peak = maxOf(peak, noise.lastRms)
                             advanceCapture(chunk, loud, force = false)?.let { c ->
                                 withContext(Dispatchers.Main) { onClip(c.audio(), c.speech) }
                             }
@@ -191,8 +212,9 @@ class WakeWordManager(
                             if (score > threshold(context) && now - lastFire >= COOLDOWN_MS && !capturing) {
                                 lastFire = now
                                 android.util.Log.i(TAG, "DETECTION score=${"%.3f".format(score)}")
+                                val again = now - endedAt < AGAIN_MS
                                 beginCapture()
-                                withContext(Dispatchers.Main) { onDetected(score) }
+                                withContext(Dispatchers.Main) { onDetected(again) }
                             }
                         }
                     } catch (e: Exception) {

@@ -141,7 +141,7 @@ class NoiseFloor(
     private var pos = 0
     @Volatile private var held = -1f // the level frozen for a command (-1 = idle)
 
-    var lastRms = 0f
+    @Volatile var lastRms = 0f // read by the poll, for the orb
         private set
 
     /** The room's level: held during a command, else the last few seconds'. */

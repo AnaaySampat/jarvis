@@ -4,10 +4,8 @@
   display: contents;
 }
 html.assist-compact .app-full,
-/* Sheets and the update dialog are portalled to <body>, out of .app-full. The passkey
-   prompt a running task waits on stays. */
-html.assist-compact .settings-overlay:not(:has(.sp--assist-keep)),
-html.assist-compact .update-overlay {
+/* Sheets are portalled to <body>, out of .app-full. A question a running task waits on stays. */
+html.assist-compact .settings-overlay:not(:has(.sp--assist-keep)) {
   display: none;
 }
 
@@ -18,147 +16,161 @@ html.assist-compact .update-overlay {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
 }
-.as-backdrop {
+.as-root button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.as-root button:focus-visible {
+  outline: 2px solid var(--j-accent);
+  outline-offset: 2px;
+}
+.as-root .as-backdrop {
   position: absolute;
   inset: 0;
-  border: 0;
-  padding: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.45), transparent 55%);
+  background: var(--j-scrim);
   animation: as-fade 0.2s ease;
 }
 .as-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: 60dvh;
-  padding: 18px 18px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-radius: 26px;
-  background: var(--bg-surface);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.55),
-    0 0 32px color-mix(in srgb, var(--accent) 14%, transparent);
-  animation: as-rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  align-items: flex-start;
+  gap: var(--j-3);
+  max-height: 66dvh;
+  padding: 24px var(--j-edge) max(18px, env(safe-area-inset-bottom, 0px));
+  border-radius: var(--j-r-sheet) var(--j-r-sheet) 0 0;
+  background: var(--j-raised);
+  color: var(--j-text);
+  font: 400 var(--j-fs-m) / 1.42 var(--j-font);
+  animation: as-rise var(--j-move) var(--j-ease);
 }
 .as-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--accent-soft);
-  font-size: 15px;
-  font-weight: 600;
+  gap: 14px;
+  min-height: 34px;
+  font-size: var(--j-fs-l);
+  font-weight: 500;
+  letter-spacing: -0.014em;
 }
 .as-bars {
+  --loud: 0.12;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 18px;
+  gap: 4px;
+  height: 34px;
 }
 .as-bars i {
   width: 4px;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--accent);
+  height: 34px;
+  border-radius: 4px;
+  background: linear-gradient(var(--j-accent), var(--j-light));
+  transform: scaleY(calc(0.14 + 0.86 * var(--loud) * var(--tall, 1)));
 }
-.as-card--listening .as-bars i {
-  animation: as-bar 0.9s ease-in-out infinite;
+.as-bars i:nth-child(1),
+.as-bars i:nth-child(5) {
+  --tall: 0.4;
 }
-.as-card--listening .as-bars i:nth-child(2) {
-  animation-delay: 0.15s;
+.as-bars i:nth-child(2) {
+  --tall: 0.8;
 }
-.as-card--listening .as-bars i:nth-child(3) {
-  animation-delay: 0.3s;
+.as-bars i:nth-child(4) {
+  --tall: 0.65;
 }
-.as-card--listening .as-bars i:nth-child(4) {
-  animation-delay: 0.45s;
-}
-.as-card--thinking .as-bars i,
-.as-card--working .as-bars i,
-.as-card--speaking .as-bars i {
+.as-card:is(.as-card--thinking, .as-card--working, .as-card--speaking) .as-bars i {
   animation: as-pulse 1.2s ease-in-out infinite;
 }
 .as-ask {
   margin: 0;
-  color: var(--text-sec, #9aa4b2);
-  font-size: 14px;
+  padding-right: 40px;
+  color: var(--j-text-2);
 }
 .as-reply {
   margin: 0;
+  align-self: stretch;
   overflow-y: auto;
-  color: var(--text-pri, #e8eef6);
-  font-size: 17px;
-  line-height: 1.45;
+  font-size: var(--j-fs-xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.as-reply.is-long {
+  color: var(--j-text-1);
+  font-size: calc(var(--j-fs-m) * 1.08);
+  font-weight: 400;
+  line-height: 1.46;
+  letter-spacing: normal;
+  text-wrap: pretty;
 }
 .as-warn {
   margin: 0;
-  color: #ffb648;
-  font-size: 14px;
+  color: var(--j-needs);
+  font-size: var(--j-fs-s);
 }
 /* "Reading: Gmail": what's on screen goes with the request; a tap turns it off. */
-.as-screen {
-  align-self: flex-start;
+.as-root .as-screen {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.6);
-  font: inherit;
-  font-size: 13px;
+  gap: 8px;
+  min-height: var(--j-tap);
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
 }
-.as-screen.is-on {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+.as-root .as-screen.is-on {
+  color: var(--j-accent);
 }
+/* The bar every page has: what else to do, and the orb to talk to. */
 .as-actions {
+  align-self: stretch;
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 4px;
+  min-height: 60px;
+  margin: 4px -8px 0;
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--j-field);
 }
-.as-open,
-.as-close {
-  min-height: 44px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--bg-elevated);
-  color: var(--text-pri, #e8eef6);
+.as-root .as-open {
+  flex: 1;
+  min-height: var(--j-tap);
+  padding: 6px 18px;
+  border-radius: 24px;
+  font-weight: 500;
+  text-align: left;
 }
-.as-open {
-  padding: 0 16px;
-  font-size: 14px;
+.as-root .as-open:active {
+  background: var(--j-pressed);
 }
-.as-close {
+.as-root .as-close {
+  position: absolute;
+  top: 14px;
+  right: 10px;
   display: grid;
   place-items: center;
-  width: 44px;
+  width: var(--j-tap);
+  height: var(--j-tap);
+  color: var(--j-text-2);
 }
-.as-mic {
+.as-root .as-mic {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 60px;
-  border: 0;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: var(--accent);
-  color: #001318;
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.as-mic.is-live {
-  animation: as-pulse 1.2s ease-in-out infinite;
+  background: var(--j-accent);
+  color: var(--j-on-accent);
 }
 
 @keyframes as-rise {
   from {
-    transform: translateY(24px);
+    transform: translateY(60px);
     opacity: 0;
   }
 }
@@ -167,21 +179,15 @@ html.assist-compact .update-overlay {
     opacity: 0;
   }
 }
-@keyframes as-bar {
-  50% {
-    height: 18px;
-  }
-}
 @keyframes as-pulse {
   50% {
-    opacity: 0.55;
+    opacity: 0.4;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .as-card,
   .as-backdrop,
-  .as-bars i,
-  .as-mic.is-live {
+  .as-bars i {
     animation: none !important;
   }
 }

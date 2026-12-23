@@ -10,6 +10,7 @@
  * The old Whisper-in-a-loop hack (record 3.5s → API → regex → repeat) is gone.
  */
 
+import { noteVoice } from "./voiceLevel";
 import { invoke } from "@tauri-apps/api/core";
 import { transcribe, isNoiseTranscript, sttErrorText } from "./stt";
 import { inTauri, isOffline } from "../tools/httpClient";
@@ -186,8 +187,19 @@ export class WakeWordListener {
   cancelCommand(): void {
     if (!this.handling || this.dropped) return;
     this.dropped = true;
-    this.opts.onStatus?.("idle");
+    this.show(false);
   }
+
+  /** "Listening" on the screen, from the wake until there is a command or there won't be
+   *  one. It stays through writing the clip out: the engine hears what is said meanwhile, and
+   *  most of all when the clip was only "Hey Jarvis" again. Going idle for that second looked
+   *  like JARVIS stopped listening and started over (2026-12-23). */
+  private show(on: boolean): void {
+    if (on === this.shown) return;
+    this.shown = on;
+    this.opts.onStatus?.(on ? "listening" : "idle");
+  }
+  private shown = false;
 
   start(): void {
     if (this.on || !inTauri()) return;
@@ -218,6 +230,7 @@ export class WakeWordListener {
       document.removeEventListener("visibilitychange", this.onVisible);
       this.onVisible = undefined;
     }
+    this.shown = false;
     this.opts.onStatus?.("idle");
     void invoke("plugin:phone|stop_wake_word").catch(() => {});
   }
@@ -277,7 +290,7 @@ export class WakeWordListener {
     if (this.handling) {
       if (Date.now() - this.handlingSince < HANDLING_MAX_MS) return;
       this.handling = false;
-      this.opts.onStatus?.("idle");
+      this.show(false);
       this.opts.onError?.("Wake word got stuck mid-command — restarting the listener.");
       this.kick();
       return;
@@ -372,11 +385,10 @@ export class WakeWordListener {
       if (!this.on) return;
       // Light the HUD "listening" state the INSTANT we pick up the wake — the command is
       // still being recorded natively, and silence here would feel dead.
-      this.opts.onStatus?.("listening");
+      this.show(true);
       const c = clip ?? (await this.fetchClip());
       if (this.dropped) return;
       const heardAt = Date.now();
-      this.opts.onStatus?.("idle");
       // No clip (a lost reply): nothing to go on.
       if (!c || !this.on) return;
       // Offline, the recogniser can't be reached: say so once per spell, not per wake.
@@ -423,9 +435,11 @@ export class WakeWordListener {
         await this.listenOn();
         return;
       }
+      this.show(false);
       this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
       await this.settle();
     } finally {
+      this.show(false);
       this.handling = false;
       // The engine keeps running through a command; this only revives one that died.
       if (this.on) {
@@ -462,14 +476,14 @@ export class WakeWordListener {
       ).catch(() => null);
       if (!this.on || this.dropped) return;
       if ((r as { ok?: boolean } | null)?.ok !== true) {
+        this.show(false);
         this.opts.onWakeOnly?.();
         return;
       }
-      this.opts.onStatus?.("listening");
+      this.show(true);
       const c = await this.fetchClip();
       if (this.dropped) return;
       const heardAt = Date.now();
-      this.opts.onStatus?.("idle");
       if (!this.on) return;
       if (!c?.speech) break;
       let text = "";
@@ -484,10 +498,12 @@ export class WakeWordListener {
       const clean = withoutRepeatedWake(text);
       if (text.trim() && !clean) continue;
       if (isNoiseTranscript(clean)) break;
+      this.show(false);
       this.opts.onCommand(clean, { heardAt, transcribedAt: Date.now() });
       await this.settle();
       return;
     }
+    this.show(false);
     this.opts.onNotHeard?.();
   }
 
@@ -512,7 +528,14 @@ export class WakeWordListener {
           invoke("plugin:phone|poll_wake_word"),
           POLL_STUCK_MS,
           "wake poll",
-        )) as { seq?: number; preRoll?: string; speech?: boolean } | null;
+        )) as {
+          seq?: number;
+          preRoll?: string;
+          speech?: boolean;
+          rms?: number;
+          room?: number;
+        } | null;
+        if (st?.rms != null && st.room != null) noteVoice(st.rms, st.room);
         // "Hey Jarvis" again while the last one was being handled: this clip is that one's.
         if (typeof st?.seq === "number") this.lastSeq = Math.max(this.lastSeq, st.seq);
         if (st?.preRoll) return { wav: st.preRoll, speech: st.speech !== false };

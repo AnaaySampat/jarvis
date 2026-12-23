@@ -105,6 +105,9 @@ class WakeWordService : Service() {
             return true
         }
 
+        /** The voice being recorded and the room, or null (WakeWordManager.voice). */
+        fun voice(): Pair<Float, Float>? = instance?.manager?.voice()
+
         /** One-shot: fired from onStartCommand once we KNOW whether listening
          *  actually started. PhonePlugin sets this instead of blocking its own
          *  thread waiting for the service — Service lifecycle callbacks (onCreate/
@@ -187,9 +190,9 @@ class WakeWordService : Service() {
 
     private fun newManager() = WakeWordManager(
         applicationContext,
-        onDetected = { _ ->
+        onDetected = { again ->
             wakeSeq.incrementAndGet()
-            playWakeCue(applicationContext)
+            if (!again) playWakeCue(applicationContext)
             AssistInbox.surfaceForWake(applicationContext)
             onDetected?.invoke()
         },

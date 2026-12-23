@@ -305,7 +305,9 @@ export function useVoice({
       cutInRef.current = false;
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
-      setStatus("thinking");
+      // Perhaps only "Hey Jarvis" again: it goes on listening then, and must not look as if
+      // it had stopped and started over.
+      if (!afterWake) setStatus("thinking");
       const cancels = cancelsRef.current;
       transcribingRef.current = true;
       let blob = null;
@@ -344,6 +346,7 @@ export function useVoice({
         text = withoutRepeatedWake(text);
         if (!text && (await startListen({ autoSend: true, afterWake: true }))) return;
       }
+      if (afterWake) setStatus("thinking");
       // A chain's first part goes with what came after it, or alone without its joiner.
       if (chain) text = joinChain(chain, text);
       await sendHeard(
