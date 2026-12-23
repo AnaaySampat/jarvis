@@ -19,7 +19,7 @@ const MOODS = {
 const FRAME_MIN_MS = isMobileViewport() ? 1000 / 30 : 0;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-function Rings({ status, rgb, layer }) {
+function Rings({ status, rgb, layer, paused }) {
   const cvs = useRef(null);
   const cur = useRef({ ...MOODS.idle });
   const [R0, G0, B0] = rgb;
@@ -41,7 +41,7 @@ function Rings({ status, rgb, layer }) {
       lastDraw = -Infinity;
 
     function frame(ts) {
-      if (!still) raf = requestAnimationFrame(frame);
+      if (!still && !paused) raf = requestAnimationFrame(frame);
       if (t0 == null) t0 = ts;
       if (FRAME_MIN_MS && ts - lastDraw < FRAME_MIN_MS) return;
       lastDraw = ts;
@@ -135,7 +135,7 @@ function Rings({ status, rgb, layer }) {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [status, layer, R0, G0, B0]);
+  }, [status, layer, paused, R0, G0, B0]);
 
   return <canvas ref={cvs} className={`reactor-rings reactor-rings--${layer}`} aria-hidden />;
 }
@@ -157,7 +157,13 @@ export function Waveform({ status = "idle", bars = 36 }) {
   );
 }
 
-export default function Reactor({ status = "idle", label, onClick, rgb = [0, 229, 255] }) {
+export default function Reactor({
+  status = "idle",
+  label,
+  onClick,
+  rgb = [0, 229, 255],
+  paused = false, // covered: the rings hold still
+}) {
   return (
     <button
       type="button"
@@ -167,14 +173,14 @@ export default function Reactor({ status = "idle", label, onClick, rgb = [0, 229
       title={label}
     >
       <span className="reactor-glow" aria-hidden />
-      <Rings status={status} rgb={rgb} layer="back" />
+      <Rings status={status} rgb={rgb} layer="back" paused={paused} />
       <img
         className="reactor-helmet"
         src="/assets/ironman-helmet-kept.png"
         alt=""
         draggable={false}
       />
-      <Rings status={status} rgb={rgb} layer="front" />
+      <Rings status={status} rgb={rgb} layer="front" paused={paused} />
     </button>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssRgb, orbColours } from "./colour";
+import { cssRgb, orbColours, readable } from "./colour";
 import { halfFirst, makeDust, makeLines } from "./geometry";
 import { createPace, LEVELS, startLevel } from "./pace";
 
@@ -111,4 +111,21 @@ describe("stepping down", () => {
       false,
     ]);
   });
+});
+
+it("keeps the accent for words as it is, unless it can't be read on the home", () => {
+  expect(readable("#00e5ff")).toBe("rgb(0 229 255)");
+  expect(readable("#ff9f43")).toBe("rgb(255 159 67)");
+  const light = (css) =>
+    css.match(/\d+/g).reduce((sum, v, i) => {
+      const c = v / 255;
+      return (
+        sum +
+        [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+      );
+    }, 0);
+  for (const hex of ["#000000", "#1a1aff", "#7a0000"]) {
+    const contrast = (light(readable(hex)) + 0.05) / (light("rgb(6 10 16)") + 0.05);
+    expect(contrast, hex).toBeGreaterThan(4.5);
+  }
 });

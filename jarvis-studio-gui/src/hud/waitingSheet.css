@@ -1,5 +1,8 @@
 /* What waits for your OK (WaitingSheet.jsx), on Sheet.jsx's bottom sheet. It is drawn in
    <body>, outside the home, so every colour has a fallback. */
+.ws-sheet {
+  --ws-accent: var(--accent-readable, #48e5ff); /* HudApp sets it on the page */
+}
 .ws-sheet .sp-body {
   display: flex;
   flex-direction: column;
@@ -81,7 +84,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .ws-go {
-  background: var(--j-accent, #48e5ff);
+  background: var(--ws-accent);
   color: var(--j-on-accent, #04171c);
   font-weight: 600;
 }
@@ -94,6 +97,6 @@
   opacity: 0.5;
 }
 .ws-sheet button:focus-visible {
-  outline: 2px solid var(--j-accent, #48e5ff);
+  outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
 }

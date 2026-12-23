@@ -113,6 +113,15 @@ abstract class DecisionDao {
     )
     abstract suspend fun answer(id: String, state: String, who: String, now: Long): Int
 
+    /** [answer]'s yes from a screen that said what it showed: it lands only while the row
+     *  still holds exactly what was compared with that ([body] and [payload]), so an Edit in
+     *  between leaves the row open. */
+    @Query(
+        "UPDATE decisions SET state = 'approved', answeredBy = :who, answeredAtMs = :now " +
+            "WHERE id = :id AND state = 'open' AND expiresAtMs > :now AND body = :body AND payloadJson = :payload",
+    )
+    abstract suspend fun approveShown(id: String, body: String, payload: String, who: String, now: Long): Int
+
     /** A question's compare-and-set: the pick and the name it picked land together. */
     @Query(
         "UPDATE decisions SET state = 'answered', answeredBy = :who, answeredAtMs = :now, resultOk = 1, resultSummary = :choice " +
@@ -348,8 +357,10 @@ object DecisionCore {
     }
 
     /** The state an answer would move [d] to, or why it can't (first answer wins). A
-     *  question takes "pick:N" (→ answered) or "cancel"; a send or call, "send" or "cancel". */
-    fun answerState(d: DecisionEntity?, answer: String, now: Long): Pair<String?, String?> {
+     *  question takes "pick:N" (→ answered) or "cancel"; a send or call, "send" or "cancel".
+     *  [shown] is the row's [shownAs] as the user read it: a yes to anything else is "changed".
+     *  Null (the notification's own buttons, the card) asks for no such check. */
+    fun answerState(d: DecisionEntity?, answer: String, now: Long, shown: String? = null): Pair<String?, String?> {
         val next = when {
             d?.kind == "question" && answer == "cancel" -> "declined"
             d?.kind == "question" -> if (picked(d, answer) != null) "answered" else return null to "unknown answer"
@@ -358,7 +369,22 @@ object DecisionCore {
         if (d == null) return null to "not_found"
         if (d.state != "open") return null to "already_${d.state}"
         if (now >= d.expiresAtMs) return null to "already_expired"
+        if (next == "approved" && shown != null && shown != shownAs(d)) return null to "changed"
         return next to null
+    }
+
+    /** Stands for what a row asks: what it says and exactly what a yes runs. An Edit keeps
+     *  the id and changes this. */
+    fun shownAs(d: DecisionEntity): String =
+        BackgroundCore.sha256(listOf(d.title, d.body, d.payloadJson).joinToString("\u0000")).take(32)
+
+    /** Why an answer didn't land, and what to say. [why] is [answerState]'s; null when the
+     *  compare-and-set lost instead, and then [row], read after it, tells: a yes to what was
+     *  shown finds its row still open only when the words were changed under it. */
+    fun refusal(why: String?, row: DecisionEntity?, now: Long): Pair<String, String> {
+        val error = why ?: if (row != null && row.state == "open" && now < row.expiresAtMs) "changed" else "already_answered"
+        if (error != "changed" || row == null) return error to "That was already answered."
+        return error to "This was changed after you opened it, so nothing went. Read it again, then tap ${approveLabel(row.kind)}."
     }
 
     /** The kinds the in-app list shows and answers (Decisions.waiting). Not a step: the task
@@ -387,6 +413,8 @@ object DecisionCore {
         .put("payload", runCatching { JSONObject(d.payloadJson) }.getOrDefault(JSONObject()))
         // A question's pick, by name, once answered.
         .put("choice", if (d.kind == "question" && d.state == "answered") d.resultSummary else "")
+        // Handed back with a yes (decision_answer), so it stands only for what was read.
+        .put("shown", shownAs(d))
 
     /** The comm_action arguments a payload names (CommActionArgs). */
     internal fun commArgs(payload: JSONObject): CommActionArgs = CommActionArgs().apply {
@@ -490,18 +518,26 @@ object Decisions {
     /**
      * Answer [id] with "send" or "cancel" from [by] ("app", "list" or "notification"). The first
      * answer wins; a later one gets the row as it stands. Approving runs the comm action
-     * on [act] and answers with its result.
+     * on [act] and answers with its result. [shown] is what the user read
+     * ([DecisionCore.shownAs]): a yes to words changed since is refused ("changed") with the row
+     * as it stands now, still open. Without it (the notification, the card) a yes is to the row.
      */
-    suspend fun answer(ctx: Context, act: Activity, id: String, answer: String, by: String): JSONObject {
+    suspend fun answer(ctx: Context, act: Activity, id: String, answer: String, by: String, shown: String? = null): JSONObject {
         val now = System.currentTimeMillis()
         val dao = dao(ctx)
         val current = dao.get(id)
         if (current?.kind == "question") return answerQuestion(ctx, current, answer, by, now)
-        val (next, why) = DecisionCore.answerState(current, answer, now)
-        if (next == null || dao.answer(id, next, by, now) != 1) {
+        val (next, why) = DecisionCore.answerState(current, answer, now, shown)
+        val moved = when {
+            next == null || current == null -> 0
+            next == "approved" && shown != null -> dao.approveShown(id, current.body, current.payloadJson, by, now)
+            else -> dao.answer(id, next, by, now)
+        }
+        if (moved != 1) {
             val row = dao.get(id)
-            return JSONObject().put("ok", false).put("error", why ?: "already_answered")
-                .put("summary", "That was already answered.")
+            val (error, summary) = DecisionCore.refusal(why, row, now)
+            return JSONObject().put("ok", false).put("error", error)
+                .put("summary", summary)
                 .put("decision", row?.let { DecisionCore.toJson(it, now) } ?: JSONObject.NULL)
         }
         cancelNotification(ctx, id)

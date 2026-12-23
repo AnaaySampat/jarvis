@@ -40,6 +40,32 @@ describe("Android durable cancellation polling", () => {
     await expect(androidPlatform.phone.isTaskCancelled?.("task-1")).resolves.toBe(true);
   });
 
+  it("tells an unreadable list of decisions from an empty one", async () => {
+    invokeMock.mockRejectedValueOnce(new Error("bridge unavailable"));
+    expect(await decisionList()).toBeNull();
+    invokeMock.mockResolvedValueOnce({ ok: true, decisions: [] });
+    expect(await decisionList()).toEqual([]);
+  });
+
+  it("hands native what the user read with a yes, and passes on that it changed", async () => {
+    const { decisions } = androidPlatform.direct;
+    const decision = { id: "d1", shown: "s2" };
+    invokeMock.mockResolvedValue({ ok: false, error: "changed", summary: "Changed.", decision });
+    expect(await decisions!.answer("d1", "send", "list", "s1")).toMatchObject({
+      ok: false,
+      error: "changed",
+      decision,
+    });
+    const args = { id: "d1", answer: "send", by: "list", shown: "s1" };
+    expect(invokeMock).toHaveBeenLastCalledWith("plugin:phone|decision_answer", args);
+    // The card doesn't say what it showed, and sends no empty value for it.
+    await decisions!.answer("d1", "cancel");
+    expect(invokeMock).toHaveBeenLastCalledWith("plugin:phone|decision_answer", {
+      id: "d1",
+      answer: "cancel",
+    });
+  });
+
   it("takes what was on screen only when native read some words", async () => {
     invokeMock.mockResolvedValueOnce({ ok: true, app: "com.whatsapp", label: "", text: "Hi" });
     expect(await assistScreen()).toEqual({

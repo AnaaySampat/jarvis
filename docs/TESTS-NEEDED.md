@@ -1372,6 +1372,10 @@ Build: an APK of branch `claude/new-home`. Seen only in desktop Chrome so far.
   brings the chat back.
 - [ ] **Something waiting.** Ask from WhatsApp or a mission for something that needs your OK: one card shows over the
   bar; its sheet shows the exact words; Send and Cancel each do that once.
+- [ ] **Edited meanwhile.** With a message waiting, open its card in JARVIS, then edit it from the notification and tap
+  Send in JARVIS: nothing goes, the new words show, and a second Send sends those.
+- [ ] **Cancel and Stop while you talk.** "Hey Jarvis", a request, and Cancel before you finish: nothing is sent. Tap to
+  talk, tap to send and at once Stop: nothing is sent. Type something during a phone task: Stop is still there.
 - [ ] **Large text and TalkBack.** Android font size at its largest: nothing is cut off. With TalkBack: the greeting is
   read, the orb is "Talk to JARVIS", the ring is skipped.
 - [ ] **Iron Man look and own background.** Appearance: both still look right and the reactor still talks and stops.

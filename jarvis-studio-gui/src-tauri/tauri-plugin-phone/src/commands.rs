@@ -204,7 +204,7 @@ phone_command!(event_log_forget(app: String, person: String, about: String, sour
 // The native decision router (Decisions.kt): a message or call approval answered on a Send /
 // Cancel notification or the in-app card, first answer wins, run natively once approved.
 phone_command!(decision_open(kind: String, title: String, body: String, payload_json: String) -> serde_json::Value, DecisionOpenRequest);
-phone_command!(decision_answer(id: String, answer: String, by: Option<String>) -> serde_json::Value, DecisionAnswerRequest);
+phone_command!(decision_answer(id: String, answer: String, by: Option<String>, shown: Option<String>) -> serde_json::Value, DecisionAnswerRequest);
 phone_command!(decision_edit(id: String, text: String) -> serde_json::Value, DecisionEditRequest);
 phone_command!(decision_status(id: String) -> serde_json::Value, DecisionStatusRequest);
 phone_command!(decision_take() -> serde_json::Value);

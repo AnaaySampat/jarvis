@@ -1,8 +1,8 @@
 /* useHomeFeed.js — reads what the phone home speaks from (homeFeed.js turns it into words):
    the agenda, timed routines and Activity timers in this WebView's storage, and the later-day
    reminders, missions and parked decisions the phone keeps. The clock ticks on each minute
-   while JARVIS is on screen, and everything is read again then, when JARVIS comes back to the
-   front and when the agenda changes. A native read that fails leaves what was read before:
+   while the home is on screen, and everything is read again then, when an Activity timer is
+   up, when the home or JARVIS comes back to the front and when the agenda or a timer changes. A native read that fails leaves what was read before:
    what has passed since drops out by its own time. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import { reminderList } from "../brain/platform";
 import { listMissions } from "../brain/schedule/missions";
 import { listRoutines } from "../brain/schedule/routines";
 import { localISODate, onScheduleChange } from "../brain/schedule/store";
-import { validTimers } from "../gestures/timers";
+import { onTimersChange, validTimers } from "../gestures/timers";
 import { homeEvents, homeLines, homeNeeds, homeTask } from "./homeFeed";
 import { useWaiting } from "./useWaiting";
 
@@ -36,6 +36,13 @@ function readLocal() {
   return { now, agenda, timers: validTimers(readJson(kv, TIMERS_KEY, [])) };
 }
 
+/** How long the picture stays true: to the next minute, or to a timer that is up sooner. */
+function staysFor({ timers }) {
+  const now = Date.now();
+  const ends = timers.filter((t) => t.state === "running" && t.deadline > now);
+  return Math.min(MINUTE - (now % MINUTE), ...ends.map((t) => t.deadline - now)) + 50;
+}
+
 const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -43,11 +50,15 @@ const NOTHING = { lines: [], events: [], needs: [], task: null };
 
 /**
  * `enabled` false (the desktop shares HudApp): nothing is read and nothing ticks.
+ * `paused` (something covers the home): what was read stays, nothing is read again until
+ * it's gone, and then at once. What waits for the user is read all the same (useWaiting.js):
+ * its own sheet covers the home too.
  * The agenda is read from its store, so HudApp's `schedule` (today's rows, no dates) and
  * `sysInfo` (what it says about setup is in `toFix`) aren't used.
  */
 export function useHomeFeed({
   enabled = true,
+  paused = false,
   weather,
   routines,
   activeTask,
@@ -61,8 +72,7 @@ export function useHomeFeed({
   const [native, setNative] = useState({ reminders: [], missions: [] });
   const asked = useRef(0);
 
-  const refresh = useCallback(async () => {
-    setLocal(readLocal());
+  const readNative = useCallback(async () => {
     const turn = ++asked.current;
     const [reminders, missions] = await Promise.all([
       reminderList().catch(() => null),
@@ -76,25 +86,27 @@ export function useHomeFeed({
   }, []);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || paused) return undefined;
     let timer = 0;
     // On the minute, so "Next at 6:00" goes when it is 6:00.
     const tick = () => {
       clearTimeout(timer);
       if (!visible()) return;
-      void refresh();
-      timer = setTimeout(tick, MINUTE - (Date.now() % MINUTE) + 50);
+      const next = readLocal();
+      setLocal(next);
+      void readNative();
+      timer = setTimeout(tick, staysFor(next));
     };
     tick();
-    const off = onScheduleChange(() => void refresh());
+    const offs = [onScheduleChange(tick), onTimersChange(tick)];
     const doc = typeof document === "undefined" ? null : document;
     doc?.addEventListener("visibilitychange", tick);
     return () => {
       clearTimeout(timer);
-      off();
+      for (const off of offs) off();
       doc?.removeEventListener("visibilitychange", tick);
     };
-  }, [enabled, refresh]);
+  }, [enabled, paused, readNative]);
 
   // When this weather came: the panel's data doesn't say, and with no network it stays.
   const [sky, setSky] = useState({ weather, at: local.now });

@@ -82,7 +82,9 @@ it("talks with the orb, sends what's typed, and stops while busy", async () => {
   expect(fns.onStop).toHaveBeenCalledOnce();
 
   await act(async () => view.root.findByType("input").props.onChange({ target: { value: "hi" } }));
-  expect(go().props["aria-label"]).toBe("Send");
+  // Something typed adds Send; it never takes Stop away.
+  const ends = view.root.findAll((n) => n.type === "button" && n.props["aria-label"]);
+  expect(ends.map((n) => n.props["aria-label"])).toEqual(["Stop", "Send"]);
   await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
   expect(fns.onSend).toHaveBeenCalledWith("hi");
   await act(async () => view.unmount());
@@ -328,6 +330,92 @@ it("shows a running task as its steps, and its tool row once it's over", async (
     view.update(<Home messages={[ask, reply("failed", { finalized: true })]} />),
   );
   expect(text(view)).toContain("phone_task");
+  await act(async () => view.unmount());
+});
+
+it("shows what waits for an answer whatever else is on screen", async () => {
+  const open = vi.fn();
+  const needs = [{ id: "d1", kind: "waiting", title: "Send to Nina?", left: 0.5, open }];
+  for (const s of [
+    {},
+    { typing: true },
+    { status: "listening" },
+    { status: "working" },
+    { status: "thinking", messages: [{ role: "user", text: "hi" }] },
+  ]) {
+    let view;
+    await act(async () => {
+      view = create(<Home {...s} feed={{ needs }} />);
+    });
+    const card = view.root.findAll((n) => n.type === "button" && n.props.className === "ph-card");
+    expect(card, JSON.stringify(s)).toHaveLength(1);
+    await act(async () => view.unmount());
+  }
+});
+
+it("keeps a task from elsewhere apart from the conversation above it", async () => {
+  const messages = [
+    { role: "user", text: "what time is it" },
+    { role: "jarvis", text: "It's 8:20 AM.", finalized: true },
+  ];
+  const task = { goal: "Back up the photos", steps: [{ text: "Open the folder", state: "done" }] };
+  let view;
+  await act(async () => {
+    view = create(<Home status="working" apart messages={messages} feed={{ task }} />);
+  });
+  const own = view.root.find((n) => n.props.className === "ph-apart");
+  expect(own.findByType("p").children.join("")).toBe("Back up the photos");
+  expect(view.root.findAll((n) => n.props.className === "ph-steps")).toHaveLength(1);
+  expect(text(view)).toContain("Open chat"); // the answer above it is still a finished one
+  await act(async () => view.unmount());
+});
+
+it("shows the steps around the one it is on, and says how each went", async () => {
+  const steps = (now) =>
+    Array.from({ length: 7 }, (_, i) => ({
+      text: `Step ${i + 1}`,
+      state: i < now ? "done" : i === now ? "now" : "todo",
+    }));
+  let view;
+  await act(async () => {
+    view = create(<Home status="working" feed={{ task: { goal: "Plan", steps: steps(0) } }} />);
+  });
+  const current = () => view.root.findAll((n) => n.props["aria-current"] === "step");
+  const shown = (n) => text(view).includes(`"Step ${n}"`);
+  expect(current()).toHaveLength(1);
+  expect([shown(1), shown(4), shown(5)]).toEqual([true, true, false]);
+  expect(text(view)).toContain("3 after this");
+  await act(async () =>
+    view.update(<Home status="working" feed={{ task: { goal: "Plan", steps: steps(4) } }} />),
+  );
+  expect([shown(2), shown(3), shown(5), shown(6), shown(7)]).toEqual([
+    false,
+    true,
+    true,
+    true,
+    false,
+  ]);
+  const failed = [{ text: "Tap “Snooze”", state: "failed" }];
+  await act(async () =>
+    view.update(<Home status="working" feed={{ task: { goal: "Plan", steps: failed } }} />),
+  );
+  expect(text(view)).toContain("Didn’t work");
+  await act(async () => view.unmount());
+});
+
+it("offers no tap that would do nothing while “Hey Jarvis” is recording", async () => {
+  let view;
+  await act(async () => {
+    view = create(
+      <>
+        <Home status="listening" bySelf />
+        <Composer status="listening" bySelf orbHere={false} onCancelListen={vi.fn()} />
+      </>,
+    );
+  });
+  const names = view.root.findAll((n) => n.type === "button").map((n) => n.children.join(""));
+  expect(names).toEqual(["Cancel"]);
+  expect(text(view)).not.toContain("Tap me");
   await act(async () => view.unmount());
 });
 

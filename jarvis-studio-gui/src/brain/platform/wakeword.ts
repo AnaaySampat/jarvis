@@ -159,6 +159,8 @@ export class WakeWordListener {
   private on = false;
   private handling = false;
   private handlingSince = 0;
+  /** The command being recorded was cancelled: its clip is thrown away when it comes. */
+  private dropped = false;
   private bootTimer?: ReturnType<typeof setTimeout>;
   private pollTimer?: ReturnType<typeof setInterval>;
   private lastSeq = -1; // baseline set on first poll so we ignore prior detections
@@ -177,6 +179,14 @@ export class WakeWordListener {
 
   get active(): boolean {
     return this.on;
+  }
+
+  /** The user cancelled while the command was being recorded. Native can't be cut short: it
+   *  records to the end of the sentence, and nothing is transcribed or sent. */
+  cancelCommand(): void {
+    if (!this.handling || this.dropped) return;
+    this.dropped = true;
+    this.opts.onStatus?.("idle");
   }
 
   start(): void {
@@ -353,6 +363,7 @@ export class WakeWordListener {
     if (!this.on || this.handling) return;
     this.handling = true;
     this.handlingSince = Date.now();
+    this.dropped = false;
     try {
       // Native has already beeped and buzzed, so a wake heard while JARVIS is busy can't
       // just be dropped: that reads as "it heard me and ignored me" (2026-12-04). onBusy
@@ -363,6 +374,7 @@ export class WakeWordListener {
       // still being recorded natively, and silence here would feel dead.
       this.opts.onStatus?.("listening");
       const c = clip ?? (await this.fetchClip());
+      if (this.dropped) return;
       const heardAt = Date.now();
       this.opts.onStatus?.("idle");
       // No clip (a lost reply): nothing to go on.
@@ -390,9 +402,10 @@ export class WakeWordListener {
         // check on its own.
         text = await this.transcribeBlob(wav, { wake: true });
       } catch (e) {
-        this.opts.onError?.(sttErrorText(e));
+        if (!this.dropped) this.opts.onError?.(sttErrorText(e));
         return;
       }
+      if (this.dropped) return;
 
       // The on-device model also fires on conversation that only sounds close (live
       // 2026-09-26), and its scores can't tell them apart: genuine wakes on this phone
@@ -447,13 +460,14 @@ export class WakeWordListener {
         POLL_STUCK_MS,
         "listen on",
       ).catch(() => null);
-      if (!this.on) return;
+      if (!this.on || this.dropped) return;
       if ((r as { ok?: boolean } | null)?.ok !== true) {
         this.opts.onWakeOnly?.();
         return;
       }
       this.opts.onStatus?.("listening");
       const c = await this.fetchClip();
+      if (this.dropped) return;
       const heardAt = Date.now();
       this.opts.onStatus?.("idle");
       if (!this.on) return;
@@ -463,10 +477,10 @@ export class WakeWordListener {
         const wav = new Blob([base64ToBytes(c.wav)], { type: "audio/wav" });
         text = await this.transcribeBlob(wav);
       } catch (e) {
-        this.opts.onError?.(sttErrorText(e));
+        if (!this.dropped) this.opts.onError?.(sttErrorText(e));
         return;
       }
-      if (!this.on) return;
+      if (!this.on || this.dropped) return;
       const clean = withoutRepeatedWake(text);
       if (text.trim() && !clean) continue;
       if (isNoiseTranscript(clean)) break;
@@ -562,4 +576,9 @@ export function syncWakeWord(opts: WakeWordOpts | null): void {
   current = new WakeWordListener(opts);
   currentSig = sig;
   current.start();
+}
+
+/** Drops the command "Hey Jarvis" is recording now, if any. */
+export function cancelWakeCommand(): void {
+  current?.cancelCommand();
 }

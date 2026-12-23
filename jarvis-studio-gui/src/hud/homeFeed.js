@@ -76,19 +76,24 @@ function onDay(now, offset, hour, minute) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset, hour, minute).getTime();
 }
 
+/** An agenda row's time as [hour, minute], or null for one that isn't on a clock ("after
+ *  lunch", "25:00"), by the core's own check. */
+const clockOf = (it) =>
+  coreCall("schedule.agenda_time_parts", normaliseTime(String(it?.time ?? "")));
+
 /** Today and tomorrow: all that twelve hours, or the rest of today, can reach. */
 const DAYS = [0, 1];
 
 function agendaEvents(agenda, now) {
   return Object.entries(agenda ?? {}).flatMap(([day, items]) =>
     (Array.isArray(items) ? items : []).flatMap((it) => {
-      const time = /^(\d{2}):(\d{2})$/.exec(normaliseTime(String(it?.time ?? "")));
-      if (!time) return []; // "after lunch": no place on a clock
+      const time = clockOf(it);
+      if (!time) return []; // no place on the ring; untimedToday has it
       // The date it is for; a row from before there were dates means its next weekday.
       const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(it.date ?? "");
       const at = date
-        ? new Date(+date[1], date[2] - 1, +date[3], +time[1], +time[2]).getTime()
-        : agendaStartMillis(day, time[0], new Date(now));
+        ? new Date(+date[1], date[2] - 1, +date[3], ...time).getTime()
+        : agendaStartMillis(day, normaliseTime(it.time), new Date(now));
       return at ? [{ at, label: taskWords(it.task), source: "agenda" }] : [];
     }),
   );
@@ -183,14 +188,16 @@ export function homeEvents(sources, now, locale) {
   }));
 }
 
-/** Today's agenda rows with no time of day, in the order they were added. */
+/** Today's agenda rows with no time on a clock, in the order they were added. One that says
+ *  when in words keeps them: "Gym, after lunch". */
 export function untimedToday(agenda, now) {
   const d = new Date(now);
   const today = localISODate(d);
   return (agenda?.[dayName(d.getDay())] ?? [])
-    .filter((it) => !normaliseTime(String(it?.time ?? "")) && (!it.date || it.date === today))
-    .map((it) => taskWords(it.task))
-    .filter(Boolean);
+    .filter((it) => !clockOf(it) && (!it.date || it.date === today))
+    .map((it) => [taskWords(it.task), oneLine(it.time)])
+    .filter(([task]) => task)
+    .map((words) => words.filter(Boolean).join(", "));
 }
 
 // ── The sentences ────────────────────────────────────────────────────────────
@@ -220,21 +227,19 @@ function weatherNow(weather, age) {
   return line.length <= LINE_MAX ? line : weatherLine({ ...weather, location: "" });
 }
 
-/** What still works then, with no model and no network (directCommands.ts). */
-const CANT = {
-  nokey: [
-    "To answer you I need an AI key first.",
-    "Timers, apps and the flashlight work without one.",
-  ],
-  offline: ["I'm offline, so I can't answer you.", "Timers, apps and the flashlight still work."],
+/** What is missing and what works all the same: the phone commands and the time are answered
+ *  before a model or a key is asked for (requests/turn.ts, core direct_commands.rs). */
+const WITHOUT = {
+  nokey: "I need an AI key, except for phone commands and the time.",
+  offline: "I'm offline, but I can do phone commands and tell the time.",
 };
 
-/** The greeting and up to two sentences. `problem` ("nokey", "offline"): JARVIS can't answer
- *  now, which matters more than the weather. `weatherAge`: ms since it was read. */
+/** The greeting and up to two sentences. `problem` ("nokey", "offline"): most questions can't
+ *  be answered now, which matters more than the weather. `weatherAge`: ms since it was read. */
 export function homeLines({ now, weather, weatherAge = 0, sources, problem, locale }) {
   const hello = `${greeting(new Date(now).getHours())}.`;
   const next = nextLine(sources, now, locale);
-  if (CANT[problem]) return [hello, CANT[problem][0], next || CANT[problem][1]];
+  if (WITHOUT[problem]) return [hello, WITHOUT[problem], next].filter(Boolean);
   const said = [weatherNow(weather, weatherAge), next].filter(Boolean);
   return [hello, ...(said.length ? said : ["What can I do for you?"])];
 }
@@ -250,7 +255,7 @@ export function shareLeft(d, now) {
 }
 
 /** Parked sends, calls and questions, soonest to run out first, then what setup is missing
- *  (that doesn't run out). */
+ *  (that doesn't run out). A parked one opens as itself: `onOpenWaiting(id)`. */
 export function homeNeeds({ rows = [], toFix = [], now, onOpenWaiting }) {
   const parked = rows
     .filter((d) => d.expiresAt > now)
@@ -261,7 +266,7 @@ export function homeNeeds({ rows = [], toFix = [], now, onOpenWaiting }) {
       title: oneLine(d.title),
       detail: `${d.kind === "question" ? "Pick one" : "Waiting for your OK"}, ${timeLeft(d, now)}`,
       left: shareLeft(d, now),
-      open: () => onOpenWaiting?.(),
+      open: () => onOpenWaiting?.(d.id),
     }));
   const setup = toFix.map((r) => ({
     id: `setup:${r.label}`,
@@ -363,7 +368,8 @@ function spokenSteps(items) {
 }
 
 /** A plan sent as a list with the task: the one time the number of steps is known. The
- *  operator's own outline isn't one: it is a guess it changes on the way. */
+ *  operator's own outline isn't one: it is a guess it changes on the way. "done" here means
+ *  passed: the task says which step it is on, and nothing says how each one ended. */
 function plannedSteps(task) {
   const texts = (Array.isArray(task.plan) ? task.plan : []).map((s) =>
     oneLine(typeof s === "string" ? s : s?.description || s?.task || s?.action),

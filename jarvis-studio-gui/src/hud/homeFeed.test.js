@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { directCommand } from "../brain/directCommands";
 import {
   AHEAD_MS,
   WEATHER_OLD_MS,
@@ -77,6 +78,12 @@ describe("the next twelve hours", () => {
   it("leaves out rows with no time on a clock", () => {
     const agenda = { wednesday: [row("", "Milk"), row("after lunch", "Walk"), row("6pm", "Old")] };
     expect(list({ agenda })).toEqual(["18:00 Old"]);
+  });
+
+  it("puts nothing on the ring for a time no clock has", () => {
+    // Date would have rolled it over to 01:00 tomorrow.
+    const agenda = { wednesday: [row("25:00", "Odd"), row("23:75", "Odder")] };
+    expect(list({ agenda })).toEqual([]);
   });
 
   it("goes by the date a row is for, not only by its weekday", () => {
@@ -215,6 +222,21 @@ describe("the sentences", () => {
     expect(say({ weather: null, sources: { agenda: other } })[1]).toBe("What can I do for you?");
   });
 
+  it("keeps a time that is only words, on its day", () => {
+    const gym = row("after lunch", "Gym", "2026-12-25");
+    const sources = { agenda: { friday: [gym, row("25:00", "Call", "2026-12-25")] } };
+    expect(say({ weather: null, sources })[1]).toBe("What can I do for you?");
+    const friday = at(9, 0, 25);
+    vi.setSystemTime(friday);
+    expect(say({ weather: null, sources }, friday)[1]).toBe(
+      "On your list today: Gym, after lunch, and 1 more.",
+    );
+    const odd = { agenda: { friday: [row("25:00", "Call", "2026-12-25")] } };
+    expect(say({ weather: null, sources: odd }, friday)[1]).toBe(
+      "On your list today: Call, 25:00.",
+    );
+  });
+
   it("doesn't pass old weather off as now, or let a long place name fill the screen", () => {
     expect(say({ weatherAge: WEATHER_OLD_MS + 1 })[1]).toBe("What can I do for you?");
     const long = {
@@ -224,13 +246,20 @@ describe("the sentences", () => {
     expect(say({ weather: long })[1]).toBe("It's 12° and overcast.");
   });
 
-  it("says plainly that it can't answer, instead of the weather", () => {
+  it("says what is missing and what still works, instead of the weather", () => {
     expect(say({ problem: "offline" })).toEqual([
       "Good evening.",
-      "I'm offline, so I can't answer you.",
-      "Timers, apps and the flashlight still work.",
+      "I'm offline, but I can do phone commands and tell the time.",
     ]);
-    expect(say({ problem: "nokey" })[1]).toMatch(/need an AI key/);
+    expect(say({ problem: "nokey" })[1]).toBe(
+      "I need an AI key, except for phone commands and the time.",
+    );
+    // What that rests on: these are recognised without a model (requests/turn.ts).
+    for (const [words, name] of [
+      ["What time is it?", "get_time"],
+      ["turn on the flashlight", "device_control"],
+    ])
+      expect(directCommand(words)?.name).toBe(name);
     const sources = { agenda: { wednesday: [row("18:00", "Call Nina")] } };
     expect(say({ problem: "offline", sources })[2]).toBe("Next at 18:00: Call Nina.");
   });
@@ -275,8 +304,11 @@ describe("what waits for the user", () => {
       ["waiting", "Send to Ann?", "Waiting for your OK, 1 h 30 min left", 0.75],
       ["setup", "Pair", "Again", null],
     ]);
+    // Each opens as itself, not as the list.
+    needs[1].open();
+    expect(onOpenWaiting).toHaveBeenLastCalledWith("Ann");
     needs[0].open();
-    expect(onOpenWaiting).toHaveBeenCalledOnce();
+    expect(onOpenWaiting).toHaveBeenLastCalledWith("Bo");
     needs[2].open();
     expect(fix.onClick).toHaveBeenCalledOnce();
   });

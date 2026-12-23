@@ -582,6 +582,9 @@ pub struct DecisionAnswerRequest {
     /// "list" when the Waiting list answered; absent for the card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// The row's `shown` as the user read it: a yes to anything else is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
 }
 
 /// One decision as it stands.

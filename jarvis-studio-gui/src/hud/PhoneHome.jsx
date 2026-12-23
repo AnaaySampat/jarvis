@@ -48,16 +48,26 @@ function StepWords({ text }) {
   );
 }
 
-/** The task's steps on a thread; only the newest when there are many. */
+/** What the sign before a step says, for TalkBack. */
+const STEP_STATE = { done: "Done", failed: "Didn’t work", now: "Now", todo: "To do" };
+
+/** The task's steps on a thread; when there are many, the ones around where it is. */
 function Steps({ task }) {
-  const from = Math.max(0, task.steps.length - STEPS_SHOWN);
-  const steps = task.steps.slice(from);
+  const all = task.steps;
+  const at = all.reduce((last, s, i) => (s.state === "todo" ? last : i), -1);
+  const from = Math.max(0, Math.min(all.length - STEPS_SHOWN, at - STEPS_SHOWN + 2));
+  const steps = all.slice(from, from + STEPS_SHOWN);
+  const after = all.length - from - steps.length;
   if (!steps.length) return null;
   return (
     <ol className="ph-steps" aria-label="Steps">
       {from > 0 && <li className="ph-steps-more">{`${from} before this`}</li>}
       {steps.map((s, i) => (
-        <li key={from + i} className={`is-${s.state}`}>
+        <li
+          key={from + i}
+          className={`is-${s.state}`}
+          aria-current={s.state === "now" ? "step" : undefined}
+        >
           <i aria-hidden="true">
             {s.state === "done" ? (
               <Icon name="check" size={18} />
@@ -68,10 +78,12 @@ function Steps({ task }) {
             ) : null}
           </i>
           <span>
+            <span className="ph-sr">{STEP_STATE[s.state]}: </span>
             <StepWords text={s.text} />
           </span>
         </li>
       ))}
+      {after > 0 && <li className="ph-steps-more">{`${after} after this`}</li>}
     </ol>
   );
 }
@@ -188,13 +200,17 @@ function CopyAnswer({ text }) {
   );
 }
 
+/** The ask bar and the things to say above it: focus moving between them keeps both. */
+const inTyping = (el) => Boolean(el?.closest?.(".ph-say, .ph-field"));
+
 /** Where the orb stands: HomeStage draws it on this box, and the box is what you tap. The
- *  Iron Man reactor (`own`) is its own drawing and button, so it goes inside. */
-function OrbPlace({ mood, ring = false, own, onTap }) {
+ *  Iron Man reactor (`own`) is its own drawing and button, so it goes inside. No `tap`: the
+ *  orb isn't here (no room) or a tap would do nothing. */
+function OrbPlace({ mood, ring = false, own, onTap, tap = true }) {
   if (own) return <div className={`ph-orb ph-orb--${mood} ph-orb--own`}>{own}</div>;
   return (
     <div className={`ph-orb ph-orb--${mood}${ring ? " has-ring" : ""}`} data-orb={mood}>
-      {mood !== "working" && (
+      {tap && mood !== "working" && (
         <button
           type="button"
           className="ph-orb-tap"
@@ -206,13 +222,21 @@ function OrbPlace({ mood, ring = false, own, onTap }) {
   );
 }
 
+/** After "Hey Jarvis" the phone itself hears when you stop (`bySelf`); a tap can't end it. */
+const doneHint = (bySelf) => (bySelf ? "I’ll go when you stop talking" : "Tap me when you’re done");
+
 /** The orb over a conversation, while JARVIS listens or hasn't answered: it stands on the
  *  bar, in a space of its own, so the words above stay readable. */
-export function Rise({ listening, own, onListen }) {
+export function Rise({ listening, bySelf, own, onListen }) {
   return (
     <div className="ph-rise">
-      <OrbPlace mood={listening ? "listening" : "working"} own={own} onTap={onListen} />
-      {listening && <p className="ph-hint">Tap me when you’re done</p>}
+      <OrbPlace
+        mood={listening ? "listening" : "working"}
+        own={own}
+        onTap={onListen}
+        tap={!bySelf}
+      />
+      {listening && <p className="ph-hint">{doneHint(bySelf)}</p>}
     </div>
   );
 }
@@ -239,18 +263,44 @@ export default function PhoneHome({
   onCloseTyping,
   onListen,
   hasHistory = false,
+  apart = false, // the running task isn't this chat's: it came from the PC, a routine…
+  bySelf = false,
+  fits = true, // HomeStage: the orb has room where the page wants it
 }) {
   const end = useRef(null);
+  const start = useRef(null);
   const latest = thread[thread.length - 1];
   const chat = view.name === "chat";
-  const { task, needs = [], lines = [] } = feed;
-  // The newest request (and then its answer) scrolls into view as it arrives.
+  const { task, needs = [], lines = [], events = [] } = feed;
+  const waitingRows = needs.filter((n) => n.kind === "waiting");
+  // The newest request (and then its answer) scrolls into view as it arrives. An answer
+  // longer than the screen starts at its beginning.
   useEffect(() => {
-    if (chat) end.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+    if (!chat || !end.current?.scrollIntoView) return;
+    const room = end.current.closest(".home-main")?.clientHeight ?? 0;
+    const tall =
+      answered(latest?.a) &&
+      end.current.getBoundingClientRect().bottom - start.current.getBoundingClientRect().top > room;
+    if (tall) start.current.scrollIntoView({ block: "start", behavior: "smooth" });
+    else end.current.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [chat, view.rise, thread.length, latest?.a]);
   useAndroidBack(view.name === "typing", onCloseTyping);
 
-  const orb = (mood) => <OrbPlace mood={mood} ring={ring} own={bigCore} onTap={onListen} />;
+  const orb = (mood) => (
+    <OrbPlace
+      mood={mood}
+      ring={ring}
+      own={bigCore}
+      onTap={onListen}
+      tap={fits && !(bySelf && mood === "listening")}
+    />
+  );
+  // It can run out while something else is on screen, so it shows in every view.
+  const waits = waitingRows.length > 0 && (
+    <div className="ph-low">
+      <Needs needs={waitingRows} />
+    </div>
+  );
 
   if (chat) {
     // The tools a reply used (running, done or failed), the same list the chat shows, so
@@ -281,7 +331,8 @@ export default function PhoneHome({
     // Not `said`: an answer that is only a table or code has no words and still shows.
     const shown = Boolean(answer?.text?.trim());
     const size = said.length <= 70 ? "short" : "long";
-    const waiting = needs.filter((n) => n.kind === "waiting");
+    const over = answered(answer);
+    const separate = apart && over && task;
     return (
       <section className="ph ph--answer" aria-label="JARVIS">
         {thread.slice(0, -1).map(({ q, a }, i) => (
@@ -295,7 +346,9 @@ export default function PhoneHome({
             )}
           </div>
         ))}
-        <p className="ph-q">{plain(latest.q.text)}</p>
+        <p className="ph-q" ref={start}>
+          {plain(latest.q.text)}
+        </p>
         {answer && (shown || answer.actions?.length || answer.toolActivity?.length) ? (
           <div className={`ph-a ph-a--${size}`} aria-live="polite">
             {tools(answer)}
@@ -304,7 +357,7 @@ export default function PhoneHome({
         ) : null}
         {/* Until the reply's words come: under its tools while they run. A reply that
             ended with tools only (all failed, say) has no words to wait for. */}
-        {!answered(answer) && (
+        {!over && (
           <p className="ph-wait" role="status">
             {(status === "working" && taskLine(task, latest.q.text)) ||
               // A tool row running above: it is working, not thinking (device run 2026-12-17).
@@ -315,8 +368,8 @@ export default function PhoneHome({
               "Thinking…"}
           </p>
         )}
-        {task && status !== "idle" && <Steps task={task} />}
-        {answer && status === "idle" && (
+        {task && status !== "idle" && !separate && <Steps task={task} />}
+        {answer && (status === "idle" || separate) && (
           <div className="ph-after">
             {said && <CopyAnswer key={latest.q.id} text={answer.text} />}
             <button type="button" onClick={onOpenChat}>
@@ -329,10 +382,16 @@ export default function PhoneHome({
             )}
           </div>
         )}
+        {separate && (
+          <div className="ph-apart">
+            <p role="status">{task.goal || BUSY_LINE.working}</p>
+            <Steps task={task} />
+          </div>
+        )}
         <span ref={end} aria-hidden="true" />
-        {waiting.length > 0 && (
+        {waitingRows.length > 0 && (
           <div className="ph-low ph-low--chat">
-            <Needs needs={waiting} />
+            <Needs needs={waitingRows} />
           </div>
         )}
       </section>
@@ -345,8 +404,9 @@ export default function PhoneHome({
         {orb("listening")}
         <div className="ph-hello" role="status">
           <h1 className="ph-heard">I’m listening</h1>
-          <p className="ph-hint">Tap me when you’re done</p>
+          <p className="ph-hint">{doneHint(bySelf)}</p>
         </div>
+        {waits}
       </section>
     );
 
@@ -358,6 +418,7 @@ export default function PhoneHome({
         </p>
         {task && <Steps task={task} />}
         {orb("working")}
+        {waits}
       </section>
     );
 
@@ -368,7 +429,7 @@ export default function PhoneHome({
         run: () => runRoutine(runAction, onSend, r.name),
       })),
       ...STARTERS.map((text) => ({ text, run: () => onAsk(text) })),
-    ].slice(0, 3);
+    ].slice(0, waits ? 2 : 3);
     return (
       <section className="ph ph--middle ph--typing" aria-label="JARVIS">
         {orb("typing")}
@@ -376,6 +437,9 @@ export default function PhoneHome({
             before the tap lands. */}
         <div
           className="ph-say"
+          onBlur={(e) => {
+            if (!inTyping(e.relatedTarget)) onCloseTyping();
+          }}
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -405,6 +469,7 @@ export default function PhoneHome({
             More things to say
           </button>
         </div>
+        {waits}
       </section>
     );
   }
@@ -418,6 +483,14 @@ export default function PhoneHome({
             <span key={line}>{line.replace(/'/g, "’")} </span>
           ))}
         </h1>
+        {/* The ring round the orb, for TalkBack. */}
+        {events.length > 0 && (
+          <ul className="ph-sr" aria-label="In the next twelve hours">
+            {events.map((e) => (
+              <li key={`${e.at} ${e.label}`}>{`${e.time}: ${e.label}`}</li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="ph-low">
         {agentRow}
@@ -443,7 +516,8 @@ export default function PhoneHome({
 /* The one bar to type or talk. Its right end is the talk button: the orb itself when it
    isn't standing somewhere bigger (`orbHere`; HomeStage draws it on the data-orb box), a
    microphone when it is. It becomes Send once something is typed, and Stop is beside it
-   while JARVIS is busy. `Core` is the Iron Man reactor, which draws itself. The + holds what
+   while JARVIS is busy, also with something typed. `Core` is the Iron Man reactor, which
+   draws itself, here only when it isn't in the middle of the page. The + holds what
    goes with a request (a photo, a web search) and the routines, one tap to run. `pet` is
    Blip (src/pet/HomePet.jsx), sitting on the bar's edge when it's switched on. */
 export function Composer({
@@ -462,6 +536,7 @@ export function Composer({
   more,
   pet = null,
   orbHere = true,
+  bySelf = false,
   onTyping,
 }) {
   const [text, setText] = useState("");
@@ -503,6 +578,11 @@ export function Composer({
     closeMenu();
     fileRef.current?.click();
   };
+  // Talking, stopping or cancelling ends the typing; what was typed stays in the box.
+  const instead = (run) => () => {
+    onTyping?.(false);
+    run?.();
+  };
   // While JARVIS is busy the bar says so: it can't take the next request yet.
   const hint =
     status === "listening"
@@ -515,7 +595,13 @@ export function Composer({
   return (
     <div className={`ph-bar ph-bar--${busy && status === "idle" ? "working" : status}`}>
       <span className="ph-glow" aria-hidden="true" />
-      <form className="ph-field" onSubmit={submit}>
+      <form
+        className="ph-field"
+        onSubmit={submit}
+        onBlur={(e) => {
+          if (!inTyping(e.relatedTarget)) onTyping?.(false);
+        }}
+      >
         {/* Blip, perched on the bar's top edge (src/pet/). */}
         {pet}
         {more && (
@@ -535,7 +621,10 @@ export function Composer({
             type="button"
             className="ph-chip"
             aria-label="Web search on for the next request. Turn it off"
-            onClick={() => more.onSearchNext(false)}
+            onClick={() => {
+              onTyping?.(false); // the chip goes, and the focus with it
+              more.onSearchNext(false);
+            }}
           >
             <Icon name="globe" size={15} />
             Web
@@ -551,58 +640,54 @@ export function Composer({
             onWarm?.();
             onTyping?.(true);
           }}
-          onBlur={() => onTyping?.(false)}
           placeholder={hint}
           aria-label="Ask JARVIS"
           enterKeyHint="send"
         />
+        {busy && (
+          <button
+            type="button"
+            className="ph-go ph-go--stop"
+            onClick={instead(onStop)}
+            aria-label="Stop"
+          >
+            Stop
+          </button>
+        )}
+        {status === "listening" && onCancelListen && (
+          <button type="button" className="ph-cancel" onClick={instead(onCancelListen)}>
+            Cancel
+          </button>
+        )}
         {typed ? (
           <button type="submit" className="ph-go ph-go--send" aria-label="Send">
             <Icon name="arrowUp" size={22} strokeWidth={2} />
           </button>
-        ) : busy ? (
-          <>
-            <button type="button" className="ph-go ph-go--stop" onClick={onStop} aria-label="Stop">
-              Stop
-            </button>
-            {/* It has answered and is still speaking: the orb is back in the bar. */}
-            {orbHere && !Core && <span className="ph-dock" data-orb="dock" aria-hidden="true" />}
-          </>
+        ) : busy || bySelf ? (
+          // Nothing to tap, but the orb may be here: JARVIS has answered and is speaking.
+          orbHere && !Core && <span className="ph-dock" data-orb="dock" aria-hidden="true" />
+        ) : Core && orbHere ? (
+          <span className="ph-go ph-go--orb">
+            <Core
+              status={status}
+              rgb={rgb}
+              paused={paused}
+              onClick={instead(onListen)}
+              label={status === "listening" ? "Send now" : "Talk"}
+            />
+          </span>
         ) : (
-          <>
-            {status === "listening" && onCancelListen && (
-              <button type="button" className="ph-cancel" onClick={onCancelListen}>
-                Cancel
-              </button>
+          <button
+            type="button"
+            className="ph-go ph-go--talk"
+            data-orb={orbHere ? "dock" : undefined}
+            onClick={instead(onListen)}
+            aria-label={status === "listening" ? "Send now" : "Talk"}
+          >
+            {!orbHere && (
+              <Icon name={status === "listening" ? "arrowUp" : "mic"} size={22} strokeWidth={1.8} />
             )}
-            {Core ? (
-              <span className="ph-go ph-go--orb">
-                <Core
-                  status={status}
-                  rgb={rgb}
-                  paused={paused}
-                  onClick={onListen}
-                  label={status === "listening" ? "Send now" : "Talk"}
-                />
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="ph-go ph-go--talk"
-                data-orb={orbHere ? "dock" : undefined}
-                onClick={onListen}
-                aria-label={status === "listening" ? "Send now" : "Talk"}
-              >
-                {!orbHere && (
-                  <Icon
-                    name={status === "listening" ? "arrowUp" : "mic"}
-                    size={22}
-                    strokeWidth={1.8}
-                  />
-                )}
-              </button>
-            )}
-          </>
+          </button>
         )}
       </form>
       {more && (

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -22,6 +23,7 @@ vi.mock("../brain/platform", async (importOriginal) => ({
 }));
 vi.mock("../brain/decisions", () => ({ collectDecisions: vi.fn(async () => []) }));
 import { runSchedule } from "../brain/schedule/store";
+import { useActivityTimers } from "../gestures/timers";
 import { useHomeFeed } from "./useHomeFeed";
 
 const NOW = new Date(2026, 11, 23, 17, 40, 30).getTime();
@@ -102,6 +104,55 @@ it("stops while JARVIS is hidden and catches up when it comes back", async () =>
   expect(h.feed.events).toEqual([]);
 });
 
+it("stops while something covers the home, and catches up when it's gone", async () => {
+  agenda([row("17:42", "Tea"), row("23:00", "Bed")]);
+  const h = await home({ paused: true });
+  await pass(10 * 60_000);
+  expect(native.reminderList).not.toHaveBeenCalled();
+  expect(h.labels()).toEqual(["Tea", "Bed"]);
+  // What waits is read all the same: its sheet is one of the things that cover the home.
+  expect(native.decisionList.mock.calls.length).toBeGreaterThan(30);
+  await h.redraw({ paused: false });
+  expect(h.labels()).toEqual(["Bed"]);
+  expect(native.reminderList).toHaveBeenCalledTimes(1);
+});
+
+it("shows a timer as it starts and lets it go the second it is up", async () => {
+  const host = {
+    startTimer: async ({ token, seconds, label }) => ({
+      ok: true,
+      timers: [
+        { id: token, seconds, label, deadline: Date.now() + seconds * 1000, state: "running" },
+      ],
+    }),
+    cancelTimer: async () => ({ ok: true }),
+  };
+  let timers;
+  function Activity() {
+    const t = useActivityTimers(host);
+    useEffect(() => {
+      timers = t;
+    });
+    return null;
+  }
+  const h = await home();
+  let activity;
+  await act(async () => {
+    activity = create(<Activity />);
+  });
+  await act(async () => void (await timers.start(10, "Boil")));
+  expect(h.labels()).toEqual(["Boil"]); // 17:40:30, long before the minute
+  await pass(9_000);
+  expect(h.labels()).toEqual(["Boil"]);
+  await pass(1_100); // 17:40:40
+  expect(h.labels()).toEqual([]);
+  await act(async () => void (await timers.start(60, "Rest")));
+  expect(h.labels()).toEqual(["Rest"]);
+  await act(async () => void (await timers.cancel(timers.timers[0].id)));
+  expect(h.labels()).toEqual([]);
+  await act(async () => activity.unmount());
+});
+
 it("keeps what it had when the phone can't be read, and never throws", async () => {
   native.reminderList.mockResolvedValueOnce([{ id: "r", text: "Bins", at: NOW + 3_600_000 }]);
   const h = await home();
@@ -156,5 +207,5 @@ it("puts a parked send before what setup is missing", async () => {
   expect(h.feed.needs[0].left).toBeCloseTo(1, 1);
   expect(h.feed.lines[1]).toMatch(/offline/);
   h.feed.needs[0].open();
-  expect(onOpenWaiting).toHaveBeenCalledOnce();
+  expect(onOpenWaiting).toHaveBeenCalledWith("d");
 });

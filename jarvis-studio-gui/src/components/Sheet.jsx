@@ -2,12 +2,47 @@
 // (Conversation, Capabilities, Device, Skills). Full-screen on a phone, a floating
 // panel on a wide screen. Portalled to <body>: the HUD's own overlays lived inside
 // the scaled HUD tree, and on the phone their panels came out see-through.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useAndroidBack } from "../hooks/useAndroidBack";
+import { countSheet } from "./sheetOpen";
 
 export const WIDE_QUERY = "(min-width: 760px)";
+
+const STOPS =
+  "button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary, [tabindex]:not([tabindex='-1'])";
+
+/** Keeps Tab inside an open sheet, starts there, and gives the focus back at the end. */
+function useSheetFocus(open, box) {
+  useEffect(() => {
+    if (!open) return undefined;
+    countSheet(1);
+    const panel = box.current;
+    const before = globalThis.document?.activeElement;
+    if (panel && !panel.contains(before)) panel.focus({ preventScroll: true });
+    const onTab = (e) => {
+      if (e.key !== "Tab" || e.defaultPrevented) return;
+      const stops = [...panel.querySelectorAll(STOPS)].filter((el) => el.getClientRects().length);
+      if (!stops.length) return;
+      const at = document.activeElement;
+      const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (at !== edge && at !== panel && panel.contains(at)) return;
+      if (at === panel && !e.shiftKey) return; // the browser goes to the first one
+      e.preventDefault();
+      (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+    };
+    panel?.addEventListener("keydown", onTab);
+    return () => {
+      countSheet(-1);
+      panel?.removeEventListener("keydown", onTab);
+      // Only if nobody else took it: closing can open something that wants the focus.
+      const now = globalThis.document?.activeElement;
+      if (panel && (!now || now === document.body || panel.contains(now)))
+        before?.focus?.({ preventScroll: true });
+    };
+  }, [open, box]);
+}
 
 /**
  * @param {{open: boolean, title: string, sub?: string, onClose: () => void, onBack?: () => void,
@@ -39,11 +74,16 @@ export default function Sheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onBack, onClose]);
 
+  const box = useRef(null);
+  useSheetFocus(open, box);
+
   if (!open) return null;
   return createPortal(
     <div className="settings-overlay" onClick={onClose}>
       <div
         className={`sp ${wide ? "sp--float" : ""} ${className}`}
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}

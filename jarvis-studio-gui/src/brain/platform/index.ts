@@ -264,6 +264,8 @@ export interface DecisionView {
   ok: boolean;
   summary: string;
   payload: Record<string, unknown>;
+  /** Stands for what this row says and would do: a yes hands it back (`answer`). */
+  shown?: string;
 }
 
 /** An answer to a decision: Send / Cancel for a send or call; "pick:N" (the Nth person
@@ -282,11 +284,14 @@ export interface DecisionRouter {
   ): Promise<string | null>;
   /** The in-app card's answer. "send" runs the action natively and answers with its
    *  result; an answer that came second gets `error: "already_…"` and the row. `by`
-   *  "list": from the Waiting list, where no turn reports it, so `decisionTake` does. */
+   *  "list": from the Waiting list, where no turn reports it, so `decisionTake` does.
+   *  `shown`: the row's own, as the user read it. A "send" is then refused, with `error:
+   *  "changed"` and the row as it is now, when it was edited since. */
   answer(
     id: string,
     answer: DecisionAnswer,
     by?: "list",
+    shown?: string,
   ): Promise<ToolResult & { decision?: DecisionView }>;
   status(id: string): Promise<DecisionView | null>;
   /** Edit: an open message's new words, by compare-and-set (never sends). */
@@ -1141,25 +1146,18 @@ const decisionRouter: DecisionRouter = {
     });
     return res?.ok && res.id ? res.id : null;
   },
-  async answer(id, answer, by) {
+  async answer(id, answer, by, shown) {
     if (!inTauri()) return { ok: false, summary: "This only works on the device." };
+    const args = { id, answer, ...(by ? { by } : {}), ...(shown ? { shown } : {}) };
     const call = () =>
-      invoke<NativeReply & { decision?: DecisionView }>("plugin:phone|decision_answer", {
-        id,
-        answer,
-        ...(by ? { by } : {}),
-      });
+      invoke<NativeReply & { decision?: DecisionView }>("plugin:phone|decision_answer", args);
     // A send is an effect: bounded and tracked like comm_action, never reissued.
     const res =
       answer === "send"
         ? ((await nativeOutcomes.call(call, PHONE_INVOKE_TIMEOUT_MS)) as NativeReply & {
             decision?: DecisionView;
           })
-        : await phoneJson<NativeReply & { decision?: DecisionView }>("decision_answer", {
-            id,
-            answer,
-            ...(by ? { by } : {}),
-          });
+        : await phoneJson<NativeReply & { decision?: DecisionView }>("decision_answer", args);
     const out: ToolResult & { decision?: DecisionView } = toResult(res);
     if (res?.decision) out.decision = res.decision;
     return out;
@@ -1243,10 +1241,12 @@ export async function decisionTake(): Promise<DecisionView[]> {
 
 /** What still waits for an answer on the phone, newest first: sends, calls and "which
  *  one?" questions, parked or not (Decisions.kt). The app's
- *  Waiting list answers them with the same router as the card. Empty off-device. */
-export async function decisionList(): Promise<DecisionView[]> {
+ *  Waiting list answers them with the same router as the card. Empty off-device; null when
+ *  the phone couldn't be read, which isn't "nothing waits". */
+export async function decisionList(): Promise<DecisionView[] | null> {
+  if (!inTauri()) return [];
   const res = await phoneJson<{ decisions?: DecisionView[] }>("decision_list", {});
-  return Array.isArray(res?.decisions) ? res.decisions : [];
+  return Array.isArray(res?.decisions) ? res.decisions : null;
 }
 
 /** A later-day reminder still to ring (ReminderAlarms.kt): its id (moment|text), its

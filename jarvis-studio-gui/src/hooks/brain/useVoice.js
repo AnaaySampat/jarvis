@@ -19,7 +19,11 @@ import {
   sttErrorText,
   transcribe,
 } from "../../brain/platform/stt";
-import { syncWakeWord, withoutRepeatedWake } from "../../brain/platform/wakeword";
+import {
+  cancelWakeCommand,
+  syncWakeWord,
+  withoutRepeatedWake,
+} from "../../brain/platform/wakeword";
 import { BargeInWatch } from "../../brain/platform/bargeIn";
 import { saveStored } from "./storage";
 import { BUSY_WARNING, SPEECH_STOP_WAIT_MS } from "./shared";
@@ -125,6 +129,12 @@ export function useVoice({
 }) {
   const micRef = useRef(null); // MicRecorder (push-to-talk)
   const listenGenerationRef = useRef(0);
+  // A recording being written out: counts the cancels, so one that was cancelled meanwhile
+  // is never sent (finishListen).
+  const cancelsRef = useRef(0);
+  const transcribingRef = useRef(false);
+  // "Hey Jarvis" is recording the command: native does, and ends it by itself at a pause.
+  const [wakeRecording, setWakeRecording] = useState(false);
   // Hard ceiling on one push-to-talk recording (see startListen).
   const listenTimerRef = useRef(undefined);
   const finishListenRef = useRef(null);
@@ -221,10 +231,16 @@ export function useVoice({
     ],
   );
 
+  // Nothing that was said is sent: not what is being recorded (here or by "Hey Jarvis"),
+  // and not a recording that is just being written out. Stop comes here too.
   const cancelListen = useCallback(async () => {
     listenGenerationRef.current++;
+    cancelsRef.current++;
+    cancelWakeCommand();
     clearTimeout(listenTimerRef.current);
     const wasListening = listeningRef.current;
+    const wasWriting = transcribingRef.current;
+    transcribingRef.current = false;
     listeningRef.current = false;
     chainRef.current = null; // cancelled: the first part goes too
     followUpRef.current = false;
@@ -236,7 +252,7 @@ export function useVoice({
         /* Discard, never transcribe. */
       }
     }
-    if (wasListening && !busyRef.current) setStatus("idle");
+    if ((wasListening || wasWriting) && !busyRef.current) setStatus("idle");
   }, [listeningRef, busyRef, setStatus]);
 
   // Every spoken request goes out here: tap-to-talk, the assistant button and "Hey
@@ -290,6 +306,8 @@ export function useVoice({
       clearTimeout(listenTimerRef.current);
       listeningRef.current = false;
       setStatus("thinking");
+      const cancels = cancelsRef.current;
+      transcribingRef.current = true;
       let blob = null;
       try {
         blob = await micRef.current.stop();
@@ -310,9 +328,12 @@ export function useVoice({
           });
         } catch (e) {
           failed = true;
-          pushWarning("Transcription failed: " + sttErrorText(e));
+          if (cancels === cancelsRef.current)
+            pushWarning("Transcription failed: " + sttErrorText(e));
         }
       }
+      if (cancels !== cancelsRef.current) return;
+      transcribingRef.current = false;
       // An auto-send may have heard nothing: don't send what Whisper invents for silence.
       // "Okay" answers a question when someone did speak, but is never the rest of a chain.
       if ((auto || chain) && isNoiseTranscript(text, !chain && end?.heard === true)) text = "";
@@ -365,8 +386,9 @@ export function useVoice({
   // Tap-to-talk: tap to start; it sends when you stop talking, or on a second tap.
   const triggerListen = useCallback(() => {
     if (listeningRef.current) finishListen();
-    else startListen({ autoSend: true });
-  }, [startListen, finishListen, listeningRef]);
+    // "Hey Jarvis" is recording already; a second microphone would hear it twice.
+    else if (!wakeCaptureRef.current) startListen({ autoSend: true });
+  }, [startListen, finishListen, listeningRef, wakeCaptureRef]);
 
   // A voice request that comes while JARVIS is busy (the assistant button, "Hey Jarvis"):
   // a reply being spoken stops, so the request can be heard; a turn still working says
@@ -569,6 +591,7 @@ export function useVoice({
             // and gets its "thinking" back after.
             onStatus: (s) => {
               wakeCaptureRef.current = s === "listening";
+              setWakeRecording(s === "listening");
               if (s === "listening") setStatus("listening");
               else
                 setStatus((cur) =>
@@ -619,6 +642,7 @@ export function useVoice({
     assistCompact,
     leaveAssist,
     wakeTriggered,
+    wakeRecording,
     alwaysOn,
     setAlwaysOnMode,
   };

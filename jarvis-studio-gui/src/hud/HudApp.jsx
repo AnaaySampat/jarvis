@@ -9,7 +9,15 @@ import HeaderTools from "./HeaderTools";
    holds the look (colours, font, corners, glow, card style, centrepiece, gauges,
    background) and the layout (density, which cards show, and in what order). */
 
-import { cloneElement, isValidElement, useState, useEffect, useCallback, useRef } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import "./hud.css";
 import "./home.css";
@@ -19,6 +27,8 @@ import Orb from "./Orb";
 import Reactor, { Waveform } from "./Reactor";
 import Depth from "./Depth";
 import Icon from "../components/Icon";
+import { useSheetOpen } from "../components/sheetOpen";
+import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
 import { DEFAULT_TELEMETRY } from "./hudConstants";
 import {
   SystemWidget,
@@ -33,6 +43,7 @@ import { isOffline } from "../brain/tools/httpClient";
 import { androidPlatform } from "../brain/platform";
 import PhoneHome, { Composer, Rise } from "./PhoneHome";
 import HomeStage from "./HomeStage";
+import { readable } from "./homeOrb/colour";
 import WaitingSheet from "./WaitingSheet";
 import { chatThread, homeView } from "./homeView";
 import { useHomeFeed } from "./useHomeFeed";
@@ -216,6 +227,7 @@ export function JarvisHUD({
   onOpenRemote,
   onListen,
   onCancelListen,
+  wakeRecording = false,
   conversationMode,
   onConversationMode,
   searchNext,
@@ -347,7 +359,13 @@ export function JarvisHUD({
 
   // A task from the PC or the operator runs without a turn of its own, so the status
   // can be idle while it works: the running task still says what JARVIS is doing.
-  const shownStatus = status === "idle" && activeTask ? "working" : status;
+  // On the phone a turn whose tools are running is working, not thinking, everywhere at once.
+  const toolRuns =
+    IS_MOBILE &&
+    status === "thinking" &&
+    messages[messages.length - 1]?.toolActivity?.some((r) => LIVE_TOOL_STATES.has(r.state));
+  const apart = status === "idle" && Boolean(activeTask);
+  const shownStatus = apart || toolRuns ? "working" : status;
   const petOn = usePetEnabled();
   // The same Blip beside the STOP during a phone task (CompanionOverlay.kt).
   useCompanionSync(c.accent, IS_MOBILE);
@@ -376,14 +394,22 @@ export function JarvisHUD({
   /* ── the phone's home ── */
   const homeRef = useRef(null);
   const [typing, setTyping] = useState(false);
-  const [waitingOpen, setWaitingOpen] = useState(false);
+  const [waitingOpen, setWaitingOpen] = useState(null); // {id}: the one that was tapped
+  const [fits, setFits] = useState(true); // the orb has room in the page (HomeStage)
   const [light, setLight] = useState(null); // the orb's second colour, for its glow
-  const thread = chatThread(messages);
-  const [resting, showChat] = useHomeRest(thread, shownStatus);
+  // A sheet over the home hides it as much as another screen does.
+  const sheetOpen = useSheetOpen();
+  const hidden = covered || (IS_MOBILE && sheetOpen);
+  const thread = useMemo(() => chatThread(messages), [messages]);
+  // By the chat's own status: a task from elsewhere doesn't bring an old chat back.
+  const [resting, showChat] = useHomeRest(thread, status, IS_MOBILE);
+  const routines = IS_MOBILE ? listRoutines() : [];
   const feed = useHomeFeed({
     enabled: IS_MOBILE,
+    paused: covered,
     weather,
-    activeTask,
+    routines,
+    activeTask: IS_MOBILE ? activeTask : null,
     toFix: IS_MOBILE
       ? readinessRows({
           sysInfo,
@@ -398,30 +424,40 @@ export function JarvisHUD({
           onOpenNetwork: () => void androidPlatform.system.control("wifi"),
         }).filter((r) => r.tone === "warn")
       : [],
-    onOpenWaiting: () => setWaitingOpen(true),
+    onOpenWaiting: (id) => setWaitingOpen({ id: id ?? null }),
   });
   const view = homeView({ status: shownStatus, thread, resting, typing });
   // The orb stands in the bar unless the home has a bigger place for it.
-  const orbInBar = view.name === "chat" && !view.rise;
-  const orbRings = {
-    hello: feed.events?.length ? { kind: "day", now: feed.now, events: feed.events } : null,
-    working: feed.task && {
-      kind: "steps",
-      done: feed.task.done,
-      total: feed.task.total,
-      running: true,
-    },
-  };
+  const orbInBar = (view.name === "chat" && !view.rise) || !fits;
+  const { now: feedNow, events: feedEvents, task: feedTask } = feed;
+  const orbRings = useMemo(
+    () => ({
+      hello: feedEvents?.length ? { kind: "day", now: feedNow, events: feedEvents } : null,
+      working: feedTask && {
+        kind: "steps",
+        done: feedTask.done,
+        total: feedTask.total,
+        running: true,
+      },
+    }),
+    [feedNow, feedEvents, feedTask],
+  );
 
   const bigCore = reactor && (
     <Reactor
       status={shownStatus}
       rgb={c.rgb}
-      paused={covered}
+      paused={hidden}
       onClick={busy ? onStop : onListen}
       label={busy ? "Stop" : shownStatus === "listening" ? "Send now" : "Talk to JARVIS"}
     />
   );
+
+  // The user's colour, never too dark to read: here, and for the sheets outside the home.
+  const accent = readable(c.accent);
+  useEffect(() => {
+    if (IS_MOBILE) document.documentElement.style.setProperty("--accent-readable", accent);
+  }, [accent]);
 
   const agentPlaceholder =
     agentMode && activeAgent !== "auto" ? `Ask the ${agentById(activeAgent).name} agent…` : "";
@@ -432,7 +468,11 @@ export function JarvisHUD({
   return (
     <div
       className={`hud home home--bg-${background} home--${density} home--font-${sc.font || "clean"} home--cards-${sc.cards || "clean"}${IS_MOBILE ? ` home--phone home--on-${view.name}${reactor ? "" : " home--orb"}` : ""}`}
-      style={light ? { ...lookStyle, "--j-light": light } : lookStyle}
+      style={
+        IS_MOBILE
+          ? { ...lookStyle, "--j-accent": accent, ...(light && { "--j-light": light }) }
+          : lookStyle
+      }
       ref={homeRef}
     >
       <div className="home-bg" aria-hidden="true">
@@ -442,7 +482,7 @@ export function JarvisHUD({
             status={shownStatus}
             rgb={c.rgb}
             lift={IS_MOBILE ? 0.42 : 0}
-            paused={covered || lowBattery(d)}
+            paused={hidden || lowBattery(d)}
           />
         )}
       </div>
@@ -452,8 +492,9 @@ export function JarvisHUD({
           rootRef={homeRef}
           rings={orbRings}
           accent={c.accent}
-          paused={covered}
+          paused={hidden}
           onLight={setLight}
+          onFits={setFits}
         />
       )}
       {hudCards && <div className="im-frame" aria-hidden="true" />}
@@ -518,7 +559,7 @@ export function JarvisHUD({
               ring={Boolean(orbRings.hello)}
               bigCore={bigCore}
               onCheckSetup={() => onOpenSettings("doctor")}
-              routines={listRoutines()}
+              routines={routines}
               onAsk={ask}
               onSend={onSend}
               runAction={runAction}
@@ -529,7 +570,13 @@ export function JarvisHUD({
               onStopTask={onStopTask}
               onOpenHistory={openHistory}
               onOpenIdeas={() => setCapsOpen(true)}
-              onCloseTyping={() => document.activeElement?.blur?.()}
+              onCloseTyping={() => {
+                document.activeElement?.blur?.();
+                setTyping(false);
+              }}
+              apart={apart}
+              bySelf={wakeRecording}
+              fits={fits}
               onListen={onListen}
               hasHistory={conversations.length > 0}
             />
@@ -619,16 +666,22 @@ export function JarvisHUD({
       </main>
 
       {IS_MOBILE && view.rise && (
-        <Rise listening={shownStatus === "listening"} own={bigCore} onListen={onListen} />
+        <Rise
+          listening={shownStatus === "listening"}
+          bySelf={wakeRecording}
+          own={bigCore}
+          onListen={onListen}
+        />
       )}
       {IS_MOBILE && (
         <Composer
           Core={reactor ? Reactor : null}
           orbHere={orbInBar}
+          bySelf={wakeRecording}
           onTyping={setTyping}
           onCancelListen={onCancelListen}
           rgb={c.rgb}
-          paused={covered}
+          paused={hidden}
           status={shownStatus}
           busy={busy}
           wakeOn={wakeActive(sysInfo)}
@@ -665,7 +718,7 @@ export function JarvisHUD({
             )
           }
           more={{
-            routines: listRoutines(),
+            routines,
             runRoutine: (name) => runRoutine(runAction, onSend, name),
             onPhoto: onUpload,
             searchNext,
@@ -677,8 +730,9 @@ export function JarvisHUD({
 
       {IS_MOBILE && (
         <WaitingSheet
-          open={waitingOpen}
-          onClose={() => setWaitingOpen(false)}
+          open={Boolean(waitingOpen)}
+          only={waitingOpen?.id ?? null}
+          onClose={() => setWaitingOpen(null)}
           waiting={feed.waiting}
         />
       )}

@@ -38,6 +38,51 @@ class DecisionCoreTest {
         assertEquals(null to "unknown answer", DecisionCore.answerState(d, "yes", now))
     }
 
+    /** An Edit on the notification keeps the id: a Send pressed under the old words must not
+     *  send the new ones (review, 2026-12-23). */
+    @Test
+    fun aYesStandsOnlyForTheWordsThatWereShown() {
+        val d = opened()
+        val read = DecisionCore.toJson(d, now).getString("shown")
+        assertEquals("approved" to null, DecisionCore.answerState(d, "send", now + 1, read))
+        val (body, payload) = DecisionCore.edited(d, "running late", now + 1).first!!
+        val edited = d.copy(body = body, payloadJson = payload)
+        assertEquals(null to "changed", DecisionCore.answerState(edited, "send", now + 2, read))
+        // Read again, it goes; and a no needs no second look.
+        val again = DecisionCore.toJson(edited, now + 2).getString("shown")
+        assertEquals("approved" to null, DecisionCore.answerState(edited, "send", now + 3, again))
+        assertEquals("declined" to null, DecisionCore.answerState(edited, "cancel", now + 3, read))
+        // The notification's buttons and the card don't say what they showed.
+        assertEquals("approved" to null, DecisionCore.answerState(edited, "send", now + 3))
+        // First answer still wins, and a late one is told so, not that it changed.
+        assertEquals(null to "already_done", DecisionCore.answerState(edited.copy(state = "done"), "send", now + 3, read))
+        assertEquals(null to "already_expired", DecisionCore.answerState(edited, "send", d.expiresAtMs, read))
+    }
+
+    /** Words past what the card's body holds (2,000) are in the payload alone. */
+    @Test
+    fun whatIsShownCoversThePayloadAndNotOnlyTheBody() {
+        val d = opened()
+        assertEquals(DecisionCore.shownAs(d), DecisionCore.shownAs(d.copy(state = "approved", answeredBy = "list")))
+        for (other in listOf(d.copy(title = "Send to Dad?"), d.copy(body = "x"), d.copy(payloadJson = payload(text = "x").toString())))
+            assertTrue(DecisionCore.shownAs(d) != DecisionCore.shownAs(other))
+    }
+
+    @Test
+    fun anAnswerThatDidNotLandSaysWhy() {
+        val d = opened()
+        // The compare-and-set lost to an Edit that landed after the row was read.
+        val (error, summary) = DecisionCore.refusal(null, d, now + 1)
+        assertEquals("changed", error)
+        assertEquals("This was changed after you opened it, so nothing went. Read it again, then tap Send.", summary)
+        assertEquals("changed", DecisionCore.refusal("changed", d, now + 1).first)
+        // Lost to another answer, or to its time.
+        assertEquals("already_answered" to "That was already answered.", DecisionCore.refusal(null, d.copy(state = "approved"), now + 1))
+        assertEquals("already_answered", DecisionCore.refusal(null, d, d.expiresAtMs).first)
+        assertEquals("already_done" to "That was already answered.", DecisionCore.refusal("already_done", d.copy(state = "done"), now + 1))
+        assertEquals("not_found", DecisionCore.refusal("not_found", null, now).first)
+    }
+
     @Test
     fun aParkedDecisionReadsExpiredAfterTwoHours() {
         val d = opened()

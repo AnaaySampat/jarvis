@@ -34,3 +34,18 @@ export function orbColours(hex) {
 }
 
 export const cssRgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
+
+const light = (c) => {
+  const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** The accent for words and controls: the user's own colour, made lighter only as far as it
+ *  takes to be read on the home's near-black (and to carry dark signs on it). */
+export function readable(hex) {
+  const c = parseHex(hex);
+  let mix = 0;
+  const at = () => c.map((v) => v + (1 - v) * mix);
+  while (mix < 1 && light(at()) < 0.2) mix += 0.05;
+  return cssRgb(at());
+}

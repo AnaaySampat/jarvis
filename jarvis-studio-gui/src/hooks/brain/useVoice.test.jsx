@@ -115,6 +115,34 @@ afterEach(async () => {
   vi.mocked(transcribe).mockClear();
 });
 
+describe("cancelling what was said", () => {
+  it("never sends a recording that was stopped while it was being written out", async () => {
+    await act(async () => voice.triggerListen());
+    let written;
+    vi.mocked(transcribe).mockImplementationOnce(() => new Promise((done) => (written = done)));
+    await act(async () => voice.triggerListen()); // the second tap: written out now
+    await act(async () => voice.cancelListen()); // Stop
+    expect(props.setStatus).toHaveBeenLastCalledWith("idle");
+    await act(async () => written("send Papa a message"));
+    expect(props.sendMessage).not.toHaveBeenCalled();
+    expect(props.pushWarning).not.toHaveBeenCalled();
+    // The next one goes as usual.
+    heard = "what time is it";
+    await act(async () => voice.triggerListen());
+    await act(async () => voice.triggerListen());
+    expect(sent.map((s) => s.text)).toEqual(["what time is it"]);
+  });
+
+  it("opens no second microphone while “Hey Jarvis” records the command", async () => {
+    await act(async () => wake.onStatus("listening"));
+    expect(voice.wakeRecording).toBe(true);
+    await act(async () => voice.triggerListen());
+    expect(mic.starts).toBe(0);
+    await act(async () => wake.onStatus("idle"));
+    expect(voice.wakeRecording).toBe(false);
+  });
+});
+
 /** "Hey Jarvis, <text>" as the wake listener hands it over. */
 async function wakeSays(text) {
   await act(async () => wake.onCommand(text, { heardAt: 1, transcribedAt: 2 }));

@@ -1847,7 +1847,8 @@ whether the keyboard is up into `hello`, `listening`, `typing`, `working` or `ch
 `PhoneHome.jsx` draws that view and `Composer` the bar; neither decides again.
 - **One orb.** A place the orb can be is an element with `data-orb`; exactly one exists in
   every state (`PhoneHome.test.jsx` checks it). `HomeStage.jsx` measures the one on screen and
-  sends the single `homeOrb/HomeOrb` there, so moving it is a CSS change. It is drawn under
+  sends the single `homeOrb/HomeOrb` there, so moving it is a CSS change; where that place is
+  too small (the keyboard is up) the bar makes one for it. It is drawn under
   the words and takes no touches: the button is the place itself. Below a radius of 34 px it
   is docked and holds still. With no change on screen, `paused` or hidden, it asks for no
   frames; `pace.js` lowers the detail once a phone can't keep up. The Iron Man look keeps its
@@ -1856,8 +1857,11 @@ whether the keyboard is up into `hello`, `listening`, `typing`, `working` or `ch
   steps. A step count is only ever shown against a total when the plan was a known list
   (`homeFeed.js` `plannedSteps`); a phone task has none.
 - **What it says** comes from `homeFeed.js`, pure and tested, fed by `useHomeFeed.js`. No data
-  means no sentence. What waits for an answer is `useWaiting.js`, shared by the phone's
-  `WaitingSheet` and the desktop's `WaitingWidget`.
+  means no sentence. What waits for an answer (`useWaiting.js`, `WaitingSheet.jsx`) has its
+  card in every view. A Send there hands back the row's `shown`, a hash of what it said, and
+  native approves only a row that still says exactly that (`Decisions.kt` `approveShown`).
+- **Covered.** An open `Sheet` counts itself (`components/sheetOpen.js`), and the home under
+  it stops drawing, as it does behind another screen or the assistant sheet.
 - **Rest.** Thirty minutes after JARVIS was last looked at, the conversation steps back behind
   the greeting ("Back to “…”"); it isn't closed (`useHomeRest.js`).
 

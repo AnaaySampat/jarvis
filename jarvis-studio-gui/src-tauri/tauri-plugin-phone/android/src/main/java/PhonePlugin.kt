@@ -436,6 +436,9 @@ internal class DecisionIdArgs {
     var answer: String = ""
     /** decision_answer: "list" from the Waiting list, otherwise the card. */
     var by: String? = null
+    /** decision_answer: the row's "shown" as the user read it; a yes to anything else is
+     *  refused. Absent: no such check. */
+    var shown: String? = null
 }
 
 @InvokeArg
@@ -3224,7 +3227,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     fun decisionAnswer(invoke: Invoke) {
         val a = invoke.parseArgs(DecisionIdArgs::class.java)
         launchCommand(invoke) {
-            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), DecisionCore.answeredFrom(a.by))
+            val out = Decisions.answer(activity, activity, a.id, a.answer.trim(), DecisionCore.answeredFrom(a.by), a.shown)
             invoke.resolve(JSObject().apply { out.keys().forEach { key -> put(key, out.get(key)) } })
         }
     }

@@ -262,7 +262,7 @@ describe("the one-clip command", () => {
     });
     (l as unknown as { on: boolean }).on = true;
     const onWake = (l as unknown as { onWake: OnWake }).onWake.bind(l);
-    return { onWake, onCommand, onError, onWakeOnly, transcribe };
+    return { l, onWake, onCommand, onError, onWakeOnly, transcribe };
   }
   const whenHeard = { heardAt: expect.any(Number), transcribedAt: expect.any(Number) };
 
@@ -284,6 +284,33 @@ describe("the one-clip command", () => {
     const [blob, o] = transcribe.mock.calls[0]!;
     expect(o).toEqual({ wake: true });
     expect(blob.type).toBe("audio/wav");
+  });
+
+  it("throws away a command that was cancelled while it was recorded or written out", async () => {
+    for (const cancelAt of ["recording", "writing"]) {
+      const { l, onWake, onCommand, onError, onWakeOnly, transcribe } =
+        listen("Hey Jarvis, call Papa.");
+      let clip: (c: { wav: string; speech: boolean }) => void = () => {};
+      vi.spyOn(l as unknown as { fetchClip: () => Promise<unknown> }, "fetchClip").mockReturnValue(
+        new Promise((done) => (clip = done)),
+      );
+      if (cancelAt === "writing")
+        transcribe.mockImplementationOnce(async () => {
+          l.cancelCommand();
+          return "Hey Jarvis, call Papa.";
+        });
+      vi.useFakeTimers();
+      const done = onWake();
+      await vi.advanceTimersByTimeAsync(10);
+      if (cancelAt === "recording") l.cancelCommand();
+      clip({ wav: WAV, speech: true });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await done;
+      expect(transcribe).toHaveBeenCalledTimes(cancelAt === "writing" ? 1 : 0);
+      expect(onCommand).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+      expect(onWakeOnly).not.toHaveBeenCalled();
+    }
   });
 
   it("drops a wake whose clip was conversation", async () => {

@@ -336,6 +336,12 @@ export function useBrain() {
     status,
     handsFree,
   });
+  // Stop also reaches a request that is still being heard or written out: no turn yet.
+  const { cancelListen } = voice;
+  const stopEverything = useCallback(() => {
+    void cancelListen();
+    stopAllTasks();
+  }, [cancelListen, stopAllTasks]);
   const { availableModels, routing, refreshModels, rerankModels, repairSetup } = useModels({
     stored,
     secretsReady,
@@ -515,7 +521,7 @@ export function useBrain() {
     assistCompact: voice.assistCompact,
     leaveAssist: voice.leaveAssist,
     stopTask,
-    stopAllTasks,
+    stopAllTasks: stopEverything,
     checkWorkflowTask: chat.checkWorkflowTask,
     resumeWorkflowTask: chat.resumeWorkflowTask,
     pauseControl: () => {},
@@ -523,6 +529,7 @@ export function useBrain() {
     finishListen: voice.finishListen,
     pttStart: voice.startListen,
     cancelListen: voice.cancelListen,
+    wakeRecording: voice.wakeRecording,
     gesturePcAction: pc.gesturePcAction,
 
     resetConversation: convo.resetConversation,

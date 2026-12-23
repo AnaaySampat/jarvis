@@ -45,6 +45,16 @@ it("gives the orb the middle of its box, as big as fits with its ring", () => {
   expect(placeIn({ ...box, height: 60 }, "typing", false)).toBeNull();
 });
 
+it("knows a chat again after a restart, whatever the store cut off it", () => {
+  const long = { q: { ...ask, id: "q9" }, a: { ...reply, id: "a9", text: "x".repeat(9000) } };
+  const many = [...Array(30).fill({ q: ask, a: reply }), long];
+  const kept = [{ ...long, a: { ...long.a, text: "x".repeat(4000) } }];
+  expect(threadMark(kept)).toBe(threadMark(many));
+  // another chat of the same length is another chat, and half an answer isn't one
+  expect(threadMark([{ ...long, q: { ...long.q, id: "q8" } }])).not.toBe(threadMark(many));
+  expect(threadMark([{ ...long, a: { ...long.a, streaming: true } }])).not.toBe(threadMark(many));
+});
+
 it("lets an old chat rest, but not a fresh one, nor one that got an answer meanwhile", () => {
   const thread = [{ q: ask, a: reply }];
   const mark = threadMark(thread);

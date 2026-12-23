@@ -42,7 +42,7 @@
 .home--phone .home-top {
   height: auto;
   min-height: 56px;
-  padding-block: 0;
+  padding-block: env(safe-area-inset-top, 0px) 0;
   border-bottom-color: transparent;
   background: none;
   backdrop-filter: none;
@@ -125,6 +125,9 @@
   max-height: 308px;
 }
 /* The keyboard is up: the sayings keep their room and the orb takes what is left. */
+.ph--typing > .ph-low {
+  flex: none;
+}
 .ph.ph--typing {
   flex: 1 1 0;
   min-height: 0;
@@ -364,8 +367,12 @@
 .ph-a .chat-tools :is(summary, code, dt, dd, li, button, .chat-tools-overview, .chat-tool-state) {
   font-size: var(--j-fs-s);
 }
-.ph-a :is(.chat-tools-overview, .chat-tool-name code) {
+.ph-a .chat-tools-overview {
   color: var(--j-text-2);
+}
+/* The tool's own name is for the chat, where its details are. */
+.ph-a .chat-tool-name code {
+  display: none;
 }
 .ph-a .chat-tool-icon {
   border: 0;
@@ -471,6 +478,25 @@
 }
 
 /* A task's steps, on the thread: done above, now pulsing. */
+/* A task that isn't this conversation's, under it. */
+.ph-apart {
+  margin-top: 12px;
+  padding-top: 22px;
+  border-top: 1px solid var(--j-line);
+}
+.ph-apart > p {
+  font-size: var(--j-fs-l);
+  line-height: 1.3;
+}
+/* Read out, not shown. */
+.ph-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .ph .ph-steps {
   margin-top: 18px;
 }
@@ -559,7 +585,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   padding: 4px 0 14px;
+}
+/* The words take what they need; the orb has the middle of what is left, and its own height
+   at the least. */
+.home--phone:has(> .ph-rise) {
+  grid-template-rows: auto minmax(0, auto) minmax(min-content, 1fr) auto;
 }
 .ph-rise .ph-orb {
   height: min(184px, 26vh);
@@ -575,6 +607,7 @@
 }
 .home--on-chat .home-main:has(+ .ph-rise) {
   --end: 28px;
+  padding-bottom: 28px; /* the last line ends above the fade */
 }
 .ph--task > .ph-orb {
   flex: 1 0 190px;

@@ -1,5 +1,5 @@
 import { act, create } from "react-test-renderer";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 vi.mock("../brain/platform", async (importOriginal) => ({
   ...(await importOriginal()),
   androidPlatform: {},
@@ -29,6 +29,7 @@ const send = {
   body: "on my way",
   expiresAt: Date.now() + 90 * MIN,
   payload: { action: "message", text: "on my way,\n10 min", fileName: "map.pdf" },
+  shown: "s1",
 };
 const which = {
   id: "q1",
@@ -39,10 +40,17 @@ const which = {
   payload: { options: ["Priya Shah", "Priya Mehta"] },
 };
 
-async function render(rows, router, onClose = vi.fn()) {
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function render(rows, router, { onClose = vi.fn(), only } = {}) {
   const list = vi.fn().mockResolvedValue(rows);
   function Probe() {
-    return <WaitingSheet open onClose={onClose} waiting={useWaiting({ list, router })} />;
+    return (
+      <WaitingSheet open onClose={onClose} waiting={useWaiting({ list, router })} only={only} />
+    );
   }
   let view;
   await act(async () => {
@@ -73,7 +81,7 @@ it("puts the soonest to run out first, and offers a question's people", async ()
   expect(view.root.findAllByType("h3").map(text)).toEqual([which.title, send.title]);
   expect(text(view.root)).not.toContain("Priya Shah or Priya Mehta");
   await act(async () => button(view, "Priya Mehta").props.onClick());
-  expect(router.answer).toHaveBeenCalledWith("q1", "pick:1", "list");
+  expect(router.answer).toHaveBeenCalledWith("q1", "pick:1", "list", undefined);
 });
 
 it("sends through the phone's router, settles, and says what the phone said", async () => {
@@ -82,7 +90,7 @@ it("sends through the phone's router, settles, and says what the phone said", as
   list.mockResolvedValue([]);
   collected.mockClear();
   await act(async () => button(view, "Send").props.onClick());
-  expect(router.answer).toHaveBeenCalledWith("d1", "send", "list");
+  expect(router.answer).toHaveBeenCalledWith("d1", "send", "list", "s1");
   expect(collected).toHaveBeenCalledOnce();
   expect(text(view.root)).toContain("Already answered.");
   expect(text(view.root)).toContain("Nothing else is waiting.");
@@ -108,4 +116,151 @@ it("a call is a Call, and an unknown kind can only be cancelled", async () => {
   const { view } = await render([call, { ...send, id: "x", kind: "later" }]);
   expect(button(view, "Call")).toBeTruthy();
   expect(view.root.findAll((n) => n.type === "button" && text(n) === "Send")).toHaveLength(0);
+});
+
+const later = () => {
+  let settle;
+  const promise = new Promise((resolve) => (settle = resolve));
+  return { promise, settle };
+};
+const buttons = (view) => view.root.findAllByType("button").map(text).filter(Boolean);
+
+it("shows the one it was opened for, and never another in its place", async () => {
+  const router = { answer: vi.fn(async () => ({ ok: true, summary: "Sent to Priya Shah." })) };
+  const { view, list } = await render([which, send], router, { only: "d1" });
+  expect(view.root.findAllByType("h3").map(text)).toEqual([send.title]);
+  list.mockResolvedValue([which]);
+  await act(async () => button(view, "Send").props.onClick());
+  expect(view.root.findAllByType("h3")).toHaveLength(0);
+  expect(text(view.root)).toBe("Sent to Priya Shah.Close");
+
+  const gone = await render([which], router, { only: "d1" });
+  expect(text(gone.view.root)).toBe("This one isn't waiting any more.Close");
+});
+
+it("asks again when the words were changed under it", async () => {
+  const edited = {
+    ...send,
+    body: "running late",
+    payload: { action: "message", text: "running late" },
+    shown: "s2",
+  };
+  const router = {
+    answer: vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: "changed",
+        summary: "It was changed. Read it again, then tap Send.",
+        decision: edited,
+      })
+      .mockResolvedValue({ ok: true, summary: "Sent." }),
+  };
+  const { view, list } = await render([send], router);
+  list.mockResolvedValue([edited]);
+  await act(async () => button(view, "Send").props.onClick());
+  expect(text(view.root.findByType("blockquote"))).toBe("running late");
+  expect(text(view.root.findByProps({ role: "status" }))).toContain("Read it again");
+  await act(async () => button(view, "Send").props.onClick());
+  expect(router.answer.mock.calls.map((c) => c[3])).toEqual(["s1", "s2"]);
+});
+
+it("doesn't take a failed read for an empty list", async () => {
+  vi.useFakeTimers();
+  const { view, list } = await render([send]);
+  list.mockResolvedValue(null);
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(button(view, "Send").props.disabled).toBe(false);
+  list.mockRejectedValue(new Error("busy"));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(button(view, "Send")).toBeTruthy();
+  // Its own time still counts.
+  await act(async () => vi.advanceTimersByTimeAsync(90 * MIN));
+  expect(text(view.root)).toContain("Nothing is waiting.");
+});
+
+it("an older read that answers late doesn't bring back what a newer one dropped", async () => {
+  vi.useFakeTimers();
+  const { view, list } = await render([send, which]);
+  const slow = later();
+  list.mockReturnValueOnce(slow.promise).mockResolvedValue([which]);
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  await act(async () => slow.settle([send, which]));
+  expect(view.root.findAllByType("h3").map(text)).toEqual([which.title]);
+});
+
+it("holds an answered row until the phone was read again, and only that row", async () => {
+  const router = { answer: vi.fn(async () => ({ ok: true, summary: "Sent." })) };
+  const other = { ...send, id: "d2", title: "Send to Papa?", kind: "call" };
+  const { view, list } = await render([send, other], router);
+  const slow = later();
+  list.mockReturnValueOnce(slow.promise);
+  await act(async () => void button(view, "Send").props.onClick());
+  expect(router.answer).toHaveBeenCalledOnce();
+  expect(button(view, "Send").props.disabled).toBe(true);
+  expect(button(view, "Call").props.disabled).toBe(false);
+  await act(async () => slow.settle(null)); // it couldn't be read
+  expect(button(view, "Send").props.disabled).toBe(true);
+  list.mockResolvedValue([send, other]);
+  await act(async () => void button(view, "Call").props.onClick());
+  expect(button(view, "Send").props.disabled).toBe(false);
+});
+
+it("stops looking while JARVIS is hidden, and looks at once when it's back", async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  vi.stubGlobal("document", doc);
+  const show = (visibilityState) =>
+    act(async () => {
+      doc.visibilityState = visibilityState;
+      doc.dispatchEvent(new Event("visibilitychange"));
+    });
+  const { list } = await render([]);
+  await show("hidden");
+  await act(async () => vi.advanceTimersByTimeAsync(10 * MIN));
+  expect(list).toHaveBeenCalledTimes(1);
+  await show("visible");
+  expect(list).toHaveBeenCalledTimes(2);
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(list).toHaveBeenCalledTimes(3);
+});
+
+it("doesn't say an answer from before it was closed over the next decision", async () => {
+  const sent = later();
+  const router = { answer: vi.fn(() => sent.promise) };
+  const { view, list } = await render([send, which], router);
+  await act(async () => void button(view, "Send").props.onClick());
+  await act(async () => view.root.findByProps({ "aria-label": "Close" }).props.onClick());
+  collected.mockClear();
+  list.mockResolvedValue([which]);
+  await act(async () => sent.settle({ ok: true, summary: "Sent to Priya Shah." }));
+  expect(text(view.root)).not.toContain("Sent to Priya Shah.");
+  // Its outcome is still taken in: the chat row settles from it.
+  expect(collected).toHaveBeenCalledOnce();
+  expect(view.root.findAllByType("h3").map(text)).toEqual([which.title]);
+});
+
+it("says what a file send needs, and quotes only words that go", async () => {
+  const body = "File: Jet.html (12 KB). You tap Send in WhatsApp.";
+  const payload = { action: "message", text: "", file: "/x/Jet.html", fileName: "Jet.html" };
+  const { view } = await render([{ ...send, body, payload }]);
+  expect(view.root.findAllByType("blockquote")).toHaveLength(0);
+  expect(text(view.root)).toContain(body);
+  expect(text(view.root)).not.toContain("With the file");
+});
+
+it("says what a pick does by what the question is for", async () => {
+  const ask = (payload, body = "") => [
+    { ...which, body, payload: { ...which.payload, ...payload } },
+  ];
+  const words = async (rows) => text((await render(rows)).view.root);
+  expect(await words(ask({ then: { action: "message" } }))).toContain(
+    "Picking a person sends nothing. The message to them gets its own Send.",
+  );
+  expect(await words(ask({ then: { action: "call" } }))).toContain("The call gets its own Call.");
+  expect(await words(ask({}))).toContain("Picking a person sends nothing by itself.");
+  const task = await render(ask({ task: true }, "A phone task is waiting for your answer."));
+  expect(text(task.view.root)).toContain("A phone task is waiting for your answer.");
+  expect(text(task.view.root)).not.toMatch(/person|gets its own|nothing goes/);
+  expect(buttons(task.view)).toEqual(["Priya Shah", "Priya Mehta", "Cancel"]);
 });

@@ -168,6 +168,7 @@ export default function App() {
     finishListen,
     pttStart,
     cancelListen,
+    wakeRecording,
     gesturePcAction,
     respondPermission,
     pcPasskeyRequest,
@@ -1147,6 +1148,7 @@ export default function App() {
             onOpenRemote={openRemote}
             onListen={triggerListen}
             onCancelListen={cancelListen}
+            wakeRecording={wakeRecording}
             conversationMode={conversationMode}
             onConversationMode={setConversationModeOn}
             searchNext={searchNext}

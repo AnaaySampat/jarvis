@@ -2,7 +2,7 @@
    go with data-orb (the middle of the greeting, under a request, the end of the bar); this
    finds the one that shows now, measures it and sends the orb there. So the layout stays
    ordinary CSS, and the orb follows it through large text, a keyboard or a short phone. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import HomeOrb from "./homeOrb/HomeOrb";
 import { DOCKED_R, placeIn } from "./homeView";
 
@@ -20,13 +20,14 @@ function findPlace(root, ringOf) {
     const mood = slot.dataset.orb;
     const place = placeIn(at(slot), mood, Boolean(ringOf(mood)));
     // Scrolled up behind the top bar it is out of sight, like what it stands in.
-    if (place && place.y > place.r * 0.6) return { mood, place };
+    if (place && place.y > place.r * 0.6) return { mood, place, fits: true };
   }
   const dock = root.querySelector("[data-orb='dock']");
   if (dock) {
     const b = at(dock);
     return {
       mood: "dock",
+      fits: !slot,
       place: {
         x: b.x + b.width / 2,
         y: b.y + b.height / 2,
@@ -37,15 +38,16 @@ function findPlace(root, ringOf) {
       },
     };
   }
-  return { mood: "", place: AWAY };
+  return { mood: "", place: AWAY, fits: !slot };
 }
 
 const same = (a, b) =>
   a === b ||
   (a && b && a.mood === b.mood && Object.keys(a.place).every((k) => a.place[k] === b.place[k]));
 
-/** `rings`: the ring's model for each mood that has one ({hello, working}). */
-export default function HomeStage({ rootRef, rings = {}, accent, paused, onLight }) {
+/** `rings`: the ring's model for each mood that has one ({hello, working}). `onFits` hears
+ *  whether the page's place has room for the orb; without, the bar makes one for it. */
+function HomeStage({ rootRef, rings = {}, accent, paused, onLight, onFits }) {
   const [at, setAt] = useState(null); // {mood, place}
   const [instant, setInstant] = useState(true);
   const live = useRef(rings);
@@ -59,6 +61,7 @@ export default function HomeStage({ rootRef, rings = {}, accent, paused, onLight
       const root = rootRef.current;
       const found = root && findPlace(root, (mood) => live.current[mood]);
       if (!found) return;
+      onFits?.(found.fits);
       // "Away" keeps the spot it was last in, so it fades there instead of flying off.
       const next =
         found.place === AWAY
@@ -71,41 +74,49 @@ export default function HomeStage({ rootRef, rings = {}, accent, paused, onLight
       drawn.current = next;
       setAt(next);
     },
-    [rootRef],
+    [rootRef, onFits],
   );
 
+  // It is drawn again only when what it is given changes (memo); the page tells the rest.
   useLayoutEffect(() => measure(false));
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
-    let raf = 0;
-    const soon = () => {
+    let raf = 0,
+      moved = false;
+    // `jump`: the whole page moved (a scroll, the keyboard), so the orb goes along at once.
+    const soon = (jump) => {
+      moved = moved || jump;
       if (!raf)
         raf = requestAnimationFrame(() => {
           raf = 0;
-          measure(true);
+          measure(moved);
+          moved = false;
         });
     };
+    const scrolled = () => soon(true);
     // Every box that can move the orb's place, and the places themselves as they come and go.
-    const sizes = new ResizeObserver(soon);
+    const sizes = new ResizeObserver((all) => soon(all.some((e) => e.target === root)));
     const watch = () => {
       sizes.disconnect();
       sizes.observe(root);
-      root.querySelectorAll("[data-orb], .ph, .ph-bar").forEach((el) => sizes.observe(el));
+      root
+        .querySelectorAll("[data-orb], .home-main, .ph, .ph-bar")
+        .forEach((el) => sizes.observe(el));
     };
     const parts = new MutationObserver(() => {
       watch();
-      soon();
+      soon(false);
     });
     parts.observe(root, { childList: true, subtree: true, attributeFilter: ["data-orb"] });
-    root.addEventListener("scroll", soon, { capture: true, passive: true });
+    root.addEventListener("scroll", scrolled, { capture: true, passive: true });
     watch();
     return () => {
       cancelAnimationFrame(raf);
       sizes.disconnect();
       parts.disconnect();
-      root.removeEventListener("scroll", soon, { capture: true });
+      root.removeEventListener("scroll", scrolled, { capture: true });
     };
   }, [rootRef, measure]);
 
@@ -121,3 +132,5 @@ export default function HomeStage({ rootRef, rings = {}, accent, paused, onLight
     />
   );
 }
+
+export default memo(HomeStage);

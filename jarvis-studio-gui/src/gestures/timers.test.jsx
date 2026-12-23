@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { timeLeft, useActivityTimers, validTimers } from "./timers";
+import { onTimersChange, timeLeft, useActivityTimers, validTimers } from "./timers";
 
 let renderer, controls, host, storage;
 function App() {
@@ -141,4 +141,25 @@ it("keeps dismissed completion receipts hidden across later snapshots", async ()
     await vi.advanceTimersByTimeAsync(5000);
   });
   expect(controls.timers).toEqual([]);
+});
+it("tells whoever listens after each saved change, and no longer once they stop", async () => {
+  await mount();
+  const seen = [];
+  const off = onTimersChange(() =>
+    seen.push(
+      JSON.parse(storage.get("jarvis.activity.timers.v1")).map((t) => t.state),
+    ),
+  );
+  await act(async () => {
+    await controls.start(60, "Step 1");
+  });
+  await act(async () => {
+    await controls.cancel(controls.timers[0].id);
+  });
+  expect(seen).toEqual([["running"], ["cancelled"]]);
+  off();
+  await act(async () => {
+    controls.dismiss(controls.timers[0].id);
+  });
+  expect(seen).toHaveLength(2);
 });

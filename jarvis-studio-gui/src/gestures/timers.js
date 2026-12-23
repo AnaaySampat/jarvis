@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { safeStorage } from "./storage";
 
 const KEY = "jarvis.activity.timers.v1";
+/** Told after each change to the saved timers, by whoever holds them (useActivityTimers). */
+const listeners = new Set();
+export function onTimersChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 function readSaved(key, fallback) {
   try {
     return JSON.parse(safeStorage()?.getItem(key) || "null") ?? fallback;
@@ -78,6 +84,7 @@ export function useActivityTimers(host) {
     } catch {
       setError("Could not save timer state on this device.");
     }
+    for (const fn of listeners) fn();
   };
   useEffect(() => {
     let disposed = false,
