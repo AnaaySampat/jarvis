@@ -1,7 +1,9 @@
 package com.jarvis.phone
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DemoMatchingTest {
@@ -93,5 +95,16 @@ class DemoMatchingTest {
         assertEquals("", DemoMatching.keptDescription("Dad", setOf("dad")))
         assertEquals("", DemoMatching.keptDescription("Voice message 0:12", emptySet()))
         assertEquals("", DemoMatching.keptDescription("Tap here to open the chat with your contact", emptySet()))
+    }
+
+    @Test
+    fun aScrollAfterTheFieldTookTheFocusIsNotTheUsers() {
+        // Tap "Add alarm" (0), focus the name, the page moves (1), then the typing arrives.
+        assertTrue(DemoMatching.scrolledByTyping("scroll", 1, fieldFocusedAt = 1))
+        // Scrolled to the field first, then focused it: the replay needs that scroll.
+        assertFalse(DemoMatching.scrolledByTyping("scroll", 1, fieldFocusedAt = 2))
+        assertFalse(DemoMatching.scrolledByTyping("tap", 1, fieldFocusedAt = 1))
+        assertFalse(DemoMatching.scrolledByTyping("scroll", 0, fieldFocusedAt = -1))
+        assertFalse(DemoMatching.scrolledByTyping(null, -1, fieldFocusedAt = 0))
     }
 }

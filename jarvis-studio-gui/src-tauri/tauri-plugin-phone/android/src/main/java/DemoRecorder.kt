@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import org.json.JSONArray
@@ -62,6 +63,9 @@ internal object DemoRecorder {
     private var versionCode = 0L
     private var startedAt = 0L
     private var lastActionAt = 0L
+    /** How many steps there were when a text field last took the focus; -1 before one has. */
+    private var fieldFocusedAt = -1
+    private var keyboardUp = false
     private var truncated = false
     private val events = ArrayList<JSONObject>()
     private var finished: JSONObject? = null
@@ -136,6 +140,8 @@ internal object DemoRecorder {
         truncated = false
         startedAt = SystemClock.elapsedRealtime()
         lastActionAt = 0L
+        fieldFocusedAt = -1
+        keyboardUp = false
         forgetWords()
         active = true
         main.post {
@@ -216,13 +222,29 @@ internal object DemoRecorder {
 
     fun onEvent(service: JarvisAccessibilityService, event: AccessibilityEvent) {
         if (!active) return
+        // The keyboard coming or going moves the page too, and its Done key sends no click.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            val up = try {
+                service.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            } catch (_: Exception) {
+                keyboardUp
+            }
+            if (up != keyboardUp) {
+                keyboardUp = up
+                lastActionAt = maxOf(lastActionAt, event.eventTime)
+            }
+            return
+        }
         val eventPkg = event.packageName?.toString().orEmpty()
         if (eventPkg.isEmpty() || eventPkg == service.packageName || eventPkg in imePackages || eventPkg == "com.android.systemui") return
         // A first tap in a text field only focuses it: no click arrives. The keyboard then
         // scrolls the page to keep the field in view, which was recorded as the user's own
         // scroll (Clock, live 2026-12-23).
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-            if (event.source?.isEditable == true) lastActionAt = event.eventTime
+            if (event.source?.isEditable == true) {
+                lastActionAt = maxOf(lastActionAt, event.eventTime)
+                fieldFocusedAt = events.size
+            }
             return
         }
         val kind = when (event.eventType) {
@@ -267,8 +289,17 @@ internal object DemoRecorder {
         if (last != null && last.optString("kind") == kind && (kind == "set_text" || kind == "scroll") &&
             sameAnchor(lastTarget, target) && last.optString("direction") == direction
         ) {
-            if (kind == "set_text") remember(events.size - 1, value)
+            if (kind == "set_text") {
+                remember(events.size - 1, value)
+                lastActionAt = now   // each letter can nudge the page, not only the first
+            }
             return
+        }
+        // Android holds back quick keystrokes, so the nudge the first letter gives the page may
+        // arrive before the letter does.
+        if (kind == "set_text" && DemoMatching.scrolledByTyping(last?.optString("kind"), events.size - 1, fieldFocusedAt)) {
+            events.removeAt(events.size - 1)
+            Log.i(TAG, "dropped a scroll the keyboard made")
         }
         if (kind != "scroll") lastActionAt = now
         if (events.size >= MAX_EVENTS) {

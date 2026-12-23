@@ -698,7 +698,7 @@ the task journal (a new database, `jarvis_log.db`, is created beside it).
   Again, tapping Send on the notification instead: the card closes, the reply says it was sent, and it sent once.
   Cancel on either: nothing is sent and the reply says you didn't approve it.
   *(2026-12-17 run, see STATUS: Send on the card and Cancel on the notification confirmed; Send on the notification
-  with the card still open, and Cancel on the card, not run.)*
+  with the card still open, and Cancel on the card, not run. 2026-12-23: Send on the notification sent it.)*
 - [ ] **Unlock first.** With a parked approval, lock the phone: the lock screen shows only "JARVIS needs your OK to send
   a message", never the person or the words, and no Send. Tap it: Android asks for the unlock. Nothing goes out until you then
   tap Send.
@@ -1039,10 +1039,13 @@ Build: a release APK with `feat/demonstration-recorder`. Accessibility on. Use C
 - [ ] **Record.** Memory ▸ Playbooks ▸ Record a demonstration ▸ Clock ▸ Start: Clock opens fresh with a red
   "Recording · Finish" pill. Add an alarm, type a label, tap Finish: JARVIS comes back with the steps listed, the
   typed label shown as a parameter, no problems. Save.
+  *(2026-12-23 run over adb, see STATUS: passed on Samsung's Clock; whether the pill is easy to tap by hand is still to
+  check.)*
 - [ ] **Refusals.** Record a tap on a plain-text control (no id/description), and a password field anywhere: the
   review names each problem and Save stays off.
 - [ ] **Test runs.** Test run (0/3) with a label: Clock opens, the steps run under the STOP overlay, JARVIS returns
   with ✓ per step and "1/3". After the third, the badge reads Verified. Check Clock's alarm list each time.
+  *(2026-12-23 run over adb, see STATUS: 3 of 3, Verified, three alarms in Clock.)*
 - [ ] **STOP mid-replay.** Tap STOP during a test run: it stops, the reply says "Stopped.", the count doesn't move.
 - [ ] **Drift.** Change Clock's screen (e.g. different tab open) so a recorded control is missing: the run fails
   honestly and the workflow shows Disabled.

@@ -28,6 +28,12 @@ data class DemoNode(
  * Android-free, so it is unit-tested on the JVM (DemoMatchingTest).
  */
 internal object DemoMatching {
+    /** Whether step [index], the last before typing, is a scroll made while the field being
+     *  typed into already had the focus: the keyboard's doing, or no use to a replay, which
+     *  finds the field by its anchor. */
+    fun scrolledByTyping(kind: String?, index: Int, fieldFocusedAt: Int): Boolean =
+        kind == "scroll" && fieldFocusedAt in 0..index
+
     /** [matches] for a step that types into one: the text fields among them, if any. A label can
      *  share its field's id (Samsung Clock's alarm name, live 2026-12-23), and nothing can be
      *  typed into a label. */
