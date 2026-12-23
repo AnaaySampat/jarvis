@@ -19,7 +19,7 @@ import {
   sttErrorText,
   transcribe,
 } from "../../brain/platform/stt";
-import { syncWakeWord } from "../../brain/platform/wakeword";
+import { syncWakeWord, withoutRepeatedWake } from "../../brain/platform/wakeword";
 import { BargeInWatch } from "../../brain/platform/bargeIn";
 import { saveStored } from "./storage";
 import { BUSY_WARNING, SPEECH_STOP_WAIT_MS } from "./shared";
@@ -132,6 +132,8 @@ export function useVoice({
   const chainRef = useRef(null);
   // True while the mic is open for a follow-up (FOLLOW_UP_NO_SPEECH_MS), not a request.
   const followUpRef = useRef(false);
+  // True while the mic is open because of "Hey Jarvis" with no command after it.
+  const afterWakeRef = useRef(false);
   // True while the mic records a request that cut a reply off (barge-in), for the timings.
   const cutInRef = useRef(false);
   // Read when a reply finishes: the setting at that moment, not when the turn began.
@@ -150,9 +152,10 @@ export function useVoice({
   // `autoSend`: send when the speaker stops (tap-to-talk, assistant button). Hold-to-talk
   // callers leave it off and call finishListen on release. `chain`: the first part of a
   // chain cut by a pause; finishListen sends it with what this recording hears.
-  // `followUp`: the window after a spoken reply (FOLLOW_UP_NO_SPEECH_MS).
+  // `followUp`: the window after a spoken reply (FOLLOW_UP_NO_SPEECH_MS). `afterWake`: "Hey
+  // Jarvis" came with no command, and this is for it.
   const startListen = useCallback(
-    async ({ autoSend, chain, followUp } = {}) => {
+    async ({ autoSend, chain, followUp, afterWake } = {}) => {
       if (busyRef.current || listeningRef.current || listenStartingRef.current) return false;
       if (!stored.groqKey && !stored.vertexSaJson) {
         pushWarning(
@@ -173,6 +176,7 @@ export function useVoice({
         listeningRef.current = true;
         chainRef.current = chain || null;
         followUpRef.current = Boolean(followUp);
+        afterWakeRef.current = Boolean(afterWake);
         setStatus("listening");
         // The user talks for a few seconds: time enough to open the model's connection.
         warmUp?.();
@@ -279,6 +283,8 @@ export function useVoice({
       chainRef.current = null;
       const followUp = followUpRef.current;
       followUpRef.current = false;
+      const afterWake = afterWakeRef.current;
+      afterWakeRef.current = false;
       const cutIn = cutInRef.current;
       cutInRef.current = false;
       clearTimeout(listenTimerRef.current);
@@ -310,6 +316,13 @@ export function useVoice({
       // An auto-send may have heard nothing: don't send what Whisper invents for silence.
       // "Okay" answers a question when someone did speak, but is never the rest of a chain.
       if ((auto || chain) && isNoiseTranscript(text, !chain && end?.heard === true)) text = "";
+      // "Hey Jarvis" said again, by someone who thought the first wasn't heard: not part of
+      // the request, and on its own not a request at all (2026-12-23: "Hello Jarvis!" went
+      // to the model while the user was still about to ask). Keep listening.
+      if (afterWake && text) {
+        text = withoutRepeatedWake(text);
+        if (!text && (await startListen({ autoSend: true, afterWake: true }))) return;
+      }
       // A chain's first part goes with what came after it, or alone without its joiner.
       if (chain) text = joinChain(chain, text);
       await sendHeard(
@@ -336,6 +349,7 @@ export function useVoice({
       stored.vertexSaJson,
       stored.speechLanguages,
       sendHeard,
+      startListen,
       pushWarning,
       listeningRef,
       setStatus,
@@ -401,6 +415,7 @@ export function useVoice({
         listeningRef.current = true;
         chainRef.current = null;
         followUpRef.current = false;
+        afterWakeRef.current = false;
         cutInRef.current = true;
         setStatus("listening");
         warmUp?.();
@@ -574,7 +589,8 @@ export function useVoice({
                 OPEN_PERMISSIONS,
               ),
             // "Hey Jarvis" and a pause: open the mic for the command, as a tap would.
-            onWakeOnly: () => void wakeHandlersRef.current?.startListen({ autoSend: true }),
+            onWakeOnly: () =>
+              void wakeHandlersRef.current?.startListen({ autoSend: true, afterWake: true }),
           }
         : null;
     syncWakeWord(wanted);

@@ -78,6 +78,14 @@ export function commandAfterWake(text: string): string | null {
   return end < 0 ? null : stripWake(text.slice(end));
 }
 
+const LEADING_WAKE = new RegExp(`^\\s*(?:(?:${WAKE_PHRASE.source})[\\s,.!?-]*)+`, "i");
+
+/** What was said to a mic a wake opened, without "Hey Jarvis" said again at its start ("" when
+ *  that was all of it). Only at the start: "text Papa hey Jarvis works" keeps its words. */
+export function withoutRepeatedWake(text: string): string {
+  return text.replace(LEADING_WAKE, "").trim();
+}
+
 export interface WakeWordOpts {
   groqKey?: string;
   vertexSaJson?: string; // not used to transcribe (that's in `transcribe`) — only to

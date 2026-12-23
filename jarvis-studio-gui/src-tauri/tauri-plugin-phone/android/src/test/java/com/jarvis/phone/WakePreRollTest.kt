@@ -33,12 +33,12 @@ class WakePreRollTest {
     @Test
     fun `one breath - a command right after the wake is kept, from its first word`() {
         // "Hey Jarvis open YouTube": the tail of "Jarvis", then the command at once.
-        val (end, c) = run("LLLLLLLLLL" + ".".repeat(20), seed = ShortArray(48_000) { 7 })
+        val (end, c) = run("LLLLLLLLLLLL" + ".".repeat(20), seed = ShortArray(48_000) { 7 })
         assertTrue(c.speech)
-        assertEquals(9 + 18, end) // 1.4 s (18 chunks) after the last loud one
+        assertEquals(11 + 18, end) // 1.4 s (18 chunks) after the last loud one
         val audio = c.audio()
         assertEquals(7, audio[0].toInt()) // the pre-roll leads the clip
-        assertEquals(48_000 + 28 * 1280, audio.size)
+        assertEquals(48_000 + 30 * 1280, audio.size)
         assertEquals(0, audio[48_000].toInt()) // then every chunk after the wake, none lost
     }
 
@@ -55,21 +55,21 @@ class WakePreRollTest {
     fun `a first pause of 1_2 s survives, and the speaker going on earns the 2 s window`() {
         // "turn on the torch … and set an alarm": cut at its first breath with a 1 s window
         // (2026-12-04).
-        val (end, c) = run("LLLLLL" + ".".repeat(15) + "LLLLLL" + ".".repeat(30))
+        val (end, c) = run("LLLLLLLLLLLL" + ".".repeat(15) + "LLLLLL" + ".".repeat(30))
         assertTrue(c.speech)
-        assertEquals(26 + 25, end) // 2 s (25 chunks) after the last loud one
+        assertEquals(32 + 25, end) // 2 s (25 chunks) after the last loud one
     }
 
     @Test
     fun `after a resume, 1_2 s and 1_8 s pauses between the parts of a chain survive`() {
         val (end, c) = run(
-            "LLLLLL" + ".".repeat(6) + // a 480 ms breath, then the speaker goes on: a resume
+            "LLLLLLLLLLLL" + ".".repeat(6) + // a 480 ms breath, then the speaker goes on: a resume
                 "LLLLLL" + ".".repeat(15) + // 1.2 s
                 "LLLLLL" + ".".repeat(23) + // 1.84 s
                 "LLLLLL" + ".".repeat(30),
         )
         assertTrue(c.speech)
-        assertEquals(67 + 25, end)
+        assertEquals(73 + 25, end)
     }
 
     @Test
@@ -80,8 +80,8 @@ class WakePreRollTest {
 
     @Test
     fun `before any resume a pause over 1_4 s ends the command`() {
-        val (end, _) = run("LLLLLL" + ".".repeat(18) + "LLLLLL" + ".".repeat(30))
-        assertEquals(5 + 18, end)
+        val (end, _) = run("LLLLLLLLLLLL" + ".".repeat(18) + "LLLLLL" + ".".repeat(30))
+        assertEquals(11 + 18, end)
     }
 
     @Test
@@ -89,6 +89,21 @@ class WakePreRollTest {
         val (end, c) = run("LLL" + ".".repeat(60))
         assertFalse(c.speech)
         assertEquals(49, end) // 50 chunks = 4 s
+    }
+
+    /** Live 2026-12-23: "Hey Jarvis", its beep in the mic, a 1.8 s pause, then the command. */
+    @Test
+    fun `JARVIS's own beep isn't the command - a pause after it doesn't end the recording`() {
+        val (end, c) = run("LLLLLL" + ".".repeat(23) + "LLLLLLLLLL" + ".".repeat(30))
+        assertTrue(c.speech)
+        assertEquals(38 + 18, end)
+    }
+
+    @Test
+    fun `a one-word command in the wake's breath still goes out, after a longer quiet`() {
+        val (end, c) = run("LLLLLLLL" + ".".repeat(60)) // "Hey Jarvis, stop"
+        assertTrue(c.speech)
+        assertEquals(7 + 32, end) // 2.5 s
     }
 
     @Test

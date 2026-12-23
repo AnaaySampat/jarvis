@@ -37,7 +37,8 @@ vi.mock("../../brain/platform/bargeIn", () => ({
     }
   },
 }));
-vi.mock("../../brain/platform/wakeword", () => ({
+vi.mock("../../brain/platform/wakeword", async (actual) => ({
+  ...(await actual()),
   syncWakeWord: (opts) => {
     wake = opts;
   },
@@ -232,7 +233,9 @@ describe("when the mic hears nothing, or can't open", () => {
   });
 
   it("doesn't add it on top of a failed transcription, which already said why", async () => {
-    vi.mocked(transcribe).mockRejectedValueOnce(new Error("Network request to api.groq.com failed"));
+    vi.mocked(transcribe).mockRejectedValueOnce(
+      new Error("Network request to api.groq.com failed"),
+    );
     await act(async () => voice.triggerListen());
     await speakerStops();
     expect(props.pushWarning).toHaveBeenCalledTimes(1);
@@ -244,6 +247,25 @@ describe("when the mic hears nothing, or can't open", () => {
     await act(async () => wake.onWakeOnly());
     expect(mic.starts).toBe(1);
     expect(props.listeningRef.current).toBe(true);
+  });
+
+  it("keeps listening when all it hears is 'Hey Jarvis' again, and sends only the command", async () => {
+    await act(async () => wake.onWakeOnly());
+    heard = "Hello Jarvis!";
+    await speakerStops();
+    expect(props.sendMessage).not.toHaveBeenCalled();
+    expect(props.listeningRef.current).toBe(true);
+    expect(mic.starts).toBe(2);
+    heard = "Hey Jarvis, what's the time?";
+    await speakerStops();
+    expect(sent.map((s) => s.text)).toEqual(["what's the time?"]);
+  });
+
+  it("answers 'Hello Jarvis' when the mic was tapped for it", async () => {
+    await act(async () => voice.triggerListen());
+    heard = "Hello Jarvis!";
+    await speakerStops();
+    expect(sent.map((s) => s.text)).toEqual(["Hello Jarvis!"]);
   });
 
   it("offers Android's permission page when the microphone is refused", async () => {

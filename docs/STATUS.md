@@ -1202,6 +1202,10 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md) ▸ Chained commands.
   only snoozed, and Android drops snoozes at a restart. Fixed in `DndRule.kt`.
   **Live 2026-12-23** (SM-E156B, Android 16): turned on by JARVIS, off with Samsung's Quick Settings button, restarted: off.
   The lab restarts an emulator for the same check (`dnd-off-by-hand-restart`, `dnd-on-restart`).
+- **"Hey Jarvis" and a pause lost the command** (phone, 2026-12-23: said three times). JARVIS's own beep counted as
+  speech, so the recording ended before the user spoke, and the second mic took over 2 s to open; "Hey Jarvis" said again
+  into that mic went to the model as "Hello Jarvis!". Fixed in `WakePreRoll.kt` and `useVoice.js`; not yet checked on the
+  phone. The same report had the app on "Thinking…" after a reply in the sheet: cause not found.
 - On Android 15+ "DND off" only ends JARVIS's own rule; ringer changes are refused while DND is on.
 - Spotify ignores play-from-search. Clock intents are reported as unverified.
 - Calendar provider write/read/delete has never run with permission granted. Without it a draft opens and the reply says

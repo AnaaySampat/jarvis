@@ -42,6 +42,12 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
     companion object {
         /** The model fires before "Jarvis" has ended; loud audio this soon is its tail. */
         const val GRACE_MS = 300L
+        /** JARVIS's own beep (and buzz) reaches the mic up to about here. Counted as speech, it
+         *  ended the command 1.4 s later, before the user had said a word (live 2026-12-23).
+         *  Sound that stops this early may also be a short command said in one breath ... */
+        const val CUE_MS = 800L
+        /** ... so it takes this long a quiet to end on it alone. */
+        const val EARLY_SILENCE_MS = 2_500L
         /** Speech comes in runs; a lone loud chunk is a room blip (live 2026-10-11: scattered
          *  single blips added up to "speech" and kept a silent wake recording for 6–8 s). */
         const val MIN_RUN_CHUNKS = 2
@@ -67,9 +73,10 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
     private var run = 0 // consecutive loud chunks
     private var runStartMs = 0L // where the current run of loud chunks began
     private var lastLoudMs = 0L
+    private var said = false // speech past the beep
     private var resumed = false // the speaker went on after a pause: LONG_SILENCE_MS ends it
 
-    /** Whether anything past the wake word sounded like speech. */
+    /** Whether anything past the wake word sounded like speech (the beep can). */
     var speech = false
         private set
 
@@ -85,11 +92,12 @@ class CommandCapture(seed: ShortArray, private val sampleRate: Int) {
         run = if (loud) run + 1 else 0
         if (run >= MIN_RUN_CHUNKS && ms > GRACE_MS) {
             // The quiet before this run, measured from the last speech to its first chunk.
-            if (speech && runStartMs - lastLoudMs >= RESUME_GAP_MS) resumed = true
+            if (said && runStartMs - lastLoudMs >= RESUME_GAP_MS) resumed = true
             lastLoudMs = ms
             speech = true
+            if (ms > CUE_MS) said = true
         }
-        val silence = if (resumed) LONG_SILENCE_MS else SILENCE_MS
+        val silence = if (resumed) LONG_SILENCE_MS else if (said) SILENCE_MS else EARLY_SILENCE_MS
         return ms >= MAX_MS || size == buf.size ||
             if (speech) ms - lastLoudMs >= silence else ms >= NO_SPEECH_MS
     }

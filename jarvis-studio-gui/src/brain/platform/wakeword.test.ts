@@ -27,6 +27,7 @@ vi.mock("./stt", () => ({
 
 import {
   commandAfterWake,
+  withoutRepeatedWake,
   heardWakePhrase,
   normalizeWakeSensitivity,
   setWakeSensitivity,
@@ -100,7 +101,10 @@ describe("stuck-listener recovery", () => {
 });
 
 describe("a refused microphone", () => {
-  const REFUSED = { ok: false, summary: "Microphone permission required. Please grant it and try again." };
+  const REFUSED = {
+    ok: false,
+    summary: "Microphone permission required. Please grant it and try again.",
+  };
 
   it("asks once, says so once, and only looks (never asks) until it's granted", async () => {
     vi.useFakeTimers();
@@ -116,7 +120,12 @@ describe("a refused microphone", () => {
     });
     const onMicDenied = vi.fn();
     const onFatal = vi.fn();
-    const l = new WakeWordListener({ isBusy: () => false, onCommand: vi.fn(), onMicDenied, onFatal });
+    const l = new WakeWordListener({
+      isBusy: () => false,
+      onCommand: vi.fn(),
+      onMicDenied,
+      onFatal,
+    });
     const starts = () =>
       invokeMock.mock.calls.filter((c) => c[0] === "plugin:phone|start_wake_word").length;
     l.start();
@@ -148,6 +157,17 @@ describe("commandAfterWake", () => {
     expect(commandAfterWake("Jarvis is the app I'm building")).toBeNull();
     expect(commandAfterWake("Jarvis can send messages")).toBeNull();
     expect(commandAfterWake("Travis is on the phone")).toBeNull();
+  });
+});
+
+describe("withoutRepeatedWake", () => {
+  it("drops the wake phrase said again at the start, and nothing else", () => {
+    expect(withoutRepeatedWake("Hello Jarvis!")).toBe("");
+    expect(withoutRepeatedWake("Hey Jarvis. Hey Jarvis, what's the time?")).toBe(
+      "what's the time?",
+    );
+    expect(withoutRepeatedWake("text Papa hey Jarvis works")).toBe("text Papa hey Jarvis works");
+    expect(withoutRepeatedWake("Jarvis is great")).toBe("Jarvis is great");
   });
 });
 
