@@ -190,5 +190,40 @@ describe("agenda entries do not recur weekly", () => {
       vi.useRealTimers();
     }
   });
-});
 
+  // "Add gym to Friday" said "Added" and was gone by Friday: with no clock time the item
+  // got the date of the day it was added on, and dropped as past the day after (2026-12-23).
+  it("keeps an item without a clock time until its own day is over", () => {
+    vi.useFakeTimers();
+    const add = (day: string, time?: string) => {
+      const r = runSchedule({ do: "add", day, task: "gym", ...(time ? { time } : {}) });
+      runSchedule({ do: "clear", day });
+      return r.item?.date;
+    };
+    try {
+      vi.setSystemTime(new Date(2026, 11, 23, 10)); // a Wednesday
+      expect(add("friday")).toBe("2026-12-25");
+      expect(add("friday", "after lunch")).toBe("2026-12-25");
+      expect(add("today")).toBe("2026-12-23");
+      expect(add("wednesday")).toBe("2026-12-23");
+      expect(add("tomorrow")).toBe("2026-12-24");
+      expect(add("tuesday")).toBe("2026-12-29"); // that one is next week
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 30));
+      expect(add("today")).toBe("2026-12-31");
+      expect(add("tomorrow")).toBe("2027-01-01");
+      // Over the night the clocks change (US), when a day isn't 24 hours.
+      vi.setSystemTime(new Date(2026, 9, 31, 23, 30));
+      expect(add("monday")).toBe("2026-11-02");
+
+      vi.setSystemTime(new Date(2026, 11, 23, 10));
+      runSchedule({ do: "add", day: "friday", task: "gym" });
+      vi.setSystemTime(new Date(2026, 11, 25, 22));
+      expect(getTodaySchedule().map((i) => i.task)).toEqual(["gym"]);
+      vi.setSystemTime(new Date(2027, 0, 1, 10)); // the Friday after
+      expect(getTodaySchedule()).toEqual([]);
+      runSchedule({ do: "clear", day: "friday" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

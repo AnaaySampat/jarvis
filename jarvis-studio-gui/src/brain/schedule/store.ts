@@ -121,6 +121,25 @@ export function agendaStartMillis(day: string, time: string, now: Date = new Dat
   return target.getTime();
 }
 
+/** The calendar day (YYYY-MM-DD) an item added for `day` is for: the next such weekday, by
+ *  its time when it has one. Without a clock time ("gym on Friday", "after lunch") the day
+ *  alone decides, today included: it used to get today's date, so an item added for another
+ *  day was dropped as past before its day came. */
+function dateFor(day: string, time: string): string {
+  const now = new Date();
+  const start = agendaStartMillis(day, time, now);
+  if (start) return localISODate(new Date(start));
+  const delta = coreCall<number | null>(
+    "schedule.agenda_day_delta",
+    day,
+    ...dayFacts(),
+    now.getDay(),
+    false,
+  );
+  now.setDate(now.getDate() + (delta ?? 0));
+  return localISODate(now);
+}
+
 /**
  * Zero-pad a clock time to HH:MM so it can be SORTED and COMPARED as a string.
  *
@@ -183,16 +202,13 @@ export function runSchedule(payload: Record<string, unknown>): ScheduleResult {
   const args: Record<string, unknown> = {};
   for (const k of PAYLOAD_TEXT) if (payload[k] != null) args[k] = String(payload[k]);
   args.calendarEventId = Number(payload.calendarEventId ?? 0);
-  // Which calendar day an added item is FOR is `Date` arithmetic, so it's resolved
-  // here (agendaStartMillis already finds "the next <weekday>"; today when there's no
-  // usable clock time to resolve against).
+  // Which calendar day an added item is FOR is `Date` arithmetic, so it's resolved here.
   const when = normaliseTime(String(payload.time ?? ""));
-  const startMs = agendaStartMillis(String(payload.day ?? "today"), when);
   const [todayGetDay, tomorrowGetDay] = dayFacts();
   const ctx = {
     todayGetDay,
     tomorrowGetDay,
-    addDate: localISODate(startMs ? new Date(startMs) : new Date()),
+    addDate: dateFor(String(payload.day ?? "today"), when),
   };
   const out = coreCall<{
     data: Record<string, ScheduleItem[]>;
