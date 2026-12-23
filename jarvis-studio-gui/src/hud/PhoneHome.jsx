@@ -144,7 +144,8 @@ function Needs({ needs, onCheckSetup }) {
         open={open && others > 0}
         title="Needs you"
         onClose={() => setOpen(false)}
-        className="mobile-tools-sheet ph-needs"
+        low
+        className="ph-needs"
       >
         {needs.map((n) => (
           <Card
@@ -538,8 +539,14 @@ export function Composer({
   orbHere = true,
   bySelf = false,
   onTyping,
+  prefill, // {text, n}: words chosen on a page, put here to send or change; n makes repeats count
 }) {
   const [text, setText] = useState("");
+  const [filled, setFilled] = useState(prefill?.n ?? 0);
+  if (prefill && prefill.n !== filled) {
+    setFilled(prefill.n);
+    setText(prefill.text);
+  }
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState(null); // null: the menu itself; "routines"
   const closeMenu = () => {
@@ -696,11 +703,10 @@ export function Composer({
           <input ref={fileRef} type="file" onChange={pickPhoto} hidden />
           <Sheet
             open={menu}
-            title="More"
+            title={page ? "Routines" : "Add to your request"}
             onClose={closeMenu}
             onBack={page ? () => setPage(null) : undefined}
-            backLabel="Routines"
-            className="mobile-tools-sheet"
+            low
           >
             {page === "routines" ? (
               <nav className="mobile-tools-list" aria-label="Run a routine">
@@ -722,12 +728,12 @@ export function Composer({
                 <button
                   type="button"
                   className="mobile-tools-item"
-                  onClick={then(more.onOpenIdeas)}
+                  onClick={then(more.onOpenRoutines)}
                 >
                   <Icon name={more.routines.length ? "edit" : "plus"} size={20} />
                   <span className="mobile-tools-item__text">
                     <span>{more.routines.length ? "Edit routines" : "Make a routine"}</span>
-                    <small>In Ideas</small>
+                    <small>In Automations</small>
                   </span>
                   <Icon name="chevronRight" size={15} />
                 </button>

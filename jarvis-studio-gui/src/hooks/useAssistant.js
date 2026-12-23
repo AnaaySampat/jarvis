@@ -9,8 +9,8 @@
 
 import { useWebSocket } from "./useWebSocket";
 import { useBrain } from "./useBrain";
-import { usesLocalAssistant } from "../utils/assistantRuntime";
+import { IS_MOBILE } from "../utils/phone";
 
-export const IS_MOBILE = usesLocalAssistant();
+export { IS_MOBILE };
 
 export const useAssistant = IS_MOBILE ? useBrain : useWebSocket;

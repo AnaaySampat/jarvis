@@ -212,6 +212,8 @@ export function JarvisHUD({
   onDeleteConversation,
   onRefreshConversations,
   onClearConversations,
+  onOpenChats, // phone: the page of saved chats
+  onOpenRoutines, // phone: the page of automations
   // phone: the Status card's sources, and where its rows lead
   sysInfo,
   appControlOn,
@@ -237,6 +239,11 @@ export function JarvisHUD({
   onToggleAgents,
   // a sheet, Settings or setup is over the home: the WebGL views stop drawing
   covered = false,
+  // The phone's pages (pages/PhonePages.jsx), given what only the home knows. `feedShown`:
+  // one of them shows the home's feed, so it is read on though the home is covered.
+  pages,
+  feedShown = false,
+  prefill: words, // {text, n}: words chosen on one of them, for the bar
 }) {
   const c = config;
   const d = telemetry || DEFAULT_TELEMETRY;
@@ -246,14 +253,6 @@ export function JarvisHUD({
   // example twice count as a new prefill.
   const [prefill, setPrefill] = useState(null);
   const [guideOpen, setGuideOpen] = useState(false); // AppControlGuide
-  // Recent chats, asked for from the home: the chat sheet opens on its history list.
-  // `n` makes a second ask count after the list was left.
-  const [historyAsk, setHistoryAsk] = useState(null);
-  const openHistory = useCallback(() => {
-    onRefreshConversations?.();
-    setHistoryAsk((prev) => ({ n: (prev?.n ?? 0) + 1 }));
-    setChatOpen(true);
-  }, [onRefreshConversations, setChatOpen]);
   const tryExample = useCallback(
     (text) => {
       setPrefill((prev) => ({ text, n: (prev?.n ?? 0) + 1 }));
@@ -406,7 +405,7 @@ export function JarvisHUD({
   const routines = IS_MOBILE ? listRoutines() : [];
   const feed = useHomeFeed({
     enabled: IS_MOBILE,
-    paused: covered,
+    paused: covered && !feedShown,
     weather,
     routines,
     activeTask: IS_MOBILE ? activeTask : null,
@@ -568,7 +567,7 @@ export function JarvisHUD({
               agentRow={agentRow}
               onOpenTasks={onOpenTasks}
               onStopTask={onStopTask}
-              onOpenHistory={openHistory}
+              onOpenHistory={onOpenChats}
               onOpenIdeas={() => setCapsOpen(true)}
               onCloseTyping={() => {
                 document.activeElement?.blur?.();
@@ -723,8 +722,9 @@ export function JarvisHUD({
             onPhoto: onUpload,
             searchNext,
             onSearchNext,
-            onOpenIdeas: () => setCapsOpen(true),
+            onOpenRoutines,
           }}
+          prefill={words}
         />
       )}
 
@@ -738,31 +738,6 @@ export function JarvisHUD({
       )}
 
       {/* ── overlays ── */}
-      <SkillsOverlay
-        onOpenHandsFree={onOpenHandsFree}
-        open={skillsOpen}
-        onClose={() => setSkillsOpen(false)}
-        recordings={recordings}
-        runAction={runAction}
-        allowedDirs={allowedDirs}
-        onSaveDirs={onSaveDirs}
-      />
-      <CapabilitiesOverlay
-        open={capsOpen}
-        onClose={() => setCapsOpen(false)}
-        onTry={tryExample}
-        status={status}
-        runAction={runAction}
-        onSend={onSend}
-      />
-      <PowerOverlay
-        open={powerOpen}
-        onClose={() => setPowerOpen(false)}
-        runAction={runAction}
-        d={d}
-        appControlOn={appControlOn}
-        onOpenAppControl={() => setGuideOpen(true)}
-      />
       {IS_MOBILE && (
         <AppControlGuide
           open={guideOpen && !appControlOn}
@@ -770,59 +745,92 @@ export function JarvisHUD({
           runAction={runAction}
         />
       )}
-      <MemoryOverlay
-        pcPaired={Boolean(pcConfig?.host)}
-        open={memoryOpen}
-        onClose={closeMemory}
-        memory={memory}
-        currentCount={messages.length}
-        onRemember={onRemember}
-        onForget={onForget}
-        onMemoryChanged={onMemoryChanged}
-        onOpenChat={() => {
-          closeMemory();
-          setChatOpen(true);
-        }}
-        onOpenConversation={(id) => {
-          onOpenConversation(id);
-          closeMemory();
-          setChatOpen(true);
-        }}
-      />
-      <ChatOverlay
-        onOpenTasks={onOpenTasks}
-        onStopTask={onStopTask}
-        open={chatOpen}
-        onClose={() => setChatOpen(false)}
-        status={status}
-        messages={messages}
-        onSend={onSend}
-        onWarm={onWarm}
-        onStop={onStop}
-        onReset={onReset}
-        onUpload={onUpload}
-        runAction={runAction}
-        onNotify={onNotify}
-        conversations={conversations}
-        onNewChat={onNewChat}
-        onOpenConversation={onOpenConversation}
-        onDeleteConversation={onDeleteConversation}
-        onRefreshConversations={onRefreshConversations}
-        onClearConversations={onClearConversations}
-        prefill={prefill}
-        historyAsk={historyAsk}
-        providerRequired={Boolean(sysInfo?.needs_setup)}
-        onSetupProvider={() => onOpenSettings("keys")}
-        onListen={onListen}
-        conversationMode={conversationMode}
-        onConversationMode={onConversationMode}
-        agentMode={agentMode}
-        activeAgent={activeAgent}
-        pcPaired={Boolean(pcConfig?.host)}
-        wakeOn={wakeActive(sysInfo)}
-        onPickAgent={onPickAgent}
-        onToggleAgents={onToggleAgents}
-      />
+      {IS_MOBILE ? (
+        pages?.({
+          feed,
+          phone: { d, appControlOn, onOpenAppControl: () => setGuideOpen(true) },
+        })
+      ) : (
+        <>
+          <SkillsOverlay
+            onOpenHandsFree={onOpenHandsFree}
+            open={skillsOpen}
+            onClose={() => setSkillsOpen(false)}
+            recordings={recordings}
+            runAction={runAction}
+            allowedDirs={allowedDirs}
+            onSaveDirs={onSaveDirs}
+          />
+          <CapabilitiesOverlay
+            open={capsOpen}
+            onClose={() => setCapsOpen(false)}
+            onTry={tryExample}
+            status={status}
+            runAction={runAction}
+            onSend={onSend}
+          />
+          <PowerOverlay
+            open={powerOpen}
+            onClose={() => setPowerOpen(false)}
+            runAction={runAction}
+            d={d}
+            appControlOn={appControlOn}
+            onOpenAppControl={() => setGuideOpen(true)}
+          />
+          <MemoryOverlay
+            pcPaired={Boolean(pcConfig?.host)}
+            open={memoryOpen}
+            onClose={closeMemory}
+            memory={memory}
+            currentCount={messages.length}
+            onRemember={onRemember}
+            onForget={onForget}
+            onMemoryChanged={onMemoryChanged}
+            onOpenChat={() => {
+              closeMemory();
+              setChatOpen(true);
+            }}
+            onOpenConversation={(id) => {
+              onOpenConversation(id);
+              closeMemory();
+              setChatOpen(true);
+            }}
+          />
+          <ChatOverlay
+            onOpenTasks={onOpenTasks}
+            onStopTask={onStopTask}
+            open={chatOpen}
+            onClose={() => setChatOpen(false)}
+            status={status}
+            messages={messages}
+            onSend={onSend}
+            onWarm={onWarm}
+            onStop={onStop}
+            onReset={onReset}
+            onUpload={onUpload}
+            runAction={runAction}
+            onNotify={onNotify}
+            conversations={conversations}
+            onNewChat={onNewChat}
+            onOpenConversation={onOpenConversation}
+            onDeleteConversation={onDeleteConversation}
+            onRefreshConversations={onRefreshConversations}
+            onClearConversations={onClearConversations}
+            prefill={prefill}
+            providerRequired={Boolean(sysInfo?.needs_setup)}
+            onSetupProvider={() => onOpenSettings("keys")}
+            onListen={onListen}
+            conversationMode={conversationMode}
+            onConversationMode={onConversationMode}
+            agentMode={agentMode}
+            activeAgent={activeAgent}
+            pcPaired={Boolean(pcConfig?.host)}
+            wakeOn={wakeActive(sysInfo)}
+            onPickAgent={onPickAgent}
+            onToggleAgents={onToggleAgents}
+          />
+        </>
+      )}
     </div>
   );
 }

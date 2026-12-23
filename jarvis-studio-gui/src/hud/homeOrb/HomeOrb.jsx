@@ -47,6 +47,7 @@ export default function HomeOrb({
       dial: ring.current,
       ball: ball.current,
       ...first.current,
+      onStill: (url) => document.documentElement.style.setProperty("--orb-still", `url("${url}")`),
     });
     engine.current = made;
     return () => {

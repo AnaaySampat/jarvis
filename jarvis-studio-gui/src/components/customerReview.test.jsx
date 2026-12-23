@@ -1,10 +1,6 @@
-import { useState } from "react";
-import TopBarEditor from "./TopBarEditor";
-import { cleanTopBar, TOP_BAR_ACTIONS } from "../brain/mobile/topBarConfig";
 import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 import MobileQuickControls from "./MobileQuickControls";
-import QuickStart from "./QuickStart";
 import { WeatherWidget } from "../hud/widgets";
 import GesturePanel from "../gestures/GesturePanel";
 import ActivityView from "../gestures/ActivityView";
@@ -65,25 +61,6 @@ function controls(mode = "reading") {
   };
 }
 
-it("defaults to Sound and Settings without Search or branding", async () => {
-  const mute = vi.fn(),
-    settings = vi.fn();
-  const view = await render(<MobileQuickControls onMute={mute} onSettings={settings} />);
-  // the fixed ☰, Sound, Settings
-  expect(view.root.findAllByType("button")).toHaveLength(3);
-  // idle says nothing: the status only shows while JARVIS is doing something
-  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
-  expect(button(view.root, "Command palette")).toBeUndefined();
-  expect(text(view.root)).not.toContain("JARVIS");
-  await act(async () => button(view.root, "Mute JARVIS").props.onClick());
-  await act(async () => button(view.root, "Settings").props.onClick());
-  expect(mute).toHaveBeenCalledOnce();
-  expect(settings).toHaveBeenCalledOnce();
-  await act(async () => view.update(<MobileQuickControls muted onMute={mute} />));
-  expect(button(view.root, "Unmute JARVIS").props["aria-pressed"]).toBe(true);
-  await act(async () => view.unmount());
-});
-
 it("leaves what JARVIS is doing, and Stop, to the bar at the bottom of the home", async () => {
   for (const [status, taskActive] of [
     ["listening", false],
@@ -98,137 +75,15 @@ it("leaves what JARVIS is doing, and Stop, to the bar at the bottom of the home"
   }
 });
 
-it("keeps every tool reachable through an optional Menu button", async () => {
-  const callbacks = {
-    onGestures: vi.fn(),
-    onTasks: vi.fn(),
-    onDevices: vi.fn(),
-    onPhone: vi.fn(),
-    onCustomize: vi.fn(),
-    onSettings: vi.fn(),
-  };
-  const view = await render(
-    <MobileQuickControls
-      {...callbacks}
-      preferences={{ buttons: ["menu"], showStatus: true, showLabels: true }}
-    />,
-  );
-  for (const [label, key] of [
-    ["Activities", "onGestures"],
-    ["Tasks", "onTasks"],
-    ["PC & TV", "onDevices"],
-    ["Phone controls", "onPhone"],
-    ["Appearance", "onCustomize"],
-    ["Settings", "onSettings"],
-  ]) {
-    await act(async () => button(view.root, "Open menu").props.onClick());
-    await act(async () => button(view.root, label).props.onClick());
-    expect(callbacks[key]).toHaveBeenCalledOnce();
-    expect(button(view.root, "Open menu").props["aria-expanded"]).toBe(false);
-  }
-  await act(async () => view.unmount());
-});
-
-it("always has the ☰, whatever the saved shortcuts, and it leads to Chat, Memory, Skills and Ideas", async () => {
-  const nav = { onChat: vi.fn(), onMemory: vi.fn(), onSkills: vi.fn(), onIdeas: vi.fn() };
-  const view = await render(
-    <MobileQuickControls {...nav} preferences={{ buttons: ["sound"], showStatus: false }} />,
-  );
-  for (const [label, key] of [
-    ["Chat", "onChat"],
-    ["Memory", "onMemory"],
-    ["Skills", "onSkills"],
-    ["Ideas", "onIdeas"],
-  ]) {
-    await act(async () => button(view.root, "Open menu").props.onClick());
-    await act(async () => button(view.root, label).props.onClick());
-    expect(nav[key]).toHaveBeenCalledOnce();
-  }
-  // a reply that came in with the chat closed shows on the ☰ (the tab bar used to carry it)
-  await act(async () => view.update(<MobileQuickControls {...nav} unread />));
-  expect(button(view.root, "Open menu, new reply")).toBeDefined();
-  await act(async () => view.unmount());
-});
-
-it("edits button order, status and labels live and can reset without losing access to settings", async () => {
-  function Editable() {
-    const [value, setValue] = useState(cleanTopBar());
-    return (
-      <>
-        <MobileQuickControls preferences={value} />
-        <TopBarEditor value={value} onChange={setValue} />
-      </>
-    );
-  }
-  const view = await render(<Editable />);
-  const actions = () =>
-    view.root
-      .findByProps({ "aria-label": "Quick controls" })
-      .findAllByType("button")
-      .map((node) => node.props["aria-label"]);
-  expect(button(view.root, "Remove Settings").props.disabled).toBe(true);
-  const add = () => view.root.findByProps({ "aria-label": "Add top bar button" });
-  await act(async () => button(add(), "Tasks").props.onClick());
-  expect(button(add(), "Menu").props.disabled).toBeUndefined();
-  await act(async () => button(view.root, "Move Tasks left").props.onClick());
-  expect(actions()).toEqual(["Mute JARVIS", "Tasks", "Settings"]);
-  await act(async () => button(view.root, "Remove Sound").props.onClick());
-  await act(async () => button(add(), "Menu").props.onClick());
-  expect(button(view.root, "Remove Settings").props.disabled).toBe(false);
-  await act(async () => button(view.root, "Remove Settings").props.onClick());
-  expect(actions()).toEqual(["Tasks", "Open menu"]);
-  const toggle = (name) =>
-    view.root
-      .findAllByProps({ role: "switch" })
-      .find((node) => node.type === "input" && node.props["aria-label"] === name);
-  await act(async () => toggle("Show button labels").props.onChange({ target: { checked: true } }));
-  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
-  expect(text(view.root.findByProps({ "aria-label": "Quick controls" }))).toBe("TasksMenu");
-  await act(async () => button(view.root, "Reset top bar").props.onClick());
-  expect(actions()).toEqual(["Mute JARVIS", "Settings"]);
-  // idle says nothing: the status only shows while JARVIS is doing something
-  expect(view.root.findAllByProps({ role: "status" })).toHaveLength(0);
-  await act(async () => view.unmount());
-});
-
-it("lets the user add all shortcuts and keeps every selected control reachable", async () => {
-  function Editable() {
-    const [value, setValue] = useState(cleanTopBar());
-    return <><MobileQuickControls preferences={value} /><TopBarEditor value={value} onChange={setValue} /></>;
-  }
-  const view = await render(<Editable />);
-  for (const id of Object.keys(TOP_BAR_ACTIONS).filter((id) => !["sound", "settings"].includes(id))) {
-    const available = view.root.findByProps({ "aria-label": "Add top bar button" });
-    await act(async () => button(available, TOP_BAR_ACTIONS[id].label).props.onClick());
-  }
-  const selected = view.root.findByProps({ "aria-label": "Quick controls" }).findAllByType("button");
-  expect(selected).toHaveLength(Object.keys(TOP_BAR_ACTIONS).length);
-  expect(selected.map((item) => item.props["aria-label"])).toContain("Phone controls");
-  await act(async () => view.unmount());
-});
-
-it("introduces the controls before shortcut selection and commits only the chosen draft", async () => {
-  const finish = vi.fn();
-  const view = await render(<QuickStart preferences={{ buttons: ["settings"] }} onFinish={finish} />);
-  expect(text(view.root)).toContain("Ideas");
-  expect(view.root.findAllByProps({ "aria-label": "Add top bar button" })).toHaveLength(0);
-  await act(async () => button(view.root, "Choose shortcuts").props.onClick());
-  for (const id of ["tasks", "devices", "activities", "phone"]) {
-    const available = view.root.findByProps({ "aria-label": "Add top bar button" });
-    await act(async () => button(available, TOP_BAR_ACTIONS[id].label).props.onClick());
-  }
-  expect(finish).not.toHaveBeenCalled();
-  await act(async () => button(view.root, "Use these shortcuts").props.onClick());
-  expect(finish).toHaveBeenCalledWith({ showStatus: true, showLabels: false, buttons: ["settings", "tasks", "devices", "activities", "phone"] });
-  await act(async () => view.unmount());
-});
-
-it("skips the tour without replacing existing shortcut preferences", async () => {
-  const finish = vi.fn();
-  const preferences = cleanTopBar({ buttons: ["menu", "devices", "tasks", "phone"], showLabels: true });
-  const view = await render(<QuickStart preferences={preferences} onFinish={finish} />);
-  await act(async () => button(view.root, "Skip for now").props.onClick());
-  expect(finish).toHaveBeenCalledWith(preferences);
+it("has the ☰, the way to a new chat and the sound, and says when a reply came in unseen", async () => {
+  const run = { onMenu: vi.fn(), onMute: vi.fn(), onNewChat: vi.fn() };
+  const view = await render(<MobileQuickControls onMenu={run.onMenu} onMute={run.onMute} />);
+  expect(button(view.root, "New chat")).toBeUndefined();
+  await act(async () => view.update(<MobileQuickControls {...run} unread />));
+  await act(async () => button(view.root, "Open menu, new reply").props.onClick());
+  await act(async () => button(view.root, "Mute JARVIS").props.onClick());
+  await act(async () => button(view.root, "New chat").props.onClick());
+  for (const fn of Object.values(run)) expect(fn).toHaveBeenCalledOnce();
   await act(async () => view.unmount());
 });
 

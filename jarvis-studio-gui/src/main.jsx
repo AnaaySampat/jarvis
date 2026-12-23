@@ -26,6 +26,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
 import { initCore } from "./brain/core";
 import { bootTimes } from "./boot/bootTimes";
+import "./theme.css";
 import "./index.css";
 import "./hud/chat.css";
 import "./ui.css";

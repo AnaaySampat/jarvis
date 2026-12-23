@@ -98,12 +98,7 @@ export default function WaitingSheet({ open, onClose, waiting, only = null }) {
   };
   const soonest = [...rows].sort((a, b) => a.expiresAt - b.expiresAt);
   return (
-    <Sheet
-      open={open}
-      title="Waiting for you"
-      onClose={close}
-      className="mobile-tools-sheet ws-sheet"
-    >
+    <Sheet open={open} title="Waiting for you" onClose={close} low className="ws-sheet">
       {over && (
         <p className="ws-said" role="status">
           {over}

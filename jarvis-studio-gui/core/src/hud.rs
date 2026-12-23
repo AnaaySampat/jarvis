@@ -3,8 +3,7 @@
 //!
 //! Every look setting ends up in the HUD's CSS, so [`clean_look`] is the gate: it keeps
 //! only valid values and drops the rest. The facade keeps the storage (load, save, the
-//! reset) and the top-bar cleaning (`topBarConfig.ts`); this module decides what a
-//! patch or a `customize_screen` call changes.
+//! reset); this module decides what a patch or a `customize_screen` call changes.
 //!
 //! Values arrive as the JSON the facade holds, so a stored config is passed through
 //! untouched apart from the keys a patch sets.
@@ -319,7 +318,7 @@ fn spread(v: Option<&Value>) -> Map<String, Value> {
 /// the look keys (through [`clean_look`]), presets (`style` built-in, `preset` by
 /// name, `save_preset` the current look, `delete_preset`, `import_preset` a theme:
 /// saved, then applied), `density`, `panels` (true / false / "toggle") and a whole
-/// `order`. `reset` and `topBar` are the facade's (storage and `topBarConfig.ts`).
+/// `order`. `reset` is the facade's (storage).
 pub fn apply_patch(prev: &Value, patch: &Value) -> Map<String, Value> {
     let prev = spread(Some(prev));
     let patch = spread(Some(patch));

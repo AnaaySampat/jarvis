@@ -5,11 +5,10 @@
  *
  * The decisions — which look values are valid, what a patch or a `customize_screen`
  * call changes — are the Rust core's `hud` domain (core/src/hud.rs). This module keeps
- * the storage, the top bar (topBarConfig.ts) and the constants the UI renders from.
+ * the storage and the constants the UI renders from.
  */
 
 import { coreCall } from "../core";
-import { cleanTopBar, type TopBarConfig } from "./topBarConfig";
 
 export type Rgb = [number, number, number];
 
@@ -32,7 +31,6 @@ export interface ScreenPreset extends ScreenLook {
 }
 
 export interface ScreenConfig extends ScreenLook {
-  topBar?: TopBarConfig;
   density?: string;
   panels?: Record<string, boolean>;
   order?: { left?: string[]; right?: string[] };
@@ -122,7 +120,7 @@ function wirePatch(patch: ScreenPatch): ScreenPatch {
     Object.fromEntries(
       Object.entries(patch.panels).map(([k, v]) => [k, v === "toggle" ? v : Boolean(v)]),
     );
-  return wire({ ...patch, panels, topBar: undefined });
+  return wire({ ...patch, panels });
 }
 
 /** A colour → hex: a theme name exactly, or a hex code. */
@@ -176,7 +174,6 @@ export function patchScreenConfig(patch: ScreenPatch): ScreenConfig {
     return kept;
   }
   const next = coreCall<ScreenConfig>("hud.apply_patch", prev, wirePatch(patch));
-  if (patch.topBar !== undefined) next.topBar = cleanTopBar(patch.topBar);
   saveScreenConfig(next);
   return next;
 }

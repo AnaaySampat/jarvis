@@ -61,7 +61,7 @@ it("opens on a short menu, one row per page, with Blip in its own group", async 
     "Colours & style",
     "Background",
     "Home cards",
-    "Shortcut bar",
+    "Show me around",
     "Blip",
   ]);
   const groups = view.root.findAll((n) => n.props.className === "sp-nav-label").map(text);

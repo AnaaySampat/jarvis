@@ -8,13 +8,11 @@
 
 import { useState, useRef } from "react";
 import Sheet from "./Sheet";
-import TopBarEditor from "./TopBarEditor";
 import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
 import { IS_MOBILE } from "../hooks/useAssistant";
 import { artifactAction } from "../brain/platform";
 import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
-import { cleanTopBar } from "../brain/mobile/topBarConfig";
 import Blip from "../pet/Blip";
 import { setPetEnabled } from "../pet/pet";
 import { usePet, usePetEnabled, usePetIdentity } from "../pet/usePet";
@@ -122,13 +120,12 @@ const PANEL_LABELS = IS_MOBILE
       terminal: "Command log",
     };
 
-// The menu's pages. Shortcut bar and Blip are the phone's own.
+// The menu's pages. Blip is the phone's own.
 const PAGES = [
   { id: "theme", title: "Theme" },
   { id: "style", title: "Colours & style" },
   { id: "background", title: "Background" },
   { id: "cards", title: "Home cards" },
-  { id: "bar", title: "Shortcut bar" },
   { id: "blip", title: "Blip" },
 ];
 
@@ -257,7 +254,6 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
     background === "image"
       ? "Picture"
       : (BACKGROUNDS.find((b) => b.id === background)?.label ?? background);
-  const shortcuts = cleanTopBar(s.topBar).buttons.length;
   const current = PAGES.find((p) => p.id === page);
   const open = (id) => {
     setError("");
@@ -328,17 +324,10 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
                 value={`${column.filter(shown).length} of ${column.length} shown`}
                 onClick={() => open("cards")}
               />
-              {IS_MOBILE && (
-                <MenuRow
-                  icon="menu"
-                  title="Shortcut bar"
-                  value={`${shortcuts} shortcut${shortcuts === 1 ? "" : "s"}`}
-                  onClick={() => open("bar")}
-                />
-              )}
             </MenuGroup>
             {IS_MOBILE && (
               <MenuGroup label="Companion">
+                <MenuRow icon="help" title="Show me around" onClick={onReplayIntro} />
                 <BlipRow onClick={() => open("blip")} />
               </MenuGroup>
             )}
@@ -617,14 +606,6 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
               </div>
             </section>
           </>
-        )}
-        {page === "bar" && IS_MOBILE && (
-          <TopBarEditor
-            value={s.topBar}
-            showHeading={false}
-            onChange={(topBar) => onPatch({ topBar })}
-            onReplayIntro={onReplayIntro}
-          />
         )}
         {page === "blip" && IS_MOBILE && <BlipPage />}
       </div>

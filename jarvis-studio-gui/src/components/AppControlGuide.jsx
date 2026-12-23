@@ -14,6 +14,7 @@ export default function AppControlGuide({ open, onClose, runAction }) {
       title="Turn on app control"
       sub="Lets JARVIS tap and type in other apps for you."
       onClose={onClose}
+      low
     >
       <div className="sp-sheet">
         <ol className="sp-desc" style={{ margin: "0 0 14px", paddingLeft: 22 }}>

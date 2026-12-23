@@ -14,6 +14,8 @@ import { DUST_FRAG, DUST_VERT, LINE_FRAG, LINE_VERT, LOOP_SECONDS, UNIFORMS } fr
 
 /** Smaller than this the orb is the button in the bar, and holds still there. */
 export const DOCKED_R = 34;
+/** The orb in its picture for the bar: as big as it is docked there (homeView.js). */
+const STILL_R = 19;
 
 const FRAME_MIN_S = 0.03; // about 30 frames a second, whatever the screen's own rate
 const EASE = 7;
@@ -39,6 +41,7 @@ export function createHomeOrb({
   place,
   accent,
   paused = false,
+  onStill,
   pace = (devicePace ??= createPace(startLevel(window.devicePixelRatio || 1))),
 }) {
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -240,6 +243,36 @@ export function createHomeOrb({
     });
   }
 
+  /** The orb as the button it is in the bar, as a picture, for the pages that cover the home:
+   *  there it holds still anyway, and one WebGL view is enough. Taken as the home goes under,
+   *  once for each colour. */
+  let stillOf = "";
+  function takeStill() {
+    const key = colours.flat().join();
+    if (!onStill || !kit || stillOf === key || mounted.gl.isContextLost()) return;
+    const was = { now, aim };
+    const size = Math.round(48 * Math.min(3, window.devicePixelRatio || 1));
+    try {
+      now = aim = { x: 0, y: 0, r: STILL_R, listen: 0, spin: 1, gain: 1 };
+      side = 0;
+      draw(true);
+      const shot = document.createElement("canvas");
+      shot.width = shot.height = size;
+      // The canvas is wider than the button: the dust round the orb has room in it.
+      const share = (48 / side) * mounted.canvas.width,
+        from = (mounted.canvas.width - share) / 2;
+      shot.getContext("2d").drawImage(mounted.canvas, from, from, share, share, 0, 0, size, size);
+      onStill(shot.toDataURL("image/png"));
+      stillOf = key;
+    } catch (err) {
+      console.warn("[home orb] no still:", err); // the bar has its plain ball
+    } finally {
+      ({ now, aim } = was);
+      side = 0;
+      draw(true);
+    }
+  }
+
   // ── Time ──────────────────────────────────────────────────────────────────
   const isStill = () => Boolean(still?.matches);
   const canRun = () => !paused && !document.hidden;
@@ -334,6 +367,7 @@ export function createHomeOrb({
     pause(yes) {
       paused = yes;
       if (!yes) return wake();
+      takeStill();
       cancelAnimationFrame(raf);
       raf = 0;
     },

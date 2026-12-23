@@ -1,0 +1,1631 @@
+/* The phone's pages (Sheet.jsx, page.jsx), in theme.css's values. Two forms: a page fills the
+   screen (top bar, one scrolling view, one bar with the orb at its end); a low sheet is a
+   decision over whatever asked for it. The desktop keeps index.css's .sp look.
+
+   First the shell, then Sheet.jsx's own building blocks (.sp-*) in this look, so a page that
+   hasn't been redrawn still belongs; then the pieces pages are made of (.pg-*). */
+
+/* ── the shell ── */
+html.app-mobile .settings-overlay:has(> .pg) {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.app-mobile .settings-overlay:has(> .pg--low) {
+  align-items: flex-end;
+  padding: 0;
+  background: var(--j-scrim);
+  animation: pg-dim var(--j-quick) linear;
+}
+@keyframes pg-dim {
+  from {
+    opacity: 0;
+  }
+}
+html.app-mobile .pg {
+  --sp-sheet: var(--j-bg);
+  --sp-well: transparent;
+  --sp-field: var(--j-field);
+  --sp-line: transparent;
+  --sp-line-2: var(--j-line);
+  --sp-warn: var(--j-needs);
+  --text-pri: var(--j-text);
+  --text-sec: var(--j-text-2);
+  --text-muted: var(--j-text-2);
+  --accent-soft: var(--j-accent);
+  position: relative;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  color: var(--j-text);
+  background: var(--j-bg);
+  font: 400 var(--j-fs-m) / 1.4 var(--j-font);
+  letter-spacing: 0.002em;
+  -webkit-tap-highlight-color: transparent;
+  animation: none;
+  outline: none;
+}
+:where(html.app-mobile .pg) :where(p, h1, h2, h3, ul, ol, li, figure) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: inherit;
+}
+:where(html.app-mobile .pg) :where(button, input, textarea, select) {
+  font: inherit;
+  letter-spacing: inherit;
+}
+:where(html.app-mobile .pg) :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html.app-mobile .pg :focus-visible {
+  outline: 2px solid var(--j-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* The light of the orb in the corner. */
+html.app-mobile .pg--page::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  right: -190px;
+  bottom: -190px;
+  width: 480px;
+  height: 480px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--j-light) 17%, transparent),
+    color-mix(in srgb, var(--j-light) 8%, transparent) 40%,
+    color-mix(in srgb, var(--j-light) 2%, transparent) 72%,
+    transparent
+  );
+}
+html.app-mobile .pg--page > * {
+  position: relative;
+  z-index: 1;
+}
+html.app-mobile .pg .sp-hdr {
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 10px 0;
+  gap: 0;
+  border: 0;
+}
+html.app-mobile .pg .sp-hdr::after {
+  display: none;
+}
+html.app-mobile .pg .sp-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18.8px;
+  line-height: 1.3;
+  font-weight: 500;
+  font-stretch: var(--j-wide);
+  letter-spacing: -0.012em;
+}
+html.app-mobile .pg .sp-hdr-actions {
+  display: flex;
+  align-items: center;
+}
+html.app-mobile .pg :is(.sp-close, .sp-back) {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  color: var(--j-text);
+}
+html.app-mobile .pg :is(.sp-close, .sp-back):active,
+html.app-mobile .pg .sp-close.is-on {
+  background: var(--j-pressed);
+}
+html.app-mobile .pg .sp-close.is-on {
+  color: var(--j-accent);
+}
+html.app-mobile .pg .pg-tool {
+  min-height: 48px;
+  padding: 0 12px;
+  flex: none;
+  border-radius: 24px;
+  color: var(--j-accent);
+  font-weight: 500;
+}
+html.app-mobile .pg .pg-tool:active {
+  background: var(--j-pressed);
+}
+html.app-mobile .pg .sp-body {
+  display: block;
+  overflow: hidden auto;
+  isolation: isolate;
+  padding: var(--j-2) var(--j-edge) 34px;
+  scrollbar-width: none;
+}
+html.app-mobile .pg .sp-body::-webkit-scrollbar {
+  display: none;
+}
+/* The words run out softly above the bar instead of being cut. */
+html.app-mobile .pg--page:has(> .sp-bar) .sp-body {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+html.app-mobile .pg--page .sp-body {
+  animation: pg-in var(--j-move) var(--j-ease);
+}
+@keyframes pg-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+html.app-mobile .pg .sp-lead {
+  margin-bottom: var(--j-4);
+  color: var(--j-text-1);
+  line-height: 1.46;
+  text-wrap: pretty;
+}
+
+/* One bar, always in the same place: what the page is for, or asking; the orb at its end. */
+.sp-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  margin: 4px 14px max(18px, env(safe-area-inset-bottom, 0px));
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--j-field);
+}
+.pg .sp-bar button:focus-visible {
+  border-radius: 24px;
+}
+.pg .sp-bar > button:not(.sp-bar__talk) {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 18px;
+  border-radius: 24px;
+  font-weight: 500;
+}
+.pg .sp-bar > button:not(.sp-bar__talk):active {
+  background: var(--j-pressed);
+}
+.pg .sp-bar > .sp-bar__ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--j-text-2);
+  font-weight: 400;
+}
+.pg .sp-bar > button:has(> .icon) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pg .sp-bar > .sp-bar__second {
+  flex: none;
+  color: var(--j-text-2);
+}
+.pg .sp-bar > button:disabled {
+  color: var(--j-text-2);
+  opacity: 0.7;
+}
+.pg .sp-bar > .is-careful {
+  color: var(--j-stop);
+}
+/* It fills with colour only when pressing it saves something or starts recording. */
+.sp-bar:has(> .is-go:not(:disabled)) {
+  background: var(--j-accent);
+  color: var(--j-on-accent);
+}
+.pg .sp-bar > .is-go:not(:disabled) {
+  font-weight: 600;
+  text-align: center;
+}
+.pg .sp-bar > .is-go:not(:disabled):active {
+  background: rgb(255 255 255 / 0.3);
+}
+/* The orb, as it was a moment ago on the home: engine.js takes its picture (--orb-still). */
+.sp-bar__talk {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background:
+    var(
+        --orb-still,
+        radial-gradient(circle at 38% 33%, var(--j-text), var(--j-accent) 30%, #0b1826 72%)
+      )
+      center / 48px 48px no-repeat,
+    var(--j-bg);
+}
+.sp-bar__talk:active {
+  filter: brightness(1.3);
+}
+html.app-mobile .pg .sp-foot {
+  padding: 8px 14px max(14px, env(safe-area-inset-bottom, 0px));
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* ── a low sheet: one decision, over whatever asked for it ── */
+html.app-mobile .pg--low {
+  width: 100%;
+  height: auto;
+  max-height: 92dvh;
+  border: 0;
+  border-radius: var(--j-r-sheet) var(--j-r-sheet) 0 0;
+  background: var(--j-raised);
+  box-shadow: none;
+  animation: pg-up var(--j-move) var(--j-ease);
+}
+@keyframes pg-up {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
+}
+html.app-mobile .pg--low .sp-hdr {
+  min-height: 0;
+  padding: 14px 10px 0 var(--j-edge);
+}
+html.app-mobile .pg--low .sp-hdr:has(> .sp-back) {
+  padding-left: 10px;
+}
+html.app-mobile .pg--low .sp-title {
+  font-size: 22.7px;
+  font-stretch: normal;
+  letter-spacing: -0.014em;
+  white-space: normal;
+}
+html.app-mobile .pg--low .sp-close {
+  color: var(--j-text-2);
+}
+html.app-mobile .pg--low .sp-body {
+  flex: 0 1 auto;
+  padding: var(--j-2) var(--j-edge) max(var(--j-4), env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Sheet.jsx's building blocks in this look ── */
+html.app-mobile .pg :is(.sp-sheet, .sp-page) {
+  padding: 0;
+  animation: none;
+}
+html.app-mobile .pg .sp-group + .sp-group {
+  margin-top: 0;
+}
+html.app-mobile .pg .sp-group-title {
+  margin: 30px 0 4px;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  font-weight: 500;
+  letter-spacing: 0.002em;
+  text-transform: none;
+}
+html.app-mobile .pg .sp-body > :first-child > .sp-group:first-child > .sp-group-title {
+  margin-top: var(--j-2);
+}
+html.app-mobile .pg .sp-well {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html.app-mobile .pg .sp-field {
+  gap: var(--j-2);
+  padding: 8px 0;
+  border: 0;
+}
+html.app-mobile .pg .sp-label {
+  font-size: var(--j-fs-m);
+  font-weight: 400;
+}
+html.app-mobile .pg :is(.sp-desc, .sp-lede, .sp-page-desc, .sp-sub, .sp-none, .sp-sheet-note) {
+  max-width: none;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  line-height: 1.46;
+  text-wrap: pretty;
+}
+html.app-mobile .pg :is(.sp-lede, .sp-page-desc) {
+  margin: 0 0 var(--j-3);
+}
+html.app-mobile .pg .sp-page-title {
+  margin: 0 0 var(--j-3);
+  font-size: var(--j-fs-xl);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+html.app-mobile .pg .sp-page-title::after {
+  display: none;
+}
+html.app-mobile .pg .sp-toggle {
+  min-height: 54px;
+  gap: var(--j-4);
+}
+html.app-mobile .pg .sp-toggle-text {
+  gap: 1px;
+}
+html.app-mobile .pg .sp-switch {
+  background: none;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1.5px #6b7d8e;
+}
+html.app-mobile .pg .sp-switch::before {
+  top: 7px;
+  left: 7px;
+  width: 14px;
+  height: 14px;
+  background: var(--j-text-2);
+  box-shadow: none;
+  transition: transform var(--j-move) var(--j-ease);
+}
+html.app-mobile .pg .sp-switch:checked {
+  background: color-mix(in srgb, var(--j-accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+html.app-mobile .pg .sp-switch:checked::before {
+  background: var(--j-accent);
+  transform: translateX(18px) scale(1.36);
+}
+html.app-mobile .pg .sp-switch:focus-visible {
+  border-radius: 14px;
+}
+html.app-mobile .pg .sp-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--j-4);
+  width: 100%;
+  min-height: 54px;
+}
+html.app-mobile .pg .sp-action::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -12px;
+  border-radius: 14px;
+}
+html.app-mobile .pg .sp-action:active {
+  background: none;
+}
+html.app-mobile .pg .sp-action:active::before {
+  background: var(--j-pressed);
+}
+html.app-mobile .pg .sp-action-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html.app-mobile .pg .sp-action--danger .sp-label {
+  color: var(--j-stop);
+}
+html.app-mobile .pg .sp-action-trail {
+  color: var(--j-text-2);
+}
+html.app-mobile .pg .sp-readout {
+  max-width: 60%;
+  color: var(--j-text-2);
+  font: inherit;
+}
+html.app-mobile .pg .sp-readout::before {
+  display: none;
+}
+html.app-mobile .pg .sp-readout--warn {
+  color: var(--j-needs);
+}
+html.app-mobile .pg .sp-lamp {
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+html.app-mobile .pg .sp-lamp::before {
+  display: none;
+}
+html.app-mobile .pg .sp-lamp--warn {
+  color: var(--j-needs);
+}
+html.app-mobile .pg .sp-input {
+  min-height: 52px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--j-field);
+  box-shadow: inset 0 0 0 1px var(--j-line);
+  color: var(--j-text);
+  font-size: var(--j-fs-m);
+}
+html.app-mobile .pg select.sp-input {
+  padding-right: 40px;
+}
+html.app-mobile .pg .sp-input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+html.app-mobile .pg .sp-input:focus-visible {
+  outline: none;
+  border-radius: 14px;
+}
+html.app-mobile .pg :is(input, textarea)::placeholder {
+  color: var(--j-text-2);
+  opacity: 1;
+}
+html.app-mobile .pg .sp-search {
+  height: 52px;
+  margin-bottom: var(--j-3);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-field);
+  box-shadow: inset 0 0 0 1px var(--j-line);
+}
+html.app-mobile .pg .sp-search:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+html.app-mobile .pg .sp-search input {
+  padding: 0;
+  font-size: var(--j-fs-m);
+}
+/* On a page a button is a word you can press; the filled one is the page's own bar. */
+html.app-mobile .pg .sp-btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--j-r-pill);
+  background: var(--j-field);
+  color: var(--j-text);
+  font-size: var(--j-fs-m);
+  font-weight: 500;
+  white-space: normal;
+  text-align: center;
+}
+html.app-mobile .pg .sp-btn:active:not(:disabled) {
+  background: var(--j-pressed);
+}
+html.app-mobile .pg .sp-btn--primary {
+  background: var(--j-accent);
+  color: var(--j-on-accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+html.app-mobile .pg .sp-btn--primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--j-accent) 80%, white);
+}
+html.app-mobile .pg :is(.sp-btn--quiet, .sp-btn--ghost) {
+  background: none;
+  color: var(--j-accent);
+}
+html.app-mobile .pg .sp-btn--danger {
+  background: none;
+  color: var(--j-stop);
+}
+html.app-mobile .pg .sp-btn--danger.is-armed {
+  color: var(--j-stop);
+  box-shadow: inset 0 0 0 1.5px var(--j-stop);
+}
+html.app-mobile .pg .sp-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--j-accent);
+  font-size: var(--j-fs-m);
+  font-weight: 500;
+  text-decoration: none;
+}
+html.app-mobile .pg .sp-warn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--j-needs);
+  font-size: var(--j-fs-s);
+}
+html.app-mobile .pg .sp-more > summary {
+  min-height: 48px;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+html.app-mobile .pg .sp-value {
+  color: var(--j-text-2);
+  font-size: var(--j-fs-m);
+  white-space: normal;
+}
+html.app-mobile .pg :is(.sp-mono, code) {
+  font-family: var(--mono);
+  font-size: 0.94em;
+  letter-spacing: -0.02em;
+}
+/* The rows of the low sheets. */
+html.app-mobile .pg .mobile-tools-item {
+  min-height: 54px;
+  gap: var(--j-4);
+  padding: 8px 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--j-text);
+  font: inherit;
+}
+html.app-mobile .pg .mobile-tools-item:active {
+  background: var(--j-pressed);
+  box-shadow:
+    0 0 0 0 var(--j-pressed),
+    -12px 0 0 var(--j-pressed),
+    12px 0 0 var(--j-pressed);
+}
+html.app-mobile .pg .mobile-tools-item > .icon {
+  color: var(--j-text-2);
+}
+html.app-mobile .pg .mobile-tools-item > .icon:last-child:not(:first-child) {
+  display: none;
+}
+html.app-mobile .pg .mobile-tools-item__text small {
+  color: var(--j-text-2);
+  font: 400 var(--j-fs-s) / 1.42 var(--j-font);
+}
+
+/* ── the pieces a page is made of (page.jsx, thread.jsx) ── */
+.pg-num,
+.pg time {
+  font-stretch: var(--j-wide);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* A box means one thing: this is live, or it is about to leave the phone. */
+.pg-card {
+  display: flex;
+  align-items: center;
+  gap: var(--j-3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--j-3) var(--j-4);
+  border-radius: var(--j-r-card);
+  background: var(--j-field);
+}
+.pg-card > .pg-row__text {
+  flex: 1;
+}
+.pg-card + .pg-card {
+  margin-top: var(--j-2);
+}
+button.pg-card:active {
+  background: var(--j-pressed);
+}
+.pg-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--j-needs);
+}
+/* How long it still waits, or how far it is. */
+.pg-left {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(var(--c, var(--j-needs)) var(--p), var(--j-line) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+}
+.pg-left--live {
+  --c: var(--j-accent);
+}
+
+/* ── Two marks ─────────────────────────────────────────────────────────────── */
+/* 1. In quotes: words you can say. The mark hangs in the margin so lines stay level. */
+.pg-q::before {
+  content: "“";
+}
+.pg-q::after {
+  content: "”";
+}
+.pg-q::before,
+.pg-q::after {
+  color: var(--j-accent);
+}
+.pg-say {
+  display: block;
+  width: 100%;
+  min-height: var(--j-tap);
+  padding: 9px 0;
+  font-size: calc(var(--j-fs-m) * 1.12);
+  line-height: 1.36;
+}
+.pg-say .pg-q::before,
+.pg-title.pg-q::before,
+.pg-quote .pg-q::before,
+.pg-row--say .pg-q::before {
+  position: absolute;
+  margin-left: -0.48em;
+}
+.pg-say:active {
+  color: var(--j-accent);
+}
+/* 2. Underlined: a word in a routine you can change. Only routines are written this way. */
+.pg-word {
+  color: var(--j-text);
+  cursor: pointer;
+  padding: 9px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--j-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.26em;
+  text-decoration-skip-ink: auto;
+}
+.pg-word:active {
+  color: var(--j-accent);
+}
+
+/* ── Type ──────────────────────────────────────────────────────────────────── */
+.pg-title {
+  font-size: var(--j-fs-xl);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.pg-title.pg-q {
+  position: relative;
+  display: block;
+}
+.pg-voice {
+  font-size: calc(var(--j-fs-m) * 1.08);
+  line-height: 1.46;
+  color: var(--j-text-1);
+  text-wrap: pretty;
+}
+.pg-voice b {
+  font-weight: inherit;
+}
+.pg-voice + .pg-meter {
+  margin-top: var(--j-3);
+}
+.pg-voice + .pg-steps,
+.pg-meter + .pg-label {
+  margin-top: var(--j-5);
+}
+.pg-title + .pg-voice,
+.pg-title + .pg-note {
+  margin-top: 10px;
+}
+.pg-voice--set {
+  margin-top: var(--j-3);
+  font-size: calc(var(--j-fs-l) * 1.09);
+  line-height: 1.98;
+  letter-spacing: -0.012em;
+}
+.pg-head {
+  margin-top: 30px;
+  margin-bottom: var(--j-1);
+  font-size: var(--j-fs-s);
+  font-weight: 500;
+  color: var(--j-text-2);
+}
+.sp-body > :first-child > .pg-head:first-child,
+.sp-body > .pg-head:first-child {
+  margin-top: var(--j-2);
+}
+.pg-note {
+  font-size: var(--j-fs-s);
+  line-height: 1.5;
+  color: var(--j-text-2);
+  text-wrap: pretty;
+}
+.pg-g2 {
+  margin-top: var(--j-2);
+}
+.pg-g3 {
+  margin-top: var(--j-3);
+}
+.pg-g5 {
+  margin-top: var(--j-5);
+}
+
+/* ── Rows ──────────────────────────────────────────────────────────────────── */
+.pg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--j-4);
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 0;
+}
+.pg-row > .icon:first-child {
+  color: var(--j-text-2);
+}
+.pg-row__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-row__text > span {
+  display: block;
+}
+.pg-row__text small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--j-fs-s);
+  line-height: 1.42;
+  color: var(--j-text-2);
+}
+.pg-row__text small.is-bad,
+.pg-row--stop {
+  color: var(--j-stop);
+}
+/* Press: the row lights up to its edges, like a key. */
+button.pg-row::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -12px;
+  border-radius: 14px;
+}
+button.pg-row:active::before {
+  background: var(--j-pressed);
+}
+button.pg-row__text {
+  min-height: var(--j-tap);
+}
+.pg-row > time {
+  width: calc(56px * var(--j-scale));
+  flex: none;
+  color: var(--j-text-2);
+}
+.pg-row:has(> time) {
+  align-items: baseline;
+}
+.pg-row--say .pg-row__text > span {
+  font-size: calc(var(--j-fs-m) * 1.12);
+}
+.pg-row.pg-big > time {
+  width: calc(74px * var(--j-scale));
+  font-size: calc(var(--j-fs-l) * 1.05);
+  font-weight: 300;
+  color: var(--j-text);
+}
+/* A name and its value. The value drops under the name when both don't fit. */
+.pg-kv {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--j-4);
+  align-content: center;
+}
+.pg-kv > :last-child:not(:first-child) {
+  color: var(--j-text-2);
+}
+.pg-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--j-2);
+  min-height: var(--j-tap);
+  min-width: var(--j-tap);
+  color: var(--j-accent);
+  font-weight: 500;
+}
+.pg-link--stop {
+  color: var(--j-stop);
+}
+.pg-link:active {
+  opacity: 0.6;
+}
+
+.pg-menu {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.pg-menu > .pg-menu__needs {
+  margin-bottom: auto;
+  padding-bottom: var(--j-4);
+}
+.pg-menu .pg-row {
+  min-height: 72px;
+  display: block;
+}
+.pg-menu .pg-row > span {
+  display: block;
+  font-size: calc(var(--j-fs-l) * 1.16);
+  line-height: 1.2;
+  font-weight: 500;
+  font-stretch: var(--j-wide);
+  letter-spacing: -0.02em;
+}
+.pg-menu .pg-row > small {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--j-fs-s);
+  color: var(--j-text-2);
+}
+
+.pg-tabs {
+  display: flex;
+  gap: var(--j-5);
+  margin-bottom: var(--j-3);
+}
+.pg-tabs button {
+  min-height: 44px;
+  color: var(--j-text-2);
+  font-weight: 500;
+}
+.pg-tabs button[aria-selected="true"] {
+  color: var(--j-text);
+  box-shadow: inset 0 -2px 0 var(--j-accent);
+}
+
+/* ── A day: earlier above, later below, and a mark at now ──────────────────── */
+.pg-day {
+  padding-bottom: var(--j-2);
+}
+.pg-day li {
+  position: relative;
+}
+.pg-day .pg-row {
+  display: grid;
+  grid-template-columns: calc(52px * var(--j-scale)) 13px 1fr;
+  gap: 0 14px;
+  align-items: baseline;
+  padding: 9px 0 calc(9px + var(--gap, 0px));
+}
+.pg-day time {
+  width: auto;
+}
+.pg-day li::before {
+  content: "";
+  position: absolute;
+  left: calc(52px * var(--j-scale) + 20px);
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--j-line);
+}
+.pg-day li.is-past::before,
+.pg-day li.is-now::before {
+  background: color-mix(in srgb, var(--j-accent) 55%, var(--j-bg));
+}
+.pg-day li.is-now::before {
+  bottom: auto;
+  height: calc(20px * var(--j-scale));
+}
+.pg-day li.is-now::after {
+  content: "";
+  position: absolute;
+  left: calc(52px * var(--j-scale) + 20px);
+  top: calc(20px * var(--j-scale));
+  bottom: 0;
+  width: 1.5px;
+  background: var(--j-line);
+}
+.pg-day li:first-child::before {
+  top: 20px;
+}
+.pg-day li:last-child::before {
+  bottom: calc(100% - 20px);
+}
+.pg-day i {
+  position: relative;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  margin-left: 1.2px;
+  align-self: start;
+  margin-top: calc(6px * var(--j-scale));
+  border-radius: 50%;
+  background: var(--j-bg);
+  box-shadow: inset 0 0 0 1.8px var(--j-text-2);
+}
+.pg-day .is-past i {
+  background: var(--j-accent);
+  box-shadow: none;
+  transform: scale(0.72);
+}
+.pg-day .is-bad i {
+  background: var(--j-stop);
+}
+.pg-day .is-now i {
+  width: 21px;
+  height: 3px;
+  margin: calc(10px * var(--j-scale)) 0 0 -3.8px;
+  border-radius: 2px;
+  background: var(--j-text);
+  box-shadow: none;
+}
+.pg-day .is-now time {
+  color: var(--j-text);
+  font-weight: 600;
+}
+.pg-day .is-rain i {
+  width: 13px;
+  height: 17px;
+  margin-top: 2px;
+  margin-left: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: repeating-linear-gradient(112deg, var(--j-text-2) 0 1.4px, var(--j-bg) 1.4px 4.4px);
+}
+.pg-day--mini {
+  margin-top: var(--j-4);
+}
+
+/* ── Steps, on a thread. What was tapped is drawn as the button it was ─────── */
+.pg-steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 0 14px;
+  min-height: 42px;
+  align-items: start;
+  padding-bottom: 12px;
+  line-height: 24px;
+}
+.pg-steps li > i {
+  font-style: normal;
+  width: 24px;
+  text-align: center;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  font-stretch: var(--j-wide);
+  font-weight: 500;
+}
+.pg-steps li > i .icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  stroke-width: 2.2;
+}
+.pg-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 11.2px;
+  top: 27px;
+  bottom: 3px;
+  width: 1.5px;
+  background: var(--j-line);
+}
+.pg-steps li.is-done:not(:last-child)::after {
+  background: color-mix(in srgb, var(--j-accent) 55%, var(--j-bg));
+}
+.pg-steps li.is-done > i {
+  color: var(--j-accent);
+}
+.pg-steps li.is-now > i::before {
+  content: "";
+  display: block;
+  width: 11px;
+  height: 11px;
+  margin: 6.5px;
+  border-radius: 50%;
+  background: var(--j-accent);
+  animation: pg-pulse 1.5s ease-in-out infinite;
+}
+.pg-steps li.is-todo {
+  color: var(--j-text-2);
+}
+.pg-steps li.is-bad > i {
+  color: var(--j-stop);
+}
+.pg-steps small {
+  display: block;
+  font-size: var(--j-fs-s);
+  line-height: 1.4;
+  color: var(--j-text-2);
+}
+.pg-key {
+  display: inline-block;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--j-pressed);
+  font-weight: 500;
+}
+.is-bad .pg-key {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--j-stop);
+  color: var(--j-stop);
+}
+.pg-typed {
+  border-bottom: 1.5px solid var(--j-text-2);
+  padding-bottom: 1px;
+}
+.pg-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 14px;
+  font-weight: 500;
+}
+.pg-app {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+}
+
+/* ── Thread ────────────────────────────────────────────────────────────────── */
+.pg-thread {
+  display: block;
+  width: 100%;
+  height: 44px;
+  overflow: visible;
+}
+.pg-thread--tall {
+  height: 80px;
+}
+.pg-thread path,
+.pg-braid path {
+  fill: none;
+  stroke-width: 1.1;
+  vector-effect: non-scaling-stroke;
+}
+.t-live,
+.t-live path {
+  stroke: var(--j-accent);
+}
+.t-rest {
+  stroke: #56687a;
+  stroke-width: 1.5 !important;
+}
+.t-quiet path {
+  stroke: #4b5c6d;
+}
+.t-cut {
+  stroke: var(--j-text-2);
+  stroke-dasharray: 2 4;
+}
+.pg-braid {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pg-braid path {
+  stroke: #56687a;
+  stroke-dasharray: 1.5 4.5;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.pg-braid path.is-in {
+  stroke: var(--j-accent);
+  stroke-dasharray: none;
+  stroke-width: 2.4;
+}
+.pg-braid--small {
+  width: 60px;
+  flex: none;
+}
+.pg-braid--small path.is-in {
+  stroke-width: 1.7;
+}
+.pg-meter {
+  display: block;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--j-accent) var(--p), var(--j-line) 0);
+}
+
+.pg-switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1.5px #6b7d8e;
+  transition: background var(--j-quick) linear;
+}
+.pg-switch::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--j-text-2);
+  transition:
+    transform var(--j-move) var(--j-ease),
+    width var(--j-quick) var(--j-ease);
+}
+button:active > .pg-switch::after {
+  width: 19px;
+}
+[aria-checked="true"] > .pg-switch {
+  background: color-mix(in srgb, var(--j-accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+[aria-checked="true"] > .pg-switch::after {
+  transform: translateX(18px) scale(1.36);
+  background: var(--j-accent);
+}
+
+.pg-range {
+  position: relative;
+  display: block;
+  padding: 8px 0 4px;
+}
+.pg-range > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.pg-range output {
+  font-size: calc(var(--j-fs-l) * 1.2);
+  font-weight: 300;
+  line-height: 1;
+}
+.pg-range--wake .pg-range__art {
+  margin-top: 12px;
+}
+.pg-range__art {
+  display: block;
+  pointer-events: none;
+}
+.pg-range input {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  width: 100%;
+  height: 44px;
+  appearance: none;
+}
+.pg-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--j-text);
+}
+.pg-range input:active::-webkit-slider-thumb {
+  height: 40px;
+}
+.pg-range--wake input {
+  height: 80px;
+  bottom: auto;
+  top: calc(20px + 1.4em);
+  opacity: 0;
+}
+.pg-range small {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--j-fs-s);
+  color: var(--j-text-2);
+}
+
+/* ── Choosing a colour: twelve of them around the orb that wears it ────────── */
+.pg-wheel {
+  position: relative;
+  height: 276px;
+  margin: 0 calc(var(--j-edge) * -1);
+}
+.pg-wheel button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border-radius: 50%;
+  transform: rotate(var(--a)) translateY(-112px);
+}
+.pg-wheel button::before {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: inset var(--j-move) var(--j-ease);
+}
+.pg-wheel button[aria-checked="true"]::before {
+  inset: 7px;
+}
+
+/* ── The page's own fields and buttons ─────────────────────────────────────── */
+.pg-main {
+  flex: 1;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px var(--j-5);
+  border-radius: var(--j-r-pill);
+  background: var(--j-accent);
+  color: var(--j-on-accent);
+  font-weight: 600;
+  text-align: center;
+}
+.pg-main--careful {
+  background: none;
+  color: var(--j-stop);
+  box-shadow: inset 0 0 0 1.5px var(--j-stop);
+}
+.pg-main--plain {
+  background: var(--j-text);
+}
+.pg-second {
+  min-height: 50px;
+  width: 100%;
+  padding: 12px var(--j-5);
+  border-radius: var(--j-r-pill);
+  text-align: center;
+  font-weight: 500;
+}
+.pg-main:active,
+.pg-second:active {
+  transform: scale(0.985);
+}
+.pg-field {
+  display: flex;
+  align-items: center;
+  gap: var(--j-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--j-4);
+  border-radius: 14px;
+  background: var(--j-field);
+  box-shadow: inset 0 0 0 1px var(--j-line);
+  color: var(--j-text-2);
+}
+.pg-field input,
+.pg-field textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  color: var(--j-text);
+}
+.pg-field textarea {
+  padding: 14px 0;
+  resize: none;
+  line-height: 1.42;
+}
+.pg-field:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+.pg-field input:focus-visible,
+.pg-field textarea:focus-visible,
+.sp-bar input:focus-visible {
+  outline: none;
+}
+.pg-label {
+  display: block;
+  margin: var(--j-4) 0 var(--j-2);
+  font-size: var(--j-fs-s);
+  font-weight: 500;
+  color: var(--j-text-2);
+}
+
+.pg-ask {
+  font-size: calc(var(--j-fs-l) * 1.08);
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+.pg-acts {
+  display: grid;
+  gap: var(--j-1);
+  margin-top: var(--j-5);
+}
+.pg-acts .pg-main + .pg-main {
+  margin-top: var(--j-1);
+}
+.pg-opts {
+  margin-top: var(--j-2);
+}
+.pg-opts [aria-checked] > .icon {
+  color: var(--j-accent);
+}
+/* What will leave the phone, looking the way it will look when it arrives. */
+.pg-to {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--j-3);
+}
+.pg-bubble {
+  width: fit-content;
+  max-width: 88%;
+  margin: var(--j-4) 0 0 auto;
+  padding: 11px 15px 12px;
+  border-radius: 18px 18px 5px 18px;
+  background: #e6edf2;
+  color: #111a24;
+  font-size: calc(var(--j-fs-m) * 1.04);
+  line-height: 1.4;
+}
+.pg-number {
+  margin-top: var(--j-4);
+  font-size: calc(33px * min(var(--j-scale), 1.12));
+  line-height: 1.2;
+  font-weight: 300;
+}
+.pg-quote {
+  position: relative;
+  color: var(--j-text-2);
+}
+.pg-turn + .pg-turn {
+  margin-top: 36px;
+}
+
+/* ── Things ────────────────────────────────────────────────────────────────── */
+.pg-thing {
+  width: 72px;
+  height: 52px;
+  flex: none;
+}
+.pg-thing :is(rect, circle, path) {
+  fill: none;
+  stroke: #7f91a2;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pg-thing .is-fill {
+  fill: var(--j-accent);
+  stroke: none;
+}
+.pg-thing .is-lit {
+  stroke: var(--j-accent);
+}
+.pg-thing .is-off {
+  fill: var(--j-stop);
+  stroke: none;
+}
+.pg-row--thing {
+  min-height: 78px;
+  gap: 18px;
+}
+.pg-screen {
+  margin-top: var(--j-1);
+  border-radius: var(--j-r-thing);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 5px #1a232e,
+    0 0 0 6px var(--j-line);
+}
+button.pg-screen {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--j-5);
+}
+.pg-screen svg {
+  display: block;
+  width: 100%;
+  filter: saturate(0.8) brightness(0.84);
+}
+.pg-screen.is-armed {
+  box-shadow:
+    0 0 0 5px #1a232e,
+    0 0 0 7px var(--j-accent);
+}
+.pg-screen.is-armed svg {
+  filter: none;
+}
+.pg-finder {
+  position: relative;
+  aspect-ratio: 1;
+  margin: var(--j-5) auto 0;
+  max-width: 280px;
+  background: radial-gradient(circle at 60% 40%, #24303c, #10171f);
+  border-radius: var(--j-r-card);
+}
+.pg-finder::before {
+  content: "";
+  position: absolute;
+  inset: 34px;
+  --k: var(--j-text) 0 3px, transparent 0;
+  background:
+    linear-gradient(var(--j-text) 0 0) 0 0 / 30px 3px,
+    linear-gradient(var(--j-text) 0 0) 0 0 / 3px 30px,
+    linear-gradient(var(--j-text) 0 0) 100% 0 / 30px 3px,
+    linear-gradient(var(--j-text) 0 0) 100% 0 / 3px 30px,
+    linear-gradient(var(--j-text) 0 0) 0 100% / 30px 3px,
+    linear-gradient(var(--j-text) 0 0) 0 100% / 3px 30px,
+    linear-gradient(var(--j-text) 0 0) 100% 100% / 30px 3px,
+    linear-gradient(var(--j-text) 0 0) 100% 100% / 3px 30px;
+  background-repeat: no-repeat;
+}
+.pg-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--j-2);
+  margin-top: var(--j-4);
+}
+.pg-keys button {
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--j-pressed);
+  text-align: center;
+  font-size: var(--j-fs-s);
+  font-weight: 500;
+}
+.pg-keys button:active,
+.pg-remote button:active {
+  background: #31414f;
+}
+
+/* The remote: thumb in the middle, volume where your thumb already is. */
+.pg-remote {
+  display: grid;
+  grid-template-columns: 212px 1fr;
+  gap: 22px;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--j-1);
+}
+.pg-pad {
+  position: relative;
+  width: 212px;
+  height: 212px;
+  border-radius: 50%;
+  background: var(--j-field);
+  overflow: hidden;
+}
+.pg-pad button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 66px;
+  color: var(--j-text-2);
+  border-radius: 20px;
+}
+.pg-pad button:nth-child(1) {
+  left: 69px;
+  top: 0;
+}
+.pg-pad button:nth-child(2) {
+  left: 0;
+  top: 73px;
+  width: 66px;
+}
+.pg-pad button:nth-child(4) {
+  right: 0;
+  top: 73px;
+  width: 66px;
+}
+.pg-pad button:nth-child(5) {
+  left: 69px;
+  bottom: 0;
+}
+.pg-pad button:nth-child(3) {
+  left: 63px;
+  top: 63px;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  background: var(--j-pressed);
+  color: var(--j-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 5px var(--j-bg);
+}
+.pg-rocker {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  height: 212px;
+  max-width: 76px;
+  width: 100%;
+  justify-self: center;
+  border-radius: 38px;
+  background: var(--j-field);
+}
+.pg-rocker button {
+  width: 100%;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 36px;
+}
+.pg-rocker output {
+  display: block;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 300;
+}
+.pg-rocker small {
+  display: block;
+  font-size: 14px;
+  text-align: center;
+  color: var(--j-text-2);
+}
+.pg-round {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 22px;
+}
+.pg-round button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  font-size: var(--j-fs-s);
+  color: var(--j-text-2);
+  background: none !important;
+}
+.pg-round button > span:first-child {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--j-field);
+  color: var(--j-text);
+}
+.pg-round button:active > span:first-child {
+  background: #31414f;
+}
+.pg-round--three {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+}
+
+/* About you, kept in your own words. Then one line for each thing you told it. */
+
+.pg-prices {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--j-3);
+  overflow: visible;
+}
+.pg-prices--small {
+  width: 60px;
+  flex: none;
+  margin: 0;
+}
+.pg-prices path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.p-line {
+  stroke: var(--j-accent);
+}
+.p-goal {
+  stroke: var(--j-text-2);
+  stroke-width: 1.2 !important;
+  stroke-dasharray: 2 4;
+}
+.pg-prices circle {
+  fill: var(--j-accent);
+  stroke: var(--j-bg);
+  stroke-width: 2;
+}
+.pg-prices text {
+  fill: currentColor;
+  color: var(--j-text-2);
+  font-size: 14px;
+  font-stretch: var(--j-wide);
+}
+.pg-prices .is-key {
+  color: var(--j-text);
+  font-weight: 600;
+}
+
+@keyframes pg-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg,
+  .pg *,
+  .pg *::before,
+  .pg *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,29 +1,8 @@
 /* The phone's home (PhoneHome.jsx, HomeStage.jsx). The ground is plain and the only light on
-   it comes from the orb; a box means it's live or about to leave the phone; amber means only
-   "this waits for you", red only stop or failed. One family, Archivo, in two widths: normal
-   for words, wide for what a machine measures. Sizes 14 / 16.5 / 21 / 27. */
+   it comes from the orb. The colours, the type and the spaces are theme.css's. */
 
 .home--phone {
   --j-accent: var(--ac);
-  --j-light: var(--ac2); /* the orb's second colour, once it is drawn */
-  --j-on-accent: #04171c;
-  --j-bg: #060a10;
-  --j-field: #141d28;
-  --j-pressed: #1f2b39;
-  --j-line: #2d3b4b;
-  --j-text: #edf2f5;
-  --j-text-1: #c9d4dc;
-  --j-text-2: #9dadba;
-  --j-needs: #ffbd66;
-  --j-stop: #ff8d86;
-  --j-font: "Archivo Variable", "Archivo", Roboto, system-ui, sans-serif;
-  --j-wide: 118%;
-  --j-fs-s: 14px;
-  --j-fs-m: 16.5px;
-  --j-fs-l: 21px;
-  --j-fs-xl: 27px;
-  --j-edge: 22px;
-
   --h-bg: var(--j-bg);
   --h-t1: var(--j-text);
   --h-t2: var(--j-text-2);

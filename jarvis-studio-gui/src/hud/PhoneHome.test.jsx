@@ -169,7 +169,7 @@ it("the + holds a photo, a web search for the next request, and the routines on 
     onPhoto: vi.fn(),
     searchNext: false,
     onSearchNext: vi.fn(),
-    onOpenIdeas: vi.fn(),
+    onOpenRoutines: vi.fn(),
   };
   const bar = (m = more) => <Composer status="idle" onSend={vi.fn()} onListen={vi.fn()} more={m} />;
   let view;
@@ -196,7 +196,7 @@ it("the + holds a photo, a web search for the next request, and the routines on 
   expect(button(/Movie night/)).toBeUndefined(); // reopening starts on the menu again
   await act(async () => button(/^Routines/).props.onClick());
   await act(async () => button(/Edit routines/).props.onClick());
-  expect(more.onOpenIdeas).toHaveBeenCalledOnce();
+  expect(more.onOpenRoutines).toHaveBeenCalledOnce();
 
   // while it's on, a chip in the bar says so and turns it off
   await act(async () => view.update(bar({ ...more, searchNext: true })));

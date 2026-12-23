@@ -1,0 +1,48 @@
+/* The phone's one look: every colour, size, space and duration its screens use (html.app-mobile).
+   The ground is plain and the only light on it comes from the orb. The accent is the user's;
+   amber means only "this waits for you, or is broken", red only stop, delete or failed. One
+   family, Archivo, in two widths: normal for words, wide for what a machine measures (times,
+   levels) and for the name of the page. A box means it's live, or about to leave the phone. */
+html.app-mobile {
+  --j-accent: var(--accent-readable, var(--accent, #48e5ff)); /* never too dark to read (HudApp) */
+  --j-light: var(--ac2, #3f86ff); /* the orb's second colour, once it is drawn */
+  --j-on-accent: #04171c;
+  --j-bg: #060a10;
+  --j-raised: #111922; /* low sheets */
+  --j-field: #141d28; /* the bar, things you type in */
+  --j-pressed: #1f2b39;
+  --j-line: #2d3b4b;
+  --j-text: #edf2f5;
+  --j-text-1: #c9d4dc; /* what JARVIS says in a paragraph */
+  --j-text-2: #9dadba;
+  --j-needs: #ffbd66;
+  --j-stop: #ff8d86;
+  --j-scrim: rgb(2 4 8 / 0.74);
+
+  --j-font: "Archivo Variable", "Archivo", Roboto, system-ui, sans-serif;
+  --j-wide: 118%;
+  --j-scale: 1;
+  --j-fs-s: 14px;
+  --j-fs-m: 16.5px;
+  --j-fs-l: 21px;
+  --j-fs-xl: 27px;
+
+  --j-1: 4px;
+  --j-2: 8px;
+  --j-3: 12px;
+  --j-4: 16px;
+  --j-5: 20px;
+  --j-6: 24px;
+  --j-8: 32px;
+  --j-edge: 22px;
+  --j-tap: 48px;
+
+  --j-r-sheet: 26px;
+  --j-r-card: 18px;
+  --j-r-thing: 10px;
+  --j-r-pill: 999px;
+
+  --j-quick: 120ms;
+  --j-move: 260ms;
+  --j-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
