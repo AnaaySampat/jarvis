@@ -1,0 +1,119 @@
+/* today.css — the Today page's own pieces, on page.css's. */
+/* Something is running and nobody knows how many steps it has: a quarter that goes round. */
+.td-going {
+  --p: 25%;
+  animation: td-going 1.8s linear infinite;
+}
+@keyframes td-going {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-going {
+    animation: none;
+  }
+}
+.td-cards {
+  margin-bottom: var(--j-5);
+}
+.td-cards .pg-card {
+  padding-right: 6px;
+}
+.td-cards > .pg-link {
+  margin-left: var(--j-1);
+}
+.pg-day small.is-needs {
+  color: var(--j-needs);
+}
+.pg-day .is-needs-you i {
+  background: var(--j-needs);
+}
+/* Long words keep a day readable; the whole of them is one press away. */
+.pg-day .pg-row__text > span,
+.td-two .pg-row__text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A task: what was asked, how it went, its steps, and the screens it was checked against. */
+.td-list li {
+  position: relative;
+  padding: 5px 0 5px 18px;
+  color: var(--j-text-1);
+  line-height: 1.46;
+  overflow-wrap: anywhere;
+}
+.td-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: calc(5px + 0.62em);
+  width: 6px;
+  height: 1.5px;
+  background: var(--j-text-2);
+}
+.td-shots {
+  display: flex;
+  gap: var(--j-2);
+  margin: var(--j-3) calc(-1 * var(--j-edge)) 0;
+  padding: 0 var(--j-edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.td-shots button {
+  flex: none;
+}
+.td-shots img {
+  display: block;
+  height: 176px;
+  width: auto;
+  max-width: 78vw;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--j-line);
+}
+.td-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--j-r-thing);
+}
+.td-code {
+  display: block;
+  margin-top: var(--j-3);
+  padding: var(--j-4);
+  border-radius: 14px;
+  background: var(--j-field);
+  color: var(--j-text-1);
+  font-size: var(--j-fs-s);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.td-raw li {
+  padding: 8px 0;
+  color: var(--j-text-1);
+  font-size: var(--j-fs-s);
+  line-height: 1.46;
+  overflow-wrap: anywhere;
+}
+.td-raw li.is-bad {
+  color: var(--j-stop);
+}
+/* A field with its name over it, in a low sheet. */
+.td-form .pg-label {
+  margin-top: var(--j-3);
+}
+.td-form input[type="time"] {
+  color-scheme: dark;
+}
+/* Only "now" on it: a line from nowhere to nowhere says nothing. */
+.pg-voice + .pg-day {
+  margin-top: var(--j-4);
+}
+.pg-day li:only-child::before,
+.pg-day li:only-child::after {
+  display: none;
+}

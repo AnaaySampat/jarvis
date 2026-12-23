@@ -7,14 +7,13 @@ what has been checked on a device.
 
 ## Using it
 
-Open **Activities** from Settings → Advanced → Activities & gestures, the command palette, or an
-Activities top-bar shortcut (Settings → Interface → Edit top bar). Home's **Read text** and
-**Follow steps** also open it, without an AI key.
+Open **Hands-free** from Settings, or the menu's Find. On the desktop it is Activities. Reading and
+following steps work without an AI key.
 
-1. Turn on the **Hands-free** camera switch. Android asks for camera and "display over other
+1. Turn on **Watch for gestures**. Android asks for camera and "display over other
    apps" permission.
-2. Pick an activity: Voice, Music, Read, Steps, Photo, Routines, or under Devices: Phone,
-   Slides, TV, Microphone. Switching keeps the camera running.
+2. Pick what they are **Used for**: talking to JARVIS, music, reading, steps, photos, an
+   automation, the phone, slides, the TV or the microphone. Switching keeps the camera running.
 3. Lower your hand, then hold one pose. A pose fires once; lower your hand before the next.
 
 The on-screen buttons run the same actions with the camera off (photo needs the camera).
@@ -56,12 +55,12 @@ Saved mappings are kept across updates. New defaults apply to a fresh install or
 
 Opening settings pauses active gestures.
 
-- **Gesture actions**: change what a pose does (from a fixed action list), or test it with
-  commands off. **All gestures** shows unassigned poses.
+- **What each pose does**: change what a pose does (from a fixed action list), or try it with
+  nothing happening. Poses without a job are listed too.
 - **Response**: Deliberate, Balanced or Quick presets, or fine-tune hold (default 600 ms),
   release (400 ms) and confidence (80%). Mirroring is on by default. Stop the camera before
   changing these.
-- **My gestures**: name a pose, choose its action, start the camera, **Capture pose**. After
+- **Teach me a pose**: name it, choose its action, start the camera, **Learn it now**. After
   a 3 s countdown it collects eight steady frames. Up to 12 poses; a shape too close to a
   saved one is rejected. Use **Test saved pose**, then **Use my gestures**.
 - **Point & pinch**: the index fingertip moves a cursor; pinch to select a navigation button

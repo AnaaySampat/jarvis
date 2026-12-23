@@ -25,8 +25,8 @@ that link:
   to act on another device"). First answer wins. A device decision lives 5 minutes and is
   never parked: nothing runs natively later. Reading (node status, the PC's read-only tools,
   a listing of recent files) does not ask.
-- **Off by default on the phone**: Settings ▸ Devices ▸ Your PC ▸ "Let my phone and PC work
-  together" (hand-offs and files both ways). Files from the PC are accepted only while it is
+- **Off by default on the phone**: Devices ▸ Your PC ▸ "Work together with this
+  phone" (hand-offs and files both ways). Files from the PC are accepted only while it is
   on; a hand-off from the PC is only ever a notification the user taps.
 - **Only over the paired link.** Every message rides the signed envelopes pairing set up
   (device envelope from the phone, host envelope from the PC); nothing new about pairing.
@@ -169,7 +169,7 @@ confirmed playing". The Cast socket goes only to a literal private-LAN address.
 
 Separate from devices-v1: the phone talks to the user's own MCP servers directly over
 Streamable HTTP, no PC in between (`remote/mcp.ts`, core `remote::mcp`, ARCHITECTURE §6).
-Settings ▸ Devices ▸ MCP servers adds one (name, address, optional token), each off until
+Settings ▸ Advanced ▸ Tool servers adds one (name, address, optional token), each off until
 turned on; Test lists its tools as read-only, may change something, or refused and why. The
 model's one tool is `mcp_tool` (`list` / `call`). A read-only tool runs without asking; any
 other asks first with the same device decision as the acts above (target `mcp`, "Run <tool>

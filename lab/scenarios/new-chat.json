@@ -12,13 +12,13 @@
     {"waitFor":{"ui":{"text":"Recent chats"}}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider|aircraft))[^]*Good (morning|afternoon|evening)"}}},
     {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat"}}},
     {"waitFor":{"ui":{"text":"What is a glider?"}}},
-    {"app":"back"},
-    {"waitFor":{"ui":{"text":"A new chat"}}}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*Open now)"}}},
+    {"app":"out"}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider|aircraft))[^]*A new chat"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:glider|aircraft))[^]*Good (morning|afternoon|evening)"}},
     {"model":{"chat":1}}
   ]
 }

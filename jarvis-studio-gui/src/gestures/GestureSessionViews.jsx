@@ -7,6 +7,7 @@ import {
   PRIMARY_ACTIONS,
   SECONDARY_ACTIONS,
   actionLabel,
+  cannotRun,
 } from "./presentation";
 import GestureGlyph from "./GestureGlyph";
 import GestureFeedback from "./GestureFeedback";
@@ -56,11 +57,6 @@ function SourceEditor({ initialOpen, children, summary }) {
 
 export function QuickControls({ controls, actions: selectedActions, onAction }) {
   const cfg = controls.config;
-  const pages = readerPages(cfg.reader);
-  const steps = cfg.steps
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
   const primary =
     selectedActions ||
     PRIMARY_ACTIONS[cfg.mode] ||
@@ -77,17 +73,7 @@ export function QuickControls({ controls, actions: selectedActions, onAction }) 
   const secondary = selectedActions ? [] : SECONDARY_ACTIONS[cfg.mode] || [];
   const actions = [...primary, ...secondary];
   if (!actions.length) return null;
-  const unavailable = controls.availability?.[cfg.mode]?.ready === false;
   const renderAction = (action, main) => {
-    const empty =
-      (action.startsWith("reader.") && !pages.length) ||
-      (action.startsWith("steps.") && !steps.length) ||
-      (action === "routine.run" && !cfg.routineName);
-    const boundary =
-      (action === "reader.previous" && controls.page <= 0) ||
-      (action === "reader.next" && controls.page >= pages.length - 1) ||
-      (action === "steps.previous" && controls.step <= 0) ||
-      (action === "steps.next" && controls.step >= steps.length - 1);
     const label =
       action === "timer.start"
         ? `Start ${Math.round((cfg.timerSeconds / 60) * 10) / 10} min timer`
@@ -106,15 +92,7 @@ export function QuickControls({ controls, actions: selectedActions, onAction }) 
           (action.endsWith(".toggle") ||
             ["photo.capture", "reader.speak", "steps.repeat", "voice.listen"].includes(action))
         }
-        disabled={
-          (controls.supported === false && !/^(reader|steps|voice)\./.test(action)) ||
-          (action === "photo.capture" && !controls.status.running) ||
-          controls.practice ||
-          controls.blocked ||
-          unavailable ||
-          empty ||
-          boundary
-        }
+        disabled={cannotRun(controls, action)}
         onClick={onAction ? () => onAction(action) : undefined}
       />
     );

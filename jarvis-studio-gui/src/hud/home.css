@@ -212,7 +212,6 @@
   color: var(--h-t1); font-family: var(--body); font-size: 15px;
 }
 .ask input::placeholder { color: var(--h-t3); }
-.ask-kbd { margin-right: 6px; color: var(--h-t3); border-color: var(--h-line-2); }
 .ask-btn {
   display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; padding: 0;
   border: none; border-radius: max(0px, calc(var(--h-r) - 2px)); background: none; color: var(--h-t2); cursor: pointer;
@@ -444,16 +443,6 @@
 .log-txt span { font-size: 12px; color: var(--h-t3); overflow-wrap: anywhere; }
 .log-t { font-size: 11px; color: var(--h-t3); font-variant-numeric: tabular-nums; }
 
-/* where a dragged card will land (widgets.jsx useCardDrop); negative margins so
-   the cards around it don't move */
-.card-drop {
-  flex-shrink: 0; height: 2px; margin: -7px 0; border-radius: 2px;
-  background: var(--ac, var(--accent)); box-shadow: 0 0 8px var(--ac, var(--accent));
-}
-.home-col > .card-drop:first-child { margin: 0 0 -14px; }
-.home--compact .card-drop { margin: -5px 0; }
-.home--compact .home-col > .card-drop:first-child { margin: 0 0 -10px; }
-
 /* ── density ── */
 .home--compact .home-main { gap: 12px; padding: 12px 14px 14px; }
 .home--compact .home-col { gap: 8px; }
@@ -525,81 +514,6 @@
 /* a value that needs a look (offline, a hot battery) */
 .kv2-row > span.kv2--warn { color: var(--amber); }
 .wd-add.is-armed, .wd-add.is-armed:hover { color: #fff; background: #d6455a; border: 1px solid #ff5468; }
-
-/* Status: one tappable row per thing a request depends on */
-.rdy2 { display: flex; flex-direction: column; margin: -4px -6px 0; }
-.rdy2-row {
-  display: grid; grid-template-columns: 18px auto minmax(0, 1fr) 14px; align-items: center; gap: 10px;
-  min-height: 44px; padding: 0 6px; border: none; border-top: 1px solid var(--h-line); border-radius: 0;
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.rdy2-row:first-child { border-top: none; }
-.rdy2-row:active { background: rgba(255, 255, 255, 0.04); }
-.rdy2-row:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
-.rdy2-ico, .rdy2-chev { color: var(--h-t3); }
-.rdy2-l { font-size: 13.5px; color: var(--h-t1); }
-.rdy2-v {
-  justify-self: end; display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%;
-  font-size: 12.5px; color: var(--h-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.rdy2-v::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-t3); }
-.rdy2-v--on::before { background: #3ddc97; box-shadow: 0 0 6px rgba(61, 220, 151, 0.6); }
-.rdy2-v--warn { color: var(--amber); }
-.rdy2-v--warn::before { background: var(--amber); }
-.home--cards-hud .rdy2-row { border-top: 1px dashed var(--h-line); }
-.home--cards-hud .rdy2-row:first-child { border-top: none; }
-.home--cards-hud .rdy2-ico { color: var(--ac); }
-.home--font-hud .rdy2-l { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
-.home--font-hud .rdy2-v { font-family: var(--mono); letter-spacing: 0.04em; }
-
-/* Routines: name and when on the left, Run on the right; tap one for its steps */
-.rt { display: flex; flex-direction: column; }
-.rt-item { border-top: 1px solid var(--h-line); }
-.rt-item:first-child { border-top: none; }
-.rt-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
-.rt-main {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0;
-  border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
-}
-.rt-name { font-size: 13.5px; font-weight: 600; color: var(--h-t1); }
-.rt-when { font-size: 12px; color: var(--h-t3); }
-.rt-run {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; flex-shrink: 0;
-  border-radius: var(--h-r-s); cursor: pointer; font-family: var(--body); font-size: 12.5px; font-weight: 600;
-  border: 1px solid color-mix(in oklab, var(--ac) 40%, transparent);
-  background: color-mix(in oklab, var(--ac) 12%, transparent); color: color-mix(in oklab, var(--ac) 70%, white);
-}
-.rt-run:disabled { opacity: 0.4; cursor: default; }
-.rt-detail { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
-.rt-steps { font-size: 13px; line-height: 1.5; color: var(--h-t2); }
-.rt-acts, .rt-go, .rt-time { display: flex; align-items: center; gap: 8px; }
-.rt-go { justify-content: flex-end; }
-.rt-btn {
-  height: 32px; padding: 0 12px; border-radius: var(--h-r-s); cursor: pointer;
-  border: 1px solid var(--h-line-2); background: none; color: var(--h-t2);
-  font-family: var(--body); font-size: 12.5px; font-weight: 500;
-}
-.rt-btn--go { background: var(--ac); border-color: var(--ac); color: #031016; font-weight: 600; }
-.rt-btn:disabled { opacity: 0.4; cursor: default; }
-.rt-btn--danger.is-armed { background: #d6455a; border-color: #ff5468; color: #fff; }
-.rt-note { padding-top: 8px; font-size: 12px; line-height: 1.5; color: var(--h-t3); }
-.mission-log { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
-.rt-err { font-size: 12.5px; color: #ff9aa6; }
-.rt-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 10px; }
-.rt-form .seg { flex-wrap: wrap; }
-.rt-in {
-  width: 100%; min-width: 0; padding: 8px 10px; border-radius: var(--h-r-s); outline: none; resize: vertical;
-  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--h-line-2); color-scheme: dark;
-  color: var(--h-t1); font-family: var(--body); font-size: 16px;
-}
-.rt-in:focus { border-color: var(--ac); }
-.rt-time .rt-in { width: auto; }
-.home--cards-hud .rt-item { border-top: 1px dashed var(--h-line); }
-.home--cards-hud .rt-item:first-child { border-top: none; }
-.home--cards-hud .rt-name { color: var(--ac2); }
-.home--font-hud .rt-name { font-family: var(--disp); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
-.home--font-hud .rt-when, .home--font-hud .rt-note { font-family: var(--mono); letter-spacing: 0.04em; }
 
 /* Focus and overflow improvements preserve the user's accent and corner variables. */
 .home :is(button, [role="button"], a, input, textarea, select):focus-visible {

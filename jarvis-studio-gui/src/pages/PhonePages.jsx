@@ -6,6 +6,7 @@ import Automations from "./Automations";
 import Chats from "./Chats";
 import Conversation from "./Conversation";
 import Devices from "./Devices";
+import Find from "./Find";
 import Memory from "./Memory";
 import Menu from "./Menu";
 import { menuPlaces } from "./menuPlaces";
@@ -44,6 +45,7 @@ export default function PhonePages({ shown, close, nav, hud, app }) {
       <Devices {...page("devices")} />
       <ThisPhone {...page("phone")} {...hud.phone} />
       <Conversation {...page("conversation")} />
+      <Find {...page("find")} />
     </>
   );
 }

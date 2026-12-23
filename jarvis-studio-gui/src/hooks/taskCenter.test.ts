@@ -318,9 +318,9 @@ describe("activeTaskBanner", () => {
   it("names what is running, and never calls JARVIS's own request a PC task", () => {
     const t = (kind: string, status = "running") => ({ kind, status });
     expect(activeTaskBanner([t("workflow")])).toEqual(["spark", "Working on it"]);
-    expect(activeTaskBanner([t("workflow"), t("phone")])[1]).toBe("Phone task active");
-    expect(activeTaskBanner([t("tv")])[1]).toBe("TV task active");
-    expect(activeTaskBanner([t("computer"), t("phone", "done")])[1]).toBe("PC task active");
+    expect(activeTaskBanner([t("workflow"), t("phone")])[1]).toBe("Working on this phone");
+    expect(activeTaskBanner([t("tv")])[1]).toBe("Working on your TV");
+    expect(activeTaskBanner([t("computer"), t("phone", "done")])[1]).toBe("Working on your PC");
   });
 });
 

@@ -1,73 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
 import Icon from "./Icon";
 import Orb from "../hud/Orb";
 import { useAndroidBack } from "../hooks/useAndroidBack";
-import { checkKey } from "../brain/providers/models";
 import { extractProjectId } from "../brain/providers/vertexAuth";
 import { splitKeys } from "../brain/resolveConfig";
-import { inTauri } from "../brain/tools/httpClient";
 import Blip from "../pet/Blip";
 import { usePetEnabled, usePetIdentity } from "../pet/usePet";
+import { fieldNote, openExternal, PROVIDERS, useKeyCheck } from "./keyCheck";
 import "./onboarding.css";
 
 /* ANDROID FORK first-run setup. Step 1 picks how JARVIS reaches a model (free keys,
  * or a Google Cloud service account); step 2 takes the credentials and checks each
  * one against its provider as it is pasted, so a bad key shows up here instead of
  * as a failed first conversation. */
-
-const PROVIDERS = {
-  groq: { name: "Groq", url: "https://console.groq.com/keys", host: "console.groq.com" },
-  gemini: {
-    name: "Google AI Studio",
-    url: "https://aistudio.google.com/apikey",
-    host: "aistudio.google.com",
-  },
-  vertex: {
-    name: "Google Cloud",
-    url: "https://console.cloud.google.com/iam-admin/serviceaccounts",
-    host: "console.cloud.google.com",
-  },
-};
-
-// The phone's browser, not JARVIS's own WebView (same command as the update notice).
-function openExternal(e, url) {
-  if (!inTauri()) return; // browser preview: the link's own target=_blank opens it
-  e.preventDefault();
-  void invoke("plugin:phone|open_url", { url }).catch(() => {});
-}
-
-/** Live verdict for one field: empty | checking | ok | unverified | partial | rejected. */
-function useKeyCheck(provider, raw) {
-  const keys = useMemo(
-    () => (provider === "vertex" ? [raw.trim()].filter(Boolean) : splitKeys(raw)),
-    [provider, raw],
-  );
-  const [done, setDone] = useState({ raw: null, states: [] });
-  useEffect(() => {
-    if (!keys.length) return undefined;
-    let live = true;
-    // Wait for typing/pasting to settle so each keystroke isn't a network call.
-    const t = setTimeout(() => {
-      void Promise.all(keys.map((k) => checkKey(provider, k))).then(
-        (states) => live && setDone({ raw, states }),
-      );
-    }, 600);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [provider, raw, keys]);
-
-  const total = keys.length;
-  if (!total) return { state: "empty", total };
-  if (done.raw !== raw) return { state: "checking", total };
-  const count = (s) => done.states.filter((x) => x === s).length;
-  const bad = count("rejected");
-  const state =
-    bad === total ? "rejected" : bad ? "partial" : count("ok") === total ? "ok" : "unverified";
-  return { state, total, bad };
-}
 
 const usable = (c) => c.state === "ok" || c.state === "unverified" || c.state === "partial";
 
@@ -86,20 +31,6 @@ function lampText({ state, total, bad }, okText) {
     default:
       return "Not accepted";
   }
-}
-
-function fieldNote(provider, { state, total }) {
-  const p = PROVIDERS[provider];
-  if (state === "rejected" || state === "partial") {
-    if (provider === "vertex") {
-      return "Google Cloud didn't accept this. Use the service account's JSON key file exactly as downloaded.";
-    }
-    return `${p.name} didn't accept ${total > 1 ? "one of these keys" : "this key"}. Copy it again from ${p.host}.`;
-  }
-  if (state === "unverified") {
-    return `Couldn't reach ${p.name} to check. It will be tried when you start.`;
-  }
-  return "";
 }
 
 function KeyField({ provider, label, purpose, optional, value, onChange, check, okText, json }) {

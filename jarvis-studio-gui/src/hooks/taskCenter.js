@@ -34,9 +34,9 @@ export const ACTIVE_TASK_STATES = new Set([
  *  those used to be labelled "PC task active" (2026-11-29). */
 export function activeTaskBanner(tasks) {
   const running = (kind) => tasks.some((t) => t.kind === kind && ACTIVE_TASK_STATES.has(t.status));
-  if (running("phone")) return ["robot", "Phone task active"];
-  if (running("tv")) return ["tv", "TV task active"];
-  if (running("computer")) return ["monitor", "PC task active"];
+  if (running("phone")) return ["robot", "Working on this phone"];
+  if (running("tv")) return ["tv", "Working on your TV"];
+  if (running("computer")) return ["monitor", "Working on your PC"];
   return ["spark", "Working on it"];
 }
 

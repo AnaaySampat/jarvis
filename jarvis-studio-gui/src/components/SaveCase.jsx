@@ -1,22 +1,9 @@
-// SaveCase.jsx — Tasks ▸ "Save as a test case" on a failed task: shows what would leave the
+// SaveCase.jsx — the desktop's Tasks ▸ "Save as a test case" on a failed task: shows what would leave the
 // phone (brain/testCase.ts, everything private already out), then Share.
 import { useState } from "react";
 import { artifactAction } from "../brain/platform";
 import { canSaveCase, testCase } from "../brain/testCase";
-
-const KINDS = [
-  ["names", "names"],
-  ["numbers", "numbers"],
-  ["links", "links"],
-  ["words", "your words and JARVIS's"],
-];
-
-/** "names (2), links (1)": what was taken out, and in how many places. */
-function takenOut(removed) {
-  return KINDS.filter(([key]) => removed[key] > 0)
-    .map(([key, words]) => `${words} (${removed[key]})`)
-    .join(", ");
-}
+import { takenOut } from "./testCaseWords";
 
 export default function SaveCase({ id }) {
   const [saved, setSaved] = useState(null);

@@ -19,7 +19,7 @@
     {"tap":{"text":"Rahul Das"}},
     {"waitFor":{"ui":{"text":"Call Rahul Das"}}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Call</button>"}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Don’t call"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

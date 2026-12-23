@@ -143,7 +143,7 @@ object EventLog {
     private fun key(switch: String) = if (switch == "notifications") "notifications_on" else "${switch}_on"
 
     /** Is [switch] ("notifications", "calls", "calendar", "arrivals", "screen") on? Every
-     *  one is off until the user turns it on (Settings ▸ Devices ▸ What did I miss). */
+     *  one is off until the user turns it on (Today ▸ What did I miss?). */
     fun isOn(ctx: Context, switch: String): Boolean =
         switch in EventLogPolicy.SOURCE_OF && prefs(ctx).getBoolean(key(switch), false)
 

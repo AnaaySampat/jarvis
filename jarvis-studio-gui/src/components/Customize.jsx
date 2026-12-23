@@ -1,21 +1,16 @@
-// Customize.jsx — Appearance: edit the home screen, as on the desktop (its components/Customize.jsx).
+// Customize.jsx — Appearance on the desktop; the phone's page is pages/settings/Look.jsx.
 // It opens on a short menu; each row is its own page: Theme, Colours & style (font,
 // cards, centrepiece, gauges, corners, glow), Background, Home cards (density, which
-// show, in what order), and on the phone the Shortcut bar and Blip, the companion.
+// show, in what order).
 // Sends partial screen-config patches; brain/mobile/screenConfig.ts checks and stores
 // them, so JARVIS (the customize_screen tool) and the user edit the same state.
-// The desktop drags cards between two columns; the phone has one, moved with arrows.
 
 import { useState, useRef } from "react";
 import Sheet from "./Sheet";
 import Icon from "./Icon";
 import { Switch, ConfirmButton, AddField } from "./controls";
-import { IS_MOBILE } from "../hooks/useAssistant";
-import { artifactAction } from "../brain/platform";
+import { BUILT_IN, isLook, readThemeFile, saveThemeFile, shrinkImage, useLivePatch } from "./look";
 import { DEFAULT_LOOK, moveInColumn, panelShown, THEMES } from "../brain/mobile/screenConfig";
-import Blip from "../pet/Blip";
-import { setPetEnabled } from "../pet/pet";
-import { usePet, usePetEnabled, usePetIdentity } from "../pet/usePet";
 
 const SWATCHES = [
   "cyan",
@@ -29,32 +24,6 @@ const SWATCHES = [
   "pink",
   "orange",
   "white",
-];
-
-// The built-in presets (screenConfig.SCREEN_PRESETS): they keep your colours.
-const BUILT_IN = [
-  {
-    id: "modern",
-    label: "Modern",
-    look: { font: "clean", corners: 14, glow: 40, cards: "clean", core: "orb", gauges: "bars" },
-  },
-  {
-    id: "ironman",
-    label: "Iron Man",
-    look: { font: "hud", corners: 3, glow: 100, cards: "hud", core: "reactor", gauges: "rings" },
-  },
-];
-const LOOK_KEYS = [
-  "accent",
-  "accent2",
-  "background",
-  "image",
-  "font",
-  "corners",
-  "glow",
-  "cards",
-  "core",
-  "gauges",
 ];
 
 const CHOICES = [
@@ -102,31 +71,21 @@ const DENSITIES = [
   ["normal", "Comfortable"],
   ["compact", "Compact"],
 ];
-const PANEL_LABELS = IS_MOBILE
-  ? {
-      system: "Device",
-      power: "Battery",
-      agenda: "Agenda",
-      weather: "Weather",
-      network: "Network",
-      terminal: "Action log",
-    }
-  : {
-      system: "System",
-      power: "Power",
-      agenda: "Agenda",
-      weather: "Weather",
-      network: "Network",
-      terminal: "Command log",
-    };
+const PANEL_LABELS = {
+  system: "System",
+  power: "Power",
+  agenda: "Agenda",
+  weather: "Weather",
+  network: "Network",
+  terminal: "Command log",
+};
 
-// The menu's pages. Blip is the phone's own.
+// The menu's pages.
 const PAGES = [
   { id: "theme", title: "Theme" },
   { id: "style", title: "Colours & style" },
   { id: "background", title: "Background" },
   { id: "cards", title: "Home cards" },
-  { id: "blip", title: "Blip" },
 ];
 
 function Seg({ label, value, options, onPick }) {
@@ -148,60 +107,7 @@ function Seg({ label, value, options, onPick }) {
   );
 }
 
-/* Sliders and colour pickers fire on every move: show the value at once and store
-   it at most every 120 ms (the stored config can hold a background picture, too big
-   to rewrite on every pixel of a drag). */
-function useLivePatch(screen, onPatch) {
-  const [draft, setDraft] = useState({});
-  const pending = useRef(null);
-  const set = (patch) => {
-    setDraft((d) => ({ ...d, ...patch }));
-    if (pending.current) {
-      Object.assign(pending.current, patch);
-      return;
-    }
-    pending.current = { ...patch };
-    setTimeout(() => {
-      const p = pending.current;
-      pending.current = null;
-      onPatch(p); // stored synchronously, so `screen` now has it
-      setDraft({});
-    }, 120);
-  };
-  return [{ ...DEFAULT_LOOK, ...(screen || {}), ...draft }, set];
-}
-
-/* A picture for the background, shrunk to a ≤1280px JPEG so it fits the phone's
-   storage cap (screenConfig.ts). */
-async function shrinkImage(file) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.82);
-}
-
-// A saved theme as a file to share: a download on the desktop, Android's share sheet on
-// the phone (its WebView has no download path).
-function saveThemeFile(preset) {
-  const json = JSON.stringify({ jarvis_theme: 1, ...preset }, null, 2);
-  const name = `${preset.name.replace(/[^\w -]+/g, "").trim() || "theme"}.jarvis-theme.json`;
-  // The WebView has no downloads: on the phone the file goes out through Android's share
-  // sheet (save it to Files, send it to yourself), as an artifact does.
-  if (IS_MOBILE) return artifactAction("share", name, json);
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
+export default function Customize({ screen, onClose, onPatch }) {
   const [s, live] = useLivePatch(screen, onPatch);
   const [error, setError] = useState("");
   const [page, setPage] = useState("menu");
@@ -216,8 +122,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
     ...(s.order?.left ?? ["system", "power", "agenda"]),
     ...(s.order?.right ?? ["weather", "network", "terminal"]),
   ];
-  const isOn = (look) =>
-    Object.keys(look).every((k) => k === "name" || k === "rgb" || s[k] === look[k]);
+  const isOn = (look) => isLook(s, look);
 
   const choosePicture = async (e) => {
     const file = e.target.files?.[0];
@@ -235,12 +140,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
     e.target.value = "";
     if (!file) return;
     try {
-      const t = JSON.parse(await file.text());
-      if (!t || typeof t !== "object" || !LOOK_KEYS.some((k) => k in t))
-        throw new Error("not a theme");
-      onPatch({
-        import_preset: { ...t, name: t.name || file.name.replace(/(\.jarvis-theme)?\.json$/i, "") },
-      });
+      onPatch({ import_preset: await readThemeFile(file) });
       setError("");
     } catch {
       setError("That file isn't a JARVIS theme.");
@@ -325,12 +225,6 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
                 onClick={() => open("cards")}
               />
             </MenuGroup>
-            {IS_MOBILE && (
-              <MenuGroup label="Companion">
-                <MenuRow icon="help" title="Show me around" onClick={onReplayIntro} />
-                <BlipRow onClick={() => open("blip")} />
-              </MenuGroup>
-            )}
           </>
         )}
         {error && (
@@ -372,9 +266,9 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
                       type="button"
                       className="cz-preset-act"
                       onClick={() => saveThemeFile(p)}
-                      aria-label={IS_MOBILE ? `Share ${p.name} as a file` : `Save ${p.name} to a file`}
+                      aria-label={`Save ${p.name} to a file`}
                     >
-                      <Icon name={IS_MOBILE ? "share" : "download"} size={13} />
+                      <Icon name="download" size={13} />
                     </button>
                     <ConfirmButton
                       className="cz-preset-act"
@@ -565,10 +459,7 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
 
             <section className="cz-sec">
               <h3>Cards</h3>
-              <p className="cz-note">
-                Show or hide each card, and move it up or down.
-                {IS_MOBILE ? " The Status and Routines cards always stay at the top." : ""}
-              </p>
+              <p className="cz-note">Show or hide each card, and move it up or down.</p>
               <div className="cz-railcol">
                 {column.map((key, i) => {
                   const visible = panelShown(panels, key);
@@ -607,7 +498,6 @@ export default function Customize({ screen, onClose, onPatch, onReplayIntro }) {
             </section>
           </>
         )}
-        {page === "blip" && IS_MOBILE && <BlipPage />}
       </div>
     </Sheet>
   );
@@ -623,131 +513,13 @@ function MenuGroup({ label, children }) {
   );
 }
 
-function MenuRow({ icon, title, value, onClick, lead }) {
+function MenuRow({ icon, title, value, onClick }) {
   return (
     <button type="button" className="sp-nav-row cz-menu-row" onClick={onClick}>
-      {lead ?? <Icon name={icon} size={18} className="sp-nav-ico" />}
+      <Icon name={icon} size={18} className="sp-nav-ico" />
       <span className="sp-nav-title">{title}</span>
       {value != null && <span className="cz-menu-v">{value}</span>}
       <Icon name="chevronRight" size={16} className="sp-nav-chev" />
     </button>
-  );
-}
-
-/* Blip's row in the menu: Blip itself as the icon, and whether it's showing. */
-function BlipRow({ onClick }) {
-  const on = usePetEnabled();
-  const pet = usePetIdentity();
-  return (
-    <MenuRow
-      lead={
-        <Blip identity={pet} size={24} mood={on ? "idle" : "sleepy"} className="cz-menu-blip" />
-      }
-      title={pet.name}
-      value={on ? "On home screen" : "Hidden"}
-      onClick={onClick}
-    />
-  );
-}
-
-const PERSONALITY = {
-  curious: "Curious — looks around and scans everything",
-  sleepy: "Sleepy — yawns a lot and dozes off early",
-  zippy: "Zippy — can't sit still, spins and hops",
-  cheerful: "Cheerful — waves and beeps at you",
-};
-const ACCESSORY = {
-  none: "Nothing",
-  scarf: "A scarf",
-  headset: "A headset",
-  bowtie: "A bow tie",
-  cap: "A cap",
-  monocle: "A monocle",
-  santa: "A Santa hat (for the holidays)",
-  party: "A party hat (for New Year)",
-  witch: "A witch hat (for Halloween)",
-  heart: "A heart (for Valentine's Day)",
-};
-const MOODS = [
-  ["listening", "Listening", "while you talk"],
-  ["thinking", "Thinking", "working out a reply"],
-  ["working", "Working", "doing a task"],
-  ["proud", "Proud", "only when it really worked"],
-  ["concerned", "Concerned", "something failed"],
-  ["unsure", "Unsure", "couldn't tell if it worked"],
-  ["worried", "Worried", "you're offline"],
-  ["sleepy", "Sleepy", "left alone a while"],
-];
-const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1);
-
-/* Blip's own page: meet it, switch it on or off, and learn what its faces mean.
-   Each install draws its own (src/pet/); nothing here is ever sent anywhere. */
-function BlipPage() {
-  const on = usePetEnabled();
-  const live = usePet({});
-  const pet = live.identity;
-  const facts = [
-    ["Personality", PERSONALITY[pet.personality] ?? cap(pet.personality)],
-    ["Shell", pet.shiny ? "Prism — the rare shiny one (1 in 256)" : cap(pet.shell)],
-    ["Antenna", cap(pet.antenna)],
-    ["Wearing", ACCESSORY[pet.accessory] ?? cap(pet.accessory)],
-  ];
-  return (
-    <>
-      <section className="cz-sec cz-blip-hero">
-        <Blip
-          identity={pet}
-          mood={live.mood}
-          act={live.act}
-          size={96}
-          onTap={live.onTap}
-          onHold={live.onHold}
-        />
-        <div className="cz-blip-name">{pet.name}</div>
-        <p className="cz-note">Tap to say hi, hold to pet.</p>
-      </section>
-
-      <section className="cz-sec">
-        <div className={`cz-panel-row cz-pet-row ${on ? "" : "is-hidden"}`}>
-          <span className="cz-panel-name">Show on the home screen</span>
-          <Switch checked={on} label={`Show ${pet.name}`} onChange={setPetEnabled} />
-        </div>
-        <p className="cz-note cz-note--after">
-          {pet.name} sits on the bar, and also greets you while JARVIS starts. Off hides it
-          everywhere.
-        </p>
-      </section>
-
-      <section className="cz-sec">
-        <h3>About yours</h3>
-        <dl className="cz-facts">
-          {facts.map(([k, v]) => (
-            <div key={k} className="cz-fact">
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="cz-note cz-note--after">
-          Every phone gets its own, and it never leaves this one.
-        </p>
-      </section>
-
-      <section className="cz-sec">
-        <h3>What its faces mean</h3>
-        <p className="cz-note">
-          {pet.name} follows what JARVIS is doing, and is only pleased when something really worked.
-        </p>
-        <ul className="cz-moods">
-          {MOODS.map(([mood, label, when]) => (
-            <li key={mood} className="cz-mood">
-              <Blip identity={pet} mood={mood} size={44} />
-              <span className="cz-mood-l">{label}</span>
-              <span className="cz-mood-w">{when}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
   );
 }

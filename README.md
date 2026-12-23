@@ -7,7 +7,7 @@ JARVIS is a voice assistant for Android that can open your apps, handle stuff on
 
 **New in 3.1:** say several things in one go, everyday wording runs instantly, JARVIS learns how you phrase things, and you (or JARVIS) can edit the pages and documents it makes. Plus everything from 3.0: faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching.
 
-There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
+There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings ▸ Advanced ▸ Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/AnaaySampat/jarvis/releases/latest)**
 · [Website](https://anaaysampat.github.io/jarvis/)
@@ -23,13 +23,13 @@ There's an ecosystem foundation preview that adds Health and private diagnostics
 
 Tell JARVIS to open an app, play a song, snap a photo or change a setting. It looks at your screen, works through the task one step at a time, and double-checks that it actually worked. It runs natively on Android, so it keeps going even when another app is in front. And if it starts doing something weird, there's a floating **STOP** button you can smash from anywhere. STOP cancels the request in flight, phone tasks included, and a stopped answer isn't read out.
 
-The everyday stuff (flashlight, volume, brightness, timers, opening an app) skips all that and runs instantly, even before you've added an AI key. Say several in one go ("torch on and set an alarm for 7") and it runs each step and tells you how each went. Say something your own way twice and it learns it, so next time it skips the AI (**Memory ▸ Learned phrasings**). Messages and calls find the right contact even with a nickname like "Mom", accents or emoji, the words in a different order or a typo or two, and JARVIS asks "Did you mean …?" when it isn't sure. You always get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
+The everyday stuff (flashlight, volume, brightness, timers, opening an app) skips all that and runs instantly, even before you've added an AI key. Say several in one go ("torch on and set an alarm for 7") and it runs each step and tells you how each went. Say something your own way twice and it learns it, so next time it skips the AI (**Memory ▸ What I've learned**). Messages and calls find the right contact even with a nickname like "Mom", accents or emoji, the words in a different order or a typo or two, and JARVIS asks "Did you mean …?" when it isn't sure. You always get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
 
 ### A home that gets out of the way
 
 The phone home shows one thing at a time. When nothing is going on, that is the orb with a greeting, the weather and what comes next; the ring round it is your next twelve hours. Tap the orb to talk, or type in the bar at the bottom. While JARVIS works in another app you see its steps, and the answer shows right there in big type. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs you (say, app control is off, or a message is waiting for your OK), one card over the bar says so.
 
-Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. It also doubles as a status light: a little badge when something needs you, an amber antenna while the microphone is on and a green dot while the camera is. Tap it to hear what's going on, with a button to fix anything that needs it; hold to pet it. During a phone task it floats beside the STOP button, so you can see how the task is going (it holds its fins over its eyes while a password field is on screen, a sign that JARVIS won't type in it). Don't want it? **☰ ▸ Appearance ▸ Blip**.
+Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. It also doubles as a status light: a little badge when something needs you, an amber antenna while the microphone is on and a green dot while the camera is. Tap it to hear what's going on, with a button to fix anything that needs it; hold to pet it. During a phone task it floats beside the STOP button, so you can see how the task is going (it holds its fins over its eyes while a password field is on screen, a sign that JARVIS won't type in it). Don't want it? **☰ ▸ Settings ▸ Look**.
 
 ### Watch it work in chat
 
@@ -37,7 +37,7 @@ Replies come as cards with a thinking indicator while JARVIS works. Code blocks 
 
 ### Pages, documents and code
 
-Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Tap **Edit** to change the text yourself, or ask JARVIS to change one line and it edits just that bit. Bigger changes rewrite the same one, keeping earlier versions you can step back through and restore. **☰ ▸ Artifacts** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
+Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Tap **Edit** to change the text yourself, or ask JARVIS to change one line and it edits just that bit. Bigger changes rewrite the same one, keeping earlier versions you can step back through and restore. **☰ ▸ Chats ▸ Things I made for you** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
 
 ### Specialist agents (research runs right on your phone)
 
@@ -56,7 +56,7 @@ Handoffs between agents and whatever they find show up right in the conversation
 
 ### Hand gestures (preview)
 
-Open **☰ ▸ Activities** to read, follow steps or control music hands-free. **Guide** walks you through placement, practice and assigning actions. Hit **Learn** to practice without anything actually triggering, or **Tune** for presets and mappings, then fire up the camera when you're ready. Custom-pose capture has you pick the action first, shows a countdown with progress, then lets you try a safe practice run. The same settings live under **Settings → Advanced → Activities & gestures**.
+Open **☰ ▸ Settings ▸ Hands-free** to have something read to you, follow steps or use hand gestures. **What each pose does** shows every pose, lets you give it something else to do, and lets you try it without anything actually happening. **Teach me a pose** has you pick the action first, shows a countdown with progress, then lets you try it safely.
 
 You can control music/TV, PC slides, push-to-talk, instructions and timers, reading/bookmarks, saved routines, mic mute, countdown photos, HUD pinch/drag and your own calibrated poses. Remap whatever you want and tweak the hold/release timing. Recognition stays on-device, there's always a visible Stop button, and sessions cap out at five minutes. Check [gesture controls](docs/GESTURE-CONTROLS.md) for setup, defaults and limitations.
 
@@ -64,7 +64,7 @@ You can control music/TV, PC slides, push-to-talk, instructions and timers, read
 
 Scan a QR code to pair, then **throw whole tasks at your PC**, watch its screen live and control it by touch. Works on the same Wi-Fi or from anywhere through Tailscale. Turn on Wake-on-LAN and you can wake the paired PC from your home network too.
 
-It goes the other way as well. Say **"Set an alarm on my phone"** at your PC (or send it through the PC's WhatsApp integration) and it reaches your phone and reports back. Alarms, timers, reminders, device switches, volume and music all work. Switch it on under **Settings → Devices**.
+It goes the other way as well. Say **"Set an alarm on my phone"** at your PC (or send it through the PC's WhatsApp integration) and it reaches your phone and reports back. Alarms, timers, reminders, device switches, volume and music all work. Switch it on under **Devices ▸ Your PC**.
 
 ### TV control, by voice and by sight
 
@@ -76,19 +76,19 @@ Share a **YouTube or Netflix link** to JARVIS from Android's Share menu and it p
 
 **Tell one device and both know.** Saved facts and routines sync between your phone and paired PC when they're connected. Forget something on one and it's gone from the other. There's an optional nightly memory digest that skims your own messages and keeps up to five new facts. On the phone it runs overnight while charging, so it doesn't need JARVIS open. Review or delete them in Memory, or turn the digest off.
 
-**Tell it about yourself.** Under **Settings → About you**, write what JARVIS should always know about you, and pick or write its personality: Classic, Friendly, Brief or Coach.
+**Tell it about yourself.** Under **Memory**, write what JARVIS should always know about you, and pick or write its personality: Classic, Friendly, Brief or Coach.
 
-Got stuff you ask for all the time? Make it a named routine like **"movie night"** or **"bedtime"**. Run it by voice or from the home screen's **+** menu, and edit the steps and schedules right in the app. Timed routines can ping you even when JARVIS is closed, and you just tap the notification to run them. Pick **Brief me** on a timed routine and its notification also shows the weather and what's left on today's calendar, written by your model with JARVIS closed (it only reads; your keys stay in the phone's Keystore). A synced timed routine keeps running on the device where it started.
+Got stuff you ask for all the time? Make it a named routine like **"movie night"** or **"bedtime"**. Run it by voice or from the home screen's **+** menu, and edit the steps and schedules right in the app. Timed routines can ping you even when JARVIS is closed, and you just tap the notification to run them. Turn on **The weather and your day too** for a timed routine and its notification also shows the weather and what's left on today's calendar, written by your model with JARVIS closed (it only reads; your keys stay in the phone's Keystore). A synced timed routine keeps running on the device where it started.
 
 **"When I get home, turn on the TV and play lofi."** Arrival routines spot your home Wi-Fi and send you a tap-to-run notification. No location permission needed.
 
 **"Next time I get home, remind me to take the prescription."** Standing reminders wait for something to happen instead of a time: getting home, a message from someone ("when Mum messages, remind me to ask about Sunday"), a routine running, or you bringing a topic up. They fire at most a few times, then retire.
 
-**Something not working?** **Settings → Check my setup** checks keys, permissions, battery limits, your PC and your channels in one go, and every problem comes with a button that fixes it.
+**Something not working?** **Settings ▸ Check my setup** checks keys, permissions, battery limits, your PC and your channels in one go, and every problem comes with a button that fixes it.
 
 ### Cyan Iron Man HUD, or a clean Modern look
 
-**☰ ▸ Appearance** switches between the clean **Modern** look and full **Iron Man** with the animated reactor and helmet, HUD fonts and ring gauges. Tweak colours, fonts, glow, backgrounds (your own pic works too), which cards show, their order and spacing. Save your own themes or import someone else's. Or just say "Switch to Iron Man mode".
+**☰ ▸ Settings ▸ Look** switches between the clean look with the orb and full **Iron Man** with the animated reactor and helmet, HUD fonts and ring gauges. Pick a colour off the ring around the orb, the lettering, and a background (your own pic works too). Save your own looks or import someone else's. Or just say "Switch to Iron Man mode".
 
 Settings, memory and recent chats are all searchable, so nothing's hard to find.
 
@@ -122,10 +122,10 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 1. **[Grab the latest APK](https://github.com/AnaaySampat/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.
 3. **Turn on what you want.** App control needs Android Accessibility access. Contacts, notification access and other permissions get requested when they're needed.
-4. **Make it one gesture away (optional).** **Settings → Voice → Make JARVIS your phone's assistant**, then pick JARVIS as the digital assistant app. Your assistant gesture now pops JARVIS up as a card over whatever app you're in, already listening, in place of your current assistant. It answers, does the thing, and gets out of the way.
-5. **Start with the orb or the bar at the bottom.** If you feel like it, open **☰ ▸ PC & TV** to pair the [Windows app](https://github.com/AnaaySampat/jarvis-windows) or set up your TV.
+4. **Make it one gesture away (optional).** **Settings ▸ Voice ▸ Make me this phone's assistant**, then pick JARVIS as the digital assistant app. Your assistant gesture now pops JARVIS up as a card over whatever app you're in, already listening, in place of your current assistant. It answers, does the thing, and gets out of the way.
+5. **Start with the orb or the bar at the bottom.** If you feel like it, open **☰ ▸ Devices** to pair the [Windows app](https://github.com/AnaaySampat/jarvis-windows) or set up your TV.
 
-Not sure how something works? **☰ ▸ Docs** explains every feature, with requests you can try straight from the page. First launch goes straight to setup. **☰ ▸ Edit top bar** picks your shortcut buttons and their order (replay the intro to the buttons from there too); swipe the bar if they don't all fit. The home screen starts simple; **☰ ▸ Appearance** brings back the device, battery, network and action-log cards. **☰ ▸ Ideas** has example requests if you're stuck on what to say.
+Not sure how something works? **☰ ▸ Settings ▸ Help** explains every feature, with requests you can try straight from the page. First launch goes straight to setup. Looking for something? **☰ ▸ Find anything** searches every page and setting. **Settings ▸ Look** has the colours and what the home shows, and **More things to say** on the home has example requests if you're stuck.
 
 Your keys are encrypted on the phone with Android Keystore and only go to their own provider. Check [security and permissions](docs/SECURITY.md) to see how phone and PC control are protected.
 
@@ -135,8 +135,8 @@ Your keys are encrypted on the phone with Android Keystore and only go to their 
 - **PC features** need the paired Windows app. Keep it updated so shared memory and requests between devices keep working. Incoming requests need JARVIS open or recently used on the phone. Wake-on-LAN needs to be enabled on the PC and both devices on the same home network.
 - **TV setup** needs network/USB debugging turned on and an address JARVIS can reach. Remote Start is what lets supported TVs wake up. If you've got separate router networks, you might need Access Point mode or a Tailscale address.
 - **"Send this to the TV"** hands off supported YouTube or Netflix playback from your phone, and it needs notification access. YouTube uses the detected playback position, and Netflix uses its saved resume point. The phone-to-TV handoff still needs an end-to-end device test.
-- **Phone-side WhatsApp commands** are experimental and still need an end-to-end device test. Listed contacts can send "Jarvis, …" requests, answered through WhatsApp's notification reply action, even when the PC is offline. Set it up in **Settings → Devices**. "Message yourself" doesn't create the notifications this relies on, so if you want to use your own number, JARVIS needs a separate number. Android's background limits may mean you have to tap a notification to keep things going.
-- **Telegram** is experimental and hasn't been tested on a device yet. Make your own bot with @BotFather, paste its token in **Settings → Devices → Telegram**, then message the bot from your account and allow yourself there. It can do what WhatsApp commands can, never more. Like WhatsApp, it answers while Android lets JARVIS run; otherwise a tap-to-run notification appears.
+- **Phone-side WhatsApp commands** are experimental and still need an end-to-end device test. Listed contacts can send "Jarvis, …" requests, answered through WhatsApp's notification reply action, even when the PC is offline. Set it up in **Devices ▸ WhatsApp**. "Message yourself" doesn't create the notifications this relies on, so if you want to use your own number, JARVIS needs a separate number. Android's background limits may mean you have to tap a notification to keep things going.
+- **Telegram** is experimental and hasn't been tested on a device yet. Make your own bot with @BotFather, paste its token in **Devices ▸ Telegram**, then message the bot from your account and allow yourself there. It can do what WhatsApp commands can, never more. Like WhatsApp, it answers while Android lets JARVIS run; otherwise a tap-to-run notification appears.
 - **Standing reminders, Check my setup, About you and the overnight digest** are new and haven't been run on a device yet.
 - **Android permissions** can limit direct controls. Wi-Fi, Bluetooth, mobile data and airplane mode fall back to the step-by-step operator when direct switching is blocked. On Android 15+, JARVIS can only directly end the Do Not Disturb rule it started itself. For sideloaded notification access, you may need to go to **App info → ⋮ → Allow restricted settings** first.
 - **Research** reads public page text, so JavaScript-only, login-protected or challenged pages might need another source. Places lookup can fail when public map services time out.
@@ -204,7 +204,7 @@ A release build is signed with the key named in `src-tauri/gen/android/keystore.
 
 ## Releasing
 
-The app checks for updates at launch and roughly every six hours in the background. When there's one, a popup shows the feature count, highlights and fixes. Users can download right in the app, snooze until tomorrow, skip a version, or check manually under **Settings → Advanced → Ecosystem Health → Updates**. Wi-Fi auto-download is optional. Before Android asks anyone to confirm the install, the APK gets checked against its release checksum and the installed app's package/signing identity.
+The app checks for updates at launch and roughly every six hours in the background. When there's one, a popup shows the feature count, highlights and fixes. Users can download right in the app, snooze until tomorrow, skip a version, or check manually under **Settings ▸ Advanced ▸ Look for an update**. Wi-Fi auto-download is optional. Before Android asks anyone to confirm the install, the APK gets checked against its release checksum and the installed app's package/signing identity.
 
 For each release:
 

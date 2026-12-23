@@ -24,7 +24,7 @@ test("a state scenario cannot rely on an answer, a UI step or a wait",()=>{
 
 test("validate steps, scripts, expectations, settings and adb scope",()=>{
   validate({...base,steps:[{say:"hi"},{tap:{text:"Send"}},{notification:{tap:"Send"}},
-    {notification:{dismiss:"JARVIS finished"}},{clock:"23:25"},{clock:"+38d 08:00"},{clock:"+90m"},{app:"back"},{drift:"moved"},{mark:"ok"},{waitFor:{messenger:{count:0}},ms:40},
+    {notification:{dismiss:"JARVIS finished"}},{clock:"23:25"},{clock:"+38d 08:00"},{clock:"+90m"},{app:"back"},{app:"out"},{drift:"moved"},{mark:"ok"},{waitFor:{messenger:{count:0}},ms:40},
     {adb:["shell","input","keyevent","KEYCODE_HOME"]}]});
   for (const patch of [{steps:[]},{expect:[]},{steps:[{waitFor:{unknown:{}}}]},
     {steps:[{say:"a",tap:{text:"b"}}]},{steps:[{notification:{tap:"Send",dismiss:"Send"}}]},{steps:[{clock:"yesterday"}]},{steps:[{clock:"25:00"}]},{steps:[{clock:""}]},{steps:[{adb:["-s","usb","shell"]}]},

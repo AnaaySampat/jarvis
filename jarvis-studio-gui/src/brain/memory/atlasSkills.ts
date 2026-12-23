@@ -9,7 +9,7 @@
  *
  * Nothing here turns a skill on. A candidate runs on its own only after three verified
  * test runs, or after its shadow record matched and the user tapped "Turn on" in
- * Memory ▸ Playbooks (`approveFromShadow`, called only from that screen). Learning is
+ * Automations (`approveFromShadow`, called only from that screen). Learning is
  * never a model tool: it runs after the user's own request, when the App Atlas switch
  * is on, and only from a trace the native checker passed.
  */

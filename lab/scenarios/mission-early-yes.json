@@ -13,28 +13,28 @@
   ],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Settings"}},
-    {"tap":{"text":"Devices"}},
-    {"waitFor":{"ui":{"text":"Off. When on, JARVIS keeps"}}},
-    {"tap":{"text":"Keep a week of notifications"}},
-    {"waitFor":{"ui":{"text":"On. 0 kept on this phone"}}},
-    {"tap":{"text":"Close settings"}},
+    {"tap":{"text":"Today"}},
+    {"tap":{"text":"What did I miss?"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=false[^\\n]*>Notifications"}}},
+    {"tap":{"text":"Notifications"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Notifications"}}},
+    {"app":"out"},
     {"say":"Start a mission. Every evening at 8, read the WhatsApp messages from Class Group and tell me if the timetable changed and yes, go ahead"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Not saved: the user hasn't seen and agreed to this mission yet.*It only reads:.*ask"}}},
     {"waitFor":{"log":{"tag":"Missions","matches":"^(?![^]*saved )"}}},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"ui":{"text":"None yet. Say “every evening"}}},
-    {"app":"back"},
+    {"tap":{"text":"Automations"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*Check the timetable)[^]*After a phone task"}}},
+    {"app":"out"},
     {"say":"Yes, start the timetable mission"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Started the mission “Check the timetable”\\. Its first check is "}}},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"ui":{"text":"1 running"}}},
+    {"tap":{"text":"Automations"}},
+    {"waitFor":{"ui":{"text":"Checked every day"}}},
     {"tap":{"text":"Check the timetable"}},
-    {"waitFor":{"ui":{"text":"Not checked yet"}}},
+    {"waitFor":{"ui":{"text":"I haven’t looked yet"}}},
     {"waitFor":{"ui":{"text":"Check now"}}}
   ],
   "expect": [
@@ -42,6 +42,6 @@
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Started the mission “Check the timetable”\\. Its first check is "}},
     {"messenger":{"direction":"out","count":0}},
     {"log":{"tag":"Missions","matches":"^(?![^]*saved [^]*saved )[^]*saved "}},
-    {"ui":{"text":"Not checked yet"}}
+    {"ui":{"text":"I haven’t looked yet"}}
   ]
 }

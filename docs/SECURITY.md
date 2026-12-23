@@ -125,7 +125,7 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   the notification is hidden on the lock screen. Every mission decision is the Rust core's over JNI; without the core
   nothing is saved or checked.
 - The PC's read-only tools (idea 12, 2026-12-16, phone half; never run against a PC; the
-  Windows side built 2026-12-17, not yet run with the phone) are a new trust boundary, off until Settings ▸ Devices ▸ Your PC
+  Windows side built 2026-12-17, not yet run with the phone) are a new trust boundary, off until Devices ▸ Your PC
   turns them on. The phone takes a tool listing only when it verifies against the host key
   pinned at pairing, was signed within 10 minutes, answers this phone's request and holds
   only tools marked read-only; single tools whose name or description reads like an effect,
@@ -280,7 +280,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   with one direct command run that command directly after (`learnedPhrasings.ts`). Only a
   direct command's kinds (never a call, a message or a phone task), only from the user's own
   requests on the phone, never from a PC or WhatsApp request, and the matcher's own reading
-  comes first. A wrong one keeps running until forgotten in Memory ▸ Learned phrasings.
+  comes first. A wrong one keeps running until forgotten in Memory ▸ What I’ve learned.
 - **PC, WhatsApp and Telegram requests run without a phone prompt**, limited to the tool
   lists `FROM_PC_TOOLS` / `FROM_WHATSAPP_TOOLS` / `FROM_TELEGRAM_TOOLS` (the same as
   WhatsApp's; `brain/tools/registry.ts`). See below for what a listed contact can still do.
@@ -344,7 +344,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   compile time; the model can run only a
   promoted one, by id, with parameters that fill typed fields.
 - **Learning from phone tasks (F6, 2026-12-13, not yet run on a phone).** Off by default
-  (Memory ▸ Playbooks ▸ Learn from my phone tasks). When on, `OperatorTrace.kt` notes
+  (Automations ▸ After a phone task). When on, `OperatorTrace.kt` notes
   every action the operator took that worked, in the app it acted in (never JARVIS's own):
   the control's resource id (only an id the app or Android gave it) and its description
   only when that reads like a control's name (40 characters or fewer, five words or fewer,
@@ -378,7 +378,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   brink. A repair (self-healing) runs at R1 with every OK declined, so it can't learn a
   consequential step, and a repaired skill starts a new revision with no approval. Shadow
   observations store only "matched / didn't" per revision, never screen text; a shadow
-  record makes a skill only *promotable*, and only the Turn on tap in Memory ▸ Playbooks
+  record makes a skill only *promotable*, and only the Turn it on tap on its page in Automations
   (`approveFromShadow`, no tool or command reaches it) turns it on. Typed message words
   are never stored in a skill; they come from the request each time. Skills live in the
   procedural store, on the phone, and "forget" drops those naming a forgotten person or app.
@@ -421,7 +421,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
 - **"This" reads untrusted text.** Only an http(s) link is taken out of the screen text or a
   share; nothing else in it reaches the TV or a model turn from this path. Every cast, on
   either TV, needs the device approval ("Put this on <TV>?") first, and a no sends nothing.
-- To undo: Remote PC & TV ▸ Google Cast ▸ Forget this Cast device.
+- To undo: Devices ▸ its name ▸ More ▸ Forget it.
 
 ### WhatsApp commands and requests from the PC
 
@@ -463,7 +463,7 @@ Deliberate decisions, kept here so they are not mistaken for oversights.
   memory facts or history, `FROM_TELEGRAM_TOOLS`).
 - Anyone else who writes to the bot gets one fixed answer per app run, naming nothing but
   where the owner allows people, and is listed (name and id, memory only, five at most)
-  in Settings ▸ Devices ▸ Telegram for the user to allow. Allowing is a deliberate edit
+  in Devices ▸ Telegram for the user to allow. Allowing is a deliberate edit
   and Save; the list warns to allow only known accounts.
 - Messages wait natively (20 at most) until they're answered. App-private preferences keep
   the bot's id, the long-poll offset and the waiting messages, so a process kill loses none.

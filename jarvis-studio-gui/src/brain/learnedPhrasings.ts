@@ -9,7 +9,7 @@
  *
  * What may be learned, a request's phrasing and matching it are Rust
  * (`core/src/language/direct_commands/learned.rs`); this module keeps the list, on this
- * phone only. Memory ▸ Learned phrasings lists them, and forgets one.
+ * phone only. Memory ▸ What I’ve learned lists them, and forgets one.
  */
 
 import { coreCall } from "./core";
@@ -142,7 +142,7 @@ export function confirmPhrasing(learned: Phrasing, s: Store = store()): boolean 
   return true;
 }
 
-/** Forget one phrasing (Memory ▸ Learned phrasings): the model answers it again. */
+/** Forget one phrasing (Memory ▸ What I’ve learned): the model answers it again. */
 export function forgetPhrasing(phrase: string, s: Store = store()): void {
   save(
     listPhrasings(s).filter((p) => p.phrase !== phrase),

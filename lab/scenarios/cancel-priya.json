@@ -15,7 +15,7 @@
     {"waitFor":{"ui":{"text":"Priya Shah"}}},
     {"waitFor":{"ui":{"text":"Priya Mehta"}}},
     {"waitFor":{"notification":{"title":"Which Priya?"}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Neither"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

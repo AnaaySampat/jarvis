@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ACTIONS, POSES, defaults } from "./engine";
 import { ConfirmButton } from "../components/controls";
 import { Icon } from "./GestureIcon";
@@ -6,6 +6,7 @@ import GestureGlyph from "./GestureGlyph";
 import GestureActionEditor from "./GestureActionEditor";
 import { CameraView } from "./GestureSessionViews";
 import GestureFeedback from "./GestureFeedback";
+import { usePausedWhile } from "./usePausedWhile";
 import { actionLabel, poseLabel, RESPONSE_PRESETS } from "./presentation";
 
 export default function GesturePreferences({ controls, onDone }) {
@@ -13,24 +14,7 @@ export default function GesturePreferences({ controls, onDone }) {
   const [showAll, setShowAll] = useState(false);
   const [poseName, setPoseName] = useState("");
   const [poseAction, setPoseAction] = useState("media.toggle");
-  const latest = useRef(controls);
-  useEffect(() => {
-    latest.current = controls;
-  }, [controls]);
-  useEffect(() => {
-    const initial = latest.current;
-    const wasActive = initial.status.running || initial.status.starting;
-    const wasPaused = Boolean(initial.paused);
-    if (wasActive && !wasPaused) initial.setPaused(true);
-    return () => {
-      const current = latest.current;
-      if (current.calibrating) current.cancelCalibration?.();
-      if (current.practice) current.setPractice(false);
-      if (!wasActive && (current.status.running || current.status.starting)) void current.stop();
-      else if (wasActive && (current.status.running || current.status.starting))
-        current.setPaused(wasPaused);
-    };
-  }, []);
+  usePausedWhile(controls);
   const cfg = controls.config;
   const active = controls.status.running || controls.status.starting;
   const names = [...POSES, ...cfg.customPoses.map((pose) => pose.id)];

@@ -21,8 +21,8 @@
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"screen":"preview","attachments":1}}},
     {"app":"open"},
-    {"waitFor":{"ui":{"text":"“I'm on my way”"}}},
-    {"tap":{"text":"Cancel"}}
+    {"waitFor":{"ui":{"text":"I'm on my way"}}},
+    {"tap":{"text":"Don’t send"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

@@ -464,7 +464,7 @@ export function useBrain() {
     pcTools: pc.pcTools,
     // Phone and PC as one (remote/deviceLink.ts): Settings' switch and the PC's presence.
     deviceLink: pc.deviceLink,
-    // The user's MCP servers (remote/mcp.ts): Settings ▸ Devices ▸ MCP servers.
+    // The user's MCP servers (remote/mcp.ts): Settings ▸ Advanced ▸ Tool servers.
     mcp,
 
     // The user's TV (network ADB) — set up from the same Remote screen.

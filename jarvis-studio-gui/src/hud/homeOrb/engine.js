@@ -372,6 +372,7 @@ export function createHomeOrb({
     },
     paint(hex) {
       colours = orbColours(hex);
+      if (paused) takeStill(); // chosen on a page over the home: its bar shows it too
       wake();
     },
     pause(yes) {

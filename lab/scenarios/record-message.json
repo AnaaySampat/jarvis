@@ -6,17 +6,11 @@
   "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"tap":{"text":"Record a demonstration"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"App to record\".*Lab Messenger"}}},
-    {"tap":{"text":"App to record"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"Lab Messenger"}}},
-    {"app":"back"},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Lab Messenger)"}}},
-    {"adb":["shell","input","text","Lab"]},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"App to record\" value=\"com.whatsapp\""}}},
-    {"tap":{"text":"Start"}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"New automation"}},
+    {"tap":{"text":"Something you say"}},
+    {"tap":{"text":"Lab Messenger"}},
+    {"tap":{"text":"Start recording"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.jarvis.app ● Recording · Finish"}}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.whatsapp Search"}}},
     {"tap":{"text":"Search"}},
@@ -42,21 +36,20 @@
     {"waitFor":{"log":{"tag":"JarvisDemo","matches":"recording finished: 5 events"}}},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open Lab Messenger"}}},
-    {"waitFor":{"ui":{"text":"Type into “search input”"}}},
-    {"waitFor":{"ui":{"text":"Tap the “conversations row contact name” row that says your search input"}}},
-    {"waitFor":{"ui":{"text":"Type into “entry”"}}},
-    {"waitFor":{"ui":{"text":"Leave “Send” for you to press"}}},
+    {"waitFor":{"ui":{"text":"Type into search input"}}},
+    {"waitFor":{"ui":{"text":"Tap the row with your search input"}}},
+    {"waitFor":{"ui":{"text":"Type into entry"}}},
+    {"waitFor":{"ui":{"text":"Leave Send for you to press"}}},
     {"tap":{"text":"Save"}},
-    {"waitFor":{"ui":{"text":"Saved “Lab Messenger”"}}},
-    {"waitFor":{"ui":{"text":"Hide steps"}}}
+    {"waitFor":{"ui":{"text":"Saved."}}}
   ],
   "expect": [
     {"log":{"tag":"JarvisDemo","matches":"^(?![^]*(?:Papa|blue kite))[^]*recording finished: 5 events"}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?!.*(?:Papa|blue kite)).*search_input.*entry"}},
     {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
     {"messenger":{"direction":"out","count":1}},
-    {"ui":{"text":"your search input"}},
-    {"ui":{"text":"Leave “Send” for you to press"}},
-    {"ui":{"text":"Learning: 0/3"}}
+    {"ui":{"text":"Your search input, which I ask for each time"}},
+    {"ui":{"text":"Leave Send for you to press"}},
+    {"ui":{"text":"Test it three times"}}
   ]
 }

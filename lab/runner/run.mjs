@@ -193,6 +193,7 @@ export async function run(s,d,first) {
         // Opened again at once, JARVIS would never have left. A page that can't answer isn't being looked at.
         if (!swiped) await until("JARVIS to leave the screen",()=>view.hidden().catch(()=>true));
       }
+      else if (step.app === "out") await view.out();
       else if (step.app) await d.shell("input","keyevent","KEYCODE_"+step.app.toUpperCase());
       else if (step.clock) await d.setClock(step.clock);
       else if (step.drift) await d.broadcast("--es","drift",step.drift);

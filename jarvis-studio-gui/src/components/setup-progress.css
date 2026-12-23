@@ -179,10 +179,6 @@
 }
 
 /* Indeterminate sweep — used by the boot overlay where there's no % to report yet. */
-.setup-bar-fill--indet {
-  width: 38%;
-  animation: setup-indet 1.25s ease-in-out infinite;
-}
 @keyframes setup-indet {
   0% {
     margin-left: -40%;

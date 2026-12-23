@@ -16,10 +16,12 @@
     {"waitFor":{"model":{"operator":2}},"ms":45000},
     {"app":"open"},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Tasks"}},
-    {"waitFor":{"ui":{"text":"STOP ALL"}}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Plan\\s+Open Clock\\s+Choose 6:45 tomorrow\\s+Save the alarm"}}},
-    {"tap":{"text":"STOP ALL"}},
+    {"tap":{"text":"Today"}},
+    {"waitFor":{"ui":{"text":"Stop everything"}}},
+    {"tap":{"text":"Open Clock and set an alarm for 6:45 tomorrow"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"What I planned\\s+Open Clock\\s+Choose 6:45 tomorrow\\s+Save the alarm"}}},
+    {"tap":{"text":"Back"}},
+    {"tap":{"text":"Stop everything"}},
     {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false.*[Ss]topp"}}}
   ],
   "expect": [

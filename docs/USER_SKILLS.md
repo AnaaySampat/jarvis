@@ -1,8 +1,8 @@
 # English task guidance and user skills
 
-Settings → Advanced → Skills imports reusable English instructions from Markdown,
+Settings ▸ Advanced ▸ Guides I follow imports reusable English instructions from Markdown,
 text or JSON. Imports are saved locally and start disabled. Review the instruction
-preview, then turn on **Use this skill**. Removing an entry deletes its local copy.
+preview, then turn on **Follow it**. Removing an entry deletes its local copy.
 
 ```markdown
 ---
@@ -16,7 +16,7 @@ Prefer primary sources. State uncertainty and cite your sources.
 JSON accepts `name`, optional `description`, optional string-array `keywords`, and
 `content` (or `instructions`). Markdown supports the one-line metadata shown above
 (`triggers` also works for `keywords`); `.txt` needs only the instructions. A skill without
-a name takes it from the file name. Matching is English only. The Skills page offers this
+a name takes it from the file name. Matching is English only. The page offers this
 example as a download.
 
 Enabled skills with keywords apply only when a keyword or phrase matches the request,

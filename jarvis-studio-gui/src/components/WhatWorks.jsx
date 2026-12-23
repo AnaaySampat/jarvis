@@ -1,4 +1,4 @@
-// WhatWorks.jsx — Tasks ▸ "What works here": how each app and tool has done on this phone
+// WhatWorks.jsx — the desktop's Tasks ▸ "What works here": how each app and tool has done on this phone
 // (brain/proof.ts). The counts and their words are the core's (`proof.scorecard`).
 import { useEffect, useState } from "react";
 import { scorecard, subscribeProof } from "../brain/proof";

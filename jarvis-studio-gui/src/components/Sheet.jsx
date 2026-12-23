@@ -48,26 +48,27 @@ function useSheetFocus(open, box) {
 }
 
 /** What the page is for, or asking; the orb at its end is the talk button everywhere. */
-function PageBar({ action, second }) {
+function PageBar({ action, second, field }) {
   const go = useContext(PageBarContext);
-  if (!go && !action) return null;
+  if (!go && !action && !field) return null;
   return (
     <div className="sp-bar">
-      {action ? (
-        <button
-          type={action.form ? "submit" : "button"}
-          form={action.form}
-          className={action.go ? "is-go" : action.careful ? "is-careful" : undefined}
-          disabled={action.disabled}
-          onClick={action.onClick}
-        >
-          {action.label}
-        </button>
-      ) : (
-        <button type="button" className="sp-bar__ask" onClick={go.ask}>
-          Ask me anything
-        </button>
-      )}
+      {field ||
+        (action ? (
+          <button
+            type={action.form ? "submit" : "button"}
+            form={action.form}
+            className={action.go ? "is-go" : action.careful ? "is-careful" : undefined}
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        ) : (
+          <button type="button" className="sp-bar__ask" onClick={go.ask}>
+            Ask me anything
+          </button>
+        ))}
       {second && (
         <button type="button" className="sp-bar__second" onClick={second.onClick}>
           {second.label}
@@ -84,10 +85,12 @@ function PageBar({ action, second }) {
  * On a phone `title` is the name of what is shown now, also in a sub-view, and the arrow goes
  * back one step. `action` {label, onClick, go, careful, disabled, form} is what the page is for,
  * in its bar (`go`: it saves or starts something, so it fills with colour); `second` a quieter
- * one beside it; `bar={false}` none; `footer` replaces the bar. `low`: a sheet, not a page.
+ * one beside it; `bar={false}` none, and an element there (a search field) stands in for the button; `footer` replaces the bar. `low`: a sheet, not a page.
+ * `ask`: a low sheet that waits for an answer. A tap beside it does nothing, it has no X, and it
+ * shows over everything, also over another app; Back is the "no" `onClose` gives.
  * `top`: nothing is behind it but the home, so it closes instead of going back.
  * @param {{open: boolean, title: string, sub?: string, action?: any, second?: any, bar?: any,
- *   low?: boolean, top?: boolean, onClose: () => void, onBack?: () => void,
+ *   low?: boolean, ask?: boolean, top?: boolean, onClose: () => void, onBack?: () => void,
  *   backLabel?: string, actions?: any, footer?: any, className?: string,
  *   bodyRef?: any, children?: any}} props
  * `onBack` replaces the title with a back button (a sub-view inside the sheet);
@@ -104,7 +107,8 @@ export default function Sheet({
   action,
   second,
   bar = true,
-  low = false,
+  ask = false,
+  low = ask,
   top = false,
   footer,
   className = "",
@@ -118,7 +122,7 @@ export default function Sheet({
   useEffect(() => {
     if (!open) return;
     // Only the one on top: a page's menu, or the page a sheet belongs to, stays open under it.
-    const onTop = () => box.current === [...document.querySelectorAll(".sp[role='dialog']")].at(-1);
+    const onTop = () => box.current === [...document.querySelectorAll(".sp[aria-modal]")].at(-1);
     const onKey = (e) => e.key === "Escape" && onTop() && (onBack ? onBack() : onClose());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -128,14 +132,18 @@ export default function Sheet({
 
   if (!open) return null;
   if (IS_MOBILE) {
-    const form = low ? "pg--low mobile-tools-sheet" : "pg--page";
+    const form = ask
+      ? "pg--low pg--ask sp--assist-keep"
+      : low
+        ? "pg--low mobile-tools-sheet"
+        : "pg--page";
     return createPortal(
-      <div className="settings-overlay" onClick={low ? onClose : undefined}>
+      <div className="settings-overlay" onClick={low && !ask ? onClose : undefined}>
         <div
           className={`sp pg ${form} ${className}`}
           ref={box}
           tabIndex={-1}
-          role="dialog"
+          role={ask ? "alertdialog" : "dialog"}
           aria-modal="true"
           aria-label={title}
           onClick={(e) => e.stopPropagation()}
@@ -154,7 +162,7 @@ export default function Sheet({
             <h1 className="sp-title">{title}</h1>
             <div className="sp-hdr-actions">
               {actions}
-              {low && (
+              {low && !ask && (
                 <button type="button" className="sp-close" onClick={onClose} aria-label="Close">
                   <Icon name="close" size={22} strokeWidth={1.7} />
                 </button>
@@ -168,7 +176,8 @@ export default function Sheet({
           {footer ? (
             <footer className="sp-foot">{footer}</footer>
           ) : (
-            !low && bar && <PageBar action={action} second={second} />
+            !low &&
+            bar && <PageBar action={action} second={second} field={bar === true ? null : bar} />
           )}
         </div>
       </div>,

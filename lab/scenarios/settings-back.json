@@ -1,6 +1,6 @@
 {
   "id": "settings-back",
-  "title": "Partial Settings check — Advanced stays open after leaving Location",
+  "title": "Partial Settings check — Advanced is still there after leaving Tool servers",
   "kind": "ui",
   "checks": [],
   "needs": ["accessible-taps"],
@@ -8,18 +8,21 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"waitFor":{"ui":{"text":"Voice"}}},
-    {"waitFor":{"ui":{"text":"API Keys"}}},
-    {"waitFor":{"ui":{"text":"Intelligence"}}},
-    {"waitFor":{"ui":{"text":"Devices"}}},
-    {"waitFor":{"ui":{"text":"Interface"}}},
+    {"waitFor":{"ui":{"text":"Look"}}},
+    {"waitFor":{"ui":{"text":"Models and keys"}}},
+    {"waitFor":{"ui":{"text":"What I can use"}}},
+    {"waitFor":{"ui":{"text":"Hands-free"}}},
+    {"waitFor":{"ui":{"text":"Check my setup"}}},
+    {"waitFor":{"ui":{"text":"Help"}}},
     {"tap":{"text":"Advanced"}},
-    {"tap":{"text":"Location"}},
+    {"tap":{"text":"Tool servers"}},
+    {"waitFor":{"ui":{"text":"Add a server"}}},
     {"app":"back"}
   ],
   "expect": [
-    {"ui":{"text":"Advanced"}},
-    {"ui":{"text":"Location"}},
-    {"ui":{"text":"Calendar"}},
-    {"ui":{"text":"Routing & Quota"}}
+    {"ui":{"text":"You shouldn’t need these day to day"}},
+    {"ui":{"text":"Tool servers"}},
+    {"ui":{"text":"Self-test"}},
+    {"ui":{"text":"Look for an update"}}
   ]
 }

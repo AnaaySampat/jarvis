@@ -14,13 +14,16 @@
     {"say":"Write a document about kites titled Field notes"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open chat"}},
-    {"waitFor":{"ui":{"text":"Conversation"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChat\\n(?:More\\n)?New chat"}}},
     {"tap":{"text":"Field notes"}},
-    {"waitFor":{"ui":{"text":"Save as PDF"}}},
+    {"waitFor":{"ui":{"text":"Change something"}}},
+    {"tap":{"text":"More"}},
+    {"waitFor":{"ui":{"text":"Save as a PDF"}}},
+    {"app":"back"},
     {"app":"back"}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Save as PDF))[^]*Conversation[^]*Field notes"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Save as a PDF|\\nChange something))[^]*\\nChat\\n(?:More\\n)?New chat[^]*Field notes"}},
     {"model":{"operator":0}}
   ]
 }

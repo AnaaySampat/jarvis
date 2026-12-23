@@ -4,13 +4,16 @@
   "kind": "ui",
   "checks": [],
   "needs": ["accessible-taps"],
-  "steps": [{"tap":{"text":"Open menu"}},{"tap":{"text":"Memory"}}],
+  "steps": [
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Memory"}},
+    {"waitFor":{"ui":{"text":"What you told me"}}},
+    {"waitFor":{"ui":{"text":"Remember from our chats"}}},
+    {"tap":{"text":"What I’ve learned"}}
+  ],
   "expect": [
-    {"ui":{"text":"About you"}},
-    {"ui":{"text":"Playbooks"}},
-    {"ui":{"text":"Saved chats"}},
-    {"ui":{"text":"Learned phrasings"}},
-    {"ui":{"text":"Contact picks"}},
-    {"ui":{"text":"Approvals"}}
+    {"ui":{"text":"Tell me something"}},
+    {"ui":{"text":"Personality"}},
+    {"ui":{"text":"Nothing yet. I learn from how you talk to me"}}
   ]
 }

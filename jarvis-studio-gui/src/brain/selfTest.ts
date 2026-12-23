@@ -1,5 +1,5 @@
 /**
- * The self-test (MASTERPLAN F0, first step): Settings ▸ Diagnostics ▸ Run self-test runs
+ * The self-test (MASTERPLAN F0, first step): Settings ▸ Advanced ▸ Self-test runs
  * ten checks that need no human and change nothing on the phone, then offers the results
  * as a JSON file shaped like `docs/acceptance/foundation-evidence.json`.
  *

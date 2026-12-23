@@ -108,7 +108,7 @@ export function useModels({ stored, secretsReady, pushWarning }) {
         lines.push("⚠ AI service unreachable: " + (e?.message || e));
       }
     } else {
-      lines.push("⚠ No API key yet — add one in Settings → API Keys.");
+      lines.push("⚠ No API key yet — add one in Settings ▸ Models and keys.");
     }
     pushWarning(lines.join("   ·   "));
   }, [stored.geminiKey, stored.groqKey, stored.vertexSaJson, pushWarning]);

@@ -108,7 +108,8 @@ export function useRemoteScreen({ pcRef, gestureRequestsRef, pcPasskeyGateRef, p
     try {
       await screen.start();
     } catch (err) {
-      pushWarning("Couldn't start the screen: " + (err?.message || err));
+      // The live screen says it in its own place, with why.
+      setScreenDetail(err?.message || String(err));
       setScreenState("failed");
     }
   }, [iceServers, pushWarning, clearControlLease, pcRef]);

@@ -1,0 +1,62 @@
+/* Memory's own: the user's words about themselves, set large, and a fact beside its day. */
+.mem-own {
+  display: block;
+  width: 100%;
+  min-height: var(--j-tap);
+  padding: 6px 0 18px;
+  font-size: var(--j-fs-l);
+  line-height: 1.36;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* A long text about yourself is opened to be read; here it is what the page starts with. */
+.mem-own > .pg-q {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.mem-own:active {
+  color: var(--j-accent);
+}
+.mem-own small {
+  display: block;
+  margin-top: 2px;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  letter-spacing: 0.002em;
+}
+.mem-fact {
+  align-items: baseline;
+  justify-content: space-between;
+}
+.mem-fact > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mem-fact > small {
+  flex: none;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.mem-turn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--j-tap);
+  height: var(--j-tap);
+  margin-right: -1px;
+}
+.mem-room {
+  margin-top: var(--j-2);
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.mem-room.is-over {
+  color: var(--j-needs);
+}
+.mem-problem {
+  margin-top: var(--j-3);
+  color: var(--j-stop);
+  font-size: var(--j-fs-s);
+}

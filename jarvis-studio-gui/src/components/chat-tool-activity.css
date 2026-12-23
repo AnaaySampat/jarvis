@@ -28,6 +28,9 @@
   font-variant-numeric: tabular-nums;
 }
 .chat-tools-overview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--text-sec, #a6b1be);
   font-size: 12px;
 }

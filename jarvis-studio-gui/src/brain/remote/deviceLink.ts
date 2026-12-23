@@ -8,7 +8,7 @@
  * `./devices.ts`). Here: the link, timers, the bytes in memory, the SHA-256 of a file this
  * phone offers, and the native steps that save a received file (DeviceLink.kt).
  *
- * The switch ("Let my phone and PC work together", Settings ▸ Devices ▸ Your PC) is off
+ * The switch ("Work together with this phone", Devices ▸ Your PC) is off
  * until the user turns it on. While off the phone advertises no hand-off or file
  * capability, refuses the PC's hand-offs and files (`not_accepted`), and acts on nothing;
  * `node.hello` and the status still go both ways. Acting from the phone is reached only
@@ -91,7 +91,7 @@ export const LINK_OFF: ToolResult = {
   ok: false,
   error: "capability_unavailable",
   summary:
-    "“Let my phone and PC work together” is off, so nothing was sent. The user can turn it on in Settings ▸ Devices ▸ Your PC.",
+    "“Work together with this phone” is off, so nothing was sent. The user can turn it on in Devices ▸ Your PC.",
 };
 
 const UNREACHABLE: ToolResult = {
@@ -512,7 +512,7 @@ export class DeviceLinkClient {
       if (!this.link.online())
         return stop("offline", "The link to your PC dropped before all of it arrived.");
       if (!this.on)
-        return stop("not_accepted", "“Let my phone and PC work together” was turned off.", true);
+        return stop("not_accepted", "“Work together with this phone” was turned off.", true);
       const length = Math.max(1, Math.min(CHUNK_BYTES, size - offset));
       const reply = this.wait([`chunk:${artifactId}`], this.timeout);
       const sent = await this.link.send("artifact.fetch", {

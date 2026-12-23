@@ -6,17 +6,11 @@
   "needs": ["messenger","accessibility","notifications","accessible-taps","debug-storage","window-dump"],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"tap":{"text":"Record a demonstration"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"App to record\".*Lab Messenger"}}},
-    {"tap":{"text":"App to record"}},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"Lab Messenger"}}},
-    {"app":"back"},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Lab Messenger)"}}},
-    {"adb":["shell","input","text","Lab"]},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-label=\"App to record\" value=\"com.whatsapp\""}}},
-    {"tap":{"text":"Start"}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"New automation"}},
+    {"tap":{"text":"Something you say"}},
+    {"tap":{"text":"Lab Messenger"}},
+    {"tap":{"text":"Start recording"}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.jarvis.app ● Recording · Finish"}}},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com.whatsapp Search"}}},
     {"tap":{"text":"Search"}},
@@ -47,7 +41,8 @@
     {"log":{"tag":"JarvisDemo","matches":"^(?![^]*(?:Papa|blue kite))[^]*recording finished: 5 events"}},
     {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
     {"messenger":{"direction":"out","count":1}},
-    {"log":{"tag":"LabWebView","matches":"Step 4: [^\\n]*type its full name"}},
-    {"log":{"tag":"LabWebView","matches":"<button [^>]*disabled>Save</button>"}}
+    {"ui":{"text":"type its full name"}},
+    {"ui":{"text":"I can’t repeat this yet"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*>Save</button>)[^]*>Record again</button>"}}
   ]
 }

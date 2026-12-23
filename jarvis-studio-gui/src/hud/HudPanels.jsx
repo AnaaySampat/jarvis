@@ -1,9 +1,8 @@
-/* HudPanels.jsx — the menus that open over the home screen: Skills, Capabilities,
-   Device (the desktop's Power), Memory and the chat, plus the agent row. The home
-   screen's own cards are widgets.jsx. Each menu is a Sheet: full screen on a phone. */
+/* HudPanels.jsx — the desktop's menus over the home screen: Skills, Capabilities, Power,
+   Memory and the chat, plus the agent row (the phone's chat shows that one too). The home's
+   cards are widgets.jsx; the phone's pages are src/pages. Each menu is a Sheet. */
 
 import { useState, useEffect, useRef, useCallback, memo } from "react";
-import { IS_MOBILE } from "../hooks/useAssistant";
 import ResponseRenderer from "../components/ResponseRenderer";
 import ChatToolActivity from "../components/ChatToolActivity";
 import Icon from "../components/Icon";
@@ -12,12 +11,6 @@ import Sheet, { ActionRow, Field, Group, HeaderButton, Toggle } from "../compone
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { digestEnabled, setDigestEnabled } from "../brain/memory/digest";
 import { agentById, agentsFor } from "../brain/agents";
-import { RoutinesWidget, StandingRemindersWidget } from "./widgets";
-import MissionsWidget from "./MissionsWidget";
-import LaterRemindersWidget from "./LaterRemindersWidget";
-import { LearnFromTasks } from "./LearnFromTasks";
-import { LessonCard } from "./LessonCard";
-import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -31,12 +24,10 @@ export function SkillsOverlay({
 }) {
   const [qrText, setQrText] = useState("");
   const [qr, setQr] = useState(null); // {imageUrl, text}
-  const [clip, setClip] = useState(null); // ToolResult
   const [dirPath, setDirPath] = useState("");
   const [newDir, setNewDir] = useState("");
 
-  // The phone's runAction resolves to the tool's result; the desktop's is
-  // fire-and-forget (the backend shows the outcome itself), so close there.
+  // runAction is fire-and-forget here: the backend shows the outcome itself, so close.
   const run = async (spec) => {
     const r = await runAction(spec);
     if (r === undefined) onClose();
@@ -116,110 +107,83 @@ export function SkillsOverlay({
           )}
         </Group>
 
-        {IS_MOBILE && (
-          <Group title="Clipboard">
-            <ActionRow
-              icon="clipboard"
-              title="Read clipboard"
-              desc="Shows the last thing you copied."
-              onClick={async () => setClip(await run({ type: "clipboard" }))}
+        <Group title="Recording">
+          {[
+            ["audio", "Microphone"],
+            ["video", "Webcam"],
+            ["screen", "Screen"],
+          ].map(([media, label]) => (
+            <Toggle
+              key={media}
+              label={label}
+              checked={Boolean(recordings[media])}
+              onChange={(on) => runAction({ type: "record", media, do: on ? "start" : "stop" })}
             />
-            {clip && (
-              <div className="sp-field">
-                <span className={`sp-desc ${clip.ok === false ? "skill-err" : "skill-out"}`}>
-                  {clip.summary}
-                </span>
-              </div>
-            )}
-          </Group>
-        )}
-
-        {!IS_MOBILE && (
-          <>
-            <Group title="Recording">
-              {[
-                ["audio", "Microphone"],
-                ["video", "Webcam"],
-                ["screen", "Screen"],
-              ].map(([media, label]) => (
-                <Toggle
-                  key={media}
-                  label={label}
-                  checked={Boolean(recordings[media])}
-                  onChange={(on) => runAction({ type: "record", media, do: on ? "start" : "stop" })}
-                />
-              ))}
-              <div className="sp-field">
-                <span className="sp-desc">
-                  Runs until you switch it off. Saved to your Jarvis storage folder.
-                </span>
-              </div>
-            </Group>
-            <Group title="Quick tools">
-              <ActionRow
-                icon="camera"
-                title="Take a screenshot"
-                onClick={() => run({ type: "screenshot" })}
+          ))}
+          <div className="sp-field">
+            <span className="sp-desc">
+              Runs until you switch it off. Saved to your Jarvis storage folder.
+            </span>
+          </div>
+        </Group>
+        <Group title="Quick tools">
+          <ActionRow
+            icon="camera"
+            title="Take a screenshot"
+            onClick={() => run({ type: "screenshot" })}
+          />
+          <Field label="List an approved folder">
+            <div className="sp-inline">
+              <input
+                className="sp-input sp-mono"
+                value={dirPath}
+                placeholder="C:\Users\you\Documents"
+                onChange={(e) => setDirPath(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && listDir()}
               />
-              <Field label="List an approved folder">
-                <div className="sp-inline">
-                  <input
-                    className="sp-input sp-mono"
-                    value={dirPath}
-                    placeholder="C:\Users\you\Documents"
-                    onChange={(e) => setDirPath(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && listDir()}
-                  />
+              <button type="button" className="sp-btn" disabled={!dirPath.trim()} onClick={listDir}>
+                List
+              </button>
+            </div>
+          </Field>
+        </Group>
+        <Group title="Folders JARVIS can read">
+          <Field hint="It can list these and read files inside, asking you each time. It can never run, write, move or delete anything.">
+            <div className="dirlist">
+              {allowedDirs.length === 0 && (
+                <StateMessage variant="empty" icon="folder" title="No folders yet">
+                  Add one to let JARVIS read files from it.
+                </StateMessage>
+              )}
+              {allowedDirs.map((d) => (
+                <div key={d} className="dirlist-row">
+                  <span className="dirlist-path" title={d}>
+                    {d}
+                  </span>
                   <button
-                    type="button"
-                    className="sp-btn"
-                    disabled={!dirPath.trim()}
-                    onClick={listDir}
+                    className="dirlist-rm"
+                    aria-label={`Remove ${d}`}
+                    onClick={() => onSaveDirs(allowedDirs.filter((x) => x !== d))}
                   >
-                    List
+                    <Icon name="close" size={14} />
                   </button>
                 </div>
-              </Field>
-            </Group>
-            <Group title="Folders JARVIS can read">
-              <Field hint="It can list these and read files inside, asking you each time. It can never run, write, move or delete anything.">
-                <div className="dirlist">
-                  {allowedDirs.length === 0 && (
-                    <StateMessage variant="empty" icon="folder" title="No folders yet">
-                      Add one to let JARVIS read files from it.
-                    </StateMessage>
-                  )}
-                  {allowedDirs.map((d) => (
-                    <div key={d} className="dirlist-row">
-                      <span className="dirlist-path" title={d}>
-                        {d}
-                      </span>
-                      <button
-                        className="dirlist-rm"
-                        aria-label={`Remove ${d}`}
-                        onClick={() => onSaveDirs(allowedDirs.filter((x) => x !== d))}
-                      >
-                        <Icon name="close" size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="sp-inline">
-                  <input
-                    className="sp-input sp-mono"
-                    value={newDir}
-                    placeholder="C:\Users\you\Documents"
-                    onChange={(e) => setNewDir(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addDir()}
-                  />
-                  <button type="button" className="sp-btn" onClick={addDir}>
-                    Add
-                  </button>
-                </div>
-              </Field>
-            </Group>
-          </>
-        )}
+              ))}
+            </div>
+            <div className="sp-inline">
+              <input
+                className="sp-input sp-mono"
+                value={newDir}
+                placeholder="C:\Users\you\Documents"
+                onChange={(e) => setNewDir(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addDir()}
+              />
+              <button type="button" className="sp-btn" onClick={addDir}>
+                Add
+              </button>
+            </div>
+          </Field>
+        </Group>
       </div>
     </Sheet>
   );
@@ -228,68 +192,6 @@ export function SkillsOverlay({
 /* ───────── Capabilities — what to ask, with examples that fill the chat box ───────── */
 // `say` is an example request. Tapping it puts it in the chat box to edit or send,
 // never sends straight away: "Remind me at 6 pm" would really set a reminder.
-const MOBILE_CAPABILITIES = [
-  {
-    group: "Talk and remember",
-    items: [
-      { t: "Answer questions and explain things", say: "Explain how a heat pump works" },
-      { t: "Remember things you tell it", say: "What do you remember about me?" },
-      {
-        t: "Look at a photo you send",
-        note: "Tap the paperclip in the chat. Needs a Gemini or Vertex AI key.",
-      },
-      {
-        t: "Short, chatty replies",
-        note: "Turn on conversation mode with the speech-bubble button at the top of Chat.",
-      },
-    ],
-  },
-  {
-    group: "On this phone",
-    items: [
-      { t: "Open apps and websites", say: "Open YouTube" },
-      {
-        t: "Do tasks inside other apps",
-        say: "Open Spotify and play lofi beats",
-        note: "Needs app control: tap it on the home screen's Needs you card.",
-      },
-      { t: "Set media volume or mute", say: "Set the volume to 30%" },
-      { t: "Read your clipboard", say: "What's on my clipboard?" },
-    ],
-  },
-  {
-    group: "Out in the world",
-    items: [
-      { t: "Weather and forecasts", say: "Will it rain tomorrow?" },
-      { t: "News headlines", say: "What's in the tech news today?" },
-      { t: "Places nearby and directions", say: "Find a pharmacy near me" },
-      { t: "Search the web", say: "Search the web for budget wireless earbuds" },
-    ],
-  },
-  {
-    group: "Agenda and alarms",
-    items: [
-      { t: "Reminders with a real alarm", say: "Remind me at 6 pm to call Mum" },
-      { t: "Timers and alarms in your Clock app", say: "Set a timer for 10 minutes" },
-      { t: "Today's agenda", say: "What's on my agenda today?" },
-    ],
-  },
-  {
-    group: "Your PC",
-    items: [
-      {
-        t: "Run tasks on your paired Windows PC",
-        say: "On my PC, open Notepad",
-        note: "Pair it in Settings ▸ Devices.",
-      },
-    ],
-  },
-  {
-    group: "This screen",
-    items: [{ t: "Restyle the home screen", say: "Make the accent colour amber" }],
-  },
-];
-
 const CAPABILITIES = [
   {
     group: "Conversation",
@@ -388,24 +290,20 @@ const CAPABILITIES = [
 const capText = (it) =>
   (typeof it === "string" ? it : [it.t, it.say, it.note].filter(Boolean).join(" ")).toLowerCase();
 
-/** Ideas. On a phone your routines live here too: the home shows two of them to run. */
-export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, onSend }) {
+export function CapabilitiesOverlay({ open, onClose, onTry }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const all = IS_MOBILE ? MOBILE_CAPABILITIES : CAPABILITIES;
   const caps = q
-    ? all
-        .map((c) =>
-          c.group.toLowerCase().includes(q)
-            ? c
-            : { ...c, items: c.items.filter((it) => capText(it).includes(q)) },
-        )
-        .filter((c) => c.items.length)
-    : all;
+    ? CAPABILITIES.map((c) =>
+        c.group.toLowerCase().includes(q)
+          ? c
+          : { ...c, items: c.items.filter((it) => capText(it).includes(q)) },
+      ).filter((c) => c.items.length)
+    : CAPABILITIES;
   return (
     <Sheet
       open={open}
-      title={IS_MOBILE ? "Ideas" : "Capabilities"}
+      title="Capabilities"
       sub="Things you can ask, in plain words, by voice or in chat"
       onClose={onClose}
     >
@@ -420,17 +318,6 @@ export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, o
             aria-label="Search capabilities"
           />
         </label>
-        {!q && IS_MOBILE && runAction && (
-          <div className="ph-routines">
-            <RoutinesWidget status={status} runAction={runAction} onSend={onSend} />
-            <StandingRemindersWidget runAction={runAction} />
-            <LaterRemindersWidget runAction={runAction} />
-            <MissionsWidget runAction={runAction} />
-          </div>
-        )}
-        {!q && onTry && IS_MOBILE && (
-          <p className="sp-lede">Tap an example to put it in the chat box.</p>
-        )}
         {caps.length === 0 && (
           <div className="sp-none">
             <span>Nothing matches “{query}”.</span>
@@ -478,8 +365,7 @@ export function CapabilitiesOverlay({ open, onClose, onTry, status, runAction, o
 }
 
 /* ───────── Memory overlay — everything JARVIS has stored, with forget ─────────
-   Port of the desktop's MemoryOverlay. The phone has no "learned routines" tab:
-   verified workflows live in the Playbooks list with their status. */
+   The phone's is pages/Memory.jsx. */
 const MEM_KINDS = [
   {
     key: "facts",
@@ -493,9 +379,7 @@ const MEM_KINDS = [
     kind: "playbook",
     label: "Playbooks",
     color: "#6ee7a8",
-    note: IS_MOBILE
-      ? "Tasks you teach JARVIS by doing them once: record it, test-run it three times, then just say “run <name>”. Not your routines: those are on the home screen."
-      : "Step-by-step recipes JARVIS learned for tasks. Not your routines: those are on the home screen. A playbook runs on its own only after three verified successes.",
+    note: "Step-by-step recipes JARVIS learned for tasks. Not your routines: those are on the home screen. A playbook runs on its own only after three verified successes.",
   },
   {
     key: "conversations",
@@ -504,39 +388,6 @@ const MEM_KINDS = [
     color: "#8fa9bd",
     note: "Past conversations. Open one to pick up where you left off.",
   },
-  // Phone only: the phone's brain learns them (learnedPhrasings.ts).
-  ...(IS_MOBILE
-    ? [
-        {
-          key: "phrasings",
-          kind: "phrasing",
-          label: "Learned phrasings",
-          color: "#e8b86e",
-          note: "Ways you say a quick command that JARVIS learned from its AI model's answers. Once the model has answered one the same way twice, it runs instantly with no model. Forget one if it does the wrong thing.",
-        },
-        {
-          key: "choices",
-          kind: "contactChoice",
-          label: "Contact picks",
-          color: "#7fd3e0",
-          note: "Which person you meant when a name matched several (“message Priya”). JARVIS offers that person first, “as before”, and still shows the card before anything is sent. Forget one to be asked again.",
-        },
-        {
-          key: "approvals",
-          kind: "approval",
-          label: "Approvals",
-          color: "#c49bf0",
-          note: "What you usually approve: every Send, Call, phone task and PC action you said yes or no to, kept on this phone. Only a record for now. JARVIS still asks every time. Forget a row to clear its count.",
-        },
-        {
-          key: "lessons",
-          kind: "lesson",
-          label: "Lessons",
-          color: "#f09bb4",
-          note: "Suggestions from tasks that failed more than once. A lesson does nothing until you turn it on. After that JARVIS keeps it in mind for that app or tool. New ones come from the overnight look at failed tasks, which you turn on in Settings ▸ Diagnostics.",
-        },
-      ]
-    : []),
 ];
 const PLAYBOOK_STATUS = {
   draft: "Reference",
@@ -546,26 +397,7 @@ const PLAYBOOK_STATUS = {
 };
 
 const memTitle = (key, x) =>
-  key === "facts"
-    ? x.text
-    : key === "conversations"
-      ? x.title
-      : key === "phrasings"
-        ? x.said
-        : key === "approvals"
-          ? x.label
-          : key === "choices"
-            ? `${x.said} ${x.name}`
-            : key === "lessons"
-              ? `${x.where}: ${x.line}`
-              : x.name;
-
-/** An approvals row's badge: "Always yes (14)", "12 yes in a row", or the plain counts. */
-function approvalBadge(a) {
-  if (!a.no) return `Always yes (${a.yes})`;
-  if (!a.yes) return `Always no (${a.no})`;
-  return a.streak >= 2 ? `${a.streak} yes in a row` : `${a.yes} yes · ${a.no} no`;
-}
+  key === "facts" ? x.text : key === "conversations" ? x.title : x.name;
 
 function memDate(ts) {
   if (!ts) return "";
@@ -587,7 +419,6 @@ export function MemoryOverlay({
   onForget,
   onOpenConversation,
   onOpenChat,
-  onMemoryChanged,
   pcPaired = false,
 }) {
   const [tab, setTab] = useState("facts");
@@ -596,17 +427,12 @@ export function MemoryOverlay({
   const [armed, setArmed] = useState(null); // id awaiting its confirming second tap
   const [focus, setFocus] = useState(null); // id picked on the timeline
   const [query, setQuery] = useState("");
-  const [justSaved, setJustSaved] = useState(null); // playbook recorded a moment ago
   const mainRef = useRef(null);
   const m = memory || {};
   const lists = {
     facts: [...(m.facts || [])].reverse(),
     playbooks: m.playbooks || [],
     conversations: m.conversations || [],
-    phrasings: m.phrasings || [],
-    approvals: m.approvals || [],
-    choices: m.choices || [],
-    lessons: m.lessons || [],
   };
 
   useEffect(() => {
@@ -688,7 +514,7 @@ export function MemoryOverlay({
         <header className="memx-hd">
           <div className="memx-hd-txt">
             <span className="memx-kicker">MEMORY</span>
-            <h2 className="memx-title">{IS_MOBILE ? "Memory" : "What JARVIS knows"}</h2>
+            <h2 className="memx-title">What JARVIS knows</h2>
             <p className="memx-loc">
               {pcPaired ? "Kept on this phone and your paired PC." : "Kept on this phone."}
             </p>
@@ -762,13 +588,6 @@ export function MemoryOverlay({
           </nav>
 
           <div className="memx-main" ref={mainRef}>
-            {IS_MOBILE && (
-              <p className="memx-lede">
-                {pcPaired
-                  ? "What JARVIS knows. Facts and routines are shared with your paired PC, and forgetting one there or here is permanent on both."
-                  : "What JARVIS knows, kept on this phone. Forgetting is permanent."}
-              </p>
-            )}
             <div className="memx-sec-hd">
               <h3>{cur.label}</h3>
               <p>{cur.note}</p>
@@ -800,28 +619,9 @@ export function MemoryOverlay({
                 />
                 <span>
                   Each night, keep what&apos;s worth remembering from your chats (your own words
-                  only, up to five facts){IS_MOBILE ? " — while the phone charges" : ""}
+                  only, up to five facts)
                 </span>
               </label>
-            )}
-
-            {tab === "playbooks" && IS_MOBILE && !q && (
-              <>
-                <RecordDemonstration
-                  onSaved={(id) => {
-                    setJustSaved(id || null);
-                    onMemoryChanged?.();
-                  }}
-                />
-                {open && (
-                  <LearnFromTasks
-                    onSaved={(id) => {
-                      setJustSaved(id || null);
-                      onMemoryChanged?.();
-                    }}
-                  />
-                )}
-              </>
             )}
 
             {tab === "conversations" && currentCount > 0 && !q && (
@@ -855,19 +655,9 @@ export function MemoryOverlay({
                 {
                   {
                     facts: "Nothing yet. Tell JARVIS “remember that…”, or add something above.",
-                    playbooks: IS_MOBILE
-                      ? "No playbooks. Record one above: do a task once and JARVIS learns it."
-                      : "No playbooks. Teach one by saying “learn a playbook called…”.",
+                    playbooks: "No playbooks. Teach one by saying “learn a playbook called…”.",
                     conversations:
                       "No saved chats. Starting a new chat saves the current one here.",
-                    phrasings:
-                      "Nothing learned yet. When the AI model answers a quick command said your own way, JARVIS notes it here.",
-                    choices:
-                      "No picks yet. When a name matches two people and you choose one, JARVIS keeps that choice here.",
-                    approvals:
-                      "No answers yet. Each time you tap Send, Call, Approve or Deny on a JARVIS card, it's noted here.",
-                    lessons:
-                      "No lessons. When the overnight look at failed tasks suggests one, it waits here for you.",
                   }[tab]
                 }
               </p>
@@ -905,64 +695,7 @@ export function MemoryOverlay({
                       )}
                       {p.steps && <p className="memx-steps">{p.steps}</p>}
                       {p.app && <span className="memx-meta">in {p.app}</span>}
-                      {IS_MOBILE && p.runnable && (
-                        <PlaybookDetails
-                          playbook={p}
-                          justSaved={p.id === justSaved}
-                          onChanged={onMemoryChanged}
-                        />
-                      )}
                     </div>
-                  </li>
-                ))}
-
-              {tab === "phrasings" &&
-                list.map((p) => (
-                  <li key={p.id} {...row(p.id)}>
-                    <div className="memx-row">
-                      <span className="memx-text">
-                        “{p.said}” → {p.does}
-                      </span>
-                      <span className="memx-badge">{p.learned ? "Learned" : "Seen once"}</span>
-                      <span className="memx-meta">{memDate(p.ts)}</span>
-                      {forgetBtn("phrasing", p.id)}
-                    </div>
-                  </li>
-                ))}
-
-              {tab === "approvals" &&
-                list.map((a) => (
-                  <li key={a.id} {...row(a.id)}>
-                    <div className="memx-row">
-                      <span className="memx-text">{a.label}</span>
-                      <span className="memx-badge">{approvalBadge(a)}</span>
-                      <span className="memx-meta">{memDate(a.ts)}</span>
-                      {forgetBtn("approval", a.id)}
-                    </div>
-                  </li>
-                ))}
-
-              {tab === "choices" &&
-                list.map((c) => (
-                  <li key={c.id} {...row(c.id)}>
-                    <div className="memx-row">
-                      <span className="memx-text">
-                        “{c.said}” → {c.name}
-                      </span>
-                      <span className="memx-meta">{memDate(c.ts)}</span>
-                      {forgetBtn("contactChoice", c.id)}
-                    </div>
-                  </li>
-                ))}
-
-              {tab === "lessons" &&
-                list.map((l) => (
-                  <li key={l.id} {...row(l.id)}>
-                    <LessonCard
-                      lesson={l}
-                      forget={forgetBtn("lesson", l.id)}
-                      onChanged={onMemoryChanged}
-                    />
                   </li>
                 ))}
 
@@ -993,136 +726,31 @@ export function MemoryOverlay({
   );
 }
 
-/* ───────── Device (phone) / Power (desktop) ───────── */
-/** "WIFI" / "4G" / "OFFLINE" … from deviceTelemetry → a readout for the Wi-Fi row. */
-function networkReadout(label) {
-  if (!label) return null;
-  if (label === "WIFI") return { text: "On Wi-Fi", tone: "on" };
-  if (/^[2-5]G$/.test(label)) return { text: `On ${label}`, tone: "on" };
-  if (label === "OFFLINE") return { text: "Offline", tone: "warn" };
-  return null;
-}
-
-export function PowerOverlay({ open, onClose, runAction, d = {}, appControlOn, onOpenAppControl }) {
-  const [note, setNote] = useState(null); // result of an action that stays in the sheet
-  // Rows that open an Android settings screen leave JARVIS — close first.
-  const openSettings = (target) => {
-    onClose();
-    runAction({ type: "system", target });
-  };
+/* ───────── Power ───────── */
+export function PowerOverlay({ open, onClose, runAction }) {
   const power = (command) => {
     onClose();
     runAction({ type: "power", command });
   };
 
-  if (!IS_MOBILE) {
-    return (
-      <Sheet open={open} title="Power" sub="Lock, sleep, restart…" onClose={onClose}>
-        <div className="sp-sheet">
-          <Group title="This PC">
-            <ActionRow icon="lock" title="Lock" onClick={() => power("lock")} />
-            <ActionRow icon="moon" title="Sleep" onClick={() => power("sleep")} />
-          </Group>
-          <Group title="Asks before it runs">
-            <ActionRow icon="restart" title="Restart" onClick={() => power("restart")} />
-            <ActionRow
-              icon="moon"
-              title="Hibernate"
-              desc="Saves your session, then powers off."
-              onClick={() => power("hibernate")}
-            />
-            <ActionRow icon="logout" title="Log off" onClick={() => power("logoff")} />
-            <ActionRow icon="power" title="Shut down" danger onClick={() => power("shutdown")} />
-          </Group>
-        </div>
-      </Sheet>
-    );
-  }
-
-  const net = networkReadout(d.linkLabel);
-  const pct = d.batteryPct;
-  const battery =
-    pct == null
-      ? null
-      : {
-          text: `${Math.round(pct)}%${d.charging ? ", charging" : ""}`,
-          tone: pct < 20 && !d.charging ? "warn" : "on",
-        };
-
   return (
-    <Sheet open={open} title="Device" sub="Wi-Fi, sound, battery and app control" onClose={onClose}>
+    <Sheet open={open} title="Power" sub="Lock, sleep, restart…" onClose={onClose}>
       <div className="sp-sheet">
-        <Group title="Connections">
-          <ActionRow
-            icon="wifi"
-            title="Wi-Fi"
-            readout={net?.text}
-            tone={net?.tone}
-            leaves
-            onClick={() => openSettings("wifi")}
-          />
-          <ActionRow
-            icon="bluetooth"
-            title="Bluetooth"
-            leaves
-            onClick={() => openSettings("bluetooth")}
-          />
+        <Group title="This PC">
+          <ActionRow icon="lock" title="Lock" onClick={() => power("lock")} />
+          <ActionRow icon="moon" title="Sleep" onClick={() => power("sleep")} />
         </Group>
-        <Group title="Sound">
+        <Group title="Asks before it runs">
+          <ActionRow icon="restart" title="Restart" onClick={() => power("restart")} />
           <ActionRow
-            icon="volumeOff"
-            title="Mute media"
-            desc="Sets music and video volume to zero. Calls and alarms still ring."
-            onClick={async () => setNote(await runAction({ type: "power", command: "mute" }))}
+            icon="moon"
+            title="Hibernate"
+            desc="Saves your session, then powers off."
+            onClick={() => power("hibernate")}
           />
-          {note?.summary && (
-            <div className="sp-field">
-              <span className={`sp-desc ${note.ok === false ? "skill-err" : "skill-out"}`}>
-                {note.summary}
-              </span>
-            </div>
-          )}
-          <ActionRow
-            icon="volume"
-            title="Sound settings"
-            leaves
-            onClick={() => openSettings("sound")}
-          />
+          <ActionRow icon="logout" title="Log off" onClick={() => power("logoff")} />
+          <ActionRow icon="power" title="Shut down" danger onClick={() => power("shutdown")} />
         </Group>
-        <Group title="Battery">
-          <ActionRow
-            icon="battery"
-            title="Battery settings"
-            readout={battery?.text}
-            tone={battery?.tone}
-            leaves
-            onClick={() => openSettings("battery")}
-          />
-        </Group>
-        <Group title="Phone">
-          <ActionRow
-            icon="hand"
-            title="App control"
-            desc="Lets JARVIS tap and type in other apps. Turn on JARVIS in Accessibility."
-            readout={appControlOn == null ? undefined : appControlOn ? "On" : "Off"}
-            tone={appControlOn ? "on" : "warn"}
-            leaves
-            onClick={() => {
-              onClose();
-              if (onOpenAppControl) onOpenAppControl();
-              else runAction({ type: "open_a11y_settings" });
-            }}
-          />
-          <ActionRow
-            icon="settings"
-            title="All settings"
-            leaves
-            onClick={() => openSettings("settings")}
-          />
-        </Group>
-        <p className="sp-desc sp-sheet-note">
-          Android doesn&apos;t let apps shut down or restart the phone.
-        </p>
       </div>
     </Sheet>
   );
@@ -1321,8 +949,6 @@ export function ChatOverlay({
   onRefreshConversations,
   onClearConversations,
   prefill, // {text, n}: text to drop into the box (from Capabilities); n makes repeats count
-  historyAsk, // {n}: the home's Recent chats; opens on the history list; n makes repeats count
-  onListen, // phone: the composer's mic (the HUD's mic button is hidden under this sheet)
   conversationMode,
   onConversationMode,
   agentMode = false, // the agent row (brain/agents.ts) and the header's Agents switch
@@ -1354,18 +980,6 @@ export function ChatOverlay({
   useEffect(() => {
     if (open && prefill?.text) inputRef.current?.focus();
   }, [open, prefill]);
-  // The home's Recent chats opens this sheet on its list of saved chats.
-  const [seenHistoryAsk, setSeenHistoryAsk] = useState(historyAsk);
-  if (historyAsk !== seenHistoryAsk) {
-    setSeenHistoryAsk(historyAsk);
-    if (historyAsk) {
-      setConfirmClear(false);
-      setConfirmDel(null);
-      setHistQuery("");
-      setHistOpen(true);
-    }
-  }
-
   const startNewChat = () => {
     onNewChat?.();
     setHistOpen(false);
@@ -1597,20 +1211,18 @@ export function ChatOverlay({
           <div className="cv-compose">
             {onUpload && (
               <>
-                {/* The phone takes any file and sorts it after (useBrain sendUpload): Android
-                    reports .md and .csv as octet-stream, so a type filter would grey them out. */}
                 <input
                   ref={fileRef}
                   type="file"
-                  accept={IS_MOBILE ? undefined : "image/*,.pdf,.txt,.md,.csv,.json,.log"}
+                  accept="image/*,.pdf,.txt,.md,.csv,.json,.log"
                   onChange={pickFile}
                   hidden
                 />
                 <button
                   type="button"
                   className="cv-attach"
-                  aria-label={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
-                  title={IS_MOBILE ? "Attach a photo or file" : "Attach an image or document"}
+                  aria-label="Attach an image or document"
+                  title="Attach an image or document"
                   disabled={busy}
                   onClick={() => fileRef.current?.click()}
                 >
@@ -1647,16 +1259,6 @@ export function ChatOverlay({
                 onClick={onStop}
               >
                 <Icon name="stop" size={18} />
-              </button>
-            ) : IS_MOBILE && onListen && (status === "listening" || !draft.trim()) ? (
-              // Empty box → talk instead; tapping again while listening sends what was said.
-              <button
-                type="button"
-                className={`cv-send ${status === "listening" ? "cv-send--listening" : ""}`}
-                aria-label={status === "listening" ? "Stop and send" : "Talk"}
-                onClick={onListen}
-              >
-                <Icon name={status === "listening" ? "stop" : "mic"} size={19} />
               </button>
             ) : (
               <button

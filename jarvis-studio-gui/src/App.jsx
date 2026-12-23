@@ -18,17 +18,21 @@ import { inTauri } from "./brain/tools/httpClient";
 import Onboarding from "./components/Onboarding";
 import MobileOnboarding from "./components/MobileOnboarding";
 import PhonePages from "./pages/PhonePages";
+import HandsFree from "./pages/settings/HandsFree";
+import LookPage from "./pages/settings/Look";
+import PhoneSettings from "./pages/settings/PhoneSettings";
 import { PageBarContext } from "./components/pageBar";
 import MobileQuickControls from "./components/MobileQuickControls";
 import { ArtifactsPage } from "./components/Artifacts";
 import JarvisDocs from "./components/docs/JarvisDocs";
-import TaskPasskeyPrompt from "./components/TaskPasskeyPrompt";
 import RemoteDesktop from "./components/RemoteDesktop";
 import SetupProgress from "./components/SetupProgress";
 import BootOverlay from "./components/BootOverlay";
 import Customize from "./components/Customize";
 import AgentActivity from "./components/AgentActivity";
 import CommandPalette from "./components/CommandPalette";
+import DesktopPrompts from "./components/DesktopPrompts";
+import Prompts from "./pages/Prompts";
 import AssistSheet from "./components/AssistSheet";
 import { agentById, agentsFor } from "./brain/agents";
 import { listRoutines } from "./brain/schedule/routines";
@@ -36,7 +40,6 @@ import { ACTIVE_TASK_STATES, activeTaskBanner } from "./hooks/taskCenter";
 import { syncBrowserPanel } from "./components/browserPanelWindow";
 import { syncControlOverlay } from "./components/controlOverlayWindow";
 import Icon from "./components/Icon";
-import PhoneMessageWords from "./components/PhoneMessageWords";
 import { ChatFixContext } from "./components/chatFix";
 import { MAX_VISIBLE_WARNINGS } from "./hooks/brain/useWarnings";
 
@@ -52,58 +55,39 @@ const SECTION_KEY = {
   terminal: "terminal",
 };
 
-// Settings pages the command palette opens directly (ids from Settings.jsx).
-const SETTINGS_PAGES = [
-  ["models", "Intelligence", "spark", "provider model llm vertex gemini groq"],
-  ["keys", "API Keys", "key", "groq gemini openrouter credentials"],
-  ["routing", "Routing & Quota", "route", "rate limit benched rank"],
-  ["voice", "Voice", "volume", "wake word speech tts"],
-  ["gestures", "Activities & gestures", "camera", "hand gesture camera practice motion hands free"],
-  ...(IS_MOBILE ? [["skills", "Skills", "spark", "import upload instructions markdown"]] : []),
-  ["interface", "Interface", "layout", "home screen customize look"],
-  ["files", "Files", "folder", "storage folder"],
-  ["location", "Location", "globe", "location city weather gps"],
-  ["calendar", "Calendar", "calendar", "agenda sync events"],
-  ["linked", "Devices", "phone", "pc whatsapp telegram paired"],
-  ["diagnostics", "System", "wrench", "diagnostics logs version"],
-];
-
-// Mid-task clarify dialog: the autopilot hit genuine ambiguity and asked ONE
-// question. Holds its own input state so typing doesn't re-render the whole app.
-function ClarifyPrompt({ request, onRespond }) {
-  const [answer, setAnswer] = useState(""); // fresh per question: the caller keys on its id
-  if (!request) return null;
-  const submit = () => onRespond(request.id, answer.trim(), request.taskId);
-  return (
-    <div className="perm-overlay">
-      <div className="perm-dialog" role="alertdialog" aria-label="JARVIS needs your input">
-        <div className="perm-icon">
-          <Icon name="help" size={26} />
-        </div>
-        <div className="perm-kicker">JARVIS needs an answer</div>
-        <div className="perm-desc">{request.question}</div>
-        <input
-          className="clarify-input"
-          autoFocus
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && answer.trim()) submit();
-          }}
-          placeholder="Type your answer…"
-        />
-        <div className="perm-actions">
-          <button className="perm-deny" onClick={() => onRespond(request.id, "", request.taskId)}>
-            Skip
-          </button>
-          <button className="perm-approve" disabled={!answer.trim()} onClick={submit}>
-            Send
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+// Settings pages the command palette opens directly (ids from Settings.jsx; the phone's from
+// pages/settings/PhoneSettings.jsx and openSettings below).
+const SETTINGS_PAGES = IS_MOBILE
+  ? [
+      ["voice", "Voice", "volume", "wake word hey jarvis speech tts language earbuds assistant"],
+      ["interface", "Look", "palette", "colour color theme background iron man blip"],
+      ["models", "Models and keys", "key", "api keys provider model llm vertex gemini groq"],
+      ["routing", "Limits and ranking", "route", "rate limit resting quota rank"],
+      ["files", "What I can use", "folder", "app control accessibility calendar storage folder"],
+      ["location", "Where you are", "globe", "location city weather gps"],
+      ["gestures", "Hands-free", "camera", "hand gesture camera practice reading steps activities"],
+      ["doctor", "Check my setup", "check", "problem broken fix permissions not working"],
+      ["skills", "Guides I follow", "spark", "skills import upload instructions markdown"],
+      ["diagnostics", "Advanced", "wrench", "self-test mcp server update version report log"],
+    ]
+  : [
+      ["models", "Intelligence", "spark", "provider model llm vertex gemini groq"],
+      ["keys", "API Keys", "key", "groq gemini openrouter credentials"],
+      ["routing", "Routing & Quota", "route", "rate limit benched rank"],
+      ["voice", "Voice", "volume", "wake word speech tts"],
+      [
+        "gestures",
+        "Activities & gestures",
+        "camera",
+        "hand gesture camera practice motion hands free",
+      ],
+      ["interface", "Interface", "layout", "home screen customize look"],
+      ["files", "Files", "folder", "storage folder"],
+      ["location", "Location", "globe", "location city weather gps"],
+      ["calendar", "Calendar", "calendar", "agenda sync events"],
+      ["linked", "Devices", "phone", "pc whatsapp telegram paired"],
+      ["diagnostics", "System", "wrench", "diagnostics logs version"],
+    ];
 
 export default function App() {
   const [exploring, exploreLocal] = useLocalExploration();
@@ -252,23 +236,12 @@ export default function App() {
   );
   const [showSettings, setShowSettings] = useState(false);
   const [handsFreeOpen, setHandsFreeOpen] = useState(false);
+  const [handsFreeAt, setHandsFreeAt] = useState(""); // the activity it was opened on
   const closeHandsFree = useCallback(() => setHandsFreeOpen(false), []);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [settingsPage, setSettingsPage] = useState(null); // a page to open Settings on
-  const openSettings = useCallback((page = null) => {
-    if (page === "gestures") {
-      setChatOpen(false);
-      setSkillsOpen(false);
-      setShowSettings(false);
-      setHandsFreeOpen(true);
-      return;
-    }
-    setHandsFreeOpen(false);
-    setSettingsPage(page);
-    setShowSettings(true);
-  }, []);
   const [capsOpen, setCapsOpen] = useState(false);
   const [powerOpen, setPowerOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
@@ -282,6 +255,23 @@ export default function App() {
   const [chatsOpen, setChatsOpen] = useState(false);
   const [automationsOpen, setAutomationsOpen] = useState(false);
   const [words, setWords] = useState(null); // {text, n}: chosen on a page, for the home's bar
+  const openSettings = useCallback((page = null) => {
+    if (page === "gestures") {
+      setHandsFreeAt("");
+      setChatOpen(false);
+      setSkillsOpen(false);
+      setShowSettings(false);
+      setHandsFreeOpen(true);
+      return;
+    }
+    setHandsFreeOpen(false);
+    // Pages of their own on the phone.
+    if (IS_MOBILE && page === "interface") return setCustomizeOpen(true);
+    if (IS_MOBILE && page === "linked") return setRemoteOpen(true);
+    if (IS_MOBILE && page === "about") return setMemoryOpen(true);
+    setSettingsPage(page);
+    setShowSettings(true);
+  }, []);
   const gestureHost = useMemo(
     () =>
       androidGestureHost({
@@ -303,9 +293,9 @@ export default function App() {
           pc: {
             ready: controlArmed,
             detail: controlArmed
-              ? "PC control is armed for this session."
-              : "Open your PC live view and arm control before using slide gestures.",
-            setupLabel: "Open PC live view",
+              ? "You’re controlling your PC."
+              : "Slides need you to control your PC first. Open its screen and press “Control it”.",
+            setupLabel: "Open its screen",
             setup: () => {
               setShowSettings(false);
               setScreenOpen(true);
@@ -315,9 +305,9 @@ export default function App() {
           tv: {
             ready: Boolean(tvConfig?.host),
             detail: tvConfig?.host
-              ? "Uses your paired TV. Keep JARVIS visible."
-              : "Pair your TV before using playback gestures.",
-            setupLabel: "Connect a TV",
+              ? "This works your paired TV."
+              : "Pair your TV first, under Devices.",
+            setupLabel: "Open Devices",
             setup: () => {
               setShowSettings(false);
               setRemoteOpen(true);
@@ -357,10 +347,12 @@ export default function App() {
   const openHandsFree = useCallback(
     (mode) => {
       if (typeof mode === "string") changeActivity(mode);
+      setHandsFreeAt(typeof mode === "string" ? mode : "");
+      setHandsFreeOpen(true);
+      if (IS_MOBILE) return; // it lies over the page that asked for it
       setChatOpen(false);
       setSkillsOpen(false);
       setShowSettings(false);
-      setHandsFreeOpen(true);
     },
     [changeActivity],
   );
@@ -424,8 +416,11 @@ export default function App() {
       phone: () => setPowerOpen(true),
       artifacts: () => setArtifactsOpen(true),
       look: () => setCustomizeOpen(true),
-      help: () => setDocsOpen(true),
-      find: () => setPaletteOpen(true),
+      help: () => openSettings("help"),
+      find: () => {
+        void listMemory();
+        setPaletteOpen(true);
+      },
       handsFree: openHandsFree,
       /** Puts words in the home's bar, to send or change first. */
       say: (text) => {
@@ -450,6 +445,7 @@ export default function App() {
         nav.home();
         if (canListen) triggerListen();
       },
+      say: nav.say,
     }),
     [nav, canListen, triggerListen],
   );
@@ -742,7 +738,7 @@ export default function App() {
   const onChatFix = useCallback(
     (card) => {
       if (card.fix === "keys") openSettings("keys");
-      else if (card.fix === "routing") openSettings("routing");
+      else if (card.fix === "routing") openSettings(IS_MOBILE ? "models" : "routing");
       else if (card.fix === "tasks") setActivityOpen(true);
       else if (card.fix === "retry" && card.retry?.text)
         void sendMessage(card.retry.text, card.retry.display);
@@ -751,14 +747,16 @@ export default function App() {
   );
   const toggleAgents = useCallback(() => {
     sendConfig({ agent_mode: !sysInfo.agent_mode });
-    notify(sysInfo.agent_mode ? "Simple mode" : "Agent mode: specialists on each request");
+    // On the phone the switch that was pressed says so.
+    if (!IS_MOBILE)
+      notify(sysInfo.agent_mode ? "Simple mode" : "Agent mode: specialists on each request");
   }, [sysInfo.agent_mode, sendConfig, notify]);
   const pcPaired = Boolean(pcConfig?.host);
 
-  // ── Command palette entries (the desktop's Ctrl+K list, with the phone's menus) ──
+  // ── Command palette entries (the desktop's Ctrl+K list; the phone's is pages/Find.jsx) ──
   // Built only while it's open, so routines added by voice show up the next time.
   const paletteCommands = useMemo(() => {
-    if (!paletteOpen) return [];
+    if (!paletteOpen || IS_MOBILE) return [];
     const cmd = (id, group, label, icon, run, extra = {}) => ({
       id,
       group,
@@ -798,22 +796,9 @@ export default function App() {
         keywords: "agent activity autopilot steps running",
         state: anyTaskActive ? "Running" : null,
       }),
-      cmd(
-        "power",
-        "Menus",
-        IS_MOBILE ? "Device — Wi-Fi, sound, battery" : "Power options",
-        "power",
-        () => setPowerOpen(true),
-        { keywords: "wifi bluetooth battery mute app control shutdown restart lock" },
-      ),
-      ...(IS_MOBILE
-        ? [
-            cmd("remote", "Menus", "Your PC and TV", "monitor", () => setRemoteOpen(true), {
-              keywords: "pair pc windows tv remote screen",
-              state: pcState === "online" ? "Online" : null,
-            }),
-          ]
-        : []),
+      cmd("power", "Menus", "Power options", "power", () => setPowerOpen(true), {
+        keywords: "wifi bluetooth battery mute app control shutdown restart lock",
+      }),
       cmd(
         "customize",
         "Menus",
@@ -903,24 +888,6 @@ export default function App() {
         () => togglePanel("terminal"),
         { keywords: "command log terminal" },
       ),
-      ...(IS_MOBILE
-        ? listRoutines().map((r) =>
-            cmd(
-              `routine-${r.name}`,
-              "Routines",
-              `Run routine: ${r.name}`,
-              "play",
-              async () => {
-                const res = await runAction({ type: "routine", do: "run", name: r.name });
-                if (res?.ok)
-                  sendMessage(res.summary, `Run ${r.name}`, undefined, false, {
-                    routine: r.name,
-                  });
-              },
-              { keywords: `routine ${r.time || ""}` },
-            ),
-          )
-        : []),
       ...SETTINGS_PAGES.map(([id, label, icon, words]) =>
         cmd(`settings-${id}`, "Settings", `Settings: ${label}`, icon, () => openSettings(id), {
           keywords: `preferences configure ${words}`,
@@ -930,7 +897,6 @@ export default function App() {
   }, [
     paletteOpen,
     anyTaskActive,
-    pcState,
     sysInfo.agent_mode,
     toggleAgents,
     pcPaired,
@@ -946,8 +912,6 @@ export default function App() {
     setAllPanels,
     panels.terminal,
     togglePanel,
-    runAction,
-    sendMessage,
     newConversation,
     openSettings,
     openHandsFree,
@@ -1024,8 +988,7 @@ export default function App() {
   ) : (
     <div className="tb" role="toolbar" aria-label="Quick controls">
       <div className="tb-group" role="group" aria-label="Voice">
-        {/* Tap-to-cut: the phone has the STOP pill and the orb for this. */}
-        {status === "speaking" && !IS_MOBILE && (
+        {status === "speaking" && (
           <button
             className="hud-fixed-btn hud-fixed-btn--silence"
             aria-label="Stop speaking now"
@@ -1045,22 +1008,19 @@ export default function App() {
         >
           <Icon name={muted ? "mute" : "volume"} />
         </button>
-        {/* Conversation mode: the phone has it in the chat header. */}
-        {!IS_MOBILE && (
-          <button
-            className={`hud-fixed-btn ${conversationMode ? "hud-fixed-btn--listening" : ""}`}
-            aria-label="Conversation mode"
-            title={
-              conversationMode
-                ? "Conversation mode is on"
-                : "Conversation mode: short, natural replies"
-            }
-            aria-pressed={conversationMode}
-            onClick={() => setConversationModeOn(!conversationMode)}
-          >
-            <Icon name="talk" />
-          </button>
-        )}
+        <button
+          className={`hud-fixed-btn ${conversationMode ? "hud-fixed-btn--listening" : ""}`}
+          aria-label="Conversation mode"
+          title={
+            conversationMode
+              ? "Conversation mode is on"
+              : "Conversation mode: short, natural replies"
+          }
+          aria-pressed={conversationMode}
+          onClick={() => setConversationModeOn(!conversationMode)}
+        >
+          <Icon name="talk" />
+        </button>
       </div>
       <div className="tb-group" role="group" aria-label="Tasks and your PC">
         {/* JARVIS's own web browser: open / close */}
@@ -1090,24 +1050,6 @@ export default function App() {
         >
           <Icon name="activity" />
         </button>
-        {/* ANDROID FORK: pair + drive the user's Windows PC and TV from the phone */}
-        {IS_MOBILE && (
-          <button
-            className={`hud-fixed-btn ${pcState === "online" ? "hud-fixed-btn--armed" : ""}`}
-            aria-label="Your PC and TV"
-            title={
-              pcState === "online"
-                ? "Remote PC online (tap to manage)"
-                : pcConfig
-                  ? `Remote PC ${pcState}`
-                  : "Pair a Windows PC or set up your TV"
-            }
-            aria-pressed={remoteOpen}
-            onClick={() => setRemoteOpen(true)}
-          >
-            <Icon name="monitor" />
-          </button>
-        )}
       </div>
       <div className="tb-group" role="group" aria-label="App">
         <button
@@ -1136,12 +1078,8 @@ export default function App() {
         </button>
         <button
           className="hud-fixed-btn"
-          aria-label={IS_MOBILE ? "Device" : "Power options"}
-          title={
-            IS_MOBILE
-              ? "Device: Wi-Fi, sound, battery, app control"
-              : "Power: lock, sleep, restart…"
-          }
+          aria-label="Power options"
+          title="Power: lock, sleep, restart…"
           onClick={() => setPowerOpen(true)}
         >
           <Icon name="power" />
@@ -1171,6 +1109,7 @@ export default function App() {
         skills: skillsOpen,
         ideas: capsOpen,
         phone: powerOpen,
+        find: paletteOpen,
       }}
       close={{
         menu: () => setMenuOpen(false),
@@ -1183,6 +1122,7 @@ export default function App() {
         skills: () => setSkillsOpen(false),
         ideas: () => setCapsOpen(false),
         phone: () => setPowerOpen(false),
+        find: () => setPaletteOpen(false),
       }}
       app={{
         status,
@@ -1191,8 +1131,11 @@ export default function App() {
         runAction,
         notify,
         onSend: sendMessage,
+        onSaveConfig: sendConfig,
         pcConfig,
         pcState,
+        pcTools,
+        deviceLink,
         tvConfig,
         pcPaired,
         schedule,
@@ -1200,6 +1143,8 @@ export default function App() {
         onRemember: rememberFact,
         onForget: forgetMemory,
         onMemoryChanged: listMemory,
+        routines: paletteOpen ? listRoutines() : null,
+        settingsPages: SETTINGS_PAGES,
         tasks: unifiedTasks,
         timings: turnTimings,
         taskActions: {
@@ -1246,8 +1191,8 @@ export default function App() {
             nav.home();
             void sendMessage(task, undefined, undefined, true);
           },
+          // Over the PC's page, so leaving it leads back there.
           onViewScreen: () => {
-            setRemoteOpen(false);
             setScreenOpen(true);
             void startScreen();
           },
@@ -1264,15 +1209,24 @@ export default function App() {
     <PageBarContext.Provider value={pageBar}>
       <ChatFixContext.Provider value={onChatFix}>
         <div className="app-full">
-          <GestureWorkspace
-            controls={gestures}
-            open={handsFreeOpen}
-            onClose={closeHandsFree}
-            onOpen={openHandsFree}
-            routines={
-              IS_MOBILE ? listRoutines() : Array.isArray(memory?.routines) ? memory.routines : []
-            }
-          />
+          {IS_MOBILE ? (
+            <HandsFree
+              controls={gestures}
+              open={handsFreeOpen}
+              at={handsFreeAt}
+              onClose={closeHandsFree}
+              onOpen={openHandsFree}
+              routines={handsFreeOpen ? listRoutines() : undefined}
+            />
+          ) : (
+            <GestureWorkspace
+              controls={gestures}
+              open={handsFreeOpen}
+              onClose={closeHandsFree}
+              onOpen={openHandsFree}
+              routines={Array.isArray(memory?.routines) ? memory.routines : []}
+            />
+          )}
           <div className="app-shell">
             <JarvisHUD
               config={hudConfig}
@@ -1305,7 +1259,6 @@ export default function App() {
               memory={memory}
               onRemember={rememberFact}
               onForget={forgetMemory}
-              onMemoryChanged={listMemory}
               onSend={sendMessage}
               onWarm={warmUp}
               onStop={stopFromHome}
@@ -1394,9 +1347,10 @@ export default function App() {
           running flag — JARVIS keeps talking (reading out what it did) after the
           task itself finishes, and the STOP control disappearing mid-sentence
           left no way to cut that off. */}
-          {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). */}
+          {/* Not over the Send/Cancel prompt: its Cancel already stops it (2026-11-29). Nor on
+          Today, which has the running task and its Stop at the top. */}
           {IS_MOBILE &&
-            (anyTaskActive || status === "speaking") &&
+            (anyTaskActive ? !activityOpen || chatOpen : status === "speaking") &&
             !phoneApproval &&
             homeCovered && (
               <div className="phone-control-banner">
@@ -1413,7 +1367,7 @@ export default function App() {
                   }}
                   aria-label="Stop"
                 >
-                  STOP
+                  Stop
                 </button>
               </div>
             )}
@@ -1445,13 +1399,45 @@ export default function App() {
           )}
 
           <ArtifactsPage open={artifactsOpen} onClose={() => setArtifactsOpen(false)} />
-          <JarvisDocs
-            open={docsOpen}
-            onClose={() => setDocsOpen(false)}
-            onTry={(text) => void sendMessage(text)}
-          />
+          {!IS_MOBILE && (
+            <JarvisDocs
+              open={docsOpen}
+              onClose={() => setDocsOpen(false)}
+              onTry={(text) => void sendMessage(text)}
+            />
+          )}
 
-          {showSettings && (
+          {showSettings && IS_MOBILE && (
+            <PhoneSettings
+              key={settingsPage || "root"}
+              initialPage={settingsPage}
+              nav={nav}
+              screen={screen}
+              sysInfo={sysInfo}
+              muted={muted}
+              onMute={setMute}
+              appControlOn={appControlOn}
+              runAction={runAction}
+              gestures={gestures}
+              onOpenHandsFree={() => openHandsFree()}
+              updater={appUpdater}
+              pcState={pcState}
+              pcVersion={sysInfo.pc_version}
+              pcTools={pcTools}
+              deviceLink={deviceLink}
+              mcp={mcp}
+              tasks={unifiedTasks}
+              onSave={sendConfig}
+              onSetLocation={sendManualLocation}
+              onRefreshModels={refreshModels}
+              onRerankModels={rerankModels}
+              onRepairSetup={repairSetup}
+              onSelfTest={selfTest}
+              onTry={(text) => void sendMessage(text)}
+              onClose={() => setShowSettings(false)}
+            />
+          )}
+          {showSettings && !IS_MOBILE && (
             <Settings
               updater={appUpdater}
               initialPage={settingsPage}
@@ -1482,7 +1468,7 @@ export default function App() {
             />
           )}
 
-          {paletteOpen && (
+          {paletteOpen && !IS_MOBILE && (
             <CommandPalette
               commands={paletteCommands}
               onClose={() => setPaletteOpen(false)}
@@ -1500,15 +1486,22 @@ export default function App() {
             </div>
           )}
 
-          {customizeOpen && (
+          {customizeOpen && IS_MOBILE && (
+            <LookPage
+              screen={screen}
+              onClose={() => setCustomizeOpen(false)}
+              onPatch={sendScreen}
+              onReplayIntro={() => {
+                nav.home();
+                quickStart.replay();
+              }}
+            />
+          )}
+          {customizeOpen && !IS_MOBILE && (
             <Customize
               screen={screen}
               onClose={() => setCustomizeOpen(false)}
               onPatch={(patch) => sendScreen(patch)}
-              onReplayIntro={() => {
-                setCustomizeOpen(false);
-                quickStart.replay();
-              }}
             />
           )}
 
@@ -1607,203 +1600,35 @@ export default function App() {
           />
         )}
 
-        {/* ── Approve/Deny gate for dangerous actions ── */}
-        {IS_MOBILE && pcPasskeyRequest && (
-          <TaskPasskeyPrompt request={pcPasskeyRequest} onRespond={respondPcPasskey} />
-        )}
-        {permissionRequest && (
-          <div className="perm-overlay">
-            <div className="perm-dialog" role="alertdialog" aria-label="Permission required">
-              <div className="perm-icon">
-                <Icon name="alert" size={26} />
-              </div>
-              <div className="perm-kicker">Needs your approval</div>
-              <div className="perm-desc">
-                JARVIS wants to <strong>{permissionRequest.description}</strong>.
-              </div>
-              {/* The v2 protocol accepts an exact signed approval from the task's
-                own source device (aura main.py handle_task_approval), verified
-                per-message and gated behind a fresh fingerprint in
-                useBrain.respondPermission — so the submitting phone approves
-                here. (The old "approve on your PC" notice predated that handler
-                and left every consequential remote task stranded: the PC never
-                shows a prompt for phone-submitted tasks.) */}
-              {
-                <>
-                  <div className="perm-sub">This action needs your explicit approval.</div>
-                  <div className="perm-actions">
-                    <button
-                      className="perm-deny"
-                      onClick={() => respondPermission(permissionRequest.id, false)}
-                    >
-                      Deny
-                    </button>
-                    <button
-                      className="perm-approve"
-                      onClick={() => respondPermission(permissionRequest.id, true)}
-                    >
-                      Approve
-                    </button>
-                  </div>
-                </>
-              }
-            </div>
-          </div>
-        )}
-
-        {/* ── On-phone operator: approve one consequential (R2/R3) action ──
-          The operator refuses to send/share/pay/delete or to tap raw coordinates
-          without an explicit decision. Until this existed it had nothing to ask,
-          so every such action was auto-denied and the task stalled. */}
-        {/* A message or call the user just asked for: say who (and the exact words) and ask
-          once. Everything else keeps the full prompt below. */}
-        {/* A cross-device act (devices-v1): what will happen on which device, asked once.
-          Its Allow / Cancel notification asks the same; first answer wins. */}
-        {phoneApproval && String(phoneApproval.action || "").startsWith("device:") ? (
-          <div className="perm-overlay">
-            <div className="perm-dialog" role="alertdialog" aria-label="Confirm on another device">
-              <div className="perm-icon">
-                <Icon name="alert" size={26} />
-              </div>
-              <div className="perm-kicker">On {phoneApproval.target}</div>
-              <div className="perm-desc">
-                JARVIS wants to <strong>{phoneApproval.reason}</strong>.
-              </div>
-              {phoneApproval.text && <div className="perm-quote">{phoneApproval.text}</div>}
-              <div className="perm-actions">
-                <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
-                  Cancel
-                </button>
-                <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
-                  Allow
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : phoneApproval &&
-          phoneApproval.risk === "R2" &&
-          ["message", "call"].includes(phoneApproval.action) ? (
-          <div className="perm-overlay">
-            <div
-              className="perm-dialog"
-              role="alertdialog"
-              aria-label={phoneApproval.action === "call" ? "Confirm call" : "Confirm message"}
-            >
-              <div className="perm-icon">
-                <Icon name={phoneApproval.action === "call" ? "phone" : "message"} size={26} />
-              </div>
-              <div className="perm-desc">
-                {phoneApproval.action === "message"
-                  ? "Send to "
-                  : phoneApproval.reason.startsWith("video")
-                    ? "Video call "
-                    : "Call "}
-                <strong>{phoneApproval.target}</strong>?
-              </div>
-              {phoneApproval.usual && (
-                <div className="perm-sub">
-                  As before for “{phoneApproval.usual}”. Cancel if you meant someone else.
-                </div>
-              )}
-              {phoneApproval.file && <div className="perm-quote">📎 {phoneApproval.file}</div>}
-              <PhoneMessageWords
-                key={phoneApproval.decisionId ?? phoneApproval.target}
-                text={phoneApproval.text}
-                editable={phoneApproval.editable}
-                onEdit={editPhoneApproval}
-                onEditingChange={onEditingWords}
-              />
-              <div className="perm-actions">
-                <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
-                  Cancel
-                </button>
-                <button
-                  className="perm-approve"
-                  disabled={editingWords}
-                  onClick={() => resolvePhoneApproval("allow")}
-                >
-                  {phoneApproval.action === "call" ? "Call" : "Send"}
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* ── What JARVIS stops to ask ──
+          The phone's operator refuses to send, share, pay or delete without an explicit
+          decision, and a PC's step can be allowed from here with the task's signed approval. */}
+        {IS_MOBILE ? (
+          <Prompts
+            permission={permissionRequest}
+            approval={phoneApproval}
+            choice={phoneChoice}
+            passkey={pcPasskeyRequest}
+            clarify={clarifyRequest}
+            editing={editingWords}
+            on={{
+              permission: respondPermission,
+              approval: resolvePhoneApproval,
+              edit: editPhoneApproval,
+              editing: onEditingWords,
+              choice: resolvePhoneChoice,
+              passkey: respondPcPasskey,
+              clarify: respondClarify,
+            }}
+          />
         ) : (
-          phoneApproval && (
-            <div className="perm-overlay">
-              <div className="perm-dialog" role="alertdialog" aria-label="Action approval required">
-                <div className="perm-icon">
-                  <Icon name={phoneApproval.risk === "R3" ? "shield" : "alert"} size={26} />
-                </div>
-                <div className="perm-kicker">
-                  {phoneApproval.risk === "R3" ? "Critical action" : "Confirm this action"}
-                </div>
-                <div className="perm-desc">
-                  JARVIS wants to <strong>{phoneApproval.reason}</strong>.
-                </div>
-                <div className="perm-sub">
-                  {phoneApproval.risk === "R3"
-                    ? "This can move money, change credentials, or delete things. Approve only if you asked for it."
-                    : "This has an effect outside the phone (sending, sharing, posting or calling)."}
-                </div>
-                <div className="perm-actions">
-                  <button className="perm-deny" onClick={() => resolvePhoneApproval("deny")}>
-                    Deny
-                  </button>
-                  <button className="perm-approve" onClick={() => resolvePhoneApproval("allow")}>
-                    Allow once
-                  </button>
-                </div>
-                {/* Never offered for R3 — a payment/credential/deletion step re-asks
-                every time, however many the task needs. */}
-                {phoneApproval.risk === "R2" && (
-                  <div className="perm-actions">
-                    <button
-                      className="perm-approve"
-                      onClick={() => resolvePhoneApproval("allow_task")}
-                    >
-                      Allow for this task
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )
+          <DesktopPrompts
+            permission={permissionRequest}
+            onPermission={respondPermission}
+            clarify={clarifyRequest}
+            onClarify={respondClarify}
+          />
         )}
-
-        {/* ── "Which Priya?": a name matched several people. Picking sends nothing; the
-          send or call is still confirmed on its own card next. ── */}
-        {phoneChoice && !phoneApproval && (
-          <div className="perm-overlay">
-            <div className="perm-dialog" role="alertdialog" aria-label={phoneChoice.question}>
-              <div className="perm-icon">
-                <Icon name="message" size={26} />
-              </div>
-              <div className="perm-desc">
-                <strong>{phoneChoice.question}</strong>
-              </div>
-              {phoneChoice.detail && <div className="perm-sub">{phoneChoice.detail}</div>}
-              {phoneChoice.options.map((name, i) => (
-                <div className="perm-actions" key={`${i}-${name}`}>
-                  <button className="perm-approve" onClick={() => resolvePhoneChoice(i)}>
-                    {name}
-                  </button>
-                </div>
-              ))}
-              <div className="perm-actions">
-                <button className="perm-deny" onClick={() => resolvePhoneChoice("cancel")}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Mid-task clarify: the autopilot needs one answer to proceed ── */}
-        <ClarifyPrompt
-          key={clarifyRequest?.id}
-          request={clarifyRequest}
-          onRespond={respondClarify}
-        />
       </ChatFixContext.Provider>
     </PageBarContext.Provider>
   );

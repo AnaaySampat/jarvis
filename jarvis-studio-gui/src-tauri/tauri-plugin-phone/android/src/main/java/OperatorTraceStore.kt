@@ -13,7 +13,7 @@ import org.json.JSONObject
  * Where finished operator traces wait (MASTERPLAN F6; OperatorTrace.kt says what one keeps),
  * until the user makes one a playbook or they expire.
  *
- *   • Off until the user turns on "Learn from my phone tasks" in Memory ▸ Playbooks
+ *   • Off until the user turns on "Keep the steps for 14 days" in Automations ▸ After a phone task
  *     (`demonstration trace_config`). Turning it off deletes every trace.
  *   • Only a task the checker passed and the journal committed is kept (NativeOperator).
  *   • On this phone only: one JSON file in noBackupFilesDir, never in a backup, never sent.

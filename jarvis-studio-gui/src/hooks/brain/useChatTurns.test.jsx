@@ -119,7 +119,9 @@ describe("a request typed while JARVIS is busy", () => {
     expect(props.brainRef.current.ask).not.toHaveBeenCalled();
     if (stop) props.turnAbortRef.current.abort();
     await act(async () => renderer.update(<App key="launch" {...props} secretsReady />));
-    await act(async () => { await turn; });
+    await act(async () => {
+      await turn;
+    });
     expect(props.brainRef.current.ask).toHaveBeenCalledTimes(stop ? 0 : 1);
     expect(props.busyRef.current).toBe(false);
   });
@@ -400,5 +402,31 @@ describe("in the car (hands-free with earbuds)", () => {
     await act(async () => next);
     expect(props.brainRef.current.ask.mock.calls[1][4]).not.toHaveProperty("driving");
     expect(props.brainRef.current.ask.mock.calls[1][4]).not.toHaveProperty("spoken");
+  });
+});
+
+describe("a press on a page (runAction, quiet)", () => {
+  it("runs the action without a turn in the chat, and leaves saying what failed to the page", async () => {
+    const executeAction = vi.fn(async () => ({ ok: false, summary: "The TV didn't answer." }));
+    props.brainRef.current.executeAction = executeAction;
+    const spec = { type: "tv_control", do: "mute" };
+    expect(await turns.runAction(spec, { quiet: true })).toEqual({
+      ok: false,
+      summary: "The TV didn't answer.",
+    });
+    expect(executeAction).toHaveBeenCalledWith(spec);
+    expect(props.beginChat).not.toHaveBeenCalled();
+    expect(props.pushWarning).not.toHaveBeenCalled();
+    await act(async () => void (await turns.runAction(spec)));
+    expect(props.beginChat).toHaveBeenCalledTimes(1);
+    expect(props.pushWarning).toHaveBeenCalledWith("The TV didn't answer.");
+  });
+
+  it("answers in words when the action throws", async () => {
+    props.brainRef.current.executeAction = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const r = await turns.runAction({ type: "device", do: "mute" }, { quiet: true });
+    expect(r).toMatchObject({ ok: false, summary: expect.any(String) });
   });
 });

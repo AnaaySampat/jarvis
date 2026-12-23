@@ -1,0 +1,308 @@
+/* settings.css — what only the settings pages have, in page.css's pieces and theme.css's values. */
+.st-needs {
+  color: var(--j-needs);
+  margin: var(--j-1) 0 var(--j-2);
+}
+.st-why {
+  display: grid;
+  gap: var(--j-3);
+  padding-bottom: var(--j-4);
+  color: var(--j-text-1);
+  line-height: 1.46;
+}
+.st-ask {
+  margin-top: var(--j-3);
+}
+.pg .pg-main:disabled {
+  opacity: 0.45;
+}
+.pg .st-key textarea,
+.pg .st-address,
+.pg .st-guide {
+  font-family: var(--mono);
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+/* A row that is a switch, and what it still needs. */
+.pg-row + .pg-card {
+  margin-top: var(--j-3);
+}
+.st-notes {
+  display: grid;
+  gap: var(--j-3);
+  margin: var(--j-3) 0;
+}
+.st-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--j-5);
+}
+.st-links a {
+  text-decoration: none;
+}
+.st-links label {
+  position: relative;
+}
+.st-said {
+  margin: var(--j-3) 0;
+  color: var(--j-text-1);
+}
+.pg .st-guide {
+  margin: var(--j-4) 0 0;
+  padding-left: var(--j-3);
+  border-left: 1.5px solid var(--j-line);
+  color: var(--j-text-1);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.st-address {
+  padding: var(--j-2) 0;
+}
+/* The list of models is long, and only what is near the screen needs drawing. */
+.st-rank {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+/* ── Look ── */
+.st-look {
+  position: relative;
+  isolation: isolate;
+  margin: 0 calc(var(--j-edge) * -1) var(--j-3);
+}
+.st-look .pg-wheel {
+  margin: 0;
+}
+/* What the orb throws light on ends softly, not at the box it is drawn in. */
+.st-look .ho {
+  mask-image: radial-gradient(closest-side, #000 62%, transparent);
+}
+.st-reactor {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.st-reactor .reactor {
+  --reactor: 166px;
+}
+/* The home's own backgrounds (hud/home.css), as pictures of themselves. */
+[data-ground]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+}
+[data-ground="grid"]::before {
+  background: radial-gradient(circle at 1px 1px, var(--j-line) 1.2px, transparent 0) 0 0 / 16px 16px;
+}
+[data-ground="solid"]::before {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--j-accent) 22%, transparent),
+    transparent
+  );
+}
+[data-ground="depth"]::before {
+  background:
+    radial-gradient(
+      70% 34% at 50% 100%,
+      color-mix(in srgb, var(--j-accent) 26%, transparent),
+      transparent
+    ),
+    repeating-radial-gradient(
+      circle at 50% 44%,
+      transparent 0 13px,
+      color-mix(in srgb, var(--j-accent) 16%, transparent) 14px 15px
+    );
+}
+[data-ground="aurora"]::before {
+  background:
+    radial-gradient(
+      60% 56% at 28% 30%,
+      color-mix(in srgb, var(--j-accent) 26%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      64% 58% at 76% 72%,
+      color-mix(in srgb, var(--j-light) 30%, transparent),
+      transparent 74%
+    );
+}
+[data-ground="image"] {
+  background: center / cover no-repeat;
+}
+[data-ground="image"]::before {
+  background: color-mix(in srgb, var(--j-bg) 62%, transparent);
+}
+.st-look[data-ground]::before,
+.st-look[data-ground="image"] {
+  mask-image: linear-gradient(transparent, #000 18% 82%, transparent);
+}
+.st-grounds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--j-4) var(--j-3);
+  padding: var(--j-2) 0 var(--j-3);
+}
+.st-grounds button {
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  text-align: center;
+}
+.st-ground {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: 118px;
+  margin-bottom: var(--j-2);
+  border-radius: 16px;
+  background-color: var(--j-bg);
+  box-shadow: inset 0 0 0 1px var(--j-line);
+}
+.st-grounds [aria-checked="true"] {
+  color: var(--j-text);
+}
+.st-grounds [aria-checked="true"] .st-ground {
+  box-shadow: inset 0 0 0 2px var(--j-accent);
+}
+.st-saved {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 64px;
+  border-radius: 12px;
+  background-color: var(--j-bg);
+  box-shadow: inset 0 0 0 1px var(--j-line);
+}
+.st-saved i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, var(--c2), var(--c) 46%, transparent 130%);
+}
+.st-saved i[data-core="reactor"] {
+  background: none;
+  box-shadow:
+    inset 0 0 0 3px var(--c),
+    0 0 0 2px var(--j-bg),
+    0 0 0 3.5px var(--c2);
+}
+html.app-mobile .pg .st-exact input {
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+.st-exact input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.st-exact input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 14px;
+}
+.st-blip {
+  display: grid;
+  justify-items: center;
+  gap: var(--j-2);
+  padding: var(--j-4) 0 var(--j-5);
+}
+.st-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--j-4) var(--j-3);
+  padding-top: var(--j-2) !important;
+}
+.st-faces li {
+  display: flex;
+  align-items: center;
+  gap: var(--j-3);
+}
+.st-faces small {
+  display: block;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  line-height: 1.35;
+}
+
+/* ── Help: an article (artifacts.css draws it), in the page's own type ── */
+.pg .st-search {
+  margin-bottom: var(--j-4);
+}
+.pg .doc-view.st-article {
+  max-width: none;
+  padding: 0;
+  color: var(--j-text-1);
+  font: 400 var(--j-fs-m) / 1.55 var(--j-font);
+}
+.pg .st-article h1 {
+  margin: 0 0 var(--j-4);
+  color: var(--j-text);
+  font: 500 var(--j-fs-xl) / 1.2 var(--j-font);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.pg .st-article h2 {
+  margin: var(--j-6) 0 var(--j-2);
+  color: var(--j-text);
+  font: 500 calc(var(--j-fs-m) * 1.1) / 1.3 var(--j-font);
+}
+.pg .st-article p {
+  margin: 0 0 var(--j-3);
+}
+.pg .st-article :is(ul, ol) {
+  margin: 0 0 var(--j-3);
+  padding-left: 1.2em;
+}
+.pg .st-article ul > li {
+  list-style: disc;
+}
+.pg .st-article ol > li {
+  list-style: decimal;
+}
+.pg .st-article li {
+  margin: 0 0 var(--j-2);
+}
+.pg .st-article li::marker {
+  color: var(--j-text-2);
+}
+.pg .st-article strong {
+  color: var(--j-text);
+  font-weight: 600;
+}
+.pg .st-article .table-block {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.pg .st-article table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 var(--j-fs-m) / 1.45 var(--j-font);
+  overflow-wrap: break-word;
+}
+.pg .st-article .jarvis-table tr:nth-child(n) :is(td, th) {
+  padding: var(--j-3) var(--j-3) var(--j-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--j-line);
+  background: none;
+  color: var(--j-text-1);
+  font: inherit;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+.pg .st-article .jarvis-table tr:nth-child(n) th {
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  letter-spacing: 0;
+  text-transform: none;
+}

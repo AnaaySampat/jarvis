@@ -1,136 +1,25 @@
 import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 
-const store = vi.hoisted(() => ({
-  updatePlaybookDetails: vi.fn(() => ({ ok: true, summary: "Saved." })),
-  retestWorkflow: vi.fn(() => ({ ok: true, summary: "back to learning" })),
-  approveFromShadow: vi.fn(() => ({ ok: true, summary: "“send … to …” is on." })),
-}));
-vi.mock("../brain/memory/proceduralLearning", () => store);
+vi.mock("../components/Sheet", () => import("../pages/sheetForTests"));
 const demo = vi.hoisted(() => ({
   replayWorkflow: vi.fn(),
   recordingStatus: vi.fn(),
   takeRecording: vi.fn(),
+  cancelRecording: vi.fn(async () => {}),
+  startRecording: vi.fn(async () => ({ ok: true })),
+  listRecordableApps: vi.fn(async () => [
+    { label: "Clock", packageName: "clock" },
+    { label: "Maps", packageName: "maps" },
+  ]),
+  saveDemonstration: vi.fn(() => ({ ok: true, workflow: { workflowId: "wf_9" } })),
   compileDemonstration: vi.fn(() => ({ ok: true, steps: ["Open Clock"], problems: [] })),
 }));
 vi.mock("../brain/memory/demonstration", () => demo);
-import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
-import { setAtlasEnabled } from "../brain/memory/atlas";
+import { RecordDemonstration } from "./TeachByShowing";
+import { button, field } from "../pages/readForTests";
 
 const text = (view) => JSON.stringify(view.toJSON());
-const card = (over = {}) => ({
-  id: "wf_1",
-  name: "Gym alarm",
-  triggers: ["gym time"],
-  status: "candidate",
-  verified: 1,
-  lines: ["Open Clock", "Tap “Add alarm”", "Type into “Label”: your alarm label"],
-  parameters: [{ name: "alarm_label", type: "text", required: true }],
-  ...over,
-});
-const button = (view, label) =>
-  view.root.findAll((n) => n.type === "button" && JSON.stringify(n.children).includes(label))[0];
-
-it("says what's left before a playbook can run, and how to run it after", async () => {
-  let view;
-  await act(async () => {
-    view = create(<PlaybookDetails playbook={card()} />);
-  });
-  expect(text(view)).toContain("1/3 verified test runs. 2 more");
-  expect(text(view)).toContain("“run Gym alarm” or “gym time”");
-  expect(text(view)).toContain("Test run (1/3)");
-  // Steps stay folded until asked for.
-  expect(text(view)).not.toContain("Add alarm");
-  await act(async () => button(view, "Show 3 steps").props.onClick());
-  expect(text(view)).toContain("your alarm label");
-
-  await act(async () => view.update(<PlaybookDetails playbook={card({ status: "promoted" })} />));
-  expect(text(view)).toContain("Ready. Say “run Gym alarm”");
-});
-
-it("opens the steps and the first test run right after saving", async () => {
-  let view;
-  await act(async () => {
-    view = create(<PlaybookDetails playbook={card({ verified: 0 })} justSaved />);
-  });
-  expect(text(view)).toContain("Add alarm");
-  // The test run is already open: its parameter field is showing.
-  expect(view.root.findByProps({ "aria-label": "alarm label" }).props.placeholder).toBe(
-    "alarm label for this run",
-  );
-});
-
-it("renames from the card and offers a disabled one another test", async () => {
-  const onChanged = vi.fn();
-  let view;
-  await act(async () => {
-    view = create(
-      <PlaybookDetails playbook={card({ status: "disabled" })} onChanged={onChanged} />,
-    );
-  });
-  expect(text(view)).not.toContain("Test run");
-  await act(async () => button(view, "Test again").props.onClick());
-  expect(store.retestWorkflow).toHaveBeenCalledWith("wf_1");
-
-  await act(async () => button(view, "Rename").props.onClick());
-  await act(async () =>
-    view.root
-      .findByProps({ "aria-label": "Name" })
-      .props.onChange({ target: { value: "Leg day" } }),
-  );
-  await act(async () =>
-    view.root
-      .findByProps({ "aria-label": "Trigger phrases" })
-      .props.onChange({ target: { value: "leg day, legs ," } }),
-  );
-  await act(async () => button(view, "Save").props.onClick());
-  expect(store.updatePlaybookDetails).toHaveBeenCalledWith("wf_1", "Leg day", ["leg day", "legs"]);
-  expect(onChanged).toHaveBeenCalledTimes(2);
-});
-
-it("shows a learned skill's request and match score, and turns it on only from your tap", async () => {
-  setAtlasEnabled(true);
-  const onChanged = vi.fn();
-  const learned = card({
-    name: "send … to …",
-    template: "send {message} to {contact}",
-    brink: "Send",
-    atlas: { ready: false, why: "", promotable: false, matches: 2, observed: 3, heals: 0 },
-  });
-  let view;
-  await act(async () => {
-    view = create(<PlaybookDetails playbook={learned} onChanged={onChanged} />);
-  });
-  expect(text(view)).toContain("Learning “send … to …”, asking you before it presses “Send”");
-  expect(text(view)).toContain("Matched what you did 2 of 3 times");
-  expect(button(view, "Turn on")).toBeUndefined();
-
-  const good = { ...learned, atlas: { ...learned.atlas, promotable: true, matches: 3 } };
-  await act(async () => view.update(<PlaybookDetails playbook={good} onChanged={onChanged} />));
-  await act(async () => button(view, "Turn on").props.onClick());
-  expect(store.approveFromShadow).toHaveBeenCalledWith("wf_1");
-  expect(onChanged).toHaveBeenCalled();
-  await act(async () =>
-    view.update(
-      <PlaybookDetails playbook={{ ...good, status: "promoted" }} onChanged={onChanged} />,
-    ),
-  );
-  expect(text(view)).toContain("Ready. Say something like “send … to …”");
-
-  // App Atlas off: no Turn on, and nothing on the card says it is on or could be.
-  setAtlasEnabled(false);
-  await act(async () =>
-    view.update(<PlaybookDetails playbook={{ ...good }} onChanged={onChanged} />),
-  );
-  for (const status of ["candidate", "promoted"]) {
-    await act(async () =>
-      view.update(<PlaybookDetails playbook={{ ...good, status }} onChanged={onChanged} />),
-    );
-    expect(button(view, "Turn on")).toBeUndefined();
-    expect(text(view)).toContain("App Atlas is off");
-    expect(text(view)).not.toMatch(/is on\.|turn it on now|Ready\./);
-  }
-});
 
 /** The native recorder: it hands a finished recording over once, and a slow page gets
  *  each answer late. */
@@ -231,18 +120,54 @@ it("says so when a recording stopped without one to save", async () => {
   }
 });
 
-it("still says why a run failed once that run has switched the playbook off", async () => {
-  const why =
-    "Step 2 (Tap “Search”) didn't have the expected result. “Gym alarm” is off until you record it again.";
-  demo.replayWorkflow.mockResolvedValueOnce({ ok: false, summary: why });
+const settled = async (props) => {
   let view;
-  const ready = { status: "promoted", parameters: [] };
-  const off = () =>
-    view.update(<PlaybookDetails playbook={card({ status: "disabled" })} onChanged={off} />);
   await act(async () => {
-    view = create(<PlaybookDetails playbook={card(ready)} justSaved onChanged={() => off()} />);
+    view = create(<RecordDemonstration {...props} />);
   });
-  await act(async () => button(view, "Run").props.onClick());
-  expect(text(view)).toContain("Test again");
-  expect(text(view)).toContain(why);
+  await act(async () => {});
+  return view;
+};
+
+it("starts only once an app is picked, and says why it couldn't", async () => {
+  demo.recordingStatus.mockResolvedValue({ recording: false, finished: false });
+  demo.startRecording.mockResolvedValueOnce({ ok: false, summary: "Turn app control on first." });
+  const view = await settled();
+  expect(button(view, "Start recording").props.disabled).toBe(true);
+  await act(async () => button(view, "Maps").props.onClick());
+  await act(async () => button(view, "Start recording").props.onClick());
+  expect(demo.startRecording).toHaveBeenCalledWith("maps");
+  expect(text(view)).toContain("Turn app control on first.");
+  await act(async () => view.unmount());
+});
+
+it("keeps the name and phrases of an automation shown again, and saves under them", async () => {
+  demo.recordingStatus.mockResolvedValue({ recording: false, finished: true });
+  demo.takeRecording.mockResolvedValue({ appLabel: "Clock", package: "clock", events: [] });
+  const onSaved = vi.fn();
+  const again = { name: "Gym alarm", app: "Clock", triggers: ["gym time"] };
+  const view = await settled({ again, onSaved });
+  expect(field(view, "Name").props.value).toBe("Gym alarm");
+  await act(async () => button(view, "Save").props.onClick());
+  expect(demo.saveDemonstration.mock.calls[0].slice(1)).toEqual(["Gym alarm", ["gym time"]]);
+  expect(onSaved).toHaveBeenCalledWith("wf_9");
+  await act(async () => view.unmount());
+});
+
+it("shows the step it couldn't learn, saves nothing, and records again", async () => {
+  demo.recordingStatus.mockResolvedValue({ recording: false, finished: true });
+  demo.takeRecording.mockResolvedValue({ appLabel: "Clock", package: "clock", events: [] });
+  demo.compileDemonstration.mockReturnValue({
+    ok: false,
+    steps: ["Open Clock", "Tap an unnamed control"],
+    problems: ["Step 2 tapped a control with no name."],
+  });
+  const view = await settled();
+  expect(text(view)).toContain("Tapped a control with no name.");
+  expect(text(view)).toContain("Nothing was saved.");
+  expect(button(view, "Save")).toBeUndefined();
+  demo.recordingStatus.mockResolvedValue({ recording: false, finished: false });
+  await act(async () => button(view, "Record again").props.onClick());
+  expect(text(view)).toContain("Which app?");
+  await act(async () => view.unmount());
 });

@@ -765,15 +765,15 @@ export function playbooksPromptHint(): string {
     const left = REQUIRED_VERIFIED_SUCCESSES - qualifyingSuccesses(item).length;
     const why =
       item.status === "candidate"
-        ? `needs ${left} more verified test run${left === 1 ? "" : "s"} (Memory ▸ Playbooks ▸ Test run)`
+        ? `needs ${left} more verified test run${left === 1 ? "" : "s"} (☰ ▸ Automations)`
         : item.status === "disabled"
-          ? "disabled after a failed or changed run; record it again in Memory ▸ Playbooks"
-          : "not runnable on this app version or not verified; test-run it in Memory ▸ Playbooks";
+          ? "disabled after a failed or changed run; record it again in ☰ ▸ Automations"
+          : "not runnable on this app version or not verified; test-run it in ☰ ▸ Automations";
     return `- name=${JSON.stringify(item.name)}; ${why}`;
   });
   const sections = [
     "PLAYBOOKS\nPlaybooks (also called workflows) are tasks the user taught JARVIS by showing " +
-      "it, in Memory ▸ Playbooks. A request to run, do or start one by name (“run my gym " +
+      "it, in ☰ ▸ Automations. A request to run, do or start one by name (“run my gym " +
       "playbook”), or a request that is that task, means run it now, or say why it can't run " +
       "yet: do not ask what to do with it. manage_playbook never runs anything.",
   ];

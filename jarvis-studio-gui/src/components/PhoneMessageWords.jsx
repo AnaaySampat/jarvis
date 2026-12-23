@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Acts } from "./page";
 
-// The exact words of a message waiting for Send, with Edit where the words live in a native
-// decision row (F4). Saving changes the words only; nothing goes until the user taps Send.
+// The exact words of a message waiting for Send, looking the way they will arrive. They can be
+// changed where they live in a native decision row (F4). Saving changes the words only; nothing
+// goes until the user taps Send, and Send isn't there while they are being changed.
 export default function PhoneMessageWords({ text, editable, onEdit, onEditingChange }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -17,17 +19,17 @@ export default function PhoneMessageWords({ text, editable, onEdit, onEditingCha
   if (!editing) {
     return (
       <>
-        {text && <div className="perm-quote">“{text}”</div>}
+        {text && <p className="pg-bubble pq-words">{text}</p>}
         {editable && onEdit && (
           <button
             type="button"
-            className="perm-edit"
+            className="pg-link"
             onClick={() => {
               setError("");
               setEditing(text ?? "");
             }}
           >
-            Edit
+            Change the words
           </button>
         )}
       </>
@@ -46,9 +48,9 @@ export default function PhoneMessageWords({ text, editable, onEdit, onEditingCha
   };
 
   return (
-    <div className="perm-edit-box">
+    <>
       <textarea
-        className="perm-quote perm-edit-input"
+        className="pg-bubble pq-words"
         value={draft}
         maxLength={2000}
         rows={4}
@@ -56,20 +58,19 @@ export default function PhoneMessageWords({ text, editable, onEdit, onEditingCha
         aria-label="Message words"
         onChange={(event) => setDraft(event.target.value)}
       />
-      {error && <div className="perm-edit-error">{error}</div>}
-      <div className="perm-edit-actions">
-        <button type="button" className="perm-edit" onClick={() => setEditing(null)}>
-          Keep the old words
-        </button>
-        <button
-          type="button"
-          className="perm-edit"
-          disabled={saving || !draft.trim()}
-          onClick={save}
-        >
+      {error && (
+        <p className="pq-bad" role="alert">
+          {error}
+        </p>
+      )}
+      <Acts>
+        <button type="button" className="pg-main" disabled={saving || !draft.trim()} onClick={save}>
           {saving ? "Saving…" : "Save words"}
         </button>
-      </div>
-    </div>
+        <button type="button" className="pg-second" onClick={() => setEditing(null)}>
+          Keep the old words
+        </button>
+      </Acts>
+    </>
   );
 }

@@ -163,7 +163,7 @@ export function failures(now = Date.now()): Failure[] {
   return list<Failure>(FAILURES_KEY).filter((f) => f.at > now - FAILURE_KEEP_MS);
 }
 
-/** Tasks ▸ "What works here". Null when the core can't answer. */
+/** Today ▸ How it’s been going ▸ "What works on this phone". Null when the core can't answer. */
 export function scorecard(now = Date.now()): Scorecard | null {
   try {
     return coreCall<Scorecard>("proof.scorecard", ledger(), now);

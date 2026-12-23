@@ -14,20 +14,20 @@
     {"say":"Remind me to pack the passport whenever I mention travel or journey"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"ui":{"text":"When you mention “travel” or “journey”"}}},
-    {"app":"back"},
+    {"tap":{"text":"Automations"}},
+    {"waitFor":{"ui":{"text":"You mention “travel” or “journey”"}}},
+    {"app":"out"},
     {"say":"What is the weather for my travel on Friday?"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"fires\":1"}}},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"ui":{"text":"reminded 1 of 3"}}},
-    {"tap":{"text":"Cancel"}},
-    {"tap":{"text":"Tap again to cancel"}}
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"You mention “travel” or “journey”"}},
+    {"waitFor":{"ui":{"text":"up to 2 more times"}}},
+    {"tap":{"text":"Cancel it"}}
   ],
   "expect": [
-    {"ui":{"text":"None yet. Say “next time I get home"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*When something happens)[^]*After a phone task"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"state\":\"cancelled\""}}
   ]
 }

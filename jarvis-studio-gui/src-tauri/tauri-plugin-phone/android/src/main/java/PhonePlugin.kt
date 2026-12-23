@@ -1419,7 +1419,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** The later-day reminders still to ring, soonest first, for Settings ▸ Reminders. */
+    /** The later-day reminders still to ring, soonest first, for Automations. */
     @Command
     fun reminderList(invoke: Invoke) {
         try {

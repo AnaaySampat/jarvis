@@ -17,8 +17,9 @@
     {"say":"Set my home location to Pune"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Tasks"}},
-    {"tap":{"text":"Tool performance · 1/1 tasks verified"}}
+    {"tap":{"text":"Today"}},
+    {"tap":{"text":"How it’s been going"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Tasks I could check at the end\\s+1 of 1\\b"}}}
   ],
   "expect": [
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to Pune"}},

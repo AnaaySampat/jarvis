@@ -167,33 +167,6 @@ it("renders live tool activity inside the matching chat reply and retains it wit
   await act(async () => view.unmount());
 });
 
-// The home's Recent chats opens the chat sheet on its saved chats (2026-12-14).
-it("opens on the saved chats when the home asks for them", async () => {
-  const props = {
-    open: true,
-    status: "idle",
-    messages: [{ id: 1, role: "user", text: "Today's question" }],
-    conversations: [{ id: "c1", title: "Yesterday's chat", ts: 0, count: 2 }],
-    onOpenConversation: vi.fn(),
-  };
-  const view = await render(<ChatOverlay {...props} />);
-  expect(text(view.root)).toContain("Today's question");
-  await act(async () => view.update(<ChatOverlay {...props} historyAsk={{ n: 1 }} />));
-  expect(text(view.root)).toContain("Yesterday's chat");
-  await act(async () =>
-    view.root
-      .findAllByType("button")
-      .find((b) => text(b).includes("Yesterday's chat"))
-      .props.onClick(),
-  );
-  expect(props.onOpenConversation).toHaveBeenCalledWith("c1");
-  expect(text(view.root)).toContain("Today's question"); // back on the chat
-  // asked again from the home: the list again
-  await act(async () => view.update(<ChatOverlay {...props} historyAsk={{ n: 2 }} />));
-  expect(text(view.root)).toContain("Yesterday's chat");
-  await act(async () => view.unmount());
-});
-
 it("offers provider setup inside a pending conversation and preserves its draft", async () => {
   const setup = vi.fn();
   const messages = [
@@ -223,11 +196,9 @@ it("offers provider setup inside a pending conversation and preserves its draft"
   await act(async () => view.unmount());
 });
 
-it("offers the correct Location recovery path directly from Weather", async () => {
+it("offers to set the location from the Weather card", async () => {
   const open = vi.fn();
   const view = await render(<WeatherWidget open onOpenLocation={open} />);
-  expect(text(view.root)).toContain("Settings → Advanced → Location");
-  expect(text(view.root)).not.toContain("Files & Location");
   await act(async () => button(view.root, "Set location").props.onClick());
   expect(open).toHaveBeenCalledOnce();
   await act(async () => view.unmount());

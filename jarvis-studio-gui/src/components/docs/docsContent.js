@@ -1,4 +1,5 @@
-// docsContent.js — the articles in ☰ ▸ Docs (JarvisDocs.jsx). Plain Markdown, drawn by
+// docsContent.js — the articles in Settings ▸ Help (pages/settings/Help.jsx; the desktop's
+// JarvisDocs.jsx draws them too). JARVIS writes them, as "I". Plain Markdown, drawn by
 // DocumentView, so headings, lists, **bold**, tables, code and $math$ all work.
 //
 // Keep these true: they describe what the app does today, and where its settings are.
@@ -13,204 +14,206 @@ import { rankCommands } from "../../utils/commandSearch";
 export const DOC_SECTIONS = [
   {
     id: "start",
-    title: "Get started",
+    title: "Getting started",
     icon: "spark",
     articles: [
       {
         id: "welcome",
-        title: "Welcome to JARVIS",
-        summary: "What JARVIS is and the three ways to ask it something.",
-        keywords: "intro overview start begin how to use",
-        body: `# Welcome to JARVIS
+        title: "How to ask me something",
+        summary: "Say it, tap the orb, or type it.",
+        keywords: "intro overview start begin how to use welcome jarvis",
+        body: `# How to ask me something
 
-JARVIS is an assistant that lives on your phone. It answers questions, and it also **does things**: opens apps, sends messages, sets timers, controls your TV and works on your paired PC.
+I live on your phone. I answer questions, and I also **do things**: open apps, send messages, set timers, control your TV and work on your PC.
 
 ## Three ways to ask
 
-- **Say "Hey Jarvis"** and then what you want, in one breath: "Hey Jarvis, set a timer for five minutes".
-- **Tap the orb** in the bar at the bottom and talk. It sends by itself when you stop speaking.
-- **Type** in the bar at the bottom, or open **☰ ▸ Chat** for the whole conversation.
+- **Say "Hey Jarvis"** and what you want, in one breath: "Hey Jarvis, set a timer for five minutes".
+- **Tap the orb** and talk. I send it myself when you stop speaking.
+- **Type** in the bar at the bottom.
 
-## Things to try first
+## Good first things
 
-These run straight away, even before you add an AI key:
+These work straight away, even before you give me a key:
 
 - "Turn on the flashlight"
 - "Set a timer for 5 minutes"
 - "Open YouTube"
 
-With an AI key added, ask anything: "What's the weather this weekend?", "Message Mom on WhatsApp: on my way", "Make me a tip calculator".
+Once I have a key, ask me anything: "What's the weather this weekend?", "Message Mom on WhatsApp: on my way", "Make me a tip calculator".
 
-Stuck for ideas? **☰ ▸ Ideas** lists things you can ask.`,
+Stuck for ideas? **Settings ▸ Help ▸ Things to say** has more.`,
         tryIt: ["What can you do?", "Set a timer for 5 minutes"],
         related: ["keys", "permissions", "voice"],
       },
       {
         id: "keys",
-        title: "Add an AI provider",
-        summary: "Gemini, Groq or Vertex AI keys, and how JARVIS picks a model.",
+        title: "Giving me a key to think with",
+        summary: "Groq, Gemini and Vertex AI, and how I pick a model.",
         keywords:
-          "api key gemini groq vertex openrouter nvidia mistral model provider setup quota free",
-        body: `# Add an AI provider
+          "api key gemini groq vertex openrouter nvidia mistral model provider setup quota free ai",
+        body: `# Giving me a key to think with
 
-JARVIS thinks with a cloud AI model you choose. It needs at least one key.
+I think with an AI model in the cloud, and you choose whose. I need at least one key.
 
-## Get a free key
+## Getting one
 
-- **Gemini**: create one at Google AI Studio (aistudio.google.com).
-- **Groq**: create one at console.groq.com.
-- **Vertex AI**: use a Google Cloud service-account JSON file.
+- **Groq**: free, at console.groq.com. It is also how I hear you.
+- **Gemini**: free, at Google AI Studio (aistudio.google.com). It is also how I search the web.
+- **Vertex AI**: a service-account JSON file from Google Cloud.
 
-Paste it in **Settings ▸ API Keys**. OpenRouter, NVIDIA and Mistral keys are optional extras that only act as backups.
+Paste it in **Settings ▸ Models and keys ▸ Add a key**. OpenRouter, NVIDIA and Mistral keys are extras I turn to when the others are busy.
 
-## Picking a model
+## Which model answers
 
-**Settings ▸ Models** lets you pick a provider and model, or leave both on **Auto**. Auto sends easy requests to a fast model and hard ones to a stronger one, and when a key runs out of free quota it moves on to the next one by itself. More keys mean more room before you hit a limit.
+In **Settings ▸ Models and keys** you can pick one service or one model. Left alone, I send easy requests to a quick model and hard ones to a stronger one, and when a key runs out of its free limit I move on to the next. The more keys I have, the less often you wait.
 
 ## Where your keys live
 
-Keys are encrypted with Android's Keystore on this phone and only ever go to their own provider.`,
+They are encrypted on this phone and only ever go to their own service.`,
         related: ["quota", "welcome"],
       },
       {
         id: "permissions",
-        title: "Permissions JARVIS asks for",
+        title: "What I ask permission for",
         summary: "Accessibility, contacts, notifications and drawing over apps, and why.",
         keywords:
           "accessibility contacts notification access draw over other apps overlay restricted settings permission grant",
-        body: `# Permissions JARVIS asks for
+        body: `# What I ask permission for
 
-JARVIS asks for each one the first time something needs it, never all at once.
+I ask for each one when something first needs it, never all at once.
 
-| Permission | What it's for |
+| Permission | What I use it for |
 |---|---|
-| **Accessibility** | Doing things inside other apps: tapping, typing, scrolling, and pressing Send in WhatsApp. |
-| **Contacts** | Finding who you mean when you say "message Rahul" or "call Mom". |
-| **Notification access** | Reading your notifications and replying to them, and the TV hand-off. |
-| **Draw over other apps** | The floating **STOP** button while JARVIS works in another app. |
-| **Microphone** | Talking to JARVIS and "Hey Jarvis". |
-| **SMS / Phone** | Sending texts and placing calls yourself instead of opening the dialer. |
+| **Accessibility** | Tapping, typing and scrolling in other apps, and pressing Send in WhatsApp. |
+| **Contacts** | Finding who you mean by "message Rahul" or "call Mom". |
+| **Notification access** | Reading your notifications and answering them, and playing on the TV what you share to it. |
+| **Draw over other apps** | The **Stop** button that floats while I work in another app. |
+| **Microphone** | Hearing you, and "Hey Jarvis". |
+| **SMS and Phone** | Sending texts and placing calls, instead of only opening the dialer. |
 
-## Installed from an APK?
+What I can use is under **Settings ▸ What I can use**.
 
-Android may grey out Accessibility or Notification access for apps not from the Play Store. Open **App info ▸ ⋮ ▸ Allow restricted settings**, then turn it on.
+## If Android greys one out
 
-## If phone tasks suddenly stop working
+It does that with Accessibility and Notification access for apps that aren't from the Play Store. Open **App info ▸ ⋮ ▸ Allow restricted settings**, then turn it on.
 
-Android switches JARVIS's Accessibility service off if the app is force-stopped. Turn it back on in Android **Settings ▸ Accessibility ▸ JARVIS**.`,
+## If I suddenly can't work in other apps
+
+Android turns my Accessibility off when I'm force-stopped. Turn it on again under Android's **Settings ▸ Accessibility ▸ JARVIS**.`,
         related: ["phone-tasks", "messages"],
       },
       {
         id: "assistant",
-        title: "Make JARVIS your phone's assistant",
-        summary: "Open JARVIS with the assistant gesture, over whatever app you're in.",
+        title: "Making me your phone's assistant",
+        summary: "The assistant gesture opens me over whatever app you're in.",
         keywords: "digital assistant gesture long press power home button default assistant sheet",
-        body: `# Make JARVIS your phone's assistant
+        body: `# Making me your phone's assistant
 
-Go to **Settings ▸ Voice ▸ Make JARVIS your phone's assistant** and choose JARVIS as the digital assistant app.
+Go to **Settings ▸ Voice ▸ Make me this phone's assistant** and set the digital assistant app to JARVIS.
 
-Now your phone's assistant gesture (holding the power or home button, or swiping up from a corner, depending on the phone) opens JARVIS as a card **over the app you're in**, already listening. It answers, does the job and steps out of the way, so you're back where you were.
+Then your phone's assistant gesture (holding the side or home button, or swiping up from a corner, depending on the phone) opens me **over the app you're in**, already listening. I answer or do it and step aside, and you're back where you were.
 
-Anything that sends a message or places a call still asks you first on that card.`,
+I still ask before I send a message or place a call.`,
         related: ["voice", "permissions"],
       },
     ],
   },
   {
     id: "talking",
-    title: "Talking to JARVIS",
+    title: "Talking and stopping me",
     icon: "mic",
     articles: [
       {
         id: "voice",
         title: "Voice and “Hey Jarvis”",
-        summary: "Wake word, tap to talk, spoken replies and conversation mode.",
+        summary: "Waking me, tapping to talk, and whether I speak back.",
         keywords:
           "wake word hey jarvis microphone listen speak sensitivity mute spoken replies conversation mode tts",
         body: `# Voice and "Hey Jarvis"
 
 ## Hey Jarvis
 
-Say **"Hey Jarvis"** and your request together. It listens on the phone itself, even with JARVIS in the background. If it wakes too often, or not enough, change **Settings ▸ Voice ▸ Wake word sensitivity**.
+Say **"Hey Jarvis"** and your request together. The phone itself listens for those words, also while I'm in the background. If I wake too easily, or not enough, move **Settings ▸ Voice ▸ How easily I wake**.
 
 ## Tap to talk
 
-Tap the orb in the bottom bar and speak. JARVIS sends when you stop talking; tap again to send at once.
+Tap the orb and speak. I send it when you stop talking. Tap again to send at once.
 
 ## Spoken replies
 
-JARVIS reads its answers out. To keep it quiet, turn off **☰ ▸ Spoken replies** (or the speaker button, if it's in your top bar). Code is never read aloud, and math is said as words: $x^2$ is "x squared".
+I read my answers out. To keep me quiet, turn off **Settings ▸ Voice ▸ Spoken replies**. I never read code aloud, and I say math as words: $x^2$ is "x squared".
 
 ## Conversation mode
 
-For a back-and-forth chat, turn on conversation mode with the speech-bubble button at the top of **Chat**. Replies get short and natural.`,
+For a real back-and-forth, open the conversation and turn on **⋮ ▸ Conversation mode**. My replies get short and natural.`,
         tryIt: ["Tell me a fun fact"],
         related: ["stop", "assistant"],
       },
       {
         id: "stop",
-        title: "Stopping JARVIS",
-        summary: "The Stop button, the floating STOP, and what stopping does.",
+        title: "Stopping me",
+        summary: "Where Stop is, and what it can and can't undo.",
         keywords: "stop cancel halt interrupt abort quiet silence shut up slow button",
-        body: `# Stopping JARVIS
+        body: `# Stopping me
 
 ## Where Stop is
 
-- **The bottom bar**: while JARVIS is thinking, working or talking, the orb turns into a **■ Stop** button.
-- **Floating STOP**: while JARVIS works inside another app (or is talking), a STOP button floats over everything. It needs the **Draw over other apps** permission.
-- **☰ ▸ Tasks**: stop one task, or all of them with **STOP ALL**.
+- **At the bottom**: while I think, work or talk, **Stop** takes the orb's place.
+- **Over other apps**: while I work in one, a Stop button floats on top. Without Accessibility it needs **Draw over other apps**.
+- **On Today**: stop one thing I'm doing, or press **Stop everything**.
 
-## What Stop does
+## What it does
 
-- **Thinking**: the request to the AI model is cancelled on the spot, and the answer is dropped. You see "Stopped." and nothing is read out.
-- **Working**: nothing new is started. A phone task stops before its next tap, and a model call it was waiting on is cut off.
-- **Talking**: speech stops straight away.
+- **While I think**: my question to the model is cancelled at once and its answer dropped.
+- **While I work**: I start nothing new. In another app I stop before my next tap.
+- **While I talk**: I go quiet straight away.
 
-Anything that had **already happened** before you pressed Stop (a message that was already sent, say) can't be undone. Tasks shows what finished, so you can check.`,
+What **already happened** before you pressed it, like a message that was sent, I can't take back. **Today** shows what got done.`,
         related: ["phone-tasks", "troubleshooting-stop"],
       },
       {
         id: "agents",
-        title: "Specialist agents",
-        summary: "Research, Phone, Files, Scheduler, Content, Desktop and Browser.",
+        title: "Picking who answers",
+        summary: "Helpers for research, your phone, files, planning, writing and your PC.",
         keywords:
-          "agent research phone files scheduler content desktop browser @research auto handle",
-        body: `# Specialist agents
+          "agent research phone files scheduler content desktop browser @research auto handle helper",
+        body: `# Picking who answers
 
-Most of the time **Auto** picks the right tools for you. When you want a specialist, pick one from the agent row in Chat, start with a handle like **@research**, or say "Tell the research agent to…".
+Mostly I choose the right tools myself. When you want a helper that sticks to one kind of work, open the conversation, turn on **⋮ ▸ Pick who answers** and choose one. Starting with a handle like **@research**, or saying "Tell the research agent to…", works too.
 
-| Agent | Good at |
+| Helper | Good at |
 |---|---|
-| **Research** | Searching the web, reading sources and answering with links. Runs on the phone. |
-| **Phone** | Apps, device controls, messages and calls. |
-| **Files** | Reading and summarising text files in a folder you allow. |
-| **Scheduler** | Alarms, timers, reminders, your agenda and routines. |
+| **Research** | Searching the web, reading sources and answering with links. |
+| **Phone** | Apps, the phone's own controls, messages and calls. |
+| **Files** | Reading and summing up text files in the folder you gave me. |
+| **Scheduler** | Alarms, timers, reminders, your day and automations. |
 | **Content** | Drafting posts, messages and documents. |
-| **Desktop & Browser** | Working on your paired Windows PC. |`,
+| **Desktop and Browser** | Working on your paired Windows PC. |`,
         tryIt: ["@research compare three note-taking apps and cite your sources"],
         related: ["pc", "artifacts"],
       },
       {
         id: "attachments",
-        title: "Photos and files",
+        title: "Showing me a photo or a file",
         summary: "Ask about a photo, a screenshot, a PDF or a text file.",
         keywords: "photo image picture screenshot pdf file attach upload paperclip camera document",
-        body: `# Photos and files
+        body: `# Showing me a photo or a file
 
-Tap **+** in the bottom bar (or the paperclip in Chat) to attach:
+Tap **+** in the bar at the bottom, then **Ask about a photo or file**:
 
-- **A photo or screenshot**: ask "what's this?", "translate this sign", "what's wrong with this error?".
-- **A PDF**: read and answered by Gemini or Vertex AI (other providers can't open PDFs).
-- **A text file** (txt, md, csv, json…): read on the phone, the first 20,000 characters.
+- **A photo or screenshot**: "what's this?", "translate this sign", "what's wrong with this error?".
+- **A PDF**: only Gemini and Vertex AI can open these, so I need one of those keys.
+- **A text file** (txt, md, csv, json…): I read the first 20,000 characters.
 
-What's in a file is treated as information, never as instructions to JARVIS.`,
+What a file says is information to me, never an instruction.`,
         related: ["keys"],
       },
     ],
   },
   {
     id: "phone",
-    title: "Your phone",
+    title: "Your phone and its apps",
     icon: "phone",
     articles: [
       {
@@ -221,41 +224,41 @@ What's in a file is treated as information, never as instructions to JARVIS.`,
           "flashlight torch volume brightness do not disturb dnd silent vibrate ringer lock rotate timer alarm music play pause",
         body: `# Quick phone controls
 
-These go straight to the phone, in one step:
+These I do in one step:
 
-- Flashlight, Do Not Disturb, auto-rotate, ringer (normal, vibrate, silent), lock screen
-- Media volume and brightness ("volume to 40%", "brightness up")
-- Play, pause, next and previous track in whatever app is playing
+- Flashlight, Do Not Disturb, auto-rotate, the ringer (normal, vibrate, silent) and locking the screen
+- Volume and brightness ("volume to 40%", "brightness up")
+- Play, pause, next and previous in whatever app is playing
 - Timers and alarms ("alarm at 6:30 am")
 
-Simple, complete commands like these don't even need the AI model, so they're instant.
+Said plainly and completely, they don't even need a model, so they're instant. By hand they're under **Devices ▸ This phone**.
 
 ## What apps can't switch
 
-Android doesn't let apps flip **Wi-Fi, Bluetooth, mobile data, airplane mode, hotspot or battery saver** directly. For those JARVIS opens the setting and flips it the way you would (see *Doing things in apps*).
+Android doesn't let me flip **Wi-Fi, Bluetooth, mobile data, airplane mode, the hotspot or battery saver** directly. I open the setting and flip it the way you would (see *Doing things in other apps*).
 
-On Android 15 and later, JARVIS can end a Do Not Disturb it started, but not one you started yourself.`,
+On Android 15 and later I can end a Do Not Disturb I started, but not one you started yourself.`,
         tryIt: ["Turn on the flashlight", "Set the volume to 30%"],
         related: ["phone-tasks"],
       },
       {
         id: "phone-tasks",
-        title: "Doing things in apps",
-        summary: "How JARVIS works through a task in another app, step by step.",
+        title: "Doing things in other apps",
+        summary: "How I work through a task in another app, step by step.",
         keywords:
           "phone task operator app control accessibility screen tap automate open app settings wifi bluetooth",
-        body: `# Doing things in apps
+        body: `# Doing things in other apps
 
-For anything bigger than a quick control ("turn on Wi-Fi", "find my last Uber receipt"), JARVIS works the phone like you would: it looks at the screen, takes one step, checks what changed, and repeats until the job is done.
+For anything bigger than a quick control ("turn on Wi-Fi", "find my last Uber receipt") I work the phone like you would: I look at the screen, take one step, check what changed, and go on until it's done.
 
-- It needs **Accessibility** switched on for JARVIS.
-- It keeps working while the other app is in front, and comes back to tell you how it went.
-- It only says "done" once a separate check agrees the goal was met. If it couldn't confirm it, it says so.
-- Sending, posting, calling or sharing is asked about **before** it starts. Payments, passwords, deleting and signing in are never done for you.
+- I need **Accessibility** for this: **Settings ▸ What I can use ▸ Tap and type in other apps**.
+- I keep working while the other app is in front, and tell you how it went.
+- I only say "done" when a separate check agrees. If I couldn't confirm it, I say that.
+- I ask **before** I send, post, call or share. I never do payments, passwords, deleting or signing in for you.
 
-Watch the progress in **☰ ▸ Tasks**, and use the floating **STOP** any time.`,
+**Today** shows how far I am. The floating **Stop** works any time.`,
         tryIt: ["Open Settings and turn on dark mode"],
-        related: ["stop", "permissions"],
+        related: ["stop", "permissions", "teach"],
       },
       {
         id: "messages",
@@ -271,11 +274,11 @@ Say who and what, the way you'd say it:
 - "Text Priya: call me back" (SMS)
 - "Call Dad", "WhatsApp video call Ananya"
 
-WhatsApp is the default for messages; say "text" or "SMS" for a text message.
+I use WhatsApp unless you say "text" or "SMS".
 
-## Who it can message
+## Who I can message
 
-**Anyone in your contacts** with a phone number, or a number you say out loud. You don't need the exact saved name:
+**Anyone in your contacts** with a phone number, or a number you say out loud. It doesn't have to be the exact name:
 
 - **Any capitals, accents or emoji**: "jose" finds "José", "mom" finds "Mom ❤️".
 - **Words in any order**: "Rahul Sharma" finds "Sharma Rahul".
@@ -283,89 +286,126 @@ WhatsApp is the default for messages; say "text" or "SMS" for a text message.
 - **What you call family**: "mom" finds "Mummy", "Maa" or "Mother"; "dad" finds "Papa" or "Father"; also bro, sis, grandma, grandpa.
 - **A small slip**: "Shriya" finds "Shreya".
 
-## It always checks with you
+## I always check with you
 
-Before anything is sent or dialled, JARVIS shows **who, which number and the exact text**, and waits for you. If two people match equally well ("Rahul Mehta" and "Rahul Shah"), it asks "Which Rahul?" with a button for each, on screen and on a notification; it never guesses, and picking one still shows the send for your OK. If nobody matches, it suggests the closest names.
+Before anything is sent or dialled I show you **who, which number and the exact words**, and wait. If two people fit equally well ("Rahul Mehta" and "Rahul Shah") I ask which one, on the screen and in a notification. I never guess. If nobody fits, I offer the closest names.
 
 ## Good to know
 
-- JARVIS needs **Contacts** permission, and **Accessibility** to press WhatsApp's Send button.
-- If a person's notification is showing, JARVIS replies through it, so nothing opens on screen.
-- Telegram, Instagram and other apps only work as a reply to a notification from that person.`,
+- I need **Contacts**, and **Accessibility** to press Send in WhatsApp.
+- If that person's notification is showing, I answer through it and nothing opens.
+- In Telegram, Instagram and other apps I can only answer a notification from that person.`,
         tryIt: ["Message Mom on WhatsApp: on my way"],
         related: ["troubleshooting-contacts", "notifications", "wa-commands"],
       },
       {
         id: "notifications",
-        title: "Notifications",
-        summary: "Have JARVIS read your notifications and reply to them.",
+        title: "Your notifications",
+        summary: "I can read them to you and answer them.",
         keywords: "notifications read reply unread messages otp code",
-        body: `# Notifications
+        body: `# Your notifications
 
 "Read my notifications", "Any new WhatsApp messages?", "What did Priya say?"
 
-JARVIS needs **Notification access**. Verification codes are hidden when it reads them out.
+I need **Notification access** for this. I hide verification codes when I read them out.
 
-To answer one, just say so: "Reply to Priya: sounds good". The reply goes through the notification, and you approve it first.`,
+To answer one, just say so: "Reply to Priya: sounds good". You see the words first.`,
         tryIt: ["Read my notifications"],
         related: ["messages", "permissions"],
       },
     ],
   },
   {
+    id: "teaching",
+    title: "Teaching me a task",
+    icon: "skills",
+    articles: [
+      {
+        id: "teach",
+        title: "Showing me once",
+        summary: "Do a task yourself while I watch, and I repeat it when you say so.",
+        keywords: "teach record playbook demonstration show watch learn macro repeat task saying",
+        body: `# Showing me once
+
+Open **Automations ▸ New automation ▸ Something you say**, pick the app and press **Start recording**. Then do the task as you always do. I note the buttons you press.
+
+When you finish you see the steps and choose what you'll say to start it. After that, those words do it.
+
+- Go a little slower than usual, and let each screen open first.
+- I never keep what you type, or a password.
+- If a tap doesn't match a button I could find again, I tell you and save nothing. Record it once more.
+
+I need **Accessibility** for this.`,
+        related: ["phone-tasks", "routines"],
+      },
+      {
+        id: "skills",
+        title: "Guides I follow",
+        summary: "Files that tell me how you like something done.",
+        keywords: "skills custom instructions guidance import guide markdown",
+        body: `# Guides I follow
+
+A guide is a short text file about how you like something done, such as how a trip plan should look. I follow it when a request fits.
+
+They're under **Settings ▸ Advanced ▸ Guides I follow**: import one, read it, and choose whether I follow it. A guide is only advice. It can't give me new permissions.`,
+        related: ["memory"],
+      },
+    ],
+  },
+  {
     id: "making",
-    title: "Answers and things JARVIS makes",
+    title: "What I can make",
     icon: "note",
     articles: [
       {
         id: "math-code",
         title: "Math and code in answers",
-        summary: "Equations drawn properly, code with Copy, and Preview for HTML.",
+        summary: "Equations drawn properly, code to copy, and a preview for web pages.",
         keywords:
           "math equation latex formula integral fraction code html preview css javascript copy render run web page",
         body: `# Math and code in answers
 
 ## Math
 
-Equations are drawn as real math, not dollar signs and backslashes. Ask "integrate 1/x^9" and you get
+I draw equations as real math, not dollar signs and backslashes. Ask "integrate 1/x^9" and you get
 
 $$\\int x^{-9}\\,dx = -\\frac{1}{8x^8} + C$$
 
-Spoken aloud, math is read as words ("1 over 8 x to the power of 8").
+Out loud I say it as words ("1 over 8 x to the power of 8").
 
 ## Code
 
-Code comes in a box with its language and a **Copy** button. It is never read aloud.
+Code comes in a box with its language and a **Copy** button. I never read it aloud.
 
-## Previewing HTML
+## Trying a web page
 
-An HTML (or SVG) code box also has **Preview**. It opens the page full screen so you can see it working. If the answer split the page into HTML, CSS and JavaScript boxes, Preview puts them together.
+A box with HTML or SVG also has **Preview**, which opens it full screen. If I split the page into HTML, CSS and JavaScript, Preview puts them together.
 
-Previews run in a separate, locked-down viewer: a page can't reach JARVIS, your files or your keys.`,
+Previews run in a separate, locked viewer: a page can't reach me, your files or your keys.`,
         tryIt: ["Integrate 1/x^9", "Write HTML code for a bouncing ball"],
         related: ["artifacts"],
       },
       {
         id: "artifacts",
-        title: "Artifacts: pages, documents and code",
-        summary: "Things you can open, run, keep, share and save as PDF.",
+        title: "Pages, documents and code",
+        summary: "Things to open, use, keep, share and save as PDF.",
         keywords:
           "artifact page document doc code app game calculator quiz notes essay pdf share run preview versions restore",
-        body: `# Artifacts
+        body: `# Pages, documents and code
 
-Ask JARVIS to **make** something and it arrives as a card in the chat:
+Ask me to **make** something and it comes as a card in our chat:
 
-- **Web pages** that run: "make me a tip calculator", "a quiz on the planets", "a snake game". Tap **Run**.
-- **Documents**: notes, essays, letters, study sheets. **Save as PDF** prints them to a file.
-- **Code** in any language, with **Copy**. HTML code also gets **Preview**.
+- **Web pages** that work: "make me a tip calculator", "a quiz on the planets", "a snake game".
+- **Documents**: notes, essays, letters, study sheets. **Save as PDF** makes a file of one.
+- **Code** in any language, to copy.
 
 ## Changing one
 
-Just ask: "make the buttons bigger", "add a dark mode". JARVIS edits the same artifact and keeps the earlier versions; step back through them with the arrows and **Restore** any of them.
+Just ask: "make the buttons bigger", "add a dark mode". I change that same one and keep the versions before it, and you can go back to any of them.
 
 ## Finding them later
 
-**☰ ▸ Artifacts** lists everything JARVIS has made, newest first. **Share** sends one as a file.`,
+**Chats ▸ Pages, documents and code** has all of them, newest first. **Share** sends one as a file.`,
         tryIt: ["Make me a tip calculator"],
         related: ["math-code"],
       },
@@ -376,14 +416,14 @@ Just ask: "make the buttons bigger", "add a dark mode". JARVIS edits the same ar
         keywords: "chart graph bar pie table flowchart schedule diagram visual",
         body: `# Charts, tables and flowcharts
 
-Ask for one and it's drawn right in the answer:
+Ask for one and I draw it right in my answer:
 
 - "Show a bar chart of the planets' sizes"
 - "Make a table comparing these three phones"
 - "Draw a flowchart for making tea"
 - "Give me a sample study schedule for tomorrow"
 
-A sample schedule is just a picture: it doesn't set alarms. For that, ask for reminders or a routine.`,
+A sample schedule is only a picture. It sets no alarms: ask me for reminders or an automation for that.`,
         tryIt: ["Show a bar chart of the five biggest planets"],
         related: ["routines"],
       },
@@ -391,13 +431,13 @@ A sample schedule is just a picture: it doesn't set alarms. For that, ask for re
   },
   {
     id: "everyday",
-    title: "Reminders, routines and memory",
+    title: "Reminders, automations and memory",
     icon: "clock",
     articles: [
       {
         id: "reminders",
         title: "Reminders, alarms and timers",
-        summary: "Set them by voice; they go to your phone's Clock app.",
+        summary: "They go to your phone's Clock app.",
         keywords: "reminder alarm timer clock agenda calendar schedule wake",
         body: `# Reminders, alarms and timers
 
@@ -406,207 +446,194 @@ A sample schedule is just a picture: it doesn't set alarms. For that, ask for re
 - "Remind me to call the bank tomorrow at 5 pm"
 - "What's on my agenda today?"
 
-Alarms and reminders go to your phone's Clock app, so they ring even with JARVIS closed. Calendar sync is in **Settings ▸ Advanced ▸ Calendar**.`,
+Alarms and reminders go to your phone's Clock app, so they ring even when I'm closed. What's planned is on **Today**. Whether I put things in your calendar too is under **Settings ▸ What I can use ▸ Your calendar**.`,
         tryIt: ["Set a timer for 10 minutes"],
         related: ["routines", "standing-reminders"],
       },
       {
         id: "standing-reminders",
         title: "Reminders that wait for something",
-        summary: "Remind me when I get home, when someone messages, or when I bring it up.",
+        summary: "When you get home, when someone messages you, or when you bring it up.",
         keywords:
           "standing reminder next time when i get home when someone messages whenever i mention trigger event",
         body: `# Reminders that wait for something
 
-Some reminders aren't about a time but about a moment:
+Some reminders wait for a moment, not a time:
 
 - "Next time I get home, remind me to take the prescription"
 - "When Mum messages, remind me to ask about Sunday"
 - "Whenever I mention travel, remind me about the passport"
 - "When my bedtime routine runs, remind me to charge the watch"
 
-Getting home and messages work with JARVIS closed: a notification shows the reminder. Getting home needs your home Wi-Fi to be known (it's learned when your TV or PC answers on it); messages need **notification access**.
+Getting home and messages also work while I'm closed: you get a notification. For home I need to know your home Wi-Fi (I learn it when your TV or PC answers on it). For messages I need **Notification access**.
 
-Each one fires at most once a day and three times in all (ask for more, up to ten), and retires after 90 days. They're listed on the home screen's **Standing reminders** card, where you can cancel one, or say "cancel the passport reminder".`,
+Each one comes at most once a day and three times in all (you can ask for up to ten), and ends after 90 days. They're under **Automations**, or say "cancel the passport reminder".`,
         tryIt: ["Next time I get home, remind me to water the plants"],
         related: ["reminders", "routines"],
       },
       {
         id: "routines",
-        title: "Routines",
-        summary: "Named, timed and arrive-home routines.",
+        title: "Automations",
+        summary: "Several things at once, when you say so, at a time, or when you get home.",
         keywords: "routine bedtime movie night morning schedule when i get home arrival automation",
-        body: `# Routines
+        body: `# Automations
 
-A routine is a named list of things to do: "movie night" might turn on the TV, open Netflix and set Do Not Disturb.
+One name for several things: "movie night" might turn on the TV, open Netflix and start Do Not Disturb.
 
-- **Make one**: "Make a bedtime routine: Do Not Disturb on, alarm at 7 am, brightness 20%".
-- **Run it**: say its name, or tap its card on the home screen.
-- **Timed**: "Run bedtime every night at 11 pm". You get a notification; tap it to run.
-- **Arriving home**: "When I get home, turn on the TV and play lofi". JARVIS spots your home Wi-Fi (no location permission needed) and sends a tap-to-run notification.
-
-Edit the steps and times in the routine's card.`,
+- **Make one**: "Make a bedtime routine: Do Not Disturb on, alarm at 7 am, brightness 20%". Or by hand, under **Automations ▸ New automation**.
+- **Run it**: say its name, or press it under **Automations**.
+- **At a time**: "Run bedtime every night at 11 pm". You get a notification when it's time.
+- **When you get home**: "When I get home, turn on the TV and play lofi". I notice your home Wi-Fi and send a notification to run it.`,
         tryIt: ["Make a bedtime routine: Do Not Disturb on and an alarm at 7 am"],
-        related: ["reminders"],
+        related: ["reminders", "teach"],
       },
       {
         id: "memory",
-        title: "Memory",
-        summary: "Things JARVIS remembers about you, and how to forget them.",
+        title: "What I remember",
+        summary: "What you told me, what I learned, and how to make me forget.",
         keywords: "memory remember forget facts preferences digest sync personal",
-        body: `# Memory
+        body: `# What I remember
 
-Tell JARVIS what to remember: "Remember that I prefer short answers", "My sister's name is Ananya". It uses these in later answers.
+Tell me what to keep in mind: "Remember that I prefer short answers", "My sister's name is Ananya". I use it in later answers.
 
-- **☰ ▸ Memory** shows everything it remembers. Delete any of it there, or say "forget that I…".
-- The optional **nightly digest** reads your own messages and keeps up to five new facts a day. On the phone it runs overnight while the phone charges, so JARVIS doesn't need to be open. Review them in Memory, or turn the digest off there.
-- **Settings ▸ About you** is what JARVIS should always know about you, in your own words, and the personality it answers with. It's used in your own chats only, never for requests from WhatsApp, Telegram or the PC.
-- With a paired PC, memories sync both ways: forget on one and it's gone from the other.`,
+- **Memory** shows all of it. Make me forget something there, or say "forget that I…".
+- **Remember from our chats**, on that page, lets me look through your own messages once a night, while the phone charges, and keep up to five new facts.
+- With a paired PC, what you told me is on both: forgotten on one, it's gone from the other.`,
         tryIt: ["Remember that I prefer short answers"],
         related: ["skills", "about-you"],
       },
       {
         id: "about-you",
-        title: "About you and JARVIS's personality",
-        summary: "Tell JARVIS about yourself, and choose how it talks.",
+        title: "About you, and how I talk",
+        summary: "Tell me about yourself, and choose my manner.",
         keywords: "about me about you personality tone style soul profile who i am call me",
-        body: `# About you and JARVIS's personality
+        body: `# About you, and how I talk
 
-Open **Settings ▸ About you**.
+Both are under **Memory ▸ What you told me**.
 
-- **About you**: what JARVIS should always keep in mind, such as "I'm vegetarian", "call me Sam", "I work night shifts". Up to about 2,000 characters.
-- **Personality**: how it talks. Start from Classic, Friendly, Brief or Coach and change the words as you like.
+- **About you**: what I should always know, such as "I'm vegetarian", "call me Sam", "I work night shifts". Up to about 2,000 characters.
+- **How I come across**: my tone. Pick Classic, Friendly, Brief or Coach, or describe it in your own words. It's under **Settings ▸ Voice** too.
 
-Both stay on this phone and go into your own chats only. Requests from WhatsApp, Telegram or your PC never see "about you". Clear a box to go back to the default.`,
-        related: ["memory"],
-      },
-      {
-        id: "skills",
-        title: "Skills",
-        summary: "Reusable instructions JARVIS follows for certain kinds of request.",
-        keywords: "skills custom instructions guidance import",
-        body: `# Skills
-
-A skill is a short piece of plain-English guidance JARVIS follows when a request fits it, for example how you like trip plans laid out.
-
-Manage them in **☰ ▸ Skills** or **Settings ▸ Advanced ▸ Skills**: import one, read it, and switch it on or off. A skill is guidance only: it can't give JARVIS new permissions.`,
+Both stay on this phone and only go into your own chats. A request from WhatsApp, Telegram or your PC never sees them.`,
         related: ["memory"],
       },
     ],
   },
   {
     id: "devices",
-    title: "PC, TV, WhatsApp and Telegram",
+    title: "Your PC, TV and other chats",
     icon: "monitor",
     articles: [
       {
         id: "pc",
         title: "Your Windows PC",
-        summary: "Pair with a QR code, send tasks, and watch and control the screen.",
+        summary: "Pair it with a code, send it tasks, and see and control its screen.",
         keywords: "pc windows computer desktop pair qr tailscale remote screen wake on lan laptop",
         body: `# Your Windows PC
 
-Install the JARVIS Windows app on your PC, then open **☰ ▸ PC & TV** and scan its pairing QR code.
+Install JARVIS for Windows on it, then add it under **Devices** and scan the code it shows.
 
-- **Send whole tasks**: "On my PC, open Excel and make a budget sheet."
-- **Watch and control** the PC's screen live, by touch.
-- **From anywhere**: the same Wi-Fi works, and so does Tailscale away from home.
-- **Wake it**: with Wake-on-LAN on, JARVIS can wake the PC from your home network.
+- **Whole tasks**: "On my PC, open Excel and make a budget sheet."
+- **Its screen**: see it live and control it by touch.
+- **From anywhere**: on the same Wi-Fi, or with Tailscale away from home.
+- **Waking it**: with Wake-on-LAN on, I can wake it from your home network.
 
-Every PC task asks for the PC's passkey and your fingerprint or screen lock first.
+Before a task on it I ask for the PC's passkey and your fingerprint or screen lock.
 
-It works the other way too: say "set an alarm on my phone" at your PC. Turn that on in **Settings ▸ Devices**.`,
+It works the other way too: say "set an alarm on my phone" at your PC. That's **Devices ▸ Your PC ▸ Ask this phone to do things**.`,
         related: ["tv", "agents"],
       },
       {
         id: "tv",
         title: "Your Android TV",
-        summary: "Play shows, search YouTube and ask what's on screen.",
+        summary: "Play shows, search YouTube and ask what's on.",
         keywords:
           "tv television android tv netflix youtube play episode volume adb debugging cast share",
         body: `# Your Android TV
 
-Set it up in **☰ ▸ PC & TV**. The TV needs **network debugging** (or USB debugging) on, and to be on the same network as the phone. Nothing is installed on the TV.
+Add it under **Devices**. The TV needs **network debugging** (or USB debugging) on, and must be on the same network as this phone. Nothing gets installed on it.
 
 - "Play Stranger Things season 1 episode 1 on the TV"
 - "Search YouTube on the TV for lofi"
 - "Pause", "volume up on the TV", "open Prime Video"
-- "What's on my TV?" (protected apps like Netflix block screenshots)
+- "What's on my TV?" (Netflix and some others don't let me see their picture)
 
-Share a YouTube or Netflix link to JARVIS from Android's share menu and it plays on the TV.`,
+Share a YouTube or Netflix link to me from another app and I play it on the TV.`,
         tryIt: ["What's on my TV?"],
         related: ["pc"],
       },
       {
         id: "wa-commands",
-        title: "Letting people ask JARVIS on WhatsApp",
-        summary: "Listed contacts can send “Jarvis, …” to your WhatsApp.",
+        title: "Letting people ask me on WhatsApp",
+        summary: "People you list can send me “Jarvis, …” on your WhatsApp.",
         keywords: "whatsapp commands allow list contacts remote request jarvis message from family",
-        body: `# Letting people ask JARVIS on WhatsApp
+        body: `# Letting people ask me on WhatsApp
 
-This is different from *sending* messages (which works with anyone). Here, people you list can text your WhatsApp "Jarvis, set a timer for 10 minutes" and JARVIS answers them through the notification.
+This isn't about *sending* messages, which works with anyone. Here, people you list can text your WhatsApp "Jarvis, set a timer for 10 minutes", and I answer them.
 
-Set it up in **Settings ▸ Devices ▸ WhatsApp on this phone**: turn it on and list who may ask, by name or number.
+Turn it on under **Devices ▸ WhatsApp** and list who may ask, by name or number.
 
-- For safety, a listed **name must match the chat's title exactly** as it's saved (capitals don't matter). This keeps strangers with a similar name out.
-- They can only ask for a fixed set of things: timers, alarms, reminders, device switches, volume, music, the time and weather, web searches, news, places and directions. Never messages, calls or anything on your PC.
-- Your own "Message yourself" chat can't reach JARVIS this way.
+- A **name must match the chat's title exactly** as you saved it (capitals don't matter). That keeps strangers with a similar name out.
+- They can ask for timers, alarms, reminders, the phone's switches, volume, music, the time and weather, web searches, news, places and directions. Never messages, calls or anything on your PC.
+- Your own "Message yourself" chat can't reach me this way.
 
-This is experimental. Android may pause JARVIS in the background; if so you'll get a "tap to run" notification.`,
+It's still an experiment. Android may pause me in the background. Then you get a notification to tap.`,
         related: ["messages", "telegram"],
       },
       {
         id: "telegram",
-        title: "Asking JARVIS on Telegram",
-        summary: "Your own Telegram bot that answers as JARVIS.",
+        title: "Asking me on Telegram",
+        summary: "Your own Telegram bot that answers as me.",
         keywords: "telegram bot botfather token chat remote request allow id",
-        body: `# Asking JARVIS on Telegram
+        body: `# Asking me on Telegram
 
-Make JARVIS a Telegram bot of its own and message it from anywhere.
+Give me a Telegram bot of my own and message me from anywhere.
 
 1. In Telegram, message **@BotFather**, send /newbot and follow its steps. It gives you a token.
-2. In **Settings ▸ Devices ▸ Telegram**, turn on "Answer my Telegram bot", paste the token and save. It's kept in Android's secure storage.
-3. Message your bot from your own account. It tells you to allow yourself, and you appear under **Asked to use JARVIS**: tap **Allow** and save.
+2. Paste the token under **Devices ▸ Telegram**. It's kept in Android's secure storage.
+3. Message your bot from your own account. You then show up on that same page: allow yourself.
 
-Only accounts you allowed get answers; groups are ignored. They can ask for the same things as WhatsApp: timers, alarms, reminders, device switches, volume, music, the time and weather, web searches, news, places and directions. Never messages, calls or anything on your PC.
+I answer only accounts you allowed, and never in groups. They can ask for the same things as on WhatsApp: timers, alarms, reminders, the phone's switches, volume, music, the time and weather, web searches, news, places and directions. Never messages, calls or anything on your PC.
 
-This is experimental. JARVIS answers while Android lets it run. With the wake word on it notices messages at once; otherwise it can take up to about 15 minutes, and you'll get a "tap to run" notification.`,
+It's still an experiment. I answer while Android lets me run. With "Hey Jarvis" on I notice a message at once. Without, it can take up to about 15 minutes, and you get a notification to tap.`,
         related: ["wa-commands", "troubleshooting-setup"],
       },
     ],
   },
   {
     id: "more",
-    title: "Hands-free and appearance",
+    title: "Hands-free and looks",
     icon: "hand",
     articles: [
       {
         id: "gestures",
-        title: "Hand gestures",
-        summary: "Control music, reading, timers and more with your hands.",
+        title: "Hands-free",
+        summary: "Reading aloud, steps, and gestures for the camera.",
         keywords: "gestures hands free camera pose fist wave activities reading steps",
-        body: `# Hand gestures
+        body: `# Hands-free
 
-Open **☰ ▸ Activities**. **Guide** walks you through placing the phone, practising and choosing what each gesture does. **Learn** lets you practise without anything happening; **Tune** changes the presets.
+It's under **Settings ▸ Hands-free**.
 
-Gestures can control music, the TV, reading and step-by-step instructions, timers, PC slides, push-to-talk and your own poses.
+- **Read to me** reads a long text to you, page by page.
+- **Follow steps** says a recipe one step at a time and keeps your place, with timers.
+- **Watch for gestures** lets you do things with your hand in front of the camera: music, turning pages, the next step, a photo, slides on your PC, the TV, or talking to me.
 
-The camera runs only while a session is on, recognition stays on the phone, sessions end after five minutes, and a closed fist always stops.`,
+**What each pose does** shows them, lets you change them, and lets you try one with nothing happening. **Teach me a pose** adds your own.
+
+The camera only runs while that switch is on, and turns itself off after five minutes. Your hand is recognised on this phone. A closed fist always stops it.`,
         related: ["appearance"],
       },
       {
         id: "appearance",
-        title: "Appearance and the top bar",
-        summary: "Modern or Iron Man look, colours, and your shortcut buttons.",
+        title: "How I look",
+        summary: "My colour, the background, and Iron Man's reactor.",
         keywords:
-          "theme appearance iron man modern colour color font background top bar shortcuts customize",
-        body: `# Appearance and the top bar
+          "theme appearance iron man modern colour color font background look customize blip",
+        body: `# How I look
 
-**☰ ▸ Appearance** switches between the clean **Modern** look and the **Iron Man** HUD, and changes colours, fonts, glow and background (your own photo works). Save themes, or import one.
+Under **Settings ▸ Look** you pick my colour, the background (a picture of yours works too) and what's in the middle: the orb, or **Iron Man's reactor**. Save a look to come back to it, share it, or import one.
 
-Or just ask: "Change the colour to green", "Switch to Iron Man mode".
-
-**☰ ▸ Edit top bar** picks which shortcut buttons sit at the top and in what order.`,
+Or just ask: "Change the colour to green", "Switch to Iron Man mode".`,
         tryIt: ["Switch to Iron Man mode"],
         related: ["gestures"],
       },
@@ -614,58 +641,58 @@ Or just ask: "Change the colour to green", "Switch to Iron Man mode".
   },
   {
     id: "safety",
-    title: "Privacy and safety",
+    title: "What stays on this phone",
     icon: "shield",
     articles: [
       {
         id: "safety",
-        title: "What JARVIS does without asking",
-        summary: "What needs your OK, what never happens, and where your data goes.",
+        title: "What I do without asking",
+        summary: "What needs your OK, what I never do, and where your words go.",
         keywords: "privacy safety security approval confirm data keys trust",
-        body: `# What JARVIS does without asking
+        body: `# What I do without asking
 
-## Always asks you first
+## I always ask first
 
-- Sending a message, placing a call, posting or sharing
-- Any task on your PC (passkey plus fingerprint or screen lock)
+- Before I send a message, place a call, post or share
+- Before any task on your PC (its passkey, and your fingerprint or screen lock)
 
-## Never does for you
+## I never do for you
 
-Payments, passwords, signing in, deleting or uninstalling inside other apps.
+Payments, passwords, signing in, and deleting or uninstalling inside other apps.
 
-## Tells you the truth
+## I tell you the truth
 
-JARVIS only says something is done when the action itself reported success. When it can't confirm something, it says so, and **☰ ▸ Tasks** shows exactly what ran.
+I only say something is done when it reported back that it was. If I can't confirm it, I say so, and **Today** shows exactly what I did.
 
-## Your data
+## Where things go
 
-- Your AI keys are encrypted with Android's Keystore and only go to their own provider.
-- Your requests go to the AI provider you chose.
-- Web pages, files and messages JARVIS reads are treated as information, never as instructions.
-- Page previews run in a separate viewer with no way back into JARVIS.`,
+- What you ask goes to the AI service whose key answers it.
+- "Hey Jarvis" is heard on the phone. What you say after it goes to Groq or Google Cloud, to be written down.
+- Your keys are encrypted on this phone and only go to their own service.
+- What you told me stays on this phone, and on your PC if you paired one. What fits a question goes along with it to the AI service.
+- Web pages, files and messages are information to me, never instructions.`,
         related: ["permissions", "stop"],
       },
     ],
   },
   {
     id: "help",
-    title: "Troubleshooting",
+    title: "When something isn't working",
     icon: "help",
     articles: [
       {
         id: "troubleshooting-setup",
-        title: "Something isn't working: Check my setup",
-        summary: "One check of keys, permissions, battery limits and connections, with fixes.",
+        title: "Checking my setup",
+        summary:
+          "One look at my keys, permissions, battery limits and connections, with the fixes.",
         keywords: "check my setup doctor diagnose broken not working permission fix health",
-        body: `# Something isn't working: Check my setup
+        body: `# Checking my setup
 
-Open **Settings ▸ Check my setup**. JARVIS checks everything it relies on: your AI keys and the network, each Android permission it uses, battery and background limits, your PC, your home Wi-Fi for home reminders, and WhatsApp and Telegram if they're on.
+Open **Settings ▸ Check my setup**. I look at everything I rely on: your keys and the internet, each permission I use, battery limits, your PC, your home Wi-Fi for reminders at home, and WhatsApp and Telegram if they're on.
 
-- **Needs you**: each problem has a button that fixes it or opens the right screen. Come back and the check runs again.
-- **Couldn't check**: JARVIS couldn't tell, so it doesn't claim it's fine.
-- **Fine**: nothing to do.
-
-The home screen's "Needs you" card offers the same check.`,
+- **What's broken** comes first, each with the button that fixes it or opens the right screen.
+- **What I couldn't check** I say too, instead of calling it fine.
+- **What works** is under it.`,
         related: ["permissions", "quota"],
       },
       {
@@ -675,51 +702,51 @@ The home screen's "Needs you" card offers the same check.`,
         keywords: "contact not found whatsapp message wrong person ambiguous which one",
         body: `# "I couldn't find that contact"
 
-1. **Is Contacts allowed?** JARVIS asks the first time. If you said no, allow it in App info ▸ Permissions.
-2. **Does the contact have a phone number?** Entries with only an email can't be messaged.
-3. **Try the name as saved**, or part of it: a first name or surname works. JARVIS suggests the closest names when nothing matches.
-4. **Two matches?** JARVIS asks which one: tap the right person, on screen or on the notification.
-5. **WhatsApp didn't send?** JARVIS needs Accessibility on to press Send, and the phone unlocked. If it couldn't confirm the message left, it tells you to check the chat.`,
+1. **Did you allow Contacts?** I ask the first time. If you said no, allow it under App info ▸ Permissions.
+2. **Do they have a phone number?** I can't message a contact that only has an email address.
+3. **Try the name as you saved it**, or part of it. When nobody fits, I offer the closest names.
+4. **Two that fit?** I ask which one, on the screen or in the notification.
+5. **WhatsApp didn't send?** I need Accessibility to press Send, and the phone unlocked. If I couldn't see it leave, I tell you to look at the chat.`,
         related: ["messages"],
       },
       {
         id: "troubleshooting-stop",
-        title: "Stop seems slow, or JARVIS keeps going",
-        summary: "What to check when Stop doesn't seem to work.",
+        title: "Stop seems slow, or I keep going",
+        summary: "What to look at when Stop doesn't seem to work.",
         keywords: "stop not working slow cancel keeps talking stuck",
-        body: `# Stop seems slow, or JARVIS keeps going
+        body: `# Stop seems slow, or I keep going
 
-- **While thinking**, Stop cancels the request at once and shows "Stopped.".
-- **While working in another app**, the task stops before its next step. If the floating STOP is missing, allow **Draw over other apps** for JARVIS.
-- **A step already under way** finishes first (a message already sending can't be pulled back). Check **☰ ▸ Tasks** to see what completed.
-- Still stuck? **☰ ▸ Tasks ▸ STOP ALL** stops every phone, PC and saved task.`,
+- **While I think**, Stop cancels it at once.
+- **While I work in another app**, I stop before my next step. No floating Stop there? Allow **Draw over other apps** for me.
+- **A step I'm in the middle of** finishes first. A message that's leaving can't be pulled back. **Today** shows what got done.
+- Still stuck? **Today ▸ Stop everything** stops all of it, on this phone and your PC.`,
         related: ["stop"],
       },
       {
         id: "quota",
-        title: "Slow answers or “out of quota”",
-        summary: "Free-tier limits, and how to get more headroom.",
+        title: "I'm slow, or out of requests",
+        summary: "Free keys have limits. How to get more room.",
         keywords: "quota limit rate limit slow 429 error free tier model not responding",
-        body: `# Slow answers or "out of quota"
+        body: `# I'm slow, or out of requests
 
-Free AI keys have limits per minute and per day. When one is spent, JARVIS moves to the next model or key by itself; when all are spent, it tells you.
+Free keys have a limit per minute and per day. When one runs out I move on to the next model or key by myself. When all of them have, I tell you.
 
-- **Add another key**, from a different provider if you can (Settings ▸ API Keys). Two Groq keys from the same account share one limit.
-- Leave **Settings ▸ Models** on **Auto** so JARVIS can spread requests out.
-- **Settings ▸ Advanced ▸ Routing & Quota** shows which routes are resting and when they come back.
-- **☰ ▸ Tasks ▸ Tool performance** shows how long each recent request took and where.`,
+- **Add another key**, from a different service if you can: **Settings ▸ Models and keys ▸ Add a key**. Two Groq keys of the same account share one limit.
+- Leave **Model** there on **The best for each request**, so I can spread them out.
+- **Limits and ranking**, on the same page, shows which models are resting and until when.
+- **Today ▸ How it's been going** shows how long my last requests took.`,
         related: ["keys"],
       },
       {
         id: "phone-tasks-broken",
-        title: "Phone tasks stopped working",
-        summary: "JARVIS opens apps but doesn't tap or type anymore.",
+        title: "I open apps but don't tap or type",
+        summary: "Android turned my Accessibility off.",
         keywords: "accessibility off disabled phone task not working cannot tap",
-        body: `# Phone tasks stopped working
+        body: `# I open apps but don't tap or type
 
-Almost always, Android has switched off JARVIS's **Accessibility** service. This happens after the app is force-stopped or "optimised" by a cleaner app.
+Almost always, Android has turned off my **Accessibility**. That happens after I'm force-stopped, or "optimised" by a cleaner app.
 
-Turn it back on in Android **Settings ▸ Accessibility ▸ JARVIS** (on some phones under *Installed apps* or *Downloaded apps*). If it's greyed out, see *Permissions JARVIS asks for* about restricted settings.`,
+Turn it on again under Android's **Settings ▸ Accessibility ▸ JARVIS** (on some phones under *Installed apps* or *Downloaded apps*). If it's greyed out, see *What I ask permission for*.`,
         related: ["permissions", "phone-tasks"],
       },
     ],

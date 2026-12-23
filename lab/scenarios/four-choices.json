@@ -19,7 +19,7 @@
     {"adb":["shell","cmd","statusbar","expand-notifications"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.systemui Rahul [^]*?\\nOpen JARVIS to choose"}}},
     {"adb":["shell","cmd","statusbar","collapse"]},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Neither"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

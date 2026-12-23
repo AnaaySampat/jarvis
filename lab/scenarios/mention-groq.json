@@ -16,17 +16,17 @@
     {"say":"Next time I mention travel or journey remind me just once to pack the passport"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"ui":{"text":"When you mention “travel” or “journey”"}}},
-    {"app":"back"},
+    {"tap":{"text":"Automations"}},
+    {"waitFor":{"ui":{"text":"You mention “travel” or “journey”"}}},
+    {"app":"out"},
     {"say":"La próxima vez que mencione viaje o viajar recuérdame una vez llevar el pasaporte"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}}
+    {"tap":{"text":"Automations"}}
   ],
   "expect": [
-    {"ui":{"text":"When you mention “travel” or “journey”"}},
-    {"ui":{"text":"When you mention “viaje” or “viajar”"}},
+    {"ui":{"text":"You mention “travel” or “journey”"}},
+    {"ui":{"text":"You mention “viaje” or “viajar”"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"travel\",\"journey\"\\][^}]*\"maxFires\":1"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"terms\":\\[\"viaje\",\"viajar\"\\][^}]*\"maxFires\":1"}},
     {"model":{"routes":["groq:200","groq:200","groq:200","groq:200"]}}

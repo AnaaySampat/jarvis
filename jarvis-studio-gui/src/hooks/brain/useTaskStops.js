@@ -172,7 +172,7 @@ export function useTaskStops({
         promptPermission: userInteractedRef.current && !taskCenterActive,
         onNeedsPermission: () =>
           pushWarning(
-            "Opening a system setting so JARVIS can show a STOP button over other apps — turn on “Draw over other apps”, then it'll appear whenever JARVIS is speaking or busy.",
+            "I’m opening an Android setting. Allow JARVIS there, and I can show a Stop button over other apps while I’m busy or talking.",
           ),
       },
     );

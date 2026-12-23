@@ -17,12 +17,10 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"name\":\"kite break\""}}},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"tap":{"text":"kite break"}},
-    {"tap":{"text":"Edit"}},
-    {"tap":{"text":"Run with JARVIS closed"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>Run with JARVIS closed"}}},
-    {"tap":{"text":"Save"}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"Kite break"}},
+    {"tap":{"text":"wait for your tap"}},
+    {"tap":{"text":"I do it by myself"}},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.routines\\.v1=[^\\n]*\"background\":true"}}},
     {"app":"swipe"},
     {"adb":["shell","settings","put","global","auto_time","0"]},
@@ -46,8 +44,8 @@
     {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Device locked)"}}},
     {"app":"open"},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Ideas"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"kite break\\s[^\\n]*ran today"}}}
+    {"tap":{"text":"Automations"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"[Kk]ite break\\s[^\\n]*ran today"}}}
   ],
   "expect": [
     {"device":{"dnd":"priority"}},

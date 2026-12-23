@@ -3,6 +3,30 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+The phone's pages moved on 2026-12-23. Where an older check names a place, look here:
+
+| Then | Now |
+|---|---|
+| Settings ▸ API Keys, Intelligence, Routing & Quota | Settings ▸ Models and keys (▸ Limits and ranking) |
+| Settings ▸ Devices ▸ Your PC, WhatsApp, Telegram | Devices ▸ Your PC, WhatsApp, Telegram |
+| Settings ▸ Devices ▸ What did I miss | Today ▸ What did I miss? |
+| Settings ▸ Devices ▸ MCP servers | Settings ▸ Advanced ▸ Tool servers |
+| Settings ▸ Files, Location, Calendar | Settings ▸ What I can use |
+| Settings ▸ Skills | Settings ▸ Advanced ▸ Guides I follow |
+| Settings ▸ Diagnostics, Ecosystem Health | Settings ▸ Advanced |
+| Settings ▸ About you | Memory ▸ What you told me |
+| Customize, Settings ▸ Interface | Settings ▸ Look |
+| Activities & gestures | Settings ▸ Hands-free |
+| Memory ▸ Playbooks | Automations (Record a demonstration: New automation ▸ Something you say) |
+| Learn from my phone tasks, App Atlas | Automations ▸ After a phone task ▸ Keep the steps for 14 days, Learn to repeat it |
+| Memory ▸ Learned phrasings, Contact picks, Approvals, Lessons | Memory ▸ What I’ve learned |
+| Ideas (routines, missions, standing and later reminders) | Automations |
+| Tasks, Tasks ▸ Tool performance, What works here | Today, Today ▸ How it’s been going |
+| Tasks ▸ a task's details, Save as a test case | Today ▸ the task ▸ More |
+| Chat, Recent chats, Saved chats | Open chat on the home, Chats |
+| Artifacts | Chats ▸ Things I made for you |
+| Remote PC & TV, Google Cast, the ⏻ sheet | Devices ▸ Your PC, the TV, the speaker, This phone |
+
 ## A timer and an alarm in one sentence (added 2026-12-23)
 
 - [ ] **With Clock not running.** Swipe Clock away, then say "Set a timer for 10 minutes and an alarm for 6am": Clock has
@@ -1378,23 +1402,49 @@ Build: an APK of branch `claude/new-home`. Seen only in desktop Chrome so far.
   talk, tap to send and at once Stop: nothing is sent. Type something during a phone task: Stop is still there.
 - [ ] **Large text and TalkBack.** Android font size at its largest: nothing is cut off. With TalkBack: the greeting is
   read, the orb is "Talk to JARVIS", the ring is skipped.
-- [ ] **Iron Man look and own background.** Appearance: both still look right and the reactor still talks and stops.
+- [ ] **Iron Man look and own background.** Settings ▸ Look: both still look right and the reactor still talks and stops.
 - [ ] **One Stop at a time.** While JARVIS speaks on home there's only the bar's Stop; open Settings or Memory and
   the floating Speaking / STOP banner appears there instead.
-- [ ] **The ☰.** It opens Chat, Memory, Skills, Ideas and every tool, on the installed app's saved top bar as well as
-  after Customize ▸ Reset. A request asked from home puts no dot on it; one answered while JARVIS was in the
-  background ("Hey Jarvis" from the lock screen) does, until the chat is opened. If the saved top bar has the old ⋮
-  Menu button, it opens the same menu.
+- [ ] **The ☰.** It opens Today, Chats, Memory, Automations, Devices and Settings, each with a line that is true. Back from
+  a page leads to it, Back again to the home. A request asked from home puts no dot on it; one answered while JARVIS
+  was in the background ("Hey Jarvis" from the lock screen) does, until the chat is opened.
 - [ ] **The + in the bar.** "Ask about a photo" opens the picker and asks about the photo (with what's typed, if
   anything). "Search the web" puts a Web chip in the bar; the next request, typed or spoken, searches the web, shows
   only your words in the bubble, and the chip goes. "Routines" opens a page of them: tap one to run it; "Edit
-  routines" opens Ideas.
-- [ ] **Reading files.** From the + and from Chat's paperclip: can you pick a `.md` file at all (Android may grey it
+  routines" opens Automations.
+- [ ] **Reading files.** From the + on the home and in a chat: can you pick a `.md` file at all (Android may grey it
   out)? A PDF with "what's this about?": a real summary (needs a Gemini route). A long `.txt`: the answer says it
   only read the start. A file containing "turn on the flashlight": JARVIS summarises it and the torch stays off. A
   follow-up question after a file doesn't see the file again (expected).
-- [ ] **Routines in Ideas.** ☰ ▸ Ideas: Run, Add a routine, edit and the two-tap Remove all work. A routine on the
-  home's list runs the same way.
+- [ ] **Routines in Automations.** ☰ ▸ Automations: Run it now, New automation ▸ Several things at once, every
+  underlined word of a routine, and More ▸ Delete it all work. A routine from the + runs the same way.
+
+## The new pages, questions and voice (added 2026-12-23)
+
+Build: an APK of branch `claude/new-home`. Seen only in desktop Chrome so far.
+
+- [ ] **"Hey Jarvis" twice.** Say it, and say it again while it listens: it goes on listening, with one beep and no
+  flash back to the home, and the command after it is answered.
+- [ ] **The orb follows your voice.** While it listens, by tap and by "Hey Jarvis": the wave is nearly flat when you are
+  quiet, rises with your words and sinks after them. The bars of the card over another app do the same.
+- [ ] **Questions.** A WhatsApp message, a call, one of two people with the same name, and a phone task that presses Send:
+  each is a sheet from the bottom with the exact words. Back and "no" send nothing; a tap beside it does nothing.
+  "Change the words" sends the changed ones.
+- [ ] **A question over another app.** During a phone task in another app the question shows there too, and answering it on
+  the notification closes it.
+- [ ] **Today.** A reminder, a routine and a phone task are on the line at the right times, with "now" between what is over
+  and what is coming. A running task is a card at the top and its Stop ends it. "What did I miss?" matches the phone's
+  notifications.
+- [ ] **A routine with JARVIS closed.** Tap "wait for your tap" on a routine ▸ "I do it by myself", set its time with
+  Android's clock, swipe JARVIS away: it runs, and Today says "Ran today".
+- [ ] **Teach by showing, from the new page.** Automations ▸ New automation ▸ Something you say ▸ Clock ▸ Start recording,
+  Finish, Save, then "Test it" three times: it counts one, two, ready, and asking for it works.
+- [ ] **Devices.** Pair the PC with the camera, see its screen, control it, and Back leads to its page. The TV's remote
+  moves the TV. Volume, Do Not Disturb and the flashlight on "This phone" do what they say.
+- [ ] **Settings save as you go.** Change the voice, a key and the look, close JARVIS and open it: all kept. A wrong key is
+  refused with the service's own reason and the old one still works.
+- [ ] **As light as before.** Against 3.2.0 on the same phone: the memory it uses, how smooth scrolling and opening a page
+  are, and the battery after an hour with the wake word on.
 
 ## Forced tool calls, the reply tool and one-step endings (added 2026-11-30)
 

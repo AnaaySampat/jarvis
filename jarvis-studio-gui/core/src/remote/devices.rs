@@ -1397,7 +1397,7 @@ fn tail(detail: &str) -> String {
 pub struct PlanFacts {
     pub pc_paired: bool,
     pub pc_online: bool,
-    /// "Let my phone and PC work together" is on.
+    /// "Work together with this phone" is on.
     pub link_on: bool,
     pub tv_paired: bool,
 }
@@ -1619,7 +1619,7 @@ fn plan_steps(steps_text: &str, facts: &PlanFacts) -> Result<Vec<PlanStep>, Stri
             }
             if link && !facts.link_on {
                 return Err(format!(
-                    "step {n} moves something between the phone and the PC, and \"Let my phone and PC work together\" is off (Settings ▸ Devices ▸ Your PC)"
+                    "step {n} moves something between the phone and the PC, and \"Work together with this phone\" is off (Devices ▸ Your PC)"
                 ));
             }
             Ok(())
@@ -2508,7 +2508,7 @@ mod tests {
             check_plan(r#"[{"kind": "pc.open", "url": "https://a.example"}]"#, &off)
                 .reason
                 .unwrap_or_default()
-                .contains("work together")
+                .contains("Work together")
         );
         assert!(check_plan(r#"[{"kind": "pc.task", "goal": "x"}]"#, &off).ok);
         let away = PlanFacts {

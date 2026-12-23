@@ -10,7 +10,7 @@
  * (capped, fenced, labelled untrusted). Here: the link, the clock, storage, the SHA-256
  * digest and the native signature check (`RemotePC.verifyHostSigned`).
  *
- * Off until the user turns it on (Settings ▸ Devices ▸ Your PC). The model reaches it
+ * Off until the user turns it on (Devices ▸ Your PC). The model reaches it
  * through one tool, `pc_tool` (tools/definitions/remote.ts, handlers/pc.ts), never
  * directly. A failed, refused or timed-out call is reported as failed, never as an empty
  * success (CLAUDE.md rule 3).
@@ -189,7 +189,7 @@ const OFF: ToolResult = {
   ok: false,
   error: "capability_unavailable",
   summary:
-    "Using your PC's read-only tools is off. The user can turn it on in Settings ▸ Devices ▸ Your PC.",
+    "Using your PC's read-only tools is off. The user can turn it on in Devices ▸ Your PC ▸ Let me look things up on it.",
 };
 
 export class PcToolsClient {

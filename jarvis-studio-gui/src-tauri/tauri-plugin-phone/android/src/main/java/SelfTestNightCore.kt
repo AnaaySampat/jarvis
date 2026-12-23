@@ -221,7 +221,7 @@ object SelfTestNightCore {
         return Outcome(
             file,
             "Overnight self-test: 1 check failed",
-            "Decision core failed. Open Settings ▸ Diagnostics to see why.",
+            "Decision core failed. Open Settings ▸ Advanced ▸ Self-test to see why.",
         )
     }
 }

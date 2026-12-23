@@ -1,20 +1,16 @@
-// CommandPalette.jsx — the desktop's Ctrl+K box (the header's search button on a
-// phone): one field that reaches every menu, setting page and quick action, and
+// CommandPalette.jsx — the desktop's Ctrl+K box (the phone has pages/Find.jsx): one field that reaches every menu, setting page and quick action, and
 // otherwise sends what you typed to JARVIS as a message. App builds the commands
 // (it owns the state they change).
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import Icon from "./Icon";
 import { rankCommands } from "../utils/commandSearch";
-import { useAndroidBack } from "../hooks/useAndroidBack";
-import { IS_MOBILE } from "../hooks/useAssistant";
 
 export default function CommandPalette({ commands, onClose, onAsk }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listRef = useRef(null);
   const q = query.trim();
-  useAndroidBack(true, onClose);
 
   const results = useMemo(() => {
     const ranked = rankCommands(commands, q);
@@ -64,13 +60,9 @@ export default function CommandPalette({ commands, onClose, onAsk }) {
         <div className="cmdk-input">
           <Icon name="search" size={17} />
           <input
-            autoFocus={!IS_MOBILE}
+            autoFocus
             value={query}
-            placeholder={
-              IS_MOBILE
-                ? "Search menus and actions, or ask…"
-                : "Search menus, settings and actions — or ask JARVIS…"
-            }
+            placeholder="Search menus, settings and actions — or ask JARVIS…"
             aria-label="Command"
             aria-controls="cmdk-list"
             spellCheck={false}
@@ -82,13 +74,7 @@ export default function CommandPalette({ commands, onClose, onAsk }) {
             }}
             onKeyDown={onKey}
           />
-          {IS_MOBILE ? (
-            <button type="button" className="cmdk-x" onClick={onClose} aria-label="Close">
-              <Icon name="close" size={17} />
-            </button>
-          ) : (
-            <kbd>Esc</kbd>
-          )}
+          <kbd>Esc</kbd>
         </div>
         <div className="cmdk-list" id="cmdk-list" role="listbox" ref={listRef}>
           {results.length === 0 && (
@@ -120,17 +106,15 @@ export default function CommandPalette({ commands, onClose, onAsk }) {
             );
           })}
         </div>
-        {!IS_MOBILE && (
-          <div className="cmdk-foot">
-            <span>
-              <kbd>↑</kbd>
-              <kbd>↓</kbd> move
-            </span>
-            <span>
-              <kbd>Enter</kbd> run
-            </span>
-          </div>
-        )}
+        <div className="cmdk-foot">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> move
+          </span>
+          <span>
+            <kbd>Enter</kbd> run
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -8,8 +8,8 @@ nothing here depends on reading the phone's code.
 The paired Windows PC lends the phone the read-only tools its connectors already have
 (search Gmail, list the calendar's events), so "any email from Rohan about the invoice?"
 can be answered from the phone while the PC holds the account. It is the first step of
-MASTERPLAN idea 12. The phone asks only when the user has turned on Settings ▸ Devices ▸
-Your PC ▸ "Let JARVIS use my PC's read-only tools" (off by default), and the model sees
+MASTERPLAN idea 12. The phone asks only when the user has turned on Devices ▸
+Your PC ▸ "Let me look things up on it" (off by default), and the model sees
 the tools as one tool, `pc_tool` (`list` or `call`).
 
 ## The files

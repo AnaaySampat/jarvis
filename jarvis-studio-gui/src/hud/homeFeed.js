@@ -116,7 +116,7 @@ function routineEvents(routines, now) {
         now: at,
       };
       return coreCall("schedule.routine_due_day", r, clock, 1) === today
-        ? [{ at, label: oneLine(r.name), source: "routine" }]
+        ? [{ at, label: oneLine(r.name), source: "routine", saved: r.updatedAt }]
         : [];
     });
   });
@@ -148,7 +148,12 @@ function missionEvents(missions, now) {
 }
 
 const reminderEvents = (reminders) =>
-  (reminders ?? []).map((r) => ({ at: r.at, label: oneLine(r.text), source: "reminder" }));
+  (reminders ?? []).map((r) => ({
+    at: r.at,
+    label: oneLine(r.text),
+    source: "reminder",
+    id: r.id,
+  }));
 
 /** Timers started in an Activity. "Activity" is what it calls one with no step. */
 const timerEvents = (timers) =>
@@ -182,22 +187,130 @@ function comingUp(sources, now, until) {
 
 /** The next twelve hours, for the ring. */
 export function homeEvents(sources, now, locale) {
-  return comingUp(sources, now, now + AHEAD_MS).map((e) => ({
-    ...e,
-    time: clockTime(e.at, locale),
+  return comingUp(sources, now, now + AHEAD_MS).map(({ at, label, source }) => ({
+    at,
+    label,
+    source,
+    time: clockTime(at, locale),
   }));
 }
 
 /** Today's agenda rows with no time on a clock, in the order they were added. One that says
  *  when in words keeps them: "Gym, after lunch". */
 export function untimedToday(agenda, now) {
-  const d = new Date(now);
-  const today = localISODate(d);
-  return (agenda?.[dayName(d.getDay())] ?? [])
-    .filter((it) => !clockOf(it) && (!it.date || it.date === today))
-    .map((it) => [taskWords(it.task), oneLine(it.time)])
-    .filter(([task]) => task)
-    .map((words) => words.filter(Boolean).join(", "));
+  return untimedRows(agenda, now).map((r) => [r.label, r.when].filter(Boolean).join(", "));
+}
+
+/** The same rows whole, with what changing or removing one needs. */
+export function untimedRows(agenda, now) {
+  const { day, items } = agendaOn(agenda, now, 0);
+  return items
+    .filter((it) => !clockOf(it))
+    .map((it) => ({
+      label: taskWords(it.task),
+      when: oneLine(it.time),
+      source: "agenda",
+      item: it,
+      day,
+    }))
+    .filter((r) => r.label);
+}
+
+/** The agenda's rows for the day `offset` days after `now`, and the name they are filed under. */
+function agendaOn(agenda, now, offset) {
+  const noon = new Date(onDay(now, offset, 12, 0));
+  const day = dayName(noon.getDay());
+  const date = localISODate(noon);
+  const rows = Array.isArray(agenda?.[day]) ? agenda[day] : [];
+  // A row from before there were dates means its next weekday: today, until the day is over.
+  return { day, items: rows.filter((it) => (it.date ? it.date === date : offset === 0)) };
+}
+
+// ── A whole day ──────────────────────────────────────────────────────────────
+
+/** The day `offset` days after `now`, midnight to midnight, for the Today page: what is on the
+ *  agenda, reminders the phone still holds, routines and missions with how they went.
+ *  `[{at, label, source, past, ...}]`, soonest first: `item` and `day` are the agenda
+ *  row's own and `id` the reminder's (what changing or cancelling one needs), `rings` an agenda
+ *  row that stands for a reminder, `missed` a routine that was due and hasn't run, `note` and
+ *  `status` a mission's check. */
+export function dayEvents(sources, now, offset = 0) {
+  const start = onDay(now, offset, 0, 0);
+  const end = onDay(now, offset + 1, 0, 0);
+  const date = localISODate(new Date(onDay(now, offset, 12, 0)));
+  const agenda = agendaOn(sources.agenda, now, offset);
+  const rows = agenda.items.flatMap((it) => {
+    const time = clockOf(it);
+    if (!time) return [];
+    return [
+      {
+        at: onDay(now, offset, ...time),
+        label: taskWords(it.task),
+        source: "agenda",
+        item: it,
+        day: agenda.day,
+        rings: /^Reminder: /.test(it.task),
+      },
+    ];
+  });
+  // A later-day reminder is on the agenda too: one row, with both ways to take it off.
+  for (const r of reminderEvents(sources.reminders)) {
+    if (!(r.at >= start && r.at < end)) continue;
+    const same = rows.find((e) => sameMoment(e, r));
+    if (same) Object.assign(same, { source: "reminder", id: r.id });
+    else rows.push(r);
+  }
+  rows.push(
+    ...routineEvents(sources.routines, now)
+      .filter((e) => e.at >= start && e.at < end && (e.at > now || !(e.saved > e.at)))
+      // The core only calls one due that hasn't run that day.
+      .map(({ saved: _, ...e }) => (e.at > now ? e : { ...e, missed: true })),
+    ...missionEvents(sources.missions, now).filter(
+      (e) => e.at > now && e.at >= start && e.at < end,
+    ),
+    ...timerEvents(sources.timers).filter((e) => e.at > now && e.at >= start && e.at < end),
+  );
+  if (offset === 0) rows.push(...ranToday(sources, now, date));
+  return rows
+    .filter((e) => Number.isFinite(e.at) && e.label)
+    .sort((a, b) => a.at - b.at)
+    .map((e) => ({ ...e, past: e.at <= now }));
+}
+
+/** Routines and missions whose time today has come: what is known of how they went. A routine
+ *  only keeps the day it last ran, so its row stands at the time it was due. */
+function ranToday({ routines, missions }, now, date) {
+  const ran = (routines ?? []).flatMap((r) => {
+    const [alarm] = routineAlarms([r]);
+    if (!alarm || r.lastRun !== date) return [];
+    const at = onDay(now, 0, alarm.hour, alarm.minute);
+    // Run by hand before its time: when is not known, so it isn't put anywhere.
+    return at <= now ? [{ at, label: oneLine(r.name), source: "routine" }] : [];
+  });
+  const checked = (missions ?? []).flatMap((m) =>
+    (m.log ?? [])
+      .filter((e) => localISODate(new Date(e.at)) === date)
+      .map((e) => ({
+        at: e.at,
+        label: oneLine(m.objective),
+        source: "mission",
+        note: oneLine(e.note || e.report),
+        status: e.status,
+      })),
+  );
+  return [...ran, ...checked];
+}
+
+const sameMoment = (a, b) =>
+  Math.floor(a.at / 60_000) === Math.floor(b.at / 60_000) &&
+  a.label.normalize("NFKC").toLowerCase() === b.label.normalize("NFKC").toLowerCase();
+
+/** Reminders for a day after `offset` days from `now`, soonest first. */
+export function laterReminders(reminders, now, offset = 1) {
+  const from = onDay(now, offset + 1, 0, 0);
+  return reminderEvents(reminders)
+    .filter((r) => r.at >= from && r.label)
+    .sort((a, b) => a.at - b.at);
 }
 
 // ── The sentences ────────────────────────────────────────────────────────────

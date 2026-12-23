@@ -90,7 +90,7 @@ export async function turn(
     }
     return {
       reply:
-        "Set up an AI provider in Settings → API Keys, then resend your request. You can read text and follow steps without a key.",
+        "Set up an AI provider in Settings ▸ Models and keys, then resend your request. You can read text and follow steps without a key.",
       toolResults: [],
     };
   }

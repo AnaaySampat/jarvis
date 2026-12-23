@@ -1,5 +1,5 @@
 /**
- * A fake MCP server for tests (mcp.test.ts, handlers/mcp.test.ts, McpSettings.test.jsx):
+ * A fake MCP server for tests (mcp.test.ts, handlers/mcp.test.ts, pages/settings/links.test.jsx):
  * Streamable HTTP as a `fetch`, answering JSON or an event stream, with a session id, an
  * optional bearer token, paged `tools/list` and a scripted `tools/call`.
  */

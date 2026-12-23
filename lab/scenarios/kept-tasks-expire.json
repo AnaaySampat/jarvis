@@ -15,19 +15,19 @@
   ],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"tap":{"text":"Learn from my phone tasks"}},
-    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}},
-    {"tap":{"text":"Close memory"}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}},
+    {"tap":{"text":"Keep the steps for 14 days"}},
+    {"waitFor":{"ui":{"text":"None yet. The next one I finish shows up here."}}},
+    {"app":"out"},
     {"say":"Open Papa's chat in Lab Messenger"},
     {"waitFor":{"log":{"tag":"JarvisTrace","matches":"kept a trace of "}},"ms":60000},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"1 of 1 recent phone task could become a playbook"}}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}},
+    {"waitFor":{"ui":{"text":"Forget all of them"}}},
     {"adb":["shell","settings","put","global","auto_time","0"]},
     {"adb":["shell","am","start","-a","android.settings.DATE_SETTINGS"]},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"com\\.android\\.settings Date\\n"}}},
@@ -40,14 +40,14 @@
     {"app":"swipe"},
     {"app":"open"},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}}
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}},
+    {"waitFor":{"ui":{"text":"None yet. The next one I finish shows up here."}}}
   ],
   "expect": [
-    {"ui":{"text":"No phone tasks kept yet"}},
+    {"ui":{"text":"None yet. The next one I finish shows up here."}},
     {"log":{"tag":"JarvisTrace","matches":"kept a trace of "}},
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*recent phone task could become)"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*Forget all of them)"}},
     {"messenger":{"direction":"out","count":0}}
   ]
 }

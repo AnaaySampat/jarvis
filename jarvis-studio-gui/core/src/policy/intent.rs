@@ -74,7 +74,7 @@ pub struct LoggedIntent {
     pub diff: IntentDiff,
 }
 
-/// A week of turns in numbers (Settings ▸ Diagnostics).
+/// A week of turns in numbers (Settings ▸ Advanced).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IntentSummary {
     pub turns: u32,

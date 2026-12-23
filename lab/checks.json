@@ -1,5 +1,15 @@
 [
   {
+    "id": "two-in-one-sentence-01",
+    "section": "A timer and an alarm in one sentence (added 2026-12-23)",
+    "title": "With Clock not running",
+    "where": "emulator",
+    "why": "Swiping Clock away and reading both from Android shows whether the second one arrived.",
+    "needs": [
+      "clock_app"
+    ]
+  },
+  {
     "id": "whatsapp-pc-01",
     "section": "WhatsApp commands and a real PC (added 2026-12-22)",
     "title": "PC on: only the PC answers",
@@ -4554,7 +4564,7 @@
   },
   {
     "id": "phone-home-01",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "First look",
     "where": "emulator",
     "why": "Fake weather and restored session data allow checking greeting, suggestions and bar position.",
@@ -4564,27 +4574,23 @@
   },
   {
     "id": "phone-home-02",
-    "section": "The redesigned phone home (added 2026-11-30)",
-    "title": "The bar and the keyboard",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "The keyboard",
     "where": "emulator",
     "why": "IME bounds and WebView controls expose keyboard clearance and the send action.",
     "needs": []
   },
   {
     "id": "phone-home-03",
-    "section": "The redesigned phone home (added 2026-11-30)",
-    "title": "The orb is the button",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Talk",
     "where": "person",
-    "why": "Someone must interrupt a spoken sentence and inspect the changing listening and Stop effects.",
-    "needs": [
-      "accessibility",
-      "voice",
-      "eyes"
-    ]
+    "why": "Listening needs a real voice at the microphone.",
+    "needs": []
   },
   {
     "id": "phone-home-04",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "The answer in place",
     "where": "emulator",
     "why": "Scripted replies, a cancelled send and view bounds expose history and reset behavior.",
@@ -4595,7 +4601,7 @@
   },
   {
     "id": "phone-home-05",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "One Stop at a time",
     "where": "emulator",
     "why": "Android TTS state and visible control counts reveal where Stop appears during navigation.",
@@ -4605,10 +4611,10 @@
   },
   {
     "id": "phone-home-06",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "The ☰",
     "where": "person",
-    "why": "A spoken wake from the lock screen must produce the background unread indicator.",
+    "why": "The dot needs an answer to a spoken wake word on the lock screen.",
     "needs": [
       "lockscreen",
       "voice"
@@ -4616,7 +4622,7 @@
   },
   {
     "id": "phone-home-07",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "The + in the bar",
     "where": "person",
     "why": "A spoken search must consume the web chip alongside the other menu paths.",
@@ -4627,7 +4633,7 @@
   },
   {
     "id": "phone-home-08",
-    "section": "The redesigned phone home (added 2026-11-30)",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
     "title": "Reading files",
     "where": "person",
     "why": "Someone must judge the Gemini PDF summary and check that file instructions stay inert.",
@@ -4638,10 +4644,160 @@
   },
   {
     "id": "phone-home-09",
-    "section": "The redesigned phone home (added 2026-11-30)",
-    "title": "Routines in Ideas",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Routines in Automations",
     "where": "emulator",
     "why": "Saved routines, run effects and confirmation state can be compared across both entry points.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-10",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Smooth and cool",
+    "where": "phone",
+    "why": "Only the real screen and chip show stutter and heat.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-11",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "A phone task",
+    "where": "emulator",
+    "why": "The steps on screen can be compared with what the task did.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-12",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Coming back",
+    "where": "emulator",
+    "why": "The emulator's clock can be moved past thirty minutes.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-13",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Something waiting",
+    "where": "phone",
+    "why": "Needs a request from a real WhatsApp chat.",
+    "needs": [
+      "real_whatsapp"
+    ]
+  },
+  {
+    "id": "phone-home-14",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Edited meanwhile",
+    "where": "phone",
+    "why": "Editing on the notification and answering in JARVIS needs a finger in both.",
+    "needs": [
+      "notification_access"
+    ]
+  },
+  {
+    "id": "phone-home-15",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Cancel and Stop while you talk",
+    "where": "person",
+    "why": "Needs a real voice at the microphone.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-16",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Large text and TalkBack",
+    "where": "person",
+    "why": "What is cut off and what is read aloud has to be seen and heard.",
+    "needs": []
+  },
+  {
+    "id": "phone-home-17",
+    "section": "The new phone home (added 2026-12-23, replaces the 2026-11-30 look)",
+    "title": "Iron Man look and own background",
+    "where": "person",
+    "why": "How they look has to be judged by eye.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-01",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "\"Hey Jarvis\" twice",
+    "where": "person",
+    "why": "Needs a real voice at the microphone.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-02",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "The orb follows your voice",
+    "where": "person",
+    "why": "Needs a real voice at the microphone.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-03",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "Questions",
+    "where": "emulator",
+    "why": "The stand-in messenger shows what was sent and what wasn't.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-04",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "A question over another app",
+    "where": "emulator",
+    "why": "The windows on screen show where the question is.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-05",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "Today",
+    "where": "emulator",
+    "why": "The page can be compared with the reminders, routines and tasks that made it.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-06",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "A routine with JARVIS closed",
+    "where": "emulator",
+    "why": "The clock can be moved and the effect read from Android.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-07",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "Teach by showing, from the new page",
+    "where": "emulator",
+    "why": "Recording and test runs work against the stand-in messenger.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-08",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "Devices",
+    "where": "phone",
+    "why": "The PC, the TV and the camera are real things.",
+    "needs": [
+      "pc"
+    ]
+  },
+  {
+    "id": "new-pages-09",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "Settings save as you go",
+    "where": "phone",
+    "why": "A wrong key has to be refused by the real service.",
+    "needs": []
+  },
+  {
+    "id": "new-pages-10",
+    "section": "The new pages, questions and voice (added 2026-12-23)",
+    "title": "As light as before",
+    "where": "phone",
+    "why": "Memory, smoothness and battery only mean something on the phone.",
     "needs": []
   },
   {

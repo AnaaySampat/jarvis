@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mapPointToScreen } from "../brain/remote/webrtcScreen";
 import { useAndroidBack } from "../hooks/useAndroidBack";
+import Icon from "./Icon";
+import "../pages/devices/devices.css";
 
 /* ANDROID FORK — Remote Desktop (live view + direct control).
  *
@@ -21,7 +23,7 @@ import { useAndroidBack } from "../hooks/useAndroidBack";
  * Coordinates are sent NORMALIZED 0–1000 over the whole desktop — the exact frame
  * the video covers — so the PC's computer.click_xy lands DPI/resolution-independent.
  * Direct input only takes effect while the PC is "armed" (its consent window); until
- * then the Arm button is the call to action and taps are refused server-side.
+ * then "Control it" is the call to action and taps are refused server-side.
  */
 
 const TAP_MOVE_TOL = 12; // px — movement under this (with a quick release) is a tap
@@ -31,6 +33,11 @@ const SCROLL_STEP = 44; // px of two-finger travel per scroll notch
 const LONG_PRESS_MS = 480; // ms — held still this long (no drag) = right-click
 const DRAG_MOVE_THROTTLE_MS = 40; // min gap between streamed "move" events during a drag
 let _rippleId = 0;
+
+const minutes = (seconds) => {
+  const n = Math.ceil(seconds / 60);
+  return n === 1 ? "1 minute" : `${n} minutes`;
+};
 
 // One game-pad button: HOLDS its key while pressed (key_down on touch, key_up on
 // release) so movement/modifiers behave like a real keyboard in games. Pointer
@@ -54,24 +61,12 @@ function GameKey({ label, keyName, onKey, wide }) {
   };
   return (
     <button
+      type="button"
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={release}
       onContextMenu={(e) => e.preventDefault()}
-      style={{
-        pointerEvents: "auto",
-        minWidth: wide ? 88 : 46,
-        height: 46,
-        margin: 3,
-        borderRadius: 8,
-        border: "1px solid rgba(120,180,255,0.5)",
-        background: down ? "rgba(80,180,255,0.55)" : "rgba(10,20,35,0.72)",
-        color: "#dff0ff",
-        fontWeight: 700,
-        fontSize: 13,
-        touchAction: "none",
-        userSelect: "none",
-      }}
+      className={`rd-key${wide ? " is-wide" : ""}${down ? " is-down" : ""}`}
     >
       {label}
     </button>
@@ -84,36 +79,26 @@ function GameKey({ label, keyName, onKey, wide }) {
 // (computer.key_down/up), so DirectInput games see them.
 function GamePad({ onKey }) {
   return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        pointerEvents: "none",
-        display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "space-between",
-        padding: 12,
-      }}
-    >
+    <div className="rd-pad">
       <div>
-        <div style={{ display: "flex", justifyContent: "center" }}>
+        <div className="rd-pad__row">
           <GameKey label="W" keyName="w" onKey={onKey} />
         </div>
-        <div style={{ display: "flex" }}>
+        <div className="rd-pad__row">
           <GameKey label="A" keyName="a" onKey={onKey} />
           <GameKey label="S" keyName="s" onKey={onKey} />
           <GameKey label="D" keyName="d" onKey={onKey} />
         </div>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: 210 }}>
-        <GameKey label="␣ Space" keyName="space" onKey={onKey} wide />
-        <GameKey label="⇧ Shift" keyName="shift" onKey={onKey} wide />
+      <div className="rd-pad__keys">
+        <GameKey label="Space" keyName="space" onKey={onKey} wide />
+        <GameKey label="Shift" keyName="shift" onKey={onKey} wide />
         <GameKey label="Ctrl" keyName="ctrl" onKey={onKey} />
         <GameKey label="E" keyName="e" onKey={onKey} />
         <GameKey label="R" keyName="r" onKey={onKey} />
         <GameKey label="F" keyName="f" onKey={onKey} />
         <GameKey label="Esc" keyName="esc" onKey={onKey} />
-        <GameKey label="⏎" keyName="enter" onKey={onKey} />
+        <GameKey label="Enter" keyName="enter" onKey={onKey} />
       </div>
     </div>
   );
@@ -386,80 +371,34 @@ export default function RemoteDesktop({
   const thinking = hudStatus === "thinking";
 
   const streaming = screenState === "streaming";
-  const stateLabel =
+  const now =
     screenState === "connecting"
-      ? "Connecting…"
-      : screenState === "streaming"
-        ? "Live"
+      ? "Connecting"
+      : streaming
+        ? controlArmed
+          ? `You control it${controlSecondsLeft ? `, ${minutes(controlSecondsLeft)} left` : ""}`
+          : "Live, watching only"
         : screenState === "failed"
-          ? "Couldn't connect"
-          : "Idle";
+          ? "Not connected"
+          : "Starting";
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        // Above the STOP pill (210) and the other fixed chrome that would otherwise
-        // show through. Matches `.settings-overlay` (270), the modal this replaces
-        // on-screen.
-        zIndex: 280,
-        background: "#05070c",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      {/* Top bar */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "10px 12px",
-          background: "rgba(10,16,26,0.9)",
-          borderBottom: "1px solid rgba(80,120,180,0.25)",
-        }}
-      >
-        <span style={{ fontWeight: 700, letterSpacing: 0.4, color: "#8fd0ff" }}>
-          REMOTE DESKTOP
-        </span>
-        <span style={{ fontSize: 12, opacity: 0.65 }}>{hostLabel}</span>
-        <span
-          style={{
-            marginLeft: "auto",
-            fontSize: 12,
-            color: streaming ? "#36d399" : "#e0a800",
-          }}
-        >
-          {stateLabel}
-        </span>
-        <button
-          onClick={onStop}
-          title="Stop JARVIS immediately — cancels any running task and disarms control"
-          style={{
-            marginLeft: 10,
-            padding: "6px 12px",
-            borderRadius: 6,
-            border: "1px solid #ff5c5c",
-            background: "rgba(255,60,60,0.16)",
-            color: "#ff8080",
-            fontWeight: 800,
-            fontSize: 12,
-            letterSpacing: 0.5,
-          }}
-        >
-          ■ STOP
+    <div className={`rd${controlArmed ? " is-armed" : ""}`}>
+      <div className="rd-top">
+        <button type="button" className="rd-back" aria-label="Back" onClick={onClose}>
+          <Icon name="arrowLeft" size={24} />
         </button>
-        <button className="settings-x" onClick={onClose} style={{ marginLeft: 6 }}>
-          ✕
+        <h2 title={hostLabel}>
+          Your PC’s screen
+          <small role="status">{now}</small>
+        </h2>
+        {/* Cancels whatever JARVIS is doing and ends control, armed or not. */}
+        <button type="button" className="rd-stop" onClick={onStop}>
+          Stop
         </button>
       </div>
 
-      {/* Video surface */}
-      <div
-        ref={surfaceRef}
-        style={{ position: "relative", flex: 1, overflow: "hidden", touchAction: "none" }}
-      >
+      <div ref={surfaceRef} className="rd-view">
         <video
           ref={videoRef}
           autoPlay
@@ -469,7 +408,6 @@ export default function RemoteDesktop({
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
           onTouchCancel={onTouchCancel}
-          style={{ width: "100%", height: "100%", objectFit: "contain", background: "#000" }}
         />
 
         {/* Tap/right-click feedback + a live dot tracking an in-progress drag —
@@ -489,20 +427,7 @@ export default function RemoteDesktop({
         {controlArmed && gamepad && <GamePad onKey={sendKey} />}
 
         {!streaming && (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#7a8aa0",
-              fontSize: 14,
-              textAlign: "center",
-              padding: 24,
-            }}
-          >
+          <div className="rd-wait">
             {screenState === "connecting" && (
               <div className="remote-progress-track">
                 <div className="remote-progress-fill" />
@@ -511,7 +436,7 @@ export default function RemoteDesktop({
             {screenState === "connecting"
               ? screenDetail || "Connecting to your PC…"
               : screenState === "failed"
-                ? "Couldn't connect to your PC's screen. Make sure it's turned on and on the same Wi-Fi — if you're on a different network, turn on the extra relay option in Remote PC settings."
+                ? `I couldn’t show your PC’s screen. Check that it’s on. If you’re on another network, both need Tailscale.${screenDetail ? ` (${screenDetail})` : ""}`
                 : "Starting…"}
           </div>
         )}
@@ -519,130 +444,80 @@ export default function RemoteDesktop({
         {/* Hidden input that raises the soft keyboard and forwards keystrokes. */}
         <input
           ref={kbdRef}
+          className="rd-hidden"
+          aria-label="Type on your PC"
+          tabIndex={-1}
           value=""
           onKeyDown={onKeyDown}
           onInput={onKbdInput}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }}
         />
       </div>
 
+      {streaming && (
+        <p className="rd-says">
+          {controlArmed
+            ? "Tap to click, hold for a right click, two fingers to scroll."
+            : "Nothing you tap reaches the PC until you choose to control it."}
+        </p>
+      )}
+      <div className="rd-keys">
+        {controlArmed ? (
+          <>
+            <button type="button" onClick={focusKeyboard}>
+              Keyboard
+            </button>
+            <button type="button" aria-pressed={gamepad} onClick={() => setGamepad((v) => !v)}>
+              Game keys
+            </button>
+            <button type="button" className="rd-end" onClick={onDisarm}>
+              Stop controlling
+            </button>
+          </>
+        ) : (
+          <button type="button" className="rd-go" onClick={() => onArm(15)} disabled={!streaming}>
+            Control it for 15 minutes
+          </button>
+        )}
+      </div>
+
       {/* Tell JARVIS what to do on THIS PC, without leaving the live view. */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "8px 12px",
-          background: "rgba(10,16,26,0.9)",
-          borderTop: "1px solid rgba(80,120,180,0.25)",
-        }}
-      >
-        <button
-          onClick={onTriggerListen}
-          title={listening ? "Listening… tap to stop" : "Speak a command to JARVIS"}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: "50%",
-            border: "1px solid rgba(80,160,255,0.4)",
-            background: listening ? "#ff5c5c" : "rgba(20,40,70,0.9)",
-            color: "#cfe8ff",
-            fontSize: 16,
-            flexShrink: 0,
-          }}
-        >
-          🎙
-        </button>
+      <div className="sp-bar">
         <input
           value={cmdText}
           onChange={(e) => setCmdText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") submitCommand();
           }}
-          placeholder={thinking ? "JARVIS is working on it…" : "Tell JARVIS what to do on this PC…"}
+          aria-label="Tell your PC what to do"
+          placeholder={
+            thinking ? "Working on it…" : listening ? "Listening…" : "Or tell it what to do"
+          }
+          enterKeyHint="send"
           disabled={thinking}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            padding: "8px 10px",
-            borderRadius: 6,
-            border: "1px solid rgba(80,120,180,0.35)",
-            background: "rgba(255,255,255,0.06)",
-            color: "#e8f2ff",
-            fontSize: 14,
-          }}
         />
-        <button
-          onClick={submitCommand}
-          disabled={!cmdText.trim() || thinking}
-          className="settings-save"
-          style={{
-            width: "auto",
-            padding: "8px 14px",
-            opacity: !cmdText.trim() || thinking ? 0.5 : 1,
-          }}
-        >
-          Send
-        </button>
-      </div>
-
-      {/* Control bar */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "10px 12px",
-          background: "rgba(10,16,26,0.95)",
-          borderTop: "1px solid rgba(80,120,180,0.25)",
-        }}
-      >
-        {controlArmed ? (
-          <>
-            <span style={{ fontSize: 12, color: "#36d399", fontWeight: 600 }}>
-              ● Control armed{controlSecondsLeft ? ` · ${Math.ceil(controlSecondsLeft / 60)}m` : ""}
-            </span>
-            <button className="dirlist-addbtn" onClick={onDisarm} style={{ marginLeft: "auto" }}>
-              Disarm
-            </button>
-          </>
+        {cmdText.trim() ? (
+          <button
+            type="button"
+            className="rd-send"
+            aria-label="Send"
+            onClick={submitCommand}
+            disabled={thinking}
+          >
+            <Icon name="arrowUp" size={22} strokeWidth={2} />
+          </button>
         ) : (
-          <>
-            <span style={{ fontSize: 12, color: "#e0a800" }}>View only — arm to control</span>
-            <button
-              className="settings-save"
-              onClick={() => onArm(15)}
-              style={{ marginLeft: "auto", width: "auto", padding: "8px 16px" }}
-              disabled={!streaming}
-            >
-              Arm control (15m)
-            </button>
-          </>
+          <button
+            type="button"
+            className={`rd-talk${listening ? " is-listening" : ""}`}
+            aria-label={listening ? "Stop and send" : "Talk"}
+            onClick={onTriggerListen}
+          >
+            <Icon name="mic" size={22} />
+          </button>
         )}
-        <button
-          className="hud-fixed-btn"
-          title="Show keyboard"
-          onClick={focusKeyboard}
-          disabled={!controlArmed}
-          style={{ opacity: controlArmed ? 1 : 0.4 }}
-        >
-          ⌨
-        </button>
-        <button
-          className="hud-fixed-btn"
-          title={gamepad ? "Hide game controls" : "Show game controls (WASD + keys)"}
-          onClick={() => setGamepad((v) => !v)}
-          disabled={!controlArmed}
-          style={{
-            opacity: controlArmed ? 1 : 0.4,
-            background: gamepad ? "rgba(80,180,255,0.4)" : undefined,
-          }}
-        >
-          🎮
-        </button>
       </div>
     </div>
   );

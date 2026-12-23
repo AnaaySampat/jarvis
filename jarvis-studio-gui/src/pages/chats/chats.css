@@ -1,0 +1,387 @@
+/* chats.css — the Chats page, one conversation, and the things JARVIS made. */
+.ch-find {
+  margin-bottom: var(--j-2);
+}
+.ch-find input::-webkit-search-cancel-button {
+  filter: invert(0.7);
+}
+.ch-list .pg-row__text > span,
+.ch-list .pg-row__text > small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ── small pictures of what was made ── */
+.ch-made {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(92px * var(--j-scale)), 1fr));
+  gap: var(--j-4) var(--j-3);
+  margin-top: var(--j-2);
+}
+.ch-made button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.ch-made button > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: var(--j-2);
+  font-size: var(--j-fs-s);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ch-made button:active .ch-preview {
+  opacity: 0.7;
+}
+.ch-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--j-r-thing);
+  background: var(--j-field);
+  pointer-events: none;
+}
+.ch-preview.is-big {
+  aspect-ratio: 4 / 5;
+}
+/* A page is laid out as wide as a phone, then made as small as its picture. */
+.ch-still {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+.ch-still iframe {
+  height: 720px;
+  border: 0;
+  transform-origin: 0 0;
+}
+/* Paper is white whatever the app's colours are: it is what comes out as the PDF. */
+.ch-paper,
+.ch-page {
+  background: #f7f8f6;
+  color: #17202e;
+}
+.ch-paper {
+  position: absolute;
+  inset: 0;
+  width: 300%;
+  height: 300%;
+  padding: 34px 32px;
+  transform: scale(0.3334);
+  transform-origin: 0 0;
+}
+.ch-preview--code pre {
+  margin: 0;
+  padding: 12px 10px;
+  color: var(--j-text-1);
+  font: 7px/1.55 var(--mono);
+  white-space: pre;
+}
+:is(.ch-paper, .ch-page) .doc-view {
+  color: inherit;
+  font: 400 var(--j-fs-m) / 1.5 var(--j-font);
+}
+:is(.ch-paper, .ch-page) .doc-view :is(h1, h2, h3, h4, h5, h6) {
+  color: inherit;
+  font-family: var(--j-font);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+:is(.ch-paper, .ch-page) .doc-view :is(h1, h2) {
+  font-size: calc(var(--j-fs-l) * 1.14);
+  line-height: 1.2;
+}
+:is(.ch-paper, .ch-page) .doc-view > :first-child {
+  margin-top: 0;
+}
+:is(.ch-paper, .ch-page) .doc-view ul {
+  padding-left: 1.1em;
+  list-style: disc;
+}
+.ch-paper .doc-view li,
+.ch-page .doc-view li {
+  list-style: inherit;
+}
+:is(.ch-paper, .ch-page) .doc-view ol {
+  padding-left: 1.4em;
+  list-style: decimal;
+}
+:is(.ch-paper, .ch-page) .doc-view :is(li, code, blockquote, th, td) {
+  color: inherit;
+}
+:is(.ch-paper, .ch-page) .doc-view :is(.table-block, .code-block, th) {
+  border-color: rgb(23 32 46 / 0.16);
+  background: rgb(23 32 46 / 0.05);
+}
+:is(.ch-paper, .ch-page) .doc-view :is(pre, code, .code-block__lang, .code-block__btn) {
+  color: inherit;
+  background: none;
+}
+
+/* ── one of them, whole ── */
+.ch-page {
+  margin-top: var(--j-4);
+  padding: 26px 24px 28px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.ch-note {
+  margin-top: var(--j-2);
+  color: var(--j-text-1);
+}
+.ch-window {
+  display: block;
+  width: 100%;
+  margin: var(--j-4) 0 var(--j-3);
+}
+.ch-window:active {
+  opacity: 0.75;
+}
+.ch-code,
+.ch-editor {
+  margin-top: var(--j-4);
+  border-radius: 14px;
+  background: var(--j-field);
+  color: var(--j-text-1);
+}
+.ch-code {
+  padding: var(--j-4);
+  overflow-x: auto;
+  font: 400 var(--j-fs-s) / 1.55 var(--mono);
+}
+html.app-mobile .pg.pg .ch-code code,
+html.app-mobile .pg.pg .ch-answer pre code {
+  font-size: inherit;
+  letter-spacing: 0;
+}
+html.app-mobile .pg.ch-edit .sp-body {
+  display: flex;
+  flex-direction: column;
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding-bottom: var(--j-3);
+}
+.ch-editor {
+  flex: 1;
+  width: 100%;
+  min-height: 200px;
+  padding: var(--j-4);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--j-line);
+  color: var(--j-text);
+  line-height: 1.5;
+  resize: none;
+}
+.ch-editor--code {
+  font: 400 var(--j-fs-s) / 1.55 var(--mono);
+}
+
+/* ── the conversation ── */
+html.app-mobile .pg.ch-chat .sp-foot {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+html.app-mobile .pg.ch-chat .sp-body {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+.ch-thread {
+  padding-top: var(--j-2);
+}
+/* The opening quote hangs in the margin, as on the home. */
+.ch-asked .ph-q::before {
+  position: absolute;
+  margin-left: -0.48em;
+}
+.ch-asked .ph-q {
+  white-space: pre-wrap;
+}
+.ch-thread > * + .ch-asked {
+  margin-top: 36px;
+}
+.ch-asked img {
+  display: block;
+  max-width: 62%;
+  max-height: 260px;
+  margin-bottom: var(--j-2);
+  border-radius: var(--j-r-thing);
+}
+.ch-thread .ch-answer {
+  color: var(--j-text);
+}
+.ch-answer .table-block,
+.ch-answer .code-block {
+  box-shadow: none;
+}
+.ch-answer .code-block pre {
+  padding-top: 2px;
+}
+.ch-answer + .ch-answer {
+  margin-top: var(--j-4);
+}
+.ch-copy {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -6px 0 -14px -14px;
+  border-radius: 24px;
+  color: var(--j-text-2);
+}
+.ch-copy:active {
+  background: var(--j-pressed);
+}
+.ch-wait {
+  margin-top: var(--j-2);
+  color: var(--j-text-1);
+  font-size: var(--j-fs-l);
+  font-weight: 500;
+}
+.ch-agents {
+  margin-top: var(--j-4);
+  padding-left: var(--j-4);
+  box-shadow: inset 1.5px 0 0 var(--j-line);
+  color: var(--j-text-1);
+  overflow-wrap: anywhere;
+}
+.ch-agents li {
+  padding-top: 4px;
+}
+.ch-setup {
+  display: grid;
+  gap: var(--j-3);
+  margin-top: var(--j-5);
+}
+.ch-end {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  transform: translateX(-50%);
+  border-radius: 22px;
+  background: var(--j-raised);
+  font-weight: 500;
+}
+.ch-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--j-3);
+  padding: 0 var(--j-edge);
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.ch-mode .pg-link {
+  flex: none;
+}
+/* Who answers: the row the desktop has too, in this page's look. */
+html.app-mobile .pg.ch-chat .agent-row {
+  gap: var(--j-2);
+  margin: 0;
+  padding: 0 14px 4px;
+  scroll-padding-inline: 14px;
+}
+html.app-mobile .pg.ch-chat .agent-chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--j-field);
+  color: var(--j-text-1);
+  font: 400 var(--j-fs-s) / 1 var(--j-font);
+}
+html.app-mobile .pg.ch-chat .agent-chip.is-on {
+  background: var(--j-pressed);
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+  color: var(--j-text);
+}
+html.app-mobile .pg.ch-chat .agent-pc {
+  border: 0;
+  background: none;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.ch-bar textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 6px;
+  border: 0;
+  background: none;
+  color: var(--j-text);
+  line-height: 24px;
+  resize: none;
+  scrollbar-width: none;
+}
+html.app-mobile .pg .ch-bar textarea:focus-visible {
+  outline: none;
+}
+.ch-bar:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--j-accent);
+}
+.ch-bar {
+  align-items: flex-end;
+}
+.pg .ch-bar > button.ch-bar__tool,
+.pg .ch-bar > button.ch-bar__send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: var(--j-text-2);
+}
+.pg .ch-bar > button.ch-bar__send {
+  background: var(--j-accent);
+  color: var(--j-on-accent);
+}
+.pg .ch-bar > button.ch-bar__stop {
+  flex: none;
+  color: var(--j-stop);
+}
+.ch-bar .is-listening {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--j-accent) 55%, transparent);
+}
+
+/* The card an answer carries for something it made (Artifacts.jsx): a receipt, not a button bar. */
+html.app-mobile .artifact-card {
+  min-height: 60px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-field);
+  color: var(--j-text);
+  font-family: var(--j-font);
+}
+html.app-mobile .artifact-card:active {
+  background: var(--j-pressed);
+}
+html.app-mobile .artifact-card__ico,
+html.app-mobile .artifact-card > .icon {
+  display: none;
+}
+html.app-mobile .artifact-card__title {
+  font-size: var(--j-fs-m);
+  font-weight: 500;
+  white-space: normal;
+}
+html.app-mobile .artifact-card__text small {
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.ch-answer .chat-md ul > li::before {
+  box-shadow: none;
+}

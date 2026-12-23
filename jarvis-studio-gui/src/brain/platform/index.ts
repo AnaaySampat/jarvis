@@ -1122,7 +1122,7 @@ async function missed(
       ok: false,
       error: "event_log_off",
       summary:
-        "I'm not keeping a log of your notifications, so I can't say what you missed. You can turn it on in Settings ▸ Devices ▸ What did I miss: it keeps a week, on this phone only.",
+        "I'm not keeping a log of your notifications, so I can't say what you missed. You can turn it on in Today ▸ What did I miss?: it keeps a week, on this phone only.",
     };
   if (!res.ok) return toResult(res);
   const items = res.items ?? [];
@@ -1541,7 +1541,8 @@ export const androidPlatform: Platform = {
       if (!folder) {
         return {
           ok: false,
-          summary: "No folder has been granted yet — choose one in Settings ▸ Storage & Privacy.",
+          summary:
+            "No folder has been granted yet — choose one in Settings ▸ What I can use ▸ One folder.",
           error: "not_implemented",
         };
       }
@@ -1563,7 +1564,8 @@ export const androidPlatform: Platform = {
       if (!folder) {
         return {
           ok: false,
-          summary: "No folder has been granted yet — choose one in Settings ▸ Storage & Privacy.",
+          summary:
+            "No folder has been granted yet — choose one in Settings ▸ What I can use ▸ One folder.",
           error: "not_implemented",
         };
       }

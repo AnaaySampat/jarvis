@@ -1,0 +1,41 @@
+/* Things to say: what a saying still needs, and what a tool answered. */
+.say-needs {
+  display: block;
+  margin-top: 1px;
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+}
+.say-out {
+  padding-bottom: var(--j-3);
+  color: var(--j-text-1);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.say-out.is-bad {
+  color: var(--j-stop);
+}
+.say-qr {
+  padding-bottom: var(--j-3);
+}
+.say-qr .pg-link:disabled {
+  color: var(--j-text-2);
+}
+.say-qr figure {
+  margin: var(--j-4) auto;
+  width: fit-content;
+  text-align: center;
+}
+.say-qr img {
+  display: block;
+  border-radius: var(--j-r-thing);
+}
+.say-qr figcaption {
+  max-width: 220px;
+  margin-top: var(--j-2);
+  color: var(--j-text-2);
+  font-size: var(--j-fs-s);
+  overflow-wrap: anywhere;
+}
+.say-qr .pg-field + .pg-note {
+  margin-top: var(--j-2);
+}

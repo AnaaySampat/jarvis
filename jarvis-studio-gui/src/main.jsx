@@ -24,6 +24,8 @@ import BrowserPanel from "./components/BrowserPanel";
 import ControlOverlay from "./components/ControlOverlay";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { isMobileViewport } from "./utils/isMobileViewport";
+import { IS_MOBILE } from "./utils/phone";
+import { followTextScale } from "./utils/textScale";
 import { initCore } from "./brain/core";
 import { bootTimes } from "./boot/bootTimes";
 import "./theme.css";
@@ -64,6 +66,8 @@ const root =
   ) : (
     <App />
   );
+
+if (IS_MOBILE) followTextScale();
 
 // The brain's decisions run in the Rust core (WebAssembly, src/brain/core.ts), which
 // has to be loaded before anything renders and calls into it. Should it ever fail, the

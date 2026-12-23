@@ -33,9 +33,6 @@
 .btn--danger.is-armed, .btn--danger.is-armed:hover { color: #fff; background: #d6455a; border-color: #ff5468;
   box-shadow: 0 0 14px rgba(255,84,104,.35); }
 .btn--sm { height: 28px; padding: 0 10px; font-size: 12px; gap: 6px; }
-.btn--icon { width: 34px; padding: 0; }
-.btn--sm.btn--icon { width: 28px; }
-.btn--block { align-self: stretch; width: 100%; }
 
 /* ── Fields ──────────────────────────────────────────────────────────────── */
 .field {
@@ -210,11 +207,6 @@ input.sw:disabled { opacity: .45; cursor: default; }
   border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: blink 1s ease-in-out infinite; }
 
 /* ── Customize ───────────────────────────────────────────────────────────── */
-.settings-panel.cz { width: min(680px, 94vw); max-height: 90vh; padding: 0; gap: 0; overflow: hidden; }
-.activity-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
-  padding: 20px 24px 14px; border-bottom: 1px solid var(--border-soft); }
-.activity-hd h2 { font-family: var(--body); font-size: 17px; font-weight: 600; color: var(--text-pri); }
-.activity-hd p { margin-top: 4px; font-size: 12.5px; color: var(--text-sec); line-height: 1.5; }
 .cz-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 20px; display: flex; flex-direction: column; gap: 20px; }
 .cz-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cz-sec h3 { font-family: var(--body); font-size: 13px; font-weight: 600; color: var(--text-pri); }
@@ -303,7 +295,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .cz-foot .btn { align-self: center; }
 
 @media (max-width: 720px) {
-  .cz-two, .cz-rails, .cz-look { grid-template-columns: 1fr; }
+  .cz-look { grid-template-columns: 1fr; }
   .cz-bgs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -339,27 +331,6 @@ input.sw:disabled { opacity: .45; cursor: default; }
   font-size: 13px; color: var(--text-sec); }
 .cz-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle;
   background: var(--sw); box-shadow: 0 0 8px var(--sw); }
-.cz-menu-blip { justify-self: center; }
-.cz-note--after { margin-top: 0; }
-.cz-blip-hero { align-items: center; text-align: center; gap: 6px; padding: 18px 12px 14px; border-radius: 14px;
-  background: radial-gradient(70% 80% at 50% 40%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 75%),
-    var(--sp-well, rgba(255,255,255,.03));
-  border: 1px solid var(--sp-line, var(--border-soft)); }
-.cz-blip-hero .cz-note { margin: 0; }
-.cz-blip-name { font-family: var(--body); font-size: 18px; font-weight: 600; color: var(--text-pri); }
-.cz-pet-row { min-height: 52px; padding: 8px 12px; }
-.cz-facts { display: flex; flex-direction: column; margin: 0; border-radius: 10px; overflow: hidden;
-  border: 1px solid var(--border-soft); background: var(--bg-elevated); }
-.cz-fact { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 9px 12px; }
-.cz-fact + .cz-fact { border-top: 1px solid var(--border-soft); }
-.cz-fact dt { font-size: 12.5px; color: var(--text-sec); }
-.cz-fact dd { margin: 0; font-size: 13px; color: var(--text-pri); }
-.cz-moods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.cz-mood { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px;
-  border-radius: 10px; background: var(--bg-elevated); border: 1px solid var(--border-soft); text-align: center; }
-.cz-mood-l { font-size: 12.5px; font-weight: 500; color: var(--text-pri); }
-.cz-mood-w { font-size: 11px; line-height: 1.3; color: var(--text-muted); }
-@media (max-width: 380px) { .cz-moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ── Phone: warnings under the header, dialogs inside the screen ── */
 @media (max-width: 640px), (pointer: coarse) {
@@ -382,16 +353,8 @@ input.sw:disabled { opacity: .45; cursor: default; }
   }
 }
 
-/* ── Phone: the palette fills the top of the screen, controls are thumb-sized ── */
+/* ── Phone: controls are thumb-sized ── */
 @media (max-width: 640px) {
-  .cmdk-overlay { padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 0; }
-  .cmdk { width: 100%; max-height: 72dvh; }
-  .cmdk-item { min-height: 44px; }
-  .cmdk-input input { font-size: 16px; }
-  .cmdk { border-radius: var(--radius-lg); }
-  .cmdk-x { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -12px -12px 0;
-    border: none; border-radius: var(--radius-md); background: none; color: var(--text-sec); }
-  .cmdk-x:active { background: var(--surface-3); color: var(--text-pri); }
   .seg-btn { height: 34px; }
   .btn { height: 38px; }
   .btn--sm { height: 32px; }

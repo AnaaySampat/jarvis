@@ -135,7 +135,7 @@ fn permission(
             id,
             Status::Unknown,
             denied.0,
-            "Not checked: the phone didn't say. Reopen JARVIS and check again.",
+            "Not checked: the phone didn't say. Close me, open me again and look once more.",
         ),
     }
 }
@@ -160,7 +160,7 @@ pub fn check(f: &Facts) -> Report {
                 "keys",
                 Status::Fix,
                 "No AI key yet",
-                "JARVIS needs one to think. A free Gemini key takes a minute.",
+                "I need one to think. A free Gemini key takes a minute.",
             ),
             "keys",
             "Add a key",
@@ -187,7 +187,7 @@ pub fn check(f: &Facts) -> Report {
             "App control is on",
             (
                 "App control is off",
-                "Without it JARVIS can't open apps, tap or type for you, or read the screen.",
+                "Without it I can't open apps, tap or type for you, or read the screen.",
             ),
             "accessibility",
         ));
@@ -221,9 +221,9 @@ pub fn check(f: &Facts) -> Report {
         let needs_access = f.whatsapp || f.message_waiting > 0;
         if needs_access || f.notification_access == Some(true) {
             let why = match (f.whatsapp, f.message_waiting > 0) {
-                (true, _) => "WhatsApp on the phone is on, but JARVIS can't see any messages.",
-                (false, true) => "A standing reminder waits for a message JARVIS can't see.",
-                _ => "JARVIS can't read your notifications when you ask.",
+                (true, _) => "WhatsApp on the phone is on, but I can't see any messages.",
+                (false, true) => "A standing reminder waits for a message I can't see.",
+                _ => "I can't read your notifications when you ask.",
             };
             items.push(permission(
                 "notification_access",
@@ -240,7 +240,7 @@ pub fn check(f: &Facts) -> Report {
                 "Calendar allowed",
                 (
                     "Calendar access is off",
-                    "Agenda items can't be added to your phone's calendar: JARVIS opens a draft \
+                    "Agenda items can't be added to your phone's calendar: I open a draft \
                      for you instead.",
                 ),
                 "app_permissions",
@@ -251,9 +251,9 @@ pub fn check(f: &Facts) -> Report {
                 item(
                     "background",
                     Status::Fix,
-                    "Android may pause JARVIS",
+                    "Android may pause me",
                     "Battery saving can stop the wake word, phone tasks and reminders while \
-                     JARVIS is in the background.",
+                     I'm in the background.",
                 ),
                 "background",
                 "Allow",
@@ -276,9 +276,9 @@ pub fn check(f: &Facts) -> Report {
                     item(
                         "home_wifi",
                         Status::Fix,
-                        "JARVIS doesn't know your home Wi-Fi",
-                        "Something waits for you to get home, and it can't happen yet. Tap \
-                         this while you're at home, on your Wi-Fi.",
+                        "I don't know your home Wi-Fi",
+                        "Something waits for you to get home, and it can't happen yet. Tell \
+                         me while you're at home, on your Wi-Fi.",
                     ),
                     "home_wifi",
                     "This Wi-Fi is home",
@@ -317,7 +317,7 @@ pub fn check(f: &Facts) -> Report {
             "pc",
             Status::Unknown,
             "Your PC is offline",
-            "It may be asleep or off; JARVIS can wake it if Wake-on-LAN is set up.",
+            "It may be asleep or off. I can wake it if Wake-on-LAN is set up.",
         )),
     }
 
@@ -349,7 +349,7 @@ pub fn check(f: &Facts) -> Report {
                     "telegram",
                     Status::Fix,
                     "Another program reads the Telegram bot",
-                    "Only one program can read a bot: stop the other, or give JARVIS its own bot.",
+                    "Only one program can read a bot: stop the other, or give me my own bot.",
                 ),
                 "telegram",
                 "Open Telegram settings",

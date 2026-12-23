@@ -101,7 +101,7 @@ export function makeDeps(
     onAgentEvent: opts.onAgentEvent,
     onUiCommand: opts.onUiCommand,
     onFallback: opts.onFallback,
-    // This request's STOP, or the global one (overlay, Tasks ▸ Stop all).
+    // This request's STOP, or the global one (overlay, Today ▸ Stop everything).
     shouldStopPhoneTask: () =>
       request?.signal?.aborted === true || opts.shouldStopPhoneTask?.() === true,
     ...(request?.signal ? { signal: request.signal } : {}),

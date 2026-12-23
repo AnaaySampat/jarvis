@@ -6,7 +6,7 @@
   "needs": ["no-keys"],
   "steps": [{"say":"What is the capital of Peru?"}],
   "expect": [
-    {"reply":{"contains":"Set up an AI provider in Settings → API Keys, then resend your request."}},
+    {"reply":{"contains":"Set up an AI provider in Settings ▸ Models and keys, then resend your request."}},
     {"model":{"chat":0,"operator":0,"other":0,"check":0}}
   ]
 }

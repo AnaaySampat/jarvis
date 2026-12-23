@@ -4,7 +4,7 @@
  *
  * - `devices` `status` reads where each device is; it asks nothing.
  * - `devices` `continue_on_pc` / `send_to_pc` / `get_from_pc` act on the PC: each needs the
- *   switch "Let my phone and PC work together", then the phone's yes (approveDeviceAct),
+ *   switch "Work together with this phone", then the phone's yes (approveDeviceAct),
  *   then reports exactly what the PC answered (remote/deviceLink.ts, core
  *   remote/devices.rs).
  * - `device_plan` checks a whole plan in the Rust core, then runs its steps in order, each
@@ -115,8 +115,8 @@ async function status(deps: DispatchDeps): Promise<ToolResult> {
   }
   const switchLine = deps.remote
     ? link?.on
-      ? "“Let my phone and PC work together” is on: links, text and files can move between them."
-      : "“Let my phone and PC work together” is off (Settings ▸ Devices ▸ Your PC): nothing moves between them until the user turns it on."
+      ? "“Work together with this phone” is on: links, text and files can move between them."
+      : "“Work together with this phone” is off (Devices ▸ Your PC): nothing moves between them until the user turns it on."
     : "";
   return { ok: true, summary: [devicesNote(lines), switchLine].filter(Boolean).join("\n") };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
+import Icon from "./Icon";
 import "./chat-tool-activity.css";
 
 const LABELS = {
@@ -62,7 +63,8 @@ export default function ChatToolActivity({ rows = [], finished = false, onOpenTa
         </span>
         <span className="chat-tools-overview">
           {!finished ? "Working…" : `${completed} completed`}
-          {attention ? " · Needs attention" : ""} {expanded ? "⌃" : "⌄"}
+          {attention ? ", needs attention" : ""}
+          <Icon name={expanded ? "chevronUp" : "chevronDown"} size={16} />
         </span>
       </button>
       {visible.length > 0 && (
@@ -79,7 +81,9 @@ export default function ChatToolActivity({ rows = [], finished = false, onOpenTa
                     <code>{row.tool}</code>
                   </span>
                   <span className="chat-tool-state">
-                    {row.attached && row.state === "unconfirmed" ? "Attached. Tap Send in WhatsApp." : LABELS[row.state] || "Unconfirmed"}
+                    {row.attached && row.state === "unconfirmed"
+                      ? "Attached. Tap Send in WhatsApp."
+                      : LABELS[row.state] || "Unconfirmed"}
                   </span>
                 </summary>
                 <dl className="chat-tool-details">

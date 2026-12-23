@@ -9,7 +9,6 @@ vi.mock("../platform", () => ({
 
 import {
   assessTraces,
-  coverageLine,
   defaultPlaybookName,
   listTraces,
   makePlaybookFromTrace,
@@ -77,7 +76,7 @@ describe("learning from phone tasks", () => {
     expect(list[0].appLabel).toBe(PKG);
   });
 
-  it("says how many recent tasks could become playbooks, and why the others can't", () => {
+  it("says which recent tasks could become playbooks, and why the others can't", () => {
     const risky = trace();
     (risky.events[2] as { risk: string }).risk = "R2";
     const assessed = assessTraces([trace(), risky]);
@@ -89,11 +88,6 @@ describe("learning from phone tasks", () => {
     ]);
     expect(assessed[1].compiled.ok).toBe(false);
     expect(assessed[1].compiled.problems[0]).toContain("needed your OK");
-    expect(coverageLine(assessed)).toBe("1 of 2 recent phone tasks could become a playbook.");
-    expect(coverageLine([])).toContain("No phone tasks kept yet");
-    expect(coverageLine([assessed[1]])).toBe(
-      "Your 1 recent phone task can't become a playbook yet.",
-    );
   });
 
   it("makes a candidate playbook from a trace and forgets the trace", async () => {

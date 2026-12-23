@@ -73,7 +73,7 @@ describe("devices status", () => {
   it("says when the switch is off", async () => {
     const { run } = await setUp({ on: false });
     const r = await run("devices", { action: "status" });
-    expect(r.summary).toMatch(/is off \(Settings ▸ Devices ▸ Your PC\)/);
+    expect(r.summary).toMatch(/is off \(Devices ▸ Your PC\)/);
   });
 });
 

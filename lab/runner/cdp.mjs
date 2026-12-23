@@ -79,7 +79,7 @@ async function seed({settings, keys}) {
 
 function submit(text) {
   const input = document.querySelector("form.ph-field input[aria-label='Ask JARVIS']");
-  if (!input?.getClientRects().length || input.disabled || document.querySelector(".perm-dialog")) return false;
+  if (!input?.getClientRects().length || input.disabled || document.querySelector("[role=alertdialog]")) return false;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,text);
   input.dispatchEvent(new Event("input",{bubbles:true}));
   if (!input.form.querySelector(".ph-go--send")) return false;
@@ -234,12 +234,20 @@ export async function webview(device) {
         await press(client,at,text);
         return field ? {focus:()=>js(look,{op:"focused",text})} : true;
       },
+      /** Back out of JARVIS's own pages to its home, one page at a time, as the arrow does. */
+      async out() {
+        await until("JARVIS home",async () => {
+          const way = await js(()=>[...document.querySelectorAll(".sp[aria-modal]")].at(-1)?.querySelector(".sp-back,.sp-close")?.getAttribute("aria-label") ?? "");
+          if (way) await this.tap(way);
+          return !way;
+        });
+      },
       text: () => js(look,{op:"text"}),
       dump: () => js(look,{op:"dump"}),
       storage: () => js(()=>Object.entries(localStorage).map(([k,v])=>k + "=" + v).join("\n")),
       hidden: () => js(()=>document.visibilityState !== "visible"),
       reply: () => js(()=>document.querySelector(".ph-a[aria-live]")?.innerText ?? ""),
-      idle: () => js(()=>!document.querySelector(".ph-wait,.perm-dialog") && 
+      idle: () => js(()=>!document.querySelector(".ph-wait,[role=alertdialog]") && 
         (!!document.querySelector(".ph--answer") || !document.querySelector(".ph-q"))),
     };
   } catch (err) { await close(); throw err; }

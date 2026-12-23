@@ -32,10 +32,10 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Priya on WhatsApp saying see you soon"},
     {"waitFor":{"ui":{"text":"Send to Priya Mehta"}}},
-    {"waitFor":{"ui":{"text":"As before for “Priya”. Cancel if you meant someone else."}}},
+    {"waitFor":{"ui":{"text":"You picked this one before for “Priya”. Say no if you meant someone else."}}},
     {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
     {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
-    {"tap":{"text":"Cancel"}},
+    {"tap":{"text":"Don’t send"}},
     {"waitFor":{"reply":{"contains":"won't assume “Priya” means Priya Mehta next time"}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Priya on WhatsApp saying blue kite"},
@@ -43,7 +43,7 @@
     {"waitFor":{"ui":{"text":"Priya Shah"}}},
     {"waitFor":{"ui":{"text":"Priya Mehta"}}},
     {"waitFor":{"notification":{"title":"Which Priya?"}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Neither"}}
   ],
   "expect": [
     {"messenger":{"chat":"Priya Mehta","direction":"out","text":"hi","attachments":0,"count":1}},

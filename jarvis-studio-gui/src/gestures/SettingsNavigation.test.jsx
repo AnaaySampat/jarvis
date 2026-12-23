@@ -3,16 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Settings from "../components/Settings";
 import { defaults } from "./engine";
 
-vi.mock("../hooks/useAssistant", () => ({ IS_MOBILE: true }));
 vi.mock("../hooks/useAndroidBack", () => ({ useAndroidBack: vi.fn() }));
-vi.mock("../brain/platform", () => ({
-  getGrantedFolder: () => null,
-  pickGrantedFolder: vi.fn(),
-  requestCalendarPermission: vi.fn(),
-  requestNotificationAccess: vi.fn(),
-}));
+vi.mock("../brain/platform", () => ({ requestCalendarPermission: vi.fn() }));
 vi.mock("../brain/quota", () => ({ snapshot: () => ({ benched: [] }) }));
-vi.mock("../brain/schedule/routines", () => ({ listRoutines: () => [] }));
 
 beforeEach(() => {
   vi.stubGlobal("window", {
@@ -62,8 +55,6 @@ it("opens the shared activity workspace from Settings and the Voice link", async
   const open = vi.fn();
   const view = await render("voice", open);
   expect(view.root.findAllByProps({ "aria-label": "Gesture controls" })).toHaveLength(0);
-  const advanced = navButtons(view).find((node) => titleOf(node) === "Advanced");
-  await act(async () => advanced.props.onClick());
   const entry = navButtons(view).find((node) => titleOf(node) === "Activities & gestures");
   await act(async () => entry.props.onClick());
   expect(open).toHaveBeenCalledOnce();
@@ -85,30 +76,4 @@ it("finds the Activities entry using camera, practice and motion", async () => {
     expect(nav.findAllByType("button").map(titleOf)).toContain("Activities & gestures");
   }
   await act(async () => view.unmount());
-});
-
-it("shows seven everyday pages on the phone and folds the rest under Advanced", async () => {
-  const view = await render("voice");
-  expect(navButtons(view).map(titleOf)).toEqual([
-    "Voice",
-    "API Keys",
-    "Intelligence",
-    "Devices",
-    "Interface",
-    "About you",
-    "Check my setup",
-    "Advanced",
-  ]);
-  const search = view.root.findByProps({ "aria-label": "Search settings" });
-  await act(async () => search.props.onChange({ target: { value: "quota" } }));
-  expect(navButtons(view).map(titleOf)).toContain("Routing & Quota");
-  await act(async () => view.unmount());
-
-  const deep = await render("routing");
-  const toggle = navButtons(deep).find((node) => titleOf(node) === "Advanced");
-  expect(toggle.props["aria-expanded"]).toBe(true);
-  expect(navButtons(deep).map(titleOf)).toContain("Routing & Quota");
-  await act(async () => toggle.props.onClick());
-  expect(navButtons(deep).map(titleOf)).not.toContain("Routing & Quota");
-  await act(async () => deep.unmount());
 });

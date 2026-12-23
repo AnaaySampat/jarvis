@@ -155,7 +155,7 @@ const NAV = [
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "memory", label: "Memory", icon: "memory" },
   { id: "skills", label: "Skills", icon: "skills" },
-  { id: "caps", label: IS_MOBILE ? "Ideas" : "Capabilities", icon: "caps" },
+  { id: "caps", label: "Capabilities", icon: "caps" },
 ];
 
 export function JarvisHUD({
@@ -193,7 +193,6 @@ export function JarvisHUD({
   memory,
   onRemember,
   onForget,
-  onMemoryChanged,
   // handlers
   onSend,
   onWarm,
@@ -765,17 +764,11 @@ export function JarvisHUD({
             open={capsOpen}
             onClose={() => setCapsOpen(false)}
             onTry={tryExample}
-            status={status}
-            runAction={runAction}
-            onSend={onSend}
           />
           <PowerOverlay
             open={powerOpen}
             onClose={() => setPowerOpen(false)}
             runAction={runAction}
-            d={d}
-            appControlOn={appControlOn}
-            onOpenAppControl={() => setGuideOpen(true)}
           />
           <MemoryOverlay
             pcPaired={Boolean(pcConfig?.host)}
@@ -785,7 +778,6 @@ export function JarvisHUD({
             currentCount={messages.length}
             onRemember={onRemember}
             onForget={onForget}
-            onMemoryChanged={onMemoryChanged}
             onOpenChat={() => {
               closeMemory();
               setChatOpen(true);
@@ -819,7 +811,6 @@ export function JarvisHUD({
             prefill={prefill}
             providerRequired={Boolean(sysInfo?.needs_setup)}
             onSetupProvider={() => onOpenSettings("keys")}
-            onListen={onListen}
             conversationMode={conversationMode}
             onConversationMode={onConversationMode}
             agentMode={agentMode}

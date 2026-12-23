@@ -167,7 +167,7 @@ function FixButton({ card }) {
 function LearnChip({ card }) {
   const [state, setState] = useState("offer");
   if (state === "done")
-    return <p className="chat-learn">Remembered. It&apos;s under Memory ▸ Learned phrasings.</p>;
+    return <p className="chat-learn">Remembered. It&apos;s under Memory ▸ What I’ve learned.</p>;
   if (state === "gone")
     return <p className="chat-learn">That phrasing isn&apos;t kept any more.</p>;
   return (

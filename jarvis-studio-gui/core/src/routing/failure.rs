@@ -42,9 +42,9 @@ pub struct Failure {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Fix {
-    /// Settings ▸ API Keys.
+    /// Settings ▸ Models and keys.
     Keys,
-    /// Settings ▸ Routing & Quota.
+    /// Settings ▸ Models and keys ▸ Model.
     Routing,
     /// The Tasks sheet, where the request's saved steps are.
     Tasks,
@@ -109,7 +109,7 @@ fn exhausted(f: &Failure) -> (String, Option<Fix>) {
     match &f.last {
         Some(last) if is_model_gone(last) => (
             "The AI model I'd use is no longer offered, so I couldn't answer. Pick another in \
-             Routing & Quota."
+             Settings ▸ Models and keys."
                 .to_owned(),
             Some(Fix::Routing),
         ),

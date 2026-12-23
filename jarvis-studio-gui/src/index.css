@@ -153,46 +153,9 @@ html.app-mobile #root {
   flex-shrink: 0;
 }
 
-.icon-btn {
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
-  border: 1px solid var(--border-soft);
-  color: var(--accent-soft);
-  font-size: 16px;
-  cursor: pointer;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-sm);
-  transition:
-    background 0.15s,
-    color 0.15s,
-    box-shadow 0.15s;
-  line-height: 1;
-  user-select: none;
-}
-.icon-btn:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text-pri);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
 /* ── Status indicator ──────────────────────────── */
 
 /* ── Banners ───────────────────────────────────── */
-
-/* ── Main / Chat ───────────────────────────────── */
-
-.empty-title {
-  font-family: var(--display);
-  font-size: 30px;
-  font-weight: 900;
-  letter-spacing: 6px;
-  margin-top: 14px;
-  color: var(--accent);
-  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent);
-}
 
 @keyframes msgIn {
   from {
@@ -918,8 +881,7 @@ html.app-mobile .state-msg-title {
 }
 
 /* ── Modals (Settings + Camera) shared shell ───── */
-.settings-overlay,
-.ocr-overlay {
+.settings-overlay {
   position: fixed;
   inset: 0;
   background: rgba(2, 6, 12, 0.74);
@@ -1121,47 +1083,6 @@ html.app-mobile .state-msg-title {
 .dirlist-rm:hover {
   background: rgba(255, 84, 104, 0.14);
   color: #ff97a3;
-}
-.dirlist-add {
-  display: flex;
-  gap: 7px;
-}
-.dirlist-add input {
-  flex: 1;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  color: var(--text-pri);
-  padding: 9px 11px;
-  font-size: 12.5px;
-  font-family: var(--mono);
-  outline: none;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.dirlist-add input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.dirlist-addbtn {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  border-radius: var(--r-sm);
-  color: var(--accent-soft);
-  cursor: pointer;
-  font-family: var(--display);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  padding: 0 16px;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.dirlist-addbtn:hover {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--text-pri);
 }
 
 .settings-save {
@@ -1834,20 +1755,6 @@ html.app-mobile .state-msg-title {
   color: var(--text-sec);
   margin-top: 8px;
 }
-/* The exact words of a message waiting for "Send". */
-.perm-quote {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--bg-elevated);
-  color: var(--text-pri);
-  font-size: 15px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 30vh;
-  overflow-y: auto;
-}
 .perm-actions {
   display: flex;
   gap: 12px;
@@ -1917,26 +1824,6 @@ html.app-mobile .state-msg-title {
 /* Settings checkbox row (e.g. proactive alerts toggle) */
 
 /* ── Customize Display panel (reuses .settings-overlay/.settings-panel) ── */
-
-/* Phone Customize (a Sheet): one segmented control per choice, one row per card. */
-
-/* Remote PC & TV sheet */
-.rpc-name {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.rpc-pin.sp-input {
-  font-size: 26px;
-  letter-spacing: 0.4em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.sp-btn.rpc-wide {
-  width: 100%;
-  justify-content: center;
-  margin: 12px 0 24px;
-}
 
 /* ── Global crash guard (ErrorBoundary fallback) ── */
 .crash-guard {
@@ -2012,8 +1899,6 @@ html.app-mobile .state-msg-title {
 /* Buttons hold an icon, not a character: kill the text metrics that were only
    there to centre a glyph, and let flex do it exactly. */
 .hud-fixed-btn,
-.dock-i,
-.mobile-mic,
 .pcb-label,
 .hud-warn > span,
 .hud-warn button {
@@ -2608,27 +2493,6 @@ html.app-mobile .state-msg-title {
   font-weight: 500;
   color: var(--text-pri);
 }
-/* Self-test results and the intent log's numbers (SelfTest.jsx). */
-.sp-selftest {
-  margin: 0;
-  padding: 0 0 0 2px;
-  list-style: none;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-sec);
-}
-.sp-selftest-passed > span {
-  color: var(--accent);
-}
-.sp-selftest-failed > span {
-  color: #ff6b6b;
-}
-/* The PC's read-only tools (PcToolsSettings.jsx): what it offered, what was refused. */
-.sp-pctools {
-  margin: 0;
-  padding: 0 0 0 18px;
-  overflow-wrap: anywhere;
-}
 .sp-desc {
   font-size: 12.5px;
   line-height: 1.55;
@@ -2800,15 +2664,6 @@ textarea.sp-input {
 }
 
 /* Buttons */
-/* Someone who asked to use JARVIS (Settings ▸ Devices ▸ Telegram), with Allow. */
-.sp-asked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 0;
-}
-
 .sp-btn {
   justify-self: start;
   display: inline-flex;
@@ -2870,16 +2725,6 @@ textarea.sp-input {
 }
 .sp-btn--primary:active:not(:disabled) {
   background: var(--accent-dim);
-}
-/* Ghost: text-only, for the third action in a row. */
-.sp-btn--ghost {
-  border-color: transparent;
-  background: none;
-  color: var(--text-sec);
-}
-.sp-btn--ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border-color: transparent;
 }
 /* Danger: destructive actions (remove a key, forget memory, reset). */
 .sp-btn--danger {
@@ -3046,9 +2891,6 @@ textarea.sp-input {
   padding: 24px 28px 32px;
   animation: none;
 }
-.sp-sheet-note {
-  margin: 20px 4px 0;
-}
 .sp-sr {
   position: absolute;
   width: 1px;
@@ -3158,14 +3000,6 @@ button.cap-row:active {
   padding: 10px;
   border-radius: 12px;
   background: #fff;
-}
-.skill-out {
-  color: var(--text-pri);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.skill-err {
-  color: #ffd27a;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3281,41 +3115,12 @@ button {
   }
 }
 
-.skill-entry {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border);
-}
-.skill-entry-info {
-  flex: 1;
-  min-width: 0;
-}
-.skill-entry details {
-  margin: 10px 0;
-}
-.skill-entry summary {
-  cursor: pointer;
-  font-size: 13px;
-}
-.skill-entry pre {
-  max-height: 220px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-}
-
 /* ── Shared interaction polish ───────────────────────────────────────────────
    One keyboard focus ring everywhere a surface does not draw its own, and a global
    reduced-motion floor so no animation outlives the user's setting. */
 :where(button, [role="button"], a, summary, select):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-.icon-btn:active {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -3389,105 +3194,4 @@ button {
 .key-remove:hover,
 .key-remove:focus-visible {
   background: rgba(255, 84, 104, 0.1);
-}
-
-/* Settings ▸ About you (components/AboutYou.jsx). */
-.ay-text {
-  min-height: 96px;
-  padding: 10px 12px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.ay-count {
-  align-self: flex-end;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.ay-count.is-over {
-  color: var(--warn, #f5a524);
-}
-.ay-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ay-preset {
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--sp-line-2);
-  background: none;
-  color: var(--text-sec);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.ay-preset.is-on,
-.ay-preset:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  color: var(--text-pri);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.ay-actions {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* Settings ▸ Check my setup (components/SetupCheck.jsx). */
-.sc-head {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-}
-.sc-item .sp-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.sc-item--ok .sp-label {
-  color: var(--text-sec);
-}
-.sc-item .sp-btn {
-  justify-self: start;
-}
-/* Edit on a message's card: change the words before Send. */
-.perm-edit {
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-sec);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.perm-edit:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.perm-edit-input {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  border: 1px solid var(--border);
-}
-.perm-edit-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.perm-edit-error {
-  margin-top: 6px;
-  font-size: 13px;
-  color: #ff97a3;
-}
-
-/* Remote PC & TV ▸ Google Cast: the chosen device's Pause / Resume / Stop row. */
-.cast-controls {
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-start;
 }

@@ -10,11 +10,11 @@
     {"tap":{"text":"New chat"}},
     {"waitFor":{"ui":{"text":"Recent chats"}}},
     {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}},
-    {"tap":{"text":"What is a glider?just now, 2 messages"}},
-    {"waitFor":{"ui":{"text":"Conversation"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat"}}},
+    {"tap":{"text":"What is a glider?"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChat\\n(?:More\\n)?New chat"}}},
     {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
-    {"app":"back"},
+    {"app":"out"},
     {"waitFor":{"ui":{"text":"Open chat"}}}
   ],
   "expect": [

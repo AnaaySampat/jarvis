@@ -61,8 +61,8 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Learned phrasings"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Learned phrasings"}}}
+    {"tap":{"text":"What I’ve learned"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*What your words mean)[^]*What you usually say"}}}
   ],
   "expect": [
     {"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.learned-phrasings\\.v1=[^\\n]*\"phrase\")"}},

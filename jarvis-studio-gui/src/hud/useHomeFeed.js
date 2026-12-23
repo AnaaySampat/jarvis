@@ -46,7 +46,7 @@ function staysFor({ timers }) {
 const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const NOTHING = { lines: [], events: [], needs: [], task: null };
+const NOTHING = { lines: [], events: [], needs: [], task: null, sources: {} };
 
 /**
  * `enabled` false (the desktop shares HudApp): nothing is read and nothing ticks.
@@ -137,5 +137,7 @@ export function useHomeFeed({
     needs: homeNeeds({ rows: waiting.rows, toFix, now: Math.max(now, waiting.now), onOpenWaiting }),
     task,
     waiting,
+    // For the Today page, which draws the whole day (homeFeed.js dayEvents).
+    sources,
   };
 }

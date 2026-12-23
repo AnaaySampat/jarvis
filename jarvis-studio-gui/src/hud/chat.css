@@ -544,14 +544,10 @@ html.app-mobile .cv-jump {
   box-shadow: none;
   cursor: default;
 }
-.cv-send--stop,
-.cv-send--listening {
+.cv-send--stop {
   background: linear-gradient(150deg, #ff7a8a, #ff5468);
   color: #fff;
   box-shadow: 0 0 16px rgba(255, 84, 104, 0.35);
-}
-.cv-send--listening {
-  animation: mic-pulse 1.1s ease-in-out infinite;
 }
 .cv-attach {
   background: none;

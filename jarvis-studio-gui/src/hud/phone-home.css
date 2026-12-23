@@ -768,20 +768,6 @@
   }
 }
 
-/* Routines in the Ideas sheet: the sheet sits outside .home, so the widget gets the home's
-   theme values here (home.css .home). */
-.ph-routines {
-  --h-card: #11151b;
-  --h-line: rgba(255, 255, 255, 0.07);
-  --h-line-2: rgba(255, 255, 255, 0.11);
-  --h-t1: #e8edf2;
-  --h-t2: #9ba6b2;
-  --h-t3: #67717c;
-  --h-r: 14px;
-  --h-r-s: calc(var(--h-r) * 0.65);
-  margin-bottom: 8px;
-}
-
 /* On a wide screen the words stay a readable column instead of stretching edge to edge. */
 @media (min-width: 760px) {
   .ph,

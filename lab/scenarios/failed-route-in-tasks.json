@@ -13,9 +13,9 @@
     {"waitFor":{"reply":{"contains":"Lima."}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Tasks"}},
-    {"waitFor":{"ui":{"text":"Tool performance"}}},
-    {"tap":{"text":"Tool performance · 0/0 tasks verified"}}
+    {"tap":{"text":"Today"}},
+    {"tap":{"text":"How it’s been going"}},
+    {"waitFor":{"ui":{"text":"Your last requests"}}}
   ],
   "expect": [
     {"model":{"chat":2,"routes":["gemini:401","gemini:200"]}},

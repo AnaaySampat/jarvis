@@ -30,11 +30,11 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Approvals"}},
-    {"waitFor":{"ui":{"text":"What you usually approve"}}}
+    {"tap":{"text":"What I’ve learned"}},
+    {"waitFor":{"ui":{"text":"Nothing yet. I learn from how you talk to me"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"What you usually approve(?![^]*(?:Always yes|Always no))"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*What you usually say)[^]*Nothing yet. I learn from how you talk to me"}},
     {"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.approvals\\.v1=[^\\n]*[Pp]apa)"}},
     {"messenger":{"direction":"out","count":0}}
   ]

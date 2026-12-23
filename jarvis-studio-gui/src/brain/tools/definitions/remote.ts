@@ -188,7 +188,7 @@ export const TV_TOOLS: ToolDef[] = [
   },
 ];
 
-/** The user's own MCP servers (remote/mcp.ts), added in Settings ▸ Devices and off until
+/** The user's own MCP servers (remote/mcp.ts), added in Settings ▸ Advanced ▸ Tool servers and off until
  *  turned on. One tool for all of them: its description holds the servers' names and their
  *  tools' names and argument names only; what a server wrote about its tools comes back
  *  from `list`, fenced as data. A tool that may change something is asked about first, by

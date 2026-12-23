@@ -138,7 +138,7 @@ fn row_id(e: &Entry) -> String {
     format!("{}|{}|{}", e.kind, e.contact.to_lowercase(), e.app)
 }
 
-/// Every entry except those of the row `id` (Memory ▸ Approvals ▸ Forget).
+/// Every entry except those of the row `id` (Memory ▸ What I've learned ▸ Forget it).
 pub fn forget(entries: Vec<Entry>, id: &str) -> Vec<Entry> {
     entries.into_iter().filter(|e| row_id(e) != id).collect()
 }

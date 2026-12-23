@@ -73,7 +73,7 @@ never committed as an APK, never published.
   "model": [], "web": [],
   "steps": [ {"say": "send hello to Papa"}, {"tap": {"text": "Send"}}, {"notification": {"tap": "Send"}},
              {"waitFor": {"messenger": {"chat": "Papa", "text": "hello"}}, "ms": 20000},
-             {"adb": ["shell", "…"]}, {"adb": ["emu", "gsm", "call|cancel", "5550199"]}, {"app": "home|back|swipe|open|lock|unlock|restart"}, {"clock": "23:25"}, {"drift": "moved"}, {"mark": "name"} ],
+             {"adb": ["shell", "…"]}, {"adb": ["emu", "gsm", "call|cancel", "5550199"]}, {"app": "home|back|out|swipe|open|lock|unlock|restart"}, {"clock": "23:25"}, {"drift": "moved"}, {"mark": "name"} ],
   "expect": [ {"messenger": {"chat": "Papa", "text": "hello", "count": 1}}, {"device": {"volume.music": 20}},
               {"notification": {"title": "…", "present": false}}, {"model": {"chat": 1}},
               {"reply": {"contains": "Sent"}}, {"ui": {"text": "…"}}, {"log": {"tag": "PlanRunner", "matches": "…"}} ],
@@ -125,6 +125,8 @@ that need no setup: `accessibility`, `messenger`, `notifications`, `accessible-t
 | `LabOverlays` | JARVIS's windows floating over other apps, one name a line. `Blip` is one that takes no touches, so `LabWindows` can't have it |
 
 `{"app": "restart"}` switches the phone off and on; JARVIS is closed after it.
+`{"app": "out"}` leaves JARVIS's own pages one at a time, as their arrow does, until its home shows.
+
 `{"app": "swipe"}` takes JARVIS out of Recents and checks that it went. If three swipes don't move the card, it asks
 Android to remove JARVIS's task, which is what the launcher does with a dismissed card. `{"app": "open"}` opens JARVIS
 again if the launcher is still in front (a Home key handled late covers it), says so when it can't, and then
@@ -189,5 +191,5 @@ lesson kind that touches an approval, a contact, a payment or a permission, and 
 - One bridge command, `lessons_nightly {action: "get" | "on" | "off" | "sync" | "take", failures?, active?}`: a switch (off by
   default), the failures JS hands over, the proposals it takes back. `LessonsNight.kt` runs once a night (charging, idle)
   with one model call through `ModelPlan`; the core writes the prompt and reads the answer.
-- Screens: Tasks ▸ "What works here" (scorecard), "Save as a test case" on a failed task (shows the scrubbed case, then
-  Share), Memory ▸ Lessons (Turn on / Forget each).
+- Screens: Today ▸ How it's been going (scorecard), "Save as a test case" under More on a failed task (shows the scrubbed case, then
+  Share), Memory ▸ What I've learned (each lesson on or off).

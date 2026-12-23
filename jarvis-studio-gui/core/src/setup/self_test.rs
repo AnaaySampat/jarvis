@@ -1,4 +1,4 @@
-//! The self-test (MASTERPLAN F0, first step): a Settings ▸ Diagnostics button runs checks
+//! The self-test (MASTERPLAN F0, first step): a Settings ▸ Advanced ▸ Self-test button runs checks
 //! that need no human and change nothing, then saves the results as a JSON file shaped like
 //! `docs/acceptance/foundation-evidence.json`. The facade (`src/brain/selfTest.ts`) runs the
 //! probes and times them; this module turns what they found into verdicts and the file.
@@ -96,7 +96,7 @@ fn app_control_row(accessibility: Option<bool>) -> Row {
         "app_control",
         "App control",
         accessibility,
-        "On: JARVIS can read and drive other apps.",
+        "On: I can read and drive other apps.",
         "Off: phone tasks and \"This\" can't read the screen.",
     )
 }
@@ -121,8 +121,8 @@ fn background_row(battery_exempt: Option<bool>, background_restricted: Option<bo
         "background",
         "Runs in the background",
         background,
-        "Battery optimisation is off and nothing restricts JARVIS.",
-        "Android may stop JARVIS in the background: the wake word, routines and reminders can miss.",
+        "Battery optimisation is off and nothing restricts me.",
+        "Android may stop me in the background: the wake word, routines and reminders can miss.",
     )
 }
 
@@ -200,7 +200,7 @@ pub fn checks(p: &Probes) -> Vec<Check> {
             if p.keys {
                 "A provider key is saved."
             } else {
-                "No provider key: JARVIS can only run direct commands."
+                "No provider key: I can only run direct commands."
             }
             .to_string(),
         ),
@@ -370,9 +370,9 @@ fn never_at_night(id: &'static str) -> Option<Row> {
         "torch" => "Not run at night: the torch would light up the room.",
         "timer" => "Not run at night: setting a timer brings the Clock app up and could ring.",
         "dispatch" => {
-            "Only with JARVIS open: the tool dispatcher lives in the app (the button checks it)."
+            "Only while I'm open: the tool dispatcher lives in the app (the button checks it)."
         }
-        "pc_link" => "Only with JARVIS open: the app holds the PC link (the button checks it).",
+        "pc_link" => "Only while I'm open: the app holds the PC link (the button checks it).",
         "tv_link" => {
             "Not run at night: the TV is usually asleep, and a first connection asks on its screen."
         }
@@ -392,7 +392,7 @@ fn readers_row(readers: &[ReaderProbe]) -> Row {
             return row(
                 ID,
                 Verdict::Failed,
-                "The plan reader didn't answer: routines set to run with JARVIS closed will wait for a tap.",
+                "The plan reader didn't answer: routines set to run while I'm closed will wait for a tap.",
             );
         };
         // Right means the expected answer, and the same one the reader gives here.
@@ -476,7 +476,7 @@ fn night_rows(p: &NightProbes) -> Vec<Row> {
             "core",
             passed(core),
             if core {
-                "The Rust core answered over JNI, with JARVIS closed."
+                "The Rust core answered over JNI, while I was closed."
             } else {
                 "The Rust core gave a wrong answer over JNI."
             },
@@ -498,19 +498,23 @@ fn night_rows(p: &NightProbes) -> Vec<Row> {
             None => row(
                 "wake_word",
                 Verdict::Skipped,
-                "Not known yet: open JARVIS once so the phone knows whether it's on.",
+                "Not known yet: open me once so the phone knows whether it's on.",
             ),
             Some(false) => row("wake_word", Verdict::Skipped, "Switched off in Settings."),
             Some(true) => yes_no(
                 "wake_word",
                 "Wake word",
                 p.wake_listening,
-                "Listening for \"Hey Jarvis\" with JARVIS closed.",
-                "Switched on, but not listening: \"Hey Jarvis\" won't work until JARVIS is opened.",
+                "Listening for \"Hey Jarvis\" while I'm closed.",
+                "Switched on, but not listening: \"Hey Jarvis\" won't work until you open me.",
             ),
         },
         if p.routes == 0 {
-            row("keys", Verdict::Failed, "No model route is set up for background work: open JARVIS with a provider key saved.")
+            row(
+                "keys",
+                Verdict::Failed,
+                "No model route is set up for background work: open me with a provider key saved.",
+            )
         } else if p.usable_routes == 0 {
             row(
                 "keys",
@@ -600,7 +604,7 @@ fn notice(results: &[Check]) -> Option<Notice> {
             "Overnight self-test: {n} check{} failed",
             if n == 1 { "" } else { "s" }
         ),
-        text: format!("{names} failed. Open Settings ▸ Diagnostics to see why."),
+        text: format!("{names} failed. Open Settings ▸ Advanced ▸ Self-test to see why."),
     })
 }
 
@@ -697,7 +701,7 @@ mod tests {
         let out = checks(&p);
         let detail = |id: &str| out.iter().find(|c| c.id == id).unwrap().detail.clone();
         assert!(detail("app_control").contains("can't read the screen"));
-        assert!(detail("background").contains("may stop JARVIS"));
+        assert!(detail("background").contains("may stop me"));
         assert_eq!(detail("wake_word"), "Switched on, but not listening.");
         assert_eq!(detail("dispatch"), "get_time failed: boom");
         assert_eq!(
@@ -853,7 +857,7 @@ mod tests {
         };
         let out = night_checks(&deaf);
         assert_eq!(status_of(&out, "wake_word"), Verdict::Failed);
-        assert!(detail_of(&out, "wake_word").contains("won't work until JARVIS is opened"));
+        assert!(detail_of(&out, "wake_word").contains("won't work until you open me"));
     }
 
     #[test]
@@ -996,7 +1000,7 @@ mod tests {
         );
         assert_eq!(
             file["notice"]["text"],
-            "App control failed. Open Settings ▸ Diagnostics to see why."
+            "App control failed. Open Settings ▸ Advanced ▸ Self-test to see why."
         );
         let two = NightProbes {
             accessibility: Some(false),
@@ -1006,7 +1010,7 @@ mod tests {
         let file = night_evidence(&two, "b", "t", "2026-12-16");
         assert_eq!(
             file["notice"]["text"],
-            "App control and AI provider (background) failed. Open Settings ▸ Diagnostics to see why."
+            "App control and AI provider (background) failed. Open Settings ▸ Advanced ▸ Self-test to see why."
         );
         let five = night_checks(&NightProbes {
             readers: vec![reader(GOOD, true)],
@@ -1019,7 +1023,7 @@ mod tests {
         assert_eq!(n.title, "Overnight self-test: 3 checks failed");
         assert_eq!(
             n.text,
-            "Decision core, App storage and AI provider (background) failed. Open Settings ▸ Diagnostics to see why."
+            "Decision core, App storage and AI provider (background) failed. Open Settings ▸ Advanced ▸ Self-test to see why."
         );
         let many: Vec<Check> = NIGHT_ROWS
             .iter()
@@ -1034,7 +1038,7 @@ mod tests {
             .collect();
         assert_eq!(
             notice(&many).map(|n| n.text),
-            Some("Decision core, App storage, Plan reader and 2 more failed. Open Settings ▸ Diagnostics to see why.".to_string())
+            Some("Decision core, App storage, Plan reader and 2 more failed. Open Settings ▸ Advanced ▸ Self-test to see why.".to_string())
         );
     }
 

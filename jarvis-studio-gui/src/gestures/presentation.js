@@ -1,4 +1,4 @@
-import { ACTIONS, defaults } from "./engine";
+import { ACTIONS, defaults, readerPages } from "./engine";
 export const POSE_LABELS = {
   OPEN_PALM: "Open palm",
   PEACE: "Peace sign",
@@ -226,5 +226,31 @@ export function poseForAction(config, action) {
       (pose) =>
         bindings[pose] === action || (action === "voice.listen" && bindings[pose] === "voice.ptt"),
     ) || null
+  );
+}
+/** One step on each line, as they are typed. */
+export const stepLines = (text) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+/** Whether pressing this action's button would do nothing now. */
+export function cannotRun(controls, action) {
+  const cfg = controls.config;
+  const pages = readerPages(cfg.reader).length;
+  const steps = stepLines(cfg.steps).length;
+  return Boolean(
+    (controls.supported === false && !/^(reader|steps|voice)\./.test(action)) ||
+    (action === "photo.capture" && !controls.status.running) ||
+    controls.practice ||
+    controls.blocked ||
+    controls.availability?.[cfg.mode]?.ready === false ||
+    (action.startsWith("reader.") && !pages) ||
+    (action.startsWith("steps.") && !steps) ||
+    (action === "routine.run" && !cfg.routineName) ||
+    (action === "reader.previous" && controls.page <= 0) ||
+    (action === "reader.next" && controls.page >= pages - 1) ||
+    (action === "steps.previous" && controls.step <= 0) ||
+    (action === "steps.next" && controls.step >= steps - 1),
   );
 }

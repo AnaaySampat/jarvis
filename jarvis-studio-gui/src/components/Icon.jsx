@@ -143,6 +143,13 @@ const P = {
   charging: "M3 8h15v8H3zM21 11v2M11.5 9.5 9.5 12h3l-2 2.5",
   cpu: "M7 7h10v10H7zM10 10h4v4h-4zM10 3v4m4-4v4m-4 10v4m4-4v4M3 10h4m-4 4h4m10-4h4m-4 4h4",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13.5V12l3 2",
+  // ── a remote (pages/devices/TvPage.jsx, ThisPhone.jsx) ──
+  home: "m4 11.5 8-7 8 7M6.5 9.8V19.5h11V9.8",
+  playPause: "M5 6.5v11l7-5.5zM15 7v10M19 7v10",
+  rewind: "M11.5 7v10l-7-5zM19.5 7v10l-7-5z",
+  forward: "M12.5 7v10l7-5zM4.5 7v10l7-5z",
+  previous: "M18 6.5v11L9 12zM6 6.5v11",
+  next: "M6 6.5v11l9-5.5zM18 6.5v11",
 };
 
 /**

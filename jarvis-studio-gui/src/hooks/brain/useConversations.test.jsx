@@ -6,7 +6,13 @@ import { PersistentStore } from "../../brain/memory/store";
 
 vi.mock("../../components/Sheet", async (original) => ({
   ...(await original()),
-  default: ({ open, children }) => (open ? <section>{children}</section> : null),
+  default: ({ open, actions, children }) =>
+    open ? (
+      <section>
+        {actions}
+        {children}
+      </section>
+    ) : null,
 }));
 
 let view;
@@ -90,15 +96,13 @@ it("lists each saved chat with its age and message count, in the desktop's shape
   // As the PC's list_conversations sends them: epoch seconds and a count.
   expect(Math.abs(saved.ts - Date.now() / 1000)).toBeLessThan(60);
   expect(saved.count).toBe(1);
+  expect(saved.last).toBe(""); // nothing was answered in it
 
-  const drawer = (ask, conversations) => (
-    <ChatOverlay open onClose={() => {}} historyAsk={ask} conversations={conversations} />
-  );
-  await act(async () => {
-    view.update(drawer(undefined, []));
-  });
   const row = async (c) => {
-    await act(async () => view.update(drawer({ n: 1 }, [c])));
+    await act(async () => {
+      view.update(<ChatOverlay key={c.count} open onClose={() => {}} conversations={[c]} />);
+    });
+    await act(async () => view.root.findByProps({ label: "Recent chats" }).props.onClick());
     return view.root.findByProps({ className: "sp-desc" }).children.join("");
   };
   expect(await row(saved)).toBe("just now, 1 message");

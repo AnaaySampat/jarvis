@@ -16,7 +16,7 @@
     {"tap":{"text":"Add"}},
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Don’t send"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

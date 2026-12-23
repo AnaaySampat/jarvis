@@ -2,7 +2,7 @@
  * "Check my setup" (after OpenClaw's `doctor`): one tap reads what JARVIS can know about
  * its own setup and lists, for each thing that needs the user, the one fix. The findings
  * are the core's (`core/src/setup.rs`); this module only gathers the facts, and the UI
- * (components/SetupCheck.jsx) runs the fix through the buttons Settings already has.
+ * (pages/settings/Check.jsx) runs the fix through the buttons Settings already has.
  */
 
 import { coreCall } from "./core";

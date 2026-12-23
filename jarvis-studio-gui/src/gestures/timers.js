@@ -208,7 +208,7 @@ export function useActivityTimers(host) {
         } catch {
           /* Reconcile on reload. */
         }
-        throw new Error(result.summary);
+        throw new Error(result.summary || "The timer wasn’t started.");
       }
       if (!Array.isArray(result.timers))
         throw new Error(

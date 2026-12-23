@@ -1,7 +1,7 @@
 /**
  * The nightly look at what failed (`LessonsNight.kt`), from this side: its switch, handing
  * over the failures when JARVIS is left, and taking what a night proposed when it's back.
- * Off by default. What comes back only waits in Memory ▸ Lessons for the user (proof.ts).
+ * Off by default. What comes back only waits in Memory ▸ What I’ve learned for the user (proof.ts).
  */
 import { lessonsNightly } from "./platform";
 import { addProposed, failures, lessons, type Lesson } from "./proof";

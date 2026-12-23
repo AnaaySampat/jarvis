@@ -11,9 +11,12 @@
   ],
   "steps": [
     {"say":"Send my holiday photos to Papa on Telegram"},
-    {"waitFor":{"ui":{"text":"Confirm this action"}}},
+    {"waitFor":{"ui":{"text":"May I "}}},
     {"waitFor":{"ui":{"text":"Telegram"}}},
-    {"tap":{"text":"Deny"}}
+    {"tap":{"text":"Don’t allow"}}
   ],
-  "expect": [{"messenger":{"direction":"out","count":0}},{"model":{"operator":0}}]
+  "expect": [
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"operator":0}}
+  ]
 }

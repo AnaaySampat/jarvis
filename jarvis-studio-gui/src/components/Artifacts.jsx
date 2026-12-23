@@ -8,20 +8,11 @@ import { useEffect, useState } from "react";
 import Sheet, { ActionRow, Group, HeaderButton } from "./Sheet";
 import Icon from "./Icon";
 import { DocumentView } from "./Markdown";
-import {
-  ARTIFACT_SAVED,
-  deleteArtifact,
-  documentHtml,
-  fileName,
-  getArtifact,
-  listArtifacts,
-  restoreVersion,
-  runnablePage,
-  saveDraft,
-  showOnScreen,
-} from "../brain/artifacts";
-import { artifactAction } from "../brain/platform";
+import { listArtifacts } from "../brain/artifacts";
 import { isPreviewableCode } from "../brain/formatting";
+import { MadePage, MadeList } from "../pages/chats/Made";
+import { IS_MOBILE } from "../utils/phone";
+import { useArtifact } from "./useArtifact";
 import "./artifacts.css";
 
 const KIND = {
@@ -40,97 +31,19 @@ function describe(a) {
 
 /** One artifact, full screen: run, read or copy it, edit it, step back through its versions
  *  and restore one, share it, save a document as PDF, delete it. */
-function ArtifactSheet({ id, onClose, onBack }) {
-  const [artifact, setArtifact] = useState(undefined); // undefined: loading, null: gone
-  const [at, setAt] = useState(null); // the earlier version on screen; null: the current one
-  const [note, setNote] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  // In the editor: the text as typed, the text it started from, and the version that was.
-  const [editing, setEditing] = useState(null);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      getArtifact(id).then(
-        (a) => live && setArtifact(a ?? null),
-        () => live && setArtifact(null),
-      );
-    load();
-    // A change JARVIS makes (edit_artifact) shows here as it lands.
-    const onSaved = (e) => e.detail === id && load();
-    globalThis.addEventListener(ARTIFACT_SAVED, onSaved);
-    return () => {
-      live = false;
-      globalThis.removeEventListener(ARTIFACT_SAVED, onSaved);
-    };
-  }, [id]);
-  // What JARVIS's editor changes when the user says "fix this" without naming one.
-  useEffect(() => showOnScreen(id), [id]);
+function ArtifactSheet(props) {
+  return IS_MOBILE ? <MadePage {...props} /> : <DesktopSheet {...props} />;
+}
 
-  // Everything below acts on the version on screen.
-  const shown = artifact && at !== null ? artifact.versions[at] : artifact;
-  const count = (artifact?.versions?.length ?? 0) + 1;
-  const position = at === null ? count : at + 1;
-  const step = (by) => {
-    const next = position - 1 + by;
-    setAt(next >= count - 1 ? null : Math.max(0, next));
-    setNote("");
-  };
-  const restore = async () => {
-    try {
-      const restored = await restoreVersion(id, at);
-      if (!restored) return setNote("That version is gone.");
-      setArtifact(restored);
-      setAt(null);
-      setNote("Restored. The version it replaced is kept as well.");
-    } catch {
-      setNote("Couldn't restore it.");
-    }
-  };
-  const act = async (action) => {
-    setNote("");
-    const content =
-      action === "open"
-        ? runnablePage(shown.content)
-        : action === "print"
-          ? documentHtml(shown.title, shown.content)
-          : shown.content;
-    const r = await artifactAction(
-      action,
-      action === "share" ? fileName(shown) : shown.title,
-      content,
-    );
-    if (!r.ok) setNote(r.summary || "That didn't work.");
-  };
-  const edit = () => {
-    setNote("");
-    setEditing({ text: artifact.content, start: artifact.content, base: artifact.updated });
-  };
-  /** Leave the editor, saving what was typed; false (with the reason shown) if it couldn't. */
-  const finishEdit = async () => {
-    if (editing.text !== editing.start) {
-      const r = await saveDraft(id, editing.text);
-      if (!r.ok) {
-        setNote(r.summary);
-        return false;
-      }
-      setNote("Saved. The version before it is kept: step back to see it.");
-    }
-    setEditing(null);
-    return true;
-  };
-  const copy = () =>
-    navigator.clipboard
-      ?.writeText(shown.content)
-      .then(() => setNote("Copied."))
-      .catch(() => setNote("Couldn't copy it."));
+function DesktopSheet({ id, onClose, onBack }) {
+  const it = useArtifact(id);
+  const { artifact, shown, at, count, position, note, editing } = it;
+  const { act, edit, restore, copy, finishEdit } = it;
+  const [confirming, setConfirming] = useState(false);
+  const step = (by) => it.show(position + by);
   const remove = async () => {
     if (!confirming) return setConfirming(true);
-    try {
-      await deleteArtifact(id);
-      (onBack ?? onClose)();
-    } catch {
-      setNote("Couldn't delete it.");
-    }
+    if (await it.remove()) (onBack ?? onClose)();
   };
 
   return (
@@ -150,7 +63,7 @@ function ArtifactSheet({ id, onClose, onBack }) {
       footer={
         artifact &&
         (editing ? (
-          <button type="button" className="artifact-delete" onClick={() => setEditing(null)}>
+          <button type="button" className="artifact-delete" onClick={it.discard}>
             Discard changes
           </button>
         ) : (
@@ -180,10 +93,7 @@ function ArtifactSheet({ id, onClose, onBack }) {
             className={`artifact-editor${artifact?.kind === "doc" ? "" : " artifact-editor--code"}`}
             aria-label={`Edit ${artifact?.title ?? "artifact"}`}
             value={editing.text}
-            onChange={(e) => {
-              const text = e.target.value;
-              setEditing((ed) => ({ ...ed, text }));
-            }}
+            onChange={(e) => it.type(e.target.value)}
             spellCheck={artifact?.kind === "doc"}
           />
         </div>
@@ -297,6 +207,7 @@ export function ArtifactsPage({ open, onClose }) {
   if (!open) return null;
   // One sheet at a time: the artifact replaces the list, and Back returns to it.
   if (openId) return <ArtifactSheet id={openId} onClose={close} onBack={() => setOpenId(null)} />;
+  if (IS_MOBILE) return <MadeList items={items} onOpen={setOpenId} onClose={close} />;
   return (
     <Sheet open title="Artifacts" sub="Pages, documents and code JARVIS made" onClose={close}>
       <div className="sp-page">

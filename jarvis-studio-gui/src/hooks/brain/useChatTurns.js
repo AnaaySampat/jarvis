@@ -89,7 +89,9 @@ export function useChatTurns({
   const replySpeakingRef = useRef(false);
   const [keys] = useState(() => {
     let ready;
-    const loaded = new Promise((resolve) => { ready = resolve; });
+    const loaded = new Promise((resolve) => {
+      ready = resolve;
+    });
     return { loaded, ready };
   });
   useEffect(() => {
@@ -354,10 +356,7 @@ export function useChatTurns({
       pcCommandsSeenRef.current.add(id);
       const answer = (ok, reply) => void pc.signalConfirmed("phone.result", { id, ok, reply });
       if (storedRef.current?.pcCommands === false) {
-        answer(
-          false,
-          "This phone is set not to take requests from the PC (Settings ▸ PC & WhatsApp).",
-        );
+        answer(false, "This phone is set not to take requests from the PC (Devices ▸ Your PC).");
         return;
       }
       // One turn at a time: give one in progress a little while to finish.
@@ -469,9 +468,19 @@ export function useChatTurns({
     [sendConfig, storedRef],
   );
 
+  /** `quiet`: a switch or a remote's key on a page. It goes the same way and is journalled the
+   *  same, but it isn't a turn of the conversation (forty presses of a remote would push the
+   *  real one out of it), and the page says what went wrong itself. */
   const runAction = useCallback(
-    async (spec) => {
+    async (spec, { quiet = false } = {}) => {
       if (!spec?.type || !brainRef.current) return;
+      if (quiet) {
+        try {
+          return await brainRef.current.executeAction(spec);
+        } catch (error) {
+          return { ok: false, summary: publicChatError(error) };
+        }
+      }
       const chat = await beginChat(`Run ${spec.type}`, "Run a quick tool");
       try {
         const result = await brainRef.current.executeAction(spec, chat.request);

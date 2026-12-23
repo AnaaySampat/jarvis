@@ -12,7 +12,7 @@
  * Traces stay on the phone (`OperatorTraceStore.kt`: the last 20, for 14 days, outside
  * backups) and the switch is off until the user turns it on; turning it off deletes
  * them. Nothing here runs on its own: a trace becomes a playbook only from the user's
- * tap in Memory ▸ Playbooks, and that playbook is a candidate like a recorded one,
+ * tap in Automations ▸ After a phone task, and that playbook is a candidate like a recorded one,
  * needing three verified test runs before it can run on its own.
  */
 
@@ -115,20 +115,6 @@ export function assessTraces(traces: OperatorTrace[]): AssessedTrace[] {
     trace,
     compiled: compileDemonstration(trace, defaultPlaybookName(trace), []),
   }));
-}
-
-/** "2 of 5 recent phone tasks could become playbooks." */
-export function coverageLine(assessed: AssessedTrace[]): string {
-  const total = assessed.length;
-  if (total === 0) return "No phone tasks kept yet. Finished tasks appear here.";
-  const learnable = assessed.filter((a) => a.compiled.ok).length;
-  const tasks = total === 1 ? "phone task" : "phone tasks";
-  if (learnable === 0) {
-    return total === 1
-      ? "Your 1 recent phone task can't become a playbook yet."
-      : `None of your ${total} recent ${tasks} can become playbooks yet.`;
-  }
-  return `${learnable} of ${total} recent ${tasks} could become ${learnable === 1 ? "a playbook" : "playbooks"}.`;
 }
 
 /**

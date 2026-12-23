@@ -1,6 +1,6 @@
 /* ── Telegram on the phone (TelegramBot.kt) ────────────────────────────────────
  * Messages to the user's own JARVIS bot from the Telegram accounts allowed in
- * Settings ▸ Devices ▸ Telegram, collected natively by long-polling (a paused WebView
+ * Devices ▸ Telegram, collected natively by long-polling (a paused WebView
  * can't hold the connection). Each runs as a turn limited to FROM_TELEGRAM_TOOLS,
  * shown in the chat but not spoken, and the answer goes back to that chat. The bot
  * token never passes through here: it's saved to Keystore with the other keys

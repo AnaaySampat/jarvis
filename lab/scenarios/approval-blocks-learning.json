@@ -17,11 +17,11 @@
   ],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"tap":{"text":"Learn from my phone tasks"}},
-    {"waitFor":{"ui":{"text":"No phone tasks kept yet"}}},
-    {"tap":{"text":"Close memory"}},
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}},
+    {"tap":{"text":"Keep the steps for 14 days"}},
+    {"waitFor":{"ui":{"text":"None yet. The next one I finish shows up here."}}},
+    {"app":"out"},
     {"say":"Open Lab Messenger and prepare a draft of blue kite in Papa's chat"},
     {"waitFor":{"messenger":{"screen":"chat","chat":"Papa","draft":"blue kite"}},"ms":30000},
     {"waitFor":{"notification":{"title":"Allow this step?"}}},
@@ -33,15 +33,14 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Memory"}},
-    {"tap":{"text":"Playbooks"}},
-    {"tap":{"text":"Show 1"}},
-    {"tap":{"text":"Why not"}}
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}},
+    {"tap":{"text":"Lab Messenger, today. I can’t repeat this one"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":1}},
     {"messenger":{"chat":"Papa","direction":"out","text":"blue kite","attachments":0,"count":1}},
-    {"ui":{"text":"needed your OK"}},
-    {"ui":{"text":"can't become a playbook"}}
+    {"ui":{"text":"your OK when I did it"}},
+    {"ui":{"text":"I can’t repeat this yet"}}
   ]
 }

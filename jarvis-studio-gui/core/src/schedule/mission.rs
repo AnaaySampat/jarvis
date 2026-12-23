@@ -612,7 +612,7 @@ pub fn check(input: &Input, facts: &CheckFacts) -> Checked {
     if has_messages(&mission.sources) {
         if !facts.event_log {
             summary.push_str(
-                " It can't read messages yet: turn on Settings ▸ Devices ▸ What did I miss, which \
+                " It can't read messages yet: turn on the log in Today ▸ What did I miss?, which \
                  keeps a week of messages on this phone only.",
             );
         } else if !facts.notification_access {
@@ -922,7 +922,7 @@ than guess.";
 
 fn unread_words(state: &str, what: &str) -> String {
     let why = match state {
-        "log_off" => "the message log (Settings ▸ Devices ▸ What did I miss) is off",
+        "log_off" => "the message log (Today ▸ What did I miss?) is off",
         "no_access" => "notification access is off",
         "no_permission" => "calendar access is off",
         _ => "it couldn't be read",

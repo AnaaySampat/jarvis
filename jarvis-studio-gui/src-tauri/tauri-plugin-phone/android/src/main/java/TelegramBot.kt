@@ -81,7 +81,7 @@ object TelegramBot {
 
     fun strangerReply(name: String) =
         "This is someone's private JARVIS. If it's yours, open JARVIS on your phone, then " +
-            "Settings ▸ Devices ▸ Telegram, and allow “$name”."
+            "Devices ▸ Telegram, and allow “$name”."
 
     fun restartReply(commands: Int) =
         if (commands == 1) "I restarted before I could answer that. Please send it again."

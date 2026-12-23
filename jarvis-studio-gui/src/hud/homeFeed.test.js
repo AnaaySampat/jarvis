@@ -5,11 +5,14 @@ import {
   WEATHER_OLD_MS,
   clip,
   clockTime,
+  dayEvents,
   homeEvents,
   homeLines,
   homeNeeds,
   homeTask,
+  laterReminders,
   shareLeft,
+  untimedRows,
 } from "./homeFeed";
 
 // Wednesday 23 December 2026. Local time throughout, whatever zone the machine is in.
@@ -432,5 +435,75 @@ describe("the running task", () => {
     // The operator's outline is a guess it changes on the way.
     expect(homeTask(phone([], { outline: ["a", "b"] })).total).toBeNull();
     expect(homeTask(undefined)).toBeNull();
+  });
+});
+
+describe("a whole day, for the Today page", () => {
+  const day = (sources, offset = 0) => dayEvents(sources, NOW, offset);
+
+  it("keeps what has passed and what is coming, midnight to midnight, soonest first", () => {
+    const agenda = {
+      wednesday: [
+        row("18:00", "Call Nina"),
+        row("12:30", "Lunch"),
+        row("9:00", "Old", "2026-12-16"),
+      ],
+      thursday: [row("08:00", "Dentist", "2026-12-24")],
+    };
+    expect(day({ agenda }).map((e) => [e.label, e.past])).toEqual([
+      ["Lunch", true],
+      ["Call Nina", false],
+    ]);
+    expect(day({ agenda }, 1).map((e) => e.label)).toEqual(["Dentist"]);
+    expect(day({ agenda })[1]).toMatchObject({ day: "wednesday", item: { task: "Call Nina" } });
+  });
+
+  it("shows a reminder that is on the agenda too once, with what cancels it", () => {
+    const agenda = { wednesday: [row("22:30", "Reminder: Put the bins out")] };
+    const reminders = [{ id: "r1", text: "Put the bins out", at: at(22, 30) }];
+    const both = day({ agenda, reminders });
+    expect(both).toHaveLength(1);
+    expect(both[0]).toMatchObject({ source: "reminder", id: "r1", label: "Put the bins out" });
+    expect(both[0].item).toBeTruthy();
+    // Rung, or never set: the row alone says it was one.
+    expect(day({ agenda })[0]).toMatchObject({ source: "agenda", rings: true });
+  });
+
+  it("says a routine ran only when it did", () => {
+    const due = (more) => day({ routines: [routine("stretch", "09:00", more)] })[0];
+    expect(due({ lastRun: "2026-12-23" })).toMatchObject({ past: true });
+    expect(due({ lastRun: "2026-12-23" }).missed).toBeFalsy();
+    expect(due({ lastRun: "2026-12-22" }).missed).toBe(true);
+  });
+
+  it("has what a mission's last check found, and its next one", () => {
+    const checked = mission({
+      time: "16:00",
+      lastRun: "2026-12-23",
+      log: [
+        {
+          date: "2026-12-23",
+          at: at(16, 1),
+          status: "on_track",
+          report: "",
+          note: "No change today",
+        },
+      ],
+    });
+    expect(day({ missions: [checked] })).toMatchObject([
+      { source: "mission", past: true, status: "on_track", note: "No change today" },
+    ]);
+    expect(day({ missions: [checked] }, 1)).toMatchObject([{ source: "mission", past: false }]);
+  });
+
+  it("keeps things with no time on a clock, and reminders past tomorrow, for their own lists", () => {
+    const agenda = { wednesday: [row("sometime", "Water the plants"), row("18:00", "Call Nina")] };
+    expect(untimedRows(agenda, NOW)).toMatchObject([
+      { label: "Water the plants", when: "sometime" },
+    ]);
+    const far = { id: "r9", text: "Call the office", at: at(17, 0, 30) };
+    expect(laterReminders([far, { id: "r8", text: "Lease", at: at(9, 0, 24) }], NOW)).toMatchObject(
+      [{ id: "r9" }],
+    );
   });
 });

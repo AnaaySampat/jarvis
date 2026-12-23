@@ -1,6 +1,6 @@
 {
   "id": "telegram-bad-token",
-  "title": "A bot token Telegram refuses reads Token refused in Settings and needs fixing in Check my setup",
+  "title": "A bot token Telegram refuses says so on its page and needs fixing in Check my setup",
   "kind": "state",
   "checks": ["openclaw-set-11"],
   "needs": ["accessible-taps","webview-dump","debug-storage"],
@@ -9,34 +9,29 @@
   ],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Settings"}},
     {"tap":{"text":"Devices"}},
-    {"tap":{"text":"Answer my Telegram bot"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Bot token\\s+Not set"}}},
+    {"tap":{"text":"Telegram"}},
+    {"waitFor":{"ui":{"text":"In Telegram, message BotFather"}}},
     {"tap":{"text":"123456789:AA…"}},
     {"adb":["shell","input","text","123456789:AAlabdummy"]},
     {"app":"back"},
     {"waitFor":{"log":{"tag":"LabWindows","matches":"mInputShown=false"}}},
-    {"tap":{"text":"Save changes"}},
+    {"tap":{"text":"Save and test"}},
     {"waitFor":{"log":{"tag":"TelegramBot","matches":"Telegram refused the bot token"}},"ms":60000},
     {"app":"home"},
     {"app":"open"},
-    {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Settings"}},
-    {"tap":{"text":"Devices"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Bot token\\s+Token refused"}},"ms":60000},
     {"waitFor":{"ui":{"text":"Telegram refused this token."}}},
-    {"tap":{"text":"Close settings"}},
+    {"app":"out"},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Check my setup"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Check my setup</button>"}}},
-    {"tap":{"text":"Check my setup"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Telegram refused the bot token\\s+Needs you[^]*?Open Telegram settings"}},"ms":30000}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Telegram refused the bot token"}},"ms":30000},
+    {"tap":{"text":"Telegram refused the bot token"}},
+    {"waitFor":{"ui":{"text":"Telegram refused this token."}}}
   ],
   "expect": [
     {"log":{"tag":"TelegramBot","matches":"Telegram refused the bot token"}},
-    {"log":{"tag":"LabWebView","matches":"Telegram refused the bot token\\s+Needs you[^]*?Open Telegram settings"}},
+    {"ui":{"text":"Telegram refused this token."}},
     {"model":{"chat":0,"operator":0,"other":0,"check":0}}
   ]
 }

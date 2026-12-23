@@ -1,20 +1,21 @@
 {
   "id": "appearance-blip",
-  "title": "Partial Blip check — switching visibility changes the Appearance row",
+  "title": "Partial Blip check — its switch and its page are both under Look",
   "kind": "ui",
   "checks": [],
   "needs": ["accessible-taps"],
   "steps": [
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Appearance"}},
-    {"tap":{"text":"Blip"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"Look"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>[^\\n<]* on the home"}}},
+    {"tap":{"text":"Blip on the home"}},
+    {"tap":{"text":"Meet Blip"}},
     {"waitFor":{"ui":{"text":"What its faces mean"}}},
-    {"tap":{"text":"Show Blip"}},
-    {"tap":{"text":"Blip"}}
+    {"tap":{"text":"Back"}}
   ],
   "expect": [
-    {"ui":{"text":"Appearance"}},
-    {"ui":{"text":"Blip"}},
-    {"ui":{"text":"Hidden"}}
+    {"ui":{"text":"Look"}},
+    {"log":{"tag":"LabWebView","matches":"aria-checked=false[^\\n]*>Blip on the home"}}
   ]
 }

@@ -22,7 +22,8 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Tasks"}}
+    {"tap":{"text":"Today"}},
+    {"tap":{"text":"Make a calculator using HTML and send that file to Papa on WhatsApp"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

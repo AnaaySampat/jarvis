@@ -1,0 +1,172 @@
+/* What asks (Prompts.jsx) and what tells: warnings, the short "done" line, and the pill that
+   says a task is running while a page covers the home. */
+html.app-mobile .settings-overlay:has(> .pg--ask) {
+  z-index: 300;
+}
+html.app-mobile .pg--ask .sp-hdr {
+  padding: 24px var(--j-edge) 0;
+}
+html.app-mobile .pg--ask .sp-title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* The task, the page or the change being asked about, word for word. What doesn't fit scrolls,
+   and an edge fades while there is more past it. */
+.pq-words,
+.pq-what {
+  --ground: #e6edf2;
+  background:
+    linear-gradient(var(--ground) 40%, transparent) top / 100% 44px no-repeat local,
+    linear-gradient(transparent, var(--ground) 60%) bottom / 100% 44px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 0.3), transparent) top / 100% 14px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 0.3)) bottom / 100% 14px no-repeat scroll,
+    var(--ground);
+}
+.pq-what,
+.pq-file {
+  margin-top: var(--j-3);
+  padding: 13px 15px;
+  max-height: 38dvh;
+  overflow: hidden auto;
+  border-radius: 14px;
+  color: var(--j-text-1);
+  line-height: 1.42;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pq-what {
+  --ground: var(--j-field);
+}
+.pq-file {
+  background: var(--j-field);
+  display: flex;
+  align-items: center;
+  gap: var(--j-3);
+}
+.pq-words {
+  max-height: 38dvh;
+  overflow: hidden auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+textarea.pq-words {
+  display: block;
+  width: 88%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: calc(var(--j-fs-m) * 1.04);
+  box-shadow: 0 0 0 2px var(--j-accent);
+}
+.pq-bad {
+  margin-top: var(--j-2);
+  color: var(--j-stop);
+  font-size: var(--j-fs-s);
+}
+
+/* ── what tells ── */
+html.app-mobile .hud-warns {
+  z-index: 285; /* over the pages (270), under a question (300) */
+  left: 14px !important; /* ui.css puts it under the header */
+  right: 14px !important;
+}
+html.app-mobile .hud-warn {
+  gap: var(--j-1);
+  padding: 4px 4px 4px 18px;
+  border: 0;
+  border-radius: var(--j-r-card);
+  background: var(--j-pressed);
+  backdrop-filter: none;
+  color: var(--j-text);
+  font: 500 var(--j-fs-s) / 1.42 var(--j-font);
+  animation: pg-up var(--j-move) var(--j-ease);
+}
+html.app-mobile .hud-warn > span {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+html.app-mobile .hud-warn > span > .icon {
+  display: none;
+}
+html.app-mobile .hud-warn-count {
+  color: var(--j-text-2);
+  font-weight: 500;
+  opacity: 1;
+}
+html.app-mobile .hud-warn button {
+  min-width: var(--j-tap);
+  min-height: var(--j-tap);
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 14px;
+  color: var(--j-text-2);
+}
+html.app-mobile .hud-warn .hud-warn-act {
+  color: var(--j-accent);
+  font: 600 var(--j-fs-s) / 1.2 var(--j-font);
+  text-decoration: none;
+}
+html.app-mobile .hud-toast {
+  left: 14px;
+  right: 14px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+  max-width: none;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--j-text);
+  box-shadow: none;
+  color: var(--j-bg);
+  font: 500 var(--j-fs-s) / 1.42 var(--j-font);
+  animation: pg-up var(--j-move) var(--j-ease);
+}
+html.app-mobile .hud-toast::before {
+  content: none;
+}
+html.app-mobile .phone-control-banner {
+  z-index: 284;
+  bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+  gap: var(--j-1);
+  padding: 0 4px 0 18px;
+  border: 0;
+  background: var(--j-pressed);
+  box-shadow: 0 0 0 1px var(--j-line);
+  backdrop-filter: none;
+}
+html.app-mobile .phone-control-banner .pcb-label {
+  gap: 10px;
+  color: var(--j-text);
+  font: 500 var(--j-fs-s) / 1.2 var(--j-font);
+  letter-spacing: 0;
+}
+html.app-mobile .phone-control-banner .pcb-label > .icon {
+  display: none;
+}
+html.app-mobile .phone-control-banner .pcb-label::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--j-accent);
+}
+html.app-mobile .phone-control-banner .pcb-stop {
+  min-width: 64px;
+  min-height: var(--j-tap);
+  padding: 0 14px;
+  background: none;
+  box-shadow: none;
+  color: var(--j-stop);
+  font: 600 var(--j-fs-s) / 1.2 var(--j-font);
+  letter-spacing: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-mobile :is(.hud-warn, .hud-toast) {
+    animation: none;
+  }
+}

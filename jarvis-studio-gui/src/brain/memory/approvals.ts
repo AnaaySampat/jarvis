@@ -1,6 +1,6 @@
 /**
  * The approval ledger (MASTERPLAN idea 10, "earned trust", first step): every yes or no
- * the user gives a consent prompt, and Memory ▸ Approvals, the read-only "what you usually
+ * the user gives a consent prompt, and Memory ▸ What I’ve learned, the read-only "what you usually
  * approve" list built from it. Recording only: nothing here changes whether JARVIS asks.
  *
  * Recorded where the user actually answers: the in-app card (`useTaskCenter`), a Send /
@@ -102,7 +102,7 @@ export function usualApprovals(): UsualApproval[] {
   return coreCall<UsualApproval[]>("memory.approval_usual", load());
 }
 
-/** Forget every answer of one row (a `UsualApproval`'s id), from Memory ▸ Approvals. */
+/** Forget every answer of one row (a `UsualApproval`'s id), from Memory ▸ What I’ve learned. */
 export function forgetApproval(id: string): void {
   try {
     store().setItem(APPROVALS_KEY, JSON.stringify(coreCall<ApprovalEntry[]>("memory.approval_forget", load(), id)));

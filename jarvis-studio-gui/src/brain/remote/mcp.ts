@@ -10,7 +10,7 @@
  * arguments fit, and what a result becomes (text only, capped, fenced, labelled
  * untrusted). Here: HTTP, the clock, storage, the token in Android Keystore.
  *
- * Servers start disabled and are added in Settings ▸ Devices ▸ MCP servers. A tool that
+ * Servers start disabled and are added in Settings ▸ Advanced ▸ Tool servers. A tool that
  * may change something runs only after the user's yes (`approveDeviceAct`, in the
  * handler). A failed, refused or timed-out call is reported as failed, or as unknown for a
  * tool that may have changed something, never as an empty success (CLAUDE.md rule 3). The
@@ -713,7 +713,8 @@ export class McpClient implements McpDeps {
       return {
         ok: false,
         error: "capability_unavailable",
-        summary: "No MCP server is turned on. The user can add one in Settings ▸ Devices.",
+        summary:
+          "No MCP server is turned on. The user can add one in Settings ▸ Advanced ▸ Tool servers.",
       };
     const wanted = String(name ?? "").trim();
     if (!wanted) {

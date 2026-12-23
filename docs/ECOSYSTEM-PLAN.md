@@ -1,7 +1,7 @@
 # JARVIS ecosystem maturity plan
 
 **Status:** this is a plan, not a description of the app. Milestone 1 code is in the app, with
-task cards, health and diagnostics behind Settings → Advanced → Ecosystem Health → Foundation preview
+task cards, health and diagnostics behind Settings ▸ Advanced ▸ Foundation preview
 (off by default). Its [acceptance gate](acceptance/FOUNDATION.md) is closed: no live runs are
 recorded. Milestones 2–4 are not built; only their shared contract schemas exist, in
 `contracts/ecosystem-v1/`. [MASTERPLAN.md](MASTERPLAN.md) (12 Dec 2026) ranks the ideas for the
@@ -248,7 +248,7 @@ and nothing below changes it. In order of value for the cost:
 4. **An editable "about me" and personality.** OpenClaw's `USER.md` / `SOUL.md` are plain
    files the user edits to shape the assistant. A Settings card for both, stored with the
    keyword memory and quoted into the prompt like imported skills, gives people a sense of
-   ownership at almost no cost. *Built:* Settings ▸ About you, core `memory::profile`.
+   ownership at almost no cost. *Built:* Memory ▸ What you told me, core `memory::profile`.
 5. **Memory consolidation.** OpenClaw "dreams": a scheduled pass folds daily notes into
    durable memory. JARVIS's `memory/digest.ts` could run while the phone charges overnight.
    *Built:* `memory/overnight.ts` and `OvernightDigest.kt`.

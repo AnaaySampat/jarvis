@@ -21,7 +21,7 @@ html.app-mobile {
 
   --j-font: "Archivo Variable", "Archivo", Roboto, system-ui, sans-serif;
   --j-wide: 118%;
-  --j-scale: 1;
+  --j-scale: 1; /* how much larger the phone makes words: utils/textScale.js */
   --j-fs-s: 14px;
   --j-fs-m: 16.5px;
   --j-fs-l: 21px;

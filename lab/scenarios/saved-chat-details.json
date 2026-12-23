@@ -1,6 +1,6 @@
 {
   "id": "saved-chat-details",
-  "title": "The saved pair shows its age and message count",
+  "title": "A finished chat is listed under Chats with its time and both sides’ first words",
   "kind": "ui",
   "checks": ["switching-chats-02"],
   "model": [{"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}],
@@ -10,7 +10,10 @@
     {"tap":{"text":"New chat"}},
     {"waitFor":{"ui":{"text":"Recent chats"}}},
     {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat"}}}
   ],
-  "expect": [{"ui":{"text":"What is a glider?"}},{"ui":{"text":"just now, 2 messages"}}]
+  "expect": [
+    {"ui":{"text":"What is a glider?"}},
+    {"log":{"tag":"LabWebView","matches":"Today\\s+\\d+:\\d\\d[^\\n]*\\s+What is a glider\\?\\s+An aircraft without an engine\\."}}
+  ]
 }

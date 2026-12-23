@@ -22,7 +22,7 @@
     {"waitFor":{"notification":{"title":"Send to Priya Mehta (+1 555 0102) on WhatsApp?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"waitFor":{"notification":{"title":"Which Priya?","present":false}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Don’t send"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

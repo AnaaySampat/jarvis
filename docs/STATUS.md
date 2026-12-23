@@ -884,11 +884,17 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   orb that moves between the greeting, a task and the bar; a ring with the next twelve hours or the task's steps; the
   greeting names the next thing due; what waits for an answer is one card over the bar with its own sheet; Stop,
   Cancel and New chat are words. After 30 minutes away the greeting is back and the chat waits behind "Back to “…”".
-  The menu, Settings and the other pages still have the old look. *Open:* calendar events and the Clock app's alarms
+  *Open:* calendar events and the Clock app's alarms
   and timers aren't on the ring (each needs a native command); after coming back to the app the weather can be up to
   15 minutes late. The approval card in a chat doesn't check that a message was edited on its notification since (the
   home's waiting list does, `shown`), until its next status poll. A cancelled "Hey Jarvis" command is still recorded to
   the end of the sentence, then thrown away. Links in a reply show as raw `[text](url)` on the home and in the chat (`ResponseRenderer.jsx`).
+- New pages behind the ☰ (12-23, same branch, tests and desktop Chrome only): Today, Chats, Memory, Automations, Devices
+  and Settings, each redrawn, with Find over all of them; ideas, playbooks, missions and reminders are one page
+  (Automations), the task list and the day another (Today). Questions JARVIS stops for are sheets with the exact words.
+  Removing a chat, a TV, a Cast device or a routine asks first. "Hey Jarvis" said twice goes on listening, and the orb
+  follows the voice. *Open:* "This phone" can't read the volume, brightness or switches, so it shows none until you set
+  them; the TV is drawn as off. Where things moved: the table on top of [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

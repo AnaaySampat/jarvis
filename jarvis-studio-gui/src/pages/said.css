@@ -1,0 +1,11 @@
+/* said.css — what came of a press (Said.jsx). */
+.pg-said:empty {
+  display: none;
+}
+.pg-said {
+  margin: var(--j-2) 0;
+  color: var(--j-text-1);
+}
+.pg-said.is-bad {
+  color: var(--j-needs);
+}

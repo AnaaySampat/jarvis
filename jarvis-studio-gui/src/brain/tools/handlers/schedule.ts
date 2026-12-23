@@ -162,7 +162,7 @@ function dayCodes(days: unknown): string[] {
 // exact alarm (ReminderAlarms.kt, re-armed after a reboot), still on the agenda, and
 // removing the agenda row cancels it.
 export const reminder: Handler = async (spec, { platform }) => {
-  // Settings ▸ Reminders' Cancel: a later-day reminder by its native id.
+  // Automations ▸ a reminder ▸ Cancel it: a later-day reminder by its native id.
   if (String(spec.do ?? "") === "cancel") return cancelLaterReminder(platform, String(spec.id ?? ""));
   const text = String(spec.text ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };

@@ -226,7 +226,7 @@ describe("plans", () => {
       checkPlan(JSON.stringify([{ kind: "pc.send_file", file: "C:\\x.pdf" }]), FACTS).reason,
     ).toMatch(/never a path/);
     expect(checkPlan(JSON.stringify([open]), { ...FACTS, linkOn: false }).reason).toMatch(
-      /work together/,
+      /work together/i,
     );
     expect(
       checkPlan(JSON.stringify([{ kind: "phone.tool", tool: "device_plan" }]), FACTS).reason,

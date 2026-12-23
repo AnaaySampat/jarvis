@@ -1,6 +1,6 @@
 /**
  * What the chat says when a request ends on an error instead of an answer, and the one
- * thing that fixes it: a button for Settings ▸ API Keys, Settings ▸ Routing & Quota, the
+ * thing that fixes it: a button for Settings ▸ Models and keys, the
  * Tasks sheet, or sending the request again. Never "try again" once a step of the
  * request started, since that could do it twice.
  *

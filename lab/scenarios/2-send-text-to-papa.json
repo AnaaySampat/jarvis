@@ -18,14 +18,14 @@
     {"waitFor":{"ui":{"text":"hello"}}},
     {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
-    {"waitFor":{"ui":{"text":"“hello”"}}},
+    {"waitFor":{"ui":{"text":"hello"}}},
     {"tap":{"text":"Send"}},
     {"waitFor":{"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}}},
     {"app":"open"},
     {"waitFor":{"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Papa on WhatsApp saying blue kite"},
-    {"waitFor":{"ui":{"text":"“blue kite”"}}},
+    {"waitFor":{"ui":{"text":"blue kite"}}},
     {"tap":{"text":"Cancel"}}
   ],
   "expect": [

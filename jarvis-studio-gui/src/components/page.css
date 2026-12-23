@@ -134,6 +134,10 @@ html.app-mobile .pg .sp-close.is-on {
 html.app-mobile .pg .sp-close.is-on {
   color: var(--j-accent);
 }
+/* Three dots are drawn as three points: at the icons' own stroke they all but vanish. */
+html.app-mobile .pg .sp-close[aria-label="More"] .icon {
+  stroke-width: 2.8;
+}
 html.app-mobile .pg .pg-tool {
   min-height: 48px;
   padding: 0 12px;
@@ -214,7 +218,7 @@ html.app-mobile .pg .sp-lead {
   align-items: center;
   gap: 12px;
 }
-.pg .sp-bar > .sp-bar__second {
+.pg .sp-bar > button.sp-bar__second {
   flex: none;
   color: var(--j-text-2);
 }
@@ -236,6 +240,34 @@ html.app-mobile .pg .sp-lead {
 }
 .pg .sp-bar > .is-go:not(:disabled):active {
   background: rgb(255 255 255 / 0.3);
+}
+/* A search field in the bar's place. */
+.pg-find {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 14px;
+  color: var(--j-text-2);
+}
+.pg-find input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--j-text);
+  font: inherit;
+  appearance: none;
+}
+.pg-find input::-webkit-search-cancel-button {
+  display: none;
+}
+html.app-mobile .pg--find .sp-title {
+  position: absolute;
+  clip-path: inset(50%);
 }
 /* The orb, as it was a moment ago on the home: engine.js takes its picture (--orb-still). */
 .sp-bar__talk {
@@ -333,7 +365,7 @@ html.app-mobile .pg .sp-label {
   font-size: var(--j-fs-m);
   font-weight: 400;
 }
-html.app-mobile .pg :is(.sp-desc, .sp-lede, .sp-page-desc, .sp-sub, .sp-none, .sp-sheet-note) {
+html.app-mobile .pg :is(.sp-desc, .sp-lede, .sp-page-desc, .sp-sub, .sp-none) {
   max-width: none;
   color: var(--j-text-2);
   font-size: var(--j-fs-s);
@@ -503,7 +535,7 @@ html.app-mobile .pg .sp-btn--primary {
 html.app-mobile .pg .sp-btn--primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--j-accent) 80%, white);
 }
-html.app-mobile .pg :is(.sp-btn--quiet, .sp-btn--ghost) {
+html.app-mobile .pg :is(.sp-btn--quiet) {
   background: none;
   color: var(--j-accent);
 }
@@ -645,7 +677,6 @@ button.pg-card:active {
 }
 .pg-say .pg-q::before,
 .pg-title.pg-q::before,
-.pg-quote .pg-q::before,
 .pg-row--say .pg-q::before {
   position: absolute;
   margin-left: -0.48em;
@@ -693,6 +724,7 @@ button.pg-card:active {
   margin-top: var(--j-3);
 }
 .pg-voice + .pg-steps,
+.pg-note + .pg-steps,
 .pg-meter + .pg-label {
   margin-top: var(--j-5);
 }
@@ -775,6 +807,13 @@ button.pg-row::before {
 }
 button.pg-row:active::before {
   background: var(--j-pressed);
+}
+/* It can't be pressed now; the line under it says why. */
+button.pg-row:disabled .pg-row__text > span {
+  color: var(--j-text-2);
+}
+button.pg-row:disabled::before {
+  background: none;
 }
 button.pg-row__text {
   min-height: var(--j-tap);
@@ -956,9 +995,6 @@ button.pg-row__text {
   box-shadow: none;
   background: repeating-linear-gradient(112deg, var(--j-text-2) 0 1.4px, var(--j-bg) 1.4px 4.4px);
 }
-.pg-day--mini {
-  margin-top: var(--j-4);
-}
 
 /* ── Steps, on a thread. What was tapped is drawn as the button it was ─────── */
 .pg-steps li {
@@ -1046,12 +1082,6 @@ button.pg-row__text {
   gap: 10px;
   margin: 26px 0 14px;
   font-weight: 500;
-}
-.pg-app {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 9px;
 }
 
 /* ── Thread ────────────────────────────────────────────────────────────────── */
@@ -1168,32 +1198,41 @@ button:active > .pg-switch::after {
 .pg-range--wake .pg-range__art {
   margin-top: 12px;
 }
-.pg-range__art {
+.pg-range > .pg-range__art {
+  position: relative;
+  display: block;
+}
+.pg-range__art svg {
   display: block;
   pointer-events: none;
 }
-.pg-range input {
+/* The type is named to win over the desktop panels' slider (index.css .sp input). */
+.pg .pg-range input[type="range"] {
   position: absolute;
-  left: 0;
-  bottom: 4px;
-  width: 100%;
-  height: 44px;
-  appearance: none;
+  inset: 0;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
 }
-.pg-range input::-webkit-slider-thumb {
-  appearance: none;
+.pg .pg-range input[type="range"]::-webkit-slider-runnable-track {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  background: none;
+}
+.pg .pg-range input[type="range"]::-webkit-slider-thumb {
   width: 4px;
   height: 30px;
+  margin: 0;
+  border: 0;
   border-radius: 2px;
   background: var(--j-text);
+  box-shadow: none;
 }
-.pg-range input:active::-webkit-slider-thumb {
+.pg .pg-range input[type="range"]:active::-webkit-slider-thumb {
   height: 40px;
 }
-.pg-range--wake input {
-  height: 80px;
-  bottom: auto;
-  top: calc(20px + 1.4em);
+.pg .pg-range--wake input[type="range"] {
   opacity: 0;
 }
 .pg-range small {
@@ -1259,7 +1298,11 @@ button:active > .pg-switch::after {
   text-align: center;
   font-weight: 500;
 }
-.pg-main:active,
+.pg-main:disabled {
+  background: var(--j-pressed);
+  color: var(--j-text-2);
+}
+.pg-main:not(:disabled):active,
 .pg-second:active {
   transform: scale(0.985);
 }
@@ -1280,6 +1323,9 @@ button:active > .pg-switch::after {
   flex: 1;
   min-width: 0;
   min-height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--j-text);
 }
 .pg-field textarea {
@@ -1290,8 +1336,11 @@ button:active > .pg-switch::after {
 .pg-field:focus-within {
   box-shadow: inset 0 0 0 1.5px var(--j-accent);
 }
-.pg-field input:focus-visible,
-.pg-field textarea:focus-visible,
+/* Chrome's own cross, without its blue. */
+.pg input[type="search"]::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(1.7);
+}
+html.app-mobile .pg :is(.pg-field, .pg-find) :is(input, textarea):focus-visible,
 .sp-bar input:focus-visible {
   outline: none;
 }
@@ -1301,14 +1350,6 @@ button:active > .pg-switch::after {
   font-size: var(--j-fs-s);
   font-weight: 500;
   color: var(--j-text-2);
-}
-
-.pg-ask {
-  font-size: calc(var(--j-fs-l) * 1.08);
-  line-height: 1.25;
-  font-weight: 500;
-  letter-spacing: -0.014em;
-  text-wrap: balance;
 }
 .pg-acts {
   display: grid;
@@ -1325,12 +1366,6 @@ button:active > .pg-switch::after {
   color: var(--j-accent);
 }
 /* What will leave the phone, looking the way it will look when it arrives. */
-.pg-to {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--j-3);
-}
 .pg-bubble {
   width: fit-content;
   max-width: 88%;
@@ -1347,13 +1382,6 @@ button:active > .pg-switch::after {
   font-size: calc(33px * min(var(--j-scale), 1.12));
   line-height: 1.2;
   font-weight: 300;
-}
-.pg-quote {
-  position: relative;
-  color: var(--j-text-2);
-}
-.pg-turn + .pg-turn {
-  margin-top: 36px;
 }
 
 /* ── Things ────────────────────────────────────────────────────────────────── */
@@ -1568,50 +1596,6 @@ button.pg-screen {
 .pg-round--three {
   grid-template-columns: repeat(3, 1fr);
   margin-top: 14px;
-}
-
-/* About you, kept in your own words. Then one line for each thing you told it. */
-
-.pg-prices {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin-top: var(--j-3);
-  overflow: visible;
-}
-.pg-prices--small {
-  width: 60px;
-  flex: none;
-  margin: 0;
-}
-.pg-prices path {
-  fill: none;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.p-line {
-  stroke: var(--j-accent);
-}
-.p-goal {
-  stroke: var(--j-text-2);
-  stroke-width: 1.2 !important;
-  stroke-dasharray: 2 4;
-}
-.pg-prices circle {
-  fill: var(--j-accent);
-  stroke: var(--j-bg);
-  stroke-width: 2;
-}
-.pg-prices text {
-  fill: currentColor;
-  color: var(--j-text-2);
-  font-size: 14px;
-  font-stretch: var(--j-wide);
-}
-.pg-prices .is-key {
-  color: var(--j-text);
-  font-weight: 600;
 }
 
 @keyframes pg-pulse {

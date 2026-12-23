@@ -192,29 +192,30 @@ export function Slider({
       </span>
       <span className="pg-range__art">
         <Art value={((value - min) / (max - min)) * 100} />
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-valuetext={note ? undefined : String(shown)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          onPointerUp={(e) => onDone?.(Number(e.currentTarget.value))}
+          onKeyUp={(e) => onDone?.(Number(e.currentTarget.value))}
+        />
       </span>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-valuetext={note ? undefined : String(shown)}
-        onChange={(e) => onChange(Number(e.target.value))}
-        onPointerUp={(e) => onDone?.(Number(e.currentTarget.value))}
-        onKeyUp={(e) => onDone?.(Number(e.currentTarget.value))}
-      />
       {note && <small>{note}</small>}
     </div>
   );
 }
 
-const MARK = { done: "check", failed: "close" };
-const SAYS = { done: "done", now: "now", failed: "failed", todo: "" };
+const MARK = { done: "check", failed: "close", skipped: "minus" };
+const SAYS = { done: "done", now: "now", failed: "failed", todo: "", skipped: "" };
 
 /** Steps on a thread. `steps`: [{text, sub, state}], state "done" | "now" | "failed" | "todo"
- *  or none (a list to read). `text` may be elements: <Key> is a button on another screen. */
+ *  | "skipped", or none (a list to read). `text` may be elements: <Key> is a button on another
+ *  screen. */
 export function Steps({ steps }) {
   return (
     <ol className="pg-steps">

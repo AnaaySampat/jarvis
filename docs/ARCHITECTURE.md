@@ -99,7 +99,7 @@ from rules, never the model. The store is `jarvis.ranking.v2`.
 `tools/http.ts`, shared by `web_search` and the estimate): at the last check (2026-09-27)
 3.x models had no free-tier search grounding. `web_search` walks both models × every
 Gemini key and skips benched routes without benching any itself (a grounding limit isn't
-the chat quota). An optional Tavily key (Settings ▸ API keys ▸ Web search backup, held in
+the chat quota). An optional Tavily key (Settings ▸ Models and keys, held in
 the Keystore) is tried only when grounding can't answer, then an optional Keenable key. Neither is a chat route.
 
 `routesFor()` maps request class to tier (dumb→fast, smart→mid, very-smart→flagship) and
@@ -109,7 +109,7 @@ fallbacks) and nothing scoring below 3 is routed to. The built-in Gemini/Groq pi
 as the tail, for before the first ranking or a failed listing. Removing a key re-runs
 discovery, which clears its models (`[]`); a failed listing keeps them (`null`).
 
-**The user's choice scopes the ladder** (`BrainConfig.providerScope`, Settings ▸ Models):
+**The user's choice scopes the ladder** (`BrainConfig.providerScope`, Settings ▸ Models and keys):
 `"auto"` or one keyed provider. It is separate from `tier`, the Google endpoint
 `GeminiProvider` talks to. Auto + Auto → the whole ranking; provider X + Auto → X's best,
 then (fallback on) the rest; a specific model → that model, X's others, then the rest.
@@ -167,11 +167,11 @@ that fixes it (`brain/chatFailure.ts`, Rust `routing/failure.rs`; the screen sid
 `components/chatFix.js`, a context App provides so the chat views don't pass it on). A
 `StoppedError` keeps its own words; when the ladder ran out (`ExhaustedError`) its last
 route's failure says why: spent or resting gets the ladder's own "free quota … should free
-up in …" sentence and **Open API keys**, a refused key the same button, a retired model
-**Open Routing & Quota**, a busy or unreachable one **Try again**; offline says so first. Any
+up in …" sentence and **Open Models and keys**, a refused key the same button, a retired model
+the same button too, a busy or unreachable one **Try again**; offline says so first. Any
 other error is described, never quoted (a raw error can carry a response body). **Try
 again** resends a plain request only, and never once a step of the request started (its
-reply has a tool activity row): that gets **Open Tasks** and "Part of it may have run". The
+reply has a tool activity row): that gets **Open Today** and "Part of it may have run". The
 same text, without the button, answers WhatsApp, Telegram and the PC.
 
 ### Slow routes lose their turn
@@ -183,8 +183,8 @@ model starts at once instead of the turn waiting out the other's timeout. Every 
 recorded, the hedge's included; a 5xx or network failure keeps that model's other keys out
 of the rest of the pass, since "overloaded" is the model's, not the key's. (With Gemini
 overloaded a photo question took 58s and asked two models twice; the same trace now takes
-about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Tasks ▸ Tool
-performance (`AskOpts.onAttempt`). The native ladder hedges too (§4).
+about 15s, `ask.test.ts`.) Each request's outcome is listed per request under Today ▸
+How it's been going (`AskOpts.onAttempt`). The native ladder hedges too (§4).
 
 ### Requests reuse their connections
 
@@ -401,7 +401,7 @@ back as a forced `reply` call: Gemini's generateContent doesn't stream call argu
 its separate Interactions API does), and Groq sends tool calls whole. Unforced text rounds
 would bring back the copied-answer failure forcing fixed, and its only checks for free text
 are word lists. Spoken answers are already one or two sentences, so the saving would be
-small. Revisit only if Tasks ▸ Tool performance shows plain answers spending over ~2 s in
+small. Revisit only if Today ▸ How it’s been going shows plain answers spending over ~2 s in
 the model.
 
 `platform.toolAvailability()` feeds both palette and dispatcher with runtime capability and
@@ -448,7 +448,7 @@ What was on screen when the assistant sheet opened rides the same path as kind `
   A turn saves its run several times, so a save re-serialises only that run (the others
   keep their stored JSON: the bytes are the same as a full `JSON.stringify`) and skips the
   record checks while storage holds exactly what this process last checked or wrote. A new
-  run is begun with its scope in one save. The Tasks sheet's journal listener runs once per
+  run is begun with its scope in one save. The Today page's journal listener runs once per
   burst of saves (`hooks/brain/shared.js` `coalesced`), not inside each one.
 - Budgets: three tool rounds, extended one at a time up to six while the request moves:
   a new step succeeded, or a new step was tried after earlier ones worked (one failed step
@@ -513,7 +513,7 @@ What was on screen when the assistant sheet opened rides the same path as kind `
   subjects and counts.
 - A request said aloud gets a "one or two sentences" note in its prompt (`spoken` on the
   chat request). Per-request timings (silence, speech-to-text, model, tools, review) show
-  under Tasks ▸ Tool performance (`turnTiming.ts`); release builds keep the WebView
+  under Today ▸ How it’s been going (`turnTiming.ts`); release builds keep the WebView
   console out of logcat.
 - With no tool run this turn, these get one silent recheck round: a `reply` whose own
   `done` label says something was done; a reply containing an earlier turn's tool result
@@ -577,7 +577,7 @@ value kind reading its value from the new words. A different answer starts it ov
 first answer also offers it: the turn calls the chat's `onPhrasing`, the reply carries a
 "Remember this" chip (`ResponseRenderer` `LearnChip`), and a tap confirms it at once
 (`confirmPhrasing`, only while it is still kept with that command).
-Memory ▸ Learned phrasings lists them and forgets one. At most 200, on the phone only.
+Memory ▸ What I’ve learned lists them and forgets one. At most 200, on the phone only.
 A request made only of such commands (`directChain`, `language.direct_chain`: two to six
 joined by "and", "then", a comma, a sentence break, "&", "+", "aur"/"phir"; "call X" only
 last; a part that is only filler, "…, thanks", isn't a step) runs the same way, step by step in order, each step its own `standalone` run; a
@@ -616,7 +616,7 @@ The working turn's reply, if it is being read, goes on.
 
 ### Saved-task recovery
 
-Workflows persist their original tool authority. Tasks shows completed, uncertain and
+Workflows persist their original tool authority. Today shows completed, uncertain and
 remaining work. `WorkflowRecovery.check` only reads existing native receipts. Continuing
 needs a single-use 60-second ticket bound to the checked checkpoint, keeps the original
 limits, and requires a fresh read before changes. Pending or unknown effects, or a record
@@ -747,7 +747,7 @@ then `comm_action message|call` runs with that approved number. A prompt nobody 
 in 90 s (`useTaskCenter.js` `PROMPT_TIMEOUT_MS`) comes back `unanswered`, not `deny`: nothing
 runs (every reader goes through `approved()`, which only an explicit allow passes), the reply
 says no answer came, never that the user refused, and its `approval_unanswered` error makes
-the result "blocked", so the request waits in Tasks under Needs you.
+the result "blocked", so the request waits on the home and in Today, marked as needing you.
 
 On the phone the same yes is also a **native decision** (`Decisions.kt`, MASTERPLAN F4).
 Before the card opens, `runComm` (`handlers/comms.ts`) calls `decision_open` with exactly the
@@ -873,7 +873,7 @@ or add a mid-task step that needs the WebView awake.
 - **Roles.** One executor call per command (90s ceiling) and an independent completion
   checker. The plan (2–5 checkable steps) rides on the first command, not its own call.
   Its steps (`planItems`, the latest replan's) go out in `operator_status` `plan`; the
-  phone handler relays a new one as an `agent_plan` event and the Tasks sheet lists it
+  phone handler relays a new one as an `agent_plan` event and the Today page lists it
   under Plan, with no step marked done: the operator's step count isn't the plan's.
 - **Vision.** A screenshot is attached only when it earns its latency: first look at an
   app (never JARVIS), after a failure, when stuck, after a coordinate tap, on a sparse
@@ -1034,7 +1034,7 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports whether a STOP is wanted, so a lost overlay is restored. Native floats it only while JARVIS isn't in front (`AppFront.kt`, from MainActivity's lifecycle): over the home the bar's own Stop is there |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
-| Audio route | `poll_audio_route`, 1.5 s while Settings ▸ Voice ▸ Hands-free with earbuds is on and JARVIS is visible (STT and TTS, below) |
+| Audio route | `poll_audio_route`, 1.5 s while Settings ▸ Voice ▸ Talk over me with earbuds in is on and JARVIS is visible (STT and TTS, below) |
 | Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it; `assist_screen` hands over, once, the words of the app the sheet opened over ("This", below) |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
 | Telegram message | `poll_telegram`, 1.5s while on; also the listener's state and who asked to be let in |
@@ -1087,7 +1087,7 @@ ended in an error and null when STOPped: a timed routine whose run wasn't taken 
 an error is handed back (`unmarkRoutineRan`) and is due again, once for each day's run. A
 run counts for the day it was due (`routine_due_day`): 23:30 caught up at 00:20, or its
 notice tapped in the morning, is last night's, so tonight's still comes.
-Sensitivity (Settings → Voice, 0–100, saved natively by
+Sensitivity (Settings ▸ Voice ▸ How easily I wake, 0–100, saved natively by
 `set_wake_sensitivity`) maps 0 → 0.60, 60 (default) → 0.35, 100 → 0.18
 (`WakeSensitivity.kt`).
 
@@ -1113,12 +1113,12 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `WhatsAppDirectory.kt` | People saved only in WhatsApp: name → number learned from its notifications, for contact lookup (§3) |
 | `JarvisNotificationListener.kt` / `TimerControl.kt` | Notification access and replies; cancels only a single unambiguous timer with Clock's own action, and reports success only if it disappears |
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine itself; a tap does, as an ordinary turn, except a routine whose alarm carries a compiled plan, which goes to `PlanRunner.kt`, or a background turn (routine words that need the model, "Run with JARVIS closed" on), which goes to `BackgroundTurn.kt`. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
-| `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed, or from the Ideas sheet's Later reminders card (`reminder_list`, then the dispatcher's `reminder` with `do: "cancel"`); the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
+| `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed, or from its row in Automations or Today (`reminder_list`, then the dispatcher's `reminder` with `do: "cancel"`); the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
 | `ShareInbox.kt` / `WhatsAppInbox.kt` / `WhatsAppQueue.kt` | Shared text; WhatsApp commands and how far each chat's were handed over (§6) |
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer, as up to five messages (so JS waits 60 s for it). `TelegramQueue.kt` (pure, JVM-tested) keeps the waiting commands, the offset and the bot's id in one write: after a restart, a command never handed over is queued again, and one that was is not run twice, its sender is told. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`; when the listener connects again it also checks the messages already showing, each judged at the time it was sent, since Android never replays what came while JARVIS was restarting): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
-| `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
+| `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Today ▸ What did I miss? (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
 | `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take` / `decision_list` / `decision_edit` (`decision_list` is the home screen's Waiting card: open message, call and question rows, never device acts, which only their own turn can carry out, nor a task's step, which is pressed in the app behind JARVIS; Edit: an open message's words, compare-and-set; also a reply box on the notification, `DecisionEditReceiver`). The phone operator asks through it too: `{"do":"ask"}` becomes a question notification and an R2 step without consent a `step` decision ("Allow"), each waited on up to 2 minutes by `Decisions.askForTask` / `approveForTask`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
 | `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan, handed over at launch, when Settings change, when a briefing is saved and when JARVIS steps back, without waiting for a briefing's place, which follows; a routine that starts by itself waits for the first handover, 3 s at most (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
@@ -1127,7 +1127,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `BackgroundTurn.kt` / `BackgroundCore.kt` | The background brain (MASTERPLAN idea 1): a turn answered with JARVIS closed. `WhatsAppInbox` and `TelegramBot` hand it a command once the WebView has slept over 6 s and "Answer with JARVIS closed" is on (`background_config`); `RoutineAlarms` hands it a timed routine whose words need the model (`turn` in the alarm entry, core `Routine::background_turn`). The core decides everything over JNI (`background.claim` / `direct` / `prompt` / `read` / `check` / `reply`); Kotlin makes the one `ModelPlan.complete` call, runs the checked steps (device, volume, timer, alarm, reminder, time, day, weather, answer; a routine may end in one phone task behind an unlocked "Do it" notification that starts `NativeOperator`), journals a `bg-…` task with step kinds only, sends the core's reply, and keeps a record for JS (`background_take`, applied by `useBackgroundTurns`). No core, late or refused: the old tap-to-run notice. `BackgroundCore` is pure and JVM-tested |
 | `Missions.kt` / `MissionCore.kt` | Missions (MASTERPLAN idea 4, §8 Missions): the phone's store of read-only missions and their progress logs (preferences, JSON as the core writes it), `mission_save` / `mission_list` / `mission_stop` / `mission_delete` / `mission_run_now`, one exact alarm for the earliest (`MissionAlarmReceiver`, re-armed on boot and time zone change), and the check: a WorkManager job (online) that asks the core over JNI for every decision (`schedule.mission_*`), begins one task per mission per day in the task store, claims the day in the log, reads the event log and the calendar, makes one `ModelPlan.complete` call and posts the core's notice hidden on the lock screen. No Kotlin copy of a decision: without the core nothing is saved or checked. `MissionCore` (requests, store JSON, journal shapes) is pure and JVM-tested |
 | `DeviceLink.kt` (`DeviceLinkCore`, `DeviceLinkActivity`) | Phone and PC as one (MASTERPLAN idea 12, devices-v1, §6): `device_handoff` posts "From your PC: <title>" (channel `jarvis_devices`; the tap opens an http(s) link or copies the text, never opened by itself); `device_file` (`begin` / `append` / `finish` / `abort`) writes a file from the PC into `cacheDir/devices-in/<id>.part`, hashes it as it arrives, checks size and SHA-256 on `finish`, refuses blocked types and names with a path, saves into Download/JARVIS (MediaStore, `IS_PENDING`; Android 9 and older: the app's own Downloads/JARVIS) under a unique name, keeps a copy in the Outbox for a WhatsApp send and posts "<name> from your PC" with Open. Every decision is the core's first; `DeviceLinkCore` (blocked lists, names, ids, http(s)) is native's pure second look, JVM-tested |
-| `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash`; no answer, no offer), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ Advanced ▸ Calendar; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
+| `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash`; no answer, no offer), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ What I can use; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
 | `RustCore.kt` | The Rust core from Kotlin: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. `ask(op, args)` unwraps the answer. Never throws; `null` when there is no answer, and the caller does the careful thing, since Kotlin keeps no second copy: a plan waits for a tap, a playbook isn't replayed, a night is recorded as failed |
 | `SelfTestNight.kt` / `SelfTestNightCore.kt` | The overnight self-test (MASTERPLAN idea 11, §8 Self-test). `self_test_nightly` (get, on, off) is its switch, off by default, and answers the kept nights. One unique WorkManager job (charging + device idle) wakes in the 01:00–05:00 local window, runs only with the screen off, gathers probes natively (core over JNI, a no-backup file, `PlanCore.check` on two known plans, `EcosystemHealth`, whether JARVIS last started the wake word, `ModelPlan` routes with a key, a media-volume step through `DirectActions.quietVolume` read back and put back) and asks the core's `setup.overnight_test` for the verdicts, the file and the notice; it re-arms itself (`APPEND_OR_REPLACE`). Files in `noBackupFilesDir/self_test`, newest 7. A night is marked started before anything is touched, so a stopped wake is recorded once and never rerun; a volume change is committed before it's made and put back on the next wake only if it still shows what the run set. The notice is posted at 08:00 by its own job: low importance, secret on the lock screen. `SelfTestNightCore` (window arithmetic, volume step, restore rule, file names, the no-core fallback) is pure and JVM-tested |
 | `LessonsNight.kt` (`LessonsNightCore`) | The nightly look at what failed (§7, store 4). `lessons_nightly` (`get`, `on`, `off`, `sync`, `take`) is its switch, off by default, the way in for the failures JS holds and the way out for what was proposed. One unique WorkManager job (charging, idle, online) in the same 01:00–05:00 window makes one `ModelPlan.complete` call. The core writes the prompt (`proof.lessons_prompt`) and reads the answer (`proof.lessons_read`). A night is marked taken before the call and never retried; `off` deletes the failures and any proposal natively. JS calls it when JARVIS is left (`sync`) and opened (`take`), nothing is pushed. `LessonsNightCore` is pure and JVM-tested |
@@ -1138,7 +1138,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `AppUpdates.kt` / `UpdateManifest.kt` | In-app updater (§8) |
 | `EcosystemHealth.kt` | Read-only health and the sanitized diagnostic export (§8) |
 | `DemoRecorder.kt` / `WorkflowCore.kt` / `WorkflowRunner.kt` | `demonstration` and `workflow_run` (§7 store 3): records a demonstration from accessibility events behind a red Finish pill; replays a learned workflow natively under the STOP overlay and answers with a receipt only when every postcondition held. What a control's words allow (a Send it may ask about, a control no repair may touch, a search box) and which apps are payment apps are the core's, asked over JNI (`ControlWords`: `memory.control_words`, `memory.atlas_money_app`); with no answer everything is refused. JS starts each and polls; neither waits on the WebView. A replay refuses to start while the operator or a recording is running, and the operator refuses while either is |
-| `OperatorTrace.kt` / `OperatorTraceStore.kt` | The forward operator trace (MASTERPLAN F6). With Memory ▸ Playbooks ▸ Learn from my phone tasks on (off by default), `NativeOperator` wraps its device in `TracingDevice`, which notes each action that worked the way `DemoRecorder` does (resource id and vetted description of the control, the anchors on screen, the policy's risk for the step via `OperatorOptions.onPolicy`). When the checker passes the task, `OperatorTraceStore` keeps the trace on the phone (`noBackupFilesDir`, newest 20, 14 days; turning the switch off deletes them all). `demonstration trace_*` lists and deletes them. Where a tapped row's words equal a value the task typed or a phrase of its goal, the trace keeps only that fact (`textRef`), which compiles to a text-row selector. Pure parts JVM-tested (`OperatorTraceTest`) |
+| `OperatorTrace.kt` / `OperatorTraceStore.kt` | The forward operator trace (MASTERPLAN F6). With Automations ▸ After a phone task on (off by default), `NativeOperator` wraps its device in `TracingDevice`, which notes each action that worked the way `DemoRecorder` does (resource id and vetted description of the control, the anchors on screen, the policy's risk for the step via `OperatorOptions.onPolicy`). When the checker passes the task, `OperatorTraceStore` keeps the trace on the phone (`noBackupFilesDir`, newest 20, 14 days; turning the switch off deletes them all). `demonstration trace_*` lists and deletes them. Where a tapped row's words equal a value the task typed or a phrase of its goal, the trace keeps only that fact (`textRef`), which compiles to a text-row selector. Pure parts JVM-tested (`OperatorTraceTest`) |
 | `CompanionMood.kt` / `CompanionOverlay.kt` | Blip beside the STOP during a phone task (§8 Startup screen and Blip): its own not-touchable overlay window whose face follows the steps the loop reports (`onStep`, `onWait`) and whether the last observation held a password field. `companion_config` stores its on/off switch and look in SharedPreferences, since the WebView is paused by then. The face table is plain Kotlin, tested on a JVM |
 | `ArtifactViewer.kt` | `artifact_action`: runs a page JARVIS made (§3 Artifacts) in a plain `WebView` of its own in a full-screen dialog (no JavaScript interface, no file or content access, origin `https://artifact.jarvis.invalid`, links open in the browser, other schemes dropped), shares any artifact as a file, and prints a document to Android's print screen (Save as PDF) |
 
@@ -1174,7 +1174,7 @@ Deliberate: `platform/webspeech.ts` (`speechSynthesis`) for replies, `platform/s
 native STT/TTS plugin.** The native `speak` commands are a different thing: the phone
 talking as a remote-controlled device.
 
-What the recognisers are told comes from Settings ▸ Voice ▸ Languages I speak
+What the recognisers are told comes from Settings ▸ Voice ▸ Languages you speak
 (`speech_languages`: `en`, `en-hi` or `auto`), through `speechOptions` in `stt.ts`: Whisper's
 `language` (forced only for English), its prompt for a command and for a "Hey Jarvis" clip,
 and Chirp's language codes. A prompt can come back as the transcript on near-silence, so
@@ -1315,7 +1315,7 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
   answered with `phone.result` via `signalConfirmed`, accepted only from the device asked.
   Nothing is queued; a paused WebView doesn't answer.
 - **The PC's read-only tools** (`remote/pcTools.ts`, contract `contracts/pc-tools-v1`,
-  [PC-TOOLS.md](PC-TOOLS.md)). Off until Settings ▸ Devices ▸ Your PC turns it on. The PC
+  [PC-TOOLS.md](PC-TOOLS.md)). Off until Devices ▸ Your PC turns it on. The PC
   answers `tools.list` with a listing it signs detached, in the host envelope's layout
   (`pc_tools.listing.v1`), so `RemotePC.verifyHostSigned` checks it natively with the key
   pinned at pairing: no new bridge command. The core (`remote` domain) refuses a listing
@@ -1329,8 +1329,8 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
   lost link or a malformed result is a failure. The listing is cached, re-checked and
   re-verified on restore, and fetched again after 6 hours. `usePcLink` owns the client.
 - **Phone and PC as one** (`remote/deviceLink.ts`, contract `contracts/devices-v1`,
-  [DEVICES.md](DEVICES.md)). Off until Settings ▸ Devices ▸ Your PC ▸ "Let my phone and PC
-  work together" turns it on. The same signed link carries `node.hello` / `node.status`,
+  [DEVICES.md](DEVICES.md)). Off until Devices ▸ Your PC ▸ "Work together with
+  this phone" turns it on. The same signed link carries `node.hello` / `node.status`,
   `handoff.*` and `artifact.*` (sent with `signalConfirmed`, received through
   `usePcLink` after the PC tools client); answers are waited for (10 s, a transfer's idle
   clock reset by each fetch), never pushed as Tauri events. The core's `remote::devices`
@@ -1364,7 +1364,7 @@ LAN upgrade), `session.ts` (auth challenge, pairing, host-envelope checks), `out
 
 The user's own MCP servers, reached straight from the phone over Streamable HTTP
 (`remote/mcp.ts`, decisions in the core's `remote::mcp`; MASTERPLAN idea 12). Settings ▸
-Devices ▸ MCP servers adds one (a name, its address, an optional bearer token, which goes to
+Advanced ▸ Tool servers adds one (a name, its address, an optional bearer token, which goes to
 Keystore as `mcpToken_<id>` and is never shown or logged); each starts off. The core checks the
 address (https, or http only to localhost, private IPv4, 100.64/10 and Tailscale's IPv6; no
 userinfo, no fragment), reads every answer (JSON or `text/event-stream`, JSON-RPC 2.0 only, a 404
@@ -1486,7 +1486,7 @@ protocol directly**: no Google Play services and no new Gradle dependency.
   `approveDeviceAct({target: "tv", act: "cast", title: "Put this on <TV>?", …})` and stops
   on a no; nothing is sent to the TV before the yes. Other `tv_control` actions are as
   before. A share of a castable link now asks too.
-- **Settings.** Remote PC & TV ▸ Google Cast ▸ "Find Cast devices" lists what answered;
+- **Settings.** Devices ▸ Add a device ▸ "A speaker or TV to cast to" lists what answered;
   the chosen one is kept (`jarvis.android.cast.v1`: id, name, model, last address). When
   it stops answering at that address, `tv_control` scans once, finds it by id and saves the
   new address.
@@ -1509,7 +1509,7 @@ Check which one a feature reads. (A fourth store keeps what worked, not what was
 3. **`memory/proceduralLearning.ts`** (fronted by `playbooks.ts`): verified procedures.
    Typed prose is reference only; a workflow becomes executable only through the typed
    candidate API after **three independent deterministic success receipts**. Its one
-   producer is **teach by showing** (`memory/demonstration.ts`): Memory ▸ Playbooks ▸ Record
+   producer is **teach by showing** (`memory/demonstration.ts`): Automations ▸ New automation ▸ Something you say ▸ Record
    (phone only, and the only way a recording starts) has `DemoRecorder.kt` note each tap,
    long press, text entry and scroll in one app as stable anchors (resource id, content
    description; never typed text, never a password field). The core's
@@ -1545,7 +1545,7 @@ Check which one a feature reads. (A fourth store keeps what worked, not what was
    runs or says why it can't; prose drafts never enter the prompt. A run ends as done only on
    its own receipt (same run id, every step checked), which the result check compares.
    A second producer (MASTERPLAN F6, 2026-12-13) is **learning from phone tasks**
-   (`memory/operatorTraces.ts`, `hud/LearnFromTasks.jsx`): with its switch on, each phone
+   (`memory/operatorTraces.ts`, `pages/automations/Learn.jsx`): with its switch on, each phone
    task the checker passes leaves a forward trace (`OperatorTrace.kt`) in the shape of a
    recording (`source: "trace"`), and the same `memory.compile_demonstration` compiles it,
    so the switch can say how many recent tasks could become playbooks and offer "Make
@@ -1590,7 +1590,7 @@ Not memory, though the Memory view lists them on the phone: **learned phrasings*
 (`learnedPhrasings.ts`, §3 "Direct paths"), words the model mapped to one direct command.
 Also not memory, and not listed anywhere yet: **contact choices** (`memory/contactChoices.ts`),
 which contact a name that matches several meant (§3 messages and calls).
-Also not memory, though the Memory view lists it on the phone (Memory ▸ Approvals, read-only):
+Also not memory, though the Memory view lists it on the phone (Memory ▸ What I’ve learned, read-only):
 the **approval ledger** (`memory/approvals.ts`, Rust `memory::approvals`, MASTERPLAN idea 10's
 first step). Every answer to a consent prompt is one entry (kind, contact, app, yes or no,
 where answered; never a message's words), at most 500, on this phone only. It is recorded
@@ -1632,9 +1632,9 @@ remembered and forgotten at that moment), so the call can happen elsewhere:
 - **In the app**, otherwise: the first idle moment after 03:00 with JARVIS open, on the
   active model. `memory.digest_due` leaves the night to an armed overnight job until 06:00.
 
-Toggle: Memory ▸ Facts.
+Toggle: Memory ▸ Remember from our chats.
 
-**About you and personality** (`memory/profile.ts`, Settings ▸ About you) are two short
+**About you and personality** (`memory/profile.ts`, Memory ▸ What you told me) are two short
 texts the user writes, kept beside the keyword store (`jarvis.android.profile.v1`). The
 core's `memory::profile` tidies and caps them (2,000 and 1,200 characters) and quotes them
 into the system prompt as data written by the user, personality first; "about you" is left
@@ -1649,7 +1649,7 @@ box; nothing is sent anywhere else.
 - **The ledger** (`jarvis_proof_ledger_v1`, 90 days): one row per finished tool or phone
   task: app, action, the model that chose it, status, time taken. `dispatch.ts` writes it
   from the tool's receipt (`tools.outcome`), so "worked" means checked, and a result nobody
-  could check stays "unconfirmed". It feeds *What works here* in Tasks
+  could check stays "unconfirmed". It feeds *What works on this phone* (Today ▸ How it’s been going)
   (`proof.scorecard`), the order models are tried in (§2) and "usually about 40 s" when a
   phone task starts (`proof.usual_time`, three checked runs or more). Not counted: a send
   approved later on its notification, and a phone task whose page died before the result was
@@ -1657,13 +1657,13 @@ box; nothing is sent anywhere else.
 - **Failures** (`jarvis_proof_failures_v1`, 200 rows, 30 days): codes and names only. A
   dropped connection isn't kept, since it says nothing about an app or a model.
 - **Lessons** (`jarvis_lessons_v1`): proposed at night (`LessonsNight.kt`, §5), at most three,
-  and inert until the user turns each one on in Memory ▸ Lessons. The model can only pick
+  and inert until the user turns each one on in Memory ▸ What I’ve learned. The model can only pick
   from lists the core gave it: an issue code, and an app, action or model already in the
   failures. The core writes the sentence. No model words are stored or reach a later
   prompt, and a lesson can add a note for the operator or move a model back, never loosen
   an approval. Forgetting one deletes the failures behind it.
 
-**Save as a test case** (`brain/testCase.ts`, Tasks, on a request that failed) turns the turn
+**Save as a test case** (`brain/testCase.ts`, Today ▸ the request ▸ More, on one that failed) turns the turn
 into a replay fixture. `proof.scrub_case` builds a new case from an allowlist instead of
 cutting words from the old one, so names, numbers, links and message text can't get
 through. The last ten failed turns are held in memory only.
@@ -1717,11 +1717,43 @@ and background checks can't duplicate work. JS (`platform/appUpdate.ts`,
 ### Guidance, imported skills and appearance
 
 `taskGuidance.ts` adds a compact English task guide to the chat prompt. `skillStore.ts`
-holds reviewed user imports (Settings → Advanced → Skills), disabled until enabled; at most three
+holds reviewed user imports (Settings ▸ Advanced ▸ Guides I follow), disabled until enabled; at most three
 matching skills and 18,000 characters enter a local main-chat prompt as quoted, untrusted
 reference text that never executes. PC, WhatsApp and consultation turns get none. See
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
 fixes over Customize's accent and corner variables.
+
+### The phone's pages
+
+Everything behind the phone's ☰ is in `src/pages/`; the desktop keeps its panels in `hud/HudPanels.jsx`.
+`App.jsx` owns which pages are open and `nav`, the one way to open them; `PhonePages.jsx` draws them.
+- **A page** is a `Sheet`: a bar at the top, one scrolling view, and one bar at the bottom with what the
+  page is for, or "Ask me anything", and the orb. `low` makes it a sheet for one decision, `ask` a question
+  that has to be answered. The ☰ stays open under a page, so Back goes up one at a time. The parts (rows,
+  switches, steps, notes) are in `components/page.jsx`, the drawn devices and threads in `components/thread.jsx`.
+  Android's text size enlarges words only; what is drawn to fit them multiplies by `--j-scale` (`utils/textScale.js`).
+- **Doing something from a page** goes through `useDo.js`: `runAction(spec, {quiet: true})`, the same
+  dispatcher and journal as a request, but not a turn of the chat. The page shows the action's own summary.
+- **Today** (`Today.jsx`, `today/`) is the day on one line: `homeFeed.js` `dayEvents` for what was planned
+  and `today/tasks.js` for what ran. A task says "Done" only from its own state and "checked" only from a
+  verified receipt. A request and the phone task it started are one entry.
+- **Automations** (`automations/`) holds routines, missions, reminders on a condition, playbooks and learned
+  skills; **Memory** (`memory/`) what the user said and what JARVIS learned; **Chats** (`chats/`) the
+  conversations and the things JARVIS made, whose previews never run scripts; **Devices** (`devices/`) this
+  phone, the PC, the TV and Cast. `Find.jsx` searches the list in `findIndex.js`.
+- **Questions** (`Prompts.jsx`): one shows at a time, over everything, with the exact words, number or file
+  that will go. "No" is always there and Android's Back means no. What can't be undone is never the filled
+  button; there is no X, and a tap beside it does nothing.
+
+### The phone's Settings
+
+`pages/settings/` is the phone's own Settings: `PhoneSettings.jsx` keeps the pages open on each
+other, so Back goes up one and, from a page opened directly (`openSettings(id)`, `ALSO` maps the
+older ids), out to whatever asked. Every change is saved as it is made (`saving.js`); a pasted
+key is checked with its service first (`components/keyCheck.js`) and a refused one isn't kept.
+Look, Hands-free and the messengers are pages of the same folder opened from App.jsx or Devices,
+and Help draws the articles of `components/docs/docsContent.js`. The desktop keeps
+`components/Settings.jsx`, `Customize.jsx`, `docs/JarvisDocs.jsx` and `gestures/GestureWorkspace.jsx`.
 
 ### Check my setup
 
@@ -1731,21 +1763,21 @@ in use, battery and background limits, the PC link, home Wi-Fi for home reminder
 WhatsApp and Telegram channels. `setupCheck.ts` gathers facts (`readEcosystemHealth`,
 `homeNetwork("status")`, routines, standing reminders, sysInfo); the core's `setup.check`
 turns them into rows, each `fix`, `unknown` or `ok` with one fix action
-(`SetupCheck.jsx` runs it: a Settings page, an Android screen, a permission prompt) and a
+(`pages/settings/Check.jsx` runs it: a Settings page, an Android screen, a permission prompt) and a
 summary. A row appears only for what is in use, and something nobody could read is
 `unknown`, never "fine". It re-checks when the user comes back from a fix.
 
 ### Self-test, the scorecard and the intent log
 
-Settings ▸ Diagnostics has two read-only tools from MASTERPLAN's "Now" phase.
-**Run self-test** (F0, `brain/selfTest.ts`, `components/SelfTest.jsx`) runs ten probes that
+Settings ▸ Advanced has two read-only tools from MASTERPLAN's "Now" phase.
+**Self-test** (F0, `brain/selfTest.ts`, `pages/settings/SelfTest.jsx`) runs ten probes that
 need no human and change nothing: a known core answer, a storage round trip, the health
 report (bridge, app control, microphone, background limits, wake word listening), a saved
 key, `get_time` through `executeAction` (the one dispatcher; only its result's `ok` counts)
 and the PC link. The core's `setup.self_test` turns them into verdicts (passed, failed or
 skipped: what couldn't be read is never passed) and a file with the foundation ledger's
 top-level keys, the counted ones empty and the results under `self_test`, which
-`scripts/foundation-gate.mjs` ignores. **Typed intent** (F5's first step, `brain/intentLog.ts`)
+`scripts/foundation-gate.mjs` ignores. **How I understood you** (F5's first step, `brain/intentLog.ts`)
 logs, for each of the user's own requests at the phone (not routines, PC, WhatsApp or helper
 turns), the word lists' class and cued groups beside the model's: `reply`'s optional `class`
 and the groups of the tools it called or loaded (`TurnResult.intent`). The core's
@@ -1754,14 +1786,14 @@ and the groups of the tools it called or loaded (`TurnResult.intent`). The core'
 through `artifact_action` ("share").
 
 **The overnight self-test** (MASTERPLAN idea 11, first slice) is the same file written by
-native code with JARVIS closed (`SelfTestNight.kt`, §5): a switch under the button ("Also run
-it overnight", off by default) arms one WorkManager job for 01:00–05:00 local while charging
+native code with JARVIS closed (`SelfTestNight.kt`, §5): a switch under it ("Test myself
+at night", off by default) arms one WorkManager job for 01:00–05:00 local while charging
 and idle. Its probes are the button's that make sense natively, plus the plan reader and a
 media-volume read-back that puts the volume back; the torch, a timer, the dispatcher, the PC
 and TV links and playbooks are rows skipped with their reason, because they'd light, ring,
 drive the screen or need the app. The core's `setup.overnight_test` (reached over JNI, §10)
 gives the verdicts, the file (`trigger: "overnight"`, `night`) and the morning notice; Kotlin
-never writes "passed". `SelfTest.jsx` reads the switch and the newest night through
+never writes "passed". The page reads the switch and the newest night through
 `self_test_nightly` (a request, nothing pushed) and shows "Last night: 9 passed, 6 skipped".
 `start_wake_word` / `stop_wake_word` note whether the wake word is wanted, so a deaf engine at
 night is a failure only when it was meant to listen.
@@ -1823,7 +1855,7 @@ by default, 90 at most) and a budget of one model call per check. At most five r
   (loud only when it needs the user or looks done; the lock screen says only that it
   checked; a quiet notice never replaces an alert still in the shade). "Done" is a nudge; only the user stops a mission. The journal keeps typed
   shapes only (`mission.check`, `mission.read` with states and a count, `mission.answer`).
-- **The HUD's Missions card** (`hud/MissionsWidget.jsx`, in the Ideas sheet) reads the store
+- **The mission's page** (`pages/automations/Mission.jsx`, from Automations) reads the store
   when shown and every minute, and its Check now, Stop and Delete dispatch `mission`
   check/stop/delete like any action.
 
@@ -1862,6 +1894,10 @@ whether the keyboard is up into `hello`, `listening`, `typing`, `working` or `ch
   native approves only a row that still says exactly that (`Decisions.kt` `approveShown`).
 - **Covered.** An open `Sheet` counts itself (`components/sheetOpen.js`), and the home under
   it stops drawing, as it does behind another screen or the assistant sheet.
+- **The voice.** Whoever has the microphone reports how loud the user is to `platform/voiceLevel.ts`: the
+  WebView's recorder in `stt.ts`, or the wake engine through `poll_wake_word` (its `rms` and `room` while
+  it records a command). The orb's wave and the assistant sheet's bars read it as they draw, outside React.
+  It is only for the eye: when speech has ended is decided from the levels themselves.
 - **Rest.** Thirty minutes after JARVIS was last looked at, the conversation steps back behind
   the greeting ("Back to “…”"); it isn't closed (`useHomeRest.js`).
 
@@ -1900,7 +1936,7 @@ core runs in the WebView.
 
 ### Ecosystem foundation preview
 
-Off by default (Settings → Advanced → Ecosystem Health). It adds conversation task cards to Tasks,
+Off by default (Settings ▸ Advanced ▸ Foundation preview). It adds task cards to the conversation,
 health checks and a diagnostic export. `WorkflowJournal` stays the checkpoint owner; cards
 never run tools. STOP is per workflow and checked after model calls and between tools;
 interrupted effects stay pending for manual reconciliation. `health_status` is read-only

@@ -30,7 +30,7 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"ui":{"text":"1 completed"}}},
     {"say":"Message Papa on WhatsApp saying blue kite"},
-    {"waitFor":{"ui":{"text":"“blue kite”"}}},
+    {"waitFor":{"ui":{"text":"blue kite"}}},
     {"waitFor":{"reply":{"contains":"next 2 hours"}},"ms":120000},
     {"waitFor":{"ui":{"text":"Not run"}}},
     {"waitFor":{"messenger":{"direction":"out","count":1}}},

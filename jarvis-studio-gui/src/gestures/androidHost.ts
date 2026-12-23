@@ -102,10 +102,9 @@ export function androidGestureHost(options: HostOptions) {
       if (action === "photo.capture") return camera.photo();
       if (action === "routine.run") {
         if (!options.isReady())
-          return { ok: false, summary: "Wait for JARVIS to finish before launching a routine." };
+          return { ok: false, summary: "Wait until I’ve finished, then try it again." };
         const routine = listRoutines().find((r) => r.name === cfg.routineName);
-        if (!routine)
-          return { ok: false, summary: "Choose an existing saved routine in gesture settings." };
+        if (!routine) return { ok: false, summary: "Choose which automation to run first." };
         const sent = await options.sendMessage(
           routineTurn(routine),
           "Run " + routine.name,
@@ -113,14 +112,13 @@ export function androidGestureHost(options: HostOptions) {
           false,
           { routine: routine.name },
         );
-        if (sent === false)
-          return { ok: false, summary: "JARVIS was still busy, so the routine didn't start." };
+        if (sent === false) return { ok: false, summary: "I was still busy, so it didn’t start." };
         return {
           ok: true,
-          summary: "Routine turn finished; see the conversation for its action results.",
+          summary: "It ran. The conversation says how each part went.",
         };
       }
-      return { ok: false, summary: "This action is not available in this gesture mode." };
+      return { ok: false, summary: "I can’t do that from here." };
     },
   };
 }

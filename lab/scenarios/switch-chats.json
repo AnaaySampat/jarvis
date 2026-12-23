@@ -16,21 +16,18 @@
     {"say":"What is the capital of Peru?"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat"}}},
     {"tap":{"text":"What is a glider?"}},
     {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
     {"app":"back"},
-    {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru"}}},
-    {"app":"back"},
-    {"app":"back"},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Open now\\s+Now\\s+What is a glider\\?(?:(?!glider\\?)[^])*What is the capital of Peru\\?(?:(?!glider\\?)[^])*$"}}},
+    {"app":"out"},
     {"tap":{"text":"New chat"}},
     {"tap":{"text":"Recent chats"}},
-    {"waitFor":{"ui":{"text":"Saved chats"}}}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?=[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*glider)(?=[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru)(?![^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru[^]*<button class=\"cv-hist-open\"[^>]*>[^<\\n]*capital of Peru)"}},
+    {"log":{"tag":"LabWebView","matches":"\\nChats\\n(?:More\\n)?New chat(?=[^]*glider\\?)(?=[^]*Peru\\?)(?![^]*glider\\?[^]*glider\\?)(?![^]*Peru\\?[^]*Peru\\?)"}},
     {"model":{"chat":2}}
   ]
 }

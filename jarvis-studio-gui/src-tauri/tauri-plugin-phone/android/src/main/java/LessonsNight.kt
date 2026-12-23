@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * self-test's (off by default); when it's on, once a night between 01:00 and 05:00, while the
  * phone charges unused and is online, one model call reads the failures JS handed over and
  * may propose up to three lessons. JS takes them the next time JARVIS is open, and none does
- * anything until the user turns it on (Memory ▸ Lessons).
+ * anything until the user turns it on (Settings ▸ Advanced ▸ Self-test ▸ Learn from what failed).
  *
  * This side only runs the call. The Rust core writes the prompt (`proof.lessons_prompt`) and
  * reads the answer (`proof.lessons_read`), which can only pick from what the failures already

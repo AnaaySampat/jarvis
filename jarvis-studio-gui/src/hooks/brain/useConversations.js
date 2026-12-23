@@ -42,6 +42,10 @@ export function useConversations({
           ts: Math.floor(r.savedAt / 1000),
           count: r.turns.length,
           preview: (first?.display ?? first?.content ?? "").slice(0, 80),
+          // The phone's Chats page: how it ended. An answer can be a whole page long.
+          last: (
+            r.turns.filter((t) => t.role === "assistant" && t.content).at(-1)?.content ?? ""
+          ).slice(0, 400),
         };
       }),
     );

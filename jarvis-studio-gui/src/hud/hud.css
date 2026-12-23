@@ -83,39 +83,6 @@ html.app-mobile--overlay-open body {
   background: rgba(255, 84, 104, 0.14);
   color: #ff97a3;
 }
-.dirlist-add {
-  display: flex;
-  gap: 7px;
-}
-.dirlist-add input {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.04);
-  border: 3px solid color-mix(in oklab, var(--ac) 22%, transparent);
-  border-radius: 6px;
-  color: var(--txt);
-  padding: 9px 11px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  outline: none;
-}
-.dirlist-add input:focus {
-  border-color: var(--ac);
-}
-.dirlist-addbtn {
-  background: color-mix(in oklab, var(--ac) 12%, transparent);
-  border: 3px solid color-mix(in oklab, var(--ac) 34%, transparent);
-  border-radius: 6px;
-  color: var(--ac);
-  cursor: pointer;
-  font-family: var(--disp);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  padding: 0 16px;
-}
-.dirlist-addbtn:hover {
-  background: color-mix(in oklab, var(--ac) 22%, transparent);
-}
 
 /* ═════════════ Memory — what JARVIS has stored (dock → MEMORY) ═════════════ */
 .memx {
@@ -636,12 +603,6 @@ html.app-mobile--overlay-open body {
   border: none;
   border-radius: 10px;
 }
-.memx-lede {
-  margin-bottom: 18px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--txt-2);
-}
 .home--phone .memx-body {
   display: flex;
   flex-direction: column;
@@ -796,28 +757,10 @@ html.app-mobile--overlay-open body {
 }
 
 /* Teach by showing (TeachByShowing.jsx) */
-.memx-teach {
-  margin-top: 14px;
-}
-.memx-teach select {
-  flex: 1;
-  min-width: 0;
-  padding: 11px 14px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid color-mix(in oklab, var(--ac) 18%, transparent);
-  color: var(--txt);
-  font-family: var(--body);
-  font-size: 14.5px;
-}
-.memx-teach .memx-open,
 .memx-card > .memx-open {
   margin: 8px 6px 0;
 }
 ol.memx-steps,
 ul.memx-steps {
   padding-left: 26px;
-}
-.memx-problems {
-  color: #ffb3bd;
 }

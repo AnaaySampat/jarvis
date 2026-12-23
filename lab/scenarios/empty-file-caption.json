@@ -18,9 +18,9 @@
     {"waitFor":{"ui":{"text":"Send to Papa"}}},
     {"waitFor":{"messenger":{"direction":"out","count":0}}},
     {"waitFor":{"notification":{"title":"Send Calculator.html to Papa (+1 555 0100) on WhatsApp?"}}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Message words|>Edit<|perm-edit))[^]*Calculator\\.html"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*(?:Message words|Change the words))[^]*Calculator\\.html"}}},
     {"waitFor":{"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:RemoteInput|\\bEdit\\b))[^]*Calculator\\.html[^]*You tap Send in WhatsApp"}}},
-    {"tap":{"text":"Cancel"}}
+    {"tap":{"text":"Don’t send"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},

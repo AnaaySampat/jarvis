@@ -546,7 +546,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         }
         if ["R2", "R3"].contains(&event.risk.as_str()) {
             problems.push(format!(
-                "Step {at}{} needed your OK when JARVIS did it, because it can send, pay, share or change something. Steps like that can't be learned.",
+                "Step {at}{} needed your OK when I did it, because it can send, pay, share or change something. Steps like that can't be learned.",
                 anchor_label.as_ref().map_or(String::new(), |l| format!(" (“{l}”)"))
             ));
             descriptions.push(step_line(
@@ -558,7 +558,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         }
         if trace && !["R0", "R1"].contains(&event.risk.as_str()) {
             problems.push(format!(
-                "Step {at} wasn't checked for risk when JARVIS did it, so it can't be learned."
+                "Step {at} wasn't checked for risk when I did it, so it can't be learned."
             ));
             descriptions.push(step_line(
                 &event.kind,
@@ -612,7 +612,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         if !["tap", "long_press", "set_text", "scroll", "press_enter"]
             .contains(&event.kind.as_str())
         {
-            problems.push(format!("Step {at} is an action JARVIS can't replay."));
+            problems.push(format!("Step {at} is an action I can't replay."));
             descriptions.push(event.kind.replace('_', " "));
             continue;
         }
@@ -647,7 +647,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                     .cloned(),
                 "goal" => None,
                 _ => {
-                    problems.push(format!("Step {at}: JARVIS can't tell what “{shown}” said."));
+                    problems.push(format!("Step {at}: I can't tell what “{shown}” said."));
                     descriptions.push(step_line(&event.kind, &shown, ""));
                     continue;
                 }
@@ -656,7 +656,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
             descriptions.push(text_line(&event.kind, &shown, &line_param));
             if event.password {
                 problems.push(format!(
-                    "Step {at} is a password field. JARVIS never learns passwords."
+                    "Step {at} is a password field. I never learn passwords."
                 ));
                 continue;
             }
@@ -667,20 +667,18 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                 continue;
             }
             if !usable(&row) {
-                problems.push(format!(
-                    "Step {at}: “{shown}” has an id JARVIS can't store."
-                ));
+                problems.push(format!("Step {at}: “{shown}” has an id I can't store."));
                 continue;
             }
             if text_ref.count == 0 {
                 problems.push(format!(
-                    "Step {at}: the “{shown}” row had already left the screen when JARVIS looked, so it can't be checked on a replay."
+                    "Step {at}: the “{shown}” row had already left the screen when I looked, so it can't be checked on a replay."
                 ));
                 continue;
             }
             if text_ref.count != 1 {
                 problems.push(format!(
-                    "Step {at}: {} “{shown}” rows said the same thing, so JARVIS couldn't tell which one it picked.",
+                    "Step {at}: {} “{shown}” rows said the same thing, so I couldn't tell which one I picked.",
                     text_ref.count
                 ));
                 continue;
@@ -723,11 +721,11 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         let Some(target) = target else {
             problems.push(if ["tap", "long_press"].contains(&event.kind.as_str()) {
                 format!(
-                    "Step {at}: JARVIS couldn't name what you tapped (it has no id or description, or it was gone before JARVIS could look). If it's a row you searched for, type its full name in the search so JARVIS can pick the row that says it."
+                    "Step {at}: I couldn't name what you tapped, or it was gone before I could look. If it's a row you searched for, type its full name in the search so I can pick the row that says it."
                 )
             } else {
                 format!(
-                    "Step {at}: that control has no id or description, so JARVIS couldn't find it again reliably."
+                    "Step {at}: that control has no id or description, so I couldn't find it again reliably."
                 )
             });
             descriptions.push(unnamed_line(&event.kind));
@@ -737,7 +735,7 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
         descriptions.push(step_line(&event.kind, &shown, &event.direction));
         if event.password {
             problems.push(format!(
-                "Step {at} types into a password field. JARVIS never learns passwords."
+                "Step {at} types into a password field. I never learn passwords."
             ));
             continue;
         }
@@ -758,27 +756,25 @@ pub fn compile_demonstration(recording: &Recording, name: &str, triggers: &[Stri
                 continue;
             }
             problems.push(format!(
-                "Step {at} (“{shown}”) sends, deletes, pays, installs or signs in. JARVIS never presses that itself. If it's the last thing you do, finish recording right after it: the playbook then stops there and leaves that tap to you."
+                "Step {at} (“{shown}”) sends, deletes, pays, installs or signs in. I never press that myself. If it's the last thing you do, finish recording right after it: the playbook then stops there and leaves that tap to you."
             ));
             continue;
         }
         if target.count == 0 {
             problems.push(format!(
-                "Step {at}: “{shown}” had already left the screen when JARVIS looked, so it can't be checked on a replay."
+                "Step {at}: “{shown}” had already left the screen when I looked, so it can't be checked on a replay."
             ));
             continue;
         }
         if target.count != 1 {
             problems.push(format!(
-                "Step {at}: {} controls on that screen look like “{shown}”, so JARVIS couldn't tell which one you meant.",
+                "Step {at}: {} controls on that screen look like “{shown}”, so I couldn't tell which one you meant.",
                 target.count
             ));
             continue;
         }
         if !usable(target) {
-            problems.push(format!(
-                "Step {at}: “{shown}” has an id JARVIS can't store."
-            ));
+            problems.push(format!("Step {at}: “{shown}” has an id I can't store."));
             continue;
         }
         if event.kind == "scroll"
@@ -1050,7 +1046,7 @@ mod tests {
         assert!(!out.ok);
         assert!(out.candidate.is_none());
         // Numbered as the review screen lists them: line 1 is "Open Clock".
-        assert!(out.problems[0].starts_with("Step 2: JARVIS couldn't name what you tapped"));
+        assert!(out.problems[0].starts_with("Step 2: I couldn't name what you tapped"));
         assert!(out.problems[1].starts_with("Step 3: 3 controls"));
         assert_eq!(out.steps[1], "Tap an unnamed control");
         assert!(out.problems[1].contains("3 controls on that screen"));
@@ -1071,13 +1067,13 @@ mod tests {
         );
         let out = compile(&r);
         assert!(out.problems[0].starts_with("Step 2 (“send button”)"));
-        assert!(out.problems[0].contains("never presses that itself"));
+        assert!(out.problems[0].contains("never press that myself"));
         // A trace never leaves a step to the user: a send there needed an OK.
         let t = trace(
             vec![traced("tap", Some(send.clone()), vec![send], "R1")],
             vec![],
         );
-        assert!(compile(&t).problems[0].contains("never presses"));
+        assert!(compile(&t).problems[0].contains("never press"));
         r.events.truncate(1);
         r.events[0].target = Some(anchor("fab", "Add alarm"));
         r.events[0].target = Some(anchor("fab", "Add alarm"));

@@ -345,12 +345,12 @@ fn how_often(i: &Intent) -> String {
 fn caveat(on: On, facts: &Facts) -> Option<&'static str> {
     match on {
         On::Home if !facts.home_known => Some(
-            "It can't fire yet: I don't know your home Wi-Fi. Mark it at home in Settings ▸ \
-             Routines (“This Wi-Fi is home”).",
+            "It can't fire yet: I don't know your home Wi-Fi. At home, press “This Wi-Fi \
+             is home” in Settings ▸ Check my setup.",
         ),
         On::Message if !facts.notification_access => Some(
             "It can't fire yet: notification access is off, so I can't see messages. Turn it \
-             on in Settings ▸ PC & WhatsApp.",
+             on in Settings ▸ Check my setup.",
         ),
         _ => None,
     }

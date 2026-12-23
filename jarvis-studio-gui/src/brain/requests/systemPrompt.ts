@@ -39,7 +39,7 @@ export function buildSystemPrompt(
     cfg.conversationMode
       ? "CONVERSATION MODE\nKeep ordinary replies to one or two natural sentences unless the user asks for detail."
       : "",
-    // The user's own words (Settings ▸ About you): changes only when they edit it, so it
+    // The user's own words (Memory ▸ What you told me): changes only when they edit it, so it
     // sits in the cached prefix. A turn for someone else gets the personality only.
     profilePrompt(isolated),
     isolated ? "" : playbooksPromptHint(),
