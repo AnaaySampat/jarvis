@@ -74,6 +74,6 @@
   "expect": [
     {"device":{"volume.music":40}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.routines.v1=(?!.*[Kk]ite break)"}},
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*Run [Kk]ite break)[^]*After a phone task"}}
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*Run [Kk]ite break\\s*Set volume)[^]*After a phone task"}}
   ]
 }

@@ -19,8 +19,10 @@
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Roy</button>"}}},
     {"tap":{"text":"Rahul Das"}},
     {"waitFor":{"ui":{"text":"Call Rahul Das"}}},
+    {"app":"back"},
+    {"tap":{"text":"Call Rahul Das (+1 555 0113)?"}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Call</button>"}}},
-    {"tap":{"text":"Don’t call"}}
+    {"tap":{"text":"Cancel"}}
   ],
   "expect": [
     {"messenger":{"direction":"out","count":0}},
