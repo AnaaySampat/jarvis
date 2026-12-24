@@ -34,7 +34,8 @@ second path.
 | `SecureSecretStore`, `DeviceIdentityManager` | Keystore-encrypted provider credentials; non-exportable EC identity for PC pairing |
 | `AutonomyTaskStore`, `AutonomySupervisorService`, `ActiveTaskRegistry`, `NavigationWaitGate` | Room task journal, foreground task lifecycle, navigation verification gate |
 | `AutonomyBootReceiver`, `AutonomyRecoveryWorker` | Suspend uncertain tasks after reboot or upgrade; never replay them |
-| `RoutineAlarms`, `ArrivalWatcher`, `ShareInbox` | Timed routines while closed, "when I get home" routines, Share → JARVIS |
+| `RoutineAlarms`, `ArrivalWatcher`, `ShareInbox`, `SharedPdf` | Timed routines while closed, "when I get home" routines, Share → JARVIS (text, or one PDF) |
+| `StudyEvening`, `StudyEveningCore` | The evening question about today's topics, asked and answered with JARVIS closed |
 | `StandingIntents` | Standing reminders waiting for getting home or a message from someone |
 | `TvAdb`, `TvFrame`, `WakeOnLan` | Network ADB to an Android TV, TV screenshots, magic packets |
 | `AppUpdates`, `UpdateManifest` | In-app updates from GitHub releases |
@@ -59,8 +60,9 @@ second path.
 - Gestures: `start_gesture_recognition`, `stop_gesture_recognition`,
   `poll_gesture_recognition`, `take_gesture_photo`
 - Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,
-  `home_network`, `poll_share`, `poll_assist`, `assist_close`, `intents_sync`,
-  `poll_intent_fires`, `digest_arm`, `digest_take`
+  `home_network`, `poll_share`, `poll_share_file`, `take_share_file`, `poll_assist`,
+  `assist_close`, `intents_sync`, `poll_intent_fires`, `digest_arm`, `digest_take`
+- The evening question: `study_evening_set`, `study_evening_answers`, `study_evening_done`
 - WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
 - Telegram: `telegram_config`, `poll_telegram`, `telegram_reply`
 - TV and LAN: `tv_shell`, `tv_capture`, `wol_send`

@@ -170,6 +170,13 @@ phone_command!(media_now() -> serde_json::Value);
 phone_command!(arrival_sync(names_json: String) -> serde_json::Value, ArrivalSyncRequest);
 phone_command!(home_network(action: String) -> serde_json::Value, HomeNetworkRequest);
 phone_command!(poll_share() -> ShareResponse);
+// A PDF shared to JARVIS (ShareInbox.kt): polled without its bytes, then taken once as base64.
+phone_command!(poll_share_file() -> ShareFileResponse);
+phone_command!(take_share_file(seq: i32) -> serde_json::Value, TakeShareFileRequest);
+// The evening question about today's topics (StudyEvening.kt), asked and answered with JARVIS closed.
+phone_command!(study_evening_set(on: bool, ask_at: i32, days: Vec<StudyDay>) -> serde_json::Value, StudyEveningSetRequest);
+phone_command!(study_evening_answers(ack: Vec<StudyAck>) -> serde_json::Value, StudyEveningAnswersRequest);
+phone_command!(study_evening_done(ids: Vec<String>) -> serde_json::Value, StudyEveningDoneRequest);
 phone_command!(poll_assist() -> serde_json::Value);
 phone_command!(assist_close(full: bool) -> serde_json::Value, AssistCloseRequest);
 phone_command!(assist_screen() -> serde_json::Value);

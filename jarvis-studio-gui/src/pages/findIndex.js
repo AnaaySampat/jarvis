@@ -9,6 +9,7 @@ export function findIndex({ nav, settings, chat, memory, routines }) {
   };
   return [
     ["Today", "Menu", "tasks agenda calendar reminders running done missed schedule", nav.today],
+    ["Timetable", "Today", "class lecture test exam revision topics doubts jee", nav.timetable],
     ["Chats", "Menu", "conversations history messages", nav.chats],
     ["This conversation", "Chats", "chat talk messages", nav.conversation],
     ["Things I made for you", "Chats", "artifacts pages documents code files", nav.artifacts],

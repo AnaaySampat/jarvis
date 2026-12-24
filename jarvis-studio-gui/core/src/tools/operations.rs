@@ -62,6 +62,7 @@ pub fn has_side_effect(spec_type: &str, do_text: &str, do_nullish: bool) -> bool
             | "day"
             | "notifications"
             | "missed"
+            | "timetable"
             | "screenshot"
             // The PC's read-only tools (remote/pc_tools.rs): only reads are listed.
             | "pc_tool"
@@ -88,6 +89,7 @@ pub fn information_only(spec_type: &str, do_text: &str, do_nullish: bool) -> boo
             | "read_webpage"
             | "time"
             | "day"
+            | "timetable"
             | "read_file"
             | "list_dir"
     )

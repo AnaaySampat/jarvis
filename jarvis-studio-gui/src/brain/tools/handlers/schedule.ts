@@ -30,6 +30,7 @@ import {
   timedRoutineNote,
 } from "../../schedule/routines";
 import { agentResult } from "../../results";
+import { tellTimetable } from "../../study/store";
 import type { Platform } from "../../platform";
 import type { ToolResult } from "../../types";
 import type { Handler } from "./shared";
@@ -115,6 +116,14 @@ export const schedule: Handler = async (spec, deps) => {
   return { ok: r.ok, summary };
 };
 
+/** The class timetable: only read here; Today ▸ Timetable adds and forgets one. */
+export const timetable: Handler = (spec) =>
+  tellTimetable({
+    about: String(spec.about ?? "day"),
+    day: String(spec.day ?? "today"),
+    who: String(spec.who ?? ""),
+  });
+
 // ── Clock: alarms and timers, set in the phone's REAL Clock app ─────────────
 export const clock: Handler = (spec, { platform }) => {
   const action = String(spec.do ?? "")
@@ -163,7 +172,8 @@ function dayCodes(days: unknown): string[] {
 // removing the agenda row cancels it.
 export const reminder: Handler = async (spec, { platform }) => {
   // Automations ▸ a reminder ▸ Cancel it: a later-day reminder by its native id.
-  if (String(spec.do ?? "") === "cancel") return cancelLaterReminder(platform, String(spec.id ?? ""));
+  if (String(spec.do ?? "") === "cancel")
+    return cancelLaterReminder(platform, String(spec.id ?? ""));
   const text = String(spec.text ?? "").trim();
   if (!text) return { ok: false, summary: "What should I remind you about?" };
   const now = new Date();

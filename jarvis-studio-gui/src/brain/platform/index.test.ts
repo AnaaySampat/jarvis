@@ -18,6 +18,11 @@ import {
   alarmClashConfig,
   decisionList,
   reminderList,
+  pollShareFile,
+  takeShareFile,
+  studyEveningSet,
+  studyEveningAnswers,
+  studyEveningDone,
   telegramReply,
 } from "./index";
 
@@ -374,6 +379,38 @@ describe("every native call sends every key Rust requires", () => {
     expect(requiredKeys().get("decision_list")).toEqual([]);
     expect(requiredKeys().get("reminder_list")).toEqual([]);
     expect(calls[0][1]).toEqual({ action: "off" });
+  });
+
+  it("covers a shared PDF and the evening question", async () => {
+    const days = [{ date: "2026-12-14", topics: [{ id: "2026-12-14|limits", topic: "Limits" }] }];
+    const answer = { id: "a", at: 5, topic: "Limits", date: "2026-12-14", answer: "good" as const };
+    await pollShareFile();
+    await takeShareFile(2);
+    await studyEveningSet({ on: true, askAt: 1230, days });
+    await studyEveningAnswers();
+    await studyEveningAnswers([answer]);
+    await studyEveningDone(["a"]);
+    const calls = invokeMock.mock.calls as [string, Record<string, unknown>][];
+    expect(calls).toEqual([
+      ["plugin:phone|poll_share_file", {}],
+      ["plugin:phone|take_share_file", { seq: 2 }],
+      ["plugin:phone|study_evening_set", { on: true, askAt: 1230, days }],
+      ["plugin:phone|study_evening_answers", { ack: [] }],
+      ["plugin:phone|study_evening_answers", { ack: [{ id: "a", at: 5 }] }],
+      ["plugin:phone|study_evening_done", { ids: ["a"] }],
+    ]);
+    const required = requiredKeys();
+    for (const [cmd, args] of calls) {
+      const name = cmd.replace("plugin:phone|", "");
+      expect(required.get(name), name).toEqual(Object.keys(args));
+    }
+  });
+
+  it("gives a shared PDF only when native handed one over", async () => {
+    invokeMock.mockResolvedValueOnce({ ok: true, name: "Week.pdf", data: "JVBERi0=" });
+    expect(await takeShareFile(1)).toEqual({ name: "Week.pdf", data: "JVBERi0=" });
+    invokeMock.mockResolvedValueOnce({ ok: false, summary: "That file isn't here any more." });
+    expect(await takeShareFile(1)).toBeNull();
   });
 });
 

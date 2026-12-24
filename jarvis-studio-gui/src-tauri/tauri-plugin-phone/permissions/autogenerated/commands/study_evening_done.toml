@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-study-evening-done"
+description = "Enables the study_evening_done command without any pre-configured scope."
+commands.allow = ["study_evening_done"]
+
+[[permission]]
+identifier = "deny-study-evening-done"
+description = "Denies the study_evening_done command without any pre-configured scope."
+commands.deny = ["study_evening_done"]

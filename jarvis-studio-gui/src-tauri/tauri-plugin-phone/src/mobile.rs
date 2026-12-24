@@ -119,6 +119,11 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(arrival_sync(payload: ArrivalSyncRequest) -> serde_json::Value, "arrivalSync");
     mobile_command!(home_network(payload: HomeNetworkRequest) -> serde_json::Value, "homeNetwork");
     mobile_command!(poll_share() -> ShareResponse, "pollShare");
+    mobile_command!(poll_share_file() -> ShareFileResponse, "pollShareFile");
+    mobile_command!(take_share_file(payload: TakeShareFileRequest) -> serde_json::Value, "takeShareFile");
+    mobile_command!(study_evening_set(payload: StudyEveningSetRequest) -> serde_json::Value, "studyEveningSet");
+    mobile_command!(study_evening_answers(payload: StudyEveningAnswersRequest) -> serde_json::Value, "studyEveningAnswers");
+    mobile_command!(study_evening_done(payload: StudyEveningDoneRequest) -> serde_json::Value, "studyEveningDone");
     mobile_command!(poll_assist() -> serde_json::Value, "pollAssist");
     mobile_command!(assist_close(payload: AssistCloseRequest) -> serde_json::Value, "assistClose");
     mobile_command!(assist_screen() -> serde_json::Value, "assistScreen");

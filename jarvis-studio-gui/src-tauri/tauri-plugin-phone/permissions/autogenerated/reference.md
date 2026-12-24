@@ -84,6 +84,11 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-arrival-sync`
 - `allow-home-network`
 - `allow-poll-share`
+- `allow-poll-share-file`
+- `allow-take-share-file`
+- `allow-study-evening-set`
+- `allow-study-evening-answers`
+- `allow-study-evening-done`
 - `allow-poll-assist`
 - `allow-assist-close`
 - `allow-assist-screen`
@@ -2247,6 +2252,32 @@ Denies the poll_share command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-poll-share-file`
+
+</td>
+<td>
+
+Enables the poll_share_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-poll-share-file`
+
+</td>
+<td>
+
+Denies the poll_share_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-poll-speaking`
 
 </td>
@@ -2871,6 +2902,84 @@ Denies the stop_wake_word command without any pre-configured scope.
 <tr>
 <td>
 
+`phone:allow-study-evening-answers`
+
+</td>
+<td>
+
+Enables the study_evening_answers command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-study-evening-answers`
+
+</td>
+<td>
+
+Denies the study_evening_answers command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-study-evening-done`
+
+</td>
+<td>
+
+Enables the study_evening_done command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-study-evening-done`
+
+</td>
+<td>
+
+Denies the study_evening_done command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-study-evening-set`
+
+</td>
+<td>
+
+Enables the study_evening_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-study-evening-set`
+
+</td>
+<td>
+
+Denies the study_evening_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone:allow-swipe`
 
 </td>
@@ -2916,6 +3025,32 @@ Enables the take_gesture_photo command without any pre-configured scope.
 <td>
 
 Denies the take_gesture_photo command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-take-share-file`
+
+</td>
+<td>
+
+Enables the take_share_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-take-share-file`
+
+</td>
+<td>
+
+Denies the take_share_file command without any pre-configured scope.
 
 </td>
 </tr>

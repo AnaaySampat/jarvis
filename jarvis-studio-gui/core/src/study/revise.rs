@@ -253,7 +253,7 @@ pub fn evening(f: &Evening) -> EveningPlan {
                 date: d.date.clone(),
                 topic: t.topic.clone(),
                 title: t.topic.clone(),
-                text: "How did it go today?".to_owned(),
+                text: "How did it go?".to_owned(),
             })
             .collect()
     };

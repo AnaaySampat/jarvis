@@ -211,6 +211,17 @@
             android:name="com.jarvis.phone.ReminderAlarmReceiver"
             android:exported="false" />
 
+        <!-- The evening question (StudyEvening.kt): its alarm, the answer buttons, and a new
+             time or time zone, since it's asked at a wall-clock time (exempt broadcasts). -->
+        <receiver
+            android:name="com.jarvis.phone.StudyEveningReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <!-- "When I get home" routines: a Wi-Fi network became available (ArrivalWatcher.kt). -->
         <receiver
             android:name="com.jarvis.phone.ArrivalReceiver"

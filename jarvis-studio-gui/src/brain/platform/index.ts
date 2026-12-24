@@ -650,6 +650,95 @@ export function pollShare(): Promise<{ seq: number; text: string; boot: number }
   return phoneJson("poll_share", {});
 }
 
+/** The last PDF shared to JARVIS (ShareInbox.kt), without its bytes: polled like the text and
+ *  keyed `boot:seq` too. `error` says why there is nothing to take, "" when there is. */
+export interface SharedFile {
+  seq: number;
+  boot: number;
+  name: string;
+  size: number;
+  error: "" | "too_big" | "unreadable" | "not_pdf";
+}
+
+/** Null off-device. */
+export function pollShareFile(): Promise<SharedFile | null> {
+  return phoneJson<SharedFile>("poll_share_file", {});
+}
+
+/** The PDF of share `seq` as base64, handed over once (native then deletes its copy). Null
+ *  off-device and when it isn't there: another file came, or it was taken already. */
+export async function takeShareFile(seq: number): Promise<{ name: string; data: string } | null> {
+  // Up to 13 MB of text over the bridge, and native keeps no second copy: wait for it.
+  const f = await phoneJson<{ ok?: boolean; name?: string; data?: string }>(
+    "take_share_file",
+    { seq },
+    60_000,
+  );
+  return f?.ok && f.data ? { name: f.name ?? "", data: f.data } : null;
+}
+
+// ── The evening question about today's topics (StudyEvening.kt, JEE Missions) ──
+
+/** A day's topics as the core lists them (`study.evening_days`), dated YYYY-MM-DD. */
+export interface StudyEveningDay {
+  date: string;
+  topics: { id: string; topic: string }[];
+}
+
+/** An answer given on a notification; `at` is epoch ms. */
+export interface StudyEveningAnswer {
+  id: string;
+  topic: string;
+  date: string;
+  answer: "good" | "shaky" | "lost";
+  at: number;
+}
+
+/** The phone's side of it. `ok` false: nothing was changed, `summary` says why. `askAt` is
+ *  minutes since midnight; `nextAt` epoch ms, 0 when no question is coming. `exact` false:
+ *  Android may ask a few minutes late; `notifications` false: nothing will show. */
+export interface StudyEveningState {
+  ok: boolean;
+  summary: string;
+  on: boolean;
+  askAt: number;
+  nextAt: number;
+  exact: boolean;
+  notifications: boolean;
+}
+
+/** Hand over what may be asked and when. If it's past `askAt`, today's questions that weren't
+ *  asked yet go up now. `on: false` takes open ones down and keeps the answers. Null
+ *  off-device. */
+export function studyEveningSet(plan: {
+  on: boolean;
+  askAt: number;
+  days: StudyEveningDay[];
+}): Promise<StudyEveningState | null> {
+  return phoneJson<StudyEveningState>("study_evening_set", {
+    on: plan.on,
+    askAt: plan.askAt,
+    days: plan.days,
+  });
+}
+
+/** The answers waiting for the app. Each comes back until it is in `ack` with the `at` it
+ *  came with, so save them first and acknowledge next time. Null off-device. */
+export function studyEveningAnswers(ack: { id: string; at: number }[] = []): Promise<
+  | (Pick<StudyEveningState, "ok" | "summary" | "on" | "askAt" | "nextAt"> & {
+      answers?: StudyEveningAnswer[];
+    })
+  | null
+> {
+  return phoneJson("study_evening_answers", { ack: ack.map(({ id, at }) => ({ id, at })) });
+}
+
+/** These were answered in the app: not asked, and off the notification shade. Null
+ *  off-device. */
+export function studyEveningDone(ids: string[]): Promise<StudyEveningState | null> {
+  return phoneJson<StudyEveningState>("study_evening_done", { ids });
+}
+
 /** `pressed`: once for each press of the phone's assistant button. `compact`: JARVIS is
  *  showing as a see-through sheet over another app (AssistInbox.kt). */
 export async function pollAssist(): Promise<{ pressed: boolean; compact: boolean }> {

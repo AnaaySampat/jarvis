@@ -379,7 +379,10 @@ describe("tool groups", () => {
 
   it("every group holds tools, and each is in the palette", () => {
     for (const g of Object.keys(TOOL_GROUPS)) {
-      const members = TOOLS.filter((t) => t.group === g).map((t) => t.name);
+      // class_timetable is only there with a timetable to read: study/store.test.ts.
+      const members = TOOLS.filter((t) => t.group === g && t.name !== "class_timetable").map(
+        (t) => t.name,
+      );
       expect(members.length, g).toBeGreaterThan(0);
       for (const t of members) expect(names(full), `${g} holds ${t}`).toContain(t);
     }

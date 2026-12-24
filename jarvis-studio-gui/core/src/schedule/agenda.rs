@@ -391,7 +391,11 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
         "get" => {
             let n = data.get(&day).map_or(0, |items| {
                 let on = |it: &&ScheduleItem| ctx.day_date.is_empty() || it.is_for(&ctx.day_date);
-                items.iter().filter(on).count()
+                match items.iter().filter(on).count() {
+                    // "Friday", asked on a Friday with nothing left: the next one's.
+                    0 if !is_today(args.day.as_deref()) => items.len(),
+                    n => n,
+                }
             });
             let summary = if n > 0 {
                 format!("You have {n} item(s) on {day}.")
@@ -422,6 +426,11 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
         }
         _ => fail(data, format!("Unknown schedule action '{action}'.")),
     }
+}
+
+fn is_today(day: Option<&str>) -> bool {
+    let day = js::trim(day.unwrap_or("")).to_lowercase();
+    day.is_empty() || day == "today"
 }
 
 /// What an item is matched on: `match`, else `task`.

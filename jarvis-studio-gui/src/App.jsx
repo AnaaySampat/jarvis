@@ -18,6 +18,8 @@ import { inTauri } from "./brain/tools/httpClient";
 import Onboarding from "./components/Onboarding";
 import MobileOnboarding from "./components/MobileOnboarding";
 import PhonePages from "./pages/PhonePages";
+import { useSharedPdf } from "./hooks/useSharedPdf";
+import { useStudySync } from "./hooks/useStudySync";
 import HandsFree from "./pages/settings/HandsFree";
 import LookPage from "./pages/settings/Look";
 import PhoneSettings from "./pages/settings/PhoneSettings";
@@ -254,6 +256,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false);
   const [automationsOpen, setAutomationsOpen] = useState(false);
+  const [timetableOpen, setTimetableOpen] = useState(false);
+  const [sharedPdf, setSharedPdf] = useState(null); // from another app's Share sheet
   const [words, setWords] = useState(null); // {text, n}: chosen on a page, for the home's bar
   const openSettings = useCallback((page = null) => {
     if (page === "gestures") {
@@ -386,6 +390,7 @@ export default function App() {
       setDocsOpen(false);
       setHandsFreeOpen(false);
       setPaletteOpen(false);
+      setTimetableOpen(false);
     };
     const place = (open) => () => {
       closePlaces();
@@ -412,6 +417,7 @@ export default function App() {
       },
       conversation: () => setChatOpen(true),
       skills: () => setSkillsOpen(true),
+      timetable: () => setTimetableOpen(true),
       ideas: () => setCapsOpen(true),
       phone: () => setPowerOpen(true),
       artifacts: () => setArtifactsOpen(true),
@@ -432,6 +438,8 @@ export default function App() {
       },
     };
   }, [openSettings, openHandsFree, listMemory]);
+  useSharedPdf({ enabled: IS_MOBILE, onFile: setSharedPdf, onProblem: notify });
+  useStudySync(IS_MOBILE);
   // The bar of every page: the answer is on the home, so asking and talking lead there.
   const canListen = status === "idle";
   const pageBar = useMemo(
@@ -968,6 +976,8 @@ export default function App() {
     powerOpen ||
     customizeOpen ||
     activityOpen ||
+    timetableOpen ||
+    Boolean(sharedPdf) ||
     remoteOpen ||
     screenOpen ||
     handsFreeOpen ||
@@ -1101,6 +1111,7 @@ export default function App() {
       shown={{
         menu: menuOpen,
         today: activityOpen,
+        timetable: timetableOpen,
         chats: chatsOpen,
         memory: memoryOpen,
         automations: automationsOpen,
@@ -1114,6 +1125,7 @@ export default function App() {
       close={{
         menu: () => setMenuOpen(false),
         today: () => setActivityOpen(false),
+        timetable: () => setTimetableOpen(false),
         chats: () => setChatsOpen(false),
         memory: () => setMemoryOpen(false),
         automations: () => setAutomationsOpen(false),
@@ -1131,6 +1143,12 @@ export default function App() {
         runAction,
         notify,
         onSend: sendMessage,
+        onUpload: (file) => {
+          nav.home(); // the answer comes there
+          void sendUpload(file);
+        },
+        sharedPdf,
+        onSharedPdfDone: () => setSharedPdf(null),
         onSaveConfig: sendConfig,
         pcConfig,
         pcState,
@@ -1298,7 +1316,7 @@ export default function App() {
               covered={homeCovered || setupShowing || Boolean(assistCompact)}
               onOpenChats={nav.chats}
               onOpenRoutines={nav.automations}
-              feedShown={menuOpen || activityOpen}
+              feedShown={menuOpen || activityOpen || timetableOpen}
               prefill={words}
               pages={phonePages}
             />

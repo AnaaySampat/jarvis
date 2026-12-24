@@ -17,6 +17,7 @@ import Missed from "./today/Missed";
 import { missedLine, readMissed } from "./today/missedLog";
 import Running from "./today/Running";
 import TaskPage from "./today/TaskPage";
+import { timetableLine } from "./today/timetableWords";
 import { isBad, pieces, STATE_WORDS } from "./today/tasks";
 import { useDo } from "./useDo";
 import "./today/today.css";
@@ -218,6 +219,7 @@ function Day({ onClose, nav, hud, tasks, timings, taskActions, runAction }) {
           </>
         )}
         <div className="pg-g5" />
+        <Row title="Timetable" sub={timetableLine(now)} onClick={nav.timetable} />
         <Row
           title="Everything I’ve done"
           sub={

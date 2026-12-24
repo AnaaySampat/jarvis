@@ -14,6 +14,8 @@ import Skills from "./Skills";
 import ThingsToSay from "./ThingsToSay";
 import ThisPhone from "./ThisPhone";
 import Today from "./Today";
+import ReadTimetable from "./today/ReadTimetable";
+import Timetable from "./today/Timetable";
 
 export default function PhonePages({ shown, close, nav, hud, app }) {
   const page = (name) => ({ open: shown[name], onClose: close[name], nav, hud, ...app });
@@ -45,7 +47,19 @@ export default function PhonePages({ shown, close, nav, hud, app }) {
       <Devices {...page("devices")} />
       <ThisPhone {...page("phone")} {...hud.phone} />
       <Conversation {...page("conversation")} />
+      <Timetable {...page("timetable")} />
       <Find {...page("find")} />
+      {app.sharedPdf && (
+        <ReadTimetable
+          file={app.sharedPdf}
+          onAsk={app.onUpload}
+          onClose={app.onSharedPdfDone}
+          onSaved={() => {
+            app.onSharedPdfDone();
+            nav.timetable();
+          }}
+        />
+      )}
     </>
   );
 }

@@ -377,6 +377,21 @@ impl<R: Runtime> Phone<R> {
     pub fn poll_share(&self) -> crate::Result<ShareResponse> {
         Ok(ShareResponse { seq: 0, text: String::new(), boot: 0 })
     }
+    pub fn poll_share_file(&self) -> crate::Result<ShareFileResponse> {
+        Ok(ShareFileResponse::default())
+    }
+    pub fn take_share_file(&self, _p: TakeShareFileRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "Files are only shared to JARVIS on Android." }))
+    }
+    pub fn study_evening_set(&self, _p: StudyEveningSetRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The evening question is only on Android.", "on": false, "askAt": 0, "nextAt": 0, "exact": false, "notifications": false }))
+    }
+    pub fn study_evening_answers(&self, _p: StudyEveningAnswersRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The evening question is only on Android.", "on": false, "askAt": 0, "nextAt": 0, "answers": [] }))
+    }
+    pub fn study_evening_done(&self, _p: StudyEveningDoneRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "The evening question is only on Android.", "on": false, "askAt": 0, "nextAt": 0, "exact": false, "notifications": false }))
+    }
     pub fn poll_assist(&self) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "pressed": false, "compact": false }))
     }

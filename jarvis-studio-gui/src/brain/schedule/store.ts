@@ -127,6 +127,8 @@ export function agendaStartMillis(day: string, time: string, now: Date = new Dat
  *  day was dropped as past before its day came. */
 function dateFor(day: string, time: string): string {
   const now = new Date();
+  // "Today at 8:15" said in the evening is still today, not a week from now.
+  if (/^\s*(today)?\s*$/i.test(day)) return localISODate(now);
   const start = agendaStartMillis(day, time, now);
   if (start) return localISODate(new Date(start));
   const delta = coreCall<number | null>(
@@ -155,10 +157,26 @@ export function normaliseTime(raw: string): string {
   return coreCall("schedule.normalise_time", raw || "");
 }
 
+/** The date a named day means on its own: today, or the next such weekday. */
+export const dateOfDay = (day: string): string => dateFor(day, "");
+
+/** The whole agenda, for what adds or takes several rows at once (a class timetable, study/):
+ *  `change` gets it without what is past and returns it as it should be. */
+export function changeAgenda(
+  change: (agenda: Record<string, ScheduleItem[]>) => Record<string, ScheduleItem[]>,
+): void {
+  writeRaw(change(readRaw()));
+}
+export const readAgenda = readRaw;
+
 /** Structured view for the HUD Agenda panel (today only). */
 export function getTodaySchedule(): HudScheduleItem[] {
   const day = normaliseDay("today");
-  const out = coreCall<HudScheduleItem[]>("schedule.today_items", readRaw()[day] ?? []);
+  const out = coreCall<HudScheduleItem[]>(
+    "schedule.today_items",
+    readRaw()[day] ?? [],
+    localISODate(),
+  );
   out.sort((a, b) => (a.time || "~").localeCompare(b.time || "~"));
   return coreCall("schedule.mark_today", out, new Date().toTimeString().slice(0, 5));
 }
@@ -209,6 +227,7 @@ export function runSchedule(payload: Record<string, unknown>): ScheduleResult {
     todayGetDay,
     tomorrowGetDay,
     addDate: dateFor(String(payload.day ?? "today"), when),
+    dayDate: dateOfDay(String(payload.day ?? "today")),
   };
   const out = coreCall<{
     data: Record<string, ScheduleItem[]>;

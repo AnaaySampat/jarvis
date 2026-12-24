@@ -703,6 +703,70 @@ pub struct ShareResponse {
     pub boot: i64,
 }
 
+/// The last PDF shared to JARVIS (ShareInbox.kt), polled like the text: `error` ("too_big",
+/// "unreadable", "not_pdf") says why there is nothing to take, empty when there is.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ShareFileResponse {
+    #[serde(default)]
+    pub seq: i32,
+    #[serde(default)]
+    pub boot: i64,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub size: i64,
+    #[serde(default)]
+    pub error: String,
+}
+
+/// Take the shared PDF with this `seq`, once.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TakeShareFileRequest {
+    pub seq: i32,
+}
+
+/// One topic the evening may ask about; `id` is the core's (`study.evening_days`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudyTopic {
+    pub id: String,
+    pub topic: String,
+}
+
+/// A day's topics, by its local date (YYYY-MM-DD).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudyDay {
+    pub date: String,
+    pub topics: Vec<StudyTopic>,
+}
+
+/// The evening question (StudyEvening.kt): its switch, when it asks (minutes since
+/// midnight, local) and what it may ask on the coming evenings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudyEveningSetRequest {
+    pub on: bool,
+    pub ask_at: i32,
+    pub days: Vec<StudyDay>,
+}
+
+/// An answer the app has: `at` too, so a newer answer to the same question isn't dropped.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudyAck {
+    pub id: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudyEveningAnswersRequest {
+    pub ack: Vec<StudyAck>,
+}
+
+/// Questions answered in the app, by id.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudyEveningDoneRequest {
+    pub ids: Vec<String>,
+}
+
 /// Look for Cast devices on the network for about `timeout_ms` (CastDiscovery.kt).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

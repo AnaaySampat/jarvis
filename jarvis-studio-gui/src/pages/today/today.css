@@ -117,3 +117,8 @@
 .pg-day li:only-child::after {
   display: none;
 }
+
+/* Revision offered on the Timetable page: one left out stays readable. */
+.td-block[aria-checked="false"] {
+  opacity: 0.62;
+}

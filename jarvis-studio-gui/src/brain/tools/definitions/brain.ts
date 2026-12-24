@@ -3,6 +3,7 @@
  * the agenda, and JARVIS's own HUD / interface.
  */
 
+import { hasTimetable } from "../../study/store";
 import { bool, DAY_NAMES, int, list, str, WEEKDAYS, type ToolDef } from "./define";
 import {
   BACKGROUND_IDS,
@@ -329,6 +330,32 @@ export const BRAIN_TOOLS: ToolDef[] = [
       match: a.task ?? "",
       new_time: a.new_time ?? "",
       new_task: a.new_task ?? "",
+    }),
+  },
+  {
+    name: "class_timetable",
+    description:
+      "Read the user's class timetable (added from their coaching's PDF): a day's lectures and " +
+      "tests, the next test, the topics taught since the last test, when doubts can be asked, and " +
+      "which topics the user said were shaky or lost. Reading only: lectures are changed with " +
+      "manage_schedule, a new timetable is added in Today ▸ Timetable.",
+    params: {
+      about: str("What to read.", ["day", "next_test", "topics", "doubts", "weak"]),
+      day: str("For day and doubts: which day (defaults to today).", [
+        "today",
+        "tomorrow",
+        ...DAY_NAMES,
+      ]),
+      who: str("For doubts: only this subject or teacher (optional)."),
+    },
+    required: ["about"],
+    group: "planner",
+    offered: () => hasTimetable(),
+    lower: (a) => ({
+      type: "timetable",
+      about: a.about ?? "day",
+      day: a.day ?? "today",
+      who: a.who ?? "",
     }),
   },
   {

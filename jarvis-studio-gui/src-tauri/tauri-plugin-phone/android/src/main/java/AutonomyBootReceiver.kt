@@ -14,6 +14,7 @@ class AutonomyBootReceiver : BroadcastReceiver() {
             Missions.onAlarm(context) // …and mission checks (a late one is skipped and logged)
             DndRule.settle(context) // …a Do Not Disturb rule an older build left behind
             AlarmClash.arm(context) // …and the chief of staff's evening look
+            StudyEvening.settle(context) // …and the evening question, asked now if it came due while off
         }
     }
 }

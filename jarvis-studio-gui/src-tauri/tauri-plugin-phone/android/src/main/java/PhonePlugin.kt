@@ -207,6 +207,11 @@ internal class AlarmClashConfigArgs {
 }
 
 @InvokeArg
+internal class TakeShareFileArgs {
+    var seq: Int = 0
+}
+
+@InvokeArg
 internal class SelfTestNightlyArgs {
     /** "get" reads the switch and the kept nights; "on"/"off" sets it (SelfTestNight.kt). */
     var action: String = "get"
@@ -796,6 +801,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
         AlarmClash.arm(activity.applicationContext) // the chief of staff's evening look
+        autonomyScope.launch { StudyEvening.settle(activity.applicationContext) } // the evening question
         DndRule.settle(activity.applicationContext)
         MediaSaves.watch(activity.applicationContext)
         TelegramBot.ensure(activity)
@@ -3584,6 +3590,91 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             put("text", s.text)
             put("boot", ShareInbox.boot)
         })
+    }
+
+    /** The last PDF shared to JARVIS (ShareInbox), without its bytes: `error` says why there
+     *  is nothing to take ("too_big", "unreadable", "not_pdf"), empty when there is. */
+    @Command
+    fun pollShareFile(invoke: Invoke) {
+        val f = ShareInbox.file
+        invoke.resolve(JSObject().apply {
+            put("seq", f.seq)
+            put("boot", ShareInbox.boot)
+            put("name", f.name)
+            put("size", f.size)
+            put("error", f.error)
+        })
+    }
+
+    /** That PDF's bytes as base64, handed over once; `ok` false for any other share. */
+    @Command
+    fun takeShareFile(invoke: Invoke) {
+        val seq = invoke.parseArgs(TakeShareFileArgs::class.java).seq
+        launchCommand(invoke) {
+            val taken = ShareInbox.takeFile(seq)
+            invoke.resolve(
+                if (taken == null) result(false, "That file isn't here any more.")
+                else result(true, "taken").apply {
+                    put("name", taken.first)
+                    put("data", android.util.Base64.encodeToString(taken.second, android.util.Base64.NO_WRAP))
+                },
+            )
+        }
+    }
+
+    /** The evening question (StudyEvening.kt). These three catch their own errors: a parse
+     *  error quotes what it couldn't read, and topics stay out of the log. */
+    private fun studyEvening(invoke: Invoke, body: (JSObject) -> JSObject) {
+        autonomyScope.launch {
+            invoke.resolve(
+                try {
+                    body(invoke.getArgs())
+                } catch (e: Exception) {
+                    result(false, "The evening question couldn't be updated (${e.javaClass.simpleName}).")
+                },
+            )
+        }
+    }
+
+    private fun studyStatus(s: StudyEvening.Status) = result(true, if (s.on) "on" else "off").apply {
+        put("on", s.on)
+        put("askAt", s.askAt)
+        put("nextAt", s.nextAt)
+        put("exact", s.exact)
+        put("notifications", s.notifications)
+    }
+
+    /** What may be asked on the coming evenings, and when. The reply says what the phone can
+     *  really do, as reminderSet's does. */
+    @Command
+    fun studyEveningSet(invoke: Invoke) = studyEvening(invoke) { a ->
+        val askAt = a.optInt("askAt", -1)
+        if (!StudyEveningCore.validTime(askAt)) result(false, "That isn't a time of day.")
+        else studyStatus(
+            StudyEvening.set(
+                activity.applicationContext, a.optBoolean("on", false), askAt,
+                StudyEveningCore.days(a.optJSONArray("days")),
+            ),
+        )
+    }
+
+    /** The answers given on the notifications. Each stays until its `{id, at}` comes back in
+     *  `ack`. */
+    @Command
+    fun studyEveningAnswers(invoke: Invoke) = studyEvening(invoke) { a ->
+        val s = StudyEvening.answers(activity.applicationContext, StudyEveningCore.acks(a.optJSONArray("ack")))
+        result(true, "listed").apply {
+            put("answers", StudyEveningCore.answersJson(s.answers))
+            put("on", s.on)
+            put("askAt", s.askAt)
+            put("nextAt", s.nextAt)
+        }
+    }
+
+    /** These were answered in the app: not asked, and off the shade. */
+    @Command
+    fun studyEveningDone(invoke: Invoke) = studyEvening(invoke) { a ->
+        studyStatus(StudyEvening.done(activity.applicationContext, StudyEveningCore.ids(a.optJSONArray("ids"))))
     }
 
     /** Whether the assistant button was pressed since the last poll, and whether JARVIS
