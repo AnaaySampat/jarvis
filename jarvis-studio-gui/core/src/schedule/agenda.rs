@@ -29,7 +29,9 @@ pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreErr
                 agenda_day_delta(&day, today, tomorrow, now_day, passed)
             },
         ),
-        "today_items" => run(a, |(items,): (Vec<ScheduleItem>,)| today_items(items)),
+        "today_items" => run(a, |(items, today): (Vec<ScheduleItem>, String)| {
+            today_items(items, &today)
+        }),
         "mark_today" => run(a, |(items, now): (Vec<HudItem>, String)| {
             mark_today(items, &now)
         }),
@@ -88,6 +90,15 @@ pub struct ScheduleItem {
     pub calendar_event_id: Option<f64>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+impl ScheduleItem {
+    /// Whether it is for that day (a row from before there were dates is for any).
+    pub(crate) fn is_for(&self, date: &str) -> bool {
+        self.date
+            .as_deref()
+            .is_none_or(|d| d.is_empty() || d == date)
+    }
 }
 
 /// The stored agenda: weekday name (or whatever key was typed) → items.
@@ -160,15 +171,18 @@ pub fn normalise_day(day: Option<&str>, today_get_day: u8, tomorrow_get_day: u8)
     }
 }
 
-/// Index of the first item whose task contains `needle` (case-insensitive).
-fn find_item(items: &[ScheduleItem], needle: &str) -> Option<usize> {
+/// Index of the item whose task contains `needle` (case-insensitive): one for `date`
+/// first, since a weekday's list can hold two weeks, then any.
+fn find_item(items: &[ScheduleItem], needle: &str, date: &str) -> Option<usize> {
     let needle = js::trim(needle).to_lowercase();
     if needle.is_empty() {
         return None;
     }
+    let named = |it: &ScheduleItem| it.task.to_lowercase().contains(&needle);
     items
         .iter()
-        .position(|it| it.task.to_lowercase().contains(&needle))
+        .position(|it| it.is_for(date) && named(it))
+        .or_else(|| items.iter().position(named))
 }
 
 /// `(hour, minute)` of a plain `H:MM` / `HH:MM` clock time, or `None` when the text is
@@ -220,10 +234,12 @@ pub struct HudItem {
 }
 
 /// Today's rows as the panel shows them, times normalised on READ too so rows written
-/// before normalising existed still sort right. The caller sorts them by time.
-pub fn today_items(items: Vec<ScheduleItem>) -> Vec<HudItem> {
+/// before normalising existed still sort right. The caller sorts them by time. The list is
+/// a weekday's, so it can also hold next week's rows: those aren't today's.
+pub fn today_items(items: Vec<ScheduleItem>, today: &str) -> Vec<HudItem> {
     items
         .into_iter()
+        .filter(|it| it.is_for(today))
         .map(|it| HudItem {
             time: normalise_time(&it.time),
             task: js::trim(&it.task).to_owned(),
@@ -294,6 +310,10 @@ pub struct Context {
     /// `localISODate` of the day an added item is FOR (resolved by the facade, which
     /// owns `Date` arithmetic).
     pub add_date: String,
+    /// The date the named day means on its own: today, or the next such weekday. What is
+    /// listed, changed or cleared is that day's; "" takes the whole weekday's list.
+    #[serde(default)]
+    pub day_date: String,
 }
 
 /// What an action did, as the tool reports it.
@@ -369,7 +389,10 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
     }
     match action {
         "get" => {
-            let n = data.get(&day).map_or(0, Vec::len);
+            let n = data.get(&day).map_or(0, |items| {
+                let on = |it: &&ScheduleItem| ctx.day_date.is_empty() || it.is_for(&ctx.day_date);
+                items.iter().filter(on).count()
+            });
             let summary = if n > 0 {
                 format!("You have {n} item(s) on {day}.")
             } else {
@@ -378,10 +401,10 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
             ok(data, summary, None, None, false)
         }
         "add" => add(data, args, ctx, day),
-        "edit" => edit(data, args, day),
+        "edit" => edit(data, args, ctx, day),
         "remove" => {
             let items = data.entry(day.clone()).or_default();
-            let Some(idx) = find_item(items, needle(args)) else {
+            let Some(idx) = find_item(items, needle(args), &ctx.day_date) else {
                 return fail(data, "I couldn't find that item to remove.");
             };
             let removed = items.remove(idx);
@@ -389,7 +412,12 @@ pub fn run_schedule(mut data: Agenda, args: &ScheduleArgs, ctx: &Context) -> Out
             ok(data, summary, Some(removed), None, true)
         }
         "clear" => {
-            data.insert(day.clone(), Vec::new());
+            let items = data.entry(day.clone()).or_default();
+            if !ctx.day_date.is_empty() && items.iter().any(|it| it.is_for(&ctx.day_date)) {
+                items.retain(|it| !it.is_for(&ctx.day_date));
+            } else {
+                items.clear();
+            }
             ok(data, format!("Cleared {day}'s schedule."), None, None, true)
         }
         _ => fail(data, format!("Unknown schedule action '{action}'.")),
@@ -431,9 +459,9 @@ fn add(mut data: Agenda, args: &ScheduleArgs, ctx: &Context, day: String) -> Out
     ok(data, summary, Some(item), Some(day), true)
 }
 
-fn edit(mut data: Agenda, args: &ScheduleArgs, day: String) -> Outcome {
+fn edit(mut data: Agenda, args: &ScheduleArgs, ctx: &Context, day: String) -> Outcome {
     let items = data.entry(day.clone()).or_default();
-    let Some(idx) = find_item(items, needle(args)) else {
+    let Some(idx) = find_item(items, needle(args), &ctx.day_date) else {
         return fail(data, "I couldn't find that item on your schedule to edit.");
     };
     let new_task = js::trim(
@@ -461,6 +489,10 @@ fn edit(mut data: Agenda, args: &ScheduleArgs, day: String) -> Outcome {
     }
     if !new_time.is_empty() {
         item.time.clone_from(&new_time);
+        // When it ended belonged to the old time (a timetable's rows say until when).
+        if item.extra.remove("end").is_some() {
+            item.extra.remove("duration");
+        }
     }
     let to = if new_time.is_empty() {
         String::new()
@@ -567,7 +599,47 @@ mod tests {
             today_get_day: 3,
             tomorrow_get_day: 4,
             add_date: "2026-09-30".into(),
+            day_date: String::new(),
         }
+    }
+
+    /// A weekday's list holding this week's and next week's rows.
+    #[test]
+    fn a_day_is_that_day_and_not_the_week_after() {
+        let two: Agenda = serde_json::from_value(json!({"wednesday": [
+            {"time": "07:30", "task": "Functions", "date": "2026-10-07"},
+            {"time": "07:30", "task": "Functions", "date": "2026-09-30", "end": "10:30", "duration": "until 10:30"},
+            {"time": "", "task": "Old row"},
+        ]}))
+        .unwrap();
+        let ctx = Context {
+            day_date: "2026-09-30".into(),
+            ..ctx()
+        };
+        let items = two.get("wednesday").cloned().unwrap_or_default();
+        let today: Vec<String> = today_items(items, "2026-09-30")
+            .into_iter()
+            .map(|i| i.task)
+            .collect();
+        assert_eq!(today, ["Functions", "Old row"]);
+        let run = |v: Value| run_schedule(two.clone(), &args(v), &ctx);
+        assert_eq!(
+            run(json!({"do": "get"})).result.summary,
+            "You have 2 item(s) on wednesday."
+        );
+        let gone = run(json!({"do": "remove", "match": "functions"}));
+        assert_eq!(
+            gone.result.item.and_then(|i| i.date).as_deref(),
+            Some("2026-09-30")
+        );
+        let left = &run(json!({"do": "clear"})).data["wednesday"];
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].date.as_deref(), Some("2026-10-07"));
+        // Moved: "until 10:30" was about the old time.
+        let moved = &run(json!({"do": "edit", "match": "functions", "new_time": "9:00"})).data
+            ["wednesday"][1];
+        assert_eq!(moved.time, "09:00");
+        assert!(moved.extra.is_empty());
     }
 
     fn args(v: Value) -> ScheduleArgs {

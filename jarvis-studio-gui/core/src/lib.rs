@@ -45,6 +45,7 @@ pub mod remote;
 pub mod routing;
 pub mod schedule;
 pub mod setup;
+pub mod study;
 pub mod tools;
 pub mod voice;
 

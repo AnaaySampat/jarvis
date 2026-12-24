@@ -11,7 +11,7 @@
 //! a `getDay()` number, minutes since midnight) and turns wall-clock answers back into
 //! epochs, so daylight-saving behaviour is exactly what `Date` gives.
 
-mod agenda;
+pub(crate) mod agenda;
 pub(crate) mod alarm_clash;
 mod intents;
 pub(crate) mod mission;
