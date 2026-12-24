@@ -1,5 +1,66 @@
 [
   {
+    "id": "class-timetable-01",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "Share",
+    "where": "emulator",
+    "why": "A shared PDF opens a review and lands in the agenda.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "class-timetable-02",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "A big or odd file",
+    "where": "emulator",
+    "why": "Refusals and an unchanged agenda can be read from storage.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "class-timetable-03",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "The evening",
+    "where": "emulator",
+    "why": "The clock can be set and the notification answered with JARVIS closed.",
+    "needs": [
+      "messenger",
+      "lockscreen"
+    ]
+  },
+  {
+    "id": "class-timetable-04",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "After a restart",
+    "where": "emulator",
+    "why": "An emulator restart drops alarms as a phone's does.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "class-timetable-05",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "A corrected sheet",
+    "where": "emulator",
+    "why": "Two sheets of one week can be shared and the agenda compared.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "class-timetable-06",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "By voice",
+    "where": "emulator",
+    "why": "The three questions can be typed; the answers come from the kept sheet.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
     "id": "two-in-one-sentence-01",
     "section": "A timer and an alarm in one sentence (added 2026-12-23)",
     "title": "With Clock not running",

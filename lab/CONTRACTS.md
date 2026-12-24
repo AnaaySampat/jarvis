@@ -64,6 +64,8 @@ never committed as an APK, never published.
   `--es replied "<text>" --es to "<chat>"` is the user answering from the shade.
   `--es ringer normal` puts the ringer back to normal, which has Android switch off every app's Do Not Disturb
   (`cmd notification set_dnd all` only ends the shell's own).
+  `--es sheet week|corrected|order|odd|big` puts an invented class's `Timetable.pdf`, its week starting today, in Class
+  Group, with a button that shares it to JARVIS (`Sheet.java` says what each kind has).
 
 ## 4. Scenarios (LAB `scenarios/*.json`) and results
 

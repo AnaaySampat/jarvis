@@ -1,0 +1,36 @@
+{
+  "id": "timetable-corrected",
+  "title": "A corrected sheet changes its lecture and leaves the user's own item",
+  "kind": "state",
+  "checks": ["class-timetable-05"],
+  "needs": ["messenger","accessible-taps","debug-storage"],
+  "model": [
+    {"toolCalls":[{"name":"manage_schedule","args":{"action":"add","day":"today","time":"23:50","task":"Fly the kite"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Added.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"say":"Add fly the kite to my agenda today at 11:50 pm"},
+    {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Fly the kite"}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Thermodynamics"}}},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","corrected"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"I already have a timetable for these days"}},"ms":60000},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Matrices"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=(?![^\\n]*Thermodynamics)[^\\n]*Matrices"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.study\\.v1=(?![^\\n]*Thermodynamics)[^\\n]*Matrices"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Fly the kite"}}
+  ]
+}

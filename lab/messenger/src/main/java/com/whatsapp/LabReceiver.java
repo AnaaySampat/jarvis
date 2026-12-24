@@ -32,6 +32,12 @@ public class LabReceiver extends BroadcastReceiver {
                 .setRingerMode(android.media.AudioManager.RINGER_MODE_NORMAL);
             setResultCode(1);
         }
+        String sheet = i.getStringExtra("sheet");
+        if (Sheet.KINDS.contains(sheet)) {
+            Files.put(c, sheet);
+            if (active != null) active.render();
+            setResultCode(1);
+        }
         String title = i.getStringExtra("dismiss");
         if (title != null && Quiet.dismiss(title)) setResultCode(1);
         String history = i.getStringExtra("history");

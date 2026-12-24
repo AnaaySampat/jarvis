@@ -1,0 +1,37 @@
+{
+  "id": "timetable-asked",
+  "title": "The next test, tomorrow and the doubts times are read from the timetable",
+  "kind": "state",
+  "checks": ["class-timetable-06"],
+  "needs": ["messenger","accessible-taps","debug-storage","request-details"],
+  "model": [
+    {"toolCalls":[{"name":"class_timetable","args":{"about":"next_test"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"The main test, tomorrow at nine.","done":false}}],"when":"tomorrow: UT-4 MAIN Test \\(Online from Centre\\), 09:00 to 12:00"},
+    {"toolCalls":[{"name":"class_timetable","args":{"about":"day","day":"tomorrow"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Only the main test.","done":false}}],"when":"UT-4 MAIN Test \\(Online from Centre\\), 09:00 to 12:00"},
+    {"toolCalls":[{"name":"class_timetable","args":{"about":"doubts","day":"today","who":"maths"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"From two to four.","done":false}}],"when":"Maths Doubts 14:00 to 16:00"},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"out"},
+    {"say":"When's my next test?"},
+    {"waitFor":{"reply":{"contains":"The main test, tomorrow at nine."}},"ms":60000},
+    {"say":"What's on my timetable tomorrow?"},
+    {"waitFor":{"reply":{"contains":"Only the main test."}},"ms":60000},
+    {"say":"When can I ask maths doubts?"},
+    {"waitFor":{"reply":{"contains":"From two to four."}},"ms":60000}
+  ],
+  "expect": [
+    {"model":{"chat":6,"operator":0}},
+    {"reply":{"contains":"From two to four."}}
+  ]
+}

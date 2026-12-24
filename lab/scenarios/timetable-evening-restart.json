@@ -1,0 +1,23 @@
+{
+  "id": "timetable-evening-restart",
+  "title": "The evening question still comes after a restart, without opening JARVIS",
+  "kind": "state",
+  "checks": ["class-timetable-04"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","notifications","notification-dump","recents-reconnect"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"restart"},
+    {"clock":"20:00"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Vectors\\nHow did it go\\?"}},"ms":120000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabNotifications","matches":"Vectors\\nHow did it go\\?\\n(?:[^\\n]*\\n)*?actions=\\[Got it, Shaky, Lost\\]"}}
+  ]
+}

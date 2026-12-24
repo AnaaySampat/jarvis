@@ -1,0 +1,22 @@
+{
+  "id": "timetable-odd-file",
+  "title": "A PDF without a timetable and one over 10 MB are refused in words and add nothing",
+  "kind": "state",
+  "checks": ["class-timetable-02"],
+  "needs": ["messenger","accessible-taps","debug-storage"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","odd"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"find a timetable I can read in this PDF"}},"ms":60000},
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","big"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"That PDF is over 10 MB"}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.android\\.study\\.v1=[^\\n]*\"date\")(?![^]*jarvis\\.android\\.schedule\\.v1=[^\\n]*\"task\")"}},
+    {"model":{"chat":0,"operator":0,"other":0}}
+  ]
+}

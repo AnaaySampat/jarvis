@@ -201,6 +201,8 @@ public class MainActivity extends Activity {
                 }
             }
             history.post(() -> history.fullScroll(View.FOCUS_DOWN));
+            if (chat.equals("Class Group") && Files.has(this))
+                button(page, View.NO_ID, "Share " + Files.NAME, () -> startActivity(Files.share()));
             if (attachments > 0) label("Attachments  " + attachments, 16);
             field(id(R.id.entry, R.id.compose), "Message", draft, s -> { draft = s; record(); }).setMaxLines(4);
             if (!moved) page.addView(actions);

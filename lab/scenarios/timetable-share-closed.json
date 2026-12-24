@@ -1,0 +1,26 @@
+{
+  "id": "timetable-share-closed",
+  "title": "A timetable shared while JARVIS is closed is shown first and kept only after the OK",
+  "kind": "state",
+  "checks": ["class-timetable-01"],
+  "needs": ["messenger","accessible-taps","debug-storage","recents-reconnect"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"app":"swipe"},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"app":"open"},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"^(?![^]*jarvis\\.android\\.study\\.v1=[^\\n]*Vectors)(?![^]*jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors)"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.study\\.v1=[^\\n]*Vectors[^\\n]*UT-4 MAIN Test[^\\n]*Thermodynamics[^\\n]*Mole Concept"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors[^\\n]*Mole Concept"}},
+    {"messenger":{"direction":"out","count":0}},
+    {"model":{"chat":0,"operator":0,"other":0}}
+  ]
+}

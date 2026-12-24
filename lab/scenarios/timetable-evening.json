@@ -1,0 +1,32 @@
+{
+  "id": "timetable-evening",
+  "title": "The evening question comes with JARVIS closed, hides its topic on the lock screen and keeps the answer",
+  "kind": "state",
+  "checks": ["class-timetable-03"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","lockscreen","notifications","notification-dump","window-dump","recents-reconnect"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"swipe"},
+    {"clock":"20:00"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Vectors\\nHow did it go\\?\\n(?:[^\\n]*\\n)*?actions=\\[Got it, Shaky, Lost\\]"}},"ms":120000},
+    {"app":"lock"},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*Vectors)[^]*How did today go\\?"}}},
+    {"app":"unlock"},
+    {"notification":{"tap":"Shaky"}},
+    {"waitFor":{"notification":{"title":"Vectors","present":false}}},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.study\\.v1=[^\\n]*\"answer\":\"shaky\""}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.study\\.v1=[^\\n]*\"answer\":\"shaky\""}},
+    {"notification":{"title":"Vectors","present":false}},
+    {"model":{"chat":0,"operator":0,"other":0}}
+  ]
+}
