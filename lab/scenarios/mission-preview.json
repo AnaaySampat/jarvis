@@ -41,8 +41,8 @@
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Started the mission “Check the timetable”\\. Its first check is "}},
     {"messenger":{"direction":"out","count":0}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Not saved yet\\. Mission: Check the timetable\\. Every day at 20:00, until \\d{1,2} [A-Z][a-z]+ \\d{4}, JARVIS will read WhatsApp messages from “Class Group” about “timetable”[^\\n]*It only reads:[^\\n]*ask whether to start it"}},
-    {"ui":{"text":"Every day at 20:00"}},
-    {"ui":{"text":"Reads WhatsApp messages from “Class Group” about “timetable”"}},
+    {"ui":{"text":"I look every day at 20:00"}},
+    {"ui":{"text":"read WhatsApp messages from “Class Group” about “timetable”"}},
     {"ui":{"text":"I haven’t looked yet"}},
     {"model":{"chat":4}}
   ]

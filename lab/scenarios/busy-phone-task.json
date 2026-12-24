@@ -19,9 +19,7 @@
     {"tap":{"text":"Send"}},
     {"waitFor":{"ui":{"text":"Still working on your last request"}}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"value=\"Open Lab Messenger and find Priya\""}}},
-    {"tap":{"text":"Run a phone task"}},
-    {"waitFor":{"ui":{"text":"View tasks"}}},
-    {"tap":{"text":"Stop task"}},
+    {"tap":{"text":"Stop"}},
     {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}}
   ],
   "expect": [

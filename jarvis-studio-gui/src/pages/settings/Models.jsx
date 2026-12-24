@@ -144,7 +144,7 @@ export function ModelsPage({ open, onClose, go, sysInfo, onSave, onRefreshModels
           resting.length
             ? `${resting.length} resting`
             : sysInfo.routing?.models?.length
-              ? `${sysInfo.routing.models.length} models`
+              ? `${sysInfo.routing.models.length} model${sysInfo.routing.models.length === 1 ? "" : "s"}`
               : "Not ranked yet"
         }
         onClick={() => go("limits")}

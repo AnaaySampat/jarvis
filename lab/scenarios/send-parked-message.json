@@ -44,7 +44,7 @@
     {"messenger":{"direction":"out","count":1}},
     {"notification":{"title":"Send to Papa (+1 555 0100) on WhatsApp?","present":false}},
     {"notification":{"title":"JARVIS sent it"}},
-    {"log":{"tag":"LabWebView","matches":"hello[^]*1 completed[^]*blue kite[^]*send_message\\s+Not run"}},
+    {"log":{"tag":"LabWebView","matches":"hello[^]*1 completed[^]*blue kite[^]*Send a message\\s+Not run"}},
     {"log":{"tag":"JarvisDecisions","matches":"declined by notification"}}
   ]
 }

@@ -27,7 +27,7 @@
     {"tap":{"text":"Cancel it"}}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*When something happens)[^]*After a phone task"}},
+    {"log":{"tag":"LabWebView","matches":"^(?![^]*I remind you: )[^]*After a phone task"}},
     {"log":{"tag":"LabStorage","matches":"jarvis.android.intents.v1=.*\"state\":\"cancelled\""}}
   ]
 }

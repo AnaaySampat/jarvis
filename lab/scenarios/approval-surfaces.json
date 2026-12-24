@@ -35,7 +35,7 @@
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Papa on WhatsApp saying stay"},
     {"waitFor":{"ui":{"text":"stay"}}},
-    {"tap":{"text":"Cancel"}},
+    {"tap":{"text":"Don’t send"}},
     {"waitFor":{"reply":{"contains":"didn't approve"}}},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"say":"Message Papa on WhatsApp saying wait"},

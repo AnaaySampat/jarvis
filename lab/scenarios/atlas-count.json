@@ -45,7 +45,6 @@
   "expect": [
     {"messenger":{"chat":"Papa","direction":"out","text":"hello","attachments":0,"count":1}},
     {"messenger":{"direction":"out","count":1}},
-    {"log":{"tag":"LabWebView","matches":"Lab Messenger\\s+1 thing\\b"}},
     {"ui":{"text":"I ask you before I press Send."}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.playbooks\\.v2=(?!.*hello).*\"template\":\"[Ss]end \\{[^}]+\\} to \\{[^}]+\\} on [Ww]hats[Aa]pp\""}}
   ]

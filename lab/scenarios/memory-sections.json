@@ -9,11 +9,11 @@
     {"tap":{"text":"Memory"}},
     {"waitFor":{"ui":{"text":"What you told me"}}},
     {"waitFor":{"ui":{"text":"Remember from our chats"}}},
+    {"waitFor":{"ui":{"text":"Tell me something"}}},
+    {"waitFor":{"ui":{"text":"Personality"}}},
     {"tap":{"text":"What I’ve learned"}}
   ],
   "expect": [
-    {"ui":{"text":"Tell me something"}},
-    {"ui":{"text":"Personality"}},
     {"ui":{"text":"Nothing yet. I learn from how you talk to me"}}
   ]
 }
