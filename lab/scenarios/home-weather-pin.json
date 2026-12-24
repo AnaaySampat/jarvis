@@ -17,21 +17,21 @@
     {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
   ],
   "steps": [
-    {"waitFor":{"ui":{"text":"It's 23° and clear in Lab City."}}},
+    {"waitFor":{"ui":{"text":"It’s 23° and clear in Lab City."}}},
     {"say":"Set my location to London"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to London"}}},
     {"tap":{"text":"New chat"}},
-    {"waitFor":{"ui":{"text":"It's 23° and clear in London."}},"ms":20000},
+    {"waitFor":{"ui":{"text":"It’s 23° and clear in London."}},"ms":20000},
     {"say":"Clear my location pin"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Cleared your pinned location"}}},
     {"tap":{"text":"New chat"}},
-    {"waitFor":{"ui":{"text":"It's 23° and clear in Lab City."}},"ms":20000}
+    {"waitFor":{"ui":{"text":"It’s 23° and clear in Lab City."}},"ms":20000}
   ],
   "expect": [
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Pinned your location to London"}},
     {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.workflows\\.v1=.*\"summary\":\"[^\"\\n]*Cleared your pinned location"}},
-    {"ui":{"text":"It's 23° and clear in Lab City."}}
+    {"ui":{"text":"It’s 23° and clear in Lab City."}}
   ]
 }

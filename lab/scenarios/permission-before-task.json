@@ -16,7 +16,7 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Tools used 1"}},
-    {"waitFor":{"ui":{"text":"request_tool_access"}}}
+    {"waitFor":{"ui":{"text":"Request tool access"}}}
   ],
   "expect": [
     {"model":{"operator":0,"check":0}},

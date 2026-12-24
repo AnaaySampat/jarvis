@@ -25,7 +25,7 @@
     {"waitFor":{"log":{"tag":"Missions","matches":"^(?![^]*saved )"}}},
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Automations"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*Check the timetable)[^]*After a phone task"}}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*Checked every day)[^]*After a phone task"}}},
     {"app":"out"},
     {"say":"Yes, start the timetable mission"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},

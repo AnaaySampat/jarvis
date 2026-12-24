@@ -12,6 +12,7 @@
     {"say":"Call Rahul"},
     {"waitFor":{"ui":{"text":"Which Rahul?"}}},
     {"waitFor":{"reply":{"contains":"Pick one under “Waiting for you” in JARVIS"}},"ms":120000},
+    {"tap":{"text":"Which Rahul?"}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Mehta</button>"}}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Shah</button>"}}},
     {"waitFor":{"log":{"tag":"LabWebView","matches":"<button [^>]*>Rahul Das</button>"}}},

@@ -75,7 +75,7 @@
     {"tap":{"text":"Open menu"}},
     {"tap":{"text":"Settings"}},
     {"tap":{"text":"Models and keys"}},
-    {"tap":{"text":"Gemini"}},
+    {"tap":{"text":"1 model. Also how I search the web."}},
     {"tap":{"text":"Remove"}},
     {"tap":{"text":"Remove it"}},
     {"waitFor":{"ui":{"text":"Removed."}}},

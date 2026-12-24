@@ -273,7 +273,8 @@ export function useTaskCenter() {
   }, []);
 
   // Sends approved later on their notification ran natively; take them when JARVIS is
-  // looked at again (polled on visibility, §5).
+  // looked at again (polled on visibility, §5). Focus too: the window that answers a
+  // notification is see-through, and the page never hides under it.
   useEffect(() => {
     if (!inTauri()) return undefined;
     const look = () => {
@@ -281,7 +282,11 @@ export function useTaskCenter() {
     };
     look();
     document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
   }, []);
 
   const onAgentEvent = useCallback((ev) => {

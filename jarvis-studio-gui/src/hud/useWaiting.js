@@ -84,8 +84,12 @@ export function useWaiting({ list = decisionList, router, enabled = true } = {})
       timer = setInterval(() => void reload(), REFRESH_MS);
     };
     look();
+    // Answered on the notification: its window is see-through, so the page only loses the
+    // focus and never hides.
+    globalThis.addEventListener?.("focus", look);
     doc?.addEventListener("visibilitychange", look);
     return () => {
+      globalThis.removeEventListener?.("focus", look);
       clearInterval(timer);
       doc?.removeEventListener("visibilitychange", look);
     };

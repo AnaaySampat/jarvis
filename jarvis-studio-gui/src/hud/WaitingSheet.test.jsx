@@ -225,6 +225,17 @@ it("stops looking while JARVIS is hidden, and looks at once when it's back", asy
   expect(list).toHaveBeenCalledTimes(3);
 });
 
+it("drops a row answered on its notification as soon as JARVIS has the focus back", async () => {
+  const win = new EventTarget();
+  vi.stubGlobal("addEventListener", win.addEventListener.bind(win));
+  vi.stubGlobal("removeEventListener", win.removeEventListener.bind(win));
+  const { view, list } = await render([send]);
+  expect(text(view.root)).toContain("Priya");
+  list.mockResolvedValue([]);
+  await act(async () => void win.dispatchEvent(new Event("focus")));
+  expect(text(view.root)).not.toContain("Priya");
+});
+
 it("doesn't say an answer from before it was closed over the next decision", async () => {
   const sent = later();
   const router = { answer: vi.fn(() => sent.promise) };

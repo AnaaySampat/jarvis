@@ -29,7 +29,8 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"tap":{"text":"Open menu"}},
-    {"tap":{"text":"Automations"}}
+    {"tap":{"text":"Automations"}},
+    {"tap":{"text":"After a phone task"}}
   ],
   "expect": [
     {"messenger":{"screen":"chat","chat":"Papa","draft":""}},

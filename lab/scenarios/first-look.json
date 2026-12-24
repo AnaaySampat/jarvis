@@ -8,7 +8,7 @@
     {"toolCalls":[{"name":"reply","args":{"text":"An aircraft without an engine.","done":false}}]}
   ],
   "steps": [
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\.\\s+It's 23° and clear in Lab City\\."}},"ms":30000},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\.\\s+It’s 23° and clear in Lab City\\."}},"ms":30000},
     {"say":"What is a glider?"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
     {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
@@ -16,10 +16,10 @@
     {"app":"open"},
     {"waitFor":{"ui":{"text":"An aircraft without an engine."}}},
     {"tap":{"text":"New chat"}},
-    {"waitFor":{"log":{"tag":"LabWebView","matches":"Good (?:morning|afternoon|evening)\\."}},"ms":30000}
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"^(?![^]*An aircraft without an engine)[^]*Good (?:morning|afternoon|evening)\\.\\s+It’s 23° and clear in Lab City\\."}},"ms":30000},
+    {"tap":{"text":"Ask JARVIS"}}
   ],
   "expect": [
-    {"log":{"tag":"LabWebView","matches":"^(?![^]*An aircraft without an engine)[^]*Good (?:morning|afternoon|evening)\\.\\s+It's 23° and clear in Lab City\\."}},
     {"log":{"tag":"LabWebView","matches":"Movie night[^]*Bedtime[^]*Turn on the flashlight[^]*More: photo or file"}},
     {"model":{"chat":1,"operator":0}}
   ]

@@ -1,6 +1,6 @@
 {
   "id": "stop-from-task-row",
-  "title": "Stop a running phone task from its expanded home row",
+  "title": "Stop a running phone task from the home",
   "kind": "state",
   "checks": ["tools-and-history-02"],
   "needs": ["messenger","accessibility","notifications","accessible-taps"],
@@ -13,9 +13,8 @@
     {"say":"Open Papa's chat in Lab Messenger"},
     {"waitFor":{"model":{"operator":1}}},
     {"app":"open"},
-    {"tap":{"text":"Run a phone task"}},
-    {"waitFor":{"ui":{"text":"View tasks"}}},
-    {"tap":{"text":"Stop task"}},
+    {"waitFor":{"ui":{"text":"Working in Lab Messenger"}}},
+    {"tap":{"text":"Stop"}},
     {"waitFor":{"log":{"tag":"JarvisOperator","matches":"finished ok=false"}}}
   ],
   "expect": [
