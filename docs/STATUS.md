@@ -18,6 +18,15 @@ home; the startup screen, Blip and the 3D home drew; "what's the weather" and "w
 dead Gemini key Google's 401 became "An API key was refused… Check your keys" with Open API keys; no crash and no
 unhandled rejection. Models, voice and phone control weren't run there.
 
+**Class timetable (JEE Missions), 2026-12-24** (branch `claude/jee-missions`, unreleased). *Built*: share a class's
+weekly PDF to JARVIS or pick it in Today ▸ Timetable, look the week over, keep it; lectures and tests in the agenda; an
+evening question per topic (Got it, Shaky, Lost) that works with JARVIS closed; revision offered in free hours before the
+next test; `class_timetable` for "when's my next test?". Two weeks of one real class's sheet are read exactly, every
+cell, and the pages ran in desktop Chrome with them. Unit tests cover the rest. Nothing has run on a phone: the share
+from WhatsApp, the alarm and the buttons are in [TESTS-NEEDED.md](TESTS-NEEDED.md). *Open:* it knows one layout (a day
+column and "Lecture 1, 2…" columns); a scanned sheet can't be read; no marks or results. Fixed with it: "today at 8:15"
+said in the evening went into next week.
+
 **Emulator lab, 2026-12-21/22** (branch `claude/proving-ground`, unreleased; [lab/README.md](../lab/README.md)). JARVIS runs on
 cloud emulators against a fake internet and a stand-in messenger, and each scenario is judged from Android's own state.
 Last full run (12-22, `469d139`): all 205 scenarios passed, covering 161 checks. The release build check passed and all

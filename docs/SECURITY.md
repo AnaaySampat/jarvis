@@ -40,6 +40,13 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   Telegram bot (*Newer surfaces ▸ Telegram*) and the overnight memory digest, which keeps
   the user's recent words on the phone, encrypted, for one night (*Newer surfaces ▸
   Overnight memory digest*).
+- A PDF shared to JARVIS (2026-12-24, unreleased, not yet run on a phone) comes from any app. Only another
+  app's `content://` is opened, never one of JARVIS's own providers, and at most 10 MB of a file that
+  carries the PDF mark is copied to the cache, handed over once and deleted. pdf.js parses it in a worker
+  with no script support, and nothing is drawn or sent. Words from the sheet are cut to 120 characters
+  each, shown to the user before they are kept, and reach the model only as the timetable's topics (M1
+  applies as it does to any agenda item). The evening question hides its topic on a locked screen, and
+  topics are never logged.
 - MCP servers on the phone (2026-12-17; run on a phone the same day) are the user's own, each off
   until turned on. The native HTTP scope now allows any port (`http://*:*/*`), since a pattern
   without one matched only the default port and refused every server on a port; hosts were

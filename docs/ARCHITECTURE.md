@@ -1034,6 +1034,8 @@ native→JS signal, poll a monotonic `seq`:
 | STOP overlay | `poll_stop_overlay`, 250 ms; also reports whether a STOP is wanted, so a lost overlay is restored. Native floats it only while JARVIS isn't in front (`AppFront.kt`, from MainActivity's lifecycle): over the home the bar's own Stop is there |
 | Routine notification tap | `poll_routine_tap`, on the 30s routine tick and on becoming visible |
 | Share sheet text | `poll_share`, keyed `boot:seq` so a reload doesn't replay |
+| A shared PDF | `poll_share_file` (3 s while visible, keyed the same way), then `take_share_file` hands its bytes over once |
+| Answers to the evening question | `study_evening_answers`, on start, on becoming visible and after a change to the agenda; each comes back until its `{id, at}` is acknowledged |
 | Audio route | `poll_audio_route`, 1.5 s while Settings ▸ Voice ▸ Talk over me with earbuds in is on and JARVIS is visible (STT and TTS, below) |
 | Assistant button | `poll_assist`, 500 ms while visible; the press is taken once, dropped after 20 s so the mic never opens late. Also reports whether JARVIS is a sheet over another app; `assist_close` leaves it; `assist_screen` hands over, once, the words of the app the sheet opened over ("This", below) |
 | WhatsApp command | `poll_whatsapp`, 1.5s (§6) |
@@ -1117,7 +1119,8 @@ Sensitivity (Settings ▸ Voice ▸ How easily I wake, 0–100, saved natively b
 | `RoutineAlarms.kt` | Timed routines while closed: one exact alarm for the earliest, reworked on time zone change, posts a notification. It never runs a routine itself; a tap does, as an ordinary turn, except a routine whose alarm carries a compiled plan, which goes to `PlanRunner.kt`, or a background turn (routine words that need the model, "Run with JARVIS closed" on), which goes to `BackgroundTurn.kt`. Reminders and alarms go to the Clock app, except a reminder on a later day (`ReminderAlarms.kt`) |
 | `ReminderAlarms.kt` | Reminders on a later day than a Clock alarm can reach (the alarm intent takes only HH:MM): `reminder_set` keeps them in SharedPreferences, one exact alarm for the earliest posts a notification, `AutonomyBootReceiver` re-arms. `reminder_cancel` drops one when its agenda row is removed, or from its row in Automations or Today (`reminder_list`, then the dispatcher's `reminder` with `do: "cancel"`); the id is the moment and the text, so the row alone finds it. It only posts, never runs anything |
 | `ArrivalWatcher.kt` | "When I get home" routines. Home is a Wi-Fi recognised by gateway + subnet (no location permission), learned when the TV or PC answers locally. A network callback plus a 15-minute sampler detect arrival and post the tap-to-run notification, skipping a routine that already ran that day (JS syncs each one's last-run day) |
-| `ShareInbox.kt` / `WhatsAppInbox.kt` / `WhatsAppQueue.kt` | Shared text; WhatsApp commands and how far each chat's were handed over (§6) |
+| `StudyEvening.kt` / `StudyEveningCore.kt` | The evening question about each class topic ("Class timetable", §8): one alarm, a notification per topic, the answers until the app has them. What to ask is the core's `study.evening` over JNI |
+| `ShareInbox.kt` / `SharedPdf.kt` / `WhatsAppInbox.kt` / `WhatsAppQueue.kt` | Shared text, or one PDF copied into the app's cache (another app's `content://` only, 10 MB, the `%PDF-` mark checked) until it is taken; WhatsApp commands and how far each chat's were handed over (§6) |
 | `TelegramBot.kt` | The user's own Telegram bot: an HTTPS `getUpdates` long-poll in a process coroutine (a paused WebView can't hold it), restarted by a 15-minute worker. Private chats from allowed numeric user ids are queued for JS (`poll_telegram`); anyone else gets one fixed answer and is listed in Settings to allow; `telegram_reply` sends the answer, as up to five messages (so JS waits 60 s for it). `TelegramQueue.kt` (pure, JVM-tested) keeps the waiting commands, the offset and the bot's id in one write: after a restart, a command never handed over is queued again, and one that was is not run twice, its sender is told. While JARVIS sleeps, a command can be answered by `BackgroundTurn.kt` instead. The token is read from Keystore (`SecureSecretStore`, `telegramToken`), never passed in |
 | `StandingIntents.kt` | Standing reminders that wait for getting home (`ArrivalWatcher`) or a message from someone (the notification listener, MessagingStyle senders, from a known messaging or email app only: `MESSAGE_APPS`; when the listener connects again it also checks the messages already showing, each judged at the time it was sent, since Android never replays what came while JARVIS was restarting): JS hands over only the armed ones with their cooldown and fires left (`intents_sync`); a fire posts the reminder and logs a `seq` for `poll_intent_fires`. It decides nothing else |
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Today ▸ What did I miss? (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
@@ -1861,6 +1864,30 @@ by default, 90 at most) and a budget of one model call per check. At most five r
   when shown and every minute, and its Check now, Stop and Delete dispatch `mission`
   check/stop/delete like any action.
 
+### Class timetable
+
+The PDF a class sends each week, read on the phone (JEE Missions; `src/brain/study/`, core
+`study`, `pages/today/{Timetable,ReadTimetable}.jsx`). No model and no network is involved.
+
+- **Reading.** `study/pdfText.ts` runs pdf.js in a worker, loaded only when a PDF is opened,
+  and gives every word with its place (4 pages, 4,000 words, 20 s). Core `study.read_sheet`
+  finds the table by its heading row (a day column, "Lecture 1", "Lecture 2"…, optionally
+  doubts), and what it can't be sure of comes back in `unsure`, in words, never guessed. A
+  layout it doesn't know is said to be one; the only way the file leaves the phone then is
+  "Ask about it in chat", which says where it goes.
+- **Nothing is kept unseen.** A shared or picked PDF opens the week as it was read. Only the
+  button keeps it (`keepWeek`): the days in `jarvis.android.study.v1`, the lectures and tests
+  as ordinary agenda rows (`schedule/store.ts` `changeAgenda`) marked `source: "timetable"`.
+  A newer sheet replaces only those rows of its own dates; what the user added stays.
+- **How it went.** An evening alarm asks about each lecture and revision still on that day's
+  agenda (`study.evening_days`, so one the user removed isn't asked about). The buttons work
+  with JARVIS closed. The page asks too, once per topic, for a week back. A topic is shaky or
+  lost only because the user said so.
+- **Revision** (`study.suggest`) goes into free hours before the next test and is added after
+  a yes, as rows marked `source: "revision"`.
+- **`class_timetable`** (group `planner`, offered only while there is a timetable) reads: a
+  day, the next test, topics since the last one, doubts times, weak topics. It changes nothing.
+
 ### Startup screen and Blip
 
 **Startup** has two halves that look like one. `index.html` draws the boot ring with
@@ -2071,12 +2098,13 @@ route ladder, the ranking and `fastFirst`: `routing/rank.rs`, `routing/ladder.rs
 facades caching the answer per ranking and config so a normal turn makes no core call for
 them) and `language` are ported, as are `routing/tier.rs` (`resolveConfig.ts`'s choice of provider
 and model, told which keys exist but never given one) and `hud` (the home screen's look,
-`mobile/screenConfig.ts`); `content` and `providers` in part. Four domains were born here
+`mobile/screenConfig.ts`); `content` and `providers` in part. Five domains were born here
 rather than ported: `pet`, Blip's look, mood and acts (`src/pet/`, §8), `setup`, the
 setup check and the self-test's verdicts (§8), `remote`, the checks on the PC's
 read-only tools (`remote/pc_tools.rs`, §6) and devices-v1 between the phone and the PC
 (`remote/devices.rs`, §6), and `voice`, hands-free with earbuds: what an
-audio route allows and the barge-in onset (§5 STT and TTS). So were some decisions inside ported domains: standing reminders
+audio route allows and the barge-in onset (§5 STT and TTS). A fifth is `study`, the class
+timetable (§8): the table on a sheet, the week, the evening question and revision. So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), missions (`schedule::mission`, asked by the app and over JNI by
 `Missions.kt`), the user's own profile text (`memory::profile`), the overnight
 digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the

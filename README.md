@@ -72,6 +72,10 @@ Tell JARVIS to play a Netflix episode, search YouTube, pause, change the volume 
 
 Share a **YouTube or Netflix link** to JARVIS from Android's Share menu and it plays on your TV. Supported TVs can wake up too if Remote Start is on. TV control uses the TV's network debugging connection, so there's nothing to install on the TV itself.
 
+### Your class timetable
+
+Share the PDF your coaching or school sends each week to JARVIS (or add it in **☰ ▸ Today ▸ Timetable**). It reads the PDF on your phone and shows you the week. Once you say yes, the lectures and tests go into your days. In the evening it asks how each topic went, and it offers time to go over the shaky ones before the next test. It knows sheets with one row per day and a column for each lecture.
+
 ### Memory and routines that follow you around
 
 **Tell one device and both know.** Saved facts and routines sync between your phone and paired PC when they're connected. Forget something on one and it's gone from the other. There's an optional nightly memory digest that skims your own messages and keeps up to five new facts. On the phone it runs overnight while charging, so it doesn't need JARVIS open. Review or delete them in Memory, or turn the digest off.

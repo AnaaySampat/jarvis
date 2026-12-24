@@ -27,6 +27,19 @@ The phone's pages moved on 2026-12-23. Where an older check names a place, look 
 | Artifacts | Chats ▸ Things I made for you |
 | Remote PC & TV, Google Cast, the ⏻ sheet | Devices ▸ Your PC, the TV, the speaker, This phone |
 
+## Class timetable (added 2026-12-24)
+
+- [ ] **Share.** In WhatsApp, open the week's PDF ▸ Share ▸ JARVIS, once with JARVIS open and once after swiping it
+  away: "Is this right?" opens with that week, every day as on the PDF. Put it in my days: Today shows its lectures.
+- [ ] **A big or odd file.** Share a PDF near 10 MB, one over 10 MB and one that isn't a timetable: JARVIS stays open and
+  says what's wrong. Nothing is added.
+- [ ] **The evening.** Set the time a few minutes ahead of a day with lectures, swipe JARVIS away and lock the phone: one
+  notification per topic, no topic on the lock screen. Press Shaky on one with JARVIS closed; open Today ▸ Timetable: it
+  is under "Shaky or lost, you said", and revision is offered.
+- [ ] **After a restart.** Set it ahead, restart the phone, don't open JARVIS: it still asks.
+- [ ] **A corrected sheet.** Share a second PDF of the same week: changed lectures change, your own agenda items stay.
+- [ ] **By voice.** "When's my next test?", "What's tomorrow's timetable?", "When can I ask maths doubts?"
+
 ## A timer and an alarm in one sentence (added 2026-12-23)
 
 - [ ] **With Clock not running.** Swipe Clock away, then say "Set a timer for 10 minutes and an alarm for 6am": Clock has
