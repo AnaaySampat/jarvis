@@ -403,7 +403,7 @@ fn the_evening_asks_once_about_what_is_still_on_the_agenda() {
     // Tests aren't asked about.
     assert_eq!(
         asked,
-        [("2026-11-04", 1), ("2026-11-07", 2), ("2026-11-08", 2)]
+        [("2026-11-04", 1), ("2026-11-07", 2), ("2026-11-08", 1)]
     );
 
     let at = |today: &str, minutes: u32, done: Vec<String>| {
@@ -463,7 +463,8 @@ fn the_page_catches_up_on_lectures_never_answered() {
         .into_iter()
         .map(|a| a.topic)
         .collect();
-    assert_eq!(left, ["Test Discussion", "Work and Energy"]);
+    // Vectors was answered on Saturday, for Wednesday's lecture too; a discussion isn't a topic.
+    assert_eq!(left, ["Work and Energy", "Organic Chemistry Basics"]);
 }
 
 #[test]

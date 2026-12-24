@@ -30,7 +30,7 @@ const AHEAD_DAYS: i64 = 7;
 /// An agenda row without an end is taken to last this long.
 const ROW_MIN: u32 = 60;
 /// A day is still asked about on the page for this long after it.
-const CATCH_UP_DAYS: i64 = 3;
+const CATCH_UP_DAYS: i64 = 7;
 const MAX_ANSWERS: usize = 400;
 
 pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreError>> {
@@ -135,7 +135,7 @@ pub fn evening_days(agenda: &Agenda, today: &str) -> Vec<AskDay> {
 fn topic_of(it: &ScheduleItem) -> Option<&str> {
     let text = |key: &str| it.extra.get(key).and_then(Value::as_str);
     match source(it)? {
-        FROM_SHEET if text("kind") == Some("lecture") => Some(&it.task),
+        FROM_SHEET if text("kind") == Some("lecture") && is_topic(&it.task) => Some(&it.task),
         FROM_REVISION => text("topic"),
         _ => None,
     }
@@ -181,7 +181,13 @@ pub fn weak(answers: &[Answer]) -> Vec<Answer> {
     out
 }
 
-/// Lectures of the last days that are over and were never answered, newest first.
+/// Going through a test is not a topic to have understood.
+fn is_topic(topic: &str) -> bool {
+    !topic.to_lowercase().contains("discussion")
+}
+
+/// Topics taught in the last days that nothing was said about since, newest first. One taught
+/// twice is asked about once, for its last lecture.
 pub fn unanswered(days: &[Day], answers: &[Answer], now: &Now) -> Vec<Answer> {
     let mut out: Vec<Answer> = Vec::new();
     for d in days.iter().rev() {
@@ -189,10 +195,12 @@ pub fn unanswered(days: &[Day], answers: &[Answer], now: &Now) -> Vec<Answer> {
         if !(0..=CATCH_UP_DAYS).contains(&ago) {
             continue;
         }
-        for c in d.classes.iter().filter(|c| c.kind == "lecture") {
+        let lectures = d.classes.iter().filter(|c| c.kind == "lecture");
+        for c in lectures.filter(|c| is_topic(&c.topic)) {
             let id = id_of(&d.date, &c.topic);
             let over = ago > 0 || minutes(&c.end).is_some_and(|m| m <= now.minutes);
-            let known = |a: &Answer| a.id == id;
+            let key = topic_key(&c.topic);
+            let known = |a: &Answer| a.date >= d.date && topic_key(&a.topic) == key;
             if over && !answers.iter().any(known) && !out.iter().any(known) {
                 out.push(Answer {
                     id,
