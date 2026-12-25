@@ -375,7 +375,7 @@ pub(crate) fn hhmm(min: u32) -> String {
     format!("{:02}:{:02}", min / 60, min % 60)
 }
 
-/// A test by its name: "Unit Test", "Mock 4", "CT-2 ADV Paper-1". What follows a test
+/// A test by its name: "Unit Test", "Mock 4", "UT-4 ADV Paper-1". What follows a test
 /// ("Test Discussion") is a lecture.
 fn is_test(topic: &str) -> bool {
     let named = js::test(

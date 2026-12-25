@@ -22,14 +22,18 @@ unhandled rejection. Models, voice and phone control weren't run there.
 weekly PDF to JARVIS or pick it in Today ▸ Timetable, look the week over, keep it; lectures and tests in the agenda; an
 evening question per topic (Got it, Shaky, Lost) that works with JARVIS closed; revision offered in free hours before the
 next test; `class_timetable` for "when's my next test?". Two weeks of one real class's sheet are read exactly, every
-cell, and the pages ran in desktop Chrome with them. Unit tests cover the rest. Nothing has run on a phone: the share
-from WhatsApp, the alarm and the buttons are in [TESTS-NEEDED.md](TESTS-NEEDED.md). *Open:* it knows one layout (a day
+cell, and the pages ran in desktop Chrome with them. *Emulator, 12-24* (`164c604`), with an invented sheet shared from the
+stand-in messenger: a share with JARVIS closed, a corrected sheet beside an item of the user's own, a file that isn't a
+timetable and one over 10 MB, the evening question on a locked phone and after a restart, three questions about it, and an
+order hidden in a topic, which sent nothing. Nothing has run on a phone: the real WhatsApp and real evenings are in
+[TESTS-NEEDED.md](TESTS-NEEDED.md). *Open:* it knows one layout (a day
 column and "Lecture 1, 2…" columns); a scanned sheet can't be read; no marks or results. Fixed with it: "today at 8:15"
 said in the evening went into next week.
 
 **Emulator lab, 2026-12-21/22** (branch `claude/proving-ground`, unreleased; [lab/README.md](../lab/README.md)). JARVIS runs on
 cloud emulators against a fake internet and a stand-in messenger, and each scenario is judged from Android's own state.
-Last full run (12-22, `469d139`): all 205 scenarios passed, covering 161 checks. The release build check passed and all
+Last full run (12-24, `164c604`): all 214 scenarios passed, covering 167 checks. The release build check passed on
+`c7131a0`, the same app code, and all
 five planted bugs were caught on `27bf02c`, the same app code. An emulator pass isn't "Live": models are scripted, and nothing here covers
 voice, earbuds, a PC, a TV, the real WhatsApp or how good a real model's answers are. Checks that need a phone stay in
 [TESTS-NEEDED.md](TESTS-NEEDED.md).
