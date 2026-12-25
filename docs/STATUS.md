@@ -34,7 +34,7 @@ said in the evening went into next week.
 cloud emulators against a fake internet and a stand-in messenger, and each scenario is judged from Android's own state.
 Last full run (12-24, `164c604`): all 214 scenarios passed, covering 167 checks. The release build check passed on
 `c7131a0`, the same app code, and all
-five planted bugs were caught on `27bf02c`, the same app code. An emulator pass isn't "Live": models are scripted, and nothing here covers
+five planted bugs were caught on `27bf02c` (12-22, older app code). An emulator pass isn't "Live": models are scripted, and nothing here covers
 voice, earbuds, a PC, a TV, the real WhatsApp or how good a real model's answers are. Checks that need a phone stay in
 [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - *Fixed, and seen working in the lab:* a failed Send told as sent; a frozen screen blamed on the model; a tap on a
