@@ -64,10 +64,9 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
-    // Same openWakeWord family the desktop Python backend uses (hey_jarvis.onnx in assets).
-    implementation("xyz.rementia:openwakeword:0.1.5")
-    // openwakeword pins onnxruntime 1.18.0, whose .so files are 4 KB-aligned; devices
-    // with 16 KB memory pages (Android 15+) flag them. Force a 16 KB-compliant build.
+    // Runs the openWakeWord models in assets (WakeModel.kt), the ones the desktop Python backend
+    // uses. Not older than 1.22: 1.18's .so files are 4 KB-aligned, and devices with 16 KB
+    // memory pages (Android 15+) flag them.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // SAF tree navigation for the user-granted read-only folder (read_file/list_directory).
     implementation("androidx.documentfile:documentfile:1.0.1")

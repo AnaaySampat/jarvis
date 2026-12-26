@@ -912,7 +912,13 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - Speed on the phone (12-23, `/proc` CPU over 20-40 s, 100% = one core): the home doing nothing 353% before the new
   pages and 386% with them, no janky frames either time; away with "Hey Jarvis" on, 157% and 156%. Two causes, both
   older than the redesign: Blip's floating redrew every frame, and the wake word library copied 10 s of sound 12
-  times a second. Both fixed the same evening (*not measured on the phone yet*).
+  times a second. Both fixed the same evening; measured on the phone 12-26: home 291% (half the frames), menus and
+  pages 185% (337% before), but away still 152%. The rest was the library building two of its models again 25
+  times a second, and the orb asking for every screen refresh to draw one in three. Both fixed 12-26 (`WakeModel.kt`,
+  `homeOrb/frames.js`). On a laptop, 60 s of speech with six "Hey Jarvis" in it scores the same as with the
+  library, to the last digit, for 1/75 of the processor time (*not measured on the phone yet*).
+- A real class timetable on the phone (12-26, picked with Add a timetable): all seven days read right, put in the days,
+  and the evening question's alarm set for 20:00. *Open:* the question itself, and sharing the PDF from WhatsApp.
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

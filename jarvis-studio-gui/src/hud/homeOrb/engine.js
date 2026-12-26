@@ -9,6 +9,7 @@
 import { voiceLevel } from "../../brain/platform/voiceLevel";
 import { compileLater, mountGL } from "../gl";
 import { orbColours } from "./colour";
+import { frames } from "./frames";
 import { makeDust, makeLines } from "./geometry";
 import { createPace, LEVELS, startLevel } from "./pace";
 import { DUST_FRAG, DUST_VERT, LINE_FRAG, LINE_VERT, LOOP_SECONDS, UNIFORMS } from "./shaders";
@@ -57,7 +58,6 @@ export function createHomeOrb({
     clock = 3,
     angle = 0.28,
     voice = SOME_VOICE,
-    raf = 0,
     last = 0,
     side = 0, // of the canvas, in CSS pixels
     painted = false, // the page has been on screen once
@@ -305,12 +305,11 @@ export function createHomeOrb({
     return there;
   }
 
-  function frame(ts) {
-    raf = 0;
+  const frame = frames((ts) => {
     if (!canRun()) return;
     const ms = last ? ts - last : 0;
     if (last && ms < FRAME_MIN_S * 1000) {
-      raf = requestAnimationFrame(frame);
+      frame.next(true);
       return;
     }
     last = ts;
@@ -335,21 +334,18 @@ export function createHomeOrb({
     }
     const building = mounted !== false && !kit && !mounted?.gl.isContextLost();
     const alive = Boolean(kit) && !isStill() && aim.r >= DOCKED_R;
-    if (!settled || building || alive) raf = requestAnimationFrame(frame);
-  }
+    if (!settled || building || alive) frame.next();
+  });
 
   function wake() {
-    if (raf || !canRun()) return;
+    if (frame.asked() || !canRun()) return;
     last = 0;
     pace.rest();
-    raf = requestAnimationFrame(frame);
+    frame.now();
   }
   const onVisible = () => {
     if (!document.hidden) wake();
-    else {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    }
+    else frame.stop();
   };
 
   document.addEventListener("visibilitychange", onVisible);
@@ -379,12 +375,10 @@ export function createHomeOrb({
       paused = yes;
       if (!yes) return wake();
       takeStill();
-      cancelAnimationFrame(raf);
-      raf = 0;
+      frame.stop();
     },
     dispose() {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      frame.stop();
       paused = true;
       document.removeEventListener("visibilitychange", onVisible);
       still?.removeEventListener?.("change", wake);

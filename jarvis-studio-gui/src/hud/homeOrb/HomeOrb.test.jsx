@@ -49,10 +49,11 @@ const element = () => ({
 });
 
 /** Lets the page run: each asked-for frame gets its turn, 34 ms apart. */
-function run(n = 1) {
+function run(n = 1, naps = true) {
   let drawn = 0;
   for (let i = 0; i < n; i++) {
     now += 34;
+    if (naps) vi.advanceTimersByTime(34);
     const due = [...frames.values()];
     frames.clear();
     due.forEach((f) => f(now));
@@ -152,6 +153,19 @@ describe("HomeOrb", () => {
     expect(orb.ball.style.transform).toContain("translate(316.00px, 732.00px)");
     orb.set({ place: big });
     expect(run(20)).toBe(20);
+  });
+
+  it("sleeps between frames instead of asking for every refresh", () => {
+    const orb = mount();
+    run(10);
+    // The screen refreshes, but the nap isn't over.
+    expect(run(5, false)).toBe(0);
+    // A pause ends the nap too, and coming back asks only once.
+    orb.set({ paused: true });
+    expect(run(5)).toBe(0);
+    orb.set({ paused: false });
+    orb.set({ accent: "#ff0000" });
+    expect(frames.size).toBe(1);
   });
 
   it("asks for no frames while paused or hidden", () => {

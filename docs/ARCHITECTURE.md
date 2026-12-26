@@ -1058,9 +1058,11 @@ sheet over the chat close the chat too. The updater's `app-update` listener is o
 ### The wake word
 
 openWakeWord (ONNX) runs in a foreground service on our own mic loop
-(`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. The library
-copies its whole 10 s history for every chunk, so `WakeHistory.kt` keeps that to the 480
-samples it reads. After a
+(`WakeWordManager.kt`: 80 ms chunks, 3s cooldown), with a 3s pre-roll ring buffer. `WakeModel.kt`
+runs the three models itself and keeps each open: the library it replaced
+(`xyz.rementia:openwakeword`) built two of them again for every chunk, most of a core all day.
+`WakeStream`, in the same file, is the bookkeeping between them, with stand-in models in its
+tests; it scores exactly as the library did. After a
 detection `CommandCapture` (`WakePreRoll.kt`, energy VAD) records the command from the
 same stream: ends after 1.4 s of silence (2 s once the speaker has gone on after a pause of
 400 ms or more, so the parts of a chain stay together), 2.5 s after sound in the first

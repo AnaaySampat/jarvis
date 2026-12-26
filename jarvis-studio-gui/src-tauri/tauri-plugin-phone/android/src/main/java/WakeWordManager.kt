@@ -1,9 +1,3 @@
-// ponytail: the library's WakeWordEngine never exposes the audio it hears, so this file
-// drives openWakeWord 0.1.5's `internal` AudioProcessor/OnnxModelRunner itself. The
-// suppression works on this build's Kotlin 1.9 (K1); vendor those two classes if a Kotlin 2
-// upgrade rejects it.
-@file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
-
 package com.jarvis.phone
 
 import android.Manifest
@@ -14,8 +8,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
-import com.rementia.openwakeword.lib.audio.AudioProcessor
-import com.rementia.openwakeword.lib.ml.OnnxModelRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,10 +26,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * On-device "Hey Jarvis" — same openWakeWord stack as the desktop Python backend,
- * running locally with no cloud calls until a wake is detected. Same model, audio format,
- * chunking, threshold and cooldown as the library's WakeWordEngine it replaced. Additions:
- * [PreRollRing] and [CommandCapture] — each detection keeps recording until the command
- * ends and hands over one clip, wake and command, without ever giving up the microphone.
+ * running locally with no cloud calls until a wake is detected. [WakeModel] scores the sound;
+ * this is the listening around it. [PreRollRing] and [CommandCapture]: each detection keeps
+ * recording until the command ends and hands over one clip, wake and command, without ever
+ * giving up the microphone.
  */
 class WakeWordManager(
     private val context: Context,
@@ -52,8 +44,8 @@ class WakeWordManager(
         private const val TAG = "JarvisWW"
         private const val RELEASE_WAIT_MS = 2_000L
         private const val SAMPLE_RATE = 16_000
-        /** 80 ms — the step the model scores on (the library's BUFFER_SIZE_IN_SHORTS). */
-        private const val CHUNK = 1280
+        /** 80 ms — the step the model scores on. */
+        private const val CHUNK = WakeStream.CHUNK
         // 0.35 (was 0.4): genuine "Hey Jarvis" peaks ~0.6–0.99 on-device while ambient
         // noise sat ≤0.26 in testing, so a slightly lower bar fires a touch sooner and
         // catches softer/faster utterances. Conversation can clear it too; the pre-roll
@@ -91,8 +83,7 @@ class WakeWordManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Recording + inference. Ours, so [stop] can wait for it before closing the models. */
     private var job: Job? = null
-    private var processor: AudioProcessor? = null
-    private var runner: OnnxModelRunner? = null
+    private var model: WakeModel? = null
     private val ring = PreRollRing(PRE_ROLL_SAMPLES)
     private val noise = NoiseFloor()
     /** The command being recorded after a detection (null = idle-listening). */
@@ -179,17 +170,10 @@ class WakeWordManager(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
             ) { "RECORD_AUDIO permission is required for wake word detection" }
-            // openWakeWord loads model files from the APK's ASSETS via AssetManager.open()
-            // — NOT from the filesystem. So the path must be the asset-relative NAME;
-            // hey_jarvis.onnx (plus melspectrogram.onnx / embedding_model.onnx) ship in
-            // src/main/assets. Passing an absolute /data/... path threw FileNotFoundException
-            // and was the long-standing reason "Hey Jarvis" never listened on-device.
             android.util.Log.i(TAG, "loading hey_jarvis.onnx")
-            val r = OnnxModelRunner(context.applicationContext.assets, "hey_jarvis.onnx")
-            runner = r
-            val p = AudioProcessor(context.applicationContext.assets, r)
-            processor = p
-            val history = WakeHistory.of(p)
+            val assets = context.applicationContext.assets
+            val m = WakeModel { name -> assets.open(name).use { it.readBytes() } }
+            model = m
             job = scope.launch {
                 var lastFire = 0L
                 // A mic hiccup must not end detection for good: pause briefly and
@@ -205,12 +189,11 @@ class WakeWordManager(
                                 withContext(Dispatchers.Main) { onClip(c.audio(), c.speech) }
                             }
                             val score = try {
-                                p.predictWakeWord(FloatArray(chunk.size) { chunk[it] / 32768f })
+                                m.hear(chunk)
                             } catch (e: Exception) {
                                 android.util.Log.w(TAG, "inference failed: ${e.message}")
                                 return@collect
                             }
-                            WakeHistory.trim(history)
                             if (score > threshold(context) && now - lastFire >= COOLDOWN_MS && !capturing) {
                                 lastFire = now
                                 android.util.Log.i(TAG, "DETECTION score=${"%.3f".format(score)}")
@@ -237,7 +220,7 @@ class WakeWordManager(
     }
 
     /** 16 kHz mono PCM in 80 ms chunks, recorded on the IO pool so inference never
-     *  holds up the microphone (the library's AudioRecorder, minus the float copy). */
+     *  holds up the microphone. */
     @SuppressLint("MissingPermission") // checked in start()
     private fun mic(): Flow<ShortArray> = flow {
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -270,11 +253,9 @@ class WakeWordManager(
         // lose it with the loop.
         advanceCapture(null, loud = false, force = true)?.let { onClip(it.audio(), it.speech) }
         val j = job
-        val p = processor
-        val r = runner
+        val m = model
         job = null
-        processor = null
-        runner = null
+        model = null
         // Cancelling only ASKS the loop to stop, and closing the ONNX sessions while an
         // OrtSession.run is still in flight on another thread SIGABRT'd the whole process
         // (2026-09-23), which also left Android marking our accessibility service
@@ -287,8 +268,7 @@ class WakeWordManager(
                 return@launch
             }
             try {
-                p?.close()
-                r?.close()
+                m?.close()
             } catch (_: Exception) {
             }
         }
