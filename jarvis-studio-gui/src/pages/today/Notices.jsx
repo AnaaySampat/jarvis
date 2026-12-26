@@ -26,6 +26,12 @@ const LEADS = [
 /** How long Clock takes to have an alarm the phone can see. */
 const CLOCK_MS = 1500;
 
+const PLANNED = {
+  in: "It’s in your days now.",
+  partly: "Part of it is in your days now. The other hour is taken, so I looked again.",
+  taken: "That hour is taken now, so I looked again.",
+};
+
 export default function Notices(props) {
   return props.open ? <Open {...props} /> : null;
 }
@@ -77,10 +83,7 @@ function Open({ onClose, runAction, onToday }) {
         setTimeout(() => void syncNotices(), CLOCK_MS);
         return "I asked Clock for it. This goes away once it’s set.";
       }
-      if (n.act.do === "revise")
-        return (await planNotice(n))
-          ? "It’s in your days now."
-          : "That hour is taken now. I looked for another.";
+      if (n.act.do === "revise") return PLANNED[await planNotice(n)];
       await closeNotice(n, "opened");
       onToday?.();
       return "";

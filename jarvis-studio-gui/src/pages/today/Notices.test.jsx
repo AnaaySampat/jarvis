@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const store = vi.hoisted(() => ({
   status: null,
   closeNotice: vi.fn(async () => true),
-  planNotice: vi.fn(async () => true),
+  planNotice: vi.fn(async () => "in"),
   seenNotices: vi.fn(async () => {}),
   setNotices: vi.fn(async () => ({ ok: true })),
   syncNotices: vi.fn(async () => {}),
@@ -84,7 +84,13 @@ it("puts revision in the days, or says the hour went", async () => {
   await show(status({ card: [notice("revise", { do: "revise", blocks: [] })] }));
   await press("Do it");
   expect(words(view)).toContain("It’s in your days now.");
-  store.planNotice.mockResolvedValueOnce(false);
+  store.planNotice.mockResolvedValueOnce("partly");
+  await press("Do it");
+  expect(words(view)).toContain("Part of it is in your days now.");
+  store.planNotice.mockRejectedValueOnce(new Error("full"));
+  await press("Do it");
+  expect(words(view)).toContain("That didn’t work.");
+  store.planNotice.mockResolvedValueOnce("taken");
   await press("Do it");
   expect(words(view)).toContain("That hour is taken now");
 });

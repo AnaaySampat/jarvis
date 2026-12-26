@@ -929,7 +929,10 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - What JARVIS notices (12-26, tests only so far): it says by itself that tomorrow's first class or event
   comes before the alarm or that there is no alarm, that a topic is still shaky before a test (with a free hour for it),
   that something of yours is during a class, and that the timetable ends. Two a day at most, one button each, nothing
-  changed without a press; the page "What I notice" has the switches. No model. Android only shows the *next* alarm, so
+  changed without a press; the page "What I notice" has the switches. No model. GPT 6.3 Astra reviewed it before it went
+  on a phone: 27 findings, most confirmed and fixed with tests (a yes lost when storage was full, revision offered over a
+  calendar appointment, no warning for an agenda item copied to the calendar). Left: a lost topic with one of its two
+  hours gone isn't offered a second one, and a changed clock can bring the next notice sooner than 30 minutes. Android only shows the *next* alarm, so
   one that rings before midnight hides tomorrow's. How many of these are worth a notification is unknown until a normal
   week has passed.
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a

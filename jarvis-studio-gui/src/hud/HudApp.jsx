@@ -406,6 +406,7 @@ export function JarvisHUD({
   const feed = useHomeFeed({
     enabled: IS_MOBILE,
     paused: covered && !feedShown,
+    covered,
     weather,
     routines,
     activeTask: IS_MOBILE ? activeTask : null,

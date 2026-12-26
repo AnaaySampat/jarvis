@@ -2,17 +2,17 @@
 //! user hears of it is `limits.rs`.
 
 use super::{Act, Event, Facts, Kind, Notice, DAY};
-use crate::schedule::agenda::ScheduleItem;
+use crate::schedule::agenda::{Agenda, ScheduleItem};
 use crate::schedule::mission::{date_of, day_number};
 use crate::schedule::DAY_NAMES;
 use crate::study::revise::{suggest, topic_key, weak, Block};
 use crate::study::sheet::weekday_of;
 use crate::study::week::{minutes, source, Now, FROM_SHEET};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// Before 04:00 "the next morning" is today's, and something that early is a late night,
 /// not a morning (GUESS).
-const MORNING: i64 = 4 * 60;
+pub(super) const MORNING: i64 = 4 * 60;
 /// GUESS: an alarm that leaves less than this before a class is too late for it. One that
 /// leaves more was the user's choice, even when it is under the lead time.
 pub(super) const TOO_CLOSE: i64 = 30;
@@ -149,12 +149,39 @@ pub(super) fn all(f: &Facts, now: i64) -> Vec<Notice> {
     let classes = classes(f);
     let calendar = own_calendar(f);
     let mut out = Vec::new();
-    out.extend(alarm(f, &classes, &calendar, now));
+    out.extend(alarm(f, &classes, now));
     out.extend(revise(f, now));
     out.extend(overlaps(f, &classes, &calendar, now));
     out.extend(timetable(f, now));
     out.retain(|n| n.until > now && !f.off.contains(&n.kind));
     out
+}
+
+/// The agenda with the hours the calendar takes, for finding free ones. Never written back.
+pub(super) fn with_calendar(agenda: &Agenda, calendar: &[Event]) -> Agenda {
+    let rows = calendar.iter().filter(|e| timed(e)).flat_map(|e| {
+        let end = e.end.max(e.start + 1);
+        // A row is within one day.
+        (day_of(e.start)..=day_of(end - 1)).map(move |day| {
+            let from = e.start.max(day * DAY);
+            let to = end.min(day * DAY + DAY - 1);
+            let hhmm = |m: i64| format!("{:02}:{:02}", time_of(m) / 60, time_of(m) % 60);
+            ScheduleItem {
+                time: hhmm(from),
+                task: String::new(),
+                date: Some(date_of(day)),
+                calendar_event_id: None,
+                extra: Map::from_iter([("end".to_owned(), Value::from(hhmm(to)))]),
+            }
+        })
+    });
+    let mut out = agenda.clone();
+    out.entry("calendar".to_owned()).or_default().extend(rows);
+    out
+}
+
+fn timed(e: &Event) -> bool {
+    !e.all_day && !e.declined
 }
 
 /// The calendar without what the agenda put there itself.
@@ -167,7 +194,7 @@ fn own_calendar(f: &Facts) -> Vec<&Event> {
     };
     f.calendar
         .iter()
-        .filter(|e| !e.all_day && !e.declined && !mirrored(e.id))
+        .filter(|e| timed(e) && !mirrored(e.id))
         .collect()
 }
 
@@ -190,7 +217,7 @@ pub(super) fn early_class(classes: &[Class], now: i64) -> Option<&Class> {
         .filter(|c| c.start < day + EARLY_BEFORE)
 }
 
-fn alarm(f: &Facts, classes: &[Class], calendar: &[&Event], now: i64) -> Option<Notice> {
+fn alarm(f: &Facts, classes: &[Class], now: i64) -> Option<Notice> {
     let day = next_morning(now);
     let suggest = |start: i64| (start - f.lead).div_euclid(ROUND) * ROUND;
     let set = f.alarm.filter(|a| *a > 0);
@@ -209,8 +236,9 @@ fn alarm(f: &Facts, classes: &[Class], calendar: &[&Event], now: i64) -> Option<
                 .iter()
                 .map(|c| (c.start, c.topic.as_str(), c.start - TOO_CLOSE))
                 .chain(
-                    calendar
+                    f.calendar
                         .iter()
+                        .filter(|e| timed(e))
                         .map(|e| (e.start, e.title.trim(), e.start - 1)),
                 )
                 .filter(|(start, _, _)| *start >= day + MORNING && *start < day + DAY)
@@ -266,6 +294,11 @@ fn alarm(f: &Facts, classes: &[Class], calendar: &[&Event], now: i64) -> Option<
     })
 }
 
+/// What is said about one topic before one test.
+pub(super) fn revise_part(date: &str, topic: &str) -> String {
+    format!("revise|{date}|{}", topic_key(topic))
+}
+
 fn revise(f: &Facts, now: i64) -> Option<Notice> {
     let today = study_now(now);
     let (date, test) = f
@@ -277,11 +310,16 @@ fn revise(f: &Facts, now: i64) -> Option<Notice> {
     if day_of(test_day) - day_of(now) > TEST_DAYS {
         return None;
     }
-    let blocks: Vec<Block> = suggest(&f.days, &f.answers, &f.agenda, &today)
-        .into_iter()
-        .filter(|b| at(&b.date, &b.start).is_some_and(|s| s > now && s < test_day))
-        .take(MAX_BLOCKS)
-        .collect();
+    let blocks: Vec<Block> = suggest(
+        &f.days,
+        &f.answers,
+        &with_calendar(&f.agenda, &f.calendar),
+        &today,
+    )
+    .into_iter()
+    .filter(|b| at(&b.date, &b.start).is_some_and(|s| s > now && s < test_day))
+    .take(MAX_BLOCKS)
+    .collect();
     let until = blocks.iter().filter_map(|b| at(&b.date, &b.start)).min()?;
 
     let mut topics: Vec<&str> = Vec::new();
@@ -320,10 +358,7 @@ fn revise(f: &Facts, now: i64) -> Option<Notice> {
     Some(Notice {
         key: format!("revise|{date}"),
         kind: Kind::Revise,
-        parts: topics
-            .iter()
-            .map(|t| format!("revise|{date}|{}", topic_key(t)))
-            .collect(),
+        parts: topics.iter().map(|t| revise_part(date, t)).collect(),
         title: format!("Test {test_word}"),
         text: format!(
             "You called {}. You’re free {}.",
@@ -375,7 +410,12 @@ fn overlaps(f: &Facts, classes: &[Class], calendar: &[&Event], now: i64) -> Vec<
                 key,
                 kind: Kind::Overlap,
                 title: format!("Two things at once {day}"),
-                text: format!("{what} at {time} is during {}.", class.topic),
+                text: if start < class.start {
+                    let at = clock(class.start, f.h24);
+                    format!("{what} at {time} runs into {} at {at}.", class.topic)
+                } else {
+                    format!("{what} at {time} is during {}.", class.topic)
+                },
                 button: "Open JARVIS".to_owned(),
                 why: vec![
                     format!("In {place}: {what}, {time} {day}"),

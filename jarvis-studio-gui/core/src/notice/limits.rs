@@ -2,10 +2,10 @@
 //! card, so nothing is lost by being quiet.
 
 use super::reasons::{
-    all, classes, day_of, early_class, time_of, Class, ALARM_LOOK, EVENING, LAST_DAY_LOOK,
-    NO_ALARM_LOOK, RING_FROM, TOO_CLOSE,
+    all, classes, day_of, early_class, revise_part, time_of, with_calendar, Class, ALARM_LOOK,
+    EVENING, LAST_DAY_LOOK, MORNING, NO_ALARM_LOOK, RING_FROM, TOO_CLOSE,
 };
-use super::{About, Act, Facts, History, Kind, Notice, Told, Yes, DAY, KINDS};
+use super::{About, Act, Event, Facts, History, Kind, Notice, Says, Told, Yes, DAY, KINDS};
 use crate::schedule::agenda::Agenda;
 use crate::schedule::mission::{date_of, day_number};
 use crate::study::revise::{agenda_with_blocks, evening_days, topic_key, Block};
@@ -21,6 +21,9 @@ const APART: i64 = 30;
 const NOS: usize = 2;
 /// History is kept this long, for the counts.
 const KEEP: i64 = 60 * DAY;
+/// While an alarm warning is up it is checked again this often, until then in the evening: a
+/// calendar changes without telling.
+const CHECK_TO: i64 = 23 * 60 + 30;
 /// An agenda row without an end is taken to last this long.
 const ROW_MIN: i64 = 60;
 
@@ -32,6 +35,8 @@ pub struct Look {
     pub card: Vec<Notice>,
     /// Kinds that just went off because the user kept saying no: said once.
     pub quieted: Vec<Kind>,
+    /// Notifications that are up and say something else now. No sound.
+    pub update: Vec<Notice>,
     /// Keys of notifications to take down.
     pub down: Vec<String>,
     /// When to look again.
@@ -63,7 +68,7 @@ fn level(h: &History, kind: Kind) -> Level {
         .told
         .iter()
         .rev()
-        .filter(|t| t.kind == kind && t.at >= since)
+        .filter(|t| t.kind == kind && t.at > since)
         .filter(|t| matches!(t.end.as_str(), "yes" | "opened" | "no"))
         .take_while(|t| t.end == "no")
         .count();
@@ -87,18 +92,43 @@ fn answered(h: &History, part: &str) -> bool {
         .any(|t| matches!(t.end.as_str(), "yes" | "no") && t.parts.iter().any(|p| p == part))
 }
 
-/// What is true and still wanted at `now`.
-fn wanted(f: &Facts, h: &History, now: i64) -> Vec<Notice> {
+/// The facts without the topics the user already answered a notice about before that test:
+/// a new weak topic doesn't bring one they said no to back.
+fn heeding(f: &Facts, h: &History) -> Facts {
+    let mut f = f.clone();
+    let today = date_of(day_of(f.now));
+    let Some(test) = f
+        .days
+        .iter()
+        .find(|d| d.date > today && d.classes.iter().any(|c| c.kind == "test"))
+        .map(|d| d.date.clone())
+    else {
+        return f;
+    };
+    f.answers
+        .retain(|a| !answered(h, &revise_part(&test, &a.topic)));
+    f
+}
+
+/// What is true at `now`, in the words it is said in.
+fn truth(f: &Facts, h: &History, now: i64) -> Vec<Notice> {
     all(f, now)
         .into_iter()
-        .filter(|n| level(h, n.kind) != Level::Off)
-        .filter(|n| n.parts.iter().any(|p| !answered(h, p)))
         .map(|mut n| {
             if h.told.iter().any(|t| t.key == n.key && t.end == "taken") {
-                n.text = format!("The time you said yes to was taken. {}", n.text);
+                n.text = format!("A time you said yes to was taken. {}", n.text);
             }
             n
         })
+        .collect()
+}
+
+/// What is true and still wanted at `now`.
+fn wanted(f: &Facts, h: &History, now: i64) -> Vec<Notice> {
+    truth(f, h, now)
+        .into_iter()
+        .filter(|n| level(h, n.kind) != Level::Off)
+        .filter(|n| n.parts.iter().any(|p| !answered(h, p)))
         .collect()
 }
 
@@ -114,18 +144,23 @@ fn may_ring<'a>(
         return None;
     }
     let rang = || h.told.iter().filter(|t| t.rang);
-    if rang().any(|t| (now - t.at).abs() < APART) || near_evening_question(f, now) {
+    let asked = f.asked.is_some_and(|t| (now - t).abs() < APART);
+    if asked || rang().any(|t| (now - t.at).abs() < APART) || near_evening_question(f, now) {
         return None;
     }
     let today: Vec<&Told> = rang().filter(|t| day_of(t.at) == day_of(now)).collect();
-    // One of the day's two is held for tomorrow's alarm until it is settled.
-    let alarm_rang = today.iter().any(|t| t.kind == Kind::Alarm);
+    // One of the day's two is held for tomorrow's alarm until it is settled. A warning about
+    // an alarm that is gone or changed since doesn't settle it.
+    let warned = wanted
+        .iter()
+        .any(|n| n.kind == Kind::Alarm && n.parts.iter().all(|p| told(h, p)));
     let fine = early_class(classes, now).is_none_or(|c| {
         f.alarm
             .is_some_and(|a| day_of(a) == day_of(c.start) && a <= c.start - TOO_CLOSE)
             && !wanted.iter().any(|n| n.kind == Kind::Alarm)
     });
-    let held = usize::from(!alarm_rang && !fine && !f.off.contains(&Kind::Alarm));
+    let rings = !f.off.contains(&Kind::Alarm) && level(h, Kind::Alarm) == Level::Rings;
+    let held = usize::from(rings && !warned && !fine);
     wanted.iter().find(|n| {
         let left = PER_DAY - if n.kind == Kind::Alarm { 0 } else { held };
         today.len() < left
@@ -157,20 +192,38 @@ pub fn look(facts: &Facts, history: History) -> Look {
     }
     let mut h = history;
     h.told.retain(|t| t.at >= now - KEEP);
-    let mut down = Vec::new();
-    let truth = all(&f, now);
+    if f.alarm_changed && (time_of(now) >= EVENING || time_of(now) < MORNING) {
+        h.changed = f.alarm;
+    }
+    f.alarm_changed = f.alarm.is_some() && h.changed == f.alarm;
+    let f = heeding(&f, &h);
+    let (mut down, mut update) = (Vec::new(), Vec::new());
+    let truth = truth(&f, &h, now);
+    let late = truth.iter().any(|n| n.kind == Kind::Alarm);
     for t in h.told.iter_mut().filter(|t| t.rang && t.end.is_empty()) {
         let still = truth
             .iter()
-            .any(|n| n.parts.iter().any(|p| t.parts.contains(p)));
+            .find(|n| n.key == t.key && n.parts.iter().any(|p| t.parts.contains(p)));
         if t.until <= now {
             t.end = "expired".to_owned();
-        } else if !still {
-            // An alarm set after the warning is what the warning was for.
-            let set = t.kind == Kind::Alarm && f.alarm.is_some() && !f.off.contains(&t.kind);
-            t.end = if set { "yes" } else { "gone" }.to_owned();
-        } else {
+        } else if let Some(n) = still {
+            let says = Some(says(n));
+            if t.says != says {
+                t.says = says;
+                t.until = n.until;
+                update.push(n.clone());
+            }
             continue;
+        } else {
+            // An alarm that is early enough now is what the warning was for.
+            let set = t.kind == Kind::Alarm
+                && !late
+                && !f.off.contains(&t.kind)
+                && starts(&t.key).is_some_and(|start| {
+                    f.alarm
+                        .is_some_and(|a| a < start && day_of(a) == day_of(start))
+                });
+            t.end = if set { "yes" } else { "gone" }.to_owned();
         }
         down.push(t.key.clone());
     }
@@ -195,9 +248,10 @@ pub fn look(facts: &Facts, history: History) -> Look {
             until: n.until,
             rang: true,
             end: String::new(),
+            says: Some(says(n)),
         });
+        update.retain(|u| u.key != n.key);
     }
-    f.alarm_changed = false;
     let next = next_look(&f, &h, &classes, now);
     Look {
         ring,
@@ -206,10 +260,24 @@ pub fn look(facts: &Facts, history: History) -> Look {
             .into_iter()
             .filter(|k| level(&h, *k) == Level::Off && !f.off.contains(k))
             .collect(),
+        update,
         down,
         next,
         history: h,
     }
+}
+
+fn says(n: &Notice) -> Says {
+    Says {
+        title: n.title.clone(),
+        text: n.text.clone(),
+        act: n.act.clone(),
+    }
+}
+
+/// When the class or event an alarm warning is about starts: its key says so.
+fn starts(key: &str) -> Option<i64> {
+    key.split('|').nth(1)?.parse().ok()
 }
 
 /// The first moment something would ring as things stand, or the next evening look: the
@@ -232,14 +300,30 @@ fn next_look(f: &Facts, h: &History, classes: &[Class], now: i64) -> i64 {
         })
         .chain(classes.iter().map(|c| c.end))
         .chain(h.told.iter().filter(|t| t.rang).map(|t| t.at + APART))
+        .chain(f.asked.map(|t| t + APART))
         .chain([now + APART])
         .filter(|t| *t > now && *t < evening)
         .collect();
     at.sort_unstable();
     at.dedup();
-    at.into_iter()
+    let next = at
+        .into_iter()
         .find(|t| may_ring(f, h, classes, &wanted(f, h, *t), *t).is_some())
-        .unwrap_or(evening)
+        .unwrap_or(evening);
+    let up = |kind: Option<Kind>| {
+        h.told
+            .iter()
+            .any(|t| t.rang && t.end.is_empty() && kind.is_none_or(|k| k == t.kind))
+    };
+    // One that is up says "tomorrow", which midnight changes.
+    let midnight = Some(today + DAY).filter(|_| up(None));
+    let check = Some(now + APART)
+        .filter(|_| up(Some(Kind::Alarm)) && (RING_FROM..CHECK_TO).contains(&time_of(now)));
+    [Some(next), midnight, check]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(next)
 }
 
 #[cfg(test)]
@@ -259,13 +343,18 @@ pub fn heard(mut h: History, about: About, what: &str, now: i64) -> History {
             h.told.remove(i);
         }
         ("yes" | "opened" | "no" | "swiped", Some(i)) => {
-            if let Some(t) = h.told.get_mut(i) {
-                what.clone_into(&mut t.end);
-            }
+            // Behind the ones answered before it: "in a row" is the order of the answers.
+            let mut t = h.told.remove(i);
+            what.clone_into(&mut t.end);
+            h.told.push(t);
         }
         // Its hour was gone by the time JARVIS opened: not done after all, so it's offered again.
         ("taken", _) => {
-            let said = |t: &&mut Told| t.key == about.key && t.end == "yes";
+            let said = |t: &&mut Told| {
+                t.key == about.key
+                    && t.end == "yes"
+                    && t.parts.iter().any(|p| about.parts.contains(p))
+            };
             if let Some(t) = h.told.iter_mut().rev().find(said) {
                 what.clone_into(&mut t.end);
             }
@@ -289,6 +378,7 @@ fn card_row(about: About, what: &str, now: i64) -> Told {
         until: 0,
         rang: false,
         end: what.to_owned(),
+        says: None,
     }
 }
 
@@ -335,15 +425,15 @@ pub struct Applied {
 }
 
 /// The agenda with what the user said yes to, checked again: the phone kept the yes while
-/// JARVIS was closed, and the agenda may have changed since.
-pub fn apply(yes: &[Yes], mut agenda: Agenda, now: i64) -> Applied {
+/// JARVIS was closed, and the agenda and the calendar may have changed since.
+pub fn apply(yes: &[Yes], mut agenda: Agenda, calendar: &[Event], now: i64) -> Applied {
     let (mut done, mut gone) = (Vec::new(), Vec::new());
     for y in yes {
         let Act::Revise { blocks } = &y.act else {
             continue;
         };
         for b in blocks {
-            if fits(&agenda, b, now) {
+            if fits(&with_calendar(&agenda, calendar), b, now) {
                 agenda = agenda_with_blocks(agenda, std::slice::from_ref(b));
                 done.push(b.clone());
             } else {

@@ -754,7 +754,9 @@ export interface PhoneNotice {
   act: NoticeAct;
 }
 /** A button pressed on a notification that the app hasn't acted on yet. */
-export type NoticeYes = Pick<PhoneNotice, "key" | "title" | "act">;
+export type NoticeYes = Pick<PhoneNotice, "key" | "title" | "act"> & { id: string };
+/** What the phone's calendar holds, as the core counts time. Only `notice_take` sends it. */
+export type NoticeEvent = { id: number; title: string; start: number; end: number };
 export interface NoticeFacts {
   days: StudyDay[];
   answers: TopicAnswer[];
@@ -769,6 +771,7 @@ export interface NoticeStatus {
   summary: string;
   card: PhoneNotice[];
   yes: NoticeYes[];
+  calendar?: NoticeEvent[];
   off: NoticeKind[];
   quieted: NoticeKind[];
   lead: number;
@@ -785,8 +788,8 @@ export interface NoticeStatus {
 
 /** The coming days. The phone looks at once, and may post a notification. Null off-device. */
 export const noticeSync = (facts: NoticeFacts) => phoneJson<NoticeStatus>("notice_sync", { facts });
-/** What was said yes to comes back in `yes` until its key is in `done` (it's in the agenda) or
- *  `taken` (its hour was gone). */
+/** What was said yes to comes back in `yes` until its id is in `done` (it's in the agenda) or
+ *  `taken` (an hour of it was gone, and is offered again). */
 export const noticeTake = (done: string[], taken: string[]) =>
   phoneJson<NoticeStatus>("notice_take", { done, taken });
 /** What became of notices on the home card. */

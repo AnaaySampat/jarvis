@@ -75,7 +75,14 @@ object NoticesCore {
     /** What the phone sees by itself at a look. [alarm] null: no alarm is set. */
     data class Seen(
         val now: Long, val canRing: Boolean, val alarm: Long?, val alarmChanged: Boolean,
-        val h24: Boolean, val calendar: List<Event>,
+        val h24: Boolean, val calendar: List<Event>, val asked: Long? = null,
+    )
+
+    fun events(calendar: List<Event>) = JSONArray(
+        calendar.map {
+            JSONObject().put("id", it.id).put("title", it.title).put("start", it.start)
+                .put("end", it.end).put("allDay", it.allDay).put("declined", it.declined)
+        },
     )
 
     /** The facts as the core reads them. [answers]: the app's, with those it doesn't have yet. */
@@ -88,16 +95,9 @@ object NoticesCore {
             .put("days", app.optJSONArray("days") ?: JSONArray())
             .put("agenda", app.optJSONObject("agenda") ?: JSONObject())
             .put("answers", answers ?: app.optJSONArray("answers") ?: JSONArray())
-            .put(
-                "calendar",
-                JSONArray(
-                    seen.calendar.map {
-                        JSONObject().put("id", it.id).put("title", it.title).put("start", it.start)
-                            .put("end", it.end).put("allDay", it.allDay).put("declined", it.declined)
-                    },
-                ),
-            )
+            .put("calendar", events(seen.calendar))
         seen.alarm?.let { f.put("alarm", it) }
+        seen.asked?.let { f.put("asked", it) }
         if (app.has("askAt") && !app.isNull("askAt")) f.put("askAt", app.getInt("askAt"))
         return f
     }
@@ -111,7 +111,9 @@ object NoticesCore {
         return RustCore.ask("study.keep_answers", app, StudyEveningCore.answersJson(pending)) as? JSONArray
     }
 
-    data class Look(val ring: JSONObject?, val card: JSONArray, val down: List<String>, val next: Long)
+    data class Look(
+        val ring: JSONObject?, val card: JSONArray, val update: List<JSONObject>, val down: List<String>, val next: Long,
+    )
 
     /** Looks once and keeps what the core says of it in [s]. Null when it gave no answer: then
      *  nothing is said and nothing changes. */
@@ -130,6 +132,7 @@ object NoticesCore {
         }
         return Look(
             v.optJSONObject("ring"), v.optJSONArray("card") ?: JSONArray(),
+            v.optJSONArray("update").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } },
             v.optJSONArray("down").let { a -> (0 until (a?.length() ?: 0)).map { a!!.optString(it) } }, next,
         )
     }
@@ -155,21 +158,23 @@ object NoticesCore {
 
     // ── What was said yes to ──
 
-    /** Kept until the app says it has it. The same notice again replaces the first yes. */
+    /** Kept until the app says it has it, by an id of its own: two notices about one test, one
+     *  after the other, are two of them. The same press twice is one. */
     fun keepYes(s: JSONObject, notice: JSONObject) {
-        val yes = JSONObject()
+        val id = tag("${notice.optString("key")} ${notice.opt("act")}")
+        val yes = JSONObject().put("id", id)
         for (k in listOf("key", "kind", "parts", "title", "act")) if (notice.has(k)) yes.put(k, notice.get(k))
-        s.put("yes", JSONArray(others(s, setOf(notice.optString("key"))) + yes))
+        s.put("yes", JSONArray(others(s, setOf(id)) + yes))
     }
 
     /** The app has these. */
-    fun drop(s: JSONObject, keys: Set<String>) {
-        s.put("yes", JSONArray(others(s, keys)))
+    fun drop(s: JSONObject, ids: Set<String>) {
+        s.put("yes", JSONArray(others(s, ids)))
     }
 
-    private fun others(s: JSONObject, keys: Set<String>): List<JSONObject> {
+    private fun others(s: JSONObject, ids: Set<String>): List<JSONObject> {
         val a = s.getJSONArray("yes")
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("key") !in keys }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("id") !in ids }
     }
 
     /** A name for a notice that says nothing about it: Android writes tags to its log. */

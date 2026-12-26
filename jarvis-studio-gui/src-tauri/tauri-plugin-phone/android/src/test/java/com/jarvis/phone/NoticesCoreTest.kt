@@ -108,8 +108,34 @@ class NoticesCoreTest {
         look(s, seen(mon + 60)) // the core reads a kept yes
         NoticesCore.drop(s, setOf("other"))
         assertEquals(1, s.getJSONArray("yes").length())
-        NoticesCore.drop(s, setOf("k"))
+        // About the same test, but for another topic: both stay, and go one by one.
+        val other = JSONObject(n.toString()).put(
+            "act",
+            JSONObject("""{"do":"revise","blocks":[{"date":"2027-02-02","start":"17:00","end":"17:40","topic":"Optics","why":""}]}"""),
+        )
+        NoticesCore.keepYes(s, other)
+        assertEquals(2, s.getJSONArray("yes").length())
+        NoticesCore.drop(s, setOf(s.getJSONArray("yes").getJSONObject(0).getString("id")))
+        assertTrue(s.getJSONArray("yes").getJSONObject(0).get("act").toString().contains("Optics"))
+        NoticesCore.drop(s, setOf(s.getJSONArray("yes").getJSONObject(0).getString("id")))
         assertEquals(0, s.getJSONArray("yes").length())
+    }
+
+    @Test fun aNoticeThatIsUpIsWrittenAgainWhenItChanges() {
+        val s = state()
+        assertEquals("alarm", look(s, seen(mon + 21 * 60, alarm = tue + 7 * 60 + 15)).ring!!.getString("kind"))
+        s.put("lead", 90)
+        val now = look(s, seen(mon + 21 * 60 + 1, alarm = tue + 7 * 60 + 15))
+        assertNull(now.ring)
+        assertEquals("Add 6:00 AM alarm", now.update.single().getString("button"))
+    }
+
+    @Test fun aQuestionJustAskedKeepsItQuiet() {
+        val at = mon + 21 * 60
+        val s = state()
+        val look = NoticesCore.look(s, NoticesCore.facts(s, seen(at, alarm = tue + 435).copy(asked = at - 5), null))!!
+        assertNull(look.ring)
+        assertEquals(at + 25, look.next)
     }
 
     @Test fun answersGivenWithJarvisClosedCount() {

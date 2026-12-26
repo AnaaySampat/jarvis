@@ -61,6 +61,7 @@ const NOTHING = { lines: [], events: [], needs: [], task: null, sources: {} };
 export function useHomeFeed({
   enabled = true,
   paused = false,
+  covered = paused,
   weather,
   routines,
   activeTask,
@@ -145,7 +146,7 @@ export function useHomeFeed({
       now: Math.max(now, waiting.now),
       onOpenWaiting,
       onOpenNotices,
-      onSeen: paused || !visible() ? undefined : seen,
+      onSeen: covered || !visible() ? undefined : seen,
     }),
     task,
     waiting,

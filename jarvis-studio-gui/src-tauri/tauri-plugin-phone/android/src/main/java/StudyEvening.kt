@@ -31,6 +31,7 @@ object StudyEvening {
     private const val PREFS = "jarvis_study_evening"
     private const val KEY = "state"
     private const val NOTIFICATION_ID = 7270
+    private const val KEY_ASKED = "asked"
     const val ACTION_ASK = "com.jarvis.phone.STUDY_ASK"
     const val ACTION_ANSWER = "com.jarvis.phone.STUDY_ANSWER"
     private const val EXTRA_ID = "id"
@@ -119,11 +120,15 @@ object StudyEvening {
         // Only what really went up counts as asked: with notifications off, turning them on
         // the same evening still asks.
         val asked = if (notifications) plan.ask.filterIndexed { i, q -> post(context, q, quiet = i > 0) } else emptyList()
+        if (asked.isNotEmpty()) prefs(context).edit().putLong(KEY_ASKED, now).apply()
         val nextAt = plan.next?.let { StudyEveningCore.alarmAt(it, s.askAt, tz) } ?: 0L
         val exact = alarm(context, nextAt)
         store(context, StudyEveningCore.markDone(s, asked.map { it.id }, today).copy(nextAt = nextAt))
         return Status(true, s.askAt, nextAt, exact, notifications)
     }
+
+    /** When questions last went up, epoch ms: Notices keeps its distance. 0 when never. */
+    fun askedAt(context: Context): Long = prefs(context).getLong(KEY_ASKED, 0L)
 
     private fun today() = RoutineAlarms.isoDate(System.currentTimeMillis(), TimeZone.getDefault())
 

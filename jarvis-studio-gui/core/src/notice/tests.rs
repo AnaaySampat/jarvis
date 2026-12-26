@@ -75,6 +75,7 @@ fn facts(now: i64, days: Vec<Day>) -> Facts {
         alarm: None,
         alarm_changed: false,
         ask_at: None,
+        asked: None,
         lead: 60,
         h24: true,
         off: vec![],
@@ -202,6 +203,10 @@ fn the_calendar_counts_too_but_not_its_copy_of_an_agenda_row() {
     let rows = f.agenda.get_mut("own").unwrap();
     rows[0].calendar_event_id = Some(5.0);
     assert_eq!(first(&f).card.len(), 1, "said once, from the agenda");
+    // Its copy in the calendar is what the alarm goes by.
+    f.calendar = vec![event(5.0, at(WED, 7, 0))];
+    f.agenda.get_mut("own").unwrap()[0].time = "07:00".into();
+    assert_eq!(first(&f).ring.unwrap().kind, Kind::Alarm);
 }
 
 // ── Revision ────────────────────────────────────────────────────────────────
@@ -259,7 +264,7 @@ fn a_yes_whose_hour_was_taken_is_offered_again_and_says_so() {
     assert_eq!(l.ring, None);
     let text = &l.card[0].text;
     assert!(
-        text.starts_with("The time you said yes to was taken. You called Heat"),
+        text.starts_with("A time you said yes to was taken. You called Heat"),
         "{text}"
     );
 }
@@ -644,22 +649,32 @@ fn a_yes_is_checked_again_before_it_goes_in() {
     };
     let empty = agenda_of(&early());
     let b = block("17:00", "17:40");
-    let a = apply(&yes(b.clone()), empty.clone(), at(MON, 20, 0));
+    let a = apply(&yes(b.clone()), empty.clone(), &[], at(MON, 20, 0));
     assert_eq!((a.done.len(), a.gone.len()), (1, 0));
     assert_eq!(
         a.agenda,
         agenda_with_blocks(empty.clone(), std::slice::from_ref(&b))
     );
     // Twice is once.
-    let twice = apply(&yes(b.clone()), a.agenda.clone(), at(MON, 20, 0));
+    let twice = apply(&yes(b.clone()), a.agenda.clone(), &[], at(MON, 20, 0));
     assert_eq!((twice.agenda, twice.gone.len()), (a.agenda, 0));
     // Taken, during a class, or over.
     let mut taken = empty.clone();
     own(&mut taken, TUE, "17:15", "Dentist", None);
-    assert_eq!(apply(&yes(b.clone()), taken, at(MON, 20, 0)).gone.len(), 1);
-    let class = apply(&yes(block("08:00", "08:40")), empty.clone(), at(MON, 20, 0));
+    assert_eq!(
+        apply(&yes(b.clone()), taken, &[], at(MON, 20, 0))
+            .gone
+            .len(),
+        1
+    );
+    let class = apply(
+        &yes(block("08:00", "08:40")),
+        empty.clone(),
+        &[],
+        at(MON, 20, 0),
+    );
     assert_eq!(class.gone.len(), 1);
-    assert_eq!(apply(&yes(b), empty, at(TUE, 17, 5)).gone.len(), 1);
+    assert_eq!(apply(&yes(b), empty, &[], at(TUE, 17, 5)).gone.len(), 1);
 }
 
 #[test]
@@ -692,4 +707,187 @@ fn the_phone_reads_and_writes_it_as_json() {
         json!({"kind": "alarm", "level": "rings", "shown": 1, "acted": 0, "no": 1, "ignored": 0})
     );
     assert!(call("notice.nope", json!([])).is_err());
+}
+
+// ── Found by the review of 2026-12-26 ───────────────────────────────────────
+
+fn busy_at(start: i64, end: i64) -> Event {
+    Event {
+        id: 9.0,
+        title: "Dentist".into(),
+        start,
+        end,
+        all_day: false,
+        declined: false,
+    }
+}
+fn blocks_of(n: &Notice) -> Vec<Block> {
+    match &n.act {
+        Act::Revise { blocks } => blocks.clone(),
+        _ => vec![],
+    }
+}
+
+#[test]
+fn revision_is_not_put_on_top_of_the_calendar() {
+    let mut f = before_a_test();
+    let n = first(&f).ring.unwrap();
+    let b = &blocks_of(&n)[0];
+    let start = |b: &Block| {
+        let (h, m) = b.start.split_once(':').unwrap();
+        at(&b.date, h.parse().unwrap(), m.parse().unwrap())
+    };
+    let taken = busy_at(start(b) - 10, start(b) + 20);
+    let yes = [Yes {
+        key: n.key.clone(),
+        title: String::new(),
+        act: n.act.clone(),
+    }];
+    let late = apply(&yes, f.agenda.clone(), std::slice::from_ref(&taken), f.now);
+    assert_eq!((late.done.len(), late.gone.len()), (0, 1));
+    assert_eq!(late.agenda, f.agenda, "the calendar isn't copied into it");
+    f.calendar = vec![taken.clone()];
+    let other = first(&f).ring.unwrap();
+    assert!(start(&blocks_of(&other)[0]) >= taken.end);
+    // Declined or for the whole day: free.
+    f.calendar[0].declined = true;
+    assert_eq!(blocks_of(&first(&f).ring.unwrap()), blocks_of(&n));
+    // Days long, over midnight: none of it is free.
+    f.calendar = vec![busy_at(f.now - 60, f.now + 30 * DAY)];
+    assert!(first(&f).card.iter().all(|n| n.kind != Kind::Revise));
+}
+
+#[test]
+fn a_topic_said_no_to_does_not_come_back_with_another() {
+    let mut f = before_a_test();
+    let l = first(&f);
+    let n = l.ring.unwrap();
+    let h = heard(l.history, about(&n), "no", f.now);
+    f.now += 60;
+    f.answers.push(answer("Optics", MON, "shaky"));
+    let next = look(&f, h).ring.unwrap();
+    assert_eq!(next.parts.len(), 1);
+    assert!(blocks_of(&next).iter().all(|b| b.topic == "Optics"));
+}
+
+#[test]
+fn a_notification_that_is_up_changes_with_what_it_says() {
+    let mut f = facts(at(MON, 21, 0), early());
+    f.alarm = Some(at(TUE, 7, 15));
+    let l = first(&f);
+    assert_eq!(l.next, at(MON, 21, 30), "checked again while it is up");
+    f.now += 1;
+    f.lead = 90;
+    let l = look(&f, l.history);
+    assert_eq!((l.ring, l.down.len()), (None, 0));
+    assert_eq!(l.update[0].act, Act::Alarm { at: at(TUE, 6, 0) });
+    f.now += 1;
+    let l = look(&f, l.history);
+    assert!(l.update.is_empty(), "once");
+    f.now = at(MON, 23, 40);
+    let l = look(&f, l.history);
+    assert_eq!(l.next, at(TUE, 0, 0));
+    f.now = l.next;
+    let l = look(&f, l.history);
+    assert_eq!(l.update[0].title, "Earlier start today");
+}
+
+#[test]
+fn an_alarm_changed_too_soon_after_another_notice_still_rings_that_evening() {
+    let mut f = facts(at(MON, 18, 45), early());
+    (f.alarm, f.alarm_changed) = (Some(at(TUE, 7, 15)), true);
+    let l = first(&f);
+    let h = heard(l.history, about(&l.ring.unwrap()), "no", f.now);
+    f.now = at(MON, 18, 50);
+    f.alarm = Some(at(TUE, 7, 30));
+    let l = look(&f, h);
+    assert_eq!((l.ring, l.next), (None, at(MON, 19, 15)));
+    (f.now, f.alarm_changed) = (l.next, false);
+    assert!(look(&f, l.history).ring.is_some());
+}
+
+#[test]
+fn a_warning_about_an_alarm_that_is_gone_does_not_use_up_its_slot() {
+    let mut f = facts(at(MON, 18, 0), early());
+    (f.alarm, f.alarm_changed) = (Some(at(TUE, 7, 15)), true);
+    let l = first(&f);
+    assert!(l.ring.is_some());
+    (f.now, f.alarm) = (at(MON, 18, 10), None);
+    let l = look(&f, l.history);
+    own(&mut f.agenda, WED, "12:10", "Dentist", None);
+    f.now = at(MON, 18, 40);
+    let l = look(&f, l.history);
+    assert_eq!((l.card.len(), l.ring), (1, None));
+    f.now = at(MON, 22, 30);
+    assert_eq!(look(&f, l.history).ring.unwrap().kind, Kind::Alarm);
+}
+
+#[test]
+fn only_an_alarm_that_is_early_enough_counts_as_used() {
+    let mut f = facts(at(MON, 21, 0), early());
+    f.alarm = Some(at(TUE, 7, 15));
+    let up = first(&f).history;
+    let end = |alarm: Option<i64>, f: &Facts| {
+        let mut f = f.clone();
+        f.now += 5;
+        f.alarm = alarm;
+        look(&f, up.clone()).history.told[0].end.clone()
+    };
+    assert_eq!(end(Some(at(TUE, 6, 30)), &f), "yes");
+    assert_eq!(end(Some(at(TUE, 7, 45)), &f), "gone");
+    assert_eq!(end(None, &f), "gone");
+    f.agenda.clear();
+    assert_eq!(end(Some(at(TUE, 7, 45)), &f), "gone", "no class any more");
+}
+
+#[test]
+fn a_question_asked_late_keeps_its_distance_too() {
+    let mut f = facts(at(MON, 21, 0), early());
+    f.alarm = Some(at(TUE, 7, 15));
+    f.asked = Some(at(MON, 20, 50));
+    let l = first(&f);
+    assert_eq!((l.ring, l.next), (None, at(MON, 21, 20)));
+}
+
+#[test]
+fn in_a_row_is_the_order_of_the_answers_and_on_again_starts_over() {
+    let said = |n: usize| About {
+        key: format!("k{n}"),
+        kind: Kind::Overlap,
+        parts: vec![format!("k{n}")],
+    };
+    let up = |n: usize| Told {
+        key: format!("k{n}"),
+        kind: Kind::Overlap,
+        parts: vec![format!("k{n}")],
+        at: 100 + n as i64,
+        until: 9999,
+        rang: true,
+        end: String::new(),
+        says: None,
+    };
+    let mut h = History {
+        told: vec![up(0), up(1), up(2)],
+        ..History::default()
+    };
+    for (n, what) in [(1, "no"), (2, "no"), (0, "opened")] {
+        h = heard(h, said(n), what, 200);
+    }
+    assert_eq!(counts(&h)[2].level, Level::Rings);
+    for n in 3..7 {
+        h = heard(h, said(n), "no", 300);
+    }
+    assert_eq!(counts(&h)[2].level, Level::Off);
+    h.since.insert("overlap".into(), 300);
+    assert_eq!(counts(&h)[2].level, Level::Rings);
+}
+
+#[test]
+fn something_that_starts_before_class_runs_into_it() {
+    let mut f = facts(at(MON, 12, 30), early());
+    own(&mut f.agenda, WED, "11:30", "Dentist", Some("12:15"));
+    assert_eq!(
+        first(&f).ring.unwrap().text,
+        "Dentist at 11:30 runs into Optics at 12:00."
+    );
 }

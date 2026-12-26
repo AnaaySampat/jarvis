@@ -38,7 +38,7 @@ Leave JARVIS (or swipe it away) for each: with it on screen the home shows a car
 - [ ] **Shaky before a test.** Say Shaky to a topic with a test in 3 days: a free hour is offered. Press the button with JARVIS
   swiped away, then open JARVIS: the hour is in Today, once.
 - [ ] **Two at once.** Add something that starts during a class in the next days: it is said once, by 2 a day at most.
-- [ ] **Locked.** Only "JARVIS noticed something" shows.
+- [ ] **Locked.** With Android's own setting to hide notification contents on, only "JARVIS noticed something" shows.
 - [ ] **Not needed, twice in a row** for one kind: from then on it is only on the home.
 - [ ] **What I notice** (Settings, or Today): each switch and the time before class stay after a restart.
 - [ ] **A normal week.** Read the counts on that page. A kind used less than 1 time in 5 after 10 is changed or removed.

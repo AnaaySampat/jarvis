@@ -8,6 +8,7 @@ import {
   noticeHeard,
   noticeSync,
   noticeTake,
+  type NoticeEvent,
   type NoticeFacts,
   type NoticeKind,
   type NoticeStatus,
@@ -19,8 +20,9 @@ import { loadStudy, weakTopics, type RevisionBlock } from "../study/store";
 
 type Agenda = Record<string, ScheduleItem[]>;
 
-/** The phone looks at most a week ahead for two things at once. */
-const AHEAD_DAYS = 8;
+/** Further than the phone looks, so it still knows the classes when JARVIS isn't opened for
+ *  a while. */
+const AHEAD_DAYS = 30;
 /** The end of the timetable is said for a few days after it. */
 const BEHIND_DAYS = 4;
 
@@ -67,18 +69,20 @@ export function noticeFacts(): NoticeFacts {
   };
 }
 
-/** Puts blocks the user said yes to into the agenda, checked again by the core. */
-function putIn(yes: NoticeYes[]): { done: RevisionBlock[]; gone: RevisionBlock[] } {
+/** Puts blocks the user said yes to into the agenda, checked again by the core against the
+ *  agenda and the calendar. Throws when the phone's storage is full: nothing went in. */
+function putIn(yes: Pick<NoticeYes, "key" | "title" | "act">[], calendar: NoticeEvent[]) {
   let out = { done: [] as RevisionBlock[], gone: [] as RevisionBlock[] };
-  changeAgenda((agenda) => {
+  const saved = changeAgenda((agenda) => {
     const { agenda: next, ...rest } = coreCall<{
       agenda: Agenda;
       done: RevisionBlock[];
       gone: RevisionBlock[];
-    }>("notice.apply", yes, agenda, localNow());
+    }>("notice.apply", yes, agenda, calendar, localNow());
     out = rest;
     return next;
   });
+  if (!saved) throw new Error("storage is full");
   return out;
 }
 
@@ -110,10 +114,12 @@ async function round(): Promise<void> {
     const done: string[] = [];
     const taken: string[] = [];
     // The agenda first: a yes that isn't acknowledged is handed over again.
-    for (const y of got.yes) (putIn([y]).done.length ? done : taken).push(y.key);
-    await noticeTake(done, taken);
+    for (const y of got.yes) (putIn([y], got.calendar ?? []).gone.length ? taken : done).push(y.id);
+    if (!(await noticeTake(done, taken))?.ok) return;
   }
-  heardBack(await noticeSync(noticeFacts()));
+  const now = heardBack(await noticeSync(noticeFacts()));
+  // A button was pressed while this went on.
+  if (now?.yes.length) again = true;
 }
 
 const about = ({ key, kind, parts }: PhoneNotice) => ({ key, kind, parts });
@@ -128,12 +134,15 @@ export async function closeNotice(n: PhoneNotice, what: "no" | "opened"): Promis
   return Boolean(heardBack(await noticeHeard([about(n)], what).catch(() => null)));
 }
 
-/** "Put it in my days", pressed in the app. False when its hour was gone. */
-export async function planNotice(n: PhoneNotice): Promise<boolean> {
-  const { done } = putIn([{ key: n.key, title: n.title, act: n.act }]);
-  if (done.length) await noticeHeard([about(n)], "yes").catch(() => null);
+/** "Put it in my days", pressed in the app. `partly` and `taken`: an hour was gone, and the
+ *  phone looks for another. Throws when nothing could be kept. */
+export async function planNotice(n: PhoneNotice): Promise<"in" | "partly" | "taken"> {
+  const got = await noticeTake([], []);
+  if (!got?.ok) throw new Error("the phone didn't answer");
+  const { done, gone } = putIn([n], got.calendar ?? []);
+  if (!gone.length) await noticeHeard([about(n)], "yes").catch(() => null);
   await syncNotices();
-  return done.length > 0;
+  return !gone.length ? "in" : done.length ? "partly" : "taken";
 }
 
 /** A switch or the alarm's lead time. Null when the phone didn't take it. */

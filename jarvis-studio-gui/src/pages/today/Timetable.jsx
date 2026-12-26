@@ -158,7 +158,10 @@ function Open({ onClose, onUpload, hud }) {
                 className="pg-main"
                 disabled={!chosen.length}
                 onClick={() => {
-                  addRevision(chosen);
+                  if (!addRevision(chosen))
+                    return setSaid(
+                      "Your phone has no room left for JARVIS, so I couldn’t keep it.",
+                    );
                   setSaid(
                     `${chosen.length === 1 ? "It’s" : `All ${chosen.length} are`} in your days now. Today shows them, and you can move them there.`,
                   );

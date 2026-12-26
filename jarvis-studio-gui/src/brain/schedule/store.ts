@@ -69,8 +69,8 @@ export function onScheduleChange(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 
-function writeRaw(data: Record<string, ScheduleItem[]>): void {
-  writeJson(kv, KEY, data);
+function writeRaw(data: Record<string, ScheduleItem[]>): boolean {
+  const ok = writeJson(kv, KEY, data);
   for (const fn of listeners) {
     try {
       fn();
@@ -78,6 +78,7 @@ function writeRaw(data: Record<string, ScheduleItem[]>): void {
       /* a broken subscriber must not roll back a write that already happened */
     }
   }
+  return ok;
 }
 
 /** `getDay()` of today and of tomorrow: what the Rust side needs to resolve
@@ -161,11 +162,12 @@ export function normaliseTime(raw: string): string {
 export const dateOfDay = (day: string): string => dateFor(day, "");
 
 /** The whole agenda, for what adds or takes several rows at once (a class timetable, study/):
- *  `change` gets it without what is past and returns it as it should be. */
+ *  `change` gets it without what is past and returns it as it should be. False when the
+ *  phone's storage is full: nothing changed then. */
 export function changeAgenda(
   change: (agenda: Record<string, ScheduleItem[]>) => Record<string, ScheduleItem[]>,
-): void {
-  writeRaw(change(readRaw()));
+): boolean {
+  return writeRaw(change(readRaw()));
 }
 export const readAgenda = readRaw;
 

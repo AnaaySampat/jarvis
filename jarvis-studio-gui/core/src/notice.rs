@@ -35,9 +35,12 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
             },
         ),
         "counts" => run(args, |(history,): (History,)| limits::counts(&history)),
-        "apply" => run(args, |(yes, agenda, now): (Vec<Yes>, Agenda, i64)| {
-            limits::apply(&yes, agenda, now)
-        }),
+        "apply" => run(
+            args,
+            |(yes, agenda, calendar, now): (Vec<Yes>, Agenda, Vec<Event>, i64)| {
+                limits::apply(&yes, agenda, &calendar, now)
+            },
+        ),
         _ => unknown(name),
     }
 }
@@ -103,6 +106,9 @@ pub struct Facts {
     /// When the evening question is asked, minutes since midnight; absent when it's off.
     #[serde(default)]
     pub ask_at: Option<i64>,
+    /// When it last really went up: after a restart that can be later than `ask_at`.
+    #[serde(default)]
+    pub asked: Option<i64>,
     /// How long before the first class the alarm should ring.
     pub lead: i64,
     #[serde(default)]
@@ -179,6 +185,16 @@ pub struct Told {
     /// opened); empty while it is up.
     #[serde(default)]
     pub end: String,
+    /// What it says and does, while it is up: when that changes, so does the notification.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<Says>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Says {
+    pub title: String,
+    pub text: String,
+    pub act: Act,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -188,6 +204,10 @@ pub struct History {
     /// When the user last switched a kind on: what they said no to before that is over.
     #[serde(default)]
     pub since: BTreeMap<String, i64>,
+    /// The alarm the user set this evening. Its warning needn't wait for the evening look,
+    /// also when something else has to be kept apart from it first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<i64>,
 }
 
 #[cfg(test)]

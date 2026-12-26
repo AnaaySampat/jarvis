@@ -581,12 +581,14 @@ it("tells what was noticed as seen once it shows, each once", async () => {
     view = create(home([one, two]));
   });
   await act(async () => view.update(home([one, two])));
-  expect(one.seen).toHaveBeenCalledOnce();
+  // The card names the first and says there is one more: neither has been read.
+  expect(one.seen).not.toHaveBeenCalled();
   expect(two.seen).not.toHaveBeenCalled();
   const card = view.root.find(
     (n) => n.type === "button" && /ph-card/.test(n.props.className || ""),
   );
   await act(async () => card.props.onClick());
+  expect(one.seen).toHaveBeenCalledOnce();
   expect(two.seen).toHaveBeenCalledOnce();
   await act(async () => view.unmount());
 

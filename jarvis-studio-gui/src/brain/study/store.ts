@@ -120,7 +120,7 @@ export function keepWeek(week: StudyWeek): { ok: boolean; added: number; replace
   const days = coreCall<StudyDay[]>("study.keep_week", loadStudy().days, week, today);
   if (!save({ days })) return { ok: false, added: 0, replaced: 0 };
   let counts = { added: 0, replaced: 0 };
-  changeAgenda((agenda) => {
+  const ok = changeAgenda((agenda) => {
     const { data, ...rest } = coreCall<{
       data: Record<string, ScheduleItem[]>;
       added: number;
@@ -129,7 +129,7 @@ export function keepWeek(week: StudyWeek): { ok: boolean; added: number; replace
     counts = rest;
     return data;
   });
-  return { ok: true, ...counts };
+  return ok ? { ok, ...counts } : { ok, added: 0, replaced: 0 };
 }
 
 /** Takes the timetable and its lectures from today on away. The answers stay unless `all`. */
@@ -175,7 +175,7 @@ export const keepEvening = (evening: EveningChoice): boolean => save({ evening }
 export const suggestRevision = (s: Study) =>
   coreCall<RevisionBlock[]>("study.suggest", s.days, s.answers, readAgenda(), clock());
 
-/** Revision the user said yes to. */
-export function addRevision(blocks: RevisionBlock[]): void {
-  changeAgenda((agenda) => coreCall("study.agenda_with_blocks", agenda, blocks));
+/** Revision the user said yes to. False when the phone's storage is full. */
+export function addRevision(blocks: RevisionBlock[]): boolean {
+  return changeAgenda((agenda) => coreCall("study.agenda_with_blocks", agenda, blocks));
 }

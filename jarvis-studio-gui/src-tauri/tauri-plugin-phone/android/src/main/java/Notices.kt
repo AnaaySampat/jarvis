@@ -64,19 +64,22 @@ object Notices {
         return settle(ctx, s)
     }
 
-    /** The app has [done] in the agenda; the hour of [taken] was gone. */
+    /** The app has [done] in the agenda; an hour of [taken] was gone. Both are ids of `yes`. The
+     *  calendar goes along, so the app can check an hour against it before it writes. */
     @Synchronized
     fun take(ctx: Context, done: Set<String>, taken: Set<String>): JSONObject {
         val s = load(ctx)
-        if (done.isEmpty() && taken.isEmpty()) return status(ctx, s, JSONArray())
+        val tz = TimeZone.getDefault()
+        fun answer() = status(ctx, s, JSONArray()).put("calendar", NoticesCore.events(calendar(ctx, tz)))
+        if (done.isEmpty() && taken.isEmpty()) return answer()
         val yes = s.getJSONArray("yes")
         for (i in 0 until yes.length()) {
             val y = yes.optJSONObject(i) ?: continue
-            if (y.optString("key") in taken) NoticesCore.heard(s, y, "taken", now())
+            if (y.optString("id") in taken) NoticesCore.heard(s, y, "taken", now())
         }
         NoticesCore.drop(s, done + taken)
-        store(ctx, s)
-        return status(ctx, s, JSONArray())
+        check(store(ctx, s)) { "not saved" }
+        return answer()
     }
 
     /** What became of notices on the home card: seen, opened, yes or no. */
@@ -85,9 +88,13 @@ object Notices {
         val s = load(ctx)
         for (i in 0 until notices.length()) {
             val n = notices.optJSONObject(i) ?: continue
-            if (NoticesCore.heard(s, n, what, now()) && what != "seen") takeDown(ctx, n.optString("key"))
+            check(NoticesCore.heard(s, n, what, now())) { "no answer from the core" }
         }
-        return settle(ctx, s)
+        val status = settle(ctx, s) // saved: only now do they go
+        if (what != "seen") for (i in 0 until notices.length()) {
+            notices.optJSONObject(i)?.let { takeDown(ctx, it.optString("key")) }
+        }
+        return status
     }
 
     @Synchronized
@@ -124,7 +131,7 @@ object Notices {
         if (what == "yes") NoticesCore.keepYes(s, n)
         if (NoticesCore.heard(s, n, what, now()) && store(ctx, s)) takeDown(ctx, n.optString("key"))
         else Log.w(TAG, "a press couldn't be saved")
-        settle(ctx, s)
+        settle(ctx)
     }
 
     /** JARVIS was opened from a notice (MainActivity, as RoutineAlarms.takeTap). */
@@ -149,6 +156,8 @@ object Notices {
 
     private fun now() = NoticesCore.localMinute(System.currentTimeMillis(), TimeZone.getDefault())
 
+    /** Throws when the core gave no answer or it couldn't be saved: the app must not say that
+     *  all is well then. */
     private fun settle(ctx: Context, s: JSONObject, alarmChanged: Boolean = false): JSONObject {
         val tz = TimeZone.getDefault()
         val at = NoticesCore.localMinute(System.currentTimeMillis(), tz)
@@ -158,6 +167,7 @@ object Notices {
             at, mayPost && !AppFront.inFront,
             am.nextAlarmClock?.triggerTime?.let { NoticesCore.localMinute(it, tz) },
             alarmChanged, DateFormat.is24HourFormat(ctx), calendar(ctx, tz),
+            StudyEvening.askedAt(ctx).takeIf { it > 0 }?.let { NoticesCore.localMinute(it, tz) },
         )
         val pending = NoticesCore.withPending(s, StudyEvening.answers(ctx, emptyList()).answers)
         val look = NoticesCore.look(s, NoticesCore.facts(s, seen, pending))
@@ -165,18 +175,21 @@ object Notices {
             Log.w(TAG, "the core gave no answer: nothing said")
             arm(ctx, am, at + 24 * 60, tz)
             store(ctx, s)
-            return status(ctx, s, JSONArray())
+            error("no answer from the core")
         }
         look.down.forEach { takeDown(ctx, it) }
+        look.update.forEach { post(ctx, it, tz, quiet = true) }
         var next = look.next
         look.ring?.let { n ->
-            if (!post(ctx, n, tz)) {
+            // JARVIS may have come forward since the look began: then it is on its home.
+            if (AppFront.inFront || !post(ctx, n, tz)) {
                 NoticesCore.heard(s, n, "failed", at)
                 next = minOf(next, at + RETRY_MIN)
             }
         }
-        store(ctx, s)
+        val saved = store(ctx, s)
         arm(ctx, am, next, tz)
+        check(saved) { "not saved" }
         return status(ctx, s, look.card).put("nextAt", NoticesCore.epoch(next, tz)).put("notifications", mayPost)
     }
 
@@ -203,7 +216,13 @@ object Notices {
     private fun fromAlarmClash(ctx: Context, s: JSONObject) {
         val old = ctx.getSharedPreferences("jarvis_alarm_clash", Context.MODE_PRIVATE)
         if (!old.getBoolean("on", true)) NoticesCore.switch(s, "alarm", false, 0L)
-        NotificationManagerCompat.from(ctx).cancel(7230)
+        // WhatsApp's waiting commands have the same number.
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching {
+            nm.activeNotifications.filter { it.id == 7230 && it.tag == null }
+                .filter { it.notification.extras.getCharSequence("android.title")?.startsWith("Earlier start") == true }
+                .forEach { _ -> nm.cancel(7230) }
+        }
         PendingIntent.getBroadcast(
             ctx, 7230,
             Intent("com.jarvis.phone.ALARM_CLASH_CHECK").setClassName(ctx, "com.jarvis.phone.AlarmClashReceiver"),
@@ -313,7 +332,8 @@ object Notices {
         }
     }
 
-    private fun post(ctx: Context, n: JSONObject, tz: TimeZone): Boolean {
+    /** [quiet]: it is up already and only says something else now. */
+    private fun post(ctx: Context, n: JSONObject, tz: TimeZone, quiet: Boolean = false): Boolean {
         val (press, note) = button(ctx, n) ?: run {
             Log.w(TAG, "nothing on this phone does what the button says")
             return false
@@ -342,6 +362,7 @@ object Notices {
                 (NoticesCore.epoch(n.optLong("until"), tz) - System.currentTimeMillis()).coerceAtLeast(60_000L),
             )
             .setAutoCancel(opens)
+            .setSilent(quiet)
         open(ctx, n, counts = opens)?.let { b.setContentIntent(it) }
         return try {
             NotificationManagerCompat.from(ctx).notify(NoticesCore.tag(n.optString("key")), NOTIFICATION_ID, b.build())
