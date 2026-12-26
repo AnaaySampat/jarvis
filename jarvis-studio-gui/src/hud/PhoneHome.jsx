@@ -120,6 +120,17 @@ function Card({ title, detail, left, onClick }) {
 /** What needs the user, as one card over the bar. More than one: a list behind it. */
 function Needs({ needs, onCheckSetup }) {
   const [open, setOpen] = useState(false);
+  // What JARVIS noticed is only said once it is on screen: the first here, all in the list.
+  const shown = open ? needs : needs.slice(0, 1);
+  const toSee = shown.filter((n) => n.seen).map((n) => n.id);
+  const latest = useRef(shown);
+  useEffect(() => {
+    latest.current = shown;
+  });
+  const ids = toSee.join();
+  useEffect(() => {
+    if (ids) for (const n of latest.current) n.seen?.();
+  }, [ids]);
   if (!needs.length) return null;
   const [first] = needs;
   const others = needs.length - 1;

@@ -257,6 +257,7 @@ export default function App() {
   const [chatsOpen, setChatsOpen] = useState(false);
   const [automationsOpen, setAutomationsOpen] = useState(false);
   const [timetableOpen, setTimetableOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const [sharedPdf, setSharedPdf] = useState(null); // from another app's Share sheet
   const [words, setWords] = useState(null); // {text, n}: chosen on a page, for the home's bar
   const openSettings = useCallback((page = null) => {
@@ -391,6 +392,7 @@ export default function App() {
       setHandsFreeOpen(false);
       setPaletteOpen(false);
       setTimetableOpen(false);
+      setNoticesOpen(false);
     };
     const place = (open) => () => {
       closePlaces();
@@ -418,6 +420,7 @@ export default function App() {
       conversation: () => setChatOpen(true),
       skills: () => setSkillsOpen(true),
       timetable: () => setTimetableOpen(true),
+      notices: () => setNoticesOpen(true),
       ideas: () => setCapsOpen(true),
       phone: () => setPowerOpen(true),
       artifacts: () => setArtifactsOpen(true),
@@ -977,6 +980,7 @@ export default function App() {
     customizeOpen ||
     activityOpen ||
     timetableOpen ||
+    noticesOpen ||
     Boolean(sharedPdf) ||
     remoteOpen ||
     screenOpen ||
@@ -1112,6 +1116,7 @@ export default function App() {
         menu: menuOpen,
         today: activityOpen,
         timetable: timetableOpen,
+        notices: noticesOpen,
         chats: chatsOpen,
         memory: memoryOpen,
         automations: automationsOpen,
@@ -1126,6 +1131,7 @@ export default function App() {
         menu: () => setMenuOpen(false),
         today: () => setActivityOpen(false),
         timetable: () => setTimetableOpen(false),
+        notices: () => setNoticesOpen(false),
         chats: () => setChatsOpen(false),
         memory: () => setMemoryOpen(false),
         automations: () => setAutomationsOpen(false),
@@ -1316,6 +1322,7 @@ export default function App() {
               covered={homeCovered || setupShowing || Boolean(assistCompact)}
               onOpenChats={nav.chats}
               onOpenRoutines={nav.automations}
+              onOpenNotices={nav.notices}
               feedShown={menuOpen || activityOpen || timetableOpen}
               prefill={words}
               pages={phonePages}

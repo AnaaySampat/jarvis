@@ -27,7 +27,10 @@ const rows = (sysInfo, extra = {}) =>
   );
 
 it("says when there's no AI provider, and only once the keys have been read", () => {
-  expect(rows({ needs_setup: true }).Model).toMatchObject({ value: "No AI provider", tone: "warn" });
+  expect(rows({ needs_setup: true }).Model).toMatchObject({
+    value: "No AI provider",
+    tone: "warn",
+  });
   const open = vi.fn();
   rows({ needs_setup: true }, { onOpenSettings: open }).Model.onClick();
   expect(open).toHaveBeenCalledWith("keys");

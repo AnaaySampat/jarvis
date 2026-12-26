@@ -367,9 +367,19 @@ export function shareLeft(d, now) {
   return Math.min(1, Math.max(0, (d.expiresAt - now) / whole));
 }
 
-/** Parked sends, calls and questions, soonest to run out first, then what setup is missing
- *  (that doesn't run out). A parked one opens as itself: `onOpenWaiting(id)`. */
-export function homeNeeds({ rows = [], toFix = [], now, onOpenWaiting }) {
+/** Parked sends, calls and questions, soonest to run out first, then what JARVIS noticed
+ *  (`notices`, brain/notice/store.ts), then what setup is missing (that doesn't run out). A
+ *  parked one opens as itself: `onOpenWaiting(id)`. `seen` is for the card to call once a notice
+ *  is really on screen. */
+export function homeNeeds({
+  rows = [],
+  toFix = [],
+  notices,
+  now,
+  onOpenWaiting,
+  onOpenNotices,
+  onSeen,
+}) {
   const parked = rows
     .filter((d) => d.expiresAt > now)
     .sort((a, b) => a.expiresAt - b.expiresAt)
@@ -381,6 +391,24 @@ export function homeNeeds({ rows = [], toFix = [], now, onOpenWaiting }) {
       left: shareLeft(d, now),
       open: () => onOpenWaiting?.(d.id),
     }));
+  const noticed = (notices?.card ?? []).map((n) => ({
+    id: `notice:${n.key}`,
+    kind: "notice",
+    title: n.title,
+    detail: n.text,
+    left: null,
+    open: onOpenNotices,
+    seen: onSeen && (() => onSeen(n)),
+  }));
+  if (notices?.quieted?.length)
+    noticed.push({
+      id: "notice:quieted",
+      kind: "notice",
+      title: "I stopped telling you about something",
+      detail: "You said “Not needed” four times in a row",
+      left: null,
+      open: onOpenNotices,
+    });
   const setup = toFix.map((r) => ({
     id: `setup:${r.label}`,
     kind: "setup",
@@ -390,7 +418,7 @@ export function homeNeeds({ rows = [], toFix = [], now, onOpenWaiting }) {
     left: null,
     open: r.onClick,
   }));
-  return [...parked, ...setup];
+  return [...parked, ...noticed, ...setup];
 }
 
 // ── The running task ─────────────────────────────────────────────────────────

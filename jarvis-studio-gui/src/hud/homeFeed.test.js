@@ -316,6 +316,34 @@ describe("what waits for the user", () => {
     expect(fix.onClick).toHaveBeenCalledOnce();
   });
 
+  it("puts what was noticed between what waits and the setup, and says once what stopped", () => {
+    const onSeen = vi.fn();
+    const onOpenNotices = vi.fn();
+    const card = [{ key: "alarm:1", title: "No alarm", text: "Vectors is at 7:30." }];
+    const read = (more) =>
+      homeNeeds({
+        rows: [d("Ann", 90)],
+        toFix: [fix],
+        now: NOW,
+        onOpenNotices,
+        onSeen,
+        notices: { card, quieted: [] },
+        ...more,
+      });
+    const needs = read();
+    expect(needs.map((n) => n.kind)).toEqual(["waiting", "notice", "setup"]);
+    expect(needs[1]).toMatchObject({ title: "No alarm", detail: "Vectors is at 7:30." });
+    needs[1].seen();
+    expect(onSeen).toHaveBeenCalledWith(card[0]);
+    needs[1].open();
+    expect(onOpenNotices).toHaveBeenCalledOnce();
+    expect(read({ onSeen: undefined })[1].seen).toBeUndefined();
+    expect(read({ notices: { card: [], quieted: ["overlap"] } })[1].title).toBe(
+      "I stopped telling you about something",
+    );
+    expect(read({ notices: null }).map((n) => n.kind)).toEqual(["waiting", "setup"]);
+  });
+
   it("gives no share when the phone didn't say when it began", () => {
     expect(shareLeft({ expiresAt: NOW + 1000 }, NOW)).toBeNull();
     expect(shareLeft({ createdAt: NOW, expiresAt: NOW + 10 }, NOW + 99)).toBe(0);

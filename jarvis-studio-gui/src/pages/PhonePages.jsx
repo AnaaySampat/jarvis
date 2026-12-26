@@ -14,6 +14,7 @@ import Skills from "./Skills";
 import ThingsToSay from "./ThingsToSay";
 import ThisPhone from "./ThisPhone";
 import Today from "./Today";
+import Notices from "./today/Notices";
 import ReadTimetable from "./today/ReadTimetable";
 import Timetable from "./today/Timetable";
 
@@ -48,6 +49,7 @@ export default function PhonePages({ shown, close, nav, hud, app }) {
       <ThisPhone {...page("phone")} {...hud.phone} />
       <Conversation {...page("conversation")} />
       <Timetable {...page("timetable")} />
+      <Notices {...page("notices")} onToday={nav.today} />
       <Find {...page("find")} />
       {app.sharedPdf && (
         <ReadTimetable

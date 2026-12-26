@@ -563,3 +563,40 @@ it("shows a task's newest steps, and says how many came before", async () => {
   expect(text(view)).toContain('"Step 9"');
   await act(async () => view.unmount());
 });
+
+// Seen means the phone won't ring for it: only what is really on screen counts.
+it("tells what was noticed as seen once it shows, each once", async () => {
+  const need = (id) => ({
+    id,
+    kind: "notice",
+    title: id,
+    detail: "",
+    open: vi.fn(),
+    seen: vi.fn(),
+  });
+  const [one, two] = [need("One"), need("Two")];
+  const home = (needs) => <Home feed={{ needs }} />;
+  let view;
+  await act(async () => {
+    view = create(home([one, two]));
+  });
+  await act(async () => view.update(home([one, two])));
+  expect(one.seen).toHaveBeenCalledOnce();
+  expect(two.seen).not.toHaveBeenCalled();
+  const card = view.root.find(
+    (n) => n.type === "button" && /ph-card/.test(n.props.className || ""),
+  );
+  await act(async () => card.props.onClick());
+  expect(two.seen).toHaveBeenCalledOnce();
+  await act(async () => view.unmount());
+
+  // Covered: the home has it, but nobody sees it. It counts when the cover goes.
+  const under = { ...need("Three"), seen: undefined };
+  await act(async () => {
+    view = create(home([under]));
+  });
+  const three = need("Three");
+  await act(async () => view.update(home([three])));
+  expect(three.seen).toHaveBeenCalledOnce();
+  await act(async () => view.unmount());
+});

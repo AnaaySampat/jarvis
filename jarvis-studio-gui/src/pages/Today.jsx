@@ -1,7 +1,8 @@
 /* Today.jsx — the day on one line: what was planned, what ran and how it ended above "now",
    what is coming under it, and on top what waits for the user or is running. The plan comes
    from the home's feed (homeFeed.js dayEvents), the tasks from the task list (today/tasks.js). */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { noticeStatus, onNotices } from "../brain/notice/store";
 import { Card, Head, Row, Voice } from "../components/page";
 import Sheet from "../components/Sheet";
 import { dayEvents, laterReminders, untimedRows } from "../hud/homeFeed";
@@ -15,6 +16,7 @@ import HowItGoes from "./today/HowItGoes";
 import ItemSheet from "./today/ItemSheet";
 import Missed from "./today/Missed";
 import { missedLine, readMissed } from "./today/missedLog";
+import { noticeLine } from "./today/noticeWords";
 import Running from "./today/Running";
 import TaskPage from "./today/TaskPage";
 import { timetableLine } from "./today/timetableWords";
@@ -53,6 +55,7 @@ function Day({ onClose, nav, hud, tasks, timings, taskActions, runAction }) {
   const { sources = NONE, needs = [], now: tick } = hud.feed;
   const [over, setOver] = useState(null); // "add" | "missed" | "before" | "numbers"
   const [item, setItem] = useState(null);
+  const notices = useSyncExternalStore(onNotices, noticeStatus);
   const [task, setTask] = useState(null);
   const [run, said] = useDo(runAction);
   const [log, setLog] = useState(null);
@@ -220,6 +223,7 @@ function Day({ onClose, nav, hud, tasks, timings, taskActions, runAction }) {
         )}
         <div className="pg-g5" />
         <Row title="Timetable" sub={timetableLine(now)} onClick={nav.timetable} />
+        <Row title="What I notice" sub={noticeLine(notices)} onClick={nav.notices} />
         <Row
           title="Everything I’ve done"
           sub={

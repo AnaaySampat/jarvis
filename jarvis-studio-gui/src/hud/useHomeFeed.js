@@ -5,9 +5,10 @@
    up, when the home or JARVIS comes back to the front and when the agenda or a timer changes. A native read that fails leaves what was read before:
    what has passed since drops out by its own time. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { coreCall } from "../brain/core";
 import { makeKV, readJson } from "../brain/memory/store";
+import { noticeStatus, onNotices, seenNotices } from "../brain/notice/store";
 import { reminderList } from "../brain/platform";
 import { listMissions } from "../brain/schedule/missions";
 import { listRoutines } from "../brain/schedule/routines";
@@ -44,6 +45,7 @@ function staysFor({ timers }) {
 }
 
 const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+const seen = (n) => void seenNotices([n]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const NOTHING = { lines: [], events: [], needs: [], task: null, sources: {} };
@@ -64,8 +66,10 @@ export function useHomeFeed({
   activeTask,
   toFix = [],
   onOpenWaiting,
+  onOpenNotices,
 }) {
   const waiting = useWaiting({ enabled });
+  const notices = useSyncExternalStore(onNotices, noticeStatus);
   const [local, setLocal] = useState(() =>
     enabled ? readLocal() : { now: Date.now(), agenda: {}, timers: [] },
   );
@@ -134,7 +138,15 @@ export function useHomeFeed({
     lines,
     events,
     // The list's own clock is the newer one between two minutes.
-    needs: homeNeeds({ rows: waiting.rows, toFix, now: Math.max(now, waiting.now), onOpenWaiting }),
+    needs: homeNeeds({
+      rows: waiting.rows,
+      toFix,
+      notices,
+      now: Math.max(now, waiting.now),
+      onOpenWaiting,
+      onOpenNotices,
+      onSeen: paused || !visible() ? undefined : seen,
+    }),
     task,
     waiting,
     // For the Today page, which draws the whole day (homeFeed.js dayEvents).

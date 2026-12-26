@@ -226,6 +226,7 @@ export function JarvisHUD({
   tvConfig,
   onOpenSettings,
   onOpenRemote,
+  onOpenNotices,
   onListen,
   onCancelListen,
   wakeRecording = false,
@@ -423,6 +424,7 @@ export function JarvisHUD({
         }).filter((r) => r.tone === "warn")
       : [],
     onOpenWaiting: (id) => setWaitingOpen({ id: id ?? null }),
+    onOpenNotices,
   });
   const view = homeView({ status: shownStatus, thread, resting, typing });
   // The orb stands in the bar unless the home has a bigger place for it.

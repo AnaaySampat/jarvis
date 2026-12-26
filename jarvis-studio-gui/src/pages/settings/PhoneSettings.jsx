@@ -1,10 +1,12 @@
 /* PhoneSettings.jsx — the phone's Settings: its first page, and the pages it leads to. They lie
    on each other, so Back goes one page up (each keeps its place) and at the last one closes
    Settings: to the menu, or to whatever asked for a page directly (App.jsx openSettings). */
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Row, Value } from "../../components/page";
 import Sheet from "../../components/Sheet";
+import { noticeStatus, onNotices } from "../../brain/notice/store";
 import { getGrantedFolder } from "../../brain/platform";
+import { noticeLine } from "../today/noticeWords";
 import AccessPage from "./Access";
 import AdvancedPage from "./Advanced";
 import CheckPage from "./Check";
@@ -78,6 +80,7 @@ function accessLine({ appControlOn, sysInfo }) {
 
 function Root({ onClose, go, nav, sysInfo, screen, gestures, onOpenHandsFree, ...rest }) {
   const resting = useResting();
+  const notices = useSyncExternalStore(onNotices, noticeStatus);
   return (
     <Sheet open title="Settings" onClose={onClose}>
       <Row
@@ -92,6 +95,7 @@ function Root({ onClose, go, nav, sysInfo, screen, gestures, onOpenHandsFree, ..
         sub={accessLine({ sysInfo, ...rest })}
         onClick={() => go("access")}
       />
+      <Row title="What I notice" sub={noticeLine(notices)} onClick={nav.notices} />
       <Row
         title="Hands-free"
         sub={gestures.status.running ? "The camera is on" : "Reading aloud, steps, gestures"}

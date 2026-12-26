@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { find, findIndex } from "./findIndex";
 
 const nav = Object.fromEntries(
-  "today chats conversation artifacts memory automations ideas devices phone settings help"
+  "today chats conversation artifacts memory automations ideas devices phone settings help notices"
     .split(" ")
     .map((n) => [n, vi.fn()]),
 );
