@@ -75,6 +75,7 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
         "remote" => remote::dispatch(name, args),
         "schedule" => schedule::dispatch(name, args),
         "hud" => hud::dispatch(name, args),
+        "notice" => notice::dispatch(name, args),
         "pet" => pet::dispatch(name, args),
         "setup" => setup::dispatch(name, args),
         "study" => study::dispatch(name, args),
@@ -89,8 +90,8 @@ pub fn call(op: &str, args: Value) -> Result<Value, CoreError> {
 }
 
 use crate::{
-    background, content, hud, info, language, memory, pet, policy, proof, providers, remote,
-    routing, schedule, setup, study, tools, voice,
+    background, content, hud, info, language, memory, notice, pet, policy, proof, providers,
+    remote, routing, schedule, setup, study, tools, voice,
 };
 
 /// Operations about the core itself.

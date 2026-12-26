@@ -37,6 +37,7 @@ pub mod hud;
 pub mod info;
 pub mod language;
 pub mod memory;
+pub mod notice;
 pub mod pet;
 pub mod policy;
 pub mod proof;
