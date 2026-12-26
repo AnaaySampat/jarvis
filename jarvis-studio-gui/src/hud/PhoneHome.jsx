@@ -9,6 +9,7 @@ import ResponseRenderer from "../components/ResponseRenderer";
 import ChatToolActivity from "../components/ChatToolActivity";
 import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
 import RouteChip from "../components/RouteChip";
+import { Note } from "../components/page";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { answered } from "./homeView";
@@ -339,6 +340,7 @@ export default function PhoneHome({
         {thread.slice(0, -1).map(({ q, a }, i) => (
           <div key={q.id ?? i} className="ph-earlier">
             <p className="ph-q">{plain(q.text)}</p>
+            {q.note && <Note>{q.note}</Note>}
             {a && (
               <div className="ph-a ph-a--earlier">
                 {tools(a)}
@@ -350,6 +352,7 @@ export default function PhoneHome({
         <p className="ph-q" ref={start}>
           {plain(latest.q.text)}
         </p>
+        {latest.q.note && <Note>{latest.q.note}</Note>}
         {answer && (shown || answer.actions?.length || answer.toolActivity?.length) ? (
           <div className={`ph-a ph-a--${size}`} aria-live="polite">
             {tools(answer)}

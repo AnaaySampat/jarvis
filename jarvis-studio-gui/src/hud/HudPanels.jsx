@@ -823,6 +823,7 @@ const ChatMessage = memo(function ChatMessage({
           <>
             {m.image && <img className="cv-photo" src={m.image} alt="Attached photo" />}
             {m.text}
+            {m.note && <span className="cv-with">{m.note}</span>}
           </>
         ) : (
           <>

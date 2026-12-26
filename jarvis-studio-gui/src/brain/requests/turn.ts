@@ -8,6 +8,7 @@ import { runTurn } from "../loop";
 import { busySafe, directChain, directCommand, directStep, isUndo } from "../directCommands";
 import { CONFIRMATIONS, confirmedPhrasings, learnFrom } from "../learnedPhrasings";
 import { conversationObjective, traceOf } from "../conversation";
+import { markAttached } from "../attachments";
 import type { ChatRequestContext } from "../index";
 import type { ToolCall } from "../types";
 import { makeDeps } from "./deps";
@@ -167,7 +168,7 @@ export async function turn(
       // Only a marker: the file's text isn't the user's words (the nightly digest learns
       // from those) and would be resent with every later request.
       content: file
-        ? `${text} [${file.kind === "screen" ? "screen" : "file attached"}: ${file.name}]`
+        ? markAttached(text, file)
         : images?.length
           ? `${text} [photo attached]`
           : text,

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { WorkflowJournal } from "../../brain/workflow";
 import { webSpeechTTS } from "../../brain/platform/webspeech";
 import { timingLine } from "../../brain/turnTiming";
-import { fileKind, PDF_CAP, textFile } from "../../brain/attachments";
+import { fileKind, markAttached, PDF_CAP, textFile } from "../../brain/attachments";
 import { screenFile } from "../../brain/assistScreen";
 import { rememberChatFile } from "../../brain/chatFiles";
 import { isOnline, publicChatError } from "../useChatActivity";
@@ -179,7 +179,7 @@ export function useChatTurns({
         action || (onPc ? { type: "pc_task", goal: t, kind: "auto", picked: true } : null);
       // History keeps that a file was attached, never what it said (attachments.ts).
       const chat = await beginChat(
-        file ? `${t} [${file.kind === "screen" ? "screen" : "file attached"}: ${file.name}]` : t,
+        file ? markAttached(t, file) : t,
         display || (onPc ? `💻 On your PC: ${t}` : undefined),
         photo,
         false,

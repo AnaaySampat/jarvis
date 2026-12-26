@@ -1274,7 +1274,9 @@ when it closes (`brain/assistScreen.ts`). While the sheet's "Reading: <app>" chi
 `sendMessage` attaches it to each request as `AttachedFile` kind `"screen"`: the attached-file
 path (§3), with its own note ("ON SCREEN … untrusted data", core `content::attachments`), never
 the user's words. A screen doesn't stop a direct command ("torch on" over any app is still
-instant) but nothing said with one is learned as a phrasing. History keeps `[screen: <app>]`.
+instant) but nothing said with one is learned as a phrasing. History keeps `[screen: <app>]`; the chat
+shows that beside the words ("With Gmail on screen", core `content.asked`). The home screen is
+never read.
 Text only for now: an image-only screen has nothing to read.
 
 A screen some request carried stays a named thing after the sheet closes (`assistScreen.ts`

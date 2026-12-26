@@ -920,8 +920,8 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   (the orb at a steady 30 frames a second, Blip and the menu still), menus and pages 60%. "Hey Jarvis, what time is
   it?" from a laptop's speaker was heard and answered 2 out of 2, with JARVIS in the background. *Open:* a real
   voice, a noisy room, and hours of battery.
-- Seen on the way (12-26): a request made by voice over another app shows its marker as if it had been said:
-  “what time is it [screen: One UI Home]” (`turn.ts`, `useChatTurns.js`).
+- What went with a request stands under the user's words, not in them (12-26, tests only): "With Gmail on screen",
+  "With notes.pdf". It showed as “what time is it [screen: One UI Home]”. The phone's home screen isn't read any more.
 - A real class timetable on the phone (12-26, picked with Add a timetable): all seven days read right, put in the days,
   and the evening question's alarm set for 20:00. *Open:* the question itself, and sharing the PDF from WhatsApp.
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a

@@ -8,7 +8,7 @@
 //! pick tools, or count as the user's words in history.
 
 use crate::js;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// What the note needs of an attached file (`AttachedFile` in TypeScript, without a
 /// PDF's base64 `data`, which the facade leaves out of the call).
@@ -201,9 +201,83 @@ pub fn earlier_screen_note(name: &str, text: &str, minutes: u32) -> String {
     )
 }
 
+/// What history keeps of something sent with a request: that it was there, never what it
+/// said. [`asked`] takes it off again where the words are shown.
+pub fn mark_attached(text: &str, kind: &str, name: &str) -> String {
+    match kind {
+        "screen" => format!("{text} [screen: {name}]"),
+        _ => format!("{text} [file attached: {name}]"),
+    }
+}
+
+/// A saved request as it is shown: the user's own words, and what went with them.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Asked {
+    pub words: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+pub fn asked(text: &str) -> Asked {
+    let marker = js::re(
+        r"^([\s\S]*)\[(?:(photo) attached|(screen|file attached): ([^\n]+))\]$",
+        "",
+    );
+    let mut words = text.to_owned();
+    let mut with = Vec::new();
+    // A file and a photo can both be there.
+    while let Some(found) = marker.captures(&words) {
+        let part = |i| found.get(i).map_or("", |m| m.as_str());
+        with.insert(
+            0,
+            match (part(2), part(3)) {
+                ("photo", _) => "a photo".to_owned(),
+                (_, "screen") => format!("{} on screen", part(4)),
+                _ => part(4).to_owned(),
+            },
+        );
+        let before = part(1);
+        words = before.strip_suffix(' ').unwrap_or(before).to_owned();
+    }
+    Asked {
+        words,
+        note: (!with.is_empty()).then(|| format!("With {}", with.join(" and "))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_marker_comes_off_the_words_again() {
+        let shown = |text: &str| {
+            let a = asked(text);
+            (a.words, a.note)
+        };
+        for (kind, name, note) in [
+            ("screen", "Gmail", "With Gmail on screen"),
+            ("pdf", "notes [v2].pdf", "With notes [v2].pdf"),
+        ] {
+            let kept = mark_attached("what is this?", kind, name);
+            assert_eq!(shown(&kept), ("what is this?".into(), Some(note.into())));
+        }
+        assert_eq!(
+            shown(" [photo attached]"),
+            ("".into(), Some("With a photo".into()))
+        );
+        let both = mark_attached("compare\nthese", "text", "a.txt") + " [photo attached]";
+        assert_eq!(
+            shown(&both),
+            (
+                "compare\nthese".into(),
+                Some("With a.txt and a photo".into())
+            )
+        );
+        for words in ["", "x[1]", "open [screen: Gmail] now", "say [hello]"] {
+            assert_eq!(shown(words), (words.into(), None));
+        }
+    }
 
     #[test]
     fn kinds_by_extension_then_type() {

@@ -30,6 +30,7 @@ const Asked = ({ m }) => (
     <span className="sp-sr">You: </span>
     {m.image && <img src={m.image} alt="The photo you sent" />}
     {m.text && <p className="ph-q">{m.text}</p>}
+    {m.note && <Note>{m.note}</Note>}
   </div>
 );
 

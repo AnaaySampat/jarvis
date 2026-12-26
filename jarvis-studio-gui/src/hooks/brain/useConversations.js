@@ -3,6 +3,7 @@
  * clear, reset). Clearing a chat also removes its saved tool activity. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { asked } from "../../brain/attachments";
 import { uid } from "./shared";
 
 export const NO_ROOM_WARNING =
@@ -37,11 +38,11 @@ export function useConversations({
         const first = r.turns.find((t) => t.role === "user");
         return {
           id: r.id,
-          title: r.title,
+          title: asked(r.title).words,
           // The PC's shape (list_conversations), for the same drawer: epoch seconds.
           ts: Math.floor(r.savedAt / 1000),
           count: r.turns.length,
-          preview: (first?.display ?? first?.content ?? "").slice(0, 80),
+          preview: (first?.display ?? asked(first?.content ?? "").words).slice(0, 80),
           // The phone's Chats page: how it ended. An answer can be a whole page long.
           last: (
             r.turns.filter((t) => t.role === "assistant" && t.content).at(-1)?.content ?? ""

@@ -17,6 +17,7 @@
  * to ~2800 chars so a long answer can't blow up the persisted history.
  */
 
+import { asked } from "../attachments";
 import { coreCall } from "../core";
 import type { ChatMessage, ToolResult } from "../types";
 
@@ -463,7 +464,9 @@ export class PersistentStore implements MemoryStore {
 /** The active conversation as an entry of the Recents list. */
 function asThread(turns: ChatMessage[]): ArchivedThread {
   const firstUser = turns.find((t) => t.role === "user");
-  const title = (firstUser?.display ?? firstUser?.content ?? "Conversation").slice(0, 60);
+  const title = (
+    firstUser?.display ?? (firstUser ? asked(firstUser.content).words : "Conversation")
+  ).slice(0, 60);
   return { id: `t_${Date.now().toString(36)}`, title, savedAt: Date.now(), turns };
 }
 

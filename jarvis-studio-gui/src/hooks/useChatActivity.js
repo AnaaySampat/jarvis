@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { asked } from "../brain/attachments";
 import { onDecisionsSettled } from "../brain/decisions";
 import { ChatActivityStore } from "../brain/chatActivityStore";
 import { resultId } from "../brain/results";
@@ -28,6 +29,14 @@ function artifactCards(trace) {
       cards.push({ type: "artifact", ...made, kind: t.args?.kind });
   }
   return cards;
+}
+
+/** What the chat shows of a turn. What went with the user's own words stands beside them;
+ *  someone else's words can't claim anything did. */
+function shown({ role, display, content, external }) {
+  if (display || role !== "user" || external) return { text: display || content };
+  const { words, note } = asked(content);
+  return { text: words, ...(note ? { note } : {}) };
 }
 
 /** Per-request observers own their reply; no ambient "current tool" or result buffer. */
@@ -77,7 +86,12 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
       if (!storeRef.current.save(replyId, [], false)) warn();
       setMessages((prev) => [
         ...prev,
-        { role: "user", id: userId, text: display || text, ...(photo ? { image: photo } : {}) },
+        {
+          role: "user",
+          id: userId,
+          ...shown({ role: "user", display, content: text, external }),
+          ...(photo ? { image: photo } : {}),
+        },
         message,
       ]);
       try {
@@ -189,9 +203,9 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
         return {
           id,
           role: turn.role === "user" ? "user" : "jarvis",
-          text: turn.uiPending
-            ? "Interrupted task. Review its saved activity before continuing."
-            : (turn.display ?? turn.content),
+          ...(turn.uiPending
+            ? { text: "Interrupted task. Review its saved activity before continuing." }
+            : shown(turn)),
           finalized: true,
           actions: artifactCards(turn.trace),
           ...(rows ? { toolActivity: rows } : {}),

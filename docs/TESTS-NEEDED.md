@@ -766,7 +766,7 @@ Unit and Rust tests, plus the Build APK workflow compiling the Kotlin; the new `
 - [ ] **Never JARVIS itself, never a password.** Open the gesture from JARVIS's own full screen: no chip. On a login
   screen with a password typed: the chip may show, and the password never reaches the answer (ask "what did I type?").
 - [ ] **Switches still direct.** Over any app with the chip on, "torch on": it's on at once, no model wait.
-- [ ] **Nothing saved.** After the sheet closes, open the full chat: the request shows with "[screen: Gmail]", and a
+- [ ] **Nothing saved.** After the sheet closes, open the full chat: under the request it says "With Gmail on screen", and a
   follow-up typed in the full app that doesn't point back ("what's a good cat name?") knows nothing of the screen.
 - [ ] **"Send that summary" (added 2026-12-16).** Over a Gmail email, "summarise this". Let the sheet close, open
   WhatsApp, then the gesture again: "now send that summary to Rohan". The approval card's message is the summary

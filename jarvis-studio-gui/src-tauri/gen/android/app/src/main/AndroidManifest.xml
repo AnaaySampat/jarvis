@@ -27,6 +27,11 @@
          PhonePlugin.kt's launchApp() sees no other installed apps, so open_app
          silently fails to resolve almost every third-party/OEM app by name. -->
     <queries>
+        <!-- Which app is the home screen (AssistInbox): null on API 30+ without this. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

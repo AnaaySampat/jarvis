@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -101,11 +102,13 @@ object AssistInbox {
      * Read the app JARVIS is about to cover, now, before the sheet draws: once it does,
      * Android no longer lists that app's window (JarvisAccessibilityService.coveredScreen).
      * Needs app control (the accessibility service); without it, or with JARVIS itself on
-     * screen, nothing is kept. Kept in memory only, until JS takes it ([takeScreen]).
+     * screen, nothing is kept. Nor is the home screen: its icons aren't something being
+     * looked at. Kept in memory only, until JS takes it ([takeScreen]).
      */
     private fun capture(context: Context) {
         val read = try {
             JarvisAccessibilityService.instance?.coveredScreen(SCREEN_CHARS)
+                ?.takeUnless { it.app == homeApp(context) }
         } catch (_: RuntimeException) {
             null
         }
@@ -121,6 +124,12 @@ object AssistInbox {
         // Kept in the event log too, only while its "This" switch is on (EventLog, F3).
         read?.let { EventLog.onScreen(context, it.app, label ?: "", it.text) }
     }
+
+    private fun homeApp(context: Context): String? = context.packageManager
+        .resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
 
     /** Keep a capture (nothing when [app] is null: an older one must not stand in for it). */
     @Synchronized

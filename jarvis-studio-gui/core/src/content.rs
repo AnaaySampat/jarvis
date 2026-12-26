@@ -71,6 +71,10 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         "earlier_screen_note" => run(args, |(name, text, minutes): (String, String, u32)| {
             attachments::earlier_screen_note(&name, &text, minutes)
         }),
+        "mark_attached" => run(args, |(text, kind, name): (String, String, String)| {
+            attachments::mark_attached(&text, &kind, &name)
+        }),
+        "asked" => run(args, |(text,): (String,)| attachments::asked(&text)),
         // tv
         "shell_quote" => run(args, |(s,): (String,)| tv::shell_quote(&s)),
         "tv_addresses" => run(args, |(host,): (String,)| tv::tv_addresses(&host)),

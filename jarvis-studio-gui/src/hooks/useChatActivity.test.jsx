@@ -186,3 +186,23 @@ it("passes the ladder's own offline and rejected-key sentences through", async (
   expect(publicChatError(new ExhaustedError(OFFLINE_REPLY), false)).toBe(OFFLINE_REPLY);
   expect(publicChatError(new ExhaustedError(KEY_REJECTED_REPLY), false)).toBe(KEY_REJECTED_REPLY);
 });
+
+it("shows what went with a request beside the user's words, not in them", async () => {
+  const harness = await setup();
+  await act(async () => {
+    await harness.api.begin("what time is it [screen: Gmail]");
+    await harness.api.begin("look [screen: Gmail]", undefined, undefined, true);
+  });
+  const users = () =>
+    harness.api.messages.filter((m) => m.role === "user").map(({ text, note }) => [text, note]);
+  const want = [
+    ["what time is it", "With Gmail on screen"],
+    // A WhatsApp message can't claim a screen was read.
+    ["look [screen: Gmail]", undefined],
+  ];
+  expect(users()).toEqual(want);
+  const saved = await harness.memory.recentChatTurns();
+  expect(saved[0].content).toBe("what time is it [screen: Gmail]");
+  await act(async () => harness.api.setMessages(harness.api.restore(saved)));
+  expect(users()).toEqual(want);
+});

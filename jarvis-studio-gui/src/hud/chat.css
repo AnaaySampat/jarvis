@@ -571,6 +571,12 @@ html.app-mobile .cv-jump {
   margin-bottom: 8px;
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
 }
+.cv-with {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82em;
+  opacity: 0.7;
+}
 .cv-newchat {
   gap: 8px;
   margin-bottom: 20px;
