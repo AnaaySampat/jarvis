@@ -47,6 +47,11 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
   each, shown to the user before they are kept, and reach the model only as the timetable's topics (M1
   applies as it does to any agenda item). The evening question hides its topic on a locked screen, and
   topics are never logged.
+- What JARVIS notices (2026-12-26, unreleased) keeps eight days of the timetable, the agenda and how topics went in
+  app-private preferences (no backup), so it can speak with JARVIS closed. No model is asked and nothing is sent. It
+  changes nothing by itself: an alarm is a press that opens Clock's own request, a revision hour is written by the app
+  after the press, checked again. Its receiver isn't exported, and the one extra MainActivity takes for it can only mark
+  a notice that is showing as opened. The lock screen says "JARVIS noticed something"; the log has no titles.
 - MCP servers on the phone (2026-12-17; run on a phone the same day) are the user's own, each off
   until turned on. The native HTTP scope now allows any port (`http://*:*/*`), since a pattern
   without one matched only the default port and refused every server on a port; hosts were

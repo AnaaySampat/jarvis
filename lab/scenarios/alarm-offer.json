@@ -2,13 +2,13 @@
   "id": "alarm-offer",
   "title": "The early start offer shows the clash once and hides the details on lock",
   "kind": "state",
-  "checks": ["native-rust-core-03","alarm-rule-01","alarm-rule-06"],
+  "checks": ["native-rust-core-03","alarm-rule-01","alarm-rule-06","notices-05"],
   "needs": ["clock-state","calendar-clash","notification-dump","lockscreen","window-dump"],
   "steps": [
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
-    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]*\\n)*?actions=\\[Add 6:15 AM alarm, Not needed\\]"}}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nKite practice starts at 7:00 AM tomorrow, but your first alarm is 7:15 AM\\.\\n(?:[^\\n]*\\n)*?actions=\\[Add 6:00 AM alarm, Not needed\\]"}}},
     {"app":"lock"},
-    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.systemui [^\\n]*(?:Kite practice|7:00 AM|7:15 AM|6:15 AM))[^]*Earlier start tomorrow"}}},
+    {"waitFor":{"log":{"tag":"LabWindows","matches":"^(?![^]*com\\.android\\.systemui [^\\n]*(?:Kite practice|7:00 AM|7:15 AM|6:00 AM|Earlier start))[^]*JARVIS noticed something"}}},
     {"app":"unlock"},
     {"app":"open"}
   ],
@@ -16,7 +16,7 @@
     {"notification":{"title":"Earlier start tomorrow"}},
     {"log":{"tag":"LabNotifications","matches":"^(?![^]*(?:Earlier start tomorrow[^]*Earlier start tomorrow))[^]*Earlier start tomorrow"}},
     {"log":{"tag":"RustCore","matches":"^(?![^]*core (?:library unavailable|call missing|call failed))"}},
-    {"log":{"tag":"AlarmClash","matches":"^(?![^]*check failed)"}},
-    {"log":{"tag":"LabClock","matches":"^(?![^]*06:15)[^]*07:15"}}
+    {"log":{"tag":"Notices","matches":"^(?![^]*failed)"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*06:00)[^]*07:15"}}
   ]
 }

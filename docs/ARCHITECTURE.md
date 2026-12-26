@@ -1134,7 +1134,7 @@ Sensitivity (Settings ▸ Voice ▸ How easily I wake, 0–100, saved natively b
 | `BackgroundTurn.kt` / `BackgroundCore.kt` | The background brain (MASTERPLAN idea 1): a turn answered with JARVIS closed. `WhatsAppInbox` and `TelegramBot` hand it a command once the WebView has slept over 6 s and "Answer with JARVIS closed" is on (`background_config`); `RoutineAlarms` hands it a timed routine whose words need the model (`turn` in the alarm entry, core `Routine::background_turn`). The core decides everything over JNI (`background.claim` / `direct` / `prompt` / `read` / `check` / `reply`); Kotlin makes the one `ModelPlan.complete` call, runs the checked steps (device, volume, timer, alarm, reminder, time, day, weather, answer; a routine may end in one phone task behind an unlocked "Do it" notification that starts `NativeOperator`), journals a `bg-…` task with step kinds only, sends the core's reply, and keeps a record for JS (`background_take`, applied by `useBackgroundTurns`). No core, late or refused: the old tap-to-run notice. `BackgroundCore` is pure and JVM-tested |
 | `Missions.kt` / `MissionCore.kt` | Missions (MASTERPLAN idea 4, §8 Missions): the phone's store of read-only missions and their progress logs (preferences, JSON as the core writes it), `mission_save` / `mission_list` / `mission_stop` / `mission_delete` / `mission_run_now`, one exact alarm for the earliest (`MissionAlarmReceiver`, re-armed on boot and time zone change), and the check: a WorkManager job (online) that asks the core over JNI for every decision (`schedule.mission_*`), begins one task per mission per day in the task store, claims the day in the log, reads the event log and the calendar, makes one `ModelPlan.complete` call and posts the core's notice hidden on the lock screen. No Kotlin copy of a decision: without the core nothing is saved or checked. `MissionCore` (requests, store JSON, journal shapes) is pure and JVM-tested |
 | `DeviceLink.kt` (`DeviceLinkCore`, `DeviceLinkActivity`) | Phone and PC as one (MASTERPLAN idea 12, devices-v1, §6): `device_handoff` posts "From your PC: <title>" (channel `jarvis_devices`; the tap opens an http(s) link or copies the text, never opened by itself); `device_file` (`begin` / `append` / `finish` / `abort`) writes a file from the PC into `cacheDir/devices-in/<id>.part`, hashes it as it arrives, checks size and SHA-256 on `finish`, refuses blocked types and names with a path, saves into Download/JARVIS (MediaStore, `IS_PENDING`; Android 9 and older: the app's own Downloads/JARVIS) under a unique name, keeps a copy in the Outbox for a WhatsApp send and posts "<name> from your PC" with Open. Every decision is the core's first; `DeviceLinkCore` (blocked lists, names, ids, http(s)) is native's pure second look, JVM-tested |
-| `AlarmClash.kt` / `AlarmClashCore.kt` | The chief of staff's first rule (MASTERPLAN idea 8). `AlarmClashReceiver` runs it at 21:00 (inexact, re-armed by itself, `PhonePlugin.load` and boot) and on `NEXT_ALARM_CLOCK_CHANGED` between 18:00 and 04:00. It reads the next Clock alarm and the next morning's calendar instances, asks the core `schedule.alarm_clash` over JNI (`AlarmClashCore.clash`; no answer, no offer), and posts each offer once: an "Add HH:MM alarm" button that is a Clock `ACTION_SET_ALARM` intent, and "Not needed". `alarm_clash_config` turns it on or off (Settings ▸ What I can use; on by default; off also clears a warning that is showing). No model, no WebView. `AlarmClashCore` is pure and JVM-tested |
+| `Notices.kt` / `NoticesCore.kt` | What JARVIS notices by itself (MASTERPLAN idea 8; "What JARVIS notices", §8). Keeps the coming 8 days of timetable, agenda and answers (`notice_sync`), reads the next Clock alarm and the calendar, and asks the core `notice.look` over JNI what to ring, what is true for the home card, what to take down and when to look next. Every way in (`NoticesReceiver`: its one exact alarm, `NEXT_ALARM_CLOCK_CHANGED`, a button or swipe; boot; plugin load; an evening answer) ends in `settle`. An alarm button is a Clock `ACTION_SET_ALARM` intent; any other yes is kept until `notice_take` says the app has it in the agenda. `notice_heard` tells what became of a card, `notice_config` holds the switches and the lead time. The lock screen says only "JARVIS noticed something". No model, no WebView. `NoticesCore` is JVM-tested against the real core |
 | `RustCore.kt` | The Rust core from Kotlin: loads the app's own native library once and calls `Java_com_jarvis_phone_RustCore_call` (`src-tauri/src/core_jni.rs`), which hands one JSON request to `jarvis_core::bridge::call_json`, the same door `coreCall` uses in the WebView. `ask(op, args)` unwraps the answer. Never throws; `null` when there is no answer, and the caller does the careful thing, since Kotlin keeps no second copy: a plan waits for a tap, a playbook isn't replayed, a night is recorded as failed |
 | `SelfTestNight.kt` / `SelfTestNightCore.kt` | The overnight self-test (MASTERPLAN idea 11, §8 Self-test). `self_test_nightly` (get, on, off) is its switch, off by default, and answers the kept nights. One unique WorkManager job (charging + device idle) wakes in the 01:00–05:00 local window, runs only with the screen off, gathers probes natively (core over JNI, a no-backup file, `PlanCore.check` on two known plans, `EcosystemHealth`, whether JARVIS last started the wake word, `ModelPlan` routes with a key, a media-volume step through `DirectActions.quietVolume` read back and put back) and asks the core's `setup.overnight_test` for the verdicts, the file and the notice; it re-arms itself (`APPEND_OR_REPLACE`). Files in `noBackupFilesDir/self_test`, newest 7. A night is marked started before anything is touched, so a stopped wake is recorded once and never rerun; a volume change is committed before it's made and put back on the next wake only if it still shows what the run set. The notice is posted at 08:00 by its own job: low importance, secret on the lock screen. `SelfTestNightCore` (window arithmetic, volume step, restore rule, file names, the no-core fallback) is pure and JVM-tested |
 | `LessonsNight.kt` (`LessonsNightCore`) | The nightly look at what failed (§7, store 4). `lessons_nightly` (`get`, `on`, `off`, `sync`, `take`) is its switch, off by default, the way in for the failures JS holds and the way out for what was proposed. One unique WorkManager job (charging, idle, online) in the same 01:00–05:00 window makes one `ModelPlan.complete` call. The core writes the prompt (`proof.lessons_prompt`) and reads the answer (`proof.lessons_read`). A night is marked taken before the call and never retried; `off` deletes the failures and any proposal natively. JS calls it when JARVIS is left (`sync`) and opened (`take`), nothing is pushed. `LessonsNightCore` is pure and JVM-tested |
@@ -1892,6 +1892,31 @@ The PDF a class sends each week, read on the phone (JEE Missions; `src/brain/stu
 - **`class_timetable`** (group `planner`, offered only while there is a timetable) reads: a
   day, the next test, topics since the last one, doubts times, weak topics. It changes nothing.
 
+### What JARVIS notices
+
+It speaks first, about four things it can prove on the phone: an alarm that is too late or
+missing for tomorrow's first class or event, a topic still shaky before a test, something of
+the user's during a class, and a timetable that ends. It only suggests; every change waits
+for a press.
+
+- **The core decides** (`core/src/notice/`): `reasons.rs` what is true, `limits.rs` whether it
+  may be said. `notice.look(facts, history)` answers `{ring, card, quieted, down, next,
+  history}`. The limits: two notifications a day, one of them held for tomorrow's alarm while
+  an early class has none; 30 minutes apart and away from the evening question; none during a
+  class or 22:00–7:00 (the alarm until 23:00); each thing once; "Not needed" twice in a row for
+  a kind keeps it to the home, four times turns it off, which the home says once. The hours and
+  numbers are named constants there, and guesses.
+- **The phone speaks** (`Notices.kt`, §5), so it works with JARVIS closed. With JARVIS on
+  screen nothing rings: the home's card shows it.
+- **The app** (`src/brain/notice/store.ts`, from `useStudySync.js`) first takes in what was said
+  yes to: `notice.apply` checks the hour again, the agenda is written, and only then is the
+  phone told. A yes whose hour was taken is dropped and another hour offered. Then it hands
+  over the coming days. While JARVIS is visible it asks the phone again every 5 minutes.
+- **On screen**: one card in the home's `Needs` (`homeFeed.js` `homeNeeds`), and the page "What
+  I notice" (`pages/today/Notices.jsx`): why each is there, a switch per kind, how long before
+  class the alarm should ring, and what became of them. A thing shown on the home counts as
+  said, except the alarm, which still rings.
+
 ### Startup screen and Blip
 
 **Startup** has two halves that look like one. `index.html` draws the boot ring with
@@ -2108,7 +2133,8 @@ setup check and the self-test's verdicts (§8), `remote`, the checks on the PC's
 read-only tools (`remote/pc_tools.rs`, §6) and devices-v1 between the phone and the PC
 (`remote/devices.rs`, §6), and `voice`, hands-free with earbuds: what an
 audio route allows and the barge-in onset (§5 STT and TTS). A fifth is `study`, the class
-timetable (§8): the table on a sheet, the week, the evening question and revision. So were some decisions inside ported domains: standing reminders
+timetable (§8): the table on a sheet, the week, the evening question and revision. A sixth is
+`notice`: what JARVIS may say before it is asked, and how rarely (§8). So were some decisions inside ported domains: standing reminders
 (`schedule::intents`), missions (`schedule::mission`, asked by the app and over JNI by
 `Missions.kt`), the user's own profile text (`memory::profile`), the overnight
 digest's night (`memory.overnight_plan`), the repeated-call grades (`tools::repeat`) and the

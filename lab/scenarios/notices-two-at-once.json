@@ -1,0 +1,50 @@
+{
+  "id": "notices-two-at-once",
+  "title": "Something during tomorrow's test is said once, and its switch stays off after a restart",
+  "kind": "state",
+  "checks": ["notices-04", "notices-07"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","notifications","notification-dump","recents-reconnect"],
+  "model": [
+    {"toolCalls":[{"name":"manage_schedule","args":{"action":"add","day":"tomorrow","time":"10:00","task":"Dentist"}}]},
+    {"toolCalls":[{"name":"reply","args":{"text":"Added.","done":false}}]},
+    {"for":"other","when":"\"results\"","text":"{\"status\":\"succeeded\",\"completed\":[\"request\"],\"remaining\":[]}","times":"always"}
+  ],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"out"},
+    {"say":"Add dentist to my agenda tomorrow at 10 am"},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Dentist"}},"ms":60000},
+    {"app":"home"},
+    {"clock":"20:31"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Two things at once tomorrow\\nDentist at 10:00 AM is during UT-4 MAIN Test\\."}},"ms":120000},
+    {"notification":{"tap":"Open JARVIS"}},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"What I notice"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"Dentist at 10:00 AM is during UT-4 MAIN Test"}}},
+    {"tap":{"text":"Not needed"}},
+    {"waitFor":{"ui":{"text":"Nothing needs you now."}}},
+    {"tap":{"text":"Two things at once"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=false[^\\n]*>Two things at once"}}},
+    {"app":"swipe"},
+    {"app":"open"},
+    {"tap":{"text":"Open menu"}},
+    {"tap":{"text":"Settings"}},
+    {"tap":{"text":"What I notice"}},
+    {"waitFor":{"log":{"tag":"LabWebView","matches":"aria-checked=false[^\\n]*>Two things at once"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabWebView","matches":"aria-checked=false[^\\n]*>Two things at once"}},
+    {"log":{"tag":"LabWebView","matches":"aria-checked=true[^\\n]*>A shaky topic before a test"}},
+    {"log":{"tag":"LabNotifications","matches":"^(?![^]*Two things at once)"}},
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Dentist"}}
+  ]
+}

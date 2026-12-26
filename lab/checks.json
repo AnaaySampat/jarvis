@@ -1,5 +1,93 @@
 [
   {
+    "id": "notices-01",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Too late",
+    "where": "emulator",
+    "why": "Clock state and the notification show the offer and the added alarm.",
+    "needs": [
+      "messenger",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "notices-02",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "No alarm",
+    "where": "emulator",
+    "why": "The clock can be moved to 22:30 with no alarm set, after a restart.",
+    "needs": [
+      "messenger",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "notices-03",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Shaky before a test",
+    "where": "emulator",
+    "why": "The agenda in storage shows the hour once JARVIS opens.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "notices-04",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Two at once",
+    "where": "emulator",
+    "why": "An item inside a lecture on the fake sheet is told once.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "notices-05",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Locked",
+    "where": "emulator",
+    "why": "The lock screen's words can be read.",
+    "needs": [
+      "lockscreen",
+      "calendar",
+      "clock_app"
+    ]
+  },
+  {
+    "id": "notices-06",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Not needed, twice in a row",
+    "where": "phone",
+    "why": "It takes several evenings of one kind; the core's month test covers the rule.",
+    "needs": []
+  },
+  {
+    "id": "notices-07",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "What I notice",
+    "where": "emulator",
+    "why": "The page's switches can be read after JARVIS starts again.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
+    "id": "notices-08",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "A normal week",
+    "where": "person",
+    "why": "Only the user can say which of them were worth it.",
+    "needs": []
+  },
+  {
+    "id": "notices-09",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "Battery",
+    "where": "phone",
+    "why": "The emulator's processor says nothing about a phone's.",
+    "needs": []
+  },
+  {
     "id": "class-timetable-01",
     "section": "Class timetable (added 2026-12-24)",
     "title": "Share",
@@ -638,7 +726,7 @@
   {
     "id": "app-reach-01",
     "section": "Reaching new features from the app (added 2026-12-17)",
-    "title": "Alarm clash switch",
+    "title": "The alarm switch on What I notice",
     "where": "emulator",
     "why": "Scheduled clashes and notification state show cancellation and reactivation.",
     "needs": [

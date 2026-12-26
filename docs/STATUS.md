@@ -282,7 +282,7 @@ Self-test night's Atlas checks. Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.
 
 **Built 2026-12-17, never run on a device: reaching new features from the app.** An audit found 16 of 48 recent
 features reachable only by voice or not at all, plus two wrong bits on screen. Added: the alarm clash switch (Settings ▸
-Advanced ▸ Calendar, `alarm_clash_config`); a home "Waiting for you" card for parked sends, calls and questions
+Advanced ▸ Calendar; since 12-26 a switch on "What I notice"); a home "Waiting for you" card for parked sends, calls and questions
 (`decision_list`, answered through `decision_answer`); a Later reminders card in the Ideas sheet with Cancel
 (`reminder_list`, dispatcher `reminder` `do: "cancel"`, which also drops the agenda row); "Not now" on a routine's ask
 notification; Forget on phone approvals and a Contact picks tab in Memory (`approval_forget` in the core); the "As
@@ -345,7 +345,8 @@ TypeScript (routing, approval, read-back wording), Kotlin JVM tests against a fa
 device, discovery on a phone, the YouTube lounge calls, or the Gradle build (no Android SDK where it was written). The
 device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md) ("Google Cast and put this on the TV"). ARCHITECTURE §6a.
 
-**Built 2026-12-16, never run on a device: the chief of staff's first rule (MASTERPLAN idea 8).** When something on
+**Replaced 2026-12-26 by `Notices.kt` ("What JARVIS notices", under *Interface* below): the chief of staff's first
+rule (MASTERPLAN idea 8), built 2026-12-16.** As it was: When something on
 tomorrow's calendar starts at or before tomorrow's first alarm, JARVIS posts "Earlier start tomorrow: Mock test starts at
 7:00 tomorrow, but your first alarm is 7:15" with two buttons, "Add 6:15 alarm" and "Not needed". No model and no
 WebView: `AlarmClash.kt` reads the next Clock alarm (`AlarmManager.getNextAlarmClock`, any app's) and tomorrow's
@@ -923,7 +924,14 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - What went with a request stands under the user's words, not in them (12-26, tests only): "With Gmail on screen",
   "With notes.pdf". It showed as “what time is it [screen: One UI Home]”. The phone's home screen isn't read any more.
 - A real class timetable on the phone (12-26, picked with Add a timetable): all seven days read right, put in the days,
-  and the evening question's alarm set for 20:00. *Open:* the question itself, and sharing the PDF from WhatsApp.
+  and the evening question's alarm set for 20:00. The question itself, 12-26: two topics asked at 18:00:00, both
+  answered on their notifications, both gone, the next evening's alarm set. *Open:* sharing the PDF from WhatsApp.
+- What JARVIS notices (12-26, tests only so far): it says by itself that tomorrow's first class or event
+  comes before the alarm or that there is no alarm, that a topic is still shaky before a test (with a free hour for it),
+  that something of yours is during a class, and that the timetable ends. Two a day at most, one button each, nothing
+  changed without a press; the page "What I notice" has the switches. No model. Android only shows the *next* alarm, so
+  one that rings before midnight hides tomorrow's. How many of these are worth a notification is unknown until a normal
+  week has passed.
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

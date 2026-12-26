@@ -27,6 +27,23 @@ The phone's pages moved on 2026-12-23. Where an older check names a place, look 
 | Artifacts | Chats ▸ Things I made for you |
 | Remote PC & TV, Google Cast, the ⏻ sheet | Devices ▸ Your PC, the TV, the speaker, This phone |
 
+## What JARVIS notices (added 2026-12-26)
+
+Leave JARVIS (or swipe it away) for each: with it on screen the home shows a card instead. `adb logcat -s Notices RustCore`.
+
+- [ ] **Too late.** The evening before a class, set the first alarm for less than 30 minutes before it, after 18:00: "Earlier
+  start tomorrow" with an alarm an hour before class. Press it: Clock has it, the old alarm is still there, the notice goes.
+- [ ] **No alarm.** Before a class earlier than 10:00, have no alarm at 22:30: "No alarm for tomorrow". Set one in Clock
+  instead of pressing: it goes by itself.
+- [ ] **Shaky before a test.** Say Shaky to a topic with a test in 3 days: a free hour is offered. Press the button with JARVIS
+  swiped away, then open JARVIS: the hour is in Today, once.
+- [ ] **Two at once.** Add something that starts during a class in the next days: it is said once, by 2 a day at most.
+- [ ] **Locked.** Only "JARVIS noticed something" shows.
+- [ ] **Not needed, twice in a row** for one kind: from then on it is only on the home.
+- [ ] **What I notice** (Settings, or Today): each switch and the time before class stay after a restart.
+- [ ] **A normal week.** Read the counts on that page. A kind used less than 1 time in 5 after 10 is changed or removed.
+- [ ] **Battery.** Away with "Hey Jarvis" on is still about 26% of one core (12-26).
+
 ## Class timetable (added 2026-12-24)
 
 - [ ] **Share.** In WhatsApp, open the week's PDF ▸ Share ▸ JARVIS, once with JARVIS open and once after swiping it
@@ -139,7 +156,7 @@ Rust, Kotlin and JS tests pass.
 
 ## Native code asks the Rust core, no Kotlin copies (added 2026-12-19)
 
-Rust, Kotlin and JS tests pass. One run each on a phone, with `adb logcat -s RustCore PlanRunner AlarmClash JarvisWorkflow`:
+Rust, Kotlin and JS tests pass. One run each on a phone, with `adb logcat -s RustCore PlanRunner Notices JarvisWorkflow`:
 no "core library unavailable", "core call missing" or "core call failed" line.
 
 - [ ] **A routine with JARVIS closed** runs at its time as before; the log says `plan read: ok (N µs)`.
@@ -195,7 +212,7 @@ Turn on Memory ▸ Playbooks ▸ Learn from my phone tasks ▸ App Atlas first (
 
 Branch `claude/ui-reach-fixes`. The JS, Rust core and Android build pass in CI; none of this has run on a phone.
 
-- [ ] **Alarm clash switch.** Settings ▸ Advanced ▸ Calendar ▸ "Warn me when my first alarm is too late" is on. Turn
+- [ ] **Alarm clash switch.** Settings ▸ What I notice ▸ "An alarm that's too late, or missing" is on. Turn
   it off: a clash that would have warned stays quiet, and a warning already showing goes away. Turn it on again: the
   next clash warns.
   *(2026-12-17 run, see STATUS: on by default confirmed; turning it off and the clash itself not run.)*
@@ -398,14 +415,14 @@ Needs calendar access granted (Settings ▸ calendar sync) and notifications on.
 
 - [ ] **The offer.** Set a Clock alarm for 7:15 tomorrow and add a calendar event at 7:00 tomorrow. Reboot or wait for
   21:00 (or change the alarm after 18:00): one notification "Earlier start tomorrow" names the event and both times and
-  offers "Add 6:15 alarm". Locked, it shows only the title.
-- [ ] **The button.** Tap "Add 6:15 alarm": Clock now has a 6:15 alarm labelled with the event; the 7:15 one is still
+  offers "Add 6:00 alarm". Locked, it shows only "JARVIS noticed something".
+- [ ] **The button.** Tap "Add 6:00 alarm": Clock now has a 6:00 alarm labelled with the event; the 7:15 one is still
   there. Note whether Clock showed any screen.
 - [ ] **Once.** Change something unrelated: no second notification for the same event and alarm. Move the alarm to 7:30:
   a new one.
 - [ ] **Quiet cases.** An all-day event, an event after the alarm, a declined invite, or no alarm tomorrow: nothing.
 - [ ] **Not needed.** Tap it: the notification goes and nothing else happens.
-- [ ] **Core over JNI.** `adb logcat -s AlarmClash RustCore`: no "core library unavailable" or "core call failed" lines.
+- [ ] **Core over JNI.** `adb logcat -s Notices RustCore`: no "core library unavailable" or "core call failed" lines.
 
 ## Hands-free with earbuds (added 2026-12-16)
 

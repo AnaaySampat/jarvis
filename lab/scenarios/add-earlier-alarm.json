@@ -6,13 +6,13 @@
   "needs": ["clock-state","calendar-clash"],
   "steps": [
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":90000},
-    {"notification":{"tap":"Add 6:15 AM alarm"}},
-    {"waitFor":{"log":{"tag":"LabClock","matches":"06:15"}}}
+    {"notification":{"tap":"Add 6:00 AM alarm"}},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"06:00"}}}
   ],
   "expect": [
-    {"log":{"tag":"LabClock","matches":"06:15"}},
+    {"log":{"tag":"LabClock","matches":"06:00"}},
     {"log":{"tag":"LabClock","matches":"07:15"}},
-    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15[^]*06:15))[^]*07:15"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:00[^]*06:00))[^]*07:15"}},
     {"notification":{"title":"Earlier start tomorrow","present":false}}
   ]
 }

@@ -33,11 +33,13 @@
     {"waitFor":{"log":{"tag":"LabClock","matches":"07:20"}}},
     {"app":"open"},
     {"waitFor":{"ui":{"text":"Open chat"}},"ms":60000},
+    {"app":"home"},
+    {"clock":"+31m"},
     {"waitFor":{"notification":{"title":"Earlier start tomorrow"}},"ms":60000}
   ],
   "expect": [
     {"notification":{"title":"Earlier start tomorrow"}},
-    {"log":{"tag":"LabClock","matches":"^(?![^]*06:15)[^]*07:20"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*06:00)[^]*07:20"}},
     {"model":{"chat":0,"operator":0,"other":0,"check":0}}
   ]
 }

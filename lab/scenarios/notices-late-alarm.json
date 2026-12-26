@@ -1,0 +1,30 @@
+{
+  "id": "notices-late-alarm",
+  "title": "With JARVIS closed it says the test comes too soon after the alarm, and adds only the one asked for",
+  "kind": "state",
+  "checks": ["notices-01"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","notifications","notification-dump","recents-reconnect","clock-state"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"swipe"},
+    {"adb":["shell","am","start","-W","-a","android.intent.action.SET_ALARM","--ei","android.intent.extra.alarm.HOUR","8","--ei","android.intent.extra.alarm.MINUTES","45","--ez","android.intent.extra.alarm.SKIP_UI","true"]},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"08:45 [^\\n]*Tomorrow"}}},
+    {"clock":"21:00"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"Earlier start tomorrow\\nUT-4 MAIN Test starts at 9:00 AM tomorrow, but your first alarm is 8:45 AM\\.\\n(?:[^\\n]*\\n)*?actions=\\[Add 8:00 AM alarm, Not needed\\]"}},"ms":120000},
+    {"notification":{"tap":"Add 8:00 AM alarm"}},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"08:00"}}}
+  ],
+  "expect": [
+    {"log":{"tag":"LabClock","matches":"^(?![^]*08:00[^]*08:00)[^]*08:45"}},
+    {"log":{"tag":"LabClock","matches":"08:00"}},
+    {"notification":{"title":"Earlier start tomorrow","present":false}},
+    {"model":{"chat":0,"operator":0,"other":0}}
+  ]
+}

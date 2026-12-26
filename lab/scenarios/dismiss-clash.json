@@ -10,7 +10,7 @@
     {"waitFor":{"notification":{"title":"Earlier start tomorrow","present":false}}}
   ],
   "expect": [
-    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:15))[^]*07:15"}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*(?:06:00))[^]*07:15"}},
     {"notification":{"title":"Earlier start tomorrow","present":false}},
     {"model":{"chat":0,"operator":0,"other":0,"check":0}}
   ]

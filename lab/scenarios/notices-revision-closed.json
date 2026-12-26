@@ -1,0 +1,32 @@
+{
+  "id": "notices-revision-closed",
+  "title": "A yes to revision with JARVIS closed is in the days once it opens",
+  "kind": "state",
+  "checks": ["notices-03"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","notifications","notification-dump","recents-reconnect"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"swipe"},
+    {"clock":"+2d 20:00"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"How did it go\\?"}},"ms":120000},
+    {"notification":{"tap":"Shaky"}},
+    {"clock":"+31m"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"\\nYou called (?:Thermodynamics|Organic Chemistry) shaky\\. You’re free tomorrow [^\\n]*\\n(?:[^\\n]*\\n)*?actions=\\[Put it in my days, Not needed\\]"}},"ms":120000},
+    {"notification":{"tap":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"^(?![^]*You called)"}}},
+    {"app":"open"},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*\"source\":\"revision\""}},"ms":60000}
+  ],
+  "expect": [
+    {"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=(?![^\\n]*\"source\":\"revision\"[^\\n]*\"source\":\"revision\")[^\\n]*\"source\":\"revision\""}},
+    {"log":{"tag":"LabNotifications","matches":"^(?![^]*You called)"}},
+    {"model":{"chat":0,"operator":0,"other":0}}
+  ]
+}

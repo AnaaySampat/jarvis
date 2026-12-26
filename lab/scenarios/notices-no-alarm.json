@@ -1,0 +1,27 @@
+{
+  "id": "notices-no-alarm",
+  "title": "After a restart it still says there is no alarm for the test, and takes it back once one is set",
+  "kind": "state",
+  "checks": ["notices-02"],
+  "needs": ["messenger","accessible-taps","debug-storage","evening","notifications","notification-dump","recents-reconnect","clock-state"],
+  "steps": [
+    {"adb":["shell","am","broadcast","--include-stopped-packages","-n","com.whatsapp/.LabReceiver","-a","com.jarvis.lab.SET","--es","sheet","week"]},
+    {"adb":["shell","am","start","-W","-n","com.whatsapp/.MainActivity"]},
+    {"tap":{"text":"Class Group"}},
+    {"tap":{"text":"Share Timetable.pdf"}},
+    {"waitFor":{"ui":{"text":"Is this right?"}},"ms":60000},
+    {"waitFor":{"ui":{"text":"Vectors"}}},
+    {"tap":{"text":"Put it in my days"}},
+    {"waitFor":{"log":{"tag":"LabStorage","matches":"jarvis\\.android\\.schedule\\.v1=[^\\n]*Vectors"}}},
+    {"app":"restart"},
+    {"clock":"22:30"},
+    {"waitFor":{"log":{"tag":"LabNotifications","matches":"No alarm for tomorrow\\nUT-4 MAIN Test starts at 9:00 AM tomorrow, and you have no alarm\\."}},"ms":120000},
+    {"adb":["shell","am","start","-W","-a","android.intent.action.SET_ALARM","--ei","android.intent.extra.alarm.HOUR","7","--ei","android.intent.extra.alarm.MINUTES","40","--ez","android.intent.extra.alarm.SKIP_UI","true"]},
+    {"waitFor":{"log":{"tag":"LabClock","matches":"07:40 [^\\n]*Tomorrow"}}},
+    {"waitFor":{"notification":{"title":"No alarm for tomorrow","present":false}},"ms":45000}
+  ],
+  "expect": [
+    {"notification":{"title":"No alarm for tomorrow","present":false}},
+    {"log":{"tag":"LabClock","matches":"^(?![^]*08:00)[^]*07:40"}}
+  ]
+}
