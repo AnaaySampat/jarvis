@@ -55,7 +55,6 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(health_export(payload: HealthExportRequest) -> ActionResponse, "healthExport");
     mobile_command!(self_test_nightly(payload: SelfTestNightlyRequest) -> serde_json::Value, "selfTestNightly");
     mobile_command!(lessons_nightly(payload: LessonsNightlyRequest) -> serde_json::Value, "lessonsNightly");
-    mobile_command!(alarm_clash_config(payload: AlarmClashConfigRequest) -> serde_json::Value, "alarmClashConfig");
     mobile_command!(artifact_action(payload: ArtifactRequest) -> ArtifactResponse, "artifactAction");
     mobile_command!(observe() -> ObserveResponse, "observe");
     mobile_command!(tap(payload: TapRequest) -> ActionResponse, "tap");
@@ -121,6 +120,10 @@ impl<R: Runtime> Phone<R> {
     mobile_command!(poll_share() -> ShareResponse, "pollShare");
     mobile_command!(poll_share_file() -> ShareFileResponse, "pollShareFile");
     mobile_command!(take_share_file(payload: TakeShareFileRequest) -> serde_json::Value, "takeShareFile");
+    mobile_command!(notice_sync(payload: NoticeSyncRequest) -> serde_json::Value, "noticeSync");
+    mobile_command!(notice_take(payload: NoticeTakeRequest) -> serde_json::Value, "noticeTake");
+    mobile_command!(notice_heard(payload: NoticeHeardRequest) -> serde_json::Value, "noticeHeard");
+    mobile_command!(notice_config(payload: NoticeConfigRequest) -> serde_json::Value, "noticeConfig");
     mobile_command!(study_evening_set(payload: StudyEveningSetRequest) -> serde_json::Value, "studyEveningSet");
     mobile_command!(study_evening_answers(payload: StudyEveningAnswersRequest) -> serde_json::Value, "studyEveningAnswers");
     mobile_command!(study_evening_done(payload: StudyEveningDoneRequest) -> serde_json::Value, "studyEveningDone");

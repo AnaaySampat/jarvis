@@ -68,9 +68,6 @@ impl<R: Runtime> Phone<R> {
     pub fn lessons_nightly(&self, _p: LessonsNightlyRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Nightly lessons are only on Android.", "enabled": false, "proposed": [] }))
     }
-    pub fn alarm_clash_config(&self, _p: AlarmClashConfigRequest) -> crate::Result<serde_json::Value> {
-        Ok(serde_json::json!({ "ok": false, "summary": "The alarm clash warning is only on Android.", "enabled": false }))
-    }
     pub fn artifact_action(&self, _p: ArtifactRequest) -> crate::Result<ArtifactResponse> {
         let off = unavailable();
         Ok(ArtifactResponse { ok: false, summary: off.summary, code: off.code, path: None, name: None, bytes: None })
@@ -382,6 +379,18 @@ impl<R: Runtime> Phone<R> {
     }
     pub fn take_share_file(&self, _p: TakeShareFileRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "Files are only shared to JARVIS on Android." }))
+    }
+    pub fn notice_sync(&self, _p: NoticeSyncRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "What I notice is only on Android." }))
+    }
+    pub fn notice_take(&self, _p: NoticeTakeRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "What I notice is only on Android." }))
+    }
+    pub fn notice_heard(&self, _p: NoticeHeardRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "What I notice is only on Android." }))
+    }
+    pub fn notice_config(&self, _p: NoticeConfigRequest) -> crate::Result<serde_json::Value> {
+        Ok(serde_json::json!({ "ok": false, "summary": "What I notice is only on Android." }))
     }
     pub fn study_evening_set(&self, _p: StudyEveningSetRequest) -> crate::Result<serde_json::Value> {
         Ok(serde_json::json!({ "ok": false, "summary": "The evening question is only on Android.", "on": false, "askAt": 0, "nextAt": 0, "exact": false, "notifications": false }))

@@ -62,6 +62,7 @@ second path.
 - Background triggers: `schedule_routines`, `poll_routine_tap`, `arrival_sync`,
   `home_network`, `poll_share`, `poll_share_file`, `take_share_file`, `poll_assist`,
   `assist_close`, `intents_sync`, `poll_intent_fires`, `digest_arm`, `digest_take`
+- What JARVIS notices: `notice_sync`, `notice_take`, `notice_heard`, `notice_config`
 - The evening question: `study_evening_set`, `study_evening_answers`, `study_evening_done`
 - WhatsApp: `whatsapp_config`, `poll_whatsapp`, `whatsapp_reply`
 - Telegram: `telegram_config`, `poll_telegram`, `telegram_reply`

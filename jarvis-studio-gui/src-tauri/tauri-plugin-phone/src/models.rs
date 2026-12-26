@@ -72,13 +72,6 @@ pub struct LessonsNightlyRequest {
     pub active: String,
 }
 
-/// The alarm clash warning's switch (AlarmClash.kt): get, on or off.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AlarmClashConfigRequest {
-    pub action: String,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactRequest { pub action: String, pub name: String, pub content: String }
 
@@ -737,6 +730,36 @@ pub struct StudyTopic {
 pub struct StudyDay {
     pub date: String,
     pub topics: Vec<StudyTopic>,
+}
+
+/// What JARVIS notices (Notices.kt): the coming days, answers and revision, as the core's
+/// `notice` domain reads them. Kotlin hands them on to it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoticeSyncRequest {
+    pub facts: serde_json::Value,
+}
+
+/// Keys of what was said yes to: in the agenda now, or its hour was taken.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoticeTakeRequest {
+    pub done: Vec<String>,
+    pub taken: Vec<String>,
+}
+
+/// What became of notices on the home card: seen, opened, yes or no.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoticeHeardRequest {
+    pub notices: Vec<serde_json::Value>,
+    pub what: String,
+}
+
+/// "get"; "on" or "off" with a kind; "lead" with minutes; "told" once the user has read that a
+/// kind went quiet.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NoticeConfigRequest {
+    pub action: String,
+    pub kind: String,
+    pub lead: i32,
 }
 
 /// The evening question (StudyEvening.kt): its switch, when it asks (minutes since

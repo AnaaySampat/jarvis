@@ -14,6 +14,8 @@ import { inTauri } from "../tools/httpClient";
 import type { PhoneMedia } from "../remote/tv";
 import type { AudioRouteSnapshot, RouteDevice } from "../handsFree";
 import { makeKV, readJson, writeJson } from "../memory/store";
+import type { ScheduleItem } from "../schedule/store";
+import type { RevisionBlock, StudyDay, TopicAnswer } from "../study/store";
 
 export interface NativeHealth {
   ok: boolean;
@@ -49,10 +51,6 @@ export const lessonsNightly = (
   failures = "",
   active = "",
 ) => phoneJson<LessonsNightly>("lessons_nightly", { action, failures, active });
-/** The alarm clash warning's switch (AlarmClash.kt, on by default): "get" reads it.
- *  Null off-device. */
-export const alarmClashConfig = (action: "get" | "on" | "off") =>
-  phoneJson<{ enabled: boolean }>("alarm_clash_config", { action });
 /** A page JARVIS made runs in ArtifactViewer.kt's sealed WebView, never this one (SECURITY.md);
  *  any artifact shares as a file; a document (as HTML) goes to Android's print screen, which
  *  saves PDFs. `name`: the title over the page or of the print job, or the file's name. */
@@ -738,6 +736,69 @@ export function studyEveningAnswers(ack: { id: string; at: number }[] = []): Pro
 export function studyEveningDone(ids: string[]): Promise<StudyEveningState | null> {
   return phoneJson<StudyEveningState>("study_evening_done", { ids });
 }
+
+// ── What JARVIS notices (Notices.kt; brain/notice/store.ts) ────────────────
+
+export type NoticeKind = "alarm" | "revise" | "overlap" | "timetable";
+/** What a notice's button does. `at`: local minutes since 1970, as the core counts. */
+export type NoticeAct =
+  { do: "alarm"; at: number } | { do: "revise"; blocks: RevisionBlock[] } | { do: "open" };
+export interface PhoneNotice {
+  key: string;
+  kind: NoticeKind;
+  parts: string[];
+  title: string;
+  text: string;
+  button: string;
+  why: string[];
+  act: NoticeAct;
+}
+/** A button pressed on a notification that the app hasn't acted on yet. */
+export type NoticeYes = Pick<PhoneNotice, "key" | "title" | "act">;
+export interface NoticeFacts {
+  days: StudyDay[];
+  answers: TopicAnswer[];
+  agenda: Record<string, ScheduleItem[]>;
+  /** The evening question, minutes since midnight; null when it's off. */
+  askAt: number | null;
+}
+/** How things stand. `card`: what is true now (only from sync, heard and config). `quieted`:
+ *  kinds that went off after four "Not needed" in a row, until the user has read it. */
+export interface NoticeStatus {
+  ok: boolean;
+  summary: string;
+  card: PhoneNotice[];
+  yes: NoticeYes[];
+  off: NoticeKind[];
+  quieted: NoticeKind[];
+  lead: number;
+  counts: {
+    kind: NoticeKind;
+    level: "rings" | "card" | "off";
+    shown: number;
+    acted: number;
+    no: number;
+    ignored: number;
+  }[];
+  notifications: boolean;
+}
+
+/** The coming days. The phone looks at once, and may post a notification. Null off-device. */
+export const noticeSync = (facts: NoticeFacts) => phoneJson<NoticeStatus>("notice_sync", { facts });
+/** What was said yes to comes back in `yes` until its key is in `done` (it's in the agenda) or
+ *  `taken` (its hour was gone). */
+export const noticeTake = (done: string[], taken: string[]) =>
+  phoneJson<NoticeStatus>("notice_take", { done, taken });
+/** What became of notices on the home card. */
+export const noticeHeard = (
+  notices: Pick<PhoneNotice, "key" | "kind" | "parts">[],
+  what: "seen" | "opened" | "yes" | "no",
+) => phoneJson<NoticeStatus>("notice_heard", { notices, what });
+export const noticeConfig = (
+  action: "on" | "off" | "lead" | "told" | "get",
+  kind: NoticeKind | "",
+  lead: number,
+) => phoneJson<NoticeStatus>("notice_config", { action, kind, lead });
 
 /** `pressed`: once for each press of the phone's assistant button. `compact`: JARVIS is
  *  showing as a see-through sheet over another app (AssistInbox.kt). */

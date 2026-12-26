@@ -171,13 +171,15 @@
             </intent-filter>
         </receiver>
 
-        <!-- The chief of staff's alarm rule (AlarmClash.kt): its evening look, the "Not
-             needed" button, and the next Clock alarm changing (an exempt implicit broadcast). -->
+        <!-- What JARVIS notices (Notices.kt): its own alarm, the buttons and a swipe, the next
+             Clock alarm changing, and a new time or time zone (exempt implicit broadcasts). -->
         <receiver
-            android:name="com.jarvis.phone.AlarmClashReceiver"
+            android:name="com.jarvis.phone.NoticesReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 

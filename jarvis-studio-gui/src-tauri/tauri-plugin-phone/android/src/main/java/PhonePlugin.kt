@@ -201,12 +201,6 @@ internal class HealthExportArgs {
 }
 
 @InvokeArg
-internal class AlarmClashConfigArgs {
-    /** "get" reads the switch; "on"/"off" sets it (AlarmClash.kt). */
-    var action: String = "get"
-}
-
-@InvokeArg
 internal class TakeShareFileArgs {
     var seq: Int = 0
 }
@@ -800,8 +794,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         createReminderChannel()
         requestNotificationPermission()
         AutonomyRecoveryWorker.enqueue(activity)
-        AlarmClash.arm(activity.applicationContext) // the chief of staff's evening look
-        autonomyScope.launch { StudyEvening.settle(activity.applicationContext) } // the evening question
+        autonomyScope.launch {
+            StudyEvening.settle(activity.applicationContext) // the evening question
+            Notices.settle(activity.applicationContext) // and what JARVIS notices by itself
+        }
         DndRule.settle(activity.applicationContext)
         MediaSaves.watch(activity.applicationContext)
         TelegramBot.ensure(activity)
@@ -1992,16 +1988,6 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
                 put("enabled", on)
                 put("proposed", proposed)
             })
-        }
-    }
-
-    /** The alarm clash warning's switch (AlarmClash.kt). Read on demand by Settings. */
-    @Command
-    fun alarmClashConfig(invoke: Invoke) {
-        val a = invoke.parseArgs(AlarmClashConfigArgs::class.java)
-        launchCommand(invoke) {
-            val on = AlarmClash.config(activity.applicationContext, a.action.trim())
-            invoke.resolve(result(true, if (on) "on" else "off").apply { put("enabled", on) })
         }
     }
 
@@ -3675,6 +3661,48 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun studyEveningDone(invoke: Invoke) = studyEvening(invoke) { a ->
         studyStatus(StudyEvening.done(activity.applicationContext, StudyEveningCore.ids(a.optJSONArray("ids"))))
+    }
+
+    /** What JARVIS notices (Notices.kt). These catch their own errors too: what a notice says
+     *  stays out of the log. Each answers with how things stand after it. */
+    private fun notice(invoke: Invoke, body: (JSObject) -> JSONObject) {
+        autonomyScope.launch {
+            invoke.resolve(
+                try {
+                    val status = body(invoke.getArgs())
+                    result(true, "ok").apply { status.keys().forEach { put(it, status.get(it)) } }
+                } catch (e: Exception) {
+                    result(false, "What I notice couldn't be updated (${e.javaClass.simpleName}).")
+                },
+            )
+        }
+    }
+
+    /** The coming days, as the app has them. */
+    @Command
+    fun noticeSync(invoke: Invoke) = notice(invoke) { a ->
+        Notices.sync(activity.applicationContext, a.getJSONObject("facts"))
+    }
+
+    /** The app has put these into the agenda, or found their hour taken. */
+    @Command
+    fun noticeTake(invoke: Invoke) = notice(invoke) { a ->
+        Notices.take(
+            activity.applicationContext, StudyEveningCore.ids(a.optJSONArray("done")).toSet(),
+            StudyEveningCore.ids(a.optJSONArray("taken")).toSet(),
+        )
+    }
+
+    /** What became of notices on the home card. */
+    @Command
+    fun noticeHeard(invoke: Invoke) = notice(invoke) { a ->
+        Notices.heard(activity.applicationContext, a.getJSONArray("notices"), a.optString("what"))
+    }
+
+    /** The switches, the alarm's lead time, and the counts. */
+    @Command
+    fun noticeConfig(invoke: Invoke) = notice(invoke) { a ->
+        Notices.config(activity.applicationContext, a.optString("action"), a.optString("kind"), a.optInt("lead"))
     }
 
     /** Whether the assistant button was pressed since the last poll, and whether JARVIS

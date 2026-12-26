@@ -9,7 +9,6 @@ const native = vi.hoisted(() => ({
   selfTestNightly: vi.fn(),
   lessonsNightly: vi.fn(),
   artifactAction: vi.fn(),
-  alarmClashConfig: vi.fn(),
 }));
 vi.mock("../../components/Sheet", () => import("../sheetForTests"));
 vi.mock("../../components/AppControlGuide", () => ({ default: () => null }));
@@ -22,7 +21,6 @@ vi.mock("../../brain/platform", () => ({
 }));
 
 const { default: SelfTestPage } = await import("./SelfTest");
-const { default: AccessPage } = await import("./Access");
 
 const result = (id, title, status, detail) => ({ id, title, status, detail, ms: 1 });
 /** A night as SelfTestNight.kt keeps it (the core's `setup.overnight_test` file). */
@@ -60,7 +58,6 @@ beforeEach(() => {
   native.selfTestNightly.mockReset();
   native.lessonsNightly.mockReset().mockResolvedValue({ enabled: false, proposed: [] });
   native.artifactAction.mockReset();
-  native.alarmClashConfig.mockReset();
 });
 
 it("the night test is off until the phone says it is on, and stays when it doesn't answer", async () => {
@@ -122,28 +119,6 @@ it("a test run now says what failed, and nothing passed when it couldn't run", a
   await press(view, "Test again");
   expect(words(view)).toContain("The test couldn’t run: no link");
   await act(async () => view.unmount());
-});
-
-it("the alarm warning shows what the phone answers", async () => {
-  native.alarmClashConfig.mockResolvedValueOnce({ enabled: true });
-  const props = { open: true, sysInfo: {}, onSave: vi.fn(), onSetLocation: vi.fn() };
-  const view = await show(<AccessPage {...props} />);
-  const name = "Warn me if my alarm is too late";
-  expect(on(view, name)).toBe(true);
-  native.alarmClashConfig.mockResolvedValueOnce({ enabled: false });
-  await press(view, name);
-  expect(native.alarmClashConfig).toHaveBeenLastCalledWith("off");
-  expect(on(view, name)).toBe(false);
-  native.alarmClashConfig.mockResolvedValueOnce(null);
-  await press(view, name);
-  expect(on(view, name)).toBe(false);
-  await act(async () => view.unmount());
-
-  native.alarmClashConfig.mockResolvedValue(null);
-  const unread = await show(<AccessPage {...props} />);
-  expect(button(unread, name)).toBeUndefined();
-  expect(words(unread)).toContain("Your phone didn’t tell me whether the alarm warning is on");
-  await act(async () => unread.unmount());
 });
 
 it("says nights, counts, servers and quotes the way they are read", () => {

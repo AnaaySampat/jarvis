@@ -104,7 +104,6 @@ phone_command!(health_export(diagnostics_json: String) -> ActionResponse, Health
 phone_command!(self_test_nightly(action: String) -> serde_json::Value, SelfTestNightlyRequest);
 // The nightly look at what failed (LessonsNight.kt): its switch, the failures handed over, the lessons it proposes.
 phone_command!(lessons_nightly(action: String, failures: String, active: String) -> serde_json::Value, LessonsNightlyRequest);
-phone_command!(alarm_clash_config(action: String) -> serde_json::Value, AlarmClashConfigRequest);
 phone_command!(artifact_action(action: String, name: String, content: String) -> ArtifactResponse, ArtifactRequest);
 phone_command!(observe() -> ObserveResponse);
 phone_command!(tap(index: i32, observation_generation: i64, selector: String, expected_app: String, window_id: i32) -> ActionResponse, TapRequest);
@@ -174,6 +173,10 @@ phone_command!(poll_share() -> ShareResponse);
 phone_command!(poll_share_file() -> ShareFileResponse);
 phone_command!(take_share_file(seq: i32) -> serde_json::Value, TakeShareFileRequest);
 // The evening question about today's topics (StudyEvening.kt), asked and answered with JARVIS closed.
+phone_command!(notice_sync(facts: serde_json::Value) -> serde_json::Value, NoticeSyncRequest);
+phone_command!(notice_take(done: Vec<String>, taken: Vec<String>) -> serde_json::Value, NoticeTakeRequest);
+phone_command!(notice_heard(notices: Vec<serde_json::Value>, what: String) -> serde_json::Value, NoticeHeardRequest);
+phone_command!(notice_config(action: String, kind: String, lead: i32) -> serde_json::Value, NoticeConfigRequest);
 phone_command!(study_evening_set(on: bool, ask_at: i32, days: Vec<StudyDay>) -> serde_json::Value, StudyEveningSetRequest);
 phone_command!(study_evening_answers(ack: Vec<StudyAck>) -> serde_json::Value, StudyEveningAnswersRequest);
 phone_command!(study_evening_done(ids: Vec<String>) -> serde_json::Value, StudyEveningDoneRequest);

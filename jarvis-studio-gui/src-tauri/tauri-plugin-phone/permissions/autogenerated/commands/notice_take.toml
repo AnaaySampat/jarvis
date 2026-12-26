@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-notice-take"
+description = "Enables the notice_take command without any pre-configured scope."
+commands.allow = ["notice_take"]
+
+[[permission]]
+identifier = "deny-notice-take"
+description = "Denies the notice_take command without any pre-configured scope."
+commands.deny = ["notice_take"]

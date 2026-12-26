@@ -10,7 +10,6 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-health-export`
 - `allow-self-test-nightly`
 - `allow-lessons-nightly`
-- `allow-alarm-clash-config`
 - `allow-artifact-action`
 - `allow-observe`
 - `allow-tap`
@@ -86,6 +85,10 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 - `allow-poll-share`
 - `allow-poll-share-file`
 - `allow-take-share-file`
+- `allow-notice-sync`
+- `allow-notice-take`
+- `allow-notice-heard`
+- `allow-notice-config`
 - `allow-study-evening-set`
 - `allow-study-evening-answers`
 - `allow-study-evening-done`
@@ -142,32 +145,6 @@ Allows the JARVIS brain to drive the phone via the AccessibilityService.
 <th>Description</th>
 </tr>
 
-
-<tr>
-<td>
-
-`phone:allow-alarm-clash-config`
-
-</td>
-<td>
-
-Enables the alarm_clash_config command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`phone:deny-alarm-clash-config`
-
-</td>
-<td>
-
-Denies the alarm_clash_config command without any pre-configured scope.
-
-</td>
-</tr>
 
 <tr>
 <td>
@@ -1803,6 +1780,110 @@ Enables the model_plan_sync command without any pre-configured scope.
 <td>
 
 Denies the model_plan_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-notice-config`
+
+</td>
+<td>
+
+Enables the notice_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-notice-config`
+
+</td>
+<td>
+
+Denies the notice_config command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-notice-heard`
+
+</td>
+<td>
+
+Enables the notice_heard command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-notice-heard`
+
+</td>
+<td>
+
+Denies the notice_heard command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-notice-sync`
+
+</td>
+<td>
+
+Enables the notice_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-notice-sync`
+
+</td>
+<td>
+
+Denies the notice_sync command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:allow-notice-take`
+
+</td>
+<td>
+
+Enables the notice_take command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone:deny-notice-take`
+
+</td>
+<td>
+
+Denies the notice_take command without any pre-configured scope.
 
 </td>
 </tr>

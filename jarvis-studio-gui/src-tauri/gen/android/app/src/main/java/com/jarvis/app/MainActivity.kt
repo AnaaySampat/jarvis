@@ -8,6 +8,7 @@ import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import com.jarvis.phone.AssistInbox
+import com.jarvis.phone.Notices
 import com.jarvis.phone.RoutineAlarms
 import com.jarvis.phone.ShareInbox
 
@@ -21,6 +22,7 @@ class MainActivity : TauriActivity() {
     )
     super.onCreate(savedInstanceState)
     RoutineAlarms.takeTap(intent)
+    Notices.takeTap(this, intent)
     ShareInbox.take(this, intent)
     if (AssistInbox.take(this, intent) || AssistInbox.takeWake()) AssistInbox.setCompact(this, true)
   }
@@ -32,6 +34,7 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     RoutineAlarms.takeTap(intent)
+    Notices.takeTap(this, intent)
     ShareInbox.take(this, intent)
     // The assistant gesture, or "Hey Jarvis" said over another app (WakeWordService).
     if (AssistInbox.take(this, intent) || AssistInbox.takeWake()) AssistInbox.setCompact(this, true)

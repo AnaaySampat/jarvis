@@ -1,54 +1,17 @@
 /* Access.jsx — what JARVIS may use on this phone. Switches that are Android's own open Android's
    screen; the others are saved as they're changed. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Acts, Choice, Note, Row, Switch, Value } from "../../components/page";
 import Sheet from "../../components/Sheet";
 import AppControlGuide from "../../components/AppControlGuide";
 import {
-  alarmClashConfig,
   getGrantedFolder,
   pickGrantedFolder,
   requestCalendarPermission,
 } from "../../brain/platform";
 import { AskLine, Needs, Why } from "./parts";
 import { useSave } from "./saving";
-
-/** The evening's look at tomorrow's calendar and first alarm (AlarmClash.kt). The switch is
- *  the phone's own, so it shows what the phone answered. */
-function AlarmClash() {
-  const [on, setOn] = useState(undefined); // undefined: not answered yet; null: couldn't be read
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void alarmClashConfig("get")
-      .then((r) => live && setOn(typeof r?.enabled === "boolean" ? r.enabled : null))
-      .catch(() => live && setOn(null));
-    return () => {
-      live = false;
-    };
-  }, []);
-  const set = async (next) => {
-    setBusy(true);
-    const r = await alarmClashConfig(next ? "on" : "off").catch(() => null);
-    if (typeof r?.enabled === "boolean") setOn(r.enabled);
-    setBusy(false);
-  };
-  if (on === undefined) return null;
-  if (on === null)
-    return (
-      <Needs>Your phone didn’t tell me whether the alarm warning is on. Open this again.</Needs>
-    );
-  return (
-    <Switch
-      title="Warn me if my alarm is too late"
-      sub="Each evening, for the first thing in tomorrow’s calendar. I offer an earlier alarm and never change yours."
-      on={on}
-      disabled={busy}
-      onChange={(next) => void set(next)}
-    />
-  );
-}
 
 /** Where you are: found by the phone, or a place the user set. */
 function Place({ sysInfo, onSetLocation, openNow }) {
@@ -175,7 +138,6 @@ export default function AccessPage({
           if (on) void requestCalendarPermission();
         }}
       />
-      <AlarmClash />
       <Row
         title="One folder"
         sub={

@@ -7,7 +7,6 @@ import { button, field, words } from "../readForTests";
 vi.mock("../../components/Sheet", () => import("../sheetForTests"));
 vi.mock("../../components/AppControlGuide", () => ({ default: () => null }));
 vi.mock("../../brain/platform", () => ({
-  alarmClashConfig: vi.fn(async () => ({ enabled: true })),
   androidPlatform: { system: { control: vi.fn() } },
   artifactAction: vi.fn(),
   exportDiagnostics: vi.fn(),

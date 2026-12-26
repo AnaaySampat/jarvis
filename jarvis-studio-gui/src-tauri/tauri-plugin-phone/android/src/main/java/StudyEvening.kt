@@ -230,7 +230,9 @@ object StudyEvening {
 /** The evening alarm, a button on a question, and a new time or time zone. */
 class StudyEveningReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == StudyEvening.ACTION_ANSWER) StudyEvening.onAnswer(context, intent)
-        else StudyEvening.settle(context)
+        if (intent?.action == StudyEvening.ACTION_ANSWER) {
+            StudyEvening.onAnswer(context, intent)
+            Notices.settle(context) // a topic that is shaky now may need time before a test
+        } else StudyEvening.settle(context)
     }
 }

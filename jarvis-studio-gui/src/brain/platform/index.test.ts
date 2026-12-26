@@ -15,7 +15,10 @@ import {
   redactCodes,
   lessonsNightly,
   selfTestNightly,
-  alarmClashConfig,
+  noticeConfig,
+  noticeHeard,
+  noticeSync,
+  noticeTake,
   decisionList,
   reminderList,
   pollShareFile,
@@ -186,8 +189,14 @@ describe("native availability and uncertain outcomes", () => {
   it("leaves Accessibility settings closed when access is already on", async () => {
     invokeMock.mockResolvedValue({ ok: true, sdk: 36, permissions: { accessibility: true } });
     const reply = await androidPlatform.requestToolAccess!("phone_task");
-    expect(reply).toMatchObject({ ok: true, summary: expect.stringContaining("nothing was opened") });
-    expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|open_accessibility_settings", expect.anything());
+    expect(reply).toMatchObject({
+      ok: true,
+      summary: expect.stringContaining("nothing was opened"),
+    });
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      "plugin:phone|open_accessibility_settings",
+      expect.anything(),
+    );
     expect(invokeMock).not.toHaveBeenCalledWith("plugin:phone|open_accessibility_settings");
   });
 
@@ -195,11 +204,15 @@ describe("native availability and uncertain outcomes", () => {
     for (const health of [{ ok: true, sdk: 36, permissions: { accessibility: false } }, null]) {
       invokeMock.mockReset();
       invokeMock.mockImplementation(async (cmd: string) =>
-        cmd === "plugin:phone|health_status" ? health : { ok: true, summary: "Accessibility settings opened." },
+        cmd === "plugin:phone|health_status"
+          ? health
+          : { ok: true, summary: "Accessibility settings opened." },
       );
       const reply = await androidPlatform.requestToolAccess!("take_screenshot");
       expect(reply.summary).toContain("settings opened");
-      expect(invokeMock.mock.calls.map((c) => c[0])).toContain("plugin:phone|open_accessibility_settings");
+      expect(invokeMock.mock.calls.map((c) => c[0])).toContain(
+        "plugin:phone|open_accessibility_settings",
+      );
     }
   });
 
@@ -365,20 +378,27 @@ describe("every native call sends every key Rust requires", () => {
     expect(calls[0]![1]).toEqual({ action: "take", failures: "", active: "" });
   });
 
-  it("covers the alarm clash switch and the two waiting lists", async () => {
-    await alarmClashConfig("off");
+  it("covers what the phone notices and the two waiting lists", async () => {
+    await noticeSync({ days: [], answers: [], agenda: {}, askAt: null });
+    await noticeTake(["a"], []);
+    await noticeHeard([{ key: "a", kind: "alarm", parts: ["p"] }], "no");
+    await noticeConfig("lead", "", 90);
     await decisionList();
     await reminderList();
     const calls = invokeMock.mock.calls as [string, Record<string, unknown>][];
     expect(calls.map(([c]) => c)).toEqual([
-      "plugin:phone|alarm_clash_config",
+      "plugin:phone|notice_sync",
+      "plugin:phone|notice_take",
+      "plugin:phone|notice_heard",
+      "plugin:phone|notice_config",
       "plugin:phone|decision_list",
       "plugin:phone|reminder_list",
     ]);
-    expect(requiredKeys().get("alarm_clash_config")).toEqual(["action"]);
+    for (const [name, args] of calls.slice(0, 4))
+      expect(Object.keys(args)).toEqual(requiredKeys().get(name.split("|")[1]!));
     expect(requiredKeys().get("decision_list")).toEqual([]);
     expect(requiredKeys().get("reminder_list")).toEqual([]);
-    expect(calls[0][1]).toEqual({ action: "off" });
+    expect(calls[3]![1]).toEqual({ action: "lead", kind: "", lead: 90 });
   });
 
   it("covers a shared PDF and the evening question", async () => {

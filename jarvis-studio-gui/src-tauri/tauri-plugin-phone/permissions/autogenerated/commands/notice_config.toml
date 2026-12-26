@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-notice-config"
+description = "Enables the notice_config command without any pre-configured scope."
+commands.allow = ["notice_config"]
+
+[[permission]]
+identifier = "deny-notice-config"
+description = "Denies the notice_config command without any pre-configured scope."
+commands.deny = ["notice_config"]

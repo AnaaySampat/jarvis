@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-notice-sync"
+description = "Enables the notice_sync command without any pre-configured scope."
+commands.allow = ["notice_sync"]
+
+[[permission]]
+identifier = "deny-notice-sync"
+description = "Denies the notice_sync command without any pre-configured scope."
+commands.deny = ["notice_sync"]
