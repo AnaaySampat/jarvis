@@ -925,16 +925,22 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
   "With notes.pdf". It showed as “what time is it [screen: One UI Home]”. The phone's home screen isn't read any more.
 - A real class timetable on the phone (12-26, picked with Add a timetable): all seven days read right, put in the days,
   and the evening question's alarm set for 20:00. The question itself, 12-26: two topics asked at 18:00:00, both
-  answered on their notifications, both gone, the next evening's alarm set. *Open:* sharing the PDF from WhatsApp.
-- What JARVIS notices (12-26, tests only so far): it says by itself that tomorrow's first class or event
+  answered on their notifications, both gone, the next evening's alarm set. The next week's
+  PDF (12-27): eight lectures and two holidays, all as on the PDF. *Open:* sharing the PDF from WhatsApp.
+- What JARVIS notices (12-26): it says by itself that tomorrow's first class or event
   comes before the alarm or that there is no alarm, that a topic is still shaky before a test (with a free hour for it),
   that something of yours is during a class, and that the timetable ends. Two a day at most, one button each, nothing
   changed without a press; the page "What I notice" has the switches. No model. GPT 6.3 Astra reviewed it before it went
   on a phone: 27 findings, most confirmed and fixed with tests (a yes lost when storage was full, revision offered over a
   calendar appointment, no warning for an agenda item copied to the calendar). Left: a lost topic with one of its two
   hours gone isn't offered a second one, and a changed clock can bring the next notice sooner than 30 minutes. Android only shows the *next* alarm, so
-  one that rings before midnight hides tomorrow's. How many of these are worth a notification is unknown until a normal
-  week has passed.
+  one that rings before midnight hides tomorrow's. How many of these are worth a notification is unknown until a normal week
+  has passed. On the phone: "No alarm" at 22:30 before a real 7:30 class (12-26). Found there on 12-27 and fixed, tests
+  only: a warning was gone for good after a restart, opening JARVIS put a waiting one off by half an hour each time,
+  and an alarm set by hand after a swipe counted as ignored. *Open:* the other three kinds, on a phone.
+- A timetable sent in chat (12-26, live): "This is my next week's schedule" got "I've noted down your schedule" and
+  nothing was kept. Now it opens "Is this right?", and "I've noted / saved / scheduled…" with no tool run is sent back
+  whatever the model's own label says (12-27, tests only).
 - Reading files (11-30, tests only): the chat's paperclip and the home bar's + take a PDF (read by Gemini; a
   Groq-only setup says it needs a Gemini route) or a text file (txt, md, csv, json…, first 20,000 characters, any
   model). The file is labelled as data, not instructions, and only a marker is kept in history.

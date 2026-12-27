@@ -59,6 +59,10 @@ class NoticesCoreTest {
         // Read back from storage it isn't said twice, and an alarm set since takes it down.
         val later = NoticesCore.read(s.toString())
         assertNull(look(later, seen(mon + 21 * 60 + 40, alarm = tue + 8 * 60)).ring)
+        // A restart took it off the screen: the same one goes back up.
+        val back = look(NoticesCore.read(s.toString()), seen(mon + 21 * 60 + 40, alarm = tue + 8 * 60).copy(restarted = true))
+        assertNull(back.ring)
+        assertEquals(listOf(n.getString("key")), back.update.map { it.getString("key") })
         val down = look(later, seen(mon + 21 * 60 + 41, alarm = tue + 6 * 60 + 30))
         assertEquals(listOf(n.getString("key")), down.down)
         assertFalse(NoticesCore.isUp(later, n.getString("key")))

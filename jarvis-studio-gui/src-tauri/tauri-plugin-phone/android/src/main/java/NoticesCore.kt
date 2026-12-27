@@ -75,7 +75,8 @@ object NoticesCore {
     /** What the phone sees by itself at a look. [alarm] null: no alarm is set. */
     data class Seen(
         val now: Long, val canRing: Boolean, val alarm: Long?, val alarmChanged: Boolean,
-        val h24: Boolean, val calendar: List<Event>, val asked: Long? = null,
+        val h24: Boolean, val calendar: List<Event>, val asked: Long? = null, val restarted: Boolean = false,
+        val inFront: Boolean = false,
     )
 
     fun events(calendar: List<Event>) = JSONArray(
@@ -90,6 +91,7 @@ object NoticesCore {
         val app = s.getJSONObject("facts")
         val f = JSONObject()
             .put("now", seen.now).put("canRing", seen.canRing).put("alarmChanged", seen.alarmChanged)
+            .put("restarted", seen.restarted).put("inFront", seen.inFront)
             .put("h24", seen.h24).put("lead", s.getInt("lead")).put("off", s.getJSONArray("off"))
             .put("yes", s.getJSONArray("yes"))
             .put("days", app.optJSONArray("days") ?: JSONArray())

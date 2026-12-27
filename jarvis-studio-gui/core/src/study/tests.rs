@@ -515,3 +515,33 @@ fn a_day_of_lectures_leaves_the_late_afternoon() {
         ("2026-11-08", "16:00")
     );
 }
+
+#[test]
+fn words_that_only_hand_a_timetable_over() {
+    let over = |w: &str| {
+        super::sheet::dispatch("hands_over", &serde_json::json!([w]))
+            .unwrap()
+            .unwrap()
+            == serde_json::json!(true)
+    };
+    for w in [
+        "",
+        "This is my next week's schedule.",
+        "here’s the new timetable",
+        "Jarvis, save this week",
+        "please add my classes",
+        "Next week's time table",
+    ] {
+        assert!(over(w), "{w}");
+    }
+    for w in [
+        "When is my first class this week?",
+        "This is my schedule, set alarms an hour before each class",
+        "This is my schedule. What do I have on Monday",
+        "summarise this timetable",
+        "this is my physics homework",
+        "Who teaches on Monday in this schedule",
+    ] {
+        assert!(!over(w), "{w}");
+    }
+}

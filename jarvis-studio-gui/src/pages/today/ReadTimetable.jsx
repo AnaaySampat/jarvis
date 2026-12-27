@@ -4,9 +4,8 @@
 import { useEffect, useState } from "react";
 import { Acts, Head, Note, Row, Voice } from "../../components/page";
 import Sheet from "../../components/Sheet";
-import { PDF_CAP } from "../../brain/attachments";
-import { pdfText } from "../../brain/study/pdfText";
-import { keepWeek, loadStudy, readSheet } from "../../brain/study/store";
+import { readTimetable } from "../../brain/study/readTimetable";
+import { keepWeek, loadStudy } from "../../brain/study/store";
 import { localISODate } from "../../brain/schedule/store";
 import { clock } from "../dates";
 import { Needs } from "../settings/parts";
@@ -35,21 +34,13 @@ export function DayRows({ day, name = dayName(day.date) }) {
   );
 }
 
-async function look(file) {
-  if (file.size > PDF_CAP) return { problem: "too_big" };
-  const read = await pdfText(new Uint8Array(await file.arrayBuffer()));
-  if (!read.ok) return { problem: read.problem };
-  const sheet = readSheet(read.boxes);
-  return sheet.ok ? { week: sheet.week, unsure: sheet.unsure } : { problem: sheet.problem };
-}
-
 /** Mounted anew for another file. `file` a File; `onAsk(file)` gives it to the chat; `onSaved({added})` after it was kept. */
 export default function ReadTimetable({ file, onClose, onSaved, onAsk }) {
   const [found, setFound] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    look(file)
+    readTimetable(file)
       .catch(() => ({ problem: "broken" }))
       .then((r) => live && setFound(r));
     return () => {

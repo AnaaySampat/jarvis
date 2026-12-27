@@ -102,11 +102,26 @@ fn inline_content_only(user_text: &str) -> bool {
     )
 }
 
+/// "I've noted down your schedule": nothing is kept without a tool, whatever was asked and
+/// whatever label the model put on its answer. Live 2026-12-26: a timetable sent in chat was
+/// "noted down" with no call.
+pub fn claims_kept(reply: &str, ran_tools: bool) -> bool {
+    !ran_tools
+        && js::test(
+            r"\bI(?:['’]ve| have) (?:now |also |just |already |gone ahead and )*(?:noted|saved|stored|recorded|logged|remembered|scheduled)\b",
+            "i",
+            reply,
+        )
+}
+
 /// "Said it did it but didn't": an action-shaped request, no tool ran this turn, and
 /// a reply that claims the deed is done. Live 2026-09-23: Groq gpt-oss-120b answered
 /// a phone task with "I've opened Android's Accessibility settings…" and no tool
 /// call — a copy of an earlier (true) assistant turn in the history it was sent.
 pub fn claimed_without_acting(user_text: &str, reply: &str, ran_tools: bool) -> bool {
+    if claims_kept(reply, ran_tools) {
+        return true;
+    }
     // Real-world action claims stay guarded even in a mixed request.
     if inline_content_only(user_text)
         && !js::test(
@@ -700,6 +715,22 @@ mod tests {
             "Sent it.",
             false
         ));
+    }
+
+    #[test]
+    fn nothing_is_kept_without_a_tool() {
+        let ask = "This is my next week's schedule.";
+        let said = "Got it. I've noted down your schedule for next week, including your lectures.";
+        assert!(claimed_without_acting(ask, said, false));
+        assert!(claims_kept(said, false));
+        assert!(claims_kept("I have now saved it.", false));
+        assert!(!claims_kept(said, true));
+        assert!(!claims_kept("I haven't saved it yet. Shall I?", false));
+        assert!(!claims_kept(
+            "Your schedule: Monday, Optics at 7:30.",
+            false
+        ));
+        assert!(!claims_kept("I've got one: why did it cross?", false));
     }
 
     #[test]

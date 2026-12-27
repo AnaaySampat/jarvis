@@ -1067,5 +1067,26 @@
       ],
       "reply": "attached"
     }
+  },
+  {
+    "name": "a schedule 'noted down' with no tool call is never told to the user",
+    "source": "live 2026-12-26 on SM-E156B: a timetable sent in chat was 'noted down', and nothing was kept",
+    "context": {},
+    "user": "This is my next week's schedule.",
+    "model": [
+      {
+        "toolCalls": [
+          {
+            "name": "reply",
+            "args": {
+              "text": "Got it. I've noted down your schedule for next week, including your lectures.",
+              "done": false
+            }
+          }
+        ]
+      },
+      { "text": "I can't keep it from here. Add it in Today, under Timetable." }
+    ],
+    "expect": { "specs": [], "reply": "Timetable" }
   }
 ]

@@ -74,6 +74,8 @@ fn facts(now: i64, days: Vec<Day>) -> Facts {
         calendar: vec![],
         alarm: None,
         alarm_changed: false,
+        in_front: false,
+        restarted: false,
         ask_at: None,
         asked: None,
         lead: 60,
@@ -838,6 +840,60 @@ fn only_an_alarm_that_is_early_enough_counts_as_used() {
     assert_eq!(end(None, &f), "gone");
     f.agenda.clear();
     assert_eq!(end(Some(at(TUE, 7, 45)), &f), "gone", "no class any more");
+}
+
+#[test]
+fn an_alarm_set_after_a_swipe_is_not_ignored() {
+    let f = facts(at(MON, 22, 30), early());
+    let l = first(&f);
+    let h = heard(l.history, about(&l.ring.unwrap()), "swiped", f.now);
+    let ignored = |alarm: Option<i64>, h: &History| {
+        let mut f = f.clone();
+        f.now += 35;
+        f.alarm = alarm;
+        let l = look(&f, h.clone());
+        assert_eq!(l.ring, None);
+        counts(&l.history)[0].ignored
+    };
+    assert_eq!(ignored(None, &h), 1);
+    assert_eq!(ignored(Some(at(TUE, 7, 20)), &h), 1, "still too late");
+    assert_eq!(ignored(Some(at(TUE, 6, 45)), &h), 0);
+}
+
+#[test]
+fn opening_jarvis_does_not_put_a_notice_off_for_long() {
+    let mut f = facts(at(MON, 22, 30), early());
+    (f.can_ring, f.in_front) = (false, true);
+    let l = first(&f);
+    assert_eq!((l.ring, l.next), (None, at(MON, 22, 35)));
+    f.now = l.next;
+    (f.can_ring, f.in_front) = (true, false);
+    assert!(look(&f, l.history).ring.is_some());
+    // Notifications switched off: no reason to look that often.
+    f.can_ring = false;
+    f.now = at(MON, 22, 30);
+    assert!(first(&f).next >= at(MON, 23, 0));
+}
+
+#[test]
+fn what_was_up_is_put_back_after_a_restart_without_ringing_again() {
+    let mut f = facts(at(MON, 22, 30), early());
+    let l = first(&f);
+    let key = l.ring.unwrap().key;
+    f.now += 7;
+    f.restarted = true;
+    let l = look(&f, l.history);
+    assert_eq!((l.ring, l.update.len()), (None, 1));
+    assert_eq!(l.update[0].key, key);
+    f.restarted = false;
+    f.now += 1;
+    assert!(look(&f, l.history.clone()).update.is_empty());
+    // Answered or no longer true: it stays away.
+    let h = heard(l.history.clone(), about(&l.update[0]), "no", f.now);
+    f.restarted = true;
+    assert!(look(&f, h).update.is_empty());
+    f.alarm = Some(at(TUE, 6, 30));
+    assert!(look(&f, l.history).update.is_empty());
 }
 
 #[test]

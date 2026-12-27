@@ -39,6 +39,7 @@ Leave JARVIS (or swipe it away) for each: with it on screen the home shows a car
   swiped away, then open JARVIS: the hour is in Today, once.
 - [ ] **Two at once.** Add something that starts during a class in the next days: it is said once, by 2 a day at most.
 - [ ] **Locked.** With Android's own setting to hide notification contents on, only "JARVIS noticed something" shows.
+- [ ] **After a restart.** With a notice up, restart the phone: the same one is back, without a sound.
 - [ ] **Not needed, twice in a row** for one kind: from then on it is only on the home.
 - [ ] **What I notice** (Settings, or Today): each switch and the time before class stay after a restart.
 - [ ] **A normal week.** Read the counts on that page. A kind used less than 1 time in 5 after 10 is changed or removed.
@@ -48,6 +49,8 @@ Leave JARVIS (or swipe it away) for each: with it on screen the home shows a car
 
 - [ ] **Share.** In WhatsApp, open the week's PDF ▸ Share ▸ JARVIS, once with JARVIS open and once after swiping it
   away: "Is this right?" opens with that week, every day as on the PDF. Put it in my days: Today shows its lectures.
+- [ ] **In chat.** Attach next week's PDF with "This is my next week's schedule": "Is this right?" opens. With a question
+  about it instead, the answer comes in chat.
 - [ ] **A big or odd file.** Share a PDF near 10 MB, one over 10 MB and one that isn't a timetable: JARVIS stays open and
   says what's wrong. Nothing is added.
 - [ ] **The evening.** Set the time a few minutes ahead of a day with lectures, swipe JARVIS away and lock the phone: one

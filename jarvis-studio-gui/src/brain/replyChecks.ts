@@ -20,6 +20,12 @@ export function claimedWithoutActing(userText: string, reply: string, ranTools: 
   return coreCall("language.claimed_without_acting", userText, reply, ranTools);
 }
 
+/** "I've noted down your schedule" with no tool run: nothing is kept without one, whatever
+ *  the model's own label on its answer says. */
+export function claimsKept(reply: string, ranTools: boolean): boolean {
+  return coreCall("language.claims_kept", reply, ranTools);
+}
+
 /**
  * "Said the file was sent": the user asked to send something, and a sentence of the reply
  * says a file, document or page was sent or shared. No tool sends a file by itself:

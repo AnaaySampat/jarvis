@@ -17,6 +17,8 @@ use serde_json::Value;
 const PER_DAY: usize = 2;
 /// Between two notifications, and around the evening question.
 const APART: i64 = 30;
+/// JARVIS was on screen when something could have rung: looked at again this soon.
+const AFTER_FRONT: i64 = 5;
 /// "Not needed" this many times in a row: the home card only. Twice that: off.
 const NOS: usize = 2;
 /// History is kept this long, for the counts.
@@ -208,24 +210,24 @@ pub fn look(facts: &Facts, history: History) -> Look {
             t.end = "expired".to_owned();
         } else if let Some(n) = still {
             let says = Some(says(n));
-            if t.says != says {
+            // A restart takes notifications away without a word.
+            if t.says != says || f.restarted {
                 t.says = says;
                 t.until = n.until;
                 update.push(n.clone());
             }
             continue;
         } else {
-            // An alarm that is early enough now is what the warning was for.
-            let set = t.kind == Kind::Alarm
-                && !late
-                && !f.off.contains(&t.kind)
-                && starts(&t.key).is_some_and(|start| {
-                    f.alarm
-                        .is_some_and(|a| a < start && day_of(a) == day_of(start))
-                });
-            t.end = if set { "yes" } else { "gone" }.to_owned();
+            t.end = if set(&f, late, t) { "yes" } else { "gone" }.to_owned();
         }
         down.push(t.key.clone());
+    }
+
+    // Swiped away, and the alarm set by hand after it: that wasn't ignored.
+    for t in h.told.iter_mut().filter(|t| t.end == "swiped") {
+        if starts(&t.key).is_some_and(|start| start > now) && set(&f, late, t) {
+            t.end = "yes".to_owned();
+        }
     }
 
     let classes = classes(&f);
@@ -267,6 +269,17 @@ pub fn look(facts: &Facts, history: History) -> Look {
     }
 }
 
+/// An alarm that is early enough now is what the warning was for.
+fn set(f: &Facts, late: bool, t: &Told) -> bool {
+    t.kind == Kind::Alarm
+        && !late
+        && !f.off.contains(&t.kind)
+        && starts(&t.key).is_some_and(|start| {
+            f.alarm
+                .is_some_and(|a| a < start && day_of(a) == day_of(start))
+        })
+}
+
 fn says(n: &Notice) -> Says {
     Says {
         title: n.title.clone(),
@@ -301,7 +314,7 @@ fn next_look(f: &Facts, h: &History, classes: &[Class], now: i64) -> i64 {
         .chain(classes.iter().map(|c| c.end))
         .chain(h.told.iter().filter(|t| t.rang).map(|t| t.at + APART))
         .chain(f.asked.map(|t| t + APART))
-        .chain([now + APART])
+        .chain([now + if f.in_front { AFTER_FRONT } else { APART }])
         .filter(|t| *t > now && *t < evening)
         .collect();
     at.sort_unstable();

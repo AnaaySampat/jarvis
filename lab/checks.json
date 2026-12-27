@@ -88,6 +88,16 @@
     "needs": []
   },
   {
+    "id": "notices-10",
+    "section": "What JARVIS notices (added 2026-12-26)",
+    "title": "After a restart",
+    "where": "emulator",
+    "why": "The notification can be read before and after the phone restarts.",
+    "needs": [
+      "messenger"
+    ]
+  },
+  {
     "id": "class-timetable-01",
     "section": "Class timetable (added 2026-12-24)",
     "title": "Share",
@@ -147,6 +157,14 @@
     "needs": [
       "messenger"
     ]
+  },
+  {
+    "id": "class-timetable-07",
+    "section": "Class timetable (added 2026-12-24)",
+    "title": "In chat",
+    "where": "phone",
+    "why": "The attach button opens Android's file picker, which the lab doesn't drive for a PDF.",
+    "needs": []
   },
   {
     "id": "two-in-one-sentence-01",

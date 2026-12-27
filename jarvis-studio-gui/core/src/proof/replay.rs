@@ -490,7 +490,15 @@ mod tests {
         for turn in fixtures {
             let out = scrub_case(turn.clone(), vec!["Papa".into()]);
             let case = &out["case"];
-            assert_eq!(out["ok"], true, "{}", turn["name"]);
+            // A turn that is only words has nothing to replay.
+            if out["ok"] == false {
+                assert!(
+                    list(&turn["expect"]["specs"]).is_empty(),
+                    "{}",
+                    turn["name"]
+                );
+                continue;
+            }
             for k in ["model", "results", "history"] {
                 assert_eq!(
                     list(&case[k]).len(),

@@ -19,6 +19,7 @@ import Onboarding from "./components/Onboarding";
 import MobileOnboarding from "./components/MobileOnboarding";
 import PhonePages from "./pages/PhonePages";
 import { useSharedPdf } from "./hooks/useSharedPdf";
+import { handsOverTimetable } from "./brain/study/readTimetable";
 import { useStudySync } from "./hooks/useStudySync";
 import HandsFree from "./pages/settings/HandsFree";
 import LookPage from "./pages/settings/Look";
@@ -442,6 +443,14 @@ export default function App() {
     };
   }, [openSettings, openHandsFree, listMemory]);
   useSharedPdf({ enabled: IS_MOBILE, onFile: setSharedPdf, onProblem: notify });
+  // A class timetable sent in chat only to be kept is looked over like a shared one.
+  const uploadFromChat = useCallback(
+    async (file, words) => {
+      if (IS_MOBILE && (await handsOverTimetable(file, words))) setSharedPdf(file);
+      else await sendUpload(file, words);
+    },
+    [sendUpload],
+  );
   useStudySync(IS_MOBILE);
   // The bar of every page: the answer is on the home, so asking and talking lead there.
   const canListen = status === "idle";
@@ -1188,7 +1197,7 @@ export default function App() {
           onWarm: warmUp,
           onStop: stopFromHome,
           onStopTask: stopTask,
-          onUpload: sendUpload,
+          onUpload: uploadFromChat,
           onListen: triggerListen,
           onNewChat: newConversation,
           onOpenConversation: openConversation,
@@ -1289,7 +1298,7 @@ export default function App() {
               onOpenTasks={() => setActivityOpen(true)}
               onStopTask={stopTask}
               onReset={resetConversation}
-              onUpload={sendUpload}
+              onUpload={uploadFromChat}
               onNotify={notify}
               runAction={runAction}
               onSaveDirs={saveDirs}

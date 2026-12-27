@@ -27,8 +27,24 @@ pub(crate) fn dispatch(name: &str, args: &Value) -> Option<Result<Value, CoreErr
             args.clone(),
             |(boxes, today): (Vec<TextBox>, String)| read_sheet(&boxes, &today),
         )),
+        "hands_over" => Some(run(args.clone(), |(words,): (String,)| hands_over(&words))),
         _ => None,
     }
+}
+
+/// The words sent with a timetable only hand it over ("This is my next week's schedule"), so
+/// it is looked over like a shared one. A question or a second request goes to the chat.
+fn hands_over(words: &str) -> bool {
+    let words = words.trim();
+    let timetable = r"\b(?:time\s*-?tables?|schedule|classes|lectures|week)\b";
+    let more = r"\?|\b(?:what|when|which|who|how|tell|list|show|read|explain|summari[sz]e|compare|remind|reminders?|alarms?|send|then)\b";
+    words.is_empty()
+        || (js::test(
+            r"^(?:(?:hey|ok|okay|jarvis|so|and|please|can you|could you)[\s,]+)*(?:this is|this['’]s|here is|here['’]s|here are|these are|my|new|next|add|save|put|keep|use|take|note|remember|update|import)\b",
+            "i",
+            words,
+        ) && js::test(timetable, "i", words)
+            && !js::test(more, "i", words))
 }
 
 /// One run of text on the page. `y` grows downwards; the pages of a document follow on.

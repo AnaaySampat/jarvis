@@ -1879,7 +1879,8 @@ The PDF a class sends each week, read on the phone (JEE Missions; `src/brain/stu
   doubts), and what it can't be sure of comes back in `unsure`, in words, never guessed. A
   layout it doesn't know is said to be one; the only way the file leaves the phone then is
   "Ask about it in chat", which says where it goes.
-- **Nothing is kept unseen.** A shared or picked PDF opens the week as it was read. Only the
+- **Nothing is kept unseen.** A shared or picked PDF opens the week as it was read, and so does one sent in chat
+  with words that only hand it over (`study/readTimetable.ts`, core `study.hands_over`); a question about it is a chat. Only the
   button keeps it (`keepWeek`): the days in `jarvis.android.study.v1`, the lectures and tests
   as ordinary agenda rows (`schedule/store.ts` `changeAgenda`) marked `source: "timetable"`.
   A newer sheet replaces only those rows of its own dates; what the user added stays.
@@ -1901,7 +1902,8 @@ for a press.
 
 - **The core decides** (`core/src/notice/`): `reasons.rs` what is true, `limits.rs` whether it
   may be said. `notice.look(facts, history)` answers `{ring, card, quieted,
-  update, down, next, history}` (`update`: one that is up says something else now, rewritten without a sound). The limits: two notifications a day, one of them held for tomorrow's alarm while
+  update, down, next, history}` (`update`: one that is up says something else now, rewritten without a sound, as is one a restart
+  took away). While JARVIS is on screen nothing rings; it looks again 5 minutes later. The limits: two notifications a day, one of them held for tomorrow's alarm while
   an early class has none; 30 minutes apart and away from the evening question; none during a
   class or 22:00–7:00 (the alarm until 23:00); each thing once; "Not needed" twice in a row for
   a kind keeps it to the home, four times turns it off, which the home says once. The hours and

@@ -103,6 +103,12 @@ pub struct Facts {
     /// This look is because that alarm changed.
     #[serde(default)]
     pub alarm_changed: bool,
+    /// JARVIS is on screen, which is why nothing may ring.
+    #[serde(default)]
+    pub in_front: bool,
+    /// The phone was restarted or JARVIS updated: notifications that were up are gone.
+    #[serde(default)]
+    pub restarted: bool,
     /// When the evening question is asked, minutes since midnight; absent when it's off.
     #[serde(default)]
     pub ask_at: Option<i64>,

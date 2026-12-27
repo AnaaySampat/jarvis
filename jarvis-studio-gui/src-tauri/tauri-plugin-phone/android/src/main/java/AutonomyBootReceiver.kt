@@ -14,7 +14,7 @@ class AutonomyBootReceiver : BroadcastReceiver() {
             Missions.onAlarm(context) // …and mission checks (a late one is skipped and logged)
             DndRule.settle(context) // …a Do Not Disturb rule an older build left behind
             StudyEvening.settle(context) // …and the evening question, asked now if it came due while off
-            Notices.settle(context) // …and what JARVIS notices by itself
+            Notices.settle(context, restarted = true) // …and what JARVIS notices by itself
         }
     }
 }

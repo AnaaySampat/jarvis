@@ -111,11 +111,11 @@ object Notices {
 
     // ── The receiver, a boot and plugin load ──
 
-    /** Looks once. Never throws. */
+    /** Looks once. Never throws. [restarted]: the phone was, so what was up is put back. */
     @Synchronized
-    fun settle(ctx: Context, alarmChanged: Boolean = false) {
+    fun settle(ctx: Context, alarmChanged: Boolean = false, restarted: Boolean = false) {
         try {
-            settle(ctx, load(ctx), alarmChanged)
+            settle(ctx, load(ctx), alarmChanged, restarted)
         } catch (e: Exception) {
             Log.w(TAG, "a look failed: ${e.javaClass.simpleName}")
         }
@@ -158,16 +158,20 @@ object Notices {
 
     /** Throws when the core gave no answer or it couldn't be saved: the app must not say that
      *  all is well then. */
-    private fun settle(ctx: Context, s: JSONObject, alarmChanged: Boolean = false): JSONObject {
+    private fun settle(
+        ctx: Context, s: JSONObject, alarmChanged: Boolean = false, restarted: Boolean = false,
+    ): JSONObject {
         val tz = TimeZone.getDefault()
         val at = NoticesCore.localMinute(System.currentTimeMillis(), tz)
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val mayPost = mayPost(ctx)
+        val inFront = AppFront.inFront
         val seen = NoticesCore.Seen(
-            at, mayPost && !AppFront.inFront,
+            at, mayPost && !inFront,
             am.nextAlarmClock?.triggerTime?.let { NoticesCore.localMinute(it, tz) },
             alarmChanged, DateFormat.is24HourFormat(ctx), calendar(ctx, tz),
-            StudyEvening.askedAt(ctx).takeIf { it > 0 }?.let { NoticesCore.localMinute(it, tz) },
+            StudyEvening.askedAt(ctx).takeIf { it > 0 }?.let { NoticesCore.localMinute(it, tz) }, restarted,
+            mayPost && inFront,
         )
         val pending = NoticesCore.withPending(s, StudyEvening.answers(ctx, emptyList()).answers)
         val look = NoticesCore.look(s, NoticesCore.facts(s, seen, pending))

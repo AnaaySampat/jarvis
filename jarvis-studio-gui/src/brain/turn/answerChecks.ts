@@ -11,6 +11,7 @@ import {
   answeredPhoneWithoutLooking,
   answeredTvWithoutLooking,
   claimedWithoutActing,
+  claimsKept,
   claimsFileSent,
   partialReply,
   restatesPastResult,
@@ -126,7 +127,7 @@ export function answerWithoutTools(turn: TurnState, reply: LLMReply): TurnResult
   const claimed =
     reply.saysDone === undefined
       ? claimedWithoutActing(userText, reply.text, ranTools)
-      : reply.saysDone && !ranTools;
+      : (reply.saysDone && !ranTools) || claimsKept(reply.text, ranTools);
   // A copy of an earlier tool result is the more specific diagnosis (it is checked
   // against real results), so it goes first when a reply is both.
   const note = turn.claimChecked
