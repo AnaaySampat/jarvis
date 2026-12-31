@@ -26,14 +26,14 @@ jobs:
       - name: Prepare Android SDK
         run: |
           sudo chmod 666 /dev/kvm
-          image="system-images;android-36.1;google_apis_playstore;x86_64"
+          image="system-images;android-36;google_apis;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "platforms;android-36" "$image" >/dev/null
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo no | "$tools/avdmanager" create avd -n seal -k "$image" -d pixel_7 -p "$ANDROID_AVD_HOME/seal.avd"
-          sed -i 's/^target=.*/target=android-36.1/' "$ANDROID_AVD_HOME/seal.ini"
+          sed -i 's/^target=.*/target=android-36/' "$ANDROID_AVD_HOME/seal.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x seal
       - name: Build both synthetic fixtures
         working-directory: lab/seal
@@ -56,10 +56,21 @@ jobs:
           done
           timeout 30 adb -s emulator-5554 wait-for-device
           timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 3; done'
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell svc power stayon true
+          adb shell wm size 720x1600
+          adb shell wm density 280
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell svc wifi disable
           adb shell svc data enable
           timeout 120 bash -c 'until adb shell ip route | grep -q "dev eth0"; do sleep 3; done'
-          sleep 10
-          node run.mjs control/build/outputs/apk/debug/control-debug.apk build/outputs/apk/debug/seal-debug.apk
+          sleep 40
+          adb shell wm dismiss-keyguard
+          adb shell ip route
+          adb shell dumpsys power | grep mWakefulness || true
+          node run.mjs control/build/outputs/apk/debug/control-debug.apk build/outputs/apk/debug/seal-debug.apk || {
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            adb logcat -d -s AndroidRuntime:E chromium:E SealProbe:I ActivityManager:W | tail -50
+            exit 1
+          }
