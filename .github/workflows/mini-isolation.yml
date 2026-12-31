@@ -29,7 +29,12 @@ jobs:
           image="system-images;android-36.1;google_apis_playstore;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "platforms;android-36" "$image" >/dev/null
-          echo no | "$tools/avdmanager" create avd -n seal -k "$image" --device pixel_6
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$tools/avdmanager" create avd -n seal -k "$image" -d pixel_7 -p "$ANDROID_AVD_HOME/seal.avd"
+          sed -i 's/^target=.*/target=android-36.1/' "$ANDROID_AVD_HOME/seal.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x seal
       - name: Build both synthetic fixtures
         working-directory: lab/seal
         run: bash ../../jarvis-studio-gui/src-tauri/gen/android/gradlew --no-daemon assembleDebug
@@ -43,7 +48,13 @@ jobs:
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd seal -port 5554 -no-window -no-snapshot -no-audio -gpu host -memory 4096 > /tmp/seal.log 2>&1 &
           trap 'tail -30 /tmp/seal.log; adb -s emulator-5554 emu kill || true' EXIT
-          timeout 240 adb -s emulator-5554 wait-for-device
+          emulator_pid=$!
+          for i in {1..120}; do
+            kill -0 "$emulator_pid"
+            if adb devices | grep -q emulator-5554; then break; fi
+            sleep 2
+          done
+          timeout 30 adb -s emulator-5554 wait-for-device
           timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 3; done'
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
