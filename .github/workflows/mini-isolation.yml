@@ -1,0 +1,53 @@
+name: Mini-app isolation
+on:
+  push:
+    branches: [claude/proving-ground]
+    paths: ['lab/seal/**', '.github/workflows/mini-isolation.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare Android SDK
+        run: |
+          sudo chmod 666 /dev/kvm
+          image="system-images;android-36.1;google_apis_playstore;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "platforms;android-36" "$image" >/dev/null
+          echo no | "$tools/avdmanager" create avd -n seal -k "$image" --device pixel_6
+      - name: Build both synthetic fixtures
+        working-directory: lab/seal
+        run: bash ../../jarvis-studio-gui/src-tauri/gen/android/gradlew --no-daemon assembleDebug
+      - name: Verify offline viewer on a clean emulator
+        working-directory: lab/seal
+        run: |
+          set -euo pipefail
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x1024x24 > /tmp/xvfb.log 2>&1 &
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd seal -port 5554 -no-window -no-snapshot -no-audio -gpu host -memory 4096 > /tmp/seal.log 2>&1 &
+          trap 'tail -30 /tmp/seal.log; adb -s emulator-5554 emu kill || true' EXIT
+          timeout 240 adb -s emulator-5554 wait-for-device
+          timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 3; done'
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell svc wifi disable
+          adb shell svc data enable
+          timeout 120 bash -c 'until adb shell ip route | grep -q "dev eth0"; do sleep 3; done'
+          sleep 10
+          node run.mjs control/build/outputs/apk/debug/control-debug.apk build/outputs/apk/debug/seal-debug.apk
