@@ -37,6 +37,7 @@ jobs:
         working-directory: lab/seal
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           export DISPLAY=:99
           Xvfb :99 -screen 0 1280x1024x24 > /tmp/xvfb.log 2>&1 &
           adb start-server
